@@ -23,8 +23,13 @@ function check() {
     }
 
     const allErrors = result.stdout.split('\n').filter((line) => /error TS\d+:/.test(line));
-    // An error with no file position is a config or setup problem, which would make the count meaningless.
-    const setupErrors = allErrors.filter((line) => !/^\S.*\(\d+,\d+\): error TS/.test(line));
+    if (result.status !== 0 && allErrors.length === 0) {
+        return result.stdout + result.stderr;
+    }
+    // Config and setup errors (no file position, in a .json file, or TS5xxx) make the count meaningless.
+    const setupErrors = allErrors.filter(
+        (line) => !/^\S.*\(\d+,\d+\): error TS/.test(line) || /\.json\(\d+,\d+\)|error TS5\d{3}:/.test(line),
+    );
     if (setupErrors.length > 0) {
         return setupErrors.join('\n');
     }
