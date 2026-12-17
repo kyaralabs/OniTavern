@@ -34,22 +34,22 @@ class ChatterboxTtsProvider {
     audioElement = document.createElement('audio');
 
     languageLabels = {
-        'English': 'en',
-        'Spanish': 'es',
-        'French': 'fr',
-        'German': 'de',
-        'Italian': 'it',
-        'Portuguese': 'pt',
-        'Polish': 'pl',
-        'Turkish': 'tr',
-        'Russian': 'ru',
-        'Dutch': 'nl',
-        'Czech': 'cs',
-        'Arabic': 'ar',
-        'Chinese': 'zh-cn',
-        'Japanese': 'ja',
-        'Korean': 'ko',
-        'Hindi': 'hi',
+        English: 'en',
+        Spanish: 'es',
+        French: 'fr',
+        German: 'de',
+        Italian: 'it',
+        Portuguese: 'pt',
+        Polish: 'pl',
+        Turkish: 'tr',
+        Russian: 'ru',
+        Dutch: 'nl',
+        Czech: 'cs',
+        Arabic: 'ar',
+        Chinese: 'zh-cn',
+        Japanese: 'ja',
+        Korean: 'ko',
+        Hindi: 'hi',
     };
 
     get settingsHtml() {
@@ -312,7 +312,7 @@ class ChatterboxTtsProvider {
             const predefinedData = await predefinedResponse.json();
 
             // Transform predefined voices
-            const predefinedVoices = predefinedData.map(voice => ({
+            const predefinedVoices = predefinedData.map((voice) => ({
                 name: voice.display_name,
                 voice_id: voice.voice_id || voice.filename,
                 preview_url: null,
@@ -325,7 +325,7 @@ class ChatterboxTtsProvider {
                 const refResponse = await fetch(`${this.settings.provider_endpoint}/get_reference_files`);
                 if (refResponse.ok) {
                     const refData = await refResponse.json();
-                    referenceVoices = refData.map(filename => ({
+                    referenceVoices = refData.map((filename) => ({
                         name: `[Clone] ${filename}`,
                         voice_id: `ref_${filename}`,
                         preview_url: null,
@@ -339,7 +339,9 @@ class ChatterboxTtsProvider {
             // Combine all voices
             this.voices = [...predefinedVoices, ...referenceVoices];
 
-            console.log(`Loaded ${this.voices.length} voices (${predefinedVoices.length} predefined, ${referenceVoices.length} reference)`);
+            console.log(
+                `Loaded ${this.voices.length} voices (${predefinedVoices.length} predefined, ${referenceVoices.length} reference)`,
+            );
             return this.voices;
         } catch (error) {
             console.error('Error fetching Chatterbox voices:', error);
@@ -535,10 +537,8 @@ class ChatterboxTtsProvider {
         }
 
         // Find the voice object by name or voice_id
-        let match = this.voices.find(voice =>
-            voice.name === voiceName ||
-            voice.voice_id === voiceName ||
-            voice.display_name === voiceName,
+        let match = this.voices.find(
+            (voice) => voice.name === voiceName || voice.voice_id === voiceName || voice.display_name === voiceName,
         );
 
         if (!match) {

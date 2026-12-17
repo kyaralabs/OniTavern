@@ -22,7 +22,14 @@ import { enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { renderTemplateAsync } from './templates.js';
-import { download, ensurePlainObject, equalsIgnoreCaseAndAccents, getSanitizedFilename, parseJsonFile, waitUntilCondition } from './utils.js';
+import {
+    download,
+    ensurePlainObject,
+    equalsIgnoreCaseAndAccents,
+    getSanitizedFilename,
+    parseJsonFile,
+    waitUntilCondition,
+} from './utils.js';
 
 const presetManagers = {};
 
@@ -37,7 +44,7 @@ function autoSelectPreset() {
         return;
     }
 
-    const name = selected_group ? groups.find(x => x.id == selected_group)?.name : characters[this_chid]?.name;
+    const name = selected_group ? groups.find((x) => x.id == selected_group)?.name : characters[this_chid]?.name;
 
     if (!name) {
         console.debug('Preset candidate not found for Chat Completion');
@@ -95,7 +102,7 @@ class PresetManager {
     }
 
     static masterSections = {
-        'reasoning': {
+        reasoning: {
             name: 'Reasoning Formatting',
             getData: () => {
                 const manager = getPresetManager('reasoning');
@@ -109,7 +116,7 @@ class PresetManager {
             },
             isValid: (data) => PresetManager.isPossiblyReasoningData(data),
         },
-        'srw': {
+        srw: {
             name: 'Start Reply With',
             getData: () => {
                 return {
@@ -130,7 +137,7 @@ class PresetManager {
 
     static isPossiblyReasoningData(data) {
         const reasoningProps = ['name', 'prefix', 'suffix', 'separator'];
-        return data && reasoningProps.every(prop => Object.keys(data).includes(prop));
+        return data && reasoningProps.every((prop) => Object.keys(data).includes(prop));
     }
 
     static isPossiblyStartReplyWithData(data) {
@@ -186,7 +193,10 @@ class PresetManager {
         }
 
         const importedSections = [];
-        const confirmedSections = html.find('input:checked').map((_, el) => el instanceof HTMLInputElement && el.value).get();
+        const confirmedSections = html
+            .find('input:checked')
+            .map((_, el) => el instanceof HTMLInputElement && el.value)
+            .get();
 
         if (confirmedSections.length === 0) {
             toastr.info(t`No sections selected for import`);
@@ -228,7 +238,10 @@ class PresetManager {
             return;
         }
 
-        const confirmedSections = html.find('input:checked').map((_, el) => el instanceof HTMLInputElement && el.value).get();
+        const confirmedSections = html
+            .find('input:checked')
+            .map((_, el) => el instanceof HTMLInputElement && el.value)
+            .get();
         const data = {};
 
         if (confirmedSections.length === 0) {
@@ -251,7 +264,10 @@ class PresetManager {
      * @returns {string[]} List of preset names
      */
     getAllPresets() {
-        return $(this.select).find('option').map((_, el) => el.text).toArray();
+        return $(this.select)
+            .find('option')
+            .map((_, el) => el.text)
+            .toArray();
     }
 
     /**
@@ -260,9 +276,12 @@ class PresetManager {
      * @returns {any} Preset value
      */
     findPreset(name) {
-        return $(this.select).find('option').filter(function () {
-            return $(this).text() === name;
-        }).val();
+        return $(this.select)
+            .find('option')
+            .filter(function () {
+                return $(this).text() === name;
+            })
+            .val();
     }
 
     /**
@@ -326,7 +345,9 @@ class PresetManager {
      */
     async savePresetAs() {
         const inputValue = this.getSelectedPresetName();
-        const popupText = !this.isAdvancedFormatting() ? '<h4>' + t`Hint: Use a character/group name to bind preset to a specific chat.` + '</h4>' : '';
+        const popupText = !this.isAdvancedFormatting()
+            ? '<h4>' + t`Hint: Use a character/group name to bind preset to a specific chat.` + '</h4>'
+            : '';
         const headerText = !this.isAdvancedFormatting() ? t`Preset name:` : t`Template name:`;
         const name = await Popup.show.input(headerText, popupText, inputValue);
         if (!name) {
@@ -357,7 +378,10 @@ class PresetManager {
         });
 
         if (!response.ok) {
-            toastr.error(t`Check the server connection and reload the page to prevent data loss.`, t`Preset could not be saved`);
+            toastr.error(
+                t`Check the server connection and reload the page to prevent data loss.`,
+                t`Preset could not be saved`,
+            );
             console.error('Preset could not be saved', response);
             throw new Error('Preset could not be saved');
         }
@@ -386,7 +410,10 @@ class PresetManager {
             await this.savePreset(newName);
             await this.deletePreset(oldName);
         } catch (error) {
-            toastr.error(t`Check the server connection and reload the page to prevent data loss.`, t`Preset could not be renamed`);
+            toastr.error(
+                t`Check the server connection and reload the page to prevent data loss.`,
+                t`Preset could not be renamed`,
+            );
             console.error('Preset could not be renamed', error);
             throw new Error('Preset could not be renamed', { cause: error });
         }
@@ -415,7 +442,7 @@ class PresetManager {
                 break;
             case 'reasoning':
                 presets = reasoning_templates;
-                preset_names = reasoning_templates.map(x => x.name);
+                preset_names = reasoning_templates.map((x) => x.name);
                 settings = power_user.reasoning;
                 break;
             default:
@@ -511,11 +538,13 @@ class PresetManager {
         let preset;
 
         // Some APIs use an array of names, others use an object of {name: index}
-        if (Array.isArray(preset_names)) {  // array of names
+        if (Array.isArray(preset_names)) {
+            // array of names
             if (preset_names.includes(name)) {
                 preset = presets[preset_names.indexOf(name)];
             }
-        } else {  // object of {names: index}
+        } else {
+            // object of {names: index}
             if (preset_names[name] !== undefined) {
                 preset = presets[preset_names[name]];
             }
@@ -586,7 +615,9 @@ class PresetManager {
         });
 
         if (!response.ok) {
-            const errorToast = !this.isAdvancedFormatting() ? t`Failed to restore default preset` : t`Failed to restore default template`;
+            const errorToast = !this.isAdvancedFormatting()
+                ? t`Failed to restore default preset`
+                : t`Failed to restore default template`;
             toastr.error(errorToast);
             return;
         }
@@ -687,7 +718,7 @@ async function presetCommandCallback(_, name) {
     }
 
     // Find exact match
-    const exactMatch = allPresets.find(p => p.toLowerCase().trim() === name.toLowerCase().trim());
+    const exactMatch = allPresets.find((p) => p.toLowerCase().trim() === name.toLowerCase().trim());
 
     if (exactMatch) {
         console.log('Found exact preset match', exactMatch);
@@ -697,7 +728,7 @@ async function presetCommandCallback(_, name) {
 
             if (presetValue) {
                 await presetManager.selectPreset(presetValue);
-                shouldReconnect && await waitForConnection();
+                shouldReconnect && (await waitForConnection());
             }
         }
 
@@ -720,7 +751,7 @@ async function presetCommandCallback(_, name) {
 
             if (currentPreset !== fuzzyPresetName) {
                 await presetManager.selectPreset(fuzzyPresetValue);
-                shouldReconnect && await waitForConnection();
+                shouldReconnect && (await waitForConnection());
             }
         }
 
@@ -742,18 +773,22 @@ async function waitForConnection() {
 export async function initPresetManager() {
     eventSource.on(event_types.CHAT_CHANGED, autoSelectPreset);
     registerPresetManagers();
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'preset',
-        callback: presetCommandCallback,
-        returns: 'current preset',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: () => getPresetManager().getAllPresets().map(preset => new SlashCommandEnumValue(preset, null, enumTypes.enum, enumIcons.preset)),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'preset',
+            callback: presetCommandCallback,
+            returns: 'current preset',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: () =>
+                        getPresetManager()
+                            .getAllPresets()
+                            .map((preset) => new SlashCommandEnumValue(preset, null, enumTypes.enum, enumIcons.preset)),
+                }),
+            ],
+            helpString: `
             <div>
                 Sets a preset by name for the current API. Gets the current preset if no name is provided.
             </div>
@@ -769,8 +804,8 @@ export async function initPresetManager() {
                 </ul>
             </div>
         `,
-    }));
-
+        }),
+    );
 
     $(document).on('click', '[data-preset-manager-update]', async function () {
         const apiId = $(this).data('preset-manager-update');
@@ -807,13 +842,20 @@ export async function initPresetManager() {
 
         const popupHeader = !presetManager.isAdvancedFormatting() ? t`Rename preset` : t`Rename template`;
         const oldName = presetManager.getSelectedPresetName();
-        const newName = await getSanitizedFilename(await Popup.show.input(popupHeader, t`Enter a new name:`, oldName) || '');
+        const newName = await getSanitizedFilename(
+            (await Popup.show.input(popupHeader, t`Enter a new name:`, oldName)) || '',
+        );
         if (!newName || oldName === newName) {
-            console.debug(!presetManager.isAdvancedFormatting() ? 'Preset rename cancelled' : 'Template rename cancelled');
+            console.debug(
+                !presetManager.isAdvancedFormatting() ? 'Preset rename cancelled' : 'Template rename cancelled',
+            );
             return;
         }
         if (equalsIgnoreCaseAndAccents(oldName, newName)) {
-            toastr.warning(t`Name not accepted, as it is the same as before (ignoring case and accents).`, t`Rename Preset`);
+            toastr.warning(
+                t`Name not accepted, as it is the same as before (ignoring case and accents).`,
+                t`Rename Preset`,
+            );
             return;
         }
 
@@ -890,7 +932,10 @@ export async function initPresetManager() {
         }
 
         const headerText = !presetManager.isAdvancedFormatting() ? t`Delete this preset?` : t`Delete this template?`;
-        const confirm = await Popup.show.confirm(headerText, t`This action is irreversible and your current settings will be overwritten.`);
+        const confirm = await Popup.show.confirm(
+            headerText,
+            t`This action is irreversible and your current settings will be overwritten.`,
+        );
         if (!confirm) {
             return;
         }
@@ -903,7 +948,9 @@ export async function initPresetManager() {
             toastr.success(successToast);
             await eventSource.emit(event_types.PRESET_DELETED, { apiId, name });
         } else {
-            const warningToast = !presetManager.isAdvancedFormatting() ? t`Preset was not deleted from server` : t`Template was not deleted from server`;
+            const warningToast = !presetManager.isAdvancedFormatting()
+                ? t`Preset was not deleted from server`
+                : t`Template was not deleted from server`;
             toastr.warning(warningToast);
         }
 
@@ -933,7 +980,9 @@ export async function initPresetManager() {
 
         if (data.isDefault) {
             if (Object.keys(data.preset).length === 0) {
-                const errorToast = !presetManager.isAdvancedFormatting() ? t`Default preset cannot be restored` : t`Default template cannot be restored`;
+                const errorToast = !presetManager.isAdvancedFormatting()
+                    ? t`Default preset cannot be restored`
+                    : t`Default template cannot be restored`;
                 toastr.error(errorToast);
                 return;
             }
@@ -950,7 +999,9 @@ export async function initPresetManager() {
             await presetManager.savePreset(name, data.preset);
             const option = presetManager.findPreset(name);
             presetManager.selectPreset(option);
-            const successToast = !presetManager.isAdvancedFormatting() ? t`Default preset restored` : t`Default template restored`;
+            const successToast = !presetManager.isAdvancedFormatting()
+                ? t`Default preset restored`
+                : t`Default template restored`;
             toastr.success(successToast);
         } else {
             const confirmText = !presetManager.isAdvancedFormatting()

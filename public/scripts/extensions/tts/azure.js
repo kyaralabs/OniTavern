@@ -47,7 +47,7 @@ class AzureTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -77,9 +77,11 @@ class AzureTtsProvider {
             }
         }
 
-        $('#azure_tts_region').val(this.settings.region).on('input', () => this.onSettingsChange());
+        $('#azure_tts_region')
+            .val(this.settings.region)
+            .on('input', () => this.onSettingsChange());
         $('#azure_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.AZURE_TTS]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -112,9 +114,7 @@ class AzureTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            voice => voice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((voice) => voice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -154,7 +154,7 @@ class AzureTtsProvider {
         let responseJson = await response.json();
         responseJson = responseJson
             .sort((a, b) => a.Locale.localeCompare(b.Locale) || a.ShortName.localeCompare(b.ShortName))
-            .map(x => ({ name: x.ShortName, voice_id: x.ShortName, preview_url: false, lang: x.Locale }));
+            .map((x) => ({ name: x.ShortName, voice_id: x.ShortName, preview_url: false, lang: x.Locale }));
         return responseJson;
     }
 

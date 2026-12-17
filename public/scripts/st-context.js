@@ -93,7 +93,11 @@ import { humanizedDateTime, isMobile, shouldSendOnEnter } from './RossAscends-mo
 import { ScraperManager } from './scrapers.js';
 import { executeSlashCommands, executeSlashCommandsWithOptions, registerSlashCommand } from './slash-commands.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { tag_map, tags, importTags } from './tags.js';
@@ -101,8 +105,31 @@ import { tokenizers, getTextTokens, getTokenCount, getTokenCountAsync, getTokeni
 import { ToolManager } from './tool-calling.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { timestampToMoment, uuidv4, importFromExternalUrl } from './utils.js';
-import { addGlobalVariable, addLocalVariable, decrementGlobalVariable, decrementLocalVariable, deleteGlobalVariable, deleteLocalVariable, existsGlobalVariable, existsLocalVariable, getGlobalVariable, getLocalVariable, incrementGlobalVariable, incrementLocalVariable, setGlobalVariable, setLocalVariable } from './variables.js';
-import { convertCharacterBook, getWorldInfoPrompt, loadWorldInfo, reloadEditor, saveWorldInfo, updateWorldInfoList, world_names } from './world-info.js';
+import {
+    addGlobalVariable,
+    addLocalVariable,
+    decrementGlobalVariable,
+    decrementLocalVariable,
+    deleteGlobalVariable,
+    deleteLocalVariable,
+    existsGlobalVariable,
+    existsLocalVariable,
+    getGlobalVariable,
+    getLocalVariable,
+    incrementGlobalVariable,
+    incrementLocalVariable,
+    setGlobalVariable,
+    setLocalVariable,
+} from './variables.js';
+import {
+    convertCharacterBook,
+    getWorldInfoPrompt,
+    loadWorldInfo,
+    reloadEditor,
+    saveWorldInfo,
+    updateWorldInfoList,
+    world_names,
+} from './world-info.js';
 import { ChatCompletionService } from './custom-request.js';
 import { ConnectionManagerRequestService } from './extensions/shared.js';
 import { updateReasoningUI, parseReasoningFromString, getReasoningTemplateByName } from './reasoning.js';
@@ -120,9 +147,7 @@ export function getContext() {
         name2,
         characterId: this_chid,
         groupId: selected_group,
-        chatId: selected_group
-            ? groups.find(x => x.id == selected_group)?.chat_id
-            : (characters[this_chid]?.chat),
+        chatId: selected_group ? groups.find((x) => x.id == selected_group)?.chat_id : characters[this_chid]?.chat,
         getCurrentChatId,
         getRequestHeaders,
         reloadCurrentChat,
@@ -173,7 +198,7 @@ export function getContext() {
         executeSlashCommands,
         timestampToMoment,
         /** @deprecated Handlebars for extensions are no longer supported. */
-        registerHelper: () => { },
+        registerHelper: () => {},
         /** @deprecated Use `macros.register(name, { handler, description })` from scripts/macros/macro-system.js instead. */
         registerMacro: MacrosParser.registerMacro.bind(MacrosParser),
         /** @deprecated Use `macros.registry.unregisterMacro(name)` from scripts/macros/macro-system.js instead. */
@@ -278,7 +303,7 @@ export function getContext() {
         updateWorldInfoList,
         convertCharacterBook,
         getWorldInfoPrompt,
-        getWorldInfoNames: () => Array.isArray(world_names) ? [...world_names] : [],
+        getWorldInfoNames: () => (Array.isArray(world_names) ? [...world_names] : []),
         CONNECT_API_MAP,
         extractMessageFromData,
         getPresetManager,

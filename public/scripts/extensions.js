@@ -10,10 +10,7 @@ import { debounce_timeout } from './constants.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { SimpleMutex } from './util/SimpleMutex.js';
 
-export {
-    getContext,
-    SimpleMutex as ModuleWorkerWrapper,
-};
+export { getContext, SimpleMutex as ModuleWorkerWrapper };
 
 /** @type {string[]} */
 export let extensionNames = [];
@@ -30,8 +27,12 @@ const activeExtensions = new Set();
  */
 const extensionLoadErrors = new Set();
 
-const sortManifestsByOrder = (a, b) => parseInt(a.loading_order) - parseInt(b.loading_order) || String(a.display_name).localeCompare(String(b.display_name));
-const sortManifestsByName = (a, b) => String(a.display_name).localeCompare(String(b.display_name)) || parseInt(a.loading_order) - parseInt(b.loading_order);
+const sortManifestsByOrder = (a, b) =>
+    parseInt(a.loading_order) - parseInt(b.loading_order) ||
+    String(a.display_name).localeCompare(String(b.display_name));
+const sortManifestsByName = (a, b) =>
+    String(a.display_name).localeCompare(String(b.display_name)) ||
+    parseInt(a.loading_order) - parseInt(b.loading_order);
 
 /**
  * Holds manifest data for each extension.
@@ -87,8 +88,20 @@ export function saveMetadataDebounced() {
  *
  * @deprecated Use renderExtensionTemplateAsync instead.
  */
-export function renderExtensionTemplate(extensionName, templateId, templateData = {}, sanitize = true, localize = true) {
-    return renderTemplate(`scripts/extensions/${extensionName}/${templateId}.html`, templateData, sanitize, localize, true);
+export function renderExtensionTemplate(
+    extensionName,
+    templateId,
+    templateData = {},
+    sanitize = true,
+    localize = true,
+) {
+    return renderTemplate(
+        `scripts/extensions/${extensionName}/${templateId}.html`,
+        templateData,
+        sanitize,
+        localize,
+        true,
+    );
 }
 
 /**
@@ -99,8 +112,20 @@ export function renderExtensionTemplate(extensionName, templateId, templateData 
  * @param {object} templateData Additional data to pass to the template
  * @returns {Promise<string>} Rendered HTML
  */
-export function renderExtensionTemplateAsync(extensionName, templateId, templateData = {}, sanitize = true, localize = true) {
-    return renderTemplateAsync(`scripts/extensions/${extensionName}/${templateId}.html`, templateData, sanitize, localize, true);
+export function renderExtensionTemplateAsync(
+    extensionName,
+    templateId,
+    templateData = {},
+    sanitize = true,
+    localize = true,
+) {
+    return renderTemplateAsync(
+        `scripts/extensions/${extensionName}/${templateId}.html`,
+        templateData,
+        sanitize,
+        localize,
+        true,
+    );
 }
 
 export const extension_settings = {
@@ -186,7 +211,10 @@ export const extension_settings = {
 
 function showHideExtensionsMenu() {
     // Get the number of menu items that are not hidden
-    const hasMenuItems = $('#extensionsMenu').children().filter((_, child) => $(child).css('display') !== 'none').length > 0;
+    const hasMenuItems =
+        $('#extensionsMenu')
+            .children()
+            .filter((_, child) => $(child).css('display') !== 'none').length > 0;
 
     // We have menu items, so we can stop checking
     if (hasMenuItems) {
@@ -262,18 +290,24 @@ async function callExtensionHook(name, hookName) {
     }
 
     if (!manifest.js) {
-        console.warn(`callExtensionHook: Extension "${name}" has hook "${hookName}" but no JS entry point defined in manifest`);
+        console.warn(
+            `callExtensionHook: Extension "${name}" has hook "${hookName}" but no JS entry point defined in manifest`,
+        );
         return;
     }
 
     const url = `/scripts/extensions/${name}/${manifest.js}`;
-    console.debug(`callExtensionHook: Calling hook "${hookName}" (function "${hookFunctionName}") for extension "${name}"`);
+    console.debug(
+        `callExtensionHook: Calling hook "${hookName}" (function "${hookFunctionName}") for extension "${name}"`,
+    );
 
     try {
         const module = await import(url);
 
         if (typeof module[hookFunctionName] !== 'function') {
-            console.warn(`callExtensionHook: Extension "${name}" hook "${hookName}" references "${hookFunctionName}" which is not an exported function`);
+            console.warn(
+                `callExtensionHook: Extension "${name}" hook "${hookName}" references "${hookFunctionName}" which is not an exported function`,
+            );
             return;
         }
 
@@ -286,12 +320,16 @@ async function callExtensionHook(name, hookName) {
         };
 
         const result = await Promise.race([
-            (hookCallResult instanceof Promise ? hookCallResult : Promise.resolve(hookCallResult)).then(() => HOOK_RESULT.OK),
+            (hookCallResult instanceof Promise ? hookCallResult : Promise.resolve(hookCallResult)).then(
+                () => HOOK_RESULT.OK,
+            ),
             delay(HOOK_TIMEOUT).then(() => HOOK_RESULT.TIMEOUT),
         ]);
 
         if (result === HOOK_RESULT.TIMEOUT) {
-            console.warn(`callExtensionHook: Hook "${hookName}" for extension "${name}" timed out after ${HOOK_TIMEOUT}ms`);
+            console.warn(
+                `callExtensionHook: Hook "${hookName}" for extension "${name}" timed out after ${HOOK_TIMEOUT}ms`,
+            );
         } else {
             console.debug(`callExtensionHook: Hook "${hookName}" completed for extension "${name}"`);
         }
@@ -306,7 +344,7 @@ async function callExtensionHook(name, hookName) {
  * @param {boolean} [reload=true] If true, reload the page after enabling the extension
  */
 export async function enableExtension(name, reload = true) {
-    extension_settings.disabledExtensions = extension_settings.disabledExtensions.filter(x => x !== name);
+    extension_settings.disabledExtensions = extension_settings.disabledExtensions.filter((x) => x !== name);
     stateChanged = true;
     await saveSettings();
     if (reload) {
@@ -339,7 +377,7 @@ export async function disableExtension(name, reload = true) {
  * @returns {{name: string, enabled: boolean}|null} Object with name and enabled properties, or null if not found
  */
 export function findExtension(name) {
-    const internalExtensionName = extensionNames.find(extName => equalsIgnoreCaseAndAccents(extName, name));
+    const internalExtensionName = extensionNames.find((extName) => equalsIgnoreCaseAndAccents(extName, name));
     if (!internalExtensionName) return null;
     const isEnabled = !extension_settings.disabledExtensions.includes(internalExtensionName);
     return { name: internalExtensionName, enabled: isEnabled };
@@ -351,7 +389,7 @@ export function findExtension(name) {
  * @returns {object|null} Cloned manifest object, or null if not found
  */
 export function getExtensionManifest(name) {
-    const found = extensionNames.find(extName => equalsIgnoreCaseAndAccents(extName, name));
+    const found = extensionNames.find((extName) => equalsIgnoreCaseAndAccents(extName, name));
     const manifest = found ? manifests[found] : null;
     return manifest ? structuredClone(manifest) : null;
 }
@@ -367,18 +405,20 @@ async function getManifests(names) {
 
     for (const name of names) {
         const promise = new Promise((resolve, reject) => {
-            fetch(`/scripts/extensions/${name}/manifest.json`).then(async response => {
-                if (response.ok) {
-                    const json = await response.json();
-                    obj[name] = json;
-                    resolve();
-                } else {
+            fetch(`/scripts/extensions/${name}/manifest.json`)
+                .then(async (response) => {
+                    if (response.ok) {
+                        const json = await response.json();
+                        obj[name] = json;
+                        resolve();
+                    } else {
+                        reject();
+                    }
+                })
+                .catch((err) => {
                     reject();
-                }
-            }).catch(err => {
-                reject();
-                console.log('Could not load manifest.json for ' + name, err);
-            });
+                    console.log('Could not load manifest.json for ' + name, err);
+                });
         });
 
         promises.push(promise);
@@ -409,7 +449,7 @@ async function activateExtensions() {
                 activeExtensions.add(name);
                 return callExtensionHook(name, 'activate');
             })
-            .catch(err => {
+            .catch((err) => {
                 console.log('Could not activate extension', name, err);
                 extensionLoadErrors.add(t`Extension "${displayName}" failed to load: ${err}`);
             });
@@ -448,7 +488,7 @@ async function addExtensionsButtonAndMenu() {
         if (!isDropdownVisible) return;
         const clickTarget = $(e.target);
         const noCloseTargets = ['#sd_gen', '#extensionsMenuButton', '#roll_dice'];
-        if (!noCloseTargets.some(id => clickTarget.closest(id).length > 0)) {
+        if (!noCloseTargets.some((id) => clickTarget.closest(id).length > 0)) {
             dropdown.fadeOut(animation_duration);
             isDropdownVisible = false;
         }
@@ -543,7 +583,7 @@ function addExtensionLocale(name, manifest) {
     }
 
     return fetch(`/scripts/extensions/${name}/${localeFile}`)
-        .then(async response => {
+        .then(async (response) => {
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
@@ -554,7 +594,7 @@ function addExtensionLocale(name, manifest) {
                 addLocaleData(currentLocale, data);
             }
         })
-        .catch(err => {
+        .catch((err) => {
             console.log('Could not load extension locale data for ' + name, err);
         });
 }
@@ -653,7 +693,7 @@ async function showExtensionsDetails() {
     try {
         // Changing the sort order opens a new popup while the old one is still active. We should close that.
         let initialScrollTop = 0;
-        const oldPopup = Popup.util.popups.find(popup => popup.content.querySelector('.extensions_info'));
+        const oldPopup = Popup.util.popups.find((popup) => popup.content.querySelector('.extensions_info'));
         if (oldPopup) {
             initialScrollTop = oldPopup.content.scrollTop;
             await oldPopup.completeCancelled();
@@ -746,15 +786,15 @@ export async function loadExtensionSettings(settings) {
     // Activate offline extensions
     await eventSource.emit(event_types.EXTENSIONS_FIRST_LOAD);
     const extensions = await discoverExtensions();
-    extensionNames = extensions.map(x => x.name);
+    extensionNames = extensions.map((x) => x.name);
     manifests = await getManifests(extensionNames);
 
     // An extension without a loadable manifest cannot be used: drop it so state queries
     // and the extensions list do not report a ghost entry (e.g. leftover folder on disk)
-    const namesWithoutManifest = extensionNames.filter(name => !Object.hasOwn(manifests, name));
+    const namesWithoutManifest = extensionNames.filter((name) => !Object.hasOwn(manifests, name));
     if (namesWithoutManifest.length) {
         console.warn('Ignoring extensions without a loadable manifest.json:', namesWithoutManifest);
-        extensionNames = extensionNames.filter(name => Object.hasOwn(manifests, name));
+        extensionNames = extensionNames.filter((name) => Object.hasOwn(manifests, name));
     }
 
     await activateExtensions();
@@ -776,7 +816,9 @@ export async function runGenerationInterceptors(chat, contextSize, type) {
         exitImmediately = immediately;
     };
 
-    for (const manifest of Object.values(manifests).filter(x => x.generate_interceptor).sort((a, b) => sortManifestsByOrder(a, b))) {
+    for (const manifest of Object.values(manifests)
+        .filter((x) => x.generate_interceptor)
+        .sort((a, b) => sortManifestsByOrder(a, b))) {
         const interceptorKey = manifest.generate_interceptor;
         if (typeof globalThis[interceptorKey] === 'function') {
             try {

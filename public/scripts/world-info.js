@@ -1,7 +1,66 @@
 import { Fuse } from '../lib.js';
 
-import { saveSettings, substituteParams, getRequestHeaders, chat_metadata, this_chid, characters, saveCharacterDebounced, menu_type, eventSource, event_types, getExtensionPromptByName, saveMetadata, getCurrentChatId, extension_prompt_roles, create_save, createOrEditCharacter, name1, getOneCharacter, select_selected_character } from '../script.js';
-import { download, debounce, initScrollHeight, resetScrollHeight, parseJsonFile, extractDataFromPng, getFileBuffer, getCharaFilename, getSortableDelay, escapeRegex, PAGINATION_TEMPLATE, navigation_option, waitUntilCondition, isTrueBoolean, setValueByPath, flashHighlight, select2ModifyOptions, getSelect2OptionId, dynamicSelect2DataViaAjax, highlightRegex, select2ChoiceClickSubscribe, isFalseBoolean, getSanitizedFilename, checkOverwriteExistingData, getStringHash, parseStringArray, cancelDebounce, findChar, onlyUnique, equalsIgnoreCaseAndAccents, uuidv4, normalizeArray, getUniqueName, logSlashCommandWarn, addLongPressEvent, escapeHtml, setInfoBlock, clearInfoBlock } from './utils.js';
+import {
+    saveSettings,
+    substituteParams,
+    getRequestHeaders,
+    chat_metadata,
+    this_chid,
+    characters,
+    saveCharacterDebounced,
+    menu_type,
+    eventSource,
+    event_types,
+    getExtensionPromptByName,
+    saveMetadata,
+    getCurrentChatId,
+    extension_prompt_roles,
+    create_save,
+    createOrEditCharacter,
+    name1,
+    getOneCharacter,
+    select_selected_character,
+} from '../script.js';
+import {
+    download,
+    debounce,
+    initScrollHeight,
+    resetScrollHeight,
+    parseJsonFile,
+    extractDataFromPng,
+    getFileBuffer,
+    getCharaFilename,
+    getSortableDelay,
+    escapeRegex,
+    PAGINATION_TEMPLATE,
+    navigation_option,
+    waitUntilCondition,
+    isTrueBoolean,
+    setValueByPath,
+    flashHighlight,
+    select2ModifyOptions,
+    getSelect2OptionId,
+    dynamicSelect2DataViaAjax,
+    highlightRegex,
+    select2ChoiceClickSubscribe,
+    isFalseBoolean,
+    getSanitizedFilename,
+    checkOverwriteExistingData,
+    getStringHash,
+    parseStringArray,
+    cancelDebounce,
+    findChar,
+    onlyUnique,
+    equalsIgnoreCaseAndAccents,
+    uuidv4,
+    normalizeArray,
+    getUniqueName,
+    logSlashCommandWarn,
+    addLongPressEvent,
+    escapeHtml,
+    setInfoBlock,
+    clearInfoBlock,
+} from './utils.js';
 import { extension_settings, getContext } from './extensions.js';
 import { NOTE_MODULE_NAME, metadata_keys, shouldWIAddPrompt } from './authors-note.js';
 import { isMobile } from './RossAscends-mods.js';
@@ -13,7 +72,11 @@ import { debounce_timeout, GENERATION_TYPE_TRIGGERS } from './constants.js';
 import { getRegexedString, regex_placement } from './extensions/regex/engine.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
@@ -86,7 +149,9 @@ const saveSettingsDebounced = debounce(() => {
     saveSettings();
 }, debounce_timeout.relaxed);
 const sortFn = (a, b) => b.order - a.order;
-let updateEditor = (navigation, flashOnNav = true) => { console.debug('Triggered WI navigation', navigation, flashOnNav); };
+let updateEditor = (navigation, flashOnNav = true) => {
+    console.debug('Triggered WI navigation', navigation, flashOnNav);
+};
 
 // Do not optimize. updateEditor is a function that is updated by the displayWorldEntries with new data.
 export const worldInfoFilter = new FilterHelper(() => updateEditor());
@@ -264,7 +329,7 @@ class WorldInfoBuffer {
      * @param {string} str The string to transform
      * @param {WIScanEntry} entry The entry that triggered the scan
      * @returns {string} The transformed string
-    */
+     */
     #transformString(str, entry) {
         const caseSensitive = entry.caseSensitive ?? world_info_case_sensitive;
         return caseSensitive ? str : str.toLowerCase();
@@ -500,9 +565,9 @@ class WorldInfoTimedEffects {
      * @type {Record<TimedEffectType, WIScanEntry[]>}
      */
     #buffer = {
-        'sticky': [],
-        'cooldown': [],
-        'delay': [],
+        sticky: [],
+        cooldown: [],
+        delay: [],
     };
 
     /**
@@ -515,7 +580,7 @@ class WorldInfoTimedEffects {
          * Sets an entry on cooldown immediately if it has a cooldown.
          * @param {WIScanEntry} entry Entry that ended sticky
          */
-        'sticky': (entry) => {
+        sticky: (entry) => {
             if (!entry.cooldown) {
                 return;
             }
@@ -523,7 +588,9 @@ class WorldInfoTimedEffects {
             const key = this.#getEntryKey(entry);
             const effect = this.#getEntryTimedEffect('cooldown', entry, true);
             chat_metadata.timedWorldInfo.cooldown[key] = effect;
-            console.log(`[WI] Adding cooldown entry ${key} on ended sticky: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`);
+            console.log(
+                `[WI] Adding cooldown entry ${key} on ended sticky: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`,
+            );
             // Set the cooldown immediately for this evaluation
             this.#buffer.cooldown.push(entry);
         },
@@ -533,11 +600,11 @@ class WorldInfoTimedEffects {
          * No-op, essentially.
          * @param {WIScanEntry} entry Entry that ended cooldown
          */
-        'cooldown': (entry) => {
+        cooldown: (entry) => {
             console.debug('[WI] Cooldown ended for entry', entry.uid);
         },
 
-        'delay': () => { },
+        delay: () => {},
     };
 
     /**
@@ -561,7 +628,7 @@ class WorldInfoTimedEffects {
             chat_metadata.timedWorldInfo = {};
         }
 
-        ['sticky', 'cooldown'].forEach(type => {
+        ['sticky', 'cooldown'].forEach((type) => {
             // Ensure the property exists and is an object
             if (!chat_metadata.timedWorldInfo[type] || typeof chat_metadata.timedWorldInfo[type] !== 'object') {
                 chat_metadata.timedWorldInfo[type] = {};
@@ -577,10 +644,10 @@ class WorldInfoTimedEffects {
     }
 
     /**
-    * Gets a hash for a WI entry.
-    * @param {WIScanEntry} entry WI entry
-    * @returns {number} String hash
-    */
+     * Gets a hash for a WI entry.
+     * @param {WIScanEntry} entry WI entry
+     * @returns {number} String hash
+     */
     #getEntryHash(entry) {
         return entry.hash;
     }
@@ -621,7 +688,7 @@ class WorldInfoTimedEffects {
         const effects = Object.entries(chat_metadata.timedWorldInfo[type]);
         for (const [key, value] of effects) {
             console.log(`[WI] Processing ${type} entry ${key}`, value);
-            const entry = this.#entries.find(x => String(this.#getEntryHash(x)) === String(value.hash));
+            const entry = this.#entries.find((x) => String(this.#getEntryHash(x)) === String(value.hash));
 
             if (this.#chat.length <= Number(value.start) && !value.protected) {
                 console.log(`[WI] Removing ${type} entry ${key} from timedWorldInfo: chat not advanced`, value);
@@ -632,7 +699,10 @@ class WorldInfoTimedEffects {
             // Missing entries (they could be from another character's lorebook)
             if (!entry) {
                 if (this.#chat.length >= Number(value.end)) {
-                    console.log(`[WI] Removing ${type} entry from timedWorldInfo: entry not found and interval passed`, entry);
+                    console.log(
+                        `[WI] Removing ${type} entry from timedWorldInfo: entry not found and interval passed`,
+                        entry,
+                    );
                     delete chat_metadata.timedWorldInfo[type][key];
                 }
                 continue;
@@ -719,7 +789,9 @@ class WorldInfoTimedEffects {
             const effect = this.#getEntryTimedEffect(type, entry, false);
             chat_metadata.timedWorldInfo[type][key] = effect;
 
-            console.log(`[WI] Adding ${type} entry ${key}: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`);
+            console.log(
+                `[WI] Adding ${type} entry ${key}: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`,
+            );
         }
     }
 
@@ -755,7 +827,9 @@ class WorldInfoTimedEffects {
         if (newState) {
             const effect = this.#getEntryTimedEffect(type, entry, false);
             chat_metadata.timedWorldInfo[type][key] = effect;
-            console.log(`[WI] Adding ${type} entry ${key}: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`);
+            console.log(
+                `[WI] Adding ${type} entry ${key}: start=${effect.start}, end=${effect.end}, protected=${effect.protected}`,
+            );
         }
     }
 
@@ -779,7 +853,7 @@ class WorldInfoTimedEffects {
             return false;
         }
 
-        return this.#buffer[type]?.some(x => this.#getEntryHash(x) === this.#getEntryHash(entry)) ?? false;
+        return this.#buffer[type]?.some((x) => this.#getEntryHash(x) === this.#getEntryHash(entry)) ?? false;
     }
 
     /**
@@ -821,21 +895,21 @@ export function updateWorldInfoSettings(settings, activeWorldInfo) {
 
     /** @type {Record<keyof WorldInfoSettings, (value: any) => void>} */
     const fields = {
-        world_info_depth: (value) => world_info_depth = Number(value),
-        world_info_min_activations: (value) => world_info_min_activations = Number(value),
-        world_info_min_activations_depth_max: (value) => world_info_min_activations_depth_max = Number(value),
-        world_info_budget: (value) => world_info_budget = Number(value),
-        world_info_include_names: (value) => world_info_include_names = Boolean(value),
-        world_info_recursive: (value) => world_info_recursive = Boolean(value),
-        world_info_overflow_alert: (value) => world_info_overflow_alert = Boolean(value),
-        world_info_case_sensitive: (value) => world_info_case_sensitive = Boolean(value),
-        world_info_match_whole_words: (value) => world_info_match_whole_words = Boolean(value),
-        world_info_character_strategy: (value) => world_info_character_strategy = Number(value),
-        world_info_budget_cap: (value) => world_info_budget_cap = Number(value),
-        world_info_use_group_scoring: (value) => world_info_use_group_scoring = Boolean(value),
-        world_info_max_recursion_steps: (value) => world_info_max_recursion_steps = Number(value),
+        world_info_depth: (value) => (world_info_depth = Number(value)),
+        world_info_min_activations: (value) => (world_info_min_activations = Number(value)),
+        world_info_min_activations_depth_max: (value) => (world_info_min_activations_depth_max = Number(value)),
+        world_info_budget: (value) => (world_info_budget = Number(value)),
+        world_info_include_names: (value) => (world_info_include_names = Boolean(value)),
+        world_info_recursive: (value) => (world_info_recursive = Boolean(value)),
+        world_info_overflow_alert: (value) => (world_info_overflow_alert = Boolean(value)),
+        world_info_case_sensitive: (value) => (world_info_case_sensitive = Boolean(value)),
+        world_info_match_whole_words: (value) => (world_info_match_whole_words = Boolean(value)),
+        world_info_character_strategy: (value) => (world_info_character_strategy = Number(value)),
+        world_info_budget_cap: (value) => (world_info_budget_cap = Number(value)),
+        world_info_use_group_scoring: (value) => (world_info_use_group_scoring = Boolean(value)),
+        world_info_max_recursion_steps: (value) => (world_info_max_recursion_steps = Number(value)),
         // Unused
-        world_info: (_value) => { },
+        world_info: (_value) => {},
     };
 
     for (const [key, setter] of Object.entries(fields)) {
@@ -911,18 +985,15 @@ export async function getWorldInfoPrompt(chat, maxContext, isDryRun, globalScanD
 }
 
 export function setWorldInfoSettings(settings, data) {
-    if (settings.world_info_depth !== undefined)
-        world_info_depth = Number(settings.world_info_depth);
+    if (settings.world_info_depth !== undefined) world_info_depth = Number(settings.world_info_depth);
     if (settings.world_info_min_activations !== undefined)
         world_info_min_activations = Number(settings.world_info_min_activations);
     if (settings.world_info_min_activations_depth_max !== undefined)
         world_info_min_activations_depth_max = Number(settings.world_info_min_activations_depth_max);
-    if (settings.world_info_budget !== undefined)
-        world_info_budget = Number(settings.world_info_budget);
+    if (settings.world_info_budget !== undefined) world_info_budget = Number(settings.world_info_budget);
     if (settings.world_info_include_names !== undefined)
         world_info_include_names = Boolean(settings.world_info_include_names);
-    if (settings.world_info_recursive !== undefined)
-        world_info_recursive = Boolean(settings.world_info_recursive);
+    if (settings.world_info_recursive !== undefined) world_info_recursive = Boolean(settings.world_info_recursive);
     if (settings.world_info_overflow_alert !== undefined)
         world_info_overflow_alert = Boolean(settings.world_info_overflow_alert);
     if (settings.world_info_case_sensitive !== undefined)
@@ -931,8 +1002,7 @@ export function setWorldInfoSettings(settings, data) {
         world_info_match_whole_words = Boolean(settings.world_info_match_whole_words);
     if (settings.world_info_character_strategy !== undefined)
         world_info_character_strategy = Number(settings.world_info_character_strategy);
-    if (settings.world_info_budget_cap !== undefined)
-        world_info_budget_cap = Number(settings.world_info_budget_cap);
+    if (settings.world_info_budget_cap !== undefined) world_info_budget_cap = Number(settings.world_info_budget_cap);
     if (settings.world_info_use_group_scoring !== undefined)
         world_info_use_group_scoring = Boolean(settings.world_info_use_group_scoring);
     if (settings.world_info_max_recursion_steps !== undefined)
@@ -949,7 +1019,8 @@ export function setWorldInfoSettings(settings, data) {
 
     // Pre-1.9 settings stored the selection as a string or array; start fresh so new selections save.
     const savedWorldInfo = settings.world_info;
-    world_info = savedWorldInfo && typeof savedWorldInfo === 'object' && !Array.isArray(savedWorldInfo) ? savedWorldInfo : {};
+    world_info =
+        savedWorldInfo && typeof savedWorldInfo === 'object' && !Array.isArray(savedWorldInfo) ? savedWorldInfo : {};
 
     $('#world_info_depth_counter').val(world_info_depth);
     $('#world_info_depth').val(world_info_depth);
@@ -982,14 +1053,18 @@ export function setWorldInfoSettings(settings, data) {
     world_names = data.world_names?.length ? data.world_names : [];
 
     // Add to existing selected WI if it exists
-    selected_world_info = selected_world_info.concat(settings.world_info?.globalSelect?.filter((e) => world_names.includes(e)) ?? []);
+    selected_world_info = selected_world_info.concat(
+        settings.world_info?.globalSelect?.filter((e) => world_names.includes(e)) ?? [],
+    );
 
     if (world_names.length > 0) {
         $('#world_info').empty();
     }
 
     world_names.forEach((item, i) => {
-        $('#world_info').append(`<option value='${i}'${selected_world_info.includes(item) ? ' selected' : ''}>${item}</option>`);
+        $('#world_info').append(
+            `<option value='${i}'${selected_world_info.includes(item) ? ' selected' : ''}>${item}</option>`,
+        );
         $('#world_editor_select').append(`<option value='${i}'>${item}</option>`);
     });
 
@@ -1007,7 +1082,10 @@ export function setWorldInfoSettings(settings, data) {
     eventSource.on(event_types.WORLDINFO_FORCE_ACTIVATE, (entries) => {
         for (const entry of entries) {
             if (!Object.hasOwn(entry, 'world') || !Object.hasOwn(entry, 'uid')) {
-                console.error('[WI] WORLDINFO_FORCE_ACTIVATE requires all entries to have both world and uid fields, entry IGNORED', entry);
+                console.error(
+                    '[WI] WORLDINFO_FORCE_ACTIVATE requires all entries to have both world and uid fields, entry IGNORED',
+                    entry,
+                );
             } else {
                 WorldInfoBuffer.externalActivations.set(`${entry.world}.${entry.uid}`, entry);
                 console.log('[WI] WORLDINFO_FORCE_ACTIVATE added entry', entry);
@@ -1041,7 +1119,9 @@ function registerWorldInfoSlashCommands() {
      * @returns {string[]}
      */
     function getScanningChat() {
-        return getContext().chat.filter(x => !x.is_system).map(x => x.mes);
+        return getContext()
+            .chat.filter((x) => !x.is_system)
+            .map((x) => x.mes);
     }
 
     async function getEntriesFromFile(file, { args = {}, unnamed = null, callbackName = 'getEntriesFromFile' } = {}) {
@@ -1083,7 +1163,13 @@ function registerWorldInfoSlashCommands() {
         }
 
         if (isTrueBoolean(String(create))) {
-            const newName = await createWorldWithName(name, `Persona Book ${name1}`.replace(/[^a-z0-9 -]/gi, '_').replace(/_{2,}/g, '_').substring(0, 64));
+            const newName = await createWorldWithName(
+                name,
+                `Persona Book ${name1}`
+                    .replace(/[^a-z0-9 -]/gi, '_')
+                    .replace(/_{2,}/g, '_')
+                    .substring(0, 64),
+            );
             power_user.persona_description_lorebook = newName;
             setPersonaDescription();
             saveSettingsDebounced();
@@ -1101,17 +1187,26 @@ function registerWorldInfoSlashCommands() {
      */
     async function getCharBookCallback({ type, name, create }, characterIdentifier) {
         const context = getContext();
-        if (context.groupId && !characterIdentifier) throw new Error('This command is not available in groups without providing a character name');
-        type = String(type ?? '').trim().toLowerCase() || 'primary';
-        characterIdentifier = String(characterIdentifier ?? '') || context.characters[context.characterId]?.avatar || null;
+        if (context.groupId && !characterIdentifier)
+            throw new Error('This command is not available in groups without providing a character name');
+        type =
+            String(type ?? '')
+                .trim()
+                .toLowerCase() || 'primary';
+        characterIdentifier =
+            String(characterIdentifier ?? '') || context.characters[context.characterId]?.avatar || null;
         const character = findChar({ name: characterIdentifier });
         if (!character) {
             toastr.error(t`Character not found.`);
-            logSlashCommandWarn('getCharBookCallback: Character not found', { type, name, create }, { characterIdentifier });
+            logSlashCommandWarn(
+                'getCharBookCallback: Character not found',
+                { type, name, create },
+                { characterIdentifier },
+            );
             return '';
         }
         const books = [];
-        if (type === 'all' || type === 'primary' && character.data?.extensions?.world) {
+        if (type === 'all' || (type === 'primary' && character.data?.extensions?.world)) {
             books.push(character.data.extensions.world);
         }
         if (type === 'all' || type === 'additional') {
@@ -1123,7 +1218,13 @@ function registerWorldInfoSlashCommands() {
         }
 
         if (isTrueBoolean(String(create)) && books.length === 0) {
-            const newName = await createWorldWithName(name, `Character Book ${character.name}`.replace(/[^a-z0-9 -]/gi, '_').replace(/_{2,}/g, '_').substring(0, 64));
+            const newName = await createWorldWithName(
+                name,
+                `Character Book ${character.name}`
+                    .replace(/[^a-z0-9 -]/gi, '_')
+                    .replace(/_{2,}/g, '_')
+                    .substring(0, 64),
+            );
             // Also assign the book now - additional if requested, otherwise as primary
             if (type === 'additional') {
                 await charUpdateAddAuxWorld(character.avatar, newName);
@@ -1160,7 +1261,13 @@ function registerWorldInfoSlashCommands() {
             return '';
         }
 
-        const name = await createWorldWithName(args.name, `Chat Book ${getCurrentChatId()}`.replace(/[^a-z0-9 -]/gi, '_').replace(/_{2,}/g, '_').substring(0, 64));
+        const name = await createWorldWithName(
+            args.name,
+            `Chat Book ${getCurrentChatId()}`
+                .replace(/[^a-z0-9 -]/gi, '_')
+                .replace(/_{2,}/g, '_')
+                .substring(0, 64),
+        );
 
         chat_metadata[METADATA_KEY] = name;
         await saveMetadata();
@@ -1194,7 +1301,11 @@ function registerWorldInfoSlashCommands() {
         const file = args.file;
         const field = args.field || 'key';
 
-        const entries = await getEntriesFromFile(file, { args, unnamed: { value }, callbackName: 'findBookEntryCallback' });
+        const entries = await getEntriesFromFile(file, {
+            args,
+            unnamed: { value },
+            callbackName: 'findBookEntryCallback',
+        });
 
         if (!entries) {
             return '';
@@ -1239,13 +1350,17 @@ function registerWorldInfoSlashCommands() {
         const field = args.field || 'content';
         const tags = getContext().tags;
 
-        const entries = await getEntriesFromFile(file, { args, unnamed: { uid }, callbackName: 'getEntryFieldCallback' });
+        const entries = await getEntriesFromFile(file, {
+            args,
+            unnamed: { uid },
+            callbackName: 'getEntryFieldCallback',
+        });
 
         if (!entries) {
             return '';
         }
 
-        const entry = entries.find(x => String(x.uid) === String(uid));
+        const entry = entries.find((x) => String(x.uid) === String(uid));
 
         if (!entry) {
             toastr.warning('Valid UID is required');
@@ -1274,7 +1389,9 @@ function registerWorldInfoSlashCommands() {
                         return '';
                     }
                     //Find the tag objects corresponding to each ID in the array, then return the names
-                    fieldValue = tags.filter((tag) => entry.characterFilter.tags.includes(tag.id)).map((tag) => tag.name);
+                    fieldValue = tags
+                        .filter((tag) => entry.characterFilter.tags.includes(tag.id))
+                        .map((tag) => tag.name);
                 }
                 break;
             case 'characterFilterExclude':
@@ -1291,7 +1408,7 @@ function registerWorldInfoSlashCommands() {
         }
 
         if (Array.isArray(fieldValue)) {
-            return JSON.stringify(fieldValue.map(x => substituteParams(x)));
+            return JSON.stringify(fieldValue.map((x) => substituteParams(x)));
         }
 
         return substituteParams(String(fieldValue));
@@ -1336,16 +1453,13 @@ function registerWorldInfoSlashCommands() {
         // characterFilter is an object with internal fields we need to access, which may also may be null and need to be populated
         const createCharacterFilterFieldObjectIfNeeded = (currentEntry) => {
             if (!currentEntry.characterFilter) {
-                Object.assign(
-                    currentEntry,
-                    {
-                        characterFilter: {
-                            isExclude: false,
-                            names: [],
-                            tags: [],
-                        },
+                Object.assign(currentEntry, {
+                    characterFilter: {
+                        isExclude: false,
+                        names: [],
+                        tags: [],
                     },
-                );
+                });
             }
         };
 
@@ -1395,7 +1509,16 @@ function registerWorldInfoSlashCommands() {
                 createCharacterFilterFieldObjectIfNeeded(entry);
                 charNames = parseStringArray(value);
                 entry.characterFilter.names = charNames
-                    .map((name) => getCharaFilename(null, { manualAvatarKey: findChar({ name, allowAvatar: true, preferCurrentChar: false, quiet: true })?.avatar }))
+                    .map((name) =>
+                        getCharaFilename(null, {
+                            manualAvatarKey: findChar({
+                                name,
+                                allowAvatar: true,
+                                preferCurrentChar: false,
+                                quiet: true,
+                            })?.avatar,
+                        }),
+                    )
                     .filter(Boolean)
                     .filter(onlyUnique);
                 setWIOriginalDataValue(data, uid, 'character_filter', entry.characterFilter);
@@ -1442,14 +1565,18 @@ function registerWorldInfoSlashCommands() {
         const uid = value;
         const effect = args.effect;
 
-        const entries = await getEntriesFromFile(file, { args, unnamed: { uid }, callbackName: 'getTimedEffectCallback' });
+        const entries = await getEntriesFromFile(file, {
+            args,
+            unnamed: { uid },
+            callbackName: 'getTimedEffectCallback',
+        });
 
         if (!entries) {
             return '';
         }
 
         /** @type {WIScanEntry} */
-        const entry = structuredClone(entries.find(x => String(x.uid) === String(uid)));
+        const entry = structuredClone(entries.find((x) => String(x.uid) === String(uid)));
 
         if (!entry) {
             toastr.warning('Valid UID is required');
@@ -1470,7 +1597,7 @@ function registerWorldInfoSlashCommands() {
         const data = timedEffects.getEffectMetadata(effect, entry);
 
         if (String(args.format).trim().toLowerCase() === ARGUMENT_TYPE.NUMBER) {
-            return String(data ? (data.end - chat.length) : 0);
+            return String(data ? data.end - chat.length : 0);
         }
 
         return String(!!data);
@@ -1491,14 +1618,18 @@ function registerWorldInfoSlashCommands() {
             return '';
         }
 
-        const entries = await getEntriesFromFile(file, { args, unnamed: { value }, callbackName: 'setTimedEffectCallback' });
+        const entries = await getEntriesFromFile(file, {
+            args,
+            unnamed: { value },
+            callbackName: 'setTimedEffectCallback',
+        });
 
         if (!entries) {
             return '';
         }
 
         /** @type {WIScanEntry} */
-        const entry = structuredClone(entries.find(x => String(x.uid) === String(uid)));
+        const entry = structuredClone(entries.find((x) => String(x.uid) === String(uid)));
 
         if (!entry) {
             toastr.warning('Valid UID is required');
@@ -1518,7 +1649,9 @@ function registerWorldInfoSlashCommands() {
 
         if (!entry[effect]) {
             toastr.warning('This entry does not have the selected effect. Configure it in the editor first.');
-            logSlashCommandWarn('setTimedEffectCallback: This entry does not have the selected effect', args, { value });
+            logSlashCommandWarn('setTimedEffectCallback: This entry does not have the selected effect', args, {
+                value,
+            });
             return '';
         }
 
@@ -1544,7 +1677,9 @@ function registerWorldInfoSlashCommands() {
         timedEffects.setTimedEffect(effect, entry, newEffectState);
 
         await saveMetadata();
-        toastr.success(`Timed effect "${effect}" for entry ${entry.uid} is now ${newEffectState ? 'active' : 'inactive'}`);
+        toastr.success(
+            `Timed effect "${effect}" for entry ${entry.uid} is now ${newEffectState ? 'active' : 'inactive'}`,
+        );
 
         return '';
     }
@@ -1552,21 +1687,34 @@ function registerWorldInfoSlashCommands() {
     /** A collection of local enum providers for this context of world info */
     const localEnumProviders = {
         /** All possible fields that can be set in a WI entry */
-        wiEntryFields: () => Object.entries(newWorldInfoEntryDefinition).map(([key, value]) =>
-            new SlashCommandEnumValue(key, `[${value.type}] default: ${(typeof value.default === 'string' ? `'${value.default}'` : JSON.stringify(value.default))}`,
-                enumTypes.enum, enumIcons.getDataTypeIcon(value.type))),
+        wiEntryFields: () =>
+            Object.entries(newWorldInfoEntryDefinition).map(
+                ([key, value]) =>
+                    new SlashCommandEnumValue(
+                        key,
+                        `[${value.type}] default: ${typeof value.default === 'string' ? `'${value.default}'` : JSON.stringify(value.default)}`,
+                        enumTypes.enum,
+                        enumIcons.getDataTypeIcon(value.type),
+                    ),
+            ),
 
         /** All existing UIDs based on the file argument as world name */
         wiUids: (/** @type {import('./slash-commands/SlashCommandExecutor.js').SlashCommandExecutor} */ executor) => {
-            const file = executor.namedArgumentList.find(it => it.name == 'file')?.value;
-            if (file instanceof SlashCommandClosure) throw new Error('Argument \'file\' does not support closures');
+            const file = executor.namedArgumentList.find((it) => it.name == 'file')?.value;
+            if (file instanceof SlashCommandClosure) throw new Error("Argument 'file' does not support closures");
             // Try find world from cache
             if (!worldInfoCache.has(file)) return [];
             const world = worldInfoCache.get(file);
             if (!world) return [];
-            return Object.entries(world.entries).map(([uid, data]) =>
-                new SlashCommandEnumValue(uid, `${data.comment ? `${data.comment}: ` : ''}${data.key.join(', ')}${data.keysecondary?.length ? ` [${Object.entries(world_info_logic).find(([_, value]) => value == data.selectiveLogic)[0]}] ${data.keysecondary.join(', ')}` : ''} [${getWiPositionString(data)}]`,
-                    enumTypes.enum, enumIcons.getWiStatusIcon(data)));
+            return Object.entries(world.entries).map(
+                ([uid, data]) =>
+                    new SlashCommandEnumValue(
+                        uid,
+                        `${data.comment ? `${data.comment}: ` : ''}${data.key.join(', ')}${data.keysecondary?.length ? ` [${Object.entries(world_info_logic).find(([_, value]) => value == data.selectiveLogic)[0]}] ${data.keysecondary.join(', ')}` : ''} [${getWiPositionString(data)}]`,
+                        enumTypes.enum,
+                        enumIcons.getWiStatusIcon(data),
+                    ),
+            );
         },
 
         timedEffects: () => [
@@ -1577,14 +1725,22 @@ function registerWorldInfoSlashCommands() {
 
     function getWiPositionString(entry) {
         switch (entry.position) {
-            case world_info_position.before: return '↑Char';
-            case world_info_position.after: return '↓Char';
-            case world_info_position.EMTop: return '↑EM';
-            case world_info_position.EMBottom: return '↓EM';
-            case world_info_position.ANTop: return '↑AT';
-            case world_info_position.ANBottom: return '↓AT';
-            case world_info_position.atDepth: return `@D${enumIcons.getRoleIcon(entry.role)}`;
-            default: return '<Unknown>';
+            case world_info_position.before:
+                return '↑Char';
+            case world_info_position.after:
+                return '↓Char';
+            case world_info_position.EMTop:
+                return '↑EM';
+            case world_info_position.EMBottom:
+                return '↓EM';
+            case world_info_position.ANTop:
+                return '↑AT';
+            case world_info_position.ANBottom:
+                return '↓AT';
+            case world_info_position.atDepth:
+                return `@D${enumIcons.getRoleIcon(entry.role)}`;
+            default:
+                return '<Unknown>';
         }
     }
 
@@ -1600,157 +1756,172 @@ function registerWorldInfoSlashCommands() {
         return JSON.stringify(entries);
     }
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'world',
-        callback: onWorldInfoChange,
-        namedArgumentList: [
-            new SlashCommandNamedArgument(
-                'state', 'set world state', [ARGUMENT_TYPE.STRING], false, false, null, commonEnumProviders.boolean('onOffToggle')(),
-            ),
-            new SlashCommandNamedArgument(
-                'silent', 'suppress toast messages', [ARGUMENT_TYPE.BOOLEAN], false,
-            ),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'world name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: commonEnumProviders.worlds,
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'world',
+            callback: onWorldInfoChange,
+            namedArgumentList: [
+                new SlashCommandNamedArgument(
+                    'state',
+                    'set world state',
+                    [ARGUMENT_TYPE.STRING],
+                    false,
+                    false,
+                    null,
+                    commonEnumProviders.boolean('onOffToggle')(),
+                ),
+                new SlashCommandNamedArgument('silent', 'suppress toast messages', [ARGUMENT_TYPE.BOOLEAN], false),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'world name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+            ],
+            helpString: `
             <div>
                 Sets active World, or unsets if no args provided, use <code>state=off</code> and <code>state=toggle</code> to deactivate or toggle a World, use <code>silent=true</code> to suppress toast messages.
             </div>
         `,
-        aliases: [],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'getchatbook',
-        callback: getChatBookCallback,
-        returns: 'lorebook name',
-        helpString: 'Get a name of the chat-bound lorebook or create a new one if was unbound, and pass it down the pipe.',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'lorebook name if creating a new one, will be auto-generated otherwise',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'create',
-                description: 'create a new lorebook if it doesn\'t exist',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                isRequired: false,
-                acceptsMultiple: false,
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-                defaultValue: 'true',
-            }),
-        ],
-        aliases: ['getchatlore', 'getchatwi'],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'getglobalbooks',
-        callback: getGlobalBooksCallback,
-        returns: 'list of selected lorebook names',
-        helpString: 'Get a list of names of the selected global lorebooks and pass it down the pipe.',
-        aliases: ['getgloballore', 'getglobalwi'],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'getpersonabook',
-        callback: getPersonaBookCallback,
-        returns: 'lorebook name',
+            aliases: [],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'getchatbook',
+            callback: getChatBookCallback,
+            returns: 'lorebook name',
+            helpString:
+                'Get a name of the chat-bound lorebook or create a new one if was unbound, and pass it down the pipe.',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'lorebook name if creating a new one, will be auto-generated otherwise',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'create',
+                    description: "create a new lorebook if it doesn't exist",
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                    defaultValue: 'true',
+                }),
+            ],
+            aliases: ['getchatlore', 'getchatwi'],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'getglobalbooks',
+            callback: getGlobalBooksCallback,
+            returns: 'list of selected lorebook names',
+            helpString: 'Get a list of names of the selected global lorebooks and pass it down the pipe.',
+            aliases: ['getgloballore', 'getglobalwi'],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'getpersonabook',
+            callback: getPersonaBookCallback,
+            returns: 'lorebook name',
 
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'lorebook name if creating a new one, will be auto-generated otherwise',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'create',
-                description: 'create a new lorebook if it doesn\'t exist',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                isRequired: false,
-                acceptsMultiple: false,
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-                defaultValue: 'false',
-            }),
-        ],
-        helpString: 'Get a name of the current persona-bound lorebook and pass it down the pipe. Returns empty string if persona lorebook is not set.',
-        aliases: ['getpersonalore', 'getpersonawi'],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'getcharbook',
-        callback: getCharBookCallback,
-        returns: 'lorebook name or a list of lorebook names',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'type',
-                description: 'type of the lorebook to get, returns a list for "all" and "additional"',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumList: ['primary', 'additional', 'all'],
-                defaultValue: 'primary',
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'lorebook name if creating a new one, will be auto-generated otherwise',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'create',
-                description: 'create a new lorebook if it doesn\'t exist',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                isRequired: false,
-                acceptsMultiple: false,
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-                defaultValue: 'false',
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Character name - or unique character identifier (avatar key). If not provided, the current character is used.',
-                typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                enumProvider: commonEnumProviders.characters('character'),
-            }),
-        ],
-        helpString: 'Get a name of the character-bound lorebook and pass it down the pipe. Returns empty string if character lorebook is not set. Does not work in group chats without providing a character avatar name.',
-        aliases: ['getcharlore', 'getcharwi'],
-    }));
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'lorebook name if creating a new one, will be auto-generated otherwise',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'create',
+                    description: "create a new lorebook if it doesn't exist",
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                    defaultValue: 'false',
+                }),
+            ],
+            helpString:
+                'Get a name of the current persona-bound lorebook and pass it down the pipe. Returns empty string if persona lorebook is not set.',
+            aliases: ['getpersonalore', 'getpersonawi'],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'getcharbook',
+            callback: getCharBookCallback,
+            returns: 'lorebook name or a list of lorebook names',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'type',
+                    description: 'type of the lorebook to get, returns a list for "all" and "additional"',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: ['primary', 'additional', 'all'],
+                    defaultValue: 'primary',
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'lorebook name if creating a new one, will be auto-generated otherwise',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'create',
+                    description: "create a new lorebook if it doesn't exist",
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                    defaultValue: 'false',
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description:
+                        'Character name - or unique character identifier (avatar key). If not provided, the current character is used.',
+                    typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    enumProvider: commonEnumProviders.characters('character'),
+                }),
+            ],
+            helpString:
+                'Get a name of the character-bound lorebook and pass it down the pipe. Returns empty string if character lorebook is not set. Does not work in group chats without providing a character avatar name.',
+            aliases: ['getcharlore', 'getcharwi'],
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'findentry',
-        aliases: ['findlore', 'findwi'],
-        returns: 'UID',
-        callback: findBookEntryCallback,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'field',
-                description: 'field value for fuzzy match (default: key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'key',
-                enumList: localEnumProviders.wiEntryFields(),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'texts', ARGUMENT_TYPE.STRING, true, true,
-            ),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'findentry',
+            aliases: ['findlore', 'findwi'],
+            returns: 'UID',
+            callback: findBookEntryCallback,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'field',
+                    description: 'field value for fuzzy match (default: key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'key',
+                    enumList: localEnumProviders.wiEntryFields(),
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('texts', ARGUMENT_TYPE.STRING, true, true)],
+            helpString: `
             <div>
                 Find a UID of the record from the specified book using the fuzzy match of a field value (default: key) and pass it down the pipe.
             </div>
@@ -1763,37 +1934,39 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'getentryfield',
-        aliases: ['getlorefield', 'getwifield'],
-        callback: getEntryFieldCallback,
-        returns: 'field value',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'field',
-                description: 'field to retrieve (default: content)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'content',
-                enumList: localEnumProviders.wiEntryFields(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'record UID',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.wiUids,
-            }),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'getentryfield',
+            aliases: ['getlorefield', 'getwifield'],
+            callback: getEntryFieldCallback,
+            returns: 'field value',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'field',
+                    description: 'field to retrieve (default: content)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'content',
+                    enumList: localEnumProviders.wiEntryFields(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'record UID',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.wiUids,
+                }),
+            ],
+            helpString: `
             <div>
                 Get a field value (default: content) of the record with the UID from the specified book and pass it down the pipe.
             </div>
@@ -1806,30 +1979,26 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'createentry',
-        callback: createEntryCallback,
-        aliases: ['createlore', 'createwi'],
-        returns: 'UID of the new record',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            new SlashCommandNamedArgument(
-                'key', 'record key', [ARGUMENT_TYPE.STRING], false,
-            ),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'content', [ARGUMENT_TYPE.STRING], false,
-            ),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'createentry',
+            callback: createEntryCallback,
+            aliases: ['createlore', 'createwi'],
+            returns: 'UID of the new record',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                new SlashCommandNamedArgument('key', 'record key', [ARGUMENT_TYPE.STRING], false),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('content', [ARGUMENT_TYPE.STRING], false)],
+            helpString: `
             <div>
                 Create a new record in the specified book with the key and content (both are optional) and pass the UID down the pipe.
             </div>
@@ -1842,40 +2011,38 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'setentryfield',
-        callback: setEntryFieldCallback,
-        aliases: ['setlorefield', 'setwifield'],
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'uid',
-                description: 'record UID',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.wiUids,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'field',
-                description: 'field name (default: content)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'content',
-                enumList: localEnumProviders.wiEntryFields(),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'value', [ARGUMENT_TYPE.STRING], true,
-            ),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'setentryfield',
+            callback: setEntryFieldCallback,
+            aliases: ['setlorefield', 'setwifield'],
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'uid',
+                    description: 'record UID',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.wiUids,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'field',
+                    description: 'field name (default: content)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'content',
+                    enumList: localEnumProviders.wiEntryFields(),
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('value', [ARGUMENT_TYPE.STRING], true)],
+            helpString: `
             <div>
                 Set a field value (default: content) of the record with the UID from the specified book. To set multiple values for key fields, use comma-delimited list as a value.
             </div>
@@ -1888,43 +2055,45 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'wi-set-timed-effect',
-        callback: setTimedEffectCallback,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'uid',
-                description: 'record UID',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.wiUids,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'effect',
-                description: 'effect name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.timedEffects,
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'new state of the effect',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                acceptsMultiple: false,
-                enumList: commonEnumProviders.boolean('onOffToggle')(),
-            }),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'wi-set-timed-effect',
+            callback: setTimedEffectCallback,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'uid',
+                    description: 'record UID',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.wiUids,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'effect',
+                    description: 'effect name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.timedEffects,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'new state of the effect',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    acceptsMultiple: false,
+                    enumList: commonEnumProviders.boolean('onOffToggle')(),
+                }),
+            ],
+            helpString: `
             <div>
                 Set a timed effect for the record with the UID from the specified book. The duration must be set in the entry itself.
                 Will only be applied for the current chat. Enabling an effect that was already active refreshes the duration.
@@ -1939,11 +2108,13 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'wi-get-timed-effect',
-        callback: getTimedEffectCallback,
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'wi-get-timed-effect',
+            callback: getTimedEffectCallback,
+            helpString: `
             <div>
                 Get the current state of the timed effect for the record with the UID from the specified book.
             </div>
@@ -1959,42 +2130,42 @@ function registerWorldInfoSlashCommands() {
                 </ul>
             </div>
         `,
-        returns: 'state of the effect',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'file',
-                description: 'book name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.worlds,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'effect',
-                description: 'effect name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.timedEffects,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'format',
-                description: 'output format',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: ARGUMENT_TYPE.BOOLEAN,
-                enumList: [ARGUMENT_TYPE.BOOLEAN, ARGUMENT_TYPE.NUMBER],
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'record UID',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: localEnumProviders.wiUids,
-            }),
-        ],
-    }));
+            returns: 'state of the effect',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'file',
+                    description: 'book name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.worlds,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'effect',
+                    description: 'effect name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.timedEffects,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'format',
+                    description: 'output format',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: ARGUMENT_TYPE.BOOLEAN,
+                    enumList: [ARGUMENT_TYPE.BOOLEAN, ARGUMENT_TYPE.NUMBER],
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'record UID',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: localEnumProviders.wiUids,
+                }),
+            ],
+        }),
+    );
 }
-
 
 /**
  * Loads the given world into the World Editor.
@@ -2075,9 +2246,11 @@ async function hideWorldEditor() {
 }
 
 function getWIElement(name) {
-    const wiElement = $('#world_info').children().filter(function () {
-        return $(this).text().toLowerCase() === name.toLowerCase();
-    });
+    const wiElement = $('#world_info')
+        .children()
+        .filter(function () {
+            return $(this).text().toLowerCase() === name.toLowerCase();
+        });
 
     return wiElement;
 }
@@ -2110,7 +2283,11 @@ function addMissingWorldInfoFields(data) {
         }
 
         // Ensure that the characterFilter is an object with the expected structure
-        if (!entry.characterFilter || typeof entry.characterFilter !== 'object' || Array.isArray(entry.characterFilter)) {
+        if (
+            !entry.characterFilter ||
+            typeof entry.characterFilter !== 'object' ||
+            Array.isArray(entry.characterFilter)
+        ) {
             entry.characterFilter = {
                 isExclude: false,
                 names: [],
@@ -2197,7 +2374,10 @@ export function sortWorldInfoEntries(data, { customSort = null } = {}) {
 }
 
 function nullWorldInfo() {
-    toastr.info('Create or import a new World Info file first.', 'World Info is not set', { timeOut: 10000, preventDuplicates: true });
+    toastr.info('Create or import a new World Info file first.', 'World Info is not set', {
+        timeOut: 10000,
+        preventDuplicates: true,
+    });
 }
 
 /** @type {Select2Option[]} Cache all keys as selectable dropdown option */
@@ -2213,11 +2393,11 @@ const worldEntryKeyOptionsCache = [];
 function updateWorldEntryKeyOptionsCache(keyOptions, { remove = false, reset = false } = {}) {
     if (!keyOptions.length) return;
     /** @type {Select2Option[]} */
-    const options = keyOptions.map(x => typeof x === 'string' ? { id: getSelect2OptionId(x), text: x } : x);
+    const options = keyOptions.map((x) => (typeof x === 'string' ? { id: getSelect2OptionId(x), text: x } : x));
     if (reset) worldEntryKeyOptionsCache.length = 0;
-    options.forEach(option => {
+    options.forEach((option) => {
         // Update the cache list
-        let cachedEntry = worldEntryKeyOptionsCache.find(x => x.id == option.id);
+        let cachedEntry = worldEntryKeyOptionsCache.find((x) => x.id == option.id);
         if (cachedEntry) {
             cachedEntry.count += !remove ? 1 : -1;
         } else if (!remove) {
@@ -2295,7 +2475,8 @@ function clearEntryList($list) {
 
 //MARK: displayWorldEntries
 async function displayWorldEntries(name, data, navigation = navigation_option.none, flashOnNav = true) {
-    updateEditor = async (navigation, flashOnNav = true) => await displayWorldEntries(name, data, navigation, flashOnNav);
+    updateEditor = async (navigation, flashOnNav = true) =>
+        await displayWorldEntries(name, data, navigation, flashOnNav);
 
     const worldEntriesList = $('#world_popup_entries_list');
     clearEntryList(worldEntriesList);
@@ -2314,44 +2495,51 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
 
     // Regardless of whether success is displayed or not. Make sure the delete button is available.
     // Do not put this code behind.
-    $('#world_popup_delete').off('click').on('click', async () => {
-        const confirmation = await Popup.show.confirm(`Delete the World/Lorebook: "${name}"?`, 'This action is irreversible!');
-        if (!confirmation) {
-            return;
-        }
+    $('#world_popup_delete')
+        .off('click')
+        .on('click', async () => {
+            const confirmation = await Popup.show.confirm(
+                `Delete the World/Lorebook: "${name}"?`,
+                'This action is irreversible!',
+            );
+            if (!confirmation) {
+                return;
+            }
 
-        if (world_info.charLore) {
-            world_info.charLore.forEach((charLore, index) => {
-                if (charLore.extraBooks?.includes(name)) {
-                    const tempCharLore = charLore.extraBooks.filter((e) => e !== name);
-                    if (tempCharLore.length === 0) {
-                        world_info.charLore.splice(index, 1);
-                    } else {
-                        charLore.extraBooks = tempCharLore;
+            if (world_info.charLore) {
+                world_info.charLore.forEach((charLore, index) => {
+                    if (charLore.extraBooks?.includes(name)) {
+                        const tempCharLore = charLore.extraBooks.filter((e) => e !== name);
+                        if (tempCharLore.length === 0) {
+                            world_info.charLore.splice(index, 1);
+                        } else {
+                            charLore.extraBooks = tempCharLore;
+                        }
                     }
-                }
-            });
+                });
 
-            saveSettingsDebounced();
-        }
+                saveSettingsDebounced();
+            }
 
-        // Selected world_info automatically refreshes
-        await deleteWorldInfo(name);
-    });
+            // Selected world_info automatically refreshes
+            await deleteWorldInfo(name);
+        });
 
     // Before printing the WI, we check if we should enable/disable search sorting
     verifyWorldInfoSearchSortRule();
 
     function getDataArray(callback) {
         // Convert the data.entries object into an array
-        let entriesArray = Object.keys(data.entries).map(uid => {
-            const entry = data.entries[uid];
-            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-                return null;
-            }
-            entry.displayIndex = entry.displayIndex ?? entry.uid;
-            return entry;
-        }).filter(entry => entry !== null);
+        let entriesArray = Object.keys(data.entries)
+            .map((uid) => {
+                const entry = data.entries[uid];
+                if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+                    return null;
+                }
+                entry.displayIndex = entry.displayIndex ?? entry.uid;
+                return entry;
+            })
+            .filter((entry) => entry !== null);
 
         // Apply the filter and do the chosen sorting
         entriesArray = addMissingWorldInfoFields(entriesArray);
@@ -2359,7 +2547,7 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
         entriesArray = sortWorldInfoEntries(entriesArray);
 
         // Cache keys
-        const keys = entriesArray.flatMap(entry => [...entry.key, ...entry.keysecondary]);
+        const keys = entriesArray.flatMap((entry) => [...entry.key, ...entry.keysecondary]);
         updateWorldEntryKeyOptionsCache(keys, { reset: true });
 
         // Run the callback for printing this
@@ -2377,7 +2565,7 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
 
     if (typeof navigation === 'number' && Number(navigation) >= 0) {
         const data = getDataArray();
-        const uidIndex = data.findIndex(x => x.uid === navigation);
+        const uidIndex = data.findIndex((x) => x.uid === navigation);
         const perPage = Number(accountStorage.getItem(storageKey)) || perPageDefault;
         startPage = Math.floor(uidIndex / perPage) + 1;
     }
@@ -2415,7 +2603,7 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
 
                 const isCustomOrder = $('#world_info_sort_order').find(':selected').data('rule') === 'custom';
                 if (!isCustomOrder) {
-                    blocks.forEach(block => {
+                    blocks.forEach((block) => {
                         block.find('.drag-handle').remove();
                     });
                 }
@@ -2454,185 +2642,209 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
         });
     }
 
-    $('#world_popup_new').off('click').on('click', () => {
-        const entry = createWorldInfoEntry(name, data);
-        if (entry) updateEditor(entry.uid);
-    });
-
-    $('#world_popup_name_button').off('click').on('click', async () => {
-        await renameWorldInfo(name, data);
-    });
-
-    $('#world_backfill_memos').off('click').on('click', async () => {
-        let counter = 0;
-        for (const entry of Object.values(data.entries)) {
-            if (!entry.comment && Array.isArray(entry.key) && entry.key.length > 0) {
-                entry.comment = entry.key.join(', ').slice(0, MAX_COMMENT_LENGTH);
-                setWIOriginalDataValue(data, entry.uid, 'comment', entry.comment);
-                counter++;
-            }
-        }
-
-        if (counter > 0) {
-            toastr.info(`Backfilled ${counter} titles`);
-            await saveWorldInfo(name, data);
-            updateEditor(navigation_option.previous);
-        }
-    });
-
-    $('#world_apply_current_sorting').off('click').on('click', async () => {
-        const entryCount = Object.keys(data.entries).length;
-
-        const contentEl = document.createElement('div');
-
-        const heading = document.createElement('h3');
-        heading.textContent = t`Apply Current Sorting`;
-        contentEl.appendChild(heading);
-
-        const description = document.createElement('span');
-        const descriptionText = document.createElement('p');
-        descriptionText.innerHTML = t`Assigns Order values to all entries based on their current sort position.`;
-        contentEl.appendChild(descriptionText);
-        const descriptionDetail = document.createElement('p');
-        descriptionDetail.innerHTML = t`Entries are ordered <b>descending</b> by default — the first entry in the list gets the highest value and will be inserted first into the prompt.`;
-        contentEl.appendChild(descriptionDetail);
-        const entryCountText = document.createElement('small');
-        entryCountText.textContent = t`(${entryCount} entries total)`;
-        contentEl.appendChild(entryCountText);
-        contentEl.appendChild(description);
-
-        const warningEl = document.createElement('div');
-        contentEl.appendChild(warningEl);
-
-        /** @type {(startInput: HTMLInputElement, stepInput: HTMLInputElement, ascendingInput: HTMLInputElement) => void} */
-        const updateWarning = (startInput, stepInput, ascendingInput) => {
-            const startVal = Number(startInput.value);
-            const stepVal = Number(stepInput.value);
-            const isAscending = ascendingInput.checked;
-            if (!isAscending && !isNaN(startVal) && !isNaN(stepVal) && startVal - (entryCount - 1) * stepVal < 0) {
-                setInfoBlock(warningEl, t`Some entries will be clamped to Order 0, causing collisions at the bottom. The last entry would reach ${startVal - (entryCount - 1) * stepVal} (${entryCount} entries, step ${stepVal}).`, 'warning');
-            } else {
-                clearInfoBlock(warningEl);
-            }
-        };
-
-        /** @type {import('./popup.js').CustomPopupInput[]} */
-        const customInputs = [
-            {
-                id: 'wi_sort_start',
-                label: t`Starting value`,
-                tooltip: t`The Order value assigned to the first entry. In descending mode, values count down from here; in ascending mode, values count up from here.` + ' ' + t`(${entryCount} entries total)`,
-                type: 'number',
-                defaultState: '100',
-                min: 0,
-                step: 1,
-                autoFocus: true,
-            },
-            {
-                id: 'wi_sort_step',
-                label: t`Step`,
-                tooltip: t`The gap between each Order value. For example, a step of 5 produces values like 100, 95, 90... (descending) or 0, 5, 10... (ascending).`,
-                type: 'number',
-                defaultState: '1',
-                min: 1,
-                step: 1,
-            },
-            {
-                id: 'wi_sort_ascending',
-                label: t`Ascending order`,
-                tooltip: t`When checked, Order values count upward from the starting value (first sorted entry gets the lowest Order). When unchecked, values count downward (first sorted entry gets the highest Order).`,
-                type: 'checkbox',
-                defaultState: false,
-            },
-        ];
-
-        const popup = new Popup(contentEl, POPUP_TYPE.TEXT, null, {
-            okButton: t`Apply`,
-            cancelButton: t`Cancel`,
-            customInputs,
+    $('#world_popup_new')
+        .off('click')
+        .on('click', () => {
+            const entry = createWorldInfoEntry(name, data);
+            if (entry) updateEditor(entry.uid);
         });
 
-        const startInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_start'));
-        const stepInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_step'));
-        const ascendingInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_ascending'));
-        startInput.addEventListener('input', () => updateWarning(startInput, stepInput, ascendingInput));
-        stepInput.addEventListener('input', () => updateWarning(startInput, stepInput, ascendingInput));
-        ascendingInput.addEventListener('change', () => updateWarning(startInput, stepInput, ascendingInput));
-        updateWarning(startInput, stepInput, ascendingInput);
-
-        const result = await popup.show();
-        if (result !== POPUP_RESULT.AFFIRMATIVE) return;
-
-        const start = Number(popup.inputResults.get('wi_sort_start') ?? '100');
-        const step = Number(popup.inputResults.get('wi_sort_step') ?? '1');
-        const ascending = Boolean(popup.inputResults.get('wi_sort_ascending'));
-
-        if (isNaN(start) || start < 0) {
-            toastr.error(t`Invalid starting value: ${start}`, t`Apply Current Sorting`);
-            return;
-        }
-        if (isNaN(step) || step < 1) {
-            toastr.error(t`Invalid step value: ${step}`, t`Apply Current Sorting`);
-            return;
-        }
-        if (!ascending && start < entryCount) {
-            toastr.warning(t`A starting value lower than the entry count has been chosen. All entries below that will default to 0.`, t`Apply Current Sorting`);
-        }
-
-        // We need to sort the entries here, as the data source isn't sorted
-        const entries = Object.values(data.entries);
-        sortWorldInfoEntries(entries);
-
-        let updated = 0;
-        entries.forEach((entry, index) => {
-            const newOrder = ascending
-                ? start + index * step
-                : Math.max(start - index * step, 0);
-            if (entry.order === newOrder) return;
-
-            entry.order = newOrder;
-            setWIOriginalDataValue(data, entry.uid, 'order', entry.order);
-            updated++;
+    $('#world_popup_name_button')
+        .off('click')
+        .on('click', async () => {
+            await renameWorldInfo(name, data);
         });
 
-        if (updated > 0) {
-            toastr.info(t`Updated ${updated} Order values`, t`Apply Current Sorting`);
-            await saveWorldInfo(name, data, true);
-            updateEditor(navigation_option.previous);
-        } else {
-            toastr.info(t`All values up to date`, t`Apply Current Sorting`);
-        }
-    });
-
-    $('#world_popup_export').off('click').on('click', () => {
-        if (name && data) {
-            const jsonValue = JSON.stringify(data);
-            const fileName = `${name}.json`;
-            download(jsonValue, fileName, 'application/json');
-        }
-    });
-
-    $('#world_duplicate').off('click').on('click', async () => {
-        // Find current name for the world selected
-        const selectedIndex = String($('#world_editor_select').find(':selected').val());
-        const worldName = world_names[selectedIndex] || null;
-
-        // Use the current name as default input, then ask user for the name
-        const tempName = getFreeWorldName(worldName);
-        const finalName = await Popup.show.input('Create a new World Info?', 'Enter a name for the new file:', tempName);
-
-        if (finalName) {
-            await saveWorldInfo(finalName, data, true);
-            await updateWorldInfoList();
-
-            const selectedIndex = world_names.indexOf(finalName);
-            if (selectedIndex !== -1) {
-                $('#world_editor_select').val(selectedIndex).trigger('change');
-            } else {
-                await hideWorldEditor();
+    $('#world_backfill_memos')
+        .off('click')
+        .on('click', async () => {
+            let counter = 0;
+            for (const entry of Object.values(data.entries)) {
+                if (!entry.comment && Array.isArray(entry.key) && entry.key.length > 0) {
+                    entry.comment = entry.key.join(', ').slice(0, MAX_COMMENT_LENGTH);
+                    setWIOriginalDataValue(data, entry.uid, 'comment', entry.comment);
+                    counter++;
+                }
             }
-        }
-    });
+
+            if (counter > 0) {
+                toastr.info(`Backfilled ${counter} titles`);
+                await saveWorldInfo(name, data);
+                updateEditor(navigation_option.previous);
+            }
+        });
+
+    $('#world_apply_current_sorting')
+        .off('click')
+        .on('click', async () => {
+            const entryCount = Object.keys(data.entries).length;
+
+            const contentEl = document.createElement('div');
+
+            const heading = document.createElement('h3');
+            heading.textContent = t`Apply Current Sorting`;
+            contentEl.appendChild(heading);
+
+            const description = document.createElement('span');
+            const descriptionText = document.createElement('p');
+            descriptionText.innerHTML = t`Assigns Order values to all entries based on their current sort position.`;
+            contentEl.appendChild(descriptionText);
+            const descriptionDetail = document.createElement('p');
+            descriptionDetail.innerHTML = t`Entries are ordered <b>descending</b> by default — the first entry in the list gets the highest value and will be inserted first into the prompt.`;
+            contentEl.appendChild(descriptionDetail);
+            const entryCountText = document.createElement('small');
+            entryCountText.textContent = t`(${entryCount} entries total)`;
+            contentEl.appendChild(entryCountText);
+            contentEl.appendChild(description);
+
+            const warningEl = document.createElement('div');
+            contentEl.appendChild(warningEl);
+
+            /** @type {(startInput: HTMLInputElement, stepInput: HTMLInputElement, ascendingInput: HTMLInputElement) => void} */
+            const updateWarning = (startInput, stepInput, ascendingInput) => {
+                const startVal = Number(startInput.value);
+                const stepVal = Number(stepInput.value);
+                const isAscending = ascendingInput.checked;
+                if (!isAscending && !isNaN(startVal) && !isNaN(stepVal) && startVal - (entryCount - 1) * stepVal < 0) {
+                    setInfoBlock(
+                        warningEl,
+                        t`Some entries will be clamped to Order 0, causing collisions at the bottom. The last entry would reach ${startVal - (entryCount - 1) * stepVal} (${entryCount} entries, step ${stepVal}).`,
+                        'warning',
+                    );
+                } else {
+                    clearInfoBlock(warningEl);
+                }
+            };
+
+            /** @type {import('./popup.js').CustomPopupInput[]} */
+            const customInputs = [
+                {
+                    id: 'wi_sort_start',
+                    label: t`Starting value`,
+                    tooltip:
+                        t`The Order value assigned to the first entry. In descending mode, values count down from here; in ascending mode, values count up from here.` +
+                        ' ' +
+                        t`(${entryCount} entries total)`,
+                    type: 'number',
+                    defaultState: '100',
+                    min: 0,
+                    step: 1,
+                    autoFocus: true,
+                },
+                {
+                    id: 'wi_sort_step',
+                    label: t`Step`,
+                    tooltip: t`The gap between each Order value. For example, a step of 5 produces values like 100, 95, 90... (descending) or 0, 5, 10... (ascending).`,
+                    type: 'number',
+                    defaultState: '1',
+                    min: 1,
+                    step: 1,
+                },
+                {
+                    id: 'wi_sort_ascending',
+                    label: t`Ascending order`,
+                    tooltip: t`When checked, Order values count upward from the starting value (first sorted entry gets the lowest Order). When unchecked, values count downward (first sorted entry gets the highest Order).`,
+                    type: 'checkbox',
+                    defaultState: false,
+                },
+            ];
+
+            const popup = new Popup(contentEl, POPUP_TYPE.TEXT, null, {
+                okButton: t`Apply`,
+                cancelButton: t`Cancel`,
+                customInputs,
+            });
+
+            const startInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_start'));
+            const stepInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_step'));
+            const ascendingInput = /** @type {HTMLInputElement} */ (popup.dlg.querySelector('#wi_sort_ascending'));
+            startInput.addEventListener('input', () => updateWarning(startInput, stepInput, ascendingInput));
+            stepInput.addEventListener('input', () => updateWarning(startInput, stepInput, ascendingInput));
+            ascendingInput.addEventListener('change', () => updateWarning(startInput, stepInput, ascendingInput));
+            updateWarning(startInput, stepInput, ascendingInput);
+
+            const result = await popup.show();
+            if (result !== POPUP_RESULT.AFFIRMATIVE) return;
+
+            const start = Number(popup.inputResults.get('wi_sort_start') ?? '100');
+            const step = Number(popup.inputResults.get('wi_sort_step') ?? '1');
+            const ascending = Boolean(popup.inputResults.get('wi_sort_ascending'));
+
+            if (isNaN(start) || start < 0) {
+                toastr.error(t`Invalid starting value: ${start}`, t`Apply Current Sorting`);
+                return;
+            }
+            if (isNaN(step) || step < 1) {
+                toastr.error(t`Invalid step value: ${step}`, t`Apply Current Sorting`);
+                return;
+            }
+            if (!ascending && start < entryCount) {
+                toastr.warning(
+                    t`A starting value lower than the entry count has been chosen. All entries below that will default to 0.`,
+                    t`Apply Current Sorting`,
+                );
+            }
+
+            // We need to sort the entries here, as the data source isn't sorted
+            const entries = Object.values(data.entries);
+            sortWorldInfoEntries(entries);
+
+            let updated = 0;
+            entries.forEach((entry, index) => {
+                const newOrder = ascending ? start + index * step : Math.max(start - index * step, 0);
+                if (entry.order === newOrder) return;
+
+                entry.order = newOrder;
+                setWIOriginalDataValue(data, entry.uid, 'order', entry.order);
+                updated++;
+            });
+
+            if (updated > 0) {
+                toastr.info(t`Updated ${updated} Order values`, t`Apply Current Sorting`);
+                await saveWorldInfo(name, data, true);
+                updateEditor(navigation_option.previous);
+            } else {
+                toastr.info(t`All values up to date`, t`Apply Current Sorting`);
+            }
+        });
+
+    $('#world_popup_export')
+        .off('click')
+        .on('click', () => {
+            if (name && data) {
+                const jsonValue = JSON.stringify(data);
+                const fileName = `${name}.json`;
+                download(jsonValue, fileName, 'application/json');
+            }
+        });
+
+    $('#world_duplicate')
+        .off('click')
+        .on('click', async () => {
+            // Find current name for the world selected
+            const selectedIndex = String($('#world_editor_select').find(':selected').val());
+            const worldName = world_names[selectedIndex] || null;
+
+            // Use the current name as default input, then ask user for the name
+            const tempName = getFreeWorldName(worldName);
+            const finalName = await Popup.show.input(
+                'Create a new World Info?',
+                'Enter a name for the new file:',
+                tempName,
+            );
+
+            if (finalName) {
+                await saveWorldInfo(finalName, data, true);
+                await updateWorldInfoList();
+
+                const selectedIndex = world_names.indexOf(finalName);
+                if (selectedIndex !== -1) {
+                    $('#world_editor_select').val(selectedIndex).trigger('change');
+                } else {
+                    await hideWorldEditor();
+                }
+            }
+        });
 
     // Check if a sortable instance exists
     if (worldEntriesList.sortable('instance') !== undefined) {
@@ -2662,7 +2874,11 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
                 setWIOriginalDataValue(data, uid, 'extensions.display_index', item.displayIndex);
             });
 
-            console.table(Object.keys(data.entries).map(uid => data.entries[uid]).map(x => ({ uid: x.uid, key: x.key.join(','), displayIndex: x.displayIndex })));
+            console.table(
+                Object.keys(data.entries)
+                    .map((uid) => data.entries[uid])
+                    .map((x) => ({ uid: x.uid, key: x.key.join(','), displayIndex: x.displayIndex })),
+            );
 
             await saveWorldInfo(name, data);
         },
@@ -2672,42 +2888,42 @@ async function displayWorldEntries(name, data, navigation = navigation_option.no
 }
 
 export const originalWIDataKeyMap = {
-    'displayIndex': 'extensions.display_index',
-    'excludeRecursion': 'extensions.exclude_recursion',
-    'preventRecursion': 'extensions.prevent_recursion',
-    'delayUntilRecursion': 'extensions.delay_until_recursion',
-    'selectiveLogic': 'selectiveLogic',
-    'comment': 'comment',
-    'constant': 'constant',
-    'order': 'insertion_order',
-    'depth': 'extensions.depth',
-    'probability': 'extensions.probability',
-    'position': 'extensions.position',
-    'role': 'extensions.role',
-    'content': 'content',
-    'enabled': 'enabled',
-    'key': 'keys',
-    'keysecondary': 'secondary_keys',
-    'selective': 'selective',
-    'matchWholeWords': 'extensions.match_whole_words',
-    'useGroupScoring': 'extensions.use_group_scoring',
-    'caseSensitive': 'extensions.case_sensitive',
-    'matchPersonaDescription': 'extensions.match_persona_description',
-    'matchCharacterDescription': 'extensions.match_character_description',
-    'matchCharacterPersonality': 'extensions.match_character_personality',
-    'matchCharacterDepthPrompt': 'extensions.match_character_depth_prompt',
-    'matchScenario': 'extensions.match_scenario',
-    'matchCreatorNotes': 'extensions.match_creator_notes',
-    'scanDepth': 'extensions.scan_depth',
-    'automationId': 'extensions.automation_id',
-    'vectorized': 'extensions.vectorized',
-    'groupOverride': 'extensions.group_override',
-    'groupWeight': 'extensions.group_weight',
-    'sticky': 'extensions.sticky',
-    'cooldown': 'extensions.cooldown',
-    'delay': 'extensions.delay',
-    'triggers': 'extensions.triggers',
-    'ignoreBudget': 'extensions.ignore_budget',
+    displayIndex: 'extensions.display_index',
+    excludeRecursion: 'extensions.exclude_recursion',
+    preventRecursion: 'extensions.prevent_recursion',
+    delayUntilRecursion: 'extensions.delay_until_recursion',
+    selectiveLogic: 'selectiveLogic',
+    comment: 'comment',
+    constant: 'constant',
+    order: 'insertion_order',
+    depth: 'extensions.depth',
+    probability: 'extensions.probability',
+    position: 'extensions.position',
+    role: 'extensions.role',
+    content: 'content',
+    enabled: 'enabled',
+    key: 'keys',
+    keysecondary: 'secondary_keys',
+    selective: 'selective',
+    matchWholeWords: 'extensions.match_whole_words',
+    useGroupScoring: 'extensions.use_group_scoring',
+    caseSensitive: 'extensions.case_sensitive',
+    matchPersonaDescription: 'extensions.match_persona_description',
+    matchCharacterDescription: 'extensions.match_character_description',
+    matchCharacterPersonality: 'extensions.match_character_personality',
+    matchCharacterDepthPrompt: 'extensions.match_character_depth_prompt',
+    matchScenario: 'extensions.match_scenario',
+    matchCreatorNotes: 'extensions.match_creator_notes',
+    scanDepth: 'extensions.scan_depth',
+    automationId: 'extensions.automation_id',
+    vectorized: 'extensions.vectorized',
+    groupOverride: 'extensions.group_override',
+    groupWeight: 'extensions.group_weight',
+    sticky: 'extensions.sticky',
+    cooldown: 'extensions.cooldown',
+    delay: 'extensions.delay',
+    triggers: 'extensions.triggers',
+    ignoreBudget: 'extensions.ignore_budget',
 };
 
 /** Checks the state of the current search, and adds/removes the search sorting option accordingly */
@@ -2742,7 +2958,7 @@ function verifyWorldInfoSearchSortRule() {
  */
 export function setWIOriginalDataValue(data, uid, key, value) {
     if (data.originalData && Array.isArray(data.originalData.entries)) {
-        let originalEntry = data.originalData.entries.find(x => x.uid === uid);
+        let originalEntry = data.originalData.entries.find((x) => x.uid === uid);
 
         if (!originalEntry) {
             return;
@@ -2762,7 +2978,7 @@ export function deleteWIOriginalDataValue(data, uid) {
     if (data.originalData && Array.isArray(data.originalData.entries)) {
         // Non-strict equality is used here to allow for both string and number comparisons
         // @eslint-disable-next-line eqeqeq
-        const originalIndex = data.originalData.entries.findIndex(x => x.uid == uid);
+        const originalIndex = data.originalData.entries.findIndex((x) => x.uid == uid);
 
         if (originalIndex >= 0) {
             data.originalData.entries.splice(originalIndex, 1);
@@ -2812,7 +3028,8 @@ export function splitKeywordsAndRegexes(input) {
 function customTokenizer(input, _selection, callback) {
     let current = input.term;
 
-    let insideRegex = false, regexClosed = false;
+    let insideRegex = false,
+        regexClosed = false;
 
     // Go over the input and check the current state, if we can get a token
     for (let i = 0; i < current.length; i++) {
@@ -2845,8 +3062,8 @@ function customTokenizer(input, _selection, callback) {
 
                 // Last chance to check for valid regex again. Because it might have been valid while typing, but now is not valid anymore and contains commas we need to split.
                 if (token.startsWith('/') && !isRegex) {
-                    const tokens = token.split(',').map(x => x.trim());
-                    tokens.forEach(x => callback({ id: getSelect2OptionId(x), text: x }));
+                    const tokens = token.split(',').map((x) => x.trim());
+                    tokens.forEach((x) => callback({ id: getSelect2OptionId(x), text: x }));
                 } else {
                     callback({ id: getSelect2OptionId(token), text: token });
                 }
@@ -2924,7 +3141,9 @@ export function parseRegexFromString(input) {
  */
 function enableKeysInputHelper({ template, entry, entryPropName, originalDataValueName, name, data }) {
     const isFancyInput = !isMobile() && !power_user.wi_key_input_plaintext;
-    const input = isFancyInput ? template.find(`select[name="${entryPropName}"]`) : template.find(`textarea[name="${entryPropName}"]`);
+    const input = isFancyInput
+        ? template.find(`select[name="${entryPropName}"]`)
+        : template.find(`textarea[name="${entryPropName}"]`);
     input.data('uid', entry.uid);
     input[0].dataset.macros = ''; // active
     input.on('click', function (event) {
@@ -2936,18 +3155,31 @@ function enableKeysInputHelper({ template, entry, entryPropName, originalDataVal
         const isRegex = isValidRegex(item.text);
         if (isRegex) {
             content.html(highlightRegex(item.text));
-            content.addClass('regex_item').prepend($('<span>').addClass('regex_icon').text('•*').attr('title', 'Regex'));
+            content
+                .addClass('regex_item')
+                .prepend($('<span>').addClass('regex_icon').text('•*').attr('title', 'Regex'));
         }
         if (searchStyle && item.count) {
             const wrapper = $('<span>').addClass('result_block').append(content);
-            wrapper.append($('<span>').addClass('item_count').text(item.count).attr('title', `Used as a key ${item.count} ${item.count != 1 ? 'times' : 'time'} in this lorebook`));
+            wrapper.append(
+                $('<span>')
+                    .addClass('item_count')
+                    .text(item.count)
+                    .attr(
+                        'title',
+                        `Used as a key ${item.count} ${item.count != 1 ? 'times' : 'time'} in this lorebook`,
+                    ),
+            );
             return wrapper;
         }
         return content;
     }
 
     if (isFancyInput) {
-        select2ModifyOptions(input, entry[entryPropName], { select: true, changeEventArgs: { skipReset: true, noSave: true } });
+        select2ModifyOptions(input, entry[entryPropName], {
+            select: true,
+            changeEventArgs: { skipReset: true, noSave: true },
+        });
         input.select2({
             ajax: dynamicSelect2DataViaAjax(() => worldEntryKeyOptionsCache),
             tags: true,
@@ -2955,8 +3187,8 @@ function enableKeysInputHelper({ template, entry, entryPropName, originalDataVal
             // @ts-ignore
             tokenizer: customTokenizer,
             placeholder: input.attr('placeholder'),
-            templateResult: item => templateStyling(item, { searchStyle: true }),
-            templateSelection: item => templateStyling(item),
+            templateResult: (item) => templateStyling(item, { searchStyle: true }),
+            templateSelection: (item) => templateStyling(item),
         });
 
         // TypeScript-safe event handler
@@ -2966,7 +3198,9 @@ function enableKeysInputHelper({ template, entry, entryPropName, originalDataVal
          */
         input.on('change', async function (_event, arg) {
             const uid = $(this).data('uid');
-            const keys = ($(this).select2('data')).map(x => x.text);
+            const keys = $(this)
+                .select2('data')
+                .map((x) => x.text);
             const skipReset = arg?.skipReset ?? false;
             const noSave = arg?.noSave ?? false;
             if (!skipReset) await resetScrollHeight(this);
@@ -2978,32 +3212,38 @@ function enableKeysInputHelper({ template, entry, entryPropName, originalDataVal
             $(this).toggleClass('empty', !data.entries[uid][entryPropName].length);
             // Update the commentInput's placeholder for primary keys
             if (entryPropName === 'key') {
-                const commentInput = $(_event.currentTarget).closest('.world_entry_form').find('textarea[name="comment"]');
+                const commentInput = $(_event.currentTarget)
+                    .closest('.world_entry_form')
+                    .find('textarea[name="comment"]');
                 setCommentPlaceholder(data.entries[uid][entryPropName].join(', '), commentInput);
             }
         });
 
         input.toggleClass('empty', !entry[entryPropName].length);
-        input.on('select2:select', event => updateWorldEntryKeyOptionsCache([event.params.data]));
-        input.on('select2:unselect', event => updateWorldEntryKeyOptionsCache([event.params.data], { remove: true }));
+        input.on('select2:select', (event) => updateWorldEntryKeyOptionsCache([event.params.data]));
+        input.on('select2:unselect', (event) => updateWorldEntryKeyOptionsCache([event.params.data], { remove: true }));
 
-        select2ChoiceClickSubscribe(input, target => {
-            const key = $(target.closest('.regex-highlight, .item')).text();
-            const selected = input.val();
-            if (!Array.isArray(selected)) return;
-            var index = selected.indexOf(getSelect2OptionId(key));
-            if (index > -1) selected.splice(index, 1);
-            input.val(selected).trigger('change');
-            updateWorldEntryKeyOptionsCache([key], { remove: true });
-            input.next('span.select2-container').find('textarea').val(key).trigger('input');
-        }, { openDrawer: true });
+        select2ChoiceClickSubscribe(
+            input,
+            (target) => {
+                const key = $(target.closest('.regex-highlight, .item')).text();
+                const selected = input.val();
+                if (!Array.isArray(selected)) return;
+                var index = selected.indexOf(getSelect2OptionId(key));
+                if (index > -1) selected.splice(index, 1);
+                input.val(selected).trigger('change');
+                updateWorldEntryKeyOptionsCache([key], { remove: true });
+                input.next('span.select2-container').find('textarea').val(key).trigger('input');
+            },
+            { openDrawer: true },
+        );
     } else {
         template.find(`select[name="${entryPropName}"]`).hide();
         input.show();
         /**
-        * @param {Event} _event
-        * @param {{ skipReset?: boolean, noSave?: boolean }} [arg]
-        */
+         * @param {Event} _event
+         * @param {{ skipReset?: boolean, noSave?: boolean }} [arg]
+         */
         input.on('change', async function (_event, arg) {
             const uid = $(this).data('uid');
             const value = String($(this).val());
@@ -3018,7 +3258,9 @@ function enableKeysInputHelper({ template, entry, entryPropName, originalDataVal
             }
             // Update the commentInput's placeholder for primary keys
             if (entryPropName === 'key') {
-                const commentInput = $(_event.currentTarget).closest('.world_entry_form').find('textarea[name="comment"]');
+                const commentInput = $(_event.currentTarget)
+                    .closest('.world_entry_form')
+                    .find('textarea[name="comment"]');
                 setCommentPlaceholder(value, commentInput);
             }
         });
@@ -3045,7 +3287,7 @@ function handleMatchCheckboxHelper({ template, entry, fieldName, data, name }) {
         const value = $(this).prop('checked');
         data.entries[uid][fieldName] = value;
         setWIOriginalDataValue(data, uid, key, data.entries[uid][fieldName]);
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
     checkBoxElem.prop('checked', !!entry[fieldName]).trigger('input', { noSave: true });
 }
@@ -3061,11 +3303,21 @@ function updatePosOrdDisplayHelper({ template, data, uid }) {
     let entry = data.entries[uid];
     let posText = entry.position;
     switch (entry.position) {
-        case 0: posText = '↑CD'; break;
-        case 1: posText = 'CD↓'; break;
-        case 2: posText = '↑AN'; break;
-        case 3: posText = 'AN↓'; break;
-        case 4: posText = `@D${entry.depth}`; break;
+        case 0:
+            posText = '↑CD';
+            break;
+        case 1:
+            posText = 'CD↓';
+            break;
+        case 2:
+            posText = '↑AN';
+            break;
+        case 3:
+            posText = 'AN↓';
+            break;
+        case 4:
+            posText = `@D${entry.depth}`;
+            break;
     }
     template.find('.world_entry_form_position_value').text(`(${posText} ${entry.order})`);
 }
@@ -3131,18 +3383,21 @@ function handleCharacterFilterChangeHelper({ characterFilter, data, entry, name 
         if ((!selected || selected?.length === 0) && !data.entries[uid].characterFilter?.isExclude) {
             delete data.entries[uid].characterFilter;
         } else {
-            const names = selected.filter('[data-type="character"]').map((_, e) => e instanceof HTMLOptionElement && e.innerText).toArray();
-            const tags = selected.filter('[data-type="tag"]').map((_, e) => e instanceof HTMLOptionElement && e.value).toArray();
-            Object.assign(
-                data.entries[uid],
-                {
-                    characterFilter: {
-                        isExclude: data.entries[uid].characterFilter?.isExclude ?? false,
-                        names: names,
-                        tags: tags,
-                    },
+            const names = selected
+                .filter('[data-type="character"]')
+                .map((_, e) => e instanceof HTMLOptionElement && e.innerText)
+                .toArray();
+            const tags = selected
+                .filter('[data-type="tag"]')
+                .map((_, e) => e instanceof HTMLOptionElement && e.value)
+                .toArray();
+            Object.assign(data.entries[uid], {
+                characterFilter: {
+                    isExclude: data.entries[uid].characterFilter?.isExclude ?? false,
+                    names: names,
+                    tags: tags,
                 },
-            );
+            });
         }
         setWIOriginalDataValue(data, uid, 'character_filter', data.entries[uid].characterFilter);
         await saveWorldInfo(name, data);
@@ -3170,7 +3425,7 @@ function handleProbabilityInputHelper({ probabilityInput, data, entry, name }) {
             }
         }
         setWIOriginalDataValue(data, uid, 'extensions.probability', data.entries[uid].probability);
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
     probabilityInput.val(entry.probability).trigger('input', { noSave: true });
     probabilityInput.css('width', 'calc(3em + 15px)');
@@ -3192,7 +3447,7 @@ function handleProbabilityToggleHelper({ probabilityToggle, data, entry, name, p
         const value = $(this).prop('checked');
         data.entries[uid].useProbability = value;
         const probabilityContainer = $(this).closest('.world_entry').find('.probabilityContainer');
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
         value ? probabilityContainer.show() : probabilityContainer.hide();
         if (value && data.entries[uid].probability === null) {
             data.entries[uid].probability = 100;
@@ -3221,10 +3476,17 @@ function handleBooleanSelectHelper({ selectElem, entry, entryKey, data, name }) 
         const uid = $(this).data('uid');
         const value = $(this).val();
         data.entries[uid][entryKey] = value === 'null' ? null : value === 'true';
-        setWIOriginalDataValue(data, uid, `extensions.${entryKey.replace(/[A-Z]/g, m => `_${m.toLowerCase()}`)}`, data.entries[uid][entryKey]);
-        !noSave && await saveWorldInfo(name, data);
+        setWIOriginalDataValue(
+            data,
+            uid,
+            `extensions.${entryKey.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`,
+            data.entries[uid][entryKey],
+        );
+        !noSave && (await saveWorldInfo(name, data));
     });
-    selectElem.val((entry[entryKey] === null || entry[entryKey] === undefined) ? 'null' : entry[entryKey] ? 'true' : 'false').trigger('input', { noSave: true });
+    selectElem
+        .val(entry[entryKey] === null || entry[entryKey] === undefined ? 'null' : entry[entryKey] ? 'true' : 'false')
+        .trigger('input', { noSave: true });
 }
 
 /**
@@ -3254,8 +3516,13 @@ function handleNumberInputHelper({ inputElem, entry, entryKey, data, name, min, 
             }
         }
         data.entries[uid][entryKey] = !isNaN(value) ? value : null;
-        setWIOriginalDataValue(data, uid, `extensions.${entryKey.replace(/[A-Z]/g, m => `_${m.toLowerCase()}`)}`, data.entries[uid][entryKey]);
-        !noSave && await saveWorldInfo(name, data);
+        setWIOriginalDataValue(
+            data,
+            uid,
+            `extensions.${entryKey.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)}`,
+            data.entries[uid][entryKey],
+        );
+        !noSave && (await saveWorldInfo(name, data));
     });
     inputElem.val(entry[entryKey] ?? (clamp ? min : '')).trigger('input', { noSave: true });
 }
@@ -3296,9 +3563,10 @@ function handleEntryStateSelectorHelper({ entryStateSelector, entry, data, name 
                 setWIOriginalDataValue(data, uid, 'extensions.vectorized', true);
                 break;
         }
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
-    const entryState = () => entry.constant === true ? 'constant' : entry.vectorized === true ? 'vectorized' : 'normal';
+    const entryState = () =>
+        entry.constant === true ? 'constant' : entry.vectorized === true ? 'vectorized' : 'normal';
     entryStateSelector.find(`option[value=${entryState()}]`).prop('selected', true).trigger('input', { noSave: true });
 }
 
@@ -3337,7 +3605,7 @@ function handleEntryKillSwitchHelper({ entryKillSwitch, entry, data, name, templ
 function setCommentPlaceholder(keys, commentInput) {
     // Limit placeholder text to avoid performance issues.
     keys = keys.slice(0, MAX_COMMENT_LENGTH);
-    commentInput.attr('placeholder', (keys || t`Entry Title/Memo`));
+    commentInput.attr('placeholder', keys || t`Entry Title/Memo`);
 }
 
 /**
@@ -3366,10 +3634,10 @@ export async function getWorldEntry(name, data, entry) {
     commentInput.on('input', async function (_, { skipReset = false, noSave = false } = {}) {
         const uid = $(this).data('uid');
         const value = $(this).val();
-        !skipReset && await resetScrollHeight(this);
+        !skipReset && (await resetScrollHeight(this));
         data.entries[uid].comment = value;
         setWIOriginalDataValue(data, uid, 'comment', data.entries[uid].comment);
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
     commentInput.val(entry.comment).trigger('input', { skipReset: true, noSave: true });
 
@@ -3382,18 +3650,29 @@ export async function getWorldEntry(name, data, entry) {
         data.entries[uid].order = !isNaN(value) ? value : 0;
         updatePosOrdDisplayHelper({ template: headerTemplate, data, uid });
         setWIOriginalDataValue(data, uid, 'insertion_order', data.entries[uid].order);
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
     orderInput.val(entry.order).trigger('input', { noSave: true });
     orderInput.css('width', 'calc(3em + 15px)');
 
     // Probability
-    handleProbabilityInputHelper({ probabilityInput: headerTemplate.find('input[name="probability"]'), data, entry, name });
+    handleProbabilityInputHelper({
+        probabilityInput: headerTemplate.find('input[name="probability"]'),
+        data,
+        entry,
+        name,
+    });
 
     // Depth
     handleNumberInputHelper({
         inputElem: headerTemplate.find('input[name="depth"]'),
-        entry, entryKey: 'depth', data, name, min: 0, max: MAX_SCAN_DEPTH, clamp: false,
+        entry,
+        entryKey: 'depth',
+        data,
+        name,
+        min: 0,
+        max: MAX_SCAN_DEPTH,
+        clamp: false,
     });
     headerTemplate.find('input[name="depth"]').css('width', 'calc(3em + 15px)');
 
@@ -3401,7 +3680,7 @@ export async function getWorldEntry(name, data, entry) {
     if (entry.position === undefined) entry.position = 0;
     const positionInput = headerTemplate.find('select[name="position"]');
     positionInput.data('uid', entry.uid);
-    positionInput.on('click', e => e.stopPropagation());
+    positionInput.on('click', (e) => e.stopPropagation());
     positionInput.on('input', async function (_, { noSave = false } = {}) {
         const uid = $(this).data('uid');
         const value = Number($(this).val());
@@ -3421,98 +3700,117 @@ export async function getWorldEntry(name, data, entry) {
         setWIOriginalDataValue(data, uid, 'position', data.entries[uid].position == 0 ? 'before_char' : 'after_char');
         setWIOriginalDataValue(data, uid, 'extensions.position', data.entries[uid].position);
         setWIOriginalDataValue(data, uid, 'extensions.role', data.entries[uid].role);
-        !noSave && await saveWorldInfo(name, data);
+        !noSave && (await saveWorldInfo(name, data));
     });
-    const roleValue = entry.position === world_info_position.atDepth ? String(entry.role ?? extension_prompt_roles.SYSTEM) : '';
-    headerTemplate.find(`select[name="position"] option[value="${entry.position}"][data-role="${roleValue}"]`).prop('selected', true).trigger('input', { noSave: true });
+    const roleValue =
+        entry.position === world_info_position.atDepth ? String(entry.role ?? extension_prompt_roles.SYSTEM) : '';
+    headerTemplate
+        .find(`select[name="position"] option[value="${entry.position}"][data-role="${roleValue}"]`)
+        .prop('selected', true)
+        .trigger('input', { noSave: true });
 
     // Tri-state selector
     handleEntryStateSelectorHelper({
         entryStateSelector: headerTemplate.find('select[name="entryStateSelector"]'),
-        entry, data, name,
+        entry,
+        data,
+        name,
     });
 
     // Kill switch
     handleEntryKillSwitchHelper({
         entryKillSwitch: headerTemplate.find('div[name="entryKillSwitch"]'),
-        entry, data, name, template: headerTemplate,
+        entry,
+        data,
+        name,
+        template: headerTemplate,
     });
 
     // Duplicate/delete/move buttons
-    headerTemplate.find('.duplicate_entry_button').data('uid', entry.uid).on('click', async function () {
-        const uid = $(this).data('uid');
-        const entryDup = duplicateWorldInfoEntry(data, uid);
-        if (entryDup) {
-            await saveWorldInfo(name, data);
-            updateEditor(entryDup.uid);
-        }
-    });
-    headerTemplate.find('.delete_entry_button').data('uid', entry.uid).on('click', async function (e) {
-        e.stopPropagation();
-        const uid = $(this).data('uid');
-        const deleted = await deleteWorldInfoEntry(data, uid);
-        if (!deleted) return;
-        deleteWIOriginalDataValue(data, uid);
-        await saveWorldInfo(name, data);
-        updateEditor(navigation_option.previous);
-    });
-    headerTemplate.find('.move_entry_button').attr('data-uid', entry.uid).attr('data-current-world', name).on('click', async function (e) {
-        e.stopPropagation();
-        const sourceUid = $(this).attr('data-uid');
-        const sourceWorld = $(this).attr('data-current-world');
-        const sourceWorldInfo = await loadWorldInfo(sourceWorld);
-        if (!sourceWorldInfo) return;
-        const sourceName = sourceWorldInfo.entries[sourceUid]?.comment;
-        if (sourceName === undefined) return;
-        const select = document.createElement('select');
-        select.id = 'move_entry_target_select';
-        select.classList.add('text_pole', 'wide100p', 'marginTop10');
-        const defaultOption = document.createElement('option');
-        defaultOption.value = '';
-        defaultOption.textContent = `-- ${t`Select Target Lorebook`} --`;
-        select.appendChild(defaultOption);
-        let selectableWorldCount = 0;
-        world_names.forEach(worldName => {
-            if (worldName !== sourceWorld) {
-                const option = document.createElement('option');
-                option.value = world_names.indexOf(worldName).toString();
-                option.textContent = worldName;
-                select.appendChild(option);
-                selectableWorldCount++;
+    headerTemplate
+        .find('.duplicate_entry_button')
+        .data('uid', entry.uid)
+        .on('click', async function () {
+            const uid = $(this).data('uid');
+            const entryDup = duplicateWorldInfoEntry(data, uid);
+            if (entryDup) {
+                await saveWorldInfo(name, data);
+                updateEditor(entryDup.uid);
             }
         });
-        if (selectableWorldCount === 0) {
-            toastr.warning(t`There are no other lorebooks to move to.`);
-            return;
-        }
-        const wrapper = document.createElement('div');
-        wrapper.textContent = t`Move/Copy '${sourceName}' to:`;
-        const container = document.createElement('div');
-        container.appendChild(wrapper);
-        container.appendChild(select);
-        let selectedWorldIndex = -1;
-        select.addEventListener('change', function () {
-            selectedWorldIndex = this.value === '' ? -1 : Number(this.value);
+    headerTemplate
+        .find('.delete_entry_button')
+        .data('uid', entry.uid)
+        .on('click', async function (e) {
+            e.stopPropagation();
+            const uid = $(this).data('uid');
+            const deleted = await deleteWorldInfoEntry(data, uid);
+            if (!deleted) return;
+            deleteWIOriginalDataValue(data, uid);
+            await saveWorldInfo(name, data);
+            updateEditor(navigation_option.previous);
         });
-        const popup = new Popup(container, POPUP_TYPE.CONFIRM, '', {
-            cancelButton: t`Cancel`,
-            customButtons: [
-                { text: t`Move`, result: POPUP_RESULT.CUSTOM1 },
-                { text: t`Copy`, result: POPUP_RESULT.CUSTOM2 },
-            ],
+    headerTemplate
+        .find('.move_entry_button')
+        .attr('data-uid', entry.uid)
+        .attr('data-current-world', name)
+        .on('click', async function (e) {
+            e.stopPropagation();
+            const sourceUid = $(this).attr('data-uid');
+            const sourceWorld = $(this).attr('data-current-world');
+            const sourceWorldInfo = await loadWorldInfo(sourceWorld);
+            if (!sourceWorldInfo) return;
+            const sourceName = sourceWorldInfo.entries[sourceUid]?.comment;
+            if (sourceName === undefined) return;
+            const select = document.createElement('select');
+            select.id = 'move_entry_target_select';
+            select.classList.add('text_pole', 'wide100p', 'marginTop10');
+            const defaultOption = document.createElement('option');
+            defaultOption.value = '';
+            defaultOption.textContent = `-- ${t`Select Target Lorebook`} --`;
+            select.appendChild(defaultOption);
+            let selectableWorldCount = 0;
+            world_names.forEach((worldName) => {
+                if (worldName !== sourceWorld) {
+                    const option = document.createElement('option');
+                    option.value = world_names.indexOf(worldName).toString();
+                    option.textContent = worldName;
+                    select.appendChild(option);
+                    selectableWorldCount++;
+                }
+            });
+            if (selectableWorldCount === 0) {
+                toastr.warning(t`There are no other lorebooks to move to.`);
+                return;
+            }
+            const wrapper = document.createElement('div');
+            wrapper.textContent = t`Move/Copy '${sourceName}' to:`;
+            const container = document.createElement('div');
+            container.appendChild(wrapper);
+            container.appendChild(select);
+            let selectedWorldIndex = -1;
+            select.addEventListener('change', function () {
+                selectedWorldIndex = this.value === '' ? -1 : Number(this.value);
+            });
+            const popup = new Popup(container, POPUP_TYPE.CONFIRM, '', {
+                cancelButton: t`Cancel`,
+                customButtons: [
+                    { text: t`Move`, result: POPUP_RESULT.CUSTOM1 },
+                    { text: t`Copy`, result: POPUP_RESULT.CUSTOM2 },
+                ],
+            });
+            popup.okButton.style.display = 'none'; // Hide the default OK button
+            const popupConfirm = await popup.show();
+            if (!popupConfirm) return;
+            if (selectedWorldIndex === -1) return;
+            const selectedValue = world_names[selectedWorldIndex];
+            if (!selectedValue) {
+                toastr.warning(t`Please select a target lorebook.`);
+                return;
+            }
+            const deleteOriginal = popupConfirm === POPUP_RESULT.CUSTOM1;
+            await moveWorldInfoEntry(sourceWorld, selectedValue, sourceUid, { deleteOriginal });
         });
-        popup.okButton.style.display = 'none'; // Hide the default OK button
-        const popupConfirm = await popup.show();
-        if (!popupConfirm) return;
-        if (selectedWorldIndex === -1) return;
-        const selectedValue = world_names[selectedWorldIndex];
-        if (!selectedValue) {
-            toastr.warning(t`Please select a target lorebook.`);
-            return;
-        }
-        const deleteOriginal = popupConfirm === POPUP_RESULT.CUSTOM1;
-        await moveWorldInfoEntry(sourceWorld, selectedValue, sourceUid, { deleteOriginal });
-    });
 
     let drawerInitialized = false;
     let drawerDestroyTimeout = null;
@@ -3546,27 +3844,46 @@ export async function getWorldEntry(name, data, entry) {
         editTemplate.find('.world_entry_form_uid_value').text(`(UID: ${entry.uid})`);
 
         // Key inputs
-        const keyInput = enableKeysInputHelper({ template: editTemplate, entry, entryPropName: 'key', originalDataValueName: 'keys', name, data });
-        const keySecondaryInput = enableKeysInputHelper({ template: editTemplate, entry, entryPropName: 'keysecondary', originalDataValueName: 'secondary_keys', name, data });
+        const keyInput = enableKeysInputHelper({
+            template: editTemplate,
+            entry,
+            entryPropName: 'key',
+            originalDataValueName: 'keys',
+            name,
+            data,
+        });
+        const keySecondaryInput = enableKeysInputHelper({
+            template: editTemplate,
+            entry,
+            entryPropName: 'keysecondary',
+            originalDataValueName: 'secondary_keys',
+            name,
+            data,
+        });
         if (!keyInput.isFancy) initScrollHeight(keyInput.control);
         if (!keySecondaryInput.isFancy) initScrollHeight(keySecondaryInput.control);
 
         // Key input switch
-        editTemplate.find('.switch_input_type_icon').on('click', function () {
-            power_user.wi_key_input_plaintext = !power_user.wi_key_input_plaintext;
-            saveSettingsDebounced();
-            const uid = ($(this).parents('.world_entry')).data('uid');
-            updateEditor(uid, false);
-            $(`.world_entry[uid="${uid}"] .inline-drawer-icon`).trigger('click');
-        }).each((_, icon) => {
-            $(icon).attr('title', $(icon).data(power_user.wi_key_input_plaintext ? 'tooltip-on' : 'tooltip-off'));
-            $(icon).text($(icon).data(power_user.wi_key_input_plaintext ? 'icon-on' : 'icon-off'));
-        });
+        editTemplate
+            .find('.switch_input_type_icon')
+            .on('click', function () {
+                power_user.wi_key_input_plaintext = !power_user.wi_key_input_plaintext;
+                saveSettingsDebounced();
+                const uid = $(this).parents('.world_entry').data('uid');
+                updateEditor(uid, false);
+                $(`.world_entry[uid="${uid}"] .inline-drawer-icon`).trigger('click');
+            })
+            .each((_, icon) => {
+                $(icon).attr('title', $(icon).data(power_user.wi_key_input_plaintext ? 'tooltip-on' : 'tooltip-off'));
+                $(icon).text($(icon).data(power_user.wi_key_input_plaintext ? 'icon-on' : 'icon-off'));
+            });
 
         // Probability toggle
         handleProbabilityToggleHelper({
             probabilityToggle: editTemplate.find('input[name="useProbability"]'),
-            data, entry, name,
+            data,
+            entry,
+            name,
             probabilityInput: headerTemplate.find('input[name="probability"]'),
         });
 
@@ -3578,7 +3895,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).prop('checked');
             const commentContainer = $(this).closest('.world_entry').find('.commentContainer');
             data.entries[uid].addMemo = value;
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
             value ? commentContainer.show() : commentContainer.hide();
         });
         commentToggle.prop('checked', true).trigger('input', { noSave: true });
@@ -3587,15 +3904,18 @@ export async function getWorldEntry(name, data, entry) {
         // Logic AND/NOT
         const selectiveLogicDropdown = editTemplate.find('select[name="entryLogicType"]');
         selectiveLogicDropdown.data('uid', entry.uid);
-        selectiveLogicDropdown.on('click', e => e.stopPropagation());
+        selectiveLogicDropdown.on('click', (e) => e.stopPropagation());
         selectiveLogicDropdown.on('input', async function (_, { noSave = false } = {}) {
             const uid = $(this).data('uid');
             const value = Number($(this).val());
             data.entries[uid].selectiveLogic = !isNaN(value) ? value : world_info_logic.AND_ANY;
             setWIOriginalDataValue(data, uid, 'selectiveLogic', data.entries[uid].selectiveLogic);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
-        editTemplate.find(`select[name="entryLogicType"] option[value=${entry.selectiveLogic}]`).prop('selected', true).trigger('input', { noSave: true });
+        editTemplate
+            .find(`select[name="entryLogicType"] option[value=${entry.selectiveLogic}]`)
+            .prop('selected', true)
+            .trigger('input', { noSave: true });
 
         // Selective
         const selectiveInput = editTemplate.find('input[name="selective"]');
@@ -3605,7 +3925,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).prop('checked');
             data.entries[uid].selective = value;
             setWIOriginalDataValue(data, uid, 'selective', data.entries[uid].selective);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
             const keysecondary = $(this).closest('.world_entry').find('.keysecondary');
             const keysecondarytextpole = $(this).closest('.world_entry').find('.keysecondarytextpole');
             const keyprimaryselect = $(this).closest('.world_entry').find('.keyprimaryselect');
@@ -3626,7 +3946,11 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).prop('checked');
             characterFilterLabel.text(value ? 'Exclude Character(s)' : 'Filter to Character(s)');
             if (data.entries[uid].characterFilter) {
-                if (!value && data.entries[uid].characterFilter.names.length === 0 && data.entries[uid].characterFilter.tags.length === 0) {
+                if (
+                    !value &&
+                    data.entries[uid].characterFilter.names.length === 0 &&
+                    data.entries[uid].characterFilter.tags.length === 0
+                ) {
                     delete data.entries[uid].characterFilter;
                 } else {
                     data.entries[uid].characterFilter.isExclude = value;
@@ -3636,15 +3960,19 @@ export async function getWorldEntry(name, data, entry) {
             }
             if (data.entries[uid]?.characterFilter?.names?.length > 0) {
                 for (const name of [...data.entries[uid].characterFilter.names]) {
-                    if (!getContext().characters.find(x => x.avatar.replace(/\.[^/.]+$/, '') === name)) {
-                        data.entries[uid].characterFilter.names = data.entries[uid].characterFilter.names.filter(x => x !== name);
+                    if (!getContext().characters.find((x) => x.avatar.replace(/\.[^/.]+$/, '') === name)) {
+                        data.entries[uid].characterFilter.names = data.entries[uid].characterFilter.names.filter(
+                            (x) => x !== name,
+                        );
                     }
                 }
             }
             setWIOriginalDataValue(data, uid, 'character_filter', data.entries[uid].characterFilter);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
-        characterExclusionInput.prop('checked', entry.characterFilter?.isExclude ?? false).trigger('input', { noSave: true });
+        characterExclusionInput
+            .prop('checked', entry.characterFilter?.isExclude ?? false)
+            .trigger('input', { noSave: true });
 
         const characterFilter = editTemplate.find('select[name="characterFilter"]');
         characterFilter.data('uid', entry.uid);
@@ -3668,7 +3996,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).val();
             data.entries[uid].content = value;
             setWIOriginalDataValue(data, uid, 'content', data.entries[uid].content);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
             if (!skipCount) countTokensDebounced(counter, value);
         });
         contentInput.val(entry.content).trigger('input', { skipCount: true, noSave: true });
@@ -3682,10 +4010,13 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).val();
             data.entries[uid].outletName = value;
             setWIOriginalDataValue(data, uid, 'extensions.outlet_name', data.entries[uid].outletName);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         outletNameInput.val(entry.outletName ?? '').trigger('input', { noSave: true });
-        setTimeout(() => createEntryInputAutocomplete(outletNameInput, getOutletNameCallback(data), { allowMultiple: true }), 1);
+        setTimeout(
+            () => createEntryInputAutocomplete(outletNameInput, getOutletNameCallback(data), { allowMultiple: true }),
+            1,
+        );
 
         // Scan depth
         const scanDepthInput = editTemplate.find('input[name="scanDepth"]');
@@ -3704,9 +4035,10 @@ export async function getWorldEntry(name, data, entry) {
                 toastr.warning(`Scan depth cannot exceed ${MAX_SCAN_DEPTH}`);
                 return;
             }
-            data.entries[uid].scanDepth = !isEmpty && !isNaN(value) && value >= 0 && value <= MAX_SCAN_DEPTH ? Math.floor(value) : null;
+            data.entries[uid].scanDepth =
+                !isEmpty && !isNaN(value) && value >= 0 && value <= MAX_SCAN_DEPTH ? Math.floor(value) : null;
             setWIOriginalDataValue(data, uid, 'extensions.scan_depth', data.entries[uid].scanDepth);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         scanDepthInput.val(entry.scanDepth ?? null).trigger('input', { noSave: true });
 
@@ -3718,10 +4050,13 @@ export async function getWorldEntry(name, data, entry) {
             const value = String($(this).val()).trim();
             data.entries[uid].group = value;
             setWIOriginalDataValue(data, uid, 'extensions.group', data.entries[uid].group);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         groupInput.val(entry.group ?? '').trigger('input', { noSave: true });
-        setTimeout(() => createEntryInputAutocomplete(groupInput, getInclusionGroupCallback(data), { allowMultiple: true }), 1);
+        setTimeout(
+            () => createEntryInputAutocomplete(groupInput, getInclusionGroupCallback(data), { allowMultiple: true }),
+            1,
+        );
 
         // Inclusion priority
         const groupOverrideInput = editTemplate.find('input[name="groupOverride"]');
@@ -3731,28 +4066,52 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).prop('checked');
             data.entries[uid].groupOverride = value;
             setWIOriginalDataValue(data, uid, 'extensions.group_override', data.entries[uid].groupOverride);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         groupOverrideInput.prop('checked', entry.groupOverride).trigger('input', { noSave: true });
 
         // Group weight
         handleNumberInputHelper({
             inputElem: editTemplate.find('input[name="groupWeight"]'),
-            entry, entryKey: 'groupWeight', data, name, min: 1, max: 10000, clamp: true,
+            entry,
+            entryKey: 'groupWeight',
+            data,
+            name,
+            min: 1,
+            max: 10000,
+            clamp: true,
         });
 
         // Sticky, cooldown, delay
         handleNumberInputHelper({
             inputElem: editTemplate.find('input[name="sticky"]'),
-            entry, entryKey: 'sticky', data, name, min: 1, max: 10000, clamp: false,
+            entry,
+            entryKey: 'sticky',
+            data,
+            name,
+            min: 1,
+            max: 10000,
+            clamp: false,
         });
         handleNumberInputHelper({
             inputElem: editTemplate.find('input[name="cooldown"]'),
-            entry, entryKey: 'cooldown', data, name, min: 1, max: 10000, clamp: false,
+            entry,
+            entryKey: 'cooldown',
+            data,
+            name,
+            min: 1,
+            max: 10000,
+            clamp: false,
         });
         handleNumberInputHelper({
             inputElem: editTemplate.find('input[name="delay"]'),
-            entry, entryKey: 'delay', data, name, min: 1, max: 10000, clamp: false,
+            entry,
+            entryKey: 'delay',
+            data,
+            name,
+            min: 1,
+            max: 10000,
+            clamp: false,
         });
 
         // Exclude/prevent recursion
@@ -3770,33 +4129,87 @@ export async function getWorldEntry(name, data, entry) {
             const value = toggled ? data.entries[uid].delayUntilRecursion || true : false;
             if (!toggled) delayUntilRecursionLevelInput.val('');
             data.entries[uid].delayUntilRecursion = value;
-            setWIOriginalDataValue(data, uid, 'extensions.delay_until_recursion', data.entries[uid].delayUntilRecursion);
-            !noSave && await saveWorldInfo(name, data);
+            setWIOriginalDataValue(
+                data,
+                uid,
+                'extensions.delay_until_recursion',
+                data.entries[uid].delayUntilRecursion,
+            );
+            !noSave && (await saveWorldInfo(name, data));
         });
         delayUntilRecursionInput.prop('checked', entry.delayUntilRecursion).trigger('input', { noSave: true });
         delayUntilRecursionLevelInput.on('input', async function (_, { noSave = false } = {}) {
             const uid = $(this).data('uid');
             const content = $(this).val();
-            const value = content === '' ? (typeof data.entries[uid].delayUntilRecursion === 'boolean' ? data.entries[uid].delayUntilRecursion : true)
-                : content === 1 ? true
-                    : !isNaN(Number(content)) ? Number(content)
+            const value =
+                content === ''
+                    ? typeof data.entries[uid].delayUntilRecursion === 'boolean'
+                        ? data.entries[uid].delayUntilRecursion
+                        : true
+                    : content === 1
+                      ? true
+                      : !isNaN(Number(content))
+                        ? Number(content)
                         : false;
             data.entries[uid].delayUntilRecursion = value;
-            setWIOriginalDataValue(data, uid, 'extensions.delay_until_recursion', data.entries[uid].delayUntilRecursion);
-            !noSave && await saveWorldInfo(name, data);
+            setWIOriginalDataValue(
+                data,
+                uid,
+                'extensions.delay_until_recursion',
+                data.entries[uid].delayUntilRecursion,
+            );
+            !noSave && (await saveWorldInfo(name, data));
         });
-        delayUntilRecursionLevelInput.val(['number', 'string'].includes(typeof entry.delayUntilRecursion) ? entry.delayUntilRecursion : '').trigger('input', { noSave: true });
+        delayUntilRecursionLevelInput
+            .val(['number', 'string'].includes(typeof entry.delayUntilRecursion) ? entry.delayUntilRecursion : '')
+            .trigger('input', { noSave: true });
 
         // Boolean selects
-        handleBooleanSelectHelper({ selectElem: editTemplate.find('select[name="caseSensitive"]'), entry, entryKey: 'caseSensitive', data, name });
-        handleBooleanSelectHelper({ selectElem: editTemplate.find('select[name="matchWholeWords"]'), entry, entryKey: 'matchWholeWords', data, name });
-        handleBooleanSelectHelper({ selectElem: editTemplate.find('select[name="useGroupScoring"]'), entry, entryKey: 'useGroupScoring', data, name });
+        handleBooleanSelectHelper({
+            selectElem: editTemplate.find('select[name="caseSensitive"]'),
+            entry,
+            entryKey: 'caseSensitive',
+            data,
+            name,
+        });
+        handleBooleanSelectHelper({
+            selectElem: editTemplate.find('select[name="matchWholeWords"]'),
+            entry,
+            entryKey: 'matchWholeWords',
+            data,
+            name,
+        });
+        handleBooleanSelectHelper({
+            selectElem: editTemplate.find('select[name="useGroupScoring"]'),
+            entry,
+            entryKey: 'useGroupScoring',
+            data,
+            name,
+        });
 
         // Match checkboxes
         handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchPersonaDescription', data, name });
-        handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchCharacterDescription', data, name });
-        handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchCharacterPersonality', data, name });
-        handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchCharacterDepthPrompt', data, name });
+        handleMatchCheckboxHelper({
+            template: editTemplate,
+            entry,
+            fieldName: 'matchCharacterDescription',
+            data,
+            name,
+        });
+        handleMatchCheckboxHelper({
+            template: editTemplate,
+            entry,
+            fieldName: 'matchCharacterPersonality',
+            data,
+            name,
+        });
+        handleMatchCheckboxHelper({
+            template: editTemplate,
+            entry,
+            fieldName: 'matchCharacterDepthPrompt',
+            data,
+            name,
+        });
         handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchScenario', data, name });
         handleMatchCheckboxHelper({ template: editTemplate, entry, fieldName: 'matchCreatorNotes', data, name });
 
@@ -3808,7 +4221,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).val();
             data.entries[uid].automationId = value;
             setWIOriginalDataValue(data, uid, 'extensions.automation_id', data.entries[uid].automationId);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         automationIdInput.val(entry.automationId ?? '').trigger('input', { noSave: true });
         setTimeout(() => createEntryInputAutocomplete(automationIdInput, getAutomationIdCallback(data)), 1);
@@ -3821,7 +4234,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).val();
             data.entries[uid].triggers = Array.isArray(value) ? value : [];
             setWIOriginalDataValue(data, uid, 'extensions.triggers', data.entries[uid].triggers);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         if (!isMobile()) {
             generationTypeTriggers.select2({
@@ -3844,7 +4257,7 @@ export async function getWorldEntry(name, data, entry) {
             const value = $(this).prop('checked');
             data.entries[uid].ignoreBudget = value;
             setWIOriginalDataValue(data, uid, 'extensions.ignore_budget', data.entries[uid].ignoreBudget);
-            !noSave && await saveWorldInfo(name, data);
+            !noSave && (await saveWorldInfo(name, data));
         });
         ignoreBudgetInput.prop('checked', entry.ignoreBudget ?? false).trigger('input', { noSave: true });
 
@@ -3858,7 +4271,6 @@ export async function getWorldEntry(name, data, entry) {
 
     return headerTemplate;
 }
-
 
 /**
  * Builds a jQuery UI autocomplete callback: (control, request, response) => void
@@ -3896,7 +4308,7 @@ function buildAutocompleteCallback({ data, collectValues, includeExtras = () => 
 
         // Case-insensitive contains
         const needle = String(input.term ?? '').toLowerCase();
-        let result = haystack.filter(x => x.toLowerCase().includes(needle));
+        let result = haystack.filter((x) => x.toLowerCase().includes(needle));
 
         // Optional final-pass semantics
         if (postFilter) {
@@ -3912,7 +4324,10 @@ function buildAutocompleteCallback({ data, collectValues, includeExtras = () => 
  * @param {string} s - The string to split
  * @returns {string[]} An array of strings, separated by commas and trimmed
  */
-const splitCsv = s => String(s ?? '').split(/,\s*/).filter(Boolean);
+const splitCsv = (s) =>
+    String(s ?? '')
+        .split(/,\s*/)
+        .filter(Boolean);
 
 /**
  * Get the inclusion groups for the autocomplete.
@@ -3922,17 +4337,16 @@ const splitCsv = s => String(s ?? '').split(/,\s*/).filter(Boolean);
 function getInclusionGroupCallback(data) {
     return buildAutocompleteCallback({
         data,
-        collectValues: entry => entry.group ? splitCsv(entry.group) : [],
+        collectValues: (entry) => (entry.group ? splitCsv(entry.group) : []),
         postFilter: ({ result, control, input, haystack }) => {
             const thisGroups = splitCsv(String($(control).val()));
             const needle = String(input.term ?? '').toLowerCase();
-            const hasExactMatch = haystack.some(x => x.toLowerCase() === needle);
+            const hasExactMatch = haystack.some((x) => x.toLowerCase() === needle);
 
             // include suggestion if it contains the needle AND
             // (not already present OR (exact match typed && appears only once))
-            return result.filter(x =>
-                !thisGroups.includes(x) ||
-                (hasExactMatch && thisGroups.filter(g => g === x).length === 1),
+            return result.filter(
+                (x) => !thisGroups.includes(x) || (hasExactMatch && thisGroups.filter((g) => g === x).length === 1),
             );
         },
     });
@@ -3941,9 +4355,9 @@ function getInclusionGroupCallback(data) {
 function getAutomationIdCallback(data) {
     return buildAutocompleteCallback({
         data,
-        collectValues: entry => entry.automationId != null ? [String(entry.automationId)] : [],
+        collectValues: (entry) => (entry.automationId != null ? [String(entry.automationId)] : []),
         includeExtras: () =>
-            ('quickReplyApi' in globalThis && globalThis.quickReplyApi?.listAutomationIds)
+            'quickReplyApi' in globalThis && globalThis.quickReplyApi?.listAutomationIds
                 ? globalThis.quickReplyApi.listAutomationIds()
                 : [],
     });
@@ -3952,7 +4366,8 @@ function getAutomationIdCallback(data) {
 function getOutletNameCallback(data) {
     return buildAutocompleteCallback({
         data,
-        collectValues: entry => entry.position === world_info_position.outlet && entry.outletName ? [entry.outletName] : [],
+        collectValues: (entry) =>
+            entry.position === world_info_position.outlet && entry.outletName ? [entry.outletName] : [],
     });
 }
 
@@ -3973,7 +4388,10 @@ function createEntryInputAutocomplete(input, callback, { allowMultiple = false }
             var terms = String($(input).val()).split(/,\s*/);
             terms.pop(); // remove the current input
             terms.push(ui.item.value); // add the selected item
-            $(input).val(terms.filter(x => x).join(', ')).trigger('input').trigger('blur');
+            $(input)
+                .val(terms.filter((x) => x).join(', '))
+                .trigger('input')
+                .trigger('blur');
         }
     };
 
@@ -3992,10 +4410,12 @@ function createEntryInputAutocomplete(input, callback, { allowMultiple = false }
     });
 
     $(input).on('focus click', function () {
-        $(input).autocomplete('search', allowMultiple ? String($(input).val()).split(/,\s*/).pop() : String($(input).val()));
+        $(input).autocomplete(
+            'search',
+            allowMultiple ? String($(input).val()).split(/,\s*/).pop() : String($(input).val()),
+        );
     });
 }
-
 
 /**
  * Duplicate a WI entry by copying all of its properties and assigning a new uid
@@ -4041,7 +4461,7 @@ export async function deleteWorldInfoEntry(data, uid, { silent = false } = {}) {
     if (entry.comment && entry.comment.trim()) {
         previewText = entry.comment.trim();
     } else if (entry.content) {
-        const lines = entry.content.split(/\r?\n/).filter(line => line.trim());
+        const lines = entry.content.split(/\r?\n/).filter((line) => line.trim());
         previewText = lines.slice(0, 2).join('\n');
     }
 
@@ -4050,7 +4470,7 @@ export async function deleteWorldInfoEntry(data, uid, { silent = false } = {}) {
         ? `<strong>${t`Entry`}:</strong><br>${escapeHtml(previewText).replace(/\n/g, '<br>')}<br><br>${t`This action is irreversible!`}`
         : t`This action is irreversible!`;
 
-    const confirmation = silent || await Popup.show.confirm(popupHeader, popupText);
+    const confirmation = silent || (await Popup.show.confirm(popupHeader, popupText));
     if (!confirmation) {
         return false;
     }
@@ -4112,7 +4532,9 @@ export const newWorldInfoEntryDefinition = {
 };
 
 export const newWorldInfoEntryTemplate = Object.fromEntries(
-    Object.entries(newWorldInfoEntryDefinition).filter(([_, value]) => !value.excludeFromTemplate).map(([key, value]) => [key, value.default]),
+    Object.entries(newWorldInfoEntryDefinition)
+        .filter(([_, value]) => !value.excludeFromTemplate)
+        .map(([key, value]) => [key, value.default]),
 );
 
 /**
@@ -4125,7 +4547,7 @@ export function createWorldInfoEntry(_name, data) {
     const newUid = getFreeWorldEntryUid(data);
 
     if (!Number.isInteger(newUid)) {
-        console.error('Couldn\'t assign UID to a new entry');
+        console.error("Couldn't assign UID to a new entry");
         return;
     }
 
@@ -4146,7 +4568,6 @@ async function _save(name, data) {
     });
     await eventSource.emit(event_types.WORLDINFO_UPDATED, name, data);
 }
-
 
 /**
  * Saves the world info
@@ -4185,7 +4606,10 @@ async function renameWorldInfo(name, data) {
         return;
     }
     if (equalsIgnoreCaseAndAccents(oldName, newName)) {
-        toastr.warning(t`Name not accepted, as it is the same as before (ignoring case and accents).`, t`Rename World Info`);
+        toastr.warning(
+            t`Name not accepted, as it is the same as before (ignoring case and accents).`,
+            t`Rename World Info`,
+        );
         return;
     }
 
@@ -4270,10 +4694,11 @@ async function updateWorldInfoLinks(oldName, newName, { retargetPersonaLore } = 
     }
 
     // Trigger the confirmation popup
-    const updatePastLinksConfirm = await Popup.show.confirm(
-        t`World/Lorebook renamed!`,
-        `<p>${t`Auxiliary Lorebook links have been updated. Would you like to update primary lorebook links for ${linkedChIDs.length} character(s) as well?`}</p>`,
-    ) == POPUP_RESULT.AFFIRMATIVE;
+    const updatePastLinksConfirm =
+        (await Popup.show.confirm(
+            t`World/Lorebook renamed!`,
+            `<p>${t`Auxiliary Lorebook links have been updated. Would you like to update primary lorebook links for ${linkedChIDs.length} character(s) as well?`}</p>`,
+        )) == POPUP_RESULT.AFFIRMATIVE;
 
     if (updatePastLinksConfirm) {
         let activeCharacterUpdated = false;
@@ -4395,7 +4820,6 @@ export function getFreeWorldEntryUid(data) {
     return null;
 }
 
-
 /**
  * Generates a free world name based on the given input name.
  * If the input name is null, a default name is used.
@@ -4441,7 +4865,11 @@ export async function createNewWorldInfo(worldName, { interactive = false } = {}
 
     const sanitizedWorldName = await getSanitizedFilename(worldName);
 
-    const allowed = await checkOverwriteExistingData('World Info', world_names, sanitizedWorldName, { interactive: interactive, actionName: 'Create', deleteAction: (existingName) => deleteWorldInfo(existingName) });
+    const allowed = await checkOverwriteExistingData('World Info', world_names, sanitizedWorldName, {
+        interactive: interactive,
+        actionName: 'Create',
+        deleteAction: (existingName) => deleteWorldInfo(existingName),
+    });
     if (!allowed) {
         return false;
     }
@@ -4484,7 +4912,9 @@ async function getCharacterLore() {
     let entries = [];
     for (const worldName of worldsToSearch) {
         if (selected_world_info.includes(worldName)) {
-            console.debug(`[WI] Character ${name}'s world ${worldName} is already activated in global world info! Skipping...`);
+            console.debug(
+                `[WI] Character ${name}'s world ${worldName} is already activated in global world info! Skipping...`,
+            );
             continue;
         }
 
@@ -4494,12 +4924,18 @@ async function getCharacterLore() {
         }
 
         if (power_user.persona_description_lorebook === worldName) {
-            console.debug(`[WI] Character ${name}'s world ${worldName} is already activated in persona lore! Skipping...`);
+            console.debug(
+                `[WI] Character ${name}'s world ${worldName} is already activated in persona lore! Skipping...`,
+            );
             continue;
         }
 
         const data = await loadWorldInfo(worldName);
-        const newEntries = data ? Object.keys(data.entries).map((x) => data.entries[x]).map(({ uid, ...rest }) => ({ uid, world: worldName, ...rest })) : [];
+        const newEntries = data
+            ? Object.keys(data.entries)
+                  .map((x) => data.entries[x])
+                  .map(({ uid, ...rest }) => ({ uid, world: worldName, ...rest }))
+            : [];
         entries = entries.concat(newEntries);
 
         if (!newEntries.length) {
@@ -4519,7 +4955,11 @@ async function getGlobalLore() {
     let entries = [];
     for (const worldName of selected_world_info) {
         const data = await loadWorldInfo(worldName);
-        const newEntries = data ? Object.keys(data.entries).map((x) => data.entries[x]).map(({ uid, ...rest }) => ({ uid, world: worldName, ...rest })) : [];
+        const newEntries = data
+            ? Object.keys(data.entries)
+                  .map((x) => data.entries[x])
+                  .map(({ uid, ...rest }) => ({ uid, world: worldName, ...rest }))
+            : [];
         entries = entries.concat(newEntries);
     }
 
@@ -4541,7 +4981,11 @@ async function getChatLore() {
     }
 
     const data = await loadWorldInfo(chatWorld);
-    const entries = data ? Object.keys(data.entries).map((x) => data.entries[x]).map(({ uid, ...rest }) => ({ uid, world: chatWorld, ...rest })) : [];
+    const entries = data
+        ? Object.keys(data.entries)
+              .map((x) => data.entries[x])
+              .map(({ uid, ...rest }) => ({ uid, world: chatWorld, ...rest }))
+        : [];
 
     console.debug(`[WI] Chat lore has ${entries.length} entries`, [chatWorld]);
 
@@ -4567,7 +5011,11 @@ async function getPersonaLore() {
     }
 
     const data = await loadWorldInfo(personaWorld);
-    const entries = data ? Object.keys(data.entries).map((x) => data.entries[x]).map(({ uid, ...rest }) => ({ uid, world: personaWorld, ...rest })) : [];
+    const entries = data
+        ? Object.keys(data.entries)
+              .map((x) => data.entries[x])
+              .map(({ uid, ...rest }) => ({ uid, world: personaWorld, ...rest }))
+        : [];
 
     console.debug(`[WI] Persona lore has ${entries.length} entries`, [personaWorld]);
 
@@ -4576,19 +5024,19 @@ async function getPersonaLore() {
 
 export async function getSortedEntries() {
     try {
-        const [
-            globalLore,
-            characterLore,
-            chatLore,
-            personaLore,
-        ] = await Promise.all([
+        const [globalLore, characterLore, chatLore, personaLore] = await Promise.all([
             getGlobalLore(),
             getCharacterLore(),
             getChatLore(),
             getPersonaLore(),
         ]);
 
-        await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED, { globalLore, characterLore, chatLore, personaLore });
+        await eventSource.emit(event_types.WORLDINFO_ENTRIES_LOADED, {
+            globalLore,
+            characterLore,
+            chatLore,
+            personaLore,
+        });
 
         let entries;
 
@@ -4603,7 +5051,11 @@ export async function getSortedEntries() {
                 entries = [...globalLore.sort(sortFn), ...characterLore.sort(sortFn)];
                 break;
             default:
-                console.error('[WI] Unknown WI insertion strategy:', world_info_character_strategy, 'defaulting to evenly');
+                console.error(
+                    '[WI] Unknown WI insertion strategy:',
+                    world_info_character_strategy,
+                    'defaulting to evenly',
+                );
                 entries = [...globalLore, ...characterLore].sort(sortFn);
                 break;
         }
@@ -4612,15 +5064,20 @@ export async function getSortedEntries() {
         entries = [...chatLore.sort(sortFn), ...personaLore.sort(sortFn), ...entries];
 
         // Calculate hash and parse decorators. Split maps to preserve old hashes.
-        entries = entries.map((entry) => {
-            const [decorators, content] = parseDecorators(entry.content || '');
-            return { ...entry, decorators, content };
-        }).map((entry) => {
-            const hash = getStringHash(JSON.stringify(entry));
-            return { ...entry, hash };
-        });
+        entries = entries
+            .map((entry) => {
+                const [decorators, content] = parseDecorators(entry.content || '');
+                return { ...entry, decorators, content };
+            })
+            .map((entry) => {
+                const hash = getStringHash(JSON.stringify(entry));
+                return { ...entry, hash };
+            });
 
-        console.debug(`[WI] Found ${entries.length} world lore entries. Sorted by strategy`, Object.entries(world_info_insertion_strategy).find((x) => x[1] === world_info_character_strategy));
+        console.debug(
+            `[WI] Found ${entries.length} world lore entries. Sorted by strategy`,
+            Object.entries(world_info_insertion_strategy).find((x) => x[1] === world_info_character_strategy),
+        );
 
         // Need to deep clone the entries to avoid modifying the cached data
         return structuredClone(entries);
@@ -4630,18 +5087,17 @@ export async function getSortedEntries() {
     }
 }
 
-
 /**
  * Parse decorators from worldinfo content
  * @param {string} content The content to parse
  * @returns {[string[],string]} The decorators found in the content and the content without decorators
-*/
+ */
 function parseDecorators(content) {
     /**
      * Check if the decorator is known
      * @param {string} data string to check
      * @returns {boolean} true if the decorator is known
-    */
+     */
     const isKnownDecorator = (data) => {
         if (data.startsWith('@@@')) {
             data = data.substring(1);
@@ -4697,7 +5153,9 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
     const context = getContext();
     const buffer = new WorldInfoBuffer(chat, globalScanData);
 
-    console.debug(`[WI] --- START WI SCAN (on ${chat.length} messages, trigger = ${globalScanData.trigger})${isDryRun ? ' (DRY RUN)' : ''} ---`);
+    console.debug(
+        `[WI] --- START WI SCAN (on ${chat.length} messages, trigger = ${globalScanData.trigger})${isDryRun ? ' (DRY RUN)' : ''} ---`,
+    );
 
     // Combine the chat
 
@@ -4720,32 +5178,51 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
     let failedProbabilityChecks = new Set();
     let allActivatedText = '';
 
-    let budget = Math.round(world_info_budget * maxContext / 100) || 1;
+    let budget = Math.round((world_info_budget * maxContext) / 100) || 1;
 
     if (world_info_budget_cap > 0 && budget > world_info_budget_cap) {
         console.debug(`[WI] Budget ${budget} exceeds cap ${world_info_budget_cap}, using cap`);
         budget = world_info_budget_cap;
     }
 
-    console.debug(`[WI] Context size: ${maxContext}; WI budget: ${budget} (max% = ${world_info_budget}%, cap = ${world_info_budget_cap})`);
+    console.debug(
+        `[WI] Context size: ${maxContext}; WI budget: ${budget} (max% = ${world_info_budget}%, cap = ${world_info_budget_cap})`,
+    );
     const sortedEntries = await getSortedEntries();
     const timedEffects = new WorldInfoTimedEffects(chat, sortedEntries, isDryRun);
 
     timedEffects.checkTimedEffects();
 
     if (sortedEntries.length === 0) {
-        return { worldInfoBefore: '', worldInfoAfter: '', WIDepthEntries: [], EMEntries: [], ANBeforeEntries: [], ANAfterEntries: [], outletEntries: {}, allActivatedEntries: new Set() };
+        return {
+            worldInfoBefore: '',
+            worldInfoAfter: '',
+            WIDepthEntries: [],
+            EMEntries: [],
+            ANBeforeEntries: [],
+            ANAfterEntries: [],
+            outletEntries: {},
+            allActivatedEntries: new Set(),
+        };
     }
 
     /** @type {number[]} Represents the delay levels for entries that are delayed until recursion */
-    const availableRecursionDelayLevels = [...new Set(sortedEntries
-        .filter(entry => entry.delayUntilRecursion)
-        .map(entry => entry.delayUntilRecursion === true ? 1 : entry.delayUntilRecursion),
-    )].sort((a, b) => a - b);
+    const availableRecursionDelayLevels = [
+        ...new Set(
+            sortedEntries
+                .filter((entry) => entry.delayUntilRecursion)
+                .map((entry) => (entry.delayUntilRecursion === true ? 1 : entry.delayUntilRecursion)),
+        ),
+    ].sort((a, b) => a - b);
     // Already preset with the first level
     let currentRecursionDelayLevel = availableRecursionDelayLevels.shift() ?? 0;
     if (currentRecursionDelayLevel > 0 && availableRecursionDelayLevels.length) {
-        console.debug('[WI] Preparing first delayed recursion level', currentRecursionDelayLevel, '. Still delayed:', availableRecursionDelayLevels);
+        console.debug(
+            '[WI] Preparing first delayed recursion level',
+            currentRecursionDelayLevel,
+            '. Still delayed:',
+            availableRecursionDelayLevels,
+        );
     }
 
     console.debug(`[WI] --- SEARCHING ENTRIES (on ${sortedEntries.length} entries) ---`);
@@ -4761,7 +5238,10 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         count++;
 
         console.debug(`[WI] --- LOOP #${count} START ---`);
-        console.debug('[WI] Scan state', Object.entries(scan_state).find(x => x[1] === scanState));
+        console.debug(
+            '[WI] Scan state',
+            Object.entries(scan_state).find((x) => x[1] === scanState),
+        );
 
         // Until decided otherwise, we set the loop to stop scanning after this
         let nextScanState = scan_state.NONE;
@@ -4849,8 +5329,18 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 continue;
             }
 
-            if (scanState === scan_state.RECURSION && entry.delayUntilRecursion && entry.delayUntilRecursion > currentRecursionDelayLevel && !isSticky) {
-                log('suppressed by delay until recursion level', entry.delayUntilRecursion, '. Currently', currentRecursionDelayLevel);
+            if (
+                scanState === scan_state.RECURSION &&
+                entry.delayUntilRecursion &&
+                entry.delayUntilRecursion > currentRecursionDelayLevel &&
+                !isSticky
+            ) {
+                log(
+                    'suppressed by delay until recursion level',
+                    entry.delayUntilRecursion,
+                    '. Currently',
+                    currentRecursionDelayLevel,
+                );
                 continue;
             }
 
@@ -4898,7 +5388,7 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
             const textToScan = buffer.get(entry, scanState);
 
             // PRIMARY KEYWORDS
-            let primaryKeyMatch = entry.key.find(key => {
+            let primaryKeyMatch = entry.key.find((key) => {
                 const substituted = substituteParams(key);
                 return substituted && buffer.matchKeys(textToScan, substituted.trim(), entry);
             });
@@ -4908,11 +5398,10 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 continue;
             }
 
-            const hasSecondaryKeywords = (
+            const hasSecondaryKeywords =
                 entry.selective && //all entries are selective now
                 Array.isArray(entry.keysecondary) && //always true
-                entry.keysecondary.length //ignore empties
-            );
+                entry.keysecondary.length; //ignore empties
 
             if (!hasSecondaryKeywords) {
                 // Handle cases where secondary is empty
@@ -4921,10 +5410,14 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 continue;
             }
 
-
             // SECONDARY KEYWORDS
             const selectiveLogic = entry.selectiveLogic ?? 0; // If selectiveLogic isn't found, assume it's AND, only do this once per entry
-            log('Entry with primary key match', primaryKeyMatch, 'has secondary keywords. Checking with logic logic', Object.entries(world_info_logic).find(x => x[1] === entry.selectiveLogic));
+            log(
+                'Entry with primary key match',
+                primaryKeyMatch,
+                'has secondary keywords. Checking with logic logic',
+                Object.entries(world_info_logic).find((x) => x[1] === entry.selectiveLogic),
+            );
 
             /** @type {() => boolean} */
             function matchSecondaryKeys() {
@@ -4932,7 +5425,8 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 let hasAllMatch = true;
                 for (let keysecondary of entry.keysecondary) {
                     const secondarySubstituted = substituteParams(keysecondary);
-                    const hasSecondaryMatch = secondarySubstituted && buffer.matchKeys(textToScan, secondarySubstituted.trim(), entry);
+                    const hasSecondaryMatch =
+                        secondarySubstituted && buffer.matchKeys(textToScan, secondarySubstituted.trim(), entry);
 
                     if (hasSecondaryMatch) hasAnyMatch = true;
                     if (!hasSecondaryMatch) hasAllMatch = false;
@@ -4981,17 +5475,14 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         let newEntries;
         if (activatedNow.size > 1) {
             const sortedEntriesIndex = new Map(sortedEntries.map((entry, index) => [entry, index]));
-            newEntries = [...activatedNow]
-                .sort((a, b) => {
-                    const isASticky = timedEffects.isEffectActive('sticky', a) ? 1 : 0;
-                    const isBSticky = timedEffects.isEffectActive('sticky', b) ? 1 : 0;
-                    return isBSticky - isASticky
-                        || (sortedEntriesIndex.get(a) ?? -1) - (sortedEntriesIndex.get(b) ?? -1);
-                });
+            newEntries = [...activatedNow].sort((a, b) => {
+                const isASticky = timedEffects.isEffectActive('sticky', a) ? 1 : 0;
+                const isBSticky = timedEffects.isEffectActive('sticky', b) ? 1 : 0;
+                return isBSticky - isASticky || (sortedEntriesIndex.get(a) ?? -1) - (sortedEntriesIndex.get(b) ?? -1);
+            });
         } else {
             newEntries = [...activatedNow];
         }
-
 
         let newContent = '';
         const textToScanTokens = await getTokenCountAsync(allActivatedText);
@@ -5001,10 +5492,10 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         console.debug('[WI] --- PROBABILITY CHECKS ---');
         !newEntries.length && console.debug('[WI] No probability checks to do');
 
-        let ignoresBudget = newEntries.filter(e => e.ignoreBudget).length;
+        let ignoresBudget = newEntries.filter((e) => e.ignoreBudget).length;
 
         for (const entry of newEntries) {
-            ignoresBudget -= (entry.ignoreBudget ? 1 : 0);
+            ignoresBudget -= entry.ignoreBudget ? 1 : 0;
             if (token_budget_overflowed && !entry.ignoreBudget) {
                 if (ignoresBudget > 0) {
                     continue;
@@ -5045,14 +5536,21 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
             entry.content = substituteParams(entry.content);
             newContent += `${entry.content}\n`;
 
-            if (!entry.ignoreBudget && (textToScanTokens + (await getTokenCountAsync(newContent))) >= budget) {
+            if (!entry.ignoreBudget && textToScanTokens + (await getTokenCountAsync(newContent)) >= budget) {
                 if (!token_budget_overflowed) {
                     console.debug('[WI] --- BUDGET OVERFLOW CHECK ---');
                     if (world_info_overflow_alert) {
-                        console.warn(`[WI] budget of ${budget} reached, stopping after ${allActivatedEntries.size} entries`);
-                        toastr.warning(`World info budget reached after ${allActivatedEntries.size} entries.`, 'World Info');
+                        console.warn(
+                            `[WI] budget of ${budget} reached, stopping after ${allActivatedEntries.size} entries`,
+                        );
+                        toastr.warning(
+                            `World info budget reached after ${allActivatedEntries.size} entries.`,
+                            'World Info',
+                        );
                     } else {
-                        console.debug(`[WI] budget of ${budget} reached, stopping after ${allActivatedEntries.size} entries`);
+                        console.debug(
+                            `[WI] budget of ${budget} reached, stopping after ${allActivatedEntries.size} entries`,
+                        );
                     }
                     token_budget_overflowed = true;
                 }
@@ -5063,8 +5561,8 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
             console.debug(`[WI] Entry ${entry.uid} activation successful, adding to prompt`, entry);
         }
 
-        const successfulNewEntries = newEntries.filter(x => !failedProbabilityChecks.has(x));
-        const successfulNewEntriesForRecursion = successfulNewEntries.filter(x => !x.preventRecursion);
+        const successfulNewEntries = newEntries.filter((x) => !failedProbabilityChecks.has(x));
+        const successfulNewEntriesForRecursion = successfulNewEntries.filter((x) => !x.preventRecursion);
 
         console.debug(`[WI] --- LOOP #${count} RESULT ---`);
         if (!newEntries.length) {
@@ -5072,12 +5570,18 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         } else if (!successfulNewEntries.length) {
             console.debug('[WI] Probability checks failed for all activated entries. No new entries activated.');
         } else {
-            console.debug(`[WI] Successfully activated ${successfulNewEntries.length} new entries to prompt. ${allActivatedEntries.size} total entries activated.`, successfulNewEntries);
+            console.debug(
+                `[WI] Successfully activated ${successfulNewEntries.length} new entries to prompt. ${allActivatedEntries.size} total entries activated.`,
+                successfulNewEntries,
+            );
         }
 
         function logNextState(...args) {
             args.length && console.debug(args.shift(), ...args);
-            console.debug('[WI] Setting scan state', Object.entries(scan_state).find(x => x[1] === scanState));
+            console.debug(
+                '[WI] Setting scan state',
+                Object.entries(scan_state).find((x) => x[1] === scanState),
+            );
         }
 
         // After processing and rolling entries is done, see if we should continue with normal recursion
@@ -5088,27 +5592,37 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
 
         // If we are inside min activations scan, and we have recursive buffer, we should do a recursive scan before increasing the buffer again
         // There might be recurse-trigger-able entries that match the buffer, so we need to check that
-        if (world_info_recursive && !token_budget_overflowed && scanState === scan_state.MIN_ACTIVATIONS && buffer.hasRecurse()) {
+        if (
+            world_info_recursive &&
+            !token_budget_overflowed &&
+            scanState === scan_state.MIN_ACTIVATIONS &&
+            buffer.hasRecurse()
+        ) {
             nextScanState = scan_state.RECURSION;
             logNextState('[WI] Min Activations run done, whill will always be followed by a recursive scan');
         }
 
         // If scanning is planned to stop, but min activations is set and not satisfied, check if we should continue
-        const minActivationsNotSatisfied = world_info_min_activations > 0 && (allActivatedEntries.size < world_info_min_activations);
+        const minActivationsNotSatisfied =
+            world_info_min_activations > 0 && allActivatedEntries.size < world_info_min_activations;
         if (!nextScanState && !token_budget_overflowed && minActivationsNotSatisfied) {
             console.debug('[WI] --- MIN ACTIVATIONS CHECK ---');
 
-            let over_max = (
-                world_info_min_activations_depth_max > 0 &&
-                buffer.getDepth() > world_info_min_activations_depth_max
-            ) || (buffer.getDepth() > chat.length);
+            let over_max =
+                (world_info_min_activations_depth_max > 0 &&
+                    buffer.getDepth() > world_info_min_activations_depth_max) ||
+                buffer.getDepth() > chat.length;
 
             if (!over_max) {
                 nextScanState = scan_state.MIN_ACTIVATIONS; // loop
-                logNextState(`[WI] Min activations not reached (${allActivatedEntries.size}/${world_info_min_activations}), advancing depth to ${buffer.getDepth() + 1}, starting another scan`);
+                logNextState(
+                    `[WI] Min activations not reached (${allActivatedEntries.size}/${world_info_min_activations}), advancing depth to ${buffer.getDepth() + 1}, starting another scan`,
+                );
                 buffer.advanceScan();
             } else {
-                console.debug(`[WI] Min activations not reached (${allActivatedEntries.size}/${world_info_min_activations}), but reached on of depth. Stopping`);
+                console.debug(
+                    `[WI] Min activations not reached (${allActivatedEntries.size}/${world_info_min_activations}), but reached on of depth. Stopping`,
+                );
             }
         }
 
@@ -5116,18 +5630,22 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         if (nextScanState === scan_state.NONE && availableRecursionDelayLevels.length) {
             nextScanState = scan_state.RECURSION;
             currentRecursionDelayLevel = availableRecursionDelayLevels.shift();
-            logNextState('[WI] Open delayed recursion levels left. Preparing next delayed recursion level', currentRecursionDelayLevel, '. Still delayed:', availableRecursionDelayLevels);
+            logNextState(
+                '[WI] Open delayed recursion levels left. Preparing next delayed recursion level',
+                currentRecursionDelayLevel,
+                '. Still delayed:',
+                availableRecursionDelayLevels,
+            );
         }
 
         // Final check if we should really continue scan, and extend the current WI recurse buffer
         const curScanState = scanState;
         scanState = nextScanState;
         if (scanState) {
-            const text = successfulNewEntriesForRecursion
-                .map(x => x.content).join('\n');
+            const text = successfulNewEntriesForRecursion.map((x) => x.content).join('\n');
             if (text) {
                 buffer.addRecurse(text);
-                allActivatedText = (text + '\n' + allActivatedText);
+                allActivatedText = text + '\n' + allActivatedText;
             }
         } else {
             logNextState('[WI] Scan done. No new entries to prompt. Stopping.');
@@ -5189,7 +5707,11 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
     // TODO (kingbri): Change to use WI Anchor positioning instead of separate top/bottom arrays
     [...allActivatedEntries.values()].sort(sortFn).forEach((entry) => {
         const regexDepth = entry.position === world_info_position.atDepth ? (entry.depth ?? DEFAULT_DEPTH) : null;
-        const content = getRegexedString(entry.content, regex_placement.WORLD_INFO, { depth: regexDepth, isMarkdown: false, isPrompt: true });
+        const content = getRegexedString(entry.content, regex_placement.WORLD_INFO, {
+            depth: regexDepth,
+            isMarkdown: false,
+            isPrompt: true,
+        });
 
         if (!content) {
             console.debug(`[WI] Entry ${entry.uid}`, 'skipped adding to prompt due to empty content', entry);
@@ -5204,14 +5726,10 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 WIAfterEntries.unshift(content);
                 break;
             case world_info_position.EMTop:
-                EMEntries.unshift(
-                    { position: wi_anchor_position.before, content: content },
-                );
+                EMEntries.unshift({ position: wi_anchor_position.before, content: content });
                 break;
             case world_info_position.EMBottom:
-                EMEntries.unshift(
-                    { position: wi_anchor_position.after, content: content },
-                );
+                EMEntries.unshift({ position: wi_anchor_position.after, content: content });
                 break;
             case world_info_position.ANTop:
                 ANTopEntries.unshift(content);
@@ -5220,7 +5738,11 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
                 ANBottomEntries.unshift(content);
                 break;
             case world_info_position.atDepth: {
-                const existingDepthIndex = WIDepthEntries.findIndex((e) => e.depth === (entry.depth ?? DEFAULT_DEPTH) && e.role === (entry.role ?? extension_prompt_roles.SYSTEM));
+                const existingDepthIndex = WIDepthEntries.findIndex(
+                    (e) =>
+                        e.depth === (entry.depth ?? DEFAULT_DEPTH) &&
+                        e.role === (entry.role ?? extension_prompt_roles.SYSTEM),
+                );
                 if (existingDepthIndex !== -1) {
                     WIDepthEntries[existingDepthIndex].entries.unshift(content);
                 } else {
@@ -5254,18 +5776,40 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
 
     if (shouldWIAddPrompt) {
         const originalAN = context.extensionPrompts[NOTE_MODULE_NAME].value;
-        const ANWithWI = `${ANTopEntries.join('\n')}\n${originalAN}\n${ANBottomEntries.join('\n')}`.replace(/(^\n)|(\n$)/g, '');
-        context.setExtensionPrompt(NOTE_MODULE_NAME, ANWithWI, chat_metadata[metadata_keys.position], chat_metadata[metadata_keys.depth], extension_settings.note.allowWIScan, chat_metadata[metadata_keys.role]);
+        const ANWithWI = `${ANTopEntries.join('\n')}\n${originalAN}\n${ANBottomEntries.join('\n')}`.replace(
+            /(^\n)|(\n$)/g,
+            '',
+        );
+        context.setExtensionPrompt(
+            NOTE_MODULE_NAME,
+            ANWithWI,
+            chat_metadata[metadata_keys.position],
+            chat_metadata[metadata_keys.depth],
+            extension_settings.note.allowWIScan,
+            chat_metadata[metadata_keys.role],
+        );
     }
 
     timedEffects.setTimedEffects(Array.from(allActivatedEntries.values()));
     buffer.resetExternalEffects();
     timedEffects.cleanUp();
 
-    console.log(`[WI] ${isDryRun ? 'Hypothetically adding' : 'Adding'} ${allActivatedEntries.size} entries to prompt`, Array.from(allActivatedEntries.values()));
+    console.log(
+        `[WI] ${isDryRun ? 'Hypothetically adding' : 'Adding'} ${allActivatedEntries.size} entries to prompt`,
+        Array.from(allActivatedEntries.values()),
+    );
     console.debug(`[WI] --- DONE${isDryRun ? ' (DRY RUN)' : ''} ---`);
 
-    return { worldInfoBefore, worldInfoAfter, EMEntries, WIDepthEntries, ANBeforeEntries: ANTopEntries, ANAfterEntries: ANBottomEntries, outletEntries: WIOutletEntries, allActivatedEntries: new Set(allActivatedEntries.values()) };
+    return {
+        worldInfoBefore,
+        worldInfoAfter,
+        EMEntries,
+        WIDepthEntries,
+        ANBeforeEntries: ANTopEntries,
+        ANAfterEntries: ANBottomEntries,
+        outletEntries: WIOutletEntries,
+        allActivatedEntries: new Set(allActivatedEntries.values()),
+    };
 }
 
 /**
@@ -5279,7 +5823,7 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
 function filterGroupsByScoring(groups, buffer, removeEntry, scanState, hasStickyMap) {
     for (const [key, group] of Object.entries(groups)) {
         // Group scoring is disabled both globally and for the group entries
-        if (!world_info_use_group_scoring && !group.some(x => x.useGroupScoring)) {
+        if (!world_info_use_group_scoring && !group.some((x) => x.useGroupScoring)) {
             console.debug(`[WI] Skipping group scoring for group '${key}'`);
             continue;
         }
@@ -5291,7 +5835,7 @@ function filterGroupsByScoring(groups, buffer, removeEntry, scanState, hasSticky
             continue;
         }
 
-        const scores = group.map(entry => buffer.getScore(entry, scanState));
+        const scores = group.map((entry) => buffer.getScore(entry, scanState));
         const maxScore = Math.max(...scores);
         console.debug(`[WI] Group '${key}' max score:`, maxScore);
         //console.table(group.map((entry, i) => ({ uid: entry.uid, key: JSON.stringify(entry.key), score: scores[i] })));
@@ -5304,7 +5848,11 @@ function filterGroupsByScoring(groups, buffer, removeEntry, scanState, hasSticky
             }
 
             if (scores[i] < maxScore) {
-                console.debug(`[WI] Entry ${group[i].uid}`, `removed as score loser from inclusion group '${key}'`, group[i]);
+                console.debug(
+                    `[WI] Entry ${group[i].uid}`,
+                    `removed as score loser from inclusion group '${key}'`,
+                    group[i],
+                );
                 removeEntry(group[i]);
                 group.splice(i, 1);
                 scores.splice(i, 1);
@@ -5329,14 +5877,18 @@ function filterGroupsByTimedEffects(groups, timedEffects, removeEntry) {
         hasStickyMap.set(key, false);
 
         // If the group has any sticky entries, leave only the sticky entries
-        const stickyEntries = group.filter(x => timedEffects.isEffectActive('sticky', x));
+        const stickyEntries = group.filter((x) => timedEffects.isEffectActive('sticky', x));
         if (stickyEntries.length) {
             for (const entry of group) {
                 if (stickyEntries.includes(entry)) {
                     continue;
                 }
 
-                console.debug(`[WI] Entry ${entry.uid}`, `removed as a non-sticky loser from inclusion group '${key}'`, entry);
+                console.debug(
+                    `[WI] Entry ${entry.uid}`,
+                    `removed as a non-sticky loser from inclusion group '${key}'`,
+                    entry,
+                );
                 removeEntry(entry);
             }
 
@@ -5344,15 +5896,18 @@ function filterGroupsByTimedEffects(groups, timedEffects, removeEntry) {
         }
 
         // It should not be possible for an entry on cooldown/delay to event get into the grouping phase but @Wolfsblvt told me to leave it here.
-        const cooldownEntries = group.filter(x => timedEffects.isEffectActive('cooldown', x));
+        const cooldownEntries = group.filter((x) => timedEffects.isEffectActive('cooldown', x));
         if (cooldownEntries.length) {
-            console.debug(`[WI] Inclusion group '${key}' has entries on cooldown. They will be removed.`, cooldownEntries);
+            console.debug(
+                `[WI] Inclusion group '${key}' has entries on cooldown. They will be removed.`,
+                cooldownEntries,
+            );
             for (const entry of cooldownEntries) {
                 removeEntry(entry);
             }
         }
 
-        const delayEntries = group.filter(x => timedEffects.isEffectActive('delay', x));
+        const delayEntries = group.filter((x) => timedEffects.isEffectActive('delay', x));
         if (delayEntries.length) {
             console.debug(`[WI] Inclusion group '${key}' has entries with delay. They will be removed.`, delayEntries);
             for (const entry of delayEntries) {
@@ -5375,15 +5930,20 @@ function filterGroupsByTimedEffects(groups, timedEffects, removeEntry) {
 function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanState, timedEffects) {
     console.debug('[WI] --- INCLUSION GROUP CHECKS ---');
 
-    const grouped = newEntries.filter(x => x.group).reduce((acc, item) => {
-        item.group.split(/,\s*/).filter(x => x).forEach(group => {
-            if (!acc[group]) {
-                acc[group] = [];
-            }
-            acc[group].push(item);
-        });
-        return acc;
-    }, {});
+    const grouped = newEntries
+        .filter((x) => x.group)
+        .reduce((acc, item) => {
+            item.group
+                .split(/,\s*/)
+                .filter((x) => x)
+                .forEach((group) => {
+                    if (!acc[group]) {
+                        acc[group] = [];
+                    }
+                    acc[group].push(item);
+                });
+            return acc;
+        }, {});
 
     if (Object.keys(grouped).length === 0) {
         console.debug('[WI] No inclusion groups found');
@@ -5397,7 +5957,12 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
                 continue;
             }
 
-            if (logging) console.debug(`[WI] Entry ${entry.uid}`, `removed as loser from inclusion group '${entry.group}'`, entry);
+            if (logging)
+                console.debug(
+                    `[WI] Entry ${entry.uid}`,
+                    `removed as loser from inclusion group '${entry.group}'`,
+                    entry,
+                );
             removeEntry(entry);
         }
     }
@@ -5415,7 +5980,7 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
             continue;
         }
 
-        if (Array.from(allActivatedEntries.values()).some(x => x.group === key)) {
+        if (Array.from(allActivatedEntries.values()).some((x) => x.group === key)) {
             console.debug(`[WI] Skipping inclusion group check, group '${key}' was already activated`);
             // We need to forcefully deactivate all other entries in the group
             removeAllBut(group, null, false);
@@ -5428,9 +5993,13 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
         }
 
         // Check for group prio
-        const prios = group.filter(x => x.groupOverride).sort(sortFn);
+        const prios = group.filter((x) => x.groupOverride).sort(sortFn);
         if (prios.length) {
-            console.debug(`[WI] Entry ${prios[0].uid}`, `activated as prio winner from inclusion group '${key}'`, prios[0]);
+            console.debug(
+                `[WI] Entry ${prios[0].uid}`,
+                `activated as prio winner from inclusion group '${key}'`,
+                prios[0],
+            );
             removeAllBut(group, prios[0]);
             continue;
         }
@@ -5442,10 +6011,14 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
         let winner = null;
 
         for (const entry of group) {
-            currentWeight += (entry.groupWeight ?? DEFAULT_WEIGHT);
+            currentWeight += entry.groupWeight ?? DEFAULT_WEIGHT;
 
             if (rollValue <= currentWeight) {
-                console.debug(`[WI] Entry ${entry.uid}`, `activated as roll winner from inclusion group '${key}'`, entry);
+                console.debug(
+                    `[WI] Entry ${entry.uid}`,
+                    `activated as roll winner from inclusion group '${key}'`,
+                    entry,
+                );
                 winner = entry;
                 break;
             }
@@ -5513,8 +6086,8 @@ function convertRisuLorebook(inputObj) {
         outputObj.entries[index] = {
             ...newWorldInfoEntryTemplate,
             uid: index,
-            key: entry.key.split(',').map(x => x.trim()),
-            keysecondary: entry.secondkey ? entry.secondkey.split(',').map(x => x.trim()) : [],
+            key: entry.key.split(',').map((x) => x.trim()),
+            keysecondary: entry.secondkey ? entry.secondkey.split(',').map((x) => x.trim()) : [],
             comment: entry.comment,
             content: entry.content,
             constant: entry.alwaysActive,
@@ -5620,7 +6193,9 @@ export function convertCharacterBook(characterBook) {
             constant: entry.constant || false,
             selective: entry.selective || false,
             order: entry.insertion_order,
-            position: entry.extensions?.position ?? (entry.position === 'before_char' ? world_info_position.before : world_info_position.after),
+            position:
+                entry.extensions?.position ??
+                (entry.position === 'before_char' ? world_info_position.before : world_info_position.after),
             excludeRecursion: entry.extensions?.exclude_recursion ?? false,
             preventRecursion: entry.extensions?.prevent_recursion ?? false,
             delayUntilRecursion: entry.extensions?.delay_until_recursion ?? false,
@@ -5731,7 +6306,10 @@ export async function importEmbeddedWorldInfo(skipPopup = false) {
     const bookName = characters[chid]?.data?.character_book?.name || `${characters[chid]?.name}'s Lorebook`;
 
     if (!skipPopup) {
-        const confirmation = await Popup.show.confirm(t`Are you sure you want to import '${bookName}'?`, world_names.includes(bookName) ? t`It will overwrite the World/Lorebook with the same name.` : '');
+        const confirmation = await Popup.show.confirm(
+            t`Are you sure you want to import '${bookName}'?`,
+            world_names.includes(bookName) ? t`It will overwrite the World/Lorebook with the same name.` : '',
+        );
         if (!confirmation) {
             return;
         }
@@ -5743,7 +6321,10 @@ export async function importEmbeddedWorldInfo(skipPopup = false) {
     await updateWorldInfoList();
     $('#character_world').val(bookName).trigger('change');
 
-    toastr.success(t`The world '${bookName}' has been imported and linked to the character successfully.`, t`World/Lorebook imported`);
+    toastr.success(
+        t`The world '${bookName}' has been imported and linked to the character successfully.`,
+        t`World/Lorebook imported`,
+    );
 
     const newIndex = world_names.indexOf(bookName);
     if (newIndex >= 0) {
@@ -5757,9 +6338,11 @@ export async function importEmbeddedWorldInfo(skipPopup = false) {
 }
 
 export function onWorldInfoChange(args, text) {
-    if (args !== '__notSlashCommand__') { // if it's a slash command
+    if (args !== '__notSlashCommand__') {
+        // if it's a slash command
         const silent = isTrueBoolean(args.silent);
-        if (text.trim() !== '') { // and args are provided
+        if (text.trim() !== '') {
+            // and args are provided
             const slashInputSplitText = text.trim().toLowerCase().split(',');
 
             slashInputSplitText.forEach((worldName) => {
@@ -5801,12 +6384,14 @@ export function onWorldInfoChange(args, text) {
                 }
             });
             $('#world_info').trigger('change');
-        } else { // if no args, unset all worlds
+        } else {
+            // if no args, unset all worlds
             if (!silent) toastr.success(t`Deactivated all worlds`);
             selected_world_info = [];
             $('#world_info').val(null).trigger('change');
         }
-    } else { //if it's a pointer selection
+    } else {
+        //if it's a pointer selection
         const tempWorldInfo = [];
         const val = $('#world_info').val();
         const selectedWorlds = (Array.isArray(val) ? val : [val]).map((e) => Number(e)).filter((e) => !isNaN(e));
@@ -5882,7 +6467,11 @@ export async function importWorldInfo(file) {
 
     const worldName = file.name.substring(0, file.name.lastIndexOf('.'));
     const sanitizedWorldName = await getSanitizedFilename(worldName);
-    const allowed = await checkOverwriteExistingData('World Info', world_names, sanitizedWorldName, { interactive: true, actionName: 'Import', deleteAction: (existingName) => deleteWorldInfo(existingName) });
+    const allowed = await checkOverwriteExistingData('World Info', world_names, sanitizedWorldName, {
+        interactive: true,
+        actionName: 'Import',
+        deleteAction: (existingName) => deleteWorldInfo(existingName),
+    });
     if (!allowed) {
         return false;
     }
@@ -6034,7 +6623,10 @@ export async function moveWorldInfoEntry(sourceName, targetName, uid, { deleteOr
 
         entryToMove.uid = newUid;
         // Place the entry at the end of the target lorebook
-        const maxDisplayIndex = Object.values(targetData.entries).reduce((max, entry) => Math.max(max, entry.displayIndex ?? -1), -1);
+        const maxDisplayIndex = Object.values(targetData.entries).reduce(
+            (max, entry) => Math.max(max, entry.displayIndex ?? -1),
+            -1,
+        );
         entryToMove.displayIndex = maxDisplayIndex + 1;
 
         targetData.entries[newUid] = entryToMove;
@@ -6052,7 +6644,9 @@ export async function moveWorldInfoEntry(sourceName, targetName, uid, { deleteOr
         await saveWorldInfo(sourceName, sourceData, true);
         console.debug(`[WI Move] Saved source lorebook '${sourceName}'.`);
 
-        console.log(`[WI Move] ${entryToMove.comment} ${deleteOriginal ? 'moved' : 'copied'} successfully to '${targetName}'.`);
+        console.log(
+            `[WI Move] ${entryToMove.comment} ${deleteOriginal ? 'moved' : 'copied'} successfully to '${targetName}'.`,
+        );
 
         // Check if the currently viewed book in the editor is the source or target and reload it
         const currentEditorBookIndex = Number($('#world_editor_select').val());
@@ -6063,9 +6657,11 @@ export async function moveWorldInfoEntry(sourceName, targetName, uid, { deleteOr
             }
         }
 
-        toastr.success(deleteOriginal
-            ? t`Entry moved successfully from '${sourceName}' to '${targetName}'.`
-            : t`Entry copied successfully to '${targetName}'.`);
+        toastr.success(
+            deleteOriginal
+                ? t`Entry moved successfully from '${sourceName}' to '${targetName}'.`
+                : t`Entry copied successfully to '${targetName}'.`,
+        );
 
         return true;
     } catch (error) {
@@ -6074,7 +6670,6 @@ export async function moveWorldInfoEntry(sourceName, targetName, uid, { deleteOr
         return false;
     }
 }
-
 
 /**
  * Updates the primary world info linked to a character.
@@ -6121,7 +6716,7 @@ export async function charUpdatePrimaryWorld(name) {
 export async function charUpdateAddAuxWorld(characterKey, nameOrNames) {
     const fileName = getCharaFilename(null, { manualAvatarKey: characterKey });
     const toAdd = Array.isArray(nameOrNames) ? nameOrNames : [nameOrNames];
-    updateAuxBooks(fileName, curr => [...curr, ...toAdd]);
+    updateAuxBooks(fileName, (curr) => [...curr, ...toAdd]);
 }
 
 /**
@@ -6130,7 +6725,7 @@ export async function charUpdateAddAuxWorld(characterKey, nameOrNames) {
  * @param {string[]} books - The new list of auxiliary world books to replace the existing list with
  */
 export function charSetAuxWorlds(fileName, books) {
-    updateAuxBooks(fileName, _ => Array.isArray(books) ? books : []);
+    updateAuxBooks(fileName, (_) => (Array.isArray(books) ? books : []));
 }
 
 function updateAuxBooks(fileName, computeNext) {
@@ -6143,7 +6738,7 @@ function updateAuxBooks(fileName, computeNext) {
     }
 
     const charLore = world_info.charLore ?? [];
-    const idx = charLore.findIndex(e => e.name === fileName);
+    const idx = charLore.findIndex((e) => e.name === fileName);
     const current = idx !== -1 ? (charLore[idx].extraBooks ?? []) : [];
     const next = normalizeArray(computeNext(current));
 
@@ -6190,7 +6785,11 @@ export function initWorldInfo() {
 
     $('#world_create_button').on('click', async () => {
         const tempName = getFreeWorldName();
-        const finalName = await Popup.show.input(t`Create a new World Info`, t`Enter a name for the new file:`, tempName);
+        const finalName = await Popup.show.input(
+            t`Create a new World Info`,
+            t`Enter a name for the new file:`,
+            tempName,
+        );
 
         if (finalName) {
             await createNewWorldInfo(finalName, { interactive: true });
@@ -6293,14 +6892,18 @@ export function initWorldInfo() {
         if (world_info_max_recursion_steps !== 0 && world_info_min_activations !== 0) {
             $('#world_info_min_activations').val(0).trigger('input');
             flashHighlight($('#world_info_min_activations').parent()); // flash the other control to show it has changed
-            console.info('[WI] Min activations set to 0, as max recursion steps is set to', world_info_max_recursion_steps);
+            console.info(
+                '[WI] Min activations set to 0, as max recursion steps is set to',
+                world_info_max_recursion_steps,
+            );
         } else {
             saveSettings();
         }
     });
 
     $('#world_button').on('click', async function (event) {
-        const openSetWorldMenu = () => $('#char-management-dropdown').val($('#set_character_world').val()).trigger('change');
+        const openSetWorldMenu = () =>
+            $('#char-management-dropdown').val($('#set_character_world').val()).trigger('change');
         const chid = $('#set_character_world').data('chid');
 
         if (chid === -1) {
@@ -6370,17 +6973,21 @@ export function initWorldInfo() {
         });
 
         // Subscribe world loading to the select2 multiselect items (We need to target the specific select2 control)
-        select2ChoiceClickSubscribe($('#world_info'), target => {
-            const name = $(target).text();
-            const selectedIndex = world_names.indexOf(name);
-            const alreadySelectedInEditor = $('#world_editor_select option:selected').text() === name;
-            if (selectedIndex !== -1 && !alreadySelectedInEditor) {
-                $('#world_editor_select').val(selectedIndex).trigger('change');
-                console.log('Quick selection of world', name);
-            } else {
-                console.warn('lets not reload an already loaded list yes?');
-            }
-        }, { buttonStyle: true, closeDrawer: true });
+        select2ChoiceClickSubscribe(
+            $('#world_info'),
+            (target) => {
+                const name = $(target).text();
+                const selectedIndex = world_names.indexOf(name);
+                const alreadySelectedInEditor = $('#world_editor_select option:selected').text() === name;
+                if (selectedIndex !== -1 && !alreadySelectedInEditor) {
+                    $('#world_editor_select').val(selectedIndex).trigger('change');
+                    console.log('Quick selection of world', name);
+                } else {
+                    console.warn('lets not reload an already loaded list yes?');
+                }
+            },
+            { buttonStyle: true, closeDrawer: true },
+        );
     }
 
     $('#WorldInfo').on('scroll', () => {

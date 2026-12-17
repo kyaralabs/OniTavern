@@ -1,12 +1,7 @@
 import fs from 'node:fs';
 import yaml from 'yaml';
 import storage from 'node-persist';
-import {
-    initUserStorage,
-    getPasswordSalt,
-    getPasswordHash,
-    toKey,
-} from './users.js';
+import { initUserStorage, getPasswordSalt, getPasswordHash, toKey } from './users.js';
 
 /**
  * Initializes the storage with the data root specified in the config file.

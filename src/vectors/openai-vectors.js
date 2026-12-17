@@ -3,42 +3,42 @@ import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
 import { OPENROUTER_HEADERS } from '../constants.js';
 
 const SOURCES = {
-    'togetherai': {
+    togetherai: {
         secretKey: SECRET_KEYS.TOGETHERAI,
         url: 'https://api.together.xyz/v1',
         model: 'togethercomputer/m2-bert-80M-32k-retrieval',
         headers: {},
         processBody: () => {},
     },
-    'mistral': {
+    mistral: {
         secretKey: SECRET_KEYS.MISTRALAI,
         url: 'https://api.mistral.ai/v1',
         model: 'mistral-embed',
         headers: {},
         processBody: () => {},
     },
-    'openai': {
+    openai: {
         secretKey: SECRET_KEYS.OPENAI,
         url: 'https://api.openai.com/v1',
         model: 'text-embedding-ada-002',
         headers: {},
         processBody: () => {},
     },
-    'electronhub': {
+    electronhub: {
         secretKey: SECRET_KEYS.ELECTRONHUB,
         url: 'https://api.electronhub.ai/v1',
         model: 'text-embedding-3-small',
         headers: {},
         processBody: () => {},
     },
-    'openrouter': {
+    openrouter: {
         secretKey: SECRET_KEYS.OPENROUTER,
         url: 'https://openrouter.ai/api/v1',
         model: 'openai/text-embedding-3-large',
         headers: { ...OPENROUTER_HEADERS },
         processBody: () => {},
     },
-    'chutes': {
+    chutes: {
         secretKey: SECRET_KEYS.CHUTES,
         url: 'https://{{MODEL}}.chutes.ai/v1',
         model: 'chutes-qwen-qwen3-embedding-8b',
@@ -47,21 +47,21 @@ const SOURCES = {
             body.model = null;
         },
     },
-    'nanogpt': {
+    nanogpt: {
         secretKey: SECRET_KEYS.NANOGPT,
         url: 'https://nano-gpt.com/api/v1',
         model: 'text-embedding-3-small',
         headers: {},
         processBody: () => {},
     },
-    'siliconflow': {
+    siliconflow: {
         secretKey: SECRET_KEYS.SILICONFLOW,
         url: 'https://api.siliconflow.com/v1',
         model: 'Qwen/Qwen3-Embedding-0.6B',
         headers: {},
         processBody: () => {},
     },
-    'workers_ai': {
+    workers_ai: {
         secretKey: SECRET_KEYS.WORKERS_AI,
         url: '', // Constructed at runtime from account ID via urlOverride
         model: '@cf/baai/bge-m3',
@@ -114,7 +114,7 @@ export async function getOpenAIBatchVector(texts, source, directories, model = '
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${key}`,
+            Authorization: `Bearer ${key}`,
             ...config.headers,
         },
         body: JSON.stringify(body),
@@ -137,7 +137,7 @@ export async function getOpenAIBatchVector(texts, source, directories, model = '
     // Sort data by x.index to ensure the order is correct
     data.data.sort((a, b) => a.index - b.index);
 
-    const vectors = data.data.map(x => x.embedding);
+    const vectors = data.data.map((x) => x.embedding);
     return vectors;
 }
 

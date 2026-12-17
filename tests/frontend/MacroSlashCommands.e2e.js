@@ -12,7 +12,11 @@ test.describe('MacroSlashCommands', () => {
 
                 power_user.experimental_macro_engine = true;
 
-                return (await executeSlashCommandsWithOptions('/parser-flag REPLACE_GETVAR || /setvar key=x \\{\\{lastMessageId}} || /pass {{getvar::x}}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions(
+                        '/parser-flag REPLACE_GETVAR || /setvar key=x \\{\\{lastMessageId}} || /pass {{getvar::x}}',
+                    )
+                ).pipe;
             });
 
             expect(output).toBe('{{lastMessageId}}');
@@ -42,7 +46,8 @@ test.describe('MacroSlashCommands', () => {
 
                 power_user.experimental_macro_engine = true;
 
-                return (await executeSlashCommandsWithOptions('/let key=greeting Hello || /pass {{var::greeting}}')).pipe;
+                return (await executeSlashCommandsWithOptions('/let key=greeting Hello || /pass {{var::greeting}}'))
+                    .pipe;
             });
 
             expect(output).toBe('Hello');
@@ -55,7 +60,11 @@ test.describe('MacroSlashCommands', () => {
 
                 power_user.experimental_macro_engine = true;
 
-                return (await executeSlashCommandsWithOptions('/let key=list ["item1","item2","item3"] || /pass {{var::list::1}}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions(
+                        '/let key=list ["item1","item2","item3"] || /pass {{var::list::1}}',
+                    )
+                ).pipe;
             });
 
             expect(output).toBe('item2');
@@ -80,7 +89,9 @@ test.describe('MacroSlashCommands', () => {
 
                 power_user.experimental_macro_engine = true;
 
-                return (await executeSlashCommandsWithOptions('/let key=test {"key":"value"} || /pass {{var::test::error}}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions('/let key=test {"key":"value"} || /pass {{var::test::error}}')
+                ).pipe;
             });
 
             expect(output).toBe('');
@@ -121,7 +132,11 @@ test.describe('MacroSlashCommands', () => {
 
                 power_user.experimental_macro_engine = true;
 
-                return (await executeSlashCommandsWithOptions('/qr-arg a simple || /qr-arg b {: /echo closure :} || /echo {{arg::a}} and {{arg::b}}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions(
+                        '/qr-arg a simple || /qr-arg b {: /echo closure :} || /echo {{arg::a}} and {{arg::b}}',
+                    )
+                ).pipe;
             });
 
             expect(output).toBe('simple and ,[Closure]');

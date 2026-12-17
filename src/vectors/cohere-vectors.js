@@ -60,4 +60,3 @@ export async function getCohereVector(text, isQuery, directories, model) {
     const vectors = await getCohereBatchVector([text], isQuery, directories, model);
     return vectors[0];
 }
-

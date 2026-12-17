@@ -89,7 +89,7 @@ router.post('/google', async (request, response) => {
         console.debug('Input text: ' + text);
 
         const translator = new Translator({ to: lang, requestFunction: fetch });
-        const translatedText = await translator.translate(text).then(result => result.text);
+        const translatedText = await translator.translate(text).then((result) => result.text);
 
         response.setHeader('Content-Type', 'text/plain; charset=utf-8');
         console.debug('Translated text: ' + translatedText);
@@ -130,13 +130,16 @@ router.post('/yandex', async (request, response) => {
 
         console.debug('Input text: ' + inputText);
 
-        const result = await fetch(`https://translate.yandex.net/api/v1/tr.json/translate?ucid=${ucid}&srv=android&format=text`, {
-            method: 'POST',
-            body: params,
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
+        const result = await fetch(
+            `https://translate.yandex.net/api/v1/tr.json/translate?ucid=${ucid}&srv=android&format=text`,
+            {
+                method: 'POST',
+                body: params,
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
             },
-        });
+        );
 
         if (!result.ok) {
             const error = await result.text();
@@ -231,16 +234,17 @@ router.post('/deepl', async (request, response) => {
             params.append('formality', formality);
         }
 
-        const endpoint = request.body.endpoint === 'pro'
-            ? 'https://api.deepl.com/v2/translate'
-            : 'https://api-free.deepl.com/v2/translate';
+        const endpoint =
+            request.body.endpoint === 'pro'
+                ? 'https://api.deepl.com/v2/translate'
+                : 'https://api-free.deepl.com/v2/translate';
 
         const result = await fetch(endpoint, {
             method: 'POST',
             body: params,
             headers: {
-                'Accept': 'application/json',
-                'Authorization': `DeepL-Auth-Key ${key}`,
+                Accept: 'application/json',
+                Authorization: `DeepL-Auth-Key ${key}`,
                 'Content-Type': 'application/x-www-form-urlencoded',
             },
         });
@@ -353,7 +357,7 @@ router.post('/deeplx', async (request, response) => {
                 target_lang: lang,
             }),
             headers: {
-                'Accept': 'application/json',
+                Accept: 'application/json',
                 'Content-Type': 'application/json',
             },
         });

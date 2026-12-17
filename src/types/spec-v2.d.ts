@@ -19,8 +19,8 @@ type TavernCardV2 = {
         creator: string;
         character_version: string;
         extensions: Record<string, any>;
-    }
-}
+    };
+};
 
 type CharacterBook = {
     name?: string;
@@ -30,7 +30,7 @@ type CharacterBook = {
     recursive_scanning?: boolean;
     extensions: Record<string, any>;
     entries: Array<CharacterBookEntry>;
-}
+};
 
 type CharacterBookEntry = {
     keys: Array<string>;

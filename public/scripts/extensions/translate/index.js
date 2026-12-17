@@ -14,7 +14,11 @@ import { POPUP_TYPE, callGenericPopup } from '../../popup.js';
 import { updateReasoningUI } from '../../reasoning.js';
 import { secret_state } from '../../secrets.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from '../../slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from '../../slash-commands/SlashCommandArgument.js';
 import { enumIcons } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from '../../slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
@@ -39,111 +43,111 @@ const defaultSettings = {
 };
 
 const languageCodes = {
-    'Afrikaans': 'af',
-    'Albanian': 'sq',
-    'Amharic': 'am',
-    'Arabic': 'ar',
-    'Armenian': 'hy',
-    'Azerbaijani': 'az',
-    'Basque': 'eu',
-    'Belarusian': 'be',
-    'Bengali': 'bn',
-    'Bosnian': 'bs',
-    'Bulgarian': 'bg',
-    'Catalan': 'ca',
-    'Cebuano': 'ceb',
+    Afrikaans: 'af',
+    Albanian: 'sq',
+    Amharic: 'am',
+    Arabic: 'ar',
+    Armenian: 'hy',
+    Azerbaijani: 'az',
+    Basque: 'eu',
+    Belarusian: 'be',
+    Bengali: 'bn',
+    Bosnian: 'bs',
+    Bulgarian: 'bg',
+    Catalan: 'ca',
+    Cebuano: 'ceb',
     'Chinese (Simplified)': 'zh-CN',
     'Chinese (Traditional)': 'zh-TW',
-    'Corsican': 'co',
-    'Croatian': 'hr',
-    'Czech': 'cs',
-    'Danish': 'da',
-    'Dutch': 'nl',
-    'English': 'en',
-    'Esperanto': 'eo',
-    'Estonian': 'et',
-    'Finnish': 'fi',
-    'French': 'fr',
-    'Frisian': 'fy',
-    'Galician': 'gl',
-    'Georgian': 'ka',
-    'German': 'de',
-    'Greek': 'el',
-    'Gujarati': 'gu',
+    Corsican: 'co',
+    Croatian: 'hr',
+    Czech: 'cs',
+    Danish: 'da',
+    Dutch: 'nl',
+    English: 'en',
+    Esperanto: 'eo',
+    Estonian: 'et',
+    Finnish: 'fi',
+    French: 'fr',
+    Frisian: 'fy',
+    Galician: 'gl',
+    Georgian: 'ka',
+    German: 'de',
+    Greek: 'el',
+    Gujarati: 'gu',
     'Haitian Creole': 'ht',
-    'Hausa': 'ha',
-    'Hawaiian': 'haw',
-    'Hebrew': 'iw',
-    'Hindi': 'hi',
-    'Hmong': 'hmn',
-    'Hungarian': 'hu',
-    'Icelandic': 'is',
-    'Igbo': 'ig',
-    'Indonesian': 'id',
-    'Irish': 'ga',
-    'Italian': 'it',
-    'Japanese': 'ja',
-    'Javanese': 'jw',
-    'Kannada': 'kn',
-    'Kazakh': 'kk',
-    'Khmer': 'km',
-    'Korean': 'ko',
-    'Kurdish': 'ku',
-    'Kyrgyz': 'ky',
-    'Lao': 'lo',
-    'Latin': 'la',
-    'Latvian': 'lv',
-    'Lithuanian': 'lt',
-    'Luxembourgish': 'lb',
-    'Macedonian': 'mk',
-    'Malagasy': 'mg',
-    'Malay': 'ms',
-    'Malayalam': 'ml',
-    'Maltese': 'mt',
-    'Maori': 'mi',
-    'Marathi': 'mr',
-    'Mongolian': 'mn',
+    Hausa: 'ha',
+    Hawaiian: 'haw',
+    Hebrew: 'iw',
+    Hindi: 'hi',
+    Hmong: 'hmn',
+    Hungarian: 'hu',
+    Icelandic: 'is',
+    Igbo: 'ig',
+    Indonesian: 'id',
+    Irish: 'ga',
+    Italian: 'it',
+    Japanese: 'ja',
+    Javanese: 'jw',
+    Kannada: 'kn',
+    Kazakh: 'kk',
+    Khmer: 'km',
+    Korean: 'ko',
+    Kurdish: 'ku',
+    Kyrgyz: 'ky',
+    Lao: 'lo',
+    Latin: 'la',
+    Latvian: 'lv',
+    Lithuanian: 'lt',
+    Luxembourgish: 'lb',
+    Macedonian: 'mk',
+    Malagasy: 'mg',
+    Malay: 'ms',
+    Malayalam: 'ml',
+    Maltese: 'mt',
+    Maori: 'mi',
+    Marathi: 'mr',
+    Mongolian: 'mn',
     'Myanmar (Burmese)': 'my',
-    'Nepali': 'ne',
-    'Norwegian': 'no',
+    Nepali: 'ne',
+    Norwegian: 'no',
     'Nyanja (Chichewa)': 'ny',
-    'Pashto': 'ps',
-    'Persian': 'fa',
-    'Polish': 'pl',
+    Pashto: 'ps',
+    Persian: 'fa',
+    Polish: 'pl',
     'Portuguese (Portugal)': 'pt-PT',
     'Portuguese (Brazil)': 'pt-BR',
-    'Punjabi': 'pa',
-    'Romanian': 'ro',
-    'Russian': 'ru',
-    'Samoan': 'sm',
+    Punjabi: 'pa',
+    Romanian: 'ro',
+    Russian: 'ru',
+    Samoan: 'sm',
     'Scots Gaelic': 'gd',
-    'Serbian': 'sr',
-    'Sesotho': 'st',
-    'Shona': 'sn',
-    'Sindhi': 'sd',
+    Serbian: 'sr',
+    Sesotho: 'st',
+    Shona: 'sn',
+    Sindhi: 'sd',
     'Sinhala (Sinhalese)': 'si',
-    'Slovak': 'sk',
-    'Slovenian': 'sl',
-    'Somali': 'so',
-    'Spanish': 'es',
-    'Sundanese': 'su',
-    'Swahili': 'sw',
-    'Swedish': 'sv',
+    Slovak: 'sk',
+    Slovenian: 'sl',
+    Somali: 'so',
+    Spanish: 'es',
+    Sundanese: 'su',
+    Swahili: 'sw',
+    Swedish: 'sv',
     'Tagalog (Filipino)': 'tl',
-    'Tajik': 'tg',
-    'Tamil': 'ta',
-    'Telugu': 'te',
-    'Thai': 'th',
-    'Turkish': 'tr',
-    'Ukrainian': 'uk',
-    'Urdu': 'ur',
-    'Uzbek': 'uz',
-    'Vietnamese': 'vi',
-    'Welsh': 'cy',
-    'Xhosa': 'xh',
-    'Yiddish': 'yi',
-    'Yoruba': 'yo',
-    'Zulu': 'zu',
+    Tajik: 'tg',
+    Tamil: 'ta',
+    Telugu: 'te',
+    Thai: 'th',
+    Turkish: 'tr',
+    Ukrainian: 'uk',
+    Urdu: 'ur',
+    Uzbek: 'uz',
+    Vietnamese: 'vi',
+    Welsh: 'cy',
+    Xhosa: 'xh',
+    Yiddish: 'yi',
+    Yoruba: 'yo',
+    Zulu: 'zu',
 };
 
 const KEY_REQUIRED = ['deepl', 'libre'];
@@ -154,8 +158,13 @@ function showKeysButton() {
     const providerOptionalUrl = LOCAL_URL.includes(extension_settings.translate.provider);
     $('#translate_key_button').toggle(providerRequiresKey).data('key', extension_settings.translate.provider);
     $('#translate_key_button').toggleClass('success', Boolean(secret_state[extension_settings.translate.provider]));
-    $('#translate_url_button').toggle(providerOptionalUrl).data('key', extension_settings.translate.provider + '_url');
-    $('#translate_url_button').toggleClass('success', Boolean(secret_state[extension_settings.translate.provider + '_url']));
+    $('#translate_url_button')
+        .toggle(providerOptionalUrl)
+        .data('key', extension_settings.translate.provider + '_url');
+    $('#translate_url_button').toggleClass(
+        'success',
+        Boolean(secret_state[extension_settings.translate.provider + '_url']),
+    );
     $('#deepl_api_endpoint').toggle(extension_settings.translate.provider === 'deepl');
 }
 
@@ -167,9 +176,14 @@ function loadSettings() {
     }
 
     $(`#translation_provider option[value="${extension_settings.translate.provider}"]`).attr('selected', 'true');
-    $(`#translation_target_language option[value="${extension_settings.translate.target_language}"]`).attr('selected', 'true');
+    $(`#translation_target_language option[value="${extension_settings.translate.target_language}"]`).attr(
+        'selected',
+        'true',
+    );
     $(`#translation_auto_mode option[value="${extension_settings.translate.auto_mode}"]`).attr('selected', 'true');
-    $('#deepl_api_endpoint').val(extension_settings.translate.deepl_endpoint).toggle(extension_settings.translate.provider === 'deepl');
+    $('#deepl_api_endpoint')
+        .val(extension_settings.translate.deepl_endpoint)
+        .toggle(extension_settings.translate.provider === 'deepl');
     showKeysButton();
 }
 
@@ -247,9 +261,10 @@ async function translateIncomingMessageReasoning(messageId) {
 }
 
 async function translateProviderOneRing(text, lang) {
-    let from_lang = lang == extension_settings.translate.internal_language
-        ? extension_settings.translate.target_language
-        : extension_settings.translate.internal_language;
+    let from_lang =
+        lang == extension_settings.translate.internal_language
+            ? extension_settings.translate.target_language
+            : extension_settings.translate.internal_language;
 
     const response = await fetch('/api/translate/onering', {
         method: 'POST',
@@ -625,11 +640,17 @@ async function translateMessageEdit(messageId) {
     const message = chat[messageId];
 
     let anyChange = false;
-    if (message.is_system || (extension_settings.translate.auto_mode == autoModeOptions.NONE && message.extra?.display_text)) {
+    if (
+        message.is_system ||
+        (extension_settings.translate.auto_mode == autoModeOptions.NONE && message.extra?.display_text)
+    ) {
         delete message.extra.display_text;
         updateMessageBlock(messageId, message);
         anyChange = true;
-    } else if ((message.is_user && shouldTranslate(outgoingTypes)) || (!message.is_user && shouldTranslate(incomingTypes))) {
+    } else if (
+        (message.is_user && shouldTranslate(outgoingTypes)) ||
+        (!message.is_user && shouldTranslate(incomingTypes))
+    ) {
         await translateIncomingMessage(messageId);
         anyChange = true;
     }
@@ -645,11 +666,17 @@ async function translateMessageReasoningEdit(messageId) {
     const message = chat[messageId];
 
     let anyChange = false;
-    if (message.is_system || (extension_settings.translate.auto_mode == autoModeOptions.NONE && message.extra?.reasoning_display_text)) {
+    if (
+        message.is_system ||
+        (extension_settings.translate.auto_mode == autoModeOptions.NONE && message.extra?.reasoning_display_text)
+    ) {
         delete message.extra.reasoning_display_text;
         updateReasoningUI(Number(messageId));
         anyChange = true;
-    } else if ((message.is_user && shouldTranslate(outgoingTypes)) || (!message.is_user && shouldTranslate(incomingTypes))) {
+    } else if (
+        (message.is_user && shouldTranslate(outgoingTypes)) ||
+        (!message.is_user && shouldTranslate(incomingTypes))
+    ) {
         anyChange = await translateIncomingMessageReasoning(messageId);
     }
 
@@ -695,10 +722,13 @@ async function onMessageTranslateClick() {
     await context.saveChat();
 }
 
-const handleIncomingMessage = createEventHandler(async (messageId) => {
-    await translateIncomingMessageReasoning(messageId);
-    await translateIncomingMessage(messageId);
-}, () => shouldTranslate(incomingTypes));
+const handleIncomingMessage = createEventHandler(
+    async (messageId) => {
+        await translateIncomingMessageReasoning(messageId);
+        await translateIncomingMessage(messageId);
+    },
+    () => shouldTranslate(incomingTypes),
+);
 const handleOutgoingMessage = createEventHandler(translateOutgoingMessage, () => shouldTranslate(outgoingTypes));
 const handleImpersonateReady = createEventHandler(translateImpersonate, () => shouldTranslate(incomingTypes));
 const handleMessageEdit = createEventHandler(translateMessageEdit, () => true);
@@ -755,10 +785,16 @@ export async function init() {
     [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((eventType) => {
         eventSource.on(eventType, (/** @type {string} */ key) => {
             if (key === extension_settings.translate.provider) {
-                $('#translate_key_button').toggleClass('success', !!secret_state[extension_settings.translate.provider]);
+                $('#translate_key_button').toggleClass(
+                    'success',
+                    !!secret_state[extension_settings.translate.provider],
+                );
             }
             if (key === `${extension_settings.translate.provider}_url`) {
-                $('#translate_url_button').toggleClass('success', !!secret_state[`${extension_settings.translate.provider}_url`]);
+                $('#translate_url_button').toggleClass(
+                    'success',
+                    !!secret_state[`${extension_settings.translate.provider}_url`],
+                );
             }
         });
     });
@@ -775,30 +811,47 @@ export async function init() {
 
     document.body.classList.add('translate');
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'translate',
-        helpString: 'Translate text to a target language. If target language is not provided, the value from the extension settings will be used.',
-        namedArgumentList: [
-            new SlashCommandNamedArgument('target', 'The target language code to translate to', ARGUMENT_TYPE.STRING, false, false, '', Object.values(languageCodes)),
-            SlashCommandNamedArgument.fromProps({
-                name: 'provider',
-                description: 'The translation provider to use. If not provided, the value from the extension settings will be used.',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                acceptsMultiple: false,
-                enumProvider: () => Array.from(document.getElementById('translation_provider').querySelectorAll('option')).map((option) => new SlashCommandEnumValue(option.value, option.text, enumTypes.name, enumIcons.server)),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument('The text to translate', ARGUMENT_TYPE.STRING, true, false, ''),
-        ],
-        callback: async (args, value) => {
-            const target = args?.target && Object.values(languageCodes).includes(String(args.target))
-                ? String(args.target)
-                : extension_settings.translate.target_language;
-            const provider = args?.provider || extension_settings.translate.provider;
-            return await translate(String(value), target, provider);
-        },
-        returns: ARGUMENT_TYPE.STRING,
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'translate',
+            helpString:
+                'Translate text to a target language. If target language is not provided, the value from the extension settings will be used.',
+            namedArgumentList: [
+                new SlashCommandNamedArgument(
+                    'target',
+                    'The target language code to translate to',
+                    ARGUMENT_TYPE.STRING,
+                    false,
+                    false,
+                    '',
+                    Object.values(languageCodes),
+                ),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'provider',
+                    description:
+                        'The translation provider to use. If not provided, the value from the extension settings will be used.',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                    enumProvider: () =>
+                        Array.from(document.getElementById('translation_provider').querySelectorAll('option')).map(
+                            (option) =>
+                                new SlashCommandEnumValue(option.value, option.text, enumTypes.name, enumIcons.server),
+                        ),
+                }),
+            ],
+            unnamedArgumentList: [
+                new SlashCommandArgument('The text to translate', ARGUMENT_TYPE.STRING, true, false, ''),
+            ],
+            callback: async (args, value) => {
+                const target =
+                    args?.target && Object.values(languageCodes).includes(String(args.target))
+                        ? String(args.target)
+                        : extension_settings.translate.target_language;
+                const provider = args?.provider || extension_settings.translate.provider;
+                return await translate(String(value), target, provider);
+            },
+            returns: ARGUMENT_TYPE.STRING,
+        }),
+    );
 }

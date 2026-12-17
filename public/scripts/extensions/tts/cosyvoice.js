@@ -25,14 +25,14 @@ class CosyVoiceProvider {
     audioFormats = ['wav', 'ogg', 'silk', 'mp3', 'flac'];
 
     languageLabels = {
-        'Auto': 'auto',
+        Auto: 'auto',
     };
 
     langKey2LangCode = {
-        'zh': 'zh-CN',
-        'en': 'en-US',
-        'ja': 'ja-JP',
-        'ko': 'ko-KR',
+        zh: 'zh-CN',
+        en: 'en-US',
+        ja: 'ja-JP',
+        ko: 'ko-KR',
     };
 
     modelTypes = {
@@ -44,7 +44,6 @@ class CosyVoiceProvider {
         format: 'wav',
         lang: 'auto',
         streaming: false,
-
     };
 
     get settingsHtml() {
@@ -64,7 +63,6 @@ class CosyVoiceProvider {
     onSettingsChange() {
         // Used when provider settings are updated from UI
         this.settings.provider_endpoint = $('#tts_endpoint').val();
-
 
         saveTtsProviderSettings();
         this.changeTTSSettings();
@@ -90,7 +88,6 @@ class CosyVoiceProvider {
         // Set initial values from the settings
         $('#tts_endpoint').val(this.settings.provider_endpoint).on('change', this.onSettingsChange.bind(this));
 
-
         await this.checkReady();
 
         console.info('ITS: Settings loaded');
@@ -114,17 +111,13 @@ class CosyVoiceProvider {
             this.voices = await this.fetchTtsVoiceObjects();
         }
 
-
-        const match = this.voices.filter(
-            v => v.name == voiceName,
-        )[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         console.log(match);
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
         return match;
     }
-
 
     async generateTts(text, voiceId) {
         const response = await this.fetchTtsGeneration(text, voiceId);
@@ -143,15 +136,13 @@ class CosyVoiceProvider {
         }
         const responseJson = await response.json();
 
-
         this.voices = responseJson;
 
         return responseJson;
     }
 
     // Each time a parameter is changed, we change the configuration
-    async changeTTSSettings() {
-    }
+    async changeTTSSettings() {}
 
     /**
      * Fetch TTS generation from the API.
@@ -175,23 +166,19 @@ class CosyVoiceProvider {
 
         const url = `${this.settings.provider_endpoint}/`;
 
-        const response = await fetch(
-            url,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(params), // Convert parameter objects to JSON strings
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
             },
-        );
+            body: JSON.stringify(params), // Convert parameter objects to JSON strings
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
         return response;
     }
-
 
     // Interface not used
     async fetchTtsFromHistory(history_item_id) {

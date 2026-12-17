@@ -13,7 +13,10 @@ export class SlashCommandScope {
     /** @type {object.<string, string|SlashCommandClosure>} */ macros = {};
     /** @type {{key:string, value:string|SlashCommandClosure}[]} */
     get macroList() {
-        return [...Object.keys(this.macros).map(key => ({ key, value: this.macros[key] })), ...(this.parent?.macroList ?? [])];
+        return [
+            ...Object.keys(this.macros).map((key) => ({ key, value: this.macros[key] })),
+            ...(this.parent?.macroList ?? []),
+        ];
     }
     /** @type {SlashCommandScope} */ parent;
     /** @type {string} */ #pipe;
@@ -23,7 +26,6 @@ export class SlashCommandScope {
     set pipe(value) {
         this.#pipe = value;
     }
-
 
     constructor(parent) {
         this.parent = parent;
@@ -38,13 +40,11 @@ export class SlashCommandScope {
         return scope;
     }
 
-
     setMacro(key, value, overwrite = true) {
-        if (overwrite || !this.macroList.find(it => it.key == key)) {
+        if (overwrite || !this.macroList.find((it) => it.key == key)) {
             this.macros[key] = value;
         }
     }
-
 
     existsVariableInScope(key) {
         return Object.keys(this.variables).includes(key);
@@ -53,7 +53,8 @@ export class SlashCommandScope {
         return Object.keys(this.variables).includes(key) || this.parent?.existsVariable(key);
     }
     letVariable(key, value = undefined) {
-        if (this.existsVariableInScope(key)) throw new SlashCommandScopeVariableExistsError(`Variable named "${key}" already exists.`);
+        if (this.existsVariableInScope(key))
+            throw new SlashCommandScopeVariableExistsError(`Variable named "${key}" already exists.`);
         this.variables[key] = value;
     }
     setVariable(key, value, index = null, type = null) {
@@ -87,7 +88,11 @@ export class SlashCommandScope {
         if (this.existsVariableInScope(key)) {
             if (index !== null && index !== undefined) {
                 let v = this.variables[key];
-                try { v = JSON.parse(v); } catch { /* empty */ }
+                try {
+                    v = JSON.parse(v);
+                } catch {
+                    /* empty */
+                }
                 const numIndex = Number(index);
                 if (Number.isNaN(numIndex)) {
                     v = v[index];
@@ -98,7 +103,7 @@ export class SlashCommandScope {
                 return v ?? '';
             } else {
                 const value = this.variables[key];
-                return (value?.trim?.() === '' || isNaN(Number(value))) ? (value || '') : Number(value);
+                return value?.trim?.() === '' || isNaN(Number(value)) ? value || '' : Number(value);
             }
         }
         if (this.parent) {
@@ -108,8 +113,6 @@ export class SlashCommandScope {
     }
 }
 
-
 export class SlashCommandScopeVariableExistsError extends Error {}
-
 
 export class SlashCommandScopeVariableNotFoundError extends Error {}

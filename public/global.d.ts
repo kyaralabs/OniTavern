@@ -74,7 +74,7 @@ declare global {
         swipe_info?: SwipeInfo[];
         swipe_id?: number;
         extra?: ChatMessageExtra;
-    };
+    }
 
     interface SwipeInfo {
         send_date?: MessageTimestamp;
@@ -104,7 +104,7 @@ declare global {
         inline_image?: boolean;
         media_display?: string;
         media_index?: number;
-        media?: MediaAttachment[],
+        media?: MediaAttachment[];
         /** @deprecated Use `files` instead */
         file?: FileAttachment;
         /** @deprecated Use `media` instead */
@@ -227,10 +227,10 @@ declare global {
      */
     function convertVideoToAnimatedWebp(args: ConvertVideoArgs): Promise<Uint8Array>;
 
-    type ColorPickerEvent = Omit<JQuery.ChangeEvent<HTMLElement>, "detail"> & {
+    type ColorPickerEvent = Omit<JQuery.ChangeEvent<HTMLElement>, 'detail'> & {
         detail: {
             rgba: string;
-        }
+        };
     };
 
     type SwipeEvent = JQuery.TriggeredEvent<any, any, HTMLElement, HTMLElement>;

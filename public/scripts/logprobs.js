@@ -86,10 +86,10 @@ function renderAlternativeTokensView() {
         const noTokensMsg = !power_user.request_token_probabilities
             ? '<span>Enable <b>Request token probabilities</b> in the User Settings menu to use this feature.</span>'
             : usingSmoothStreaming
-                ? t`Token probabilities are not available when using Smooth Streaming.`
-                : is_send_press
-                    ? t`Generation in progress...`
-                    : t`No token probabilities available for the current message.`;
+              ? t`Token probabilities are not available when using Smooth Streaming.`
+              : is_send_press
+                ? t`Generation in progress...`
+                : t`No token probabilities available for the current message.`;
         emptyState.html(noTokensMsg);
         emptyState.addClass('logprobs_empty_state');
         view.append(emptyState);
@@ -119,9 +119,10 @@ function renderAlternativeTokensView() {
             addKeyboardProps(span);
 
             tokenSpans.push(span);
-            tokenSpans.push(delimiters[i]?.includes('\n')
-                ? document.createElement('br')
-                : document.createTextNode(delimiters[i] || ' '),
+            tokenSpans.push(
+                delimiters[i]?.includes('\n')
+                    ? document.createElement('br')
+                    : document.createTextNode(delimiters[i] || ' '),
             );
 
             cumulativeOffset += word.length + (delimiters[i]?.length || 0);
@@ -266,7 +267,7 @@ function onAlternativeClicked(tokenLogprobs, alternative) {
     }
 
     const { messageLogprobs, continueFrom } = getActiveMessageLogprobData();
-    const replaceIndex = messageLogprobs.findIndex(x => x === tokenLogprobs);
+    const replaceIndex = messageLogprobs.findIndex((x) => x === tokenLogprobs);
 
     const tokens = messageLogprobs.slice(0, replaceIndex + 1).map(({ token }) => token);
     tokens[replaceIndex] = String(alternative).replace(/^[▁Ġ]/g, ' ').replace(/Ċ/g, '\n');
@@ -337,23 +338,28 @@ function onToggleLogprobsPanel() {
         logprobsViewer.css('display', 'flex');
         logprobsViewer.css('opacity', 0.0);
         renderAlternativeTokensView();
-        logprobsViewer.transition({
-            opacity: 1.0,
-            duration: animation_duration,
-        }, async function () {
-            await delay(50);
-            logprobsViewer.removeClass('resizing');
-        });
+        logprobsViewer.transition(
+            {
+                opacity: 1.0,
+                duration: animation_duration,
+            },
+            async function () {
+                await delay(50);
+                logprobsViewer.removeClass('resizing');
+            },
+        );
     } else {
         logprobsViewer.addClass('resizing');
-        logprobsViewer.transition({
-            opacity: 0.0,
-            duration: animation_duration,
-        },
-        async function () {
-            await delay(50);
-            logprobsViewer.removeClass('resizing');
-        });
+        logprobsViewer.transition(
+            {
+                opacity: 0.0,
+                duration: animation_duration,
+            },
+            async function () {
+                await delay(50);
+                logprobsViewer.removeClass('resizing');
+            },
+        );
         setTimeout(function () {
             logprobsViewer.hide();
         }, animation_duration);

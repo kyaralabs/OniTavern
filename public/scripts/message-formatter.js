@@ -183,7 +183,10 @@ class MessageFormatter {
      */
     addHook(fn, { stage = formatting_stage.AFTER_MARKDOWN, order = hook_order.NORMAL } = {}) {
         if (typeof fn !== 'function') throw new TypeError('MessageFormatter: hook must be a function');
-        if (fn.constructor?.name === 'AsyncFunction') throw new TypeError(`MessageFormatter: hook registered for stage '${stage}' must be synchronous — async functions are not supported`);
+        if (fn.constructor?.name === 'AsyncFunction')
+            throw new TypeError(
+                `MessageFormatter: hook registered for stage '${stage}' must be synchronous — async functions are not supported`,
+            );
         if (!this.#hooks.has(stage)) throw new RangeError(`MessageFormatter: unknown stage '${stage}'`);
         this.#hooks.get(stage).push({ fn, order });
     }
@@ -207,7 +210,9 @@ class MessageFormatter {
             try {
                 const result = fn(mes, ctx);
                 if (typeof result !== 'string') {
-                    console.warn(`[MessageFormatter] Hook at stage '${stage}' returned ${/** @type {unknown} */ (result) instanceof Promise ? 'a Promise (hook may be async)' : typeof result} instead of a string. The hook's return value has been ignored.`);
+                    console.warn(
+                        `[MessageFormatter] Hook at stage '${stage}' returned ${/** @type {unknown} */ (result) instanceof Promise ? 'a Promise (hook may be async)' : typeof result} instead of a string. The hook's return value has been ignored.`,
+                    );
                 } else {
                     mes = result;
                 }

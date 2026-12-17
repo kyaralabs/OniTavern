@@ -17,9 +17,9 @@ test.describe('Style blocks in messages', () => {
             template.innerHTML = html;
             const elements = [...template.content.querySelectorAll('*')];
             return {
-                tags: elements.map(x => x.tagName.toLowerCase()),
-                handlers: elements.flatMap(x => x.getAttributeNames()).filter(x => x.startsWith('on')),
-                css: [...template.content.querySelectorAll('style')].map(x => x.textContent).join('\n'),
+                tags: elements.map((x) => x.tagName.toLowerCase()),
+                handlers: elements.flatMap((x) => x.getAttributeNames()).filter((x) => x.startsWith('on')),
+                css: [...template.content.querySelectorAll('style')].map((x) => x.textContent).join('\n'),
             };
         }, text);
     }

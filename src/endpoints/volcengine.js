@@ -5,7 +5,6 @@ import { readSecret, SECRET_KEYS } from './secrets.js';
 
 export const router = Router();
 
-
 router.post('/generate-voice', async (req, res) => {
     try {
         let provider_endpoint = req.body.provider_endpoint;
@@ -27,7 +26,9 @@ router.post('/generate-voice', async (req, res) => {
         const voice_speaker = req.body.voice_speaker;
 
         if (!resourceId || !text || !voice_speaker) {
-            console.warn('Volcengine generate-voice request missing required parameters resourceId or text or voice_speaker');
+            console.warn(
+                'Volcengine generate-voice request missing required parameters resourceId or text or voice_speaker',
+            );
             return res.sendStatus(400);
         }
 
@@ -40,22 +41,22 @@ router.post('/generate-voice', async (req, res) => {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                'req_params': {
-                    'text': text,
-                    'speaker': voice_speaker,
-                    'audio_params': {
-                        'format': 'mp3',
-                        'speech_rate': Number.parseInt(req.body.speed || '0'),
+                req_params: {
+                    text: text,
+                    speaker: voice_speaker,
+                    audio_params: {
+                        format: 'mp3',
+                        speech_rate: Number.parseInt(req.body.speed || '0'),
                     },
-                    'additions': JSON.stringify({
-                        'mute_cut_threshold': '400',
-                        'mute_cut_remain_ms': '1',
-                        'explicit_language': 'crosslingual',
-                        'enable_language_detector': true,
-                        'disable_markdown_filter': true,
-                        'cache_config': {
-                            'use_cache': true,
-                            'text_type': 1,
+                    additions: JSON.stringify({
+                        mute_cut_threshold: '400',
+                        mute_cut_remain_ms: '1',
+                        explicit_language: 'crosslingual',
+                        enable_language_detector: true,
+                        disable_markdown_filter: true,
+                        cache_config: {
+                            use_cache: true,
+                            text_type: 1,
                         },
                     }),
                 },

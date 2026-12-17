@@ -185,7 +185,7 @@ export class SecretManager {
      * @param {SecretValue[]} secretArray
      */
     _deactivateAllSecrets(secretArray) {
-        secretArray.forEach(secret => {
+        secretArray.forEach((secret) => {
             secret.active = false;
         });
     }
@@ -268,7 +268,7 @@ export class SecretManager {
         }
 
         const secretArray = secrets[key];
-        const targetIndex = secretArray.findIndex(s => id ? s.id === id : s.active);
+        const targetIndex = secretArray.findIndex((s) => (id ? s.id === id : s.active));
 
         // Delete the secret if found
         if (targetIndex !== -1) {
@@ -276,7 +276,7 @@ export class SecretManager {
         }
 
         // Reactivate the first secret if none are active
-        if (secretArray.length && !secretArray.some(s => s.active)) {
+        if (secretArray.length && !secretArray.some((s) => s.active)) {
             secretArray[0].active = true;
         }
 
@@ -303,7 +303,7 @@ export class SecretManager {
         const secretArray = secrets[key];
 
         if (Array.isArray(secretArray) && secretArray.length > 0) {
-            const activeSecret = secretArray.find(s => id ? s.id === id : s.active);
+            const activeSecret = secretArray.find((s) => (id ? s.id === id : s.active));
             return activeSecret?.value || '';
         }
 
@@ -327,7 +327,7 @@ export class SecretManager {
         }
 
         const secretArray = secrets[key];
-        const targetIndex = secretArray.findIndex(s => s.id === id);
+        const targetIndex = secretArray.findIndex((s) => s.id === id);
 
         if (targetIndex === -1) {
             console.warn(`Secret with ID ${id} not found for key ${key}`);
@@ -354,7 +354,7 @@ export class SecretManager {
         }
 
         const secretArray = secrets[key];
-        const targetIndex = secretArray.findIndex(s => s.id === id);
+        const targetIndex = secretArray.findIndex((s) => s.id === id);
 
         if (targetIndex === -1) {
             console.warn(`Secret with ID ${id} not found for key ${key}`);
@@ -381,7 +381,7 @@ export class SecretManager {
             }
             const value = secrets[key];
             if (value && Array.isArray(value) && value.length > 0) {
-                state[key] = value.map(secret => ({
+                state[key] = value.map((secret) => ({
                     id: secret.id,
                     value: this.getMaskedValue(secret.value, key),
                     label: secret.label,
@@ -417,7 +417,7 @@ export class SecretManager {
         const values = Object.values(secrets);
 
         // Check if already migrated
-        if (secrets[SECRET_KEYS._MIGRATED] || values.length === 0 || values.some(v => Array.isArray(v))) {
+        if (secrets[SECRET_KEYS._MIGRATED] || values.length === 0 || values.some((v) => Array.isArray(v))) {
             return;
         }
 
@@ -426,12 +426,14 @@ export class SecretManager {
 
         for (const [key, value] of Object.entries(secrets)) {
             if (typeof value === 'string' && value.trim()) {
-                migratedSecrets[key] = [{
-                    id: uuidv4(),
-                    value: value,
-                    label: key,
-                    active: true,
-                }];
+                migratedSecrets[key] = [
+                    {
+                        id: uuidv4(),
+                        value: value,
+                        label: key,
+                        active: true,
+                    },
+                ];
             }
         }
 
@@ -463,7 +465,7 @@ export class SecretManager {
         // Keep the Text Completion keys until the browser has saved the migrated settings,
         // so that copying them again at the next startup gives the same result.
         const keptKeys = usesTextCompletion ? Object.values(TEXT_COMPLETION_SECRET_KEYS) : [];
-        const removedKeys = REMOVED_SECRET_KEYS.filter(key => Object.hasOwn(secrets, key) && !keptKeys.includes(key));
+        const removedKeys = REMOVED_SECRET_KEYS.filter((key) => Object.hasOwn(secrets, key) && !keptKeys.includes(key));
 
         for (const key of removedKeys) {
             delete secrets[key];
@@ -476,11 +478,15 @@ export class SecretManager {
         this._writeSecretsFile(secrets);
 
         if (copiedKeys.length > 0) {
-            console.info(`Copied ${copiedKeys.join(', ')} to ${SECRET_KEYS.CUSTOM} in ${this.filePath}, because Text Completion now uses the Custom Chat Completion source`);
+            console.info(
+                `Copied ${copiedKeys.join(', ')} to ${SECRET_KEYS.CUSTOM} in ${this.filePath}, because Text Completion now uses the Custom Chat Completion source`,
+            );
         }
 
         if (removedKeys.length > 0) {
-            console.info(`Deleted saved secrets of APIs that are no longer supported (${removedKeys.join(', ')}) from ${this.filePath}`);
+            console.info(
+                `Deleted saved secrets of APIs that are no longer supported (${removedKeys.join(', ')}) from ${this.filePath}`,
+            );
         }
     }
 
@@ -507,10 +513,14 @@ export class SecretManager {
 
         const customKeys = Array.isArray(secrets[SECRET_KEYS.CUSTOM]) ? secrets[SECRET_KEYS.CUSTOM] : [];
         const copiedKeys = new Set();
-        const getKey = (/** @type {unknown} */ type) => Object.hasOwn(TEXT_COMPLETION_SECRET_KEYS, String(type)) ? TEXT_COMPLETION_SECRET_KEYS[String(type)] : undefined;
-        const getEntries = (/** @type {string|null|undefined} */ key) => key && Array.isArray(secrets[key]) ? secrets[key] : [];
+        const getKey = (/** @type {unknown} */ type) =>
+            Object.hasOwn(TEXT_COMPLETION_SECRET_KEYS, String(type))
+                ? TEXT_COMPLETION_SECRET_KEYS[String(type)]
+                : undefined;
+        const getEntries = (/** @type {string|null|undefined} */ key) =>
+            key && Array.isArray(secrets[key]) ? secrets[key] : [];
         const copyEntry = (key, entry) => {
-            let customEntry = customKeys.find(s => s.id === entry.id);
+            let customEntry = customKeys.find((s) => s.id === entry.id);
             if (!customEntry) {
                 customEntry = { ...entry, active: false };
                 customKeys.push(customEntry);
@@ -522,10 +532,15 @@ export class SecretManager {
         const mainApi = settings?.main_api;
         if (mainApi === 'textgenerationwebui' || mainApi === 'kobold') {
             // Very old settings files mark Mancer with a flag of their own.
-            const type = mainApi === 'kobold' ? 'koboldcpp' : settings.api_use_mancer_webui ? 'mancer' : settings.textgenerationwebui_settings?.type || 'ooba';
+            const type =
+                mainApi === 'kobold'
+                    ? 'koboldcpp'
+                    : settings.api_use_mancer_webui
+                      ? 'mancer'
+                      : settings.textgenerationwebui_settings?.type || 'ooba';
             const key = getKey(type);
             if (key !== undefined) {
-                customKeys.forEach(s => s.active = false);
+                customKeys.forEach((s) => (s.active = false));
                 for (const entry of getEntries(key)) {
                     copyEntry(key, entry).active = !!entry.active;
                 }
@@ -545,7 +560,9 @@ export class SecretManager {
             const api = String(profile.api ?? '').toLowerCase();
             const key = getKey(['kcpp', 'kobold'].includes(api) ? 'koboldcpp' : api);
             const entries = getEntries(key);
-            const entry = profile['secret-id'] ? entries.find(s => s.id === profile['secret-id']) : entries.find(s => s.active);
+            const entry = profile['secret-id']
+                ? entries.find((s) => s.id === profile['secret-id'])
+                : entries.find((s) => s.active);
             if (!entry) {
                 continue;
             }
@@ -563,7 +580,9 @@ export class SecretManager {
 
         if (settingsChanged) {
             writeFileAtomicSync(settingsPath, JSON.stringify(settings, null, 4), 'utf8');
-            console.info(`Saved the key each Text Completion connection profile uses in ${settingsPath}, because Text Completion now uses the Custom Chat Completion source`);
+            console.info(
+                `Saved the key each Text Completion connection profile uses in ${settingsPath}, because Text Completion now uses the Custom Chat Completion source`,
+            );
         }
 
         return { copiedKeys: [...copiedKeys], usesTextCompletion };
@@ -606,7 +625,7 @@ export function getAllSecrets(directories) {
             continue;
         }
         if (Array.isArray(values) && values.length > 0) {
-            const activeSecret = values.find(secret => secret.active);
+            const activeSecret = values.find((secret) => secret.active);
             if (activeSecret) {
                 result[key] = activeSecret.value;
             }

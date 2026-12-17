@@ -27,7 +27,9 @@ export class SlashCommandClosure {
     /** @type {string} */ fullText;
     /** @type {string} */ parserContext;
     /** @type {string} */ #source = uuidv4();
-    get source() { return this.#source; }
+    get source() {
+        return this.#source;
+    }
     set source(value) {
         this.#source = value;
         for (const executor of this.executorList) {
@@ -37,7 +39,7 @@ export class SlashCommandClosure {
 
     /**@type {number}*/
     get commandCount() {
-        return this.executorList.map(executor => executor.commandCount).reduce((sum, cur) => sum + cur, 0);
+        return this.executorList.map((executor) => executor.commandCount).reduce((sum, cur) => sum + cur, 0);
     }
 
     constructor(parent) {
@@ -58,8 +60,8 @@ export class SlashCommandClosure {
     substituteWithMacroEngine(text, scope, macroList) {
         /** @type {Record<string, import('./../macros/engine/MacroEnv.types.js').DynamicMacroValue>} */
         const dynamicMacros = {
-            'pipe': () => scope.pipe,
-            'var': {
+            pipe: () => scope.pipe,
+            var: {
                 strictArgs: false,
                 list: { min: 1, max: 2 },
                 handler: (context) => {
@@ -105,7 +107,10 @@ export class SlashCommandClosure {
 
                     const findMacroMatch = (/** @type {{args: string[]}} */ i) => {
                         // Exact match
-                        if (i.args.length === context.list.length && i.args.every((arg, index) => arg === context.list[index])) {
+                        if (
+                            i.args.length === context.list.length &&
+                            i.args.every((arg, index) => arg === context.list[index])
+                        ) {
                             return true;
                         }
                         // Wildcard match - if any definition arg is '*', it matches any value at that position
@@ -138,7 +143,10 @@ export class SlashCommandClosure {
 
         // If any closures were inserted, split the text accordingly
         if (closures.size > 0) {
-            const parts = substitutedText.split(CLOSURE_BOUNDARY).map(part => closures.has(part) ? closures.get(part) : part).filter(Boolean);
+            const parts = substitutedText
+                .split(CLOSURE_BOUNDARY)
+                .map((part) => (closures.has(part) ? closures.get(part) : part))
+                .filter(Boolean);
             return parts.length === 1 ? parts[0] : parts;
         }
 
@@ -157,9 +165,10 @@ export class SlashCommandClosure {
         let listValues = [];
         scope = scope ?? this.scope;
         const escapeMacro = (it, isAnchored = false) => {
-            const regexText = escapeRegex(it.key.replace(/\*/g, '~~~WILDCARD~~~'))
-                .replaceAll('~~~WILDCARD~~~', '(?:(?:(?!(?:::|}})).)*)')
-            ;
+            const regexText = escapeRegex(it.key.replace(/\*/g, '~~~WILDCARD~~~')).replaceAll(
+                '~~~WILDCARD~~~',
+                '(?:(?:(?!(?:::|}})).)*)',
+            );
             if (isAnchored) {
                 return `^${regexText}$`;
             }
@@ -174,15 +183,24 @@ export class SlashCommandClosure {
         if (power_user.experimental_macro_engine) {
             return this.substituteWithMacroEngine(text, scope, macroList);
         }
-        const macros = macroList.map(it => escapeMacro(it)).join('|');
-        const re = new RegExp(`(?<pipe>{{pipe}})|(?:{{var::(?<var>[^\\s]+?)(?:::(?<varIndex>(?!}}).+))?}})|(?:{{(?<macro>${macros})}})`);
+        const macros = macroList.map((it) => escapeMacro(it)).join('|');
+        const re = new RegExp(
+            `(?<pipe>{{pipe}})|(?:{{var::(?<var>[^\\s]+?)(?:::(?<varIndex>(?!}}).+))?}})|(?:{{(?<macro>${macros})}})`,
+        );
         let done = '';
         let remaining = text;
         while (re.test(remaining)) {
             const match = re.exec(remaining);
             const before = substituteParams(remaining.slice(0, match.index));
             const after = remaining.slice(match.index + match[0].length);
-            const replacer = match.groups.pipe ? scope.pipe : match.groups.var ? scope.getVariable(match.groups.var, match.groups.index) : macroList.find(it => it.key == match.groups.macro || new RegExp(escapeMacro(it, true)).test(match.groups.macro))?.value;
+            const replacer = match.groups.pipe
+                ? scope.pipe
+                : match.groups.var
+                  ? scope.getVariable(match.groups.var, match.groups.index)
+                  : macroList.find(
+                        (it) =>
+                            it.key == match.groups.macro || new RegExp(escapeMacro(it, true)).test(match.groups.macro),
+                    )?.value;
             if (replacer instanceof SlashCommandClosure) {
                 replacer.abortController = this.abortController;
                 replacer.breakController = this.breakController;
@@ -247,13 +265,16 @@ export class SlashCommandClosure {
         while (!step?.done) {
             step = await gen.next(this.debugController?.testStepping(this) ?? false);
             if (!(step.value instanceof SlashCommandClosureResult) && this.debugController) {
-                this.debugController.isStepping = await this.debugController.awaitBreakPoint(step.value.closure, step.value.executor);
+                this.debugController.isStepping = await this.debugController.awaitBreakPoint(
+                    step.value.closure,
+                    step.value.executor,
+                );
             }
         }
         return step.value;
     }
 
-    async* executeDirect() {
+    async *executeDirect() {
         this.debugController?.down(this);
         // closure arguments
         for (const arg of this.argumentList) {
@@ -273,10 +294,7 @@ export class SlashCommandClosure {
             }
             // unescape value
             if (typeof v == 'string') {
-                v = v
-                    ?.replace(/\\\{/g, '{')
-                    ?.replace(/\\\}/g, '}')
-                ;
+                v = v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
             }
             this.scope.letVariable(arg.name, v);
         }
@@ -297,10 +315,7 @@ export class SlashCommandClosure {
             }
             // unescape value
             if (typeof v == 'string') {
-                v = v
-                    ?.replace(/\\\{/g, '{')
-                    ?.replace(/\\\}/g, '}')
-                ;
+                v = v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
             }
             this.scope.setVariable(arg.name, v);
         }
@@ -325,8 +340,14 @@ export class SlashCommandClosure {
                     // breakpoint has to yield before arguments are resolved if one of the
                     // arguments is an immediate closure, otherwise you cannot step into the
                     // immediate closure
-                    const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/(step.value)?.namedArgumentList?.find(it => it.value instanceof SlashCommandClosure && it.value.executeNow);
-                    const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/(step.value)?.unnamedArgumentList?.find(it => it.value instanceof SlashCommandClosure && it.value.executeNow);
+                    const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/ (
+                        step.value
+                    )?.namedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
+                    const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/ (
+                        step.value
+                    )?.unnamedArgumentList?.find(
+                        (it) => it.value instanceof SlashCommandClosure && it.value.executeNow,
+                    );
                     if (hasImmediateClosureInNamedArgs || hasImmediateClosureInUnnamedArgs) {
                         this.debugController.isStepping = yield { closure: this, executor: step.value };
                     } else {
@@ -338,8 +359,12 @@ export class SlashCommandClosure {
                 this.debugController.isSteppingInto = false;
                 // if stepping, have to yield before arguments are resolved if one of the arguments
                 // is an immediate closure, otherwise you cannot step into the immediate closure
-                const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/(step.value)?.namedArgumentList?.find(it => it.value instanceof SlashCommandClosure && it.value.executeNow);
-                const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/(step.value)?.unnamedArgumentList?.find(it => it.value instanceof SlashCommandClosure && it.value.executeNow);
+                const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/ (
+                    step.value
+                )?.namedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
+                const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/ (
+                    step.value
+                )?.unnamedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
                 if (hasImmediateClosureInNamedArgs || hasImmediateClosureInUnnamedArgs) {
                     this.debugController.isStepping = yield { closure: this, executor: step.value };
                 }
@@ -366,7 +391,10 @@ export class SlashCommandClosure {
             return step.value;
         }
         /**@type {SlashCommandClosureResult} */
-        const result = Object.assign(new SlashCommandClosureResult(), { pipe: this.scope.pipe, isBreak: this.breakController?.isBreak ?? false });
+        const result = Object.assign(new SlashCommandClosureResult(), {
+            pipe: this.scope.pipe,
+            isBreak: this.breakController?.isBreak ?? false,
+        });
         this.debugController?.up();
         return result;
     }
@@ -377,7 +405,7 @@ export class SlashCommandClosure {
      *  - after arguments are resolved
      *  - after execution
      */
-    async* executeStep() {
+    async *executeStep() {
         let done = 0;
         let isFirst = true;
         for (const executor of this.executorList) {
@@ -435,7 +463,15 @@ export class SlashCommandClosure {
                 try {
                     this.scope.pipe = await executor.command.callback(args, value ?? '');
                 } catch (ex) {
-                    throw new SlashCommandExecutionError(ex, ex.message, executor.name, executor.start, executor.end, this.fullText.slice(executor.start, executor.end), this.fullText);
+                    throw new SlashCommandExecutionError(
+                        ex,
+                        ex.message,
+                        executor.name,
+                        executor.start,
+                        executor.end,
+                        this.fullText.slice(executor.start, executor.end),
+                        this.fullText,
+                    );
                 }
                 if (this.debugController) {
                     this.debugController.namedArguments = undefined;
@@ -491,16 +527,14 @@ export class SlashCommandClosure {
                 return;
             }
 
-            const definition = executor.command.namedArgumentList.find(x => x.name == name);
+            const definition = executor.command.namedArgumentList.find((x) => x.name == name);
 
             // Prefer definition name if a valid named args defintion is found
             name = definition?.name ?? name;
 
             // Unescape named argument
             if (value && typeof value == 'string') {
-                value = value
-                    .replace(/\\\{/g, '{')
-                    .replace(/\\\}/g, '}');
+                value = value.replace(/\\\{/g, '{').replace(/\\\}/g, '}');
             }
 
             // If the named argument accepts multiple values, we have to make sure to build an array correctly
@@ -584,23 +618,18 @@ export class SlashCommandClosure {
             if (!executor.command.splitUnnamedArgument) {
                 if (value.length == 1) {
                     value = value[0];
-                } else if (!value.find(it => it instanceof SlashCommandClosure)) {
+                } else if (!value.find((it) => it instanceof SlashCommandClosure)) {
                     value = value.join('');
                 }
             }
         }
         // unescape unnamed argument
         if (typeof value == 'string') {
-            value = value
-                ?.replace(/\\\{/g, '{')
-                ?.replace(/\\\}/g, '}')
-            ;
+            value = value?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
         } else if (Array.isArray(value)) {
-            value = value.map(v => {
+            value = value.map((v) => {
                 if (typeof v == 'string') {
-                    return v
-                        ?.replace(/\\\{/g, '{')
-                        ?.replace(/\\\}/g, '}');
+                    return v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
                 }
                 return v;
             });
@@ -625,7 +654,9 @@ export class SlashCommandClosure {
             console.warn(`/${command.name} returned undefined or null. Auto-fixing to empty string.`);
             this.scope.pipe = '';
         } else if (!(typeof this.scope.pipe == 'string' || this.scope.pipe instanceof SlashCommandClosure)) {
-            console.warn(`/${command.name} returned illegal type (${typeof this.scope.pipe} - ${this.scope.pipe.constructor?.name ?? ''}). Auto-fixing to stringified JSON.`);
+            console.warn(
+                `/${command.name} returned illegal type (${typeof this.scope.pipe} - ${this.scope.pipe.constructor?.name ?? ''}). Auto-fixing to stringified JSON.`,
+            );
             this.scope.pipe = JSON.stringify(this.scope.pipe) ?? '';
         }
     }

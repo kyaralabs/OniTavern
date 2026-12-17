@@ -13,15 +13,16 @@ export const router = express.Router();
 
 // Cosplay as Chrome
 const visitHeaders = {
-    'Accept': 'text/html',
-    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+    Accept: 'text/html',
+    'User-Agent':
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
     'Accept-Language': 'en-US,en;q=0.5',
     'Accept-Encoding': 'gzip, deflate, br',
-    'Connection': 'keep-alive',
+    Connection: 'keep-alive',
     'Cache-Control': 'no-cache',
-    'Pragma': 'no-cache',
-    'TE': 'trailers',
-    'DNT': '1',
+    Pragma: 'no-cache',
+    TE: 'trailers',
+    DNT: '1',
     'Sec-Fetch-Dest': 'document',
     'Sec-Fetch-Mode': 'navigate',
     'Sec-Fetch-Site': 'none',
@@ -64,11 +65,13 @@ async function extractTranscript(videoPageBody, lang) {
         throw new Error('Transcript not available');
     }
 
-    if (lang && !captions.captionTracks.some(track => track.languageCode === lang)) {
+    if (lang && !captions.captionTracks.some((track) => track.languageCode === lang)) {
         throw new Error('Transcript not available in this language');
     }
 
-    const transcriptURL = (lang ? captions.captionTracks.find(track => track.languageCode === lang) : captions.captionTracks[0]).baseUrl;
+    const transcriptURL = (
+        lang ? captions.captionTracks.find((track) => track.languageCode === lang) : captions.captionTracks[0]
+    ).baseUrl;
     const transcriptResponse = await fetch(transcriptURL, {
         headers: {
             ...(lang && { 'Accept-Language': lang }),
@@ -313,9 +316,7 @@ router.post('/serper', async (request, response) => {
 
         const { query, images } = request.body;
 
-        const url = images
-            ? 'https://google.serper.dev/images'
-            : 'https://google.serper.dev/search';
+        const url = images ? 'https://google.serper.dev/images' : 'https://google.serper.dev/search';
 
         const result = await fetch(url, {
             method: 'POST',
@@ -366,7 +367,7 @@ router.post('/zai', async (request, response) => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
                 // TODO: There's only one engine option for now

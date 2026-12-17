@@ -8,7 +8,16 @@ import {
     animation_easing,
 } from '../../../script.js';
 import { groups, selected_group } from '../../group-chats.js';
-import { loadFileToDocument, delay, getBase64Async, getSanitizedFilename, saveBase64AsFile, getFileExtension, getVideoThumbnail, clamp } from '../../utils.js';
+import {
+    loadFileToDocument,
+    delay,
+    getBase64Async,
+    getSanitizedFilename,
+    saveBase64AsFile,
+    getFileExtension,
+    getVideoThumbnail,
+    clamp,
+} from '../../utils.js';
 import { loadMovingUIState } from '../../power-user.js';
 import { dragElement } from '../../RossAscends-mods.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
@@ -21,12 +30,11 @@ import { Popup } from '../../popup.js';
 import { deleteMediaFromServer } from '../../chats.js';
 import { MEDIA_REQUEST_TYPE, VIDEO_EXTENSIONS } from '../../constants.js';
 
-const isVideo = (/** @type {string} */ url) => VIDEO_EXTENSIONS.some(ext => new RegExp(`.${ext}$`, 'i').test(url));
+const isVideo = (/** @type {string} */ url) => VIDEO_EXTENSIONS.some((ext) => new RegExp(`.${ext}$`, 'i').test(url));
 const extensionName = 'gallery';
 const extensionFolderPath = `scripts/extensions/${extensionName}/`;
 let firstTime = true;
 let deleteModeActive = false;
-
 
 // Remove all draggables associated with the gallery
 $('#movingDivs').on('click', '.dragClose', function () {
@@ -111,7 +119,7 @@ function getGalleryFolder(char) {
  */
 async function getGalleryItems(url) {
     const sortValue = getSortOrder();
-    const sortObj = Object.values(SORT).find(it => it.value === sortValue) ?? SORT.DATE_ASC;
+    const sortObj = Object.values(SORT).find((it) => it.value === sortValue) ?? SORT.DATE_ASC;
     const response = await fetch('/api/images/list', {
         method: 'POST',
         headers: getRequestHeaders(),
@@ -222,7 +230,7 @@ async function initGallery(items, url) {
     const gallery = $('#dragGallery');
     gallery.addClass(nonce);
     gallery.nanogallery2({
-        'items': items,
+        items: items,
         thumbnailWidth: 'auto',
         thumbnailHeight: thumbnailHeight,
         paginationVisiblePages: paginationVisiblePages,
@@ -234,11 +242,39 @@ async function initGallery(items, url) {
         galleryTheme: {
             navigationBar: { background: 'none', borderTop: '', borderBottom: '', borderRight: '', borderLeft: '' },
             navigationBreadcrumb: { background: '#111', color: '#fff', colorHover: '#ccc', borderRadius: '4px' },
-            navigationFilter: { color: '#ddd', background: '#111', colorSelected: '#fff', backgroundSelected: '#111', borderRadius: '4px' },
+            navigationFilter: {
+                color: '#ddd',
+                background: '#111',
+                colorSelected: '#fff',
+                backgroundSelected: '#111',
+                borderRadius: '4px',
+            },
             navigationPagination: { background: '#111', color: '#fff', colorHover: '#ccc', borderRadius: '4px' },
-            thumbnail: { background: '#444', backgroundImage: 'linear-gradient(315deg, #111 0%, #445 90%)', borderColor: '#000', borderRadius: '0px', labelOpacity: 1, labelBackground: 'rgba(34, 34, 34, 0)', titleColor: '#fff', titleBgColor: 'transparent', titleShadow: '', descriptionColor: '#ccc', descriptionBgColor: 'transparent', descriptionShadow: '', stackBackground: '#aaa' },
+            thumbnail: {
+                background: '#444',
+                backgroundImage: 'linear-gradient(315deg, #111 0%, #445 90%)',
+                borderColor: '#000',
+                borderRadius: '0px',
+                labelOpacity: 1,
+                labelBackground: 'rgba(34, 34, 34, 0)',
+                titleColor: '#fff',
+                titleBgColor: 'transparent',
+                titleShadow: '',
+                descriptionColor: '#ccc',
+                descriptionBgColor: 'transparent',
+                descriptionShadow: '',
+                stackBackground: '#aaa',
+            },
             thumbnailIcon: { padding: '5px', color: '#fff', shadow: '' },
-            pagination: { background: '#181818', backgroundSelected: '#666', color: '#fff', borderRadius: '2px', shapeBorder: '3px solid var(--SmartThemeQuoteColor)', shapeColor: '#444', shapeSelectedColor: '#aaa' },
+            pagination: {
+                background: '#181818',
+                backgroundSelected: '#666',
+                color: '#fff',
+                borderRadius: '2px',
+                shapeBorder: '3px solid var(--SmartThemeQuoteColor)',
+                shapeColor: '#444',
+                shapeSelectedColor: '#aaa',
+            },
         },
         galleryDisplayMode: 'pagination',
         fnThumbnailOpen: viewWithDragbox,
@@ -308,16 +344,14 @@ async function initGallery(items, url) {
 async function showCharGallery(deleteModeState = false) {
     // Load necessary files if it's the first time calling the function
     if (firstTime) {
-        await loadFileToDocument(
-            `${extensionFolderPath}nanogallery2.woff.min.css`,
-            'css',
-        );
-        await loadFileToDocument(
-            `${extensionFolderPath}jquery.nanogallery2.min.js`,
-            'js',
-        );
+        await loadFileToDocument(`${extensionFolderPath}nanogallery2.woff.min.css`, 'css');
+        await loadFileToDocument(`${extensionFolderPath}jquery.nanogallery2.min.js`, 'js');
         firstTime = false;
-        toastr.info('Images can also be found in the folder `user/images`', 'Drag and drop images onto the gallery to upload them', { timeOut: 6000 });
+        toastr.info(
+            'Images can also be found in the folder `user/images`',
+            'Drag and drop images onto the gallery to upload them',
+            { timeOut: 6000 },
+        );
     }
 
     try {
@@ -377,7 +411,7 @@ async function makeMovable(url) {
     const id = 'gallery';
     const template = $('#generic_draggable_template').html();
     const newElement = $(template);
-    newElement.css({ 'background-color': 'var(--SmartThemeBlurTintColor)', 'opacity': 0 });
+    newElement.css({ 'background-color': 'var(--SmartThemeBlurTintColor)', opacity: 0 });
     newElement.attr('forChar', id);
     newElement.attr('id', id);
     newElement.find('.drag-grabber').attr('id', `${id}header`);
@@ -528,7 +562,7 @@ async function makeMovable(url) {
         .autocomplete({
             source: (i, o) => {
                 const term = i.term.toLowerCase();
-                const filtered = folders.filter(f => f.toLowerCase().includes(term));
+                const filtered = folders.filter((f) => f.toLowerCase().includes(term));
                 o(filtered);
             },
             select: (e, u) => {
@@ -638,9 +672,7 @@ function makeDragImg(id, url) {
     const newElement = document.importNode(template.content, true);
 
     // Step 2: Append the given image
-    const mediaElement = isVideo(url)
-        ? document.createElement('video')
-        : document.createElement('img');
+    const mediaElement = isVideo(url) ? document.createElement('video') : document.createElement('img');
     mediaElement.src = url;
     if (mediaElement instanceof HTMLVideoElement) {
         mediaElement.controls = true;
@@ -714,7 +746,8 @@ function makeDragImg(id, url) {
  */
 function sanitizeHTMLId(id) {
     // Replace spaces and non-word characters
-    id = id.replace(/\s+/g, '-')
+    id = id
+        .replace(/\s+/g, '-')
         .replace(/[^\x00-\x7F]/g, '-')
         .replace(/\W/g, '');
 
@@ -734,13 +767,12 @@ function viewWithDragbox(items) {
     if (items && items.length > 0) {
         const url = items[0].responsiveURL(); // Get the URL of the clicked image/video
         if (deleteModeActive) {
-            Popup.show.confirm(t`Are you sure you want to delete this image?`, url)
-                .then(async (confirmed) => {
-                    if (!confirmed) {
-                        return;
-                    }
-                    deleteGalleryItem(url).then(() => showCharGallery(deleteModeActive));
-                });
+            Popup.show.confirm(t`Are you sure you want to delete this image?`, url).then(async (confirmed) => {
+                if (!confirmed) {
+                    return;
+                }
+                deleteGalleryItem(url).then(() => showCharGallery(deleteModeActive));
+            });
         } else {
             // ID should just be the last part of the URL, removing the extension
             const id = sanitizeHTMLId(url.substring(url.lastIndexOf('/') + 1, url.lastIndexOf('.')));
@@ -749,48 +781,54 @@ function viewWithDragbox(items) {
     }
 }
 
-
 // Registers a simple command for opening the char gallery.
-SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-    name: 'show-gallery',
-    aliases: ['sg'],
-    callback: () => {
-        showCharGallery();
-        return '';
-    },
-    helpString: 'Shows the gallery.',
-}));
-SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-    name: 'list-gallery',
-    aliases: ['lg'],
-    callback: listGalleryCommand,
-    returns: 'list of images',
-    namedArgumentList: [
-        SlashCommandNamedArgument.fromProps({
-            name: 'char',
-            description: 'character name',
-            typeList: [ARGUMENT_TYPE.STRING],
-            enumProvider: commonEnumProviders.characters('character'),
-        }),
-        SlashCommandNamedArgument.fromProps({
-            name: 'group',
-            description: 'group name',
-            typeList: [ARGUMENT_TYPE.STRING],
-            enumProvider: commonEnumProviders.characters('group'),
-        }),
-    ],
-    helpString: 'List images in the gallery of the current char / group or a specified char / group.',
-}));
+SlashCommandParser.addCommandObject(
+    SlashCommand.fromProps({
+        name: 'show-gallery',
+        aliases: ['sg'],
+        callback: () => {
+            showCharGallery();
+            return '';
+        },
+        helpString: 'Shows the gallery.',
+    }),
+);
+SlashCommandParser.addCommandObject(
+    SlashCommand.fromProps({
+        name: 'list-gallery',
+        aliases: ['lg'],
+        callback: listGalleryCommand,
+        returns: 'list of images',
+        namedArgumentList: [
+            SlashCommandNamedArgument.fromProps({
+                name: 'char',
+                description: 'character name',
+                typeList: [ARGUMENT_TYPE.STRING],
+                enumProvider: commonEnumProviders.characters('character'),
+            }),
+            SlashCommandNamedArgument.fromProps({
+                name: 'group',
+                description: 'group name',
+                typeList: [ARGUMENT_TYPE.STRING],
+                enumProvider: commonEnumProviders.characters('group'),
+            }),
+        ],
+        helpString: 'List images in the gallery of the current char / group or a specified char / group.',
+    }),
+);
 
 async function listGalleryCommand(args) {
     try {
-        let url = args.char ?? (args.group ? groups.find(it => it.name == args.group)?.id : null) ?? (selected_group || this_chid);
+        let url =
+            args.char ??
+            (args.group ? groups.find((it) => it.name == args.group)?.id : null) ??
+            (selected_group || this_chid);
         if (!args.char && !args.group && !selected_group && this_chid !== undefined) {
             url = getGalleryFolder(characters[this_chid]);
         }
 
         const items = await getGalleryItems(url);
-        return JSON.stringify(items.map(it => it.src));
+        return JSON.stringify(items.map((it) => it.src));
     } catch (err) {
         console.error(err);
     }
@@ -798,7 +836,8 @@ async function listGalleryCommand(args) {
 }
 
 function addGalleryWandButton() {
-    const showGalleryContainer = document.getElementById('gallery_wand_container') || document.getElementById('extensionsMenu');
+    const showGalleryContainer =
+        document.getElementById('gallery_wand_container') || document.getElementById('extensionsMenu');
     if (!(showGalleryContainer instanceof HTMLElement)) {
         return;
     }

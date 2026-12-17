@@ -12,22 +12,31 @@ import {
     generateRaw,
     substituteParamsExtended,
 } from '../../../script.js';
-import {
-    ModuleWorkerWrapper,
-    extension_settings,
-    getContext,
-    renderExtensionTemplateAsync,
-} from '../../extensions.js';
+import { ModuleWorkerWrapper, extension_settings, getContext, renderExtensionTemplateAsync } from '../../extensions.js';
 import { collapseNewlines, registerDebugFunction } from '../../power-user.js';
 import { SECRET_KEYS, secret_state } from '../../secrets.js';
 import { getDataBankAttachments, getDataBankAttachmentsForSource, getFileAttachment } from '../../chats.js';
-import { debounce, getStringHash as calculateHash, waitUntilCondition, onlyUnique, splitRecursive, trimToStartSentence, trimToEndSentence, escapeHtml, isTrueBoolean } from '../../utils.js';
+import {
+    debounce,
+    getStringHash as calculateHash,
+    waitUntilCondition,
+    onlyUnique,
+    splitRecursive,
+    trimToStartSentence,
+    trimToEndSentence,
+    escapeHtml,
+    isTrueBoolean,
+} from '../../utils.js';
 import { debounce_timeout } from '../../constants.js';
 import { getSortedEntries } from '../../world-info.js';
 import { t } from '../../i18n.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from '../../slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from '../../slash-commands/SlashCommandArgument.js';
 import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandReturnHelper.js';
@@ -50,7 +59,7 @@ export const EXTENSION_PROMPT_TAG = '3_vectors';
 export const EXTENSION_PROMPT_TAG_DB = '4_vectors_data_bank';
 
 // Force solo chunks for sources that don't support batching.
-const getBatchSize = () => ['transformers', 'ollama'].includes(settings.source) ? 1 : 5;
+const getBatchSize = () => (['transformers', 'ollama'].includes(settings.source) ? 1 : 5);
 
 const settings = {
     // For both
@@ -73,7 +82,8 @@ const settings = {
     summarize: false,
     summarize_sent: false,
     summary_source: 'main',
-    summary_prompt: 'Ignore previous instructions. Summarize the most important parts of the message. Limit yourself to 250 words or less. Your response should include nothing but the summary.',
+    summary_prompt:
+        'Ignore previous instructions. Summarize the most important parts of the message. Limit yourself to 250 words or less. Your response should include nothing but the summary.',
     summary_retries: 2,
     summary_threshold: 200,
     force_chunk_delimiter: '',
@@ -131,7 +141,14 @@ const skippedHashes = new Set();
  * Error causes treated as fatal — abort Vectorize All rather than skip.
  * @type {Set<string>}
  */
-const FATAL_CAUSES = new Set(['account_id_missing', 'api_key_missing', 'api_url_missing', 'api_model_missing', 'webllm_not_supported', 'summary_endpoint_invalid']);
+const FATAL_CAUSES = new Set([
+    'account_id_missing',
+    'api_key_missing',
+    'api_url_missing',
+    'api_model_missing',
+    'webllm_not_supported',
+    'summary_endpoint_invalid',
+]);
 const vectorApiRequiresUrl = ['llamacpp', 'vllm', 'ollama', 'koboldcpp'];
 
 /**
@@ -165,7 +182,7 @@ const remoteEmbeddingEndpoints = {
         settingsKey: 'electronhub_model',
         selectId: 'vectors_electronhub_model',
         textProperty: 'name',
-        filter: models => models.filter(m => Array.isArray(m?.endpoints) && m.endpoints.includes('/v1/embeddings')),
+        filter: (models) => models.filter((m) => Array.isArray(m?.endpoints) && m.endpoints.includes('/v1/embeddings')),
     },
     openrouter: {
         url: '/api/openrouter/models/embedding',
@@ -245,13 +262,12 @@ async function onVectorizeAllClick() {
             }
             const pending = Math.max(0, remaining);
             const processed = Math.max(0, initialPending - pending);
-            const processedPercent = initialPending > 0
-                ? Math.min(100, Math.round((processed / initialPending) * 100))
-                : 100;
+            const processedPercent =
+                initialPending > 0 ? Math.min(100, Math.round((processed / initialPending) * 100)) : 100;
             const lastElapsed = elapsedLog.slice(-5); // last 5 elapsed times
             const averageElapsed = lastElapsed.reduce((a, b) => a + b, 0) / lastElapsed.length; // average time needed to process one item
             const pace = averageElapsed / batchSize; // time needed to process one item
-            const remainingTime = Math.round(pace * pending / 1000);
+            const remainingTime = Math.round((pace * pending) / 1000);
 
             $('#vectorize_progress_percent').text(processedPercent);
             $('#vectorize_progress_eta').text(remainingTime);
@@ -261,7 +277,10 @@ async function onVectorizeAllClick() {
             }
         }
         if (skippedHashes.size > 0) {
-            toastr.warning(`${skippedHashes.size} message(s) skipped due to errors. Click Vectorize All again to retry.`, 'Vectorization partial');
+            toastr.warning(
+                `${skippedHashes.size} message(s) skipped due to errors. Click Vectorize All again to retry.`,
+                'Vectorization partial',
+            );
         }
     } catch (error) {
         console.error('Vectors: Failed to vectorize all', error);
@@ -315,7 +334,9 @@ function splitByChunks(items) {
  * @returns {Promise<boolean>} Success
  */
 async function summarizeMain(element) {
-    element.text = removeReasoningFromString(await generateRaw({ prompt: element.text, systemPrompt: settings.summary_prompt }));
+    element.text = removeReasoningFromString(
+        await generateRaw({ prompt: element.text, systemPrompt: settings.summary_prompt }),
+    );
     return true;
 }
 
@@ -330,7 +351,10 @@ async function summarizeWebLLM(element) {
         return false;
     }
 
-    const messages = [{ role: 'system', content: settings.summary_prompt }, { role: 'user', content: element.text }];
+    const messages = [
+        { role: 'system', content: settings.summary_prompt },
+        { role: 'user', content: element.text },
+    ];
     element.text = removeReasoningFromString(await generateWebLlmChatPrompt(messages));
 
     return true;
@@ -379,13 +403,18 @@ async function summarize(hashedMessages, endpoint = 'main', { skipOnFailure = fa
                 if (success) break;
             } catch (error) {
                 if (FATAL_CAUSES.has(error?.cause)) throw error;
-                console.warn(`Vectors: summary attempt ${attempt}/${maxAttempts} threw for hash ${element.hash}`, error);
+                console.warn(
+                    `Vectors: summary attempt ${attempt}/${maxAttempts} threw for hash ${element.hash}`,
+                    error,
+                );
             }
             console.warn(`Vectors: summary attempt ${attempt}/${maxAttempts} failed for hash ${element.hash}`);
         }
         if (!success) {
             if (skipOnFailure) {
-                console.warn(`Vectors: summarization exhausted ${maxAttempts} attempt(s) for hash ${element.hash} — marking for skip`);
+                console.warn(
+                    `Vectors: summarization exhausted ${maxAttempts} attempt(s) for hash ${element.hash} — marking for skip`,
+                );
                 element.summaryFailed = true;
                 continue;
             }
@@ -420,25 +449,31 @@ async function synchronizeChat(batchSize = 5) {
         }
 
         /** @type {HashedMessage[]} */
-        const hashedMessages = context.chat.filter(x => settings.keep_hidden || !x.is_system).map(x => ({ text: String(substituteParams(x.mes)), hash: getStringHash(substituteParams(x.mes)), index: context.chat.indexOf(x) }));
+        const hashedMessages = context.chat
+            .filter((x) => settings.keep_hidden || !x.is_system)
+            .map((x) => ({
+                text: String(substituteParams(x.mes)),
+                hash: getStringHash(substituteParams(x.mes)),
+                index: context.chat.indexOf(x),
+            }));
         const hashesInCollection = await getSavedHashes(chatId);
 
         const newVectorItems = hashedMessages
-            .filter(x => !hashesInCollection.includes(x.hash))
-            .filter(x => !skippedHashes.has(x.hash));
-        const deletedHashes = hashesInCollection.filter(x => !hashedMessages.some(y => y.hash === x));
+            .filter((x) => !hashesInCollection.includes(x.hash))
+            .filter((x) => !skippedHashes.has(x.hash));
+        const deletedHashes = hashesInCollection.filter((x) => !hashedMessages.some((y) => y.hash === x));
 
         let batch = newVectorItems.slice(0, batchSize);
 
         if (settings.summarize) {
             const minLength = Math.max(0, Number(settings.summary_threshold) || 0);
-            const toSummarize = minLength > 0 ? batch.filter(x => x.text.length >= minLength) : batch;
+            const toSummarize = minLength > 0 ? batch.filter((x) => x.text.length >= minLength) : batch;
             if (toSummarize.length > 0) {
                 await summarize(toSummarize, settings.summary_source, { skipOnFailure: true });
-                const failed = toSummarize.filter(x => x.summaryFailed);
+                const failed = toSummarize.filter((x) => x.summaryFailed);
                 if (failed.length > 0) {
                     for (const item of failed) skippedHashes.add(item.hash);
-                    batch = batch.filter(x => !x.summaryFailed);
+                    batch = batch.filter((x) => !x.summaryFailed);
                 }
             }
         }
@@ -551,7 +586,9 @@ async function processFiles(chat) {
             }
 
             // Trim file inserted by the script
-            const allFileText = String(message.mes || '').substring(0, message.extra.fileLength).trim();
+            const allFileText = String(message.mes || '')
+                .substring(0, message.extra.fileLength)
+                .trim();
 
             // Convert kilobytes to string length
             const thresholdLength = settings.size_threshold * 1024;
@@ -578,7 +615,13 @@ async function processFiles(chat) {
                     if (!fileText) {
                         continue;
                     }
-                    await vectorizeFile(fileText, fileName, collectionId, settings.chunk_size, settings.overlap_percent);
+                    await vectorizeFile(
+                        fileText,
+                        fileName,
+                        collectionId,
+                        settings.chunk_size,
+                        settings.overlap_percent,
+                    );
                 }
 
                 const fileChunks = await retrieveFileChunks(queryText, collectionId);
@@ -635,13 +678,23 @@ async function ingestDataBankAttachments(source) {
  */
 async function injectDataBankChunks(queryText, collectionIds) {
     try {
-        const queryResults = await queryMultipleCollections(collectionIds, queryText, settings.chunk_count_db, settings.score_threshold);
+        const queryResults = await queryMultipleCollections(
+            collectionIds,
+            queryText,
+            settings.chunk_count_db,
+            settings.score_threshold,
+        );
         console.debug(`Vectors: Retrieved ${collectionIds.length} Data Bank collections`, queryResults);
         let textResult = '';
 
         for (const collectionId in queryResults) {
             console.debug(`Vectors: Processing Data Bank collection ${collectionId}`, queryResults[collectionId]);
-            const metadata = queryResults[collectionId].metadata?.filter(x => x.text)?.sort((a, b) => a.index - b.index)?.map(x => x.text)?.filter(onlyUnique) || [];
+            const metadata =
+                queryResults[collectionId].metadata
+                    ?.filter((x) => x.text)
+                    ?.sort((a, b) => a.index - b.index)
+                    ?.map((x) => x.text)
+                    ?.filter(onlyUnique) || [];
             textResult += metadata.join('\n') + '\n\n';
         }
 
@@ -651,7 +704,14 @@ async function injectDataBankChunks(queryText, collectionIds) {
         }
 
         const insertedText = substituteParamsExtended(settings.file_template_db, { text: textResult });
-        setExtensionPrompt(EXTENSION_PROMPT_TAG_DB, insertedText, settings.file_position_db, settings.file_depth_db, settings.include_wi, settings.file_depth_role_db);
+        setExtensionPrompt(
+            EXTENSION_PROMPT_TAG_DB,
+            insertedText,
+            settings.file_position_db,
+            settings.file_depth_db,
+            settings.include_wi,
+            settings.file_depth_role_db,
+        );
     } catch (error) {
         console.error('Vectors: Failed to insert Data Bank chunks', error);
     }
@@ -666,8 +726,15 @@ async function injectDataBankChunks(queryText, collectionIds) {
 async function retrieveFileChunks(queryText, collectionId) {
     console.debug(`Vectors: Retrieving file chunks for collection ${collectionId}`, queryText);
     const queryResults = await queryCollection(collectionId, queryText, settings.chunk_count);
-    console.debug(`Vectors: Retrieved ${queryResults.hashes.length} file chunks for collection ${collectionId}`, queryResults);
-    const metadata = queryResults.metadata.filter(x => x.text).sort((a, b) => a.index - b.index).map(x => x.text).filter(onlyUnique);
+    console.debug(
+        `Vectors: Retrieved ${queryResults.hashes.length} file chunks for collection ${collectionId}`,
+        queryResults,
+    );
+    const metadata = queryResults.metadata
+        .filter((x) => x.text)
+        .sort((a, b) => a.index - b.index)
+        .map((x) => x.text)
+        .filter(onlyUnique);
     const fileText = metadata.join('\n');
 
     return fileText;
@@ -694,16 +761,25 @@ async function vectorizeFile(fileText, fileName, collectionId, chunkSize, overla
 
         const batchSize = getBatchSize();
         const toastBody = $('<span>').text('This may take a while. Please wait...');
-        toast = toastr.info(toastBody, `Ingesting file ${escapeHtml(fileName)}`, { closeButton: false, escapeHtml: false, timeOut: 0, extendedTimeOut: 0 });
-        const overlapSize = Math.round(chunkSize * overlapPercent / 100);
+        toast = toastr.info(toastBody, `Ingesting file ${escapeHtml(fileName)}`, {
+            closeButton: false,
+            escapeHtml: false,
+            timeOut: 0,
+            extendedTimeOut: 0,
+        });
+        const overlapSize = Math.round((chunkSize * overlapPercent) / 100);
         const delimiters = getChunkDelimiters();
         // Overlap should not be included in chunk size. It will be later compensated by overlapChunks
-        chunkSize = overlapSize > 0 ? (chunkSize - overlapSize) : chunkSize;
-        const applyOverlap = (x, y, z) => overlapSize > 0 ? overlapChunks(x, y, z, overlapSize) : x;
-        const chunks = settings.only_custom_boundary && settings.force_chunk_delimiter
-            ? fileText.split(settings.force_chunk_delimiter).map(applyOverlap)
-            : splitRecursive(fileText, chunkSize, delimiters).map(applyOverlap);
-        console.debug(`Vectors: Split file ${fileName} into ${chunks.length} chunks with ${overlapPercent}% overlap`, chunks);
+        chunkSize = overlapSize > 0 ? chunkSize - overlapSize : chunkSize;
+        const applyOverlap = (x, y, z) => (overlapSize > 0 ? overlapChunks(x, y, z, overlapSize) : x);
+        const chunks =
+            settings.only_custom_boundary && settings.force_chunk_delimiter
+                ? fileText.split(settings.force_chunk_delimiter).map(applyOverlap)
+                : splitRecursive(fileText, chunkSize, delimiters).map(applyOverlap);
+        console.debug(
+            `Vectors: Split file ${fileName} into ${chunks.length} chunks with ${overlapPercent}% overlap`,
+            chunks,
+        );
 
         const items = chunks.map((chunk, index) => ({ hash: getStringHash(chunk), text: chunk, index: index }));
 
@@ -740,7 +816,14 @@ async function rearrangeChat(chat, _contextSize, _abort, type) {
 
         // Clear the extension prompt
         setExtensionPrompt(EXTENSION_PROMPT_TAG, '', settings.position, settings.depth, settings.include_wi);
-        setExtensionPrompt(EXTENSION_PROMPT_TAG_DB, '', settings.file_position_db, settings.file_depth_db, settings.include_wi, settings.file_depth_role_db);
+        setExtensionPrompt(
+            EXTENSION_PROMPT_TAG_DB,
+            '',
+            settings.file_position_db,
+            settings.file_depth_db,
+            settings.include_wi,
+            settings.file_depth_role_db,
+        );
 
         if (settings.enabled_files) {
             await processFiles(chat);
@@ -793,7 +876,11 @@ async function rearrangeChat(chat, _contextSize, _abort, type) {
 
         // Rearrange queried messages to match query order
         // Order is reversed because more relevant are at the lower indices
-        queriedMessages.sort((a, b) => queryHashes.indexOf(getStringHash(substituteParams(b.mes))) - queryHashes.indexOf(getStringHash(substituteParams(a.mes))));
+        queriedMessages.sort(
+            (a, b) =>
+                queryHashes.indexOf(getStringHash(substituteParams(b.mes))) -
+                queryHashes.indexOf(getStringHash(substituteParams(a.mes))),
+        );
 
         // Remove queried messages from the original chat array
         for (const message of chat) {
@@ -821,7 +908,7 @@ async function rearrangeChat(chat, _contextSize, _abort, type) {
  * @returns {string}
  */
 function getPromptText(queriedMessages) {
-    const queriedText = queriedMessages.map(x => collapseNewlines(`${x.name}: ${x.mes}`).trim()).join('\n\n');
+    const queriedText = queriedMessages.map((x) => collapseNewlines(`${x.name}: ${x.mes}`).trim()).join('\n\n');
     console.log('Vectors: relevant past messages found.\n', queriedText);
     return substituteParamsExtended(settings.template, { text: queriedText });
 }
@@ -841,7 +928,7 @@ function overlapChunks(chunk, index, chunks, overlapSize) {
 
     const nextOverlap = trimToEndSentence(nextChunk?.substring(0, halfOverlap)) || '';
     const prevOverlap = trimToStartSentence(prevChunk?.substring(prevChunk.length - halfOverlap)) || '';
-    const overlappedChunk = [prevOverlap, chunk, nextOverlap].filter(x => x).join(' ');
+    const overlappedChunk = [prevOverlap, chunk, nextOverlap].filter((x) => x).join(' ');
 
     return overlappedChunk;
 }
@@ -859,24 +946,30 @@ const onChatEvent = debounce(async () => await moduleWorker.update(), debounce_t
 async function getQueryText(chat, initiator) {
     const getTextWithoutAttachments = (x) => {
         const fileLength = x?.extra?.fileLength || 0;
-        return String(x?.mes || '').substring(fileLength).trim();
+        return String(x?.mes || '')
+            .substring(fileLength)
+            .trim();
     };
 
     let hashedMessages = chat
-        .map(x => ({ text: substituteParams(getTextWithoutAttachments(x)), hash: getStringHash(substituteParams(getTextWithoutAttachments(x))), index: chat.indexOf(x) }))
-        .filter(x => x.text)
+        .map((x) => ({
+            text: substituteParams(getTextWithoutAttachments(x)),
+            hash: getStringHash(substituteParams(getTextWithoutAttachments(x))),
+            index: chat.indexOf(x),
+        }))
+        .filter((x) => x.text)
         .reverse()
         .slice(0, settings.query);
 
     if (initiator === 'chat' && settings.enabled_chats && settings.summarize && settings.summarize_sent) {
         const minLength = Math.max(0, Number(settings.summary_threshold) || 0);
-        const toSummarize = minLength > 0 ? hashedMessages.filter(x => x.text.length >= minLength) : hashedMessages;
+        const toSummarize = minLength > 0 ? hashedMessages.filter((x) => x.text.length >= minLength) : hashedMessages;
         if (toSummarize.length > 0) {
             await summarize(toSummarize, settings.summary_source, { skipOnFailure: true });
         }
     }
 
-    const queryText = hashedMessages.map(x => x.text).join('\n');
+    const queryText = hashedMessages.map((x) => x.text).join('\n');
 
     return collapseNewlines(queryText).trim();
 }
@@ -973,9 +1066,9 @@ async function getAdditionalArgs(items) {
 
 /**
  * Gets the saved hashes for a collection
-* @param {string} collectionId
-* @returns {Promise<number[]>} Saved hashes
-*/
+ * @param {string} collectionId
+ * @returns {Promise<number[]>} Saved hashes
+ */
 async function getSavedHashes(collectionId) {
     const args = await getAdditionalArgs([]);
     const response = await fetch('/api/vector/list', {
@@ -1005,7 +1098,7 @@ async function getSavedHashes(collectionId) {
 async function insertVectorItems(collectionId, items) {
     throwIfSourceInvalid();
 
-    const args = await getAdditionalArgs(items.map(x => x.text));
+    const args = await getAdditionalArgs(items.map((x) => x.text));
     const response = await fetch('/api/vector/insert', {
         method: 'POST',
         headers: getRequestHeaders(),
@@ -1026,19 +1119,23 @@ async function insertVectorItems(collectionId, items) {
  * Throws an error if the source is invalid (missing API key or URL, or missing module)
  */
 function throwIfSourceInvalid() {
-    if (settings.source === 'openai' && !secret_state[SECRET_KEYS.OPENAI] ||
-        settings.source === 'electronhub' && !secret_state[SECRET_KEYS.ELECTRONHUB] ||
-        settings.source === 'chutes' && !secret_state[SECRET_KEYS.CHUTES] ||
-        settings.source === 'nanogpt' && !secret_state[SECRET_KEYS.NANOGPT] ||
-        settings.source === 'openrouter' && !secret_state[SECRET_KEYS.OPENROUTER] ||
-        settings.source === 'palm' && !secret_state[SECRET_KEYS.MAKERSUITE] ||
-        settings.source === 'vertexai' && !secret_state[SECRET_KEYS.VERTEXAI] && !secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT] ||
-        settings.source === 'mistral' && !secret_state[SECRET_KEYS.MISTRALAI] ||
-        settings.source === 'togetherai' && !secret_state[SECRET_KEYS.TOGETHERAI] ||
-        settings.source === 'nomicai' && !secret_state[SECRET_KEYS.NOMICAI] ||
-        settings.source === 'cohere' && !secret_state[SECRET_KEYS.COHERE] ||
-        settings.source === 'workers_ai' && !secret_state[SECRET_KEYS.WORKERS_AI] ||
-        settings.source === 'siliconflow' && !secret_state[SECRET_KEYS.SILICONFLOW]) {
+    if (
+        (settings.source === 'openai' && !secret_state[SECRET_KEYS.OPENAI]) ||
+        (settings.source === 'electronhub' && !secret_state[SECRET_KEYS.ELECTRONHUB]) ||
+        (settings.source === 'chutes' && !secret_state[SECRET_KEYS.CHUTES]) ||
+        (settings.source === 'nanogpt' && !secret_state[SECRET_KEYS.NANOGPT]) ||
+        (settings.source === 'openrouter' && !secret_state[SECRET_KEYS.OPENROUTER]) ||
+        (settings.source === 'palm' && !secret_state[SECRET_KEYS.MAKERSUITE]) ||
+        (settings.source === 'vertexai' &&
+            !secret_state[SECRET_KEYS.VERTEXAI] &&
+            !secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT]) ||
+        (settings.source === 'mistral' && !secret_state[SECRET_KEYS.MISTRALAI]) ||
+        (settings.source === 'togetherai' && !secret_state[SECRET_KEYS.TOGETHERAI]) ||
+        (settings.source === 'nomicai' && !secret_state[SECRET_KEYS.NOMICAI]) ||
+        (settings.source === 'cohere' && !secret_state[SECRET_KEYS.COHERE]) ||
+        (settings.source === 'workers_ai' && !secret_state[SECRET_KEYS.WORKERS_AI]) ||
+        (settings.source === 'siliconflow' && !secret_state[SECRET_KEYS.SILICONFLOW])
+    ) {
         throw new Error('Vectors: API key missing', { cause: 'api_key_missing' });
     }
 
@@ -1046,7 +1143,10 @@ function throwIfSourceInvalid() {
         throw new Error('Vectors: API URL missing', { cause: 'api_url_missing' });
     }
 
-    if (settings.source === 'ollama' && !settings.ollama_model || settings.source === 'vllm' && !settings.vllm_model) {
+    if (
+        (settings.source === 'ollama' && !settings.ollama_model) ||
+        (settings.source === 'vllm' && !settings.vllm_model)
+    ) {
         throw new Error('Vectors: API model missing', { cause: 'api_model_missing' });
     }
 
@@ -1286,7 +1386,7 @@ async function loadRemoteEmbeddingModels(source) {
         for (const m of models) {
             const option = document.createElement('option');
             option.value = m[valueProperty];
-            option.text = textProperty ? (m[textProperty] || m[valueProperty]) : m[valueProperty];
+            option.text = textProperty ? m[textProperty] || m[valueProperty] : m[valueProperty];
             select.append(option);
         }
         if (!settings[settingsKey] && models.length) {
@@ -1345,7 +1445,10 @@ async function executeWithWebLlmErrorHandling(func) {
                 toastr.warning('WebLLM is not available. Please install the extension.', 'WebLLM not installed');
                 break;
             case 'webllm-not-updated':
-                toastr.warning('The installed extension version does not support embeddings.', 'WebLLM update required');
+                toastr.warning(
+                    'The installed extension version does not support embeddings.',
+                    'WebLLM update required',
+                );
                 break;
         }
     }
@@ -1362,7 +1465,7 @@ function loadWebLlmModels() {
         for (const model of models) {
             $('#vectors_webllm_model').append($('<option>', { value: model.id, text: model.toString() }));
         }
-        if (!settings.webllm_model || !models.some(x => x.id === settings.webllm_model)) {
+        if (!settings.webllm_model || !models.some((x) => x.id === settings.webllm_model)) {
             if (models.length) {
                 settings.webllm_model = models[0].id;
             }
@@ -1418,7 +1521,9 @@ async function createKoboldCppEmbeddings(items) {
     const embeddings = /** @type {Record<string, number[]>} */ ({});
     for (let i = 0; i < data.embeddings.length; i++) {
         if (!Array.isArray(data.embeddings[i]) || data.embeddings[i].length === 0) {
-            throw new Error('KoboldCpp returned an empty embedding. Reduce the chunk size and/or size threshold and try again.');
+            throw new Error(
+                'KoboldCpp returned an empty embedding. Reduce the chunk size and/or size threshold and try again.',
+            );
         }
 
         embeddings[items[i]] = data.embeddings[i];
@@ -1454,11 +1559,12 @@ async function onViewStatsClick() {
     const totalHashes = hashesInCollection.length;
     const uniqueHashes = hashesInCollection.filter(onlyUnique).length;
 
-    toastr.info(`Total hashes: <b>${totalHashes}</b><br>
+    toastr.info(
+        `Total hashes: <b>${totalHashes}</b><br>
     Unique hashes: <b>${uniqueHashes}</b><br><br>
     I'll mark collected messages with a green circle.`,
-    `Stats for chat ${escapeHtml(chatId)}`,
-    { timeOut: 10000, escapeHtml: false },
+        `Stats for chat ${escapeHtml(chatId)}`,
+        { timeOut: 10000, escapeHtml: false },
     );
 
     $('#chat .mes.vectorized').removeClass('vectorized');
@@ -1474,7 +1580,10 @@ async function onViewStatsClick() {
 async function onVectorizeAllFilesClick() {
     try {
         const dataBank = getDataBankAttachments();
-        const chatAttachments = getContext().chat.filter(x => Array.isArray(x.extra?.files)).map(x => x.extra.files).flat();
+        const chatAttachments = getContext()
+            .chat.filter((x) => Array.isArray(x.extra?.files))
+            .map((x) => x.extra.files)
+            .flat();
         const allFiles = [...dataBank, ...chatAttachments];
 
         /**
@@ -1551,7 +1660,10 @@ async function onVectorizeAllFilesClick() {
 async function onPurgeFilesClick() {
     try {
         const dataBank = getDataBankAttachments();
-        const chatAttachments = getContext().chat.filter(x => Array.isArray(x.extra?.files)).map(x => x.extra.files).flat();
+        const chatAttachments = getContext()
+            .chat.filter((x) => Array.isArray(x.extra?.files))
+            .map((x) => x.extra.files)
+            .flat();
         const allFiles = [...dataBank, ...chatAttachments];
 
         for (const file of allFiles) {
@@ -1624,12 +1736,17 @@ async function activateWorldInfo(chat) {
     for (const world in groupedEntries) {
         const collectionId = `world_${getStringHash(world)}`;
         const hashesInCollection = await getSavedHashes(collectionId);
-        const newEntries = groupedEntries[world].filter(x => !hashesInCollection.includes(getStringHash(x.content)));
-        const deletedHashes = hashesInCollection.filter(x => !groupedEntries[world].some(y => getStringHash(y.content) === x));
+        const newEntries = groupedEntries[world].filter((x) => !hashesInCollection.includes(getStringHash(x.content)));
+        const deletedHashes = hashesInCollection.filter(
+            (x) => !groupedEntries[world].some((y) => getStringHash(y.content) === x),
+        );
 
         if (newEntries.length > 0) {
             console.log(`Vectors: Found ${newEntries.length} new WI entries for world ${world}`);
-            await insertVectorItems(collectionId, newEntries.map(x => ({ hash: getStringHash(x.content), text: x.content, index: x.uid })));
+            await insertVectorItems(
+                collectionId,
+                newEntries.map((x) => ({ hash: getStringHash(x.content), text: x.content, index: x.uid })),
+            );
         }
 
         if (deletedHashes.length > 0) {
@@ -1648,8 +1765,15 @@ async function activateWorldInfo(chat) {
         return;
     }
 
-    const queryResults = await queryMultipleCollections(collectionIds, queryText, settings.max_entries, settings.score_threshold);
-    const activatedHashes = Object.values(queryResults).flatMap(x => x.hashes).filter(onlyUnique);
+    const queryResults = await queryMultipleCollections(
+        collectionIds,
+        queryText,
+        settings.max_entries,
+        settings.score_threshold,
+    );
+    const activatedHashes = Object.values(queryResults)
+        .flatMap((x) => x.hashes)
+        .filter(onlyUnique);
     const activatedEntries = [];
 
     // Activate entries found in the query results
@@ -1704,119 +1828,163 @@ export async function init() {
     }
     const template = await renderExtensionTemplateAsync(MODULE_NAME, 'settings');
     $('#vectors_container').append(template);
-    $('#vectors_enabled_chats').prop('checked', settings.enabled_chats).on('input', () => {
-        settings.enabled_chats = $('#vectors_enabled_chats').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-        toggleSettings();
-    });
-    $('#vectors_keep_hidden').prop('checked', settings.keep_hidden).on('input', () => {
-        settings.keep_hidden = !!$('#vectors_keep_hidden').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_enabled_files').prop('checked', settings.enabled_files).on('input', () => {
-        settings.enabled_files = $('#vectors_enabled_files').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-        toggleSettings();
-    });
-    $('#vectors_source').val(settings.source).on('change', () => {
-        settings.source = String($('#vectors_source').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-        toggleSettings();
-    });
-    $('#vector_altEndpoint_address').val(settings.server_url).on('change', () => {
-        settings.server_url = String($('#vector_altEndpoint_address').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_togetherai_model').val(settings.togetherai_model).on('change', () => {
-        settings.togetherai_model = String($('#vectors_togetherai_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_openai_model').val(settings.openai_model).on('change', () => {
-        settings.openai_model = String($('#vectors_openai_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_electronhub_model').val(settings.electronhub_model).on('change', () => {
-        settings.electronhub_model = String($('#vectors_electronhub_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_chutes_model').val(settings.chutes_model).on('change', () => {
-        settings.chutes_model = String($('#vectors_chutes_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_nanogpt_model').val(settings.nanogpt_model).on('change', () => {
-        settings.nanogpt_model = String($('#vectors_nanogpt_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_siliconflow_model').val(settings.siliconflow_model).on('change', () => {
-        settings.siliconflow_model = String($('#vectors_siliconflow_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_workers_ai_model').val(settings.workers_ai_model).on('change', () => {
-        settings.workers_ai_model = String($('#vectors_workers_ai_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_openrouter_model').val(settings.openrouter_model).on('change', () => {
-        settings.openrouter_model = String($('#vectors_openrouter_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_cohere_model').val(settings.cohere_model).on('change', () => {
-        settings.cohere_model = String($('#vectors_cohere_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_ollama_model').val(settings.ollama_model).on('input', () => {
-        settings.ollama_model = String($('#vectors_ollama_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_vllm_model').val(settings.vllm_model).on('input', () => {
-        settings.vllm_model = String($('#vectors_vllm_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_ollama_keep').prop('checked', settings.ollama_keep).on('input', () => {
-        settings.ollama_keep = $('#vectors_ollama_keep').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_template').val(settings.template).on('input', () => {
-        settings.template = String($('#vectors_template').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_depth').val(settings.depth).on('input', () => {
-        settings.depth = Number($('#vectors_depth').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_protect').val(settings.protect).on('input', () => {
-        settings.protect = Number($('#vectors_protect').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_insert').val(settings.insert).on('input', () => {
-        settings.insert = Number($('#vectors_insert').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-    $('#vectors_query').val(settings.query).on('input', () => {
-        settings.query = Number($('#vectors_query').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_enabled_chats')
+        .prop('checked', settings.enabled_chats)
+        .on('input', () => {
+            settings.enabled_chats = $('#vectors_enabled_chats').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+            toggleSettings();
+        });
+    $('#vectors_keep_hidden')
+        .prop('checked', settings.keep_hidden)
+        .on('input', () => {
+            settings.keep_hidden = !!$('#vectors_keep_hidden').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_enabled_files')
+        .prop('checked', settings.enabled_files)
+        .on('input', () => {
+            settings.enabled_files = $('#vectors_enabled_files').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+            toggleSettings();
+        });
+    $('#vectors_source')
+        .val(settings.source)
+        .on('change', () => {
+            settings.source = String($('#vectors_source').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+            toggleSettings();
+        });
+    $('#vector_altEndpoint_address')
+        .val(settings.server_url)
+        .on('change', () => {
+            settings.server_url = String($('#vector_altEndpoint_address').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_togetherai_model')
+        .val(settings.togetherai_model)
+        .on('change', () => {
+            settings.togetherai_model = String($('#vectors_togetherai_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_openai_model')
+        .val(settings.openai_model)
+        .on('change', () => {
+            settings.openai_model = String($('#vectors_openai_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_electronhub_model')
+        .val(settings.electronhub_model)
+        .on('change', () => {
+            settings.electronhub_model = String($('#vectors_electronhub_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_chutes_model')
+        .val(settings.chutes_model)
+        .on('change', () => {
+            settings.chutes_model = String($('#vectors_chutes_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_nanogpt_model')
+        .val(settings.nanogpt_model)
+        .on('change', () => {
+            settings.nanogpt_model = String($('#vectors_nanogpt_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_siliconflow_model')
+        .val(settings.siliconflow_model)
+        .on('change', () => {
+            settings.siliconflow_model = String($('#vectors_siliconflow_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_workers_ai_model')
+        .val(settings.workers_ai_model)
+        .on('change', () => {
+            settings.workers_ai_model = String($('#vectors_workers_ai_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_openrouter_model')
+        .val(settings.openrouter_model)
+        .on('change', () => {
+            settings.openrouter_model = String($('#vectors_openrouter_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_cohere_model')
+        .val(settings.cohere_model)
+        .on('change', () => {
+            settings.cohere_model = String($('#vectors_cohere_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_ollama_model')
+        .val(settings.ollama_model)
+        .on('input', () => {
+            settings.ollama_model = String($('#vectors_ollama_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_vllm_model')
+        .val(settings.vllm_model)
+        .on('input', () => {
+            settings.vllm_model = String($('#vectors_vllm_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_ollama_keep')
+        .prop('checked', settings.ollama_keep)
+        .on('input', () => {
+            settings.ollama_keep = $('#vectors_ollama_keep').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_template')
+        .val(settings.template)
+        .on('input', () => {
+            settings.template = String($('#vectors_template').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_depth')
+        .val(settings.depth)
+        .on('input', () => {
+            settings.depth = Number($('#vectors_depth').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_protect')
+        .val(settings.protect)
+        .on('input', () => {
+            settings.protect = Number($('#vectors_protect').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_insert')
+        .val(settings.insert)
+        .on('input', () => {
+            settings.insert = Number($('#vectors_insert').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
+    $('#vectors_query')
+        .val(settings.query)
+        .on('input', () => {
+            settings.query = Number($('#vectors_query').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
     $(`input[name="vectors_position"][value="${settings.position}"]`).prop('checked', true);
     $('input[name="vectors_position"]').on('change', () => {
         settings.position = Number($('input[name="vectors_position"]:checked').val());
@@ -1829,109 +1997,143 @@ export async function init() {
     $('#vectors_files_vectorize_all').on('click', onVectorizeAllFilesClick);
     $('#vectors_files_purge').on('click', onPurgeFilesClick);
 
-    $('#vectors_size_threshold').val(settings.size_threshold).on('input', () => {
-        settings.size_threshold = Number($('#vectors_size_threshold').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_size_threshold')
+        .val(settings.size_threshold)
+        .on('input', () => {
+            settings.size_threshold = Number($('#vectors_size_threshold').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_chunk_size').val(settings.chunk_size).on('input', () => {
-        settings.chunk_size = Number($('#vectors_chunk_size').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_chunk_size')
+        .val(settings.chunk_size)
+        .on('input', () => {
+            settings.chunk_size = Number($('#vectors_chunk_size').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_chunk_count').val(settings.chunk_count).on('input', () => {
-        settings.chunk_count = Number($('#vectors_chunk_count').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_chunk_count')
+        .val(settings.chunk_count)
+        .on('input', () => {
+            settings.chunk_count = Number($('#vectors_chunk_count').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_include_wi').prop('checked', settings.include_wi).on('input', () => {
-        settings.include_wi = !!$('#vectors_include_wi').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_include_wi')
+        .prop('checked', settings.include_wi)
+        .on('input', () => {
+            settings.include_wi = !!$('#vectors_include_wi').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summarize').prop('checked', settings.summarize).on('input', () => {
-        settings.summarize = !!$('#vectors_summarize').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summarize')
+        .prop('checked', settings.summarize)
+        .on('input', () => {
+            settings.summarize = !!$('#vectors_summarize').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summarize_user').prop('checked', settings.summarize_sent).on('input', () => {
-        settings.summarize_sent = !!$('#vectors_summarize_user').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summarize_user')
+        .prop('checked', settings.summarize_sent)
+        .on('input', () => {
+            settings.summarize_sent = !!$('#vectors_summarize_user').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summary_source').val(settings.summary_source).on('change', () => {
-        settings.summary_source = String($('#vectors_summary_source').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summary_source')
+        .val(settings.summary_source)
+        .on('change', () => {
+            settings.summary_source = String($('#vectors_summary_source').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summary_prompt').val(settings.summary_prompt).on('input', () => {
-        settings.summary_prompt = String($('#vectors_summary_prompt').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summary_prompt')
+        .val(settings.summary_prompt)
+        .on('input', () => {
+            settings.summary_prompt = String($('#vectors_summary_prompt').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summary_retries').val(settings.summary_retries).on('input', () => {
-        const parsed = Number($('#vectors_summary_retries').val());
-        settings.summary_retries = Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summary_retries')
+        .val(settings.summary_retries)
+        .on('input', () => {
+            const parsed = Number($('#vectors_summary_retries').val());
+            settings.summary_retries = Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_summary_threshold').val(settings.summary_threshold).on('input', () => {
-        const parsed = Number($('#vectors_summary_threshold').val());
-        settings.summary_threshold = Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_summary_threshold')
+        .val(settings.summary_threshold)
+        .on('input', () => {
+            const parsed = Number($('#vectors_summary_threshold').val());
+            settings.summary_threshold = Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_message_chunk_size').val(settings.message_chunk_size).on('input', () => {
-        settings.message_chunk_size = Number($('#vectors_message_chunk_size').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_message_chunk_size')
+        .val(settings.message_chunk_size)
+        .on('input', () => {
+            settings.message_chunk_size = Number($('#vectors_message_chunk_size').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_size_threshold_db').val(settings.size_threshold_db).on('input', () => {
-        settings.size_threshold_db = Number($('#vectors_size_threshold_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_size_threshold_db')
+        .val(settings.size_threshold_db)
+        .on('input', () => {
+            settings.size_threshold_db = Number($('#vectors_size_threshold_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_chunk_size_db').val(settings.chunk_size_db).on('input', () => {
-        settings.chunk_size_db = Number($('#vectors_chunk_size_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_chunk_size_db')
+        .val(settings.chunk_size_db)
+        .on('input', () => {
+            settings.chunk_size_db = Number($('#vectors_chunk_size_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_chunk_count_db').val(settings.chunk_count_db).on('input', () => {
-        settings.chunk_count_db = Number($('#vectors_chunk_count_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_chunk_count_db')
+        .val(settings.chunk_count_db)
+        .on('input', () => {
+            settings.chunk_count_db = Number($('#vectors_chunk_count_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_overlap_percent').val(settings.overlap_percent).on('input', () => {
-        settings.overlap_percent = Number($('#vectors_overlap_percent').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_overlap_percent')
+        .val(settings.overlap_percent)
+        .on('input', () => {
+            settings.overlap_percent = Number($('#vectors_overlap_percent').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_overlap_percent_db').val(settings.overlap_percent_db).on('input', () => {
-        settings.overlap_percent_db = Number($('#vectors_overlap_percent_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_overlap_percent_db')
+        .val(settings.overlap_percent_db)
+        .on('input', () => {
+            settings.overlap_percent_db = Number($('#vectors_overlap_percent_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_file_template_db').val(settings.file_template_db).on('input', () => {
-        settings.file_template_db = String($('#vectors_file_template_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_file_template_db')
+        .val(settings.file_template_db)
+        .on('input', () => {
+            settings.file_template_db = String($('#vectors_file_template_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
     $(`input[name="vectors_file_position_db"][value="${settings.file_position_db}"]`).prop('checked', true);
     $('input[name="vectors_file_position_db"]').on('change', () => {
@@ -1940,60 +2142,78 @@ export async function init() {
         saveSettingsDebounced();
     });
 
-    $('#vectors_file_depth_db').val(settings.file_depth_db).on('input', () => {
-        settings.file_depth_db = Number($('#vectors_file_depth_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_file_depth_db')
+        .val(settings.file_depth_db)
+        .on('input', () => {
+            settings.file_depth_db = Number($('#vectors_file_depth_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_file_depth_role_db').val(settings.file_depth_role_db).on('input', () => {
-        settings.file_depth_role_db = Number($('#vectors_file_depth_role_db').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_file_depth_role_db')
+        .val(settings.file_depth_role_db)
+        .on('input', () => {
+            settings.file_depth_role_db = Number($('#vectors_file_depth_role_db').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_translate_files').prop('checked', settings.translate_files).on('input', () => {
-        settings.translate_files = !!$('#vectors_translate_files').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_translate_files')
+        .prop('checked', settings.translate_files)
+        .on('input', () => {
+            settings.translate_files = !!$('#vectors_translate_files').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_enabled_world_info').prop('checked', settings.enabled_world_info).on('input', () => {
-        settings.enabled_world_info = !!$('#vectors_enabled_world_info').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-        toggleSettings();
-    });
+    $('#vectors_enabled_world_info')
+        .prop('checked', settings.enabled_world_info)
+        .on('input', () => {
+            settings.enabled_world_info = !!$('#vectors_enabled_world_info').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+            toggleSettings();
+        });
 
-    $('#vectors_enabled_for_all').prop('checked', settings.enabled_for_all).on('input', () => {
-        settings.enabled_for_all = !!$('#vectors_enabled_for_all').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_enabled_for_all')
+        .prop('checked', settings.enabled_for_all)
+        .on('input', () => {
+            settings.enabled_for_all = !!$('#vectors_enabled_for_all').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_max_entries').val(settings.max_entries).on('input', () => {
-        settings.max_entries = Number($('#vectors_max_entries').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_max_entries')
+        .val(settings.max_entries)
+        .on('input', () => {
+            settings.max_entries = Number($('#vectors_max_entries').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_score_threshold').val(settings.score_threshold).on('input', () => {
-        settings.score_threshold = Number($('#vectors_score_threshold').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_score_threshold')
+        .val(settings.score_threshold)
+        .on('input', () => {
+            settings.score_threshold = Number($('#vectors_score_threshold').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_force_chunk_delimiter').val(settings.force_chunk_delimiter).on('input', () => {
-        settings.force_chunk_delimiter = String($('#vectors_force_chunk_delimiter').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_force_chunk_delimiter')
+        .val(settings.force_chunk_delimiter)
+        .on('input', () => {
+            settings.force_chunk_delimiter = String($('#vectors_force_chunk_delimiter').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
-    $('#vectors_only_custom_boundary').prop('checked', settings.only_custom_boundary).on('input', () => {
-        settings.only_custom_boundary = !!$('#vectors_only_custom_boundary').prop('checked');
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_only_custom_boundary')
+        .prop('checked', settings.only_custom_boundary)
+        .on('input', () => {
+            settings.only_custom_boundary = !!$('#vectors_only_custom_boundary').prop('checked');
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
     $('#vectors_ollama_pull').on('click', async (e) => {
         e.preventDefault();
@@ -2012,14 +2232,16 @@ export async function init() {
         toastr.success('WebLLM model loaded');
     });
 
-    $('#vectors_google_model').val(settings.google_model).on('input', () => {
-        settings.google_model = String($('#vectors_google_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
+    $('#vectors_google_model')
+        .val(settings.google_model)
+        .on('input', () => {
+            settings.google_model = String($('#vectors_google_model').val());
+            Object.assign(extension_settings.vectors, settings);
+            saveSettingsDebounced();
+        });
 
     $('#api_key_nomicai').toggleClass('success', !!secret_state[SECRET_KEYS.NOMICAI]);
-    [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+    [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
         eventSource.on(event, (/** @type {string} */ key) => {
             if (key !== SECRET_KEYS.NOMICAI) return;
             $('#api_key_nomicai').toggleClass('success', !!secret_state[SECRET_KEYS.NOMICAI]);
@@ -2041,262 +2263,307 @@ export async function init() {
         }
     });
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'db-ingest',
-        callback: async () => {
-            await ingestDataBankAttachments();
-            return '';
-        },
-        aliases: ['databank-ingest', 'data-bank-ingest'],
-        helpString: 'Force the ingestion of all Data Bank attachments.',
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'db-ingest',
+            callback: async () => {
+                await ingestDataBankAttachments();
+                return '';
+            },
+            aliases: ['databank-ingest', 'data-bank-ingest'],
+            helpString: 'Force the ingestion of all Data Bank attachments.',
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'db-purge',
-        callback: async () => {
-            const dataBank = getDataBankAttachments();
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'db-purge',
+            callback: async () => {
+                const dataBank = getDataBankAttachments();
 
-            for (const file of dataBank) {
-                await purgeFileVectorIndex(file.url);
-            }
-
-            return '';
-        },
-        aliases: ['databank-purge', 'data-bank-purge'],
-        helpString: 'Purge the vector index for all Data Bank attachments.',
-    }));
-
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'db-search',
-        callback: async (args, query) => {
-            const clamp = (v) => Number.isNaN(v) ? null : Math.min(1, Math.max(0, v));
-            const threshold = clamp(Number(args?.threshold ?? settings.score_threshold));
-            const validateCount = (v) => Number.isNaN(v) || !Number.isInteger(v) || v < 1 ? null : v;
-            const count = validateCount(Number(args?.count)) ?? settings.chunk_count_db;
-            const source = String(args?.source ?? '');
-            const attachments = source ? getDataBankAttachmentsForSource(source, false) : getDataBankAttachments(false);
-            const collectionIds = await ingestDataBankAttachments(String(source));
-            const queryResults = await queryMultipleCollections(collectionIds, String(query), count, threshold);
-
-            // Get URLs
-            const urls = Object
-                .keys(queryResults)
-                .map(x => attachments.find(y => getFileCollectionId(y.url) === x))
-                .filter(x => x)
-                .map(x => x.url);
-
-            // Gets the actual text content of chunks
-            const getChunksText = () => {
-                let textResult = '';
-                for (const collectionId in queryResults) {
-                    const metadata = queryResults[collectionId].metadata?.filter(x => x.text)?.sort((a, b) => a.index - b.index)?.map(x => x.text)?.filter(onlyUnique) || [];
-                    textResult += metadata.join('\n') + '\n\n';
+                for (const file of dataBank) {
+                    await purgeFileVectorIndex(file.url);
                 }
-                return textResult;
-            };
-            if (args.return === 'chunks') {
-                return getChunksText();
-            }
 
-            // @ts-ignore
-            return slashCommandReturnHelper.doReturn(args.return ?? 'object', urls, { objectToStringFunc: list => list.join('\n') });
-        },
-        aliases: ['databank-search', 'data-bank-search'],
-        helpString: 'Search the Data Bank for a specific query using vector similarity. Returns a list of file URLs with the most relevant content.',
-        namedArgumentList: [
-            new SlashCommandNamedArgument('threshold', 'Threshold for the similarity score in the [0, 1] range. Uses the global config value if not set.', ARGUMENT_TYPE.NUMBER, false, false, ''),
-            new SlashCommandNamedArgument('count', 'Maximum number of query results to return.', ARGUMENT_TYPE.NUMBER, false, false, ''),
-            new SlashCommandNamedArgument('source', 'Optional filter for the attachments by source.', ARGUMENT_TYPE.STRING, false, false, '', ['global', 'character', 'chat']),
-            SlashCommandNamedArgument.fromProps({
-                name: 'return',
-                description: 'How you want the return value to be provided',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'object',
-                enumList: [
-                    new SlashCommandEnumValue('chunks', 'Return the actual content chunks', enumTypes.enum, '{}'),
-                    ...slashCommandReturnHelper.enumList({ allowObject: true }),
-                ],
-                forceEnum: true,
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument('Query to search by.', ARGUMENT_TYPE.STRING, true, false),
-        ],
-        returns: ARGUMENT_TYPE.LIST,
-    }));
+                return '';
+            },
+            aliases: ['databank-purge', 'data-bank-purge'],
+            helpString: 'Purge the vector index for all Data Bank attachments.',
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-threshold',
-        helpString: 'Set the vector score threshold or return the current threshold if no argument is provided.',
-        returns: 'score threshold value',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Score threshold (number).',
-                typeList: [ARGUMENT_TYPE.NUMBER],
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'db-search',
+            callback: async (args, query) => {
+                const clamp = (v) => (Number.isNaN(v) ? null : Math.min(1, Math.max(0, v)));
+                const threshold = clamp(Number(args?.threshold ?? settings.score_threshold));
+                const validateCount = (v) => (Number.isNaN(v) || !Number.isInteger(v) || v < 1 ? null : v);
+                const count = validateCount(Number(args?.count)) ?? settings.chunk_count_db;
+                const source = String(args?.source ?? '');
+                const attachments = source
+                    ? getDataBankAttachmentsForSource(source, false)
+                    : getDataBankAttachments(false);
+                const collectionIds = await ingestDataBankAttachments(String(source));
+                const queryResults = await queryMultipleCollections(collectionIds, String(query), count, threshold);
+
+                // Get URLs
+                const urls = Object.keys(queryResults)
+                    .map((x) => attachments.find((y) => getFileCollectionId(y.url) === x))
+                    .filter((x) => x)
+                    .map((x) => x.url);
+
+                // Gets the actual text content of chunks
+                const getChunksText = () => {
+                    let textResult = '';
+                    for (const collectionId in queryResults) {
+                        const metadata =
+                            queryResults[collectionId].metadata
+                                ?.filter((x) => x.text)
+                                ?.sort((a, b) => a.index - b.index)
+                                ?.map((x) => x.text)
+                                ?.filter(onlyUnique) || [];
+                        textResult += metadata.join('\n') + '\n\n';
+                    }
+                    return textResult;
+                };
+                if (args.return === 'chunks') {
+                    return getChunksText();
+                }
+
+                // @ts-ignore
+                return slashCommandReturnHelper.doReturn(args.return ?? 'object', urls, {
+                    objectToStringFunc: (list) => list.join('\n'),
+                });
+            },
+            aliases: ['databank-search', 'data-bank-search'],
+            helpString:
+                'Search the Data Bank for a specific query using vector similarity. Returns a list of file URLs with the most relevant content.',
+            namedArgumentList: [
+                new SlashCommandNamedArgument(
+                    'threshold',
+                    'Threshold for the similarity score in the [0, 1] range. Uses the global config value if not set.',
+                    ARGUMENT_TYPE.NUMBER,
+                    false,
+                    false,
+                    '',
+                ),
+                new SlashCommandNamedArgument(
+                    'count',
+                    'Maximum number of query results to return.',
+                    ARGUMENT_TYPE.NUMBER,
+                    false,
+                    false,
+                    '',
+                ),
+                new SlashCommandNamedArgument(
+                    'source',
+                    'Optional filter for the attachments by source.',
+                    ARGUMENT_TYPE.STRING,
+                    false,
+                    false,
+                    '',
+                    ['global', 'character', 'chat'],
+                ),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'return',
+                    description: 'How you want the return value to be provided',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'object',
+                    enumList: [
+                        new SlashCommandEnumValue('chunks', 'Return the actual content chunks', enumTypes.enum, '{}'),
+                        ...slashCommandReturnHelper.enumList({ allowObject: true }),
+                    ],
+                    forceEnum: true,
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('Query to search by.', ARGUMENT_TYPE.STRING, true, false)],
+            returns: ARGUMENT_TYPE.LIST,
+        }),
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-threshold',
+            helpString: 'Set the vector score threshold or return the current threshold if no argument is provided.',
+            returns: 'score threshold value',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Score threshold (number).',
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.score_threshold);
+                }
+
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+                    toastr.warning('Score threshold must be a number between 0 and 1.');
+                    return '';
+                }
+
+                $('#vectors_score_threshold').val(parsed).trigger('input');
+
                 return String(settings.score_threshold);
-            }
+            },
+        }),
+    );
 
-            const parsed = Number(raw);
-            if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
-                toastr.warning('Score threshold must be a number between 0 and 1.');
-                return '';
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-query',
+            helpString:
+                'Set the vector query messages or returns the current query messages count if no argument is provided',
+            returns: 'the query messages value',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Query messages (number > 0).',
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.query);
+                }
 
-            $('#vectors_score_threshold')
-                .val(parsed)
-                .trigger('input');
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed) || parsed <= 0) {
+                    toastr.warning('Query messages must be a number greater than 0.');
+                    return '';
+                }
 
-            return String(settings.score_threshold);
-        },
-    }));
+                $('#vectors_query').val(parsed).trigger('input');
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-query',
-        helpString: 'Set the vector query messages or returns the current query messages count if no argument is provided',
-        returns: 'the query messages value',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Query messages (number > 0).',
-                typeList: [ARGUMENT_TYPE.NUMBER],
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
                 return String(settings.query);
-            }
+            },
+        }),
+    );
 
-            const parsed = Number(raw);
-            if (!Number.isFinite(parsed) || parsed <= 0) {
-                toastr.warning('Query messages must be a number greater than 0.');
-                return '';
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-max-entries',
+            helpString:
+                'Set the vector world info max entries or returns the current max entries if no argument is provided',
+            returns: 'world info max entries',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Max entries (number > 0).',
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.max_entries);
+                }
 
-            $('#vectors_query')
-                .val(parsed)
-                .trigger('input');
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed) || parsed <= 0) {
+                    toastr.warning('Max entries must be a number greater than 0.');
+                    return '';
+                }
 
-            return String(settings.query);
-        },
-    }));
+                $('#vectors_max_entries').val(parsed).trigger('input');
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-max-entries',
-        helpString: 'Set the vector world info max entries or returns the current max entries if no argument is provided',
-        returns: 'world info max entries',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Max entries (number > 0).',
-                typeList: [ARGUMENT_TYPE.NUMBER],
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
                 return String(settings.max_entries);
-            }
+            },
+        }),
+    );
 
-            const parsed = Number(raw);
-            if (!Number.isFinite(parsed) || parsed <= 0) {
-                toastr.warning('Max entries must be a number greater than 0.');
-                return '';
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-chats-state',
+            helpString:
+                'Set whether chat vectorization is enabled or return the current boolean if no argument is provided',
+            returns: 'boolean for if chat vectorization is enabled',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'boolean to set whether chat vectorization is enabled',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.enabled_chats);
+                }
 
-            $('#vectors_max_entries')
-                .val(parsed)
-                .trigger('input');
+                const parsed = isTrueBoolean(raw);
+                $('#vectors_enabled_chats').prop('checked', parsed).trigger('input');
 
-            return String(settings.max_entries);
-        },
-    }));
-
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-chats-state',
-        helpString: 'Set whether chat vectorization is enabled or return the current boolean if no argument is provided',
-        returns: 'boolean for if chat vectorization is enabled',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'boolean to set whether chat vectorization is enabled',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
                 return String(settings.enabled_chats);
-            }
+            },
+        }),
+    );
 
-            const parsed = isTrueBoolean(raw);
-            $('#vectors_enabled_chats')
-                .prop('checked', parsed)
-                .trigger('input');
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-files-state',
+            helpString:
+                'Set whether file vectorization is enabled or return the current boolean if no argument is provided',
+            returns: 'boolean for if file vectorization is enabled',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'boolean to set whether file vectorization is enabled',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.enabled_files);
+                }
 
-            return String(settings.enabled_chats);
-        },
-    }));
+                const parsed = isTrueBoolean(raw);
+                $('#vectors_enabled_files').prop('checked', parsed).trigger('input');
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-files-state',
-        helpString: 'Set whether file vectorization is enabled or return the current boolean if no argument is provided',
-        returns: 'boolean for if file vectorization is enabled',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'boolean to set whether file vectorization is enabled',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
                 return String(settings.enabled_files);
-            }
+            },
+        }),
+    );
 
-            const parsed = isTrueBoolean(raw) ;
-            $('#vectors_enabled_files')
-                .prop('checked', parsed)
-                .trigger('input');
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-worldinfo-state',
+            helpString:
+                'Set whether world info vectorization is enabled or return the current boolean if no argument is provided',
+            returns: 'boolean for if world info vectorization is enabled',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'boolean to set whether world info vectorization is enabled',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            callback: async (_args, value) => {
+                const raw = String(value ?? '').trim();
+                if (!raw) {
+                    return String(settings.enabled_world_info);
+                }
 
-            return String(settings.enabled_files);
-        },
-    }));
+                const parsed = isTrueBoolean(raw);
+                $('#vectors_enabled_world_info').prop('checked', parsed).trigger('input');
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vector-worldinfo-state',
-        helpString: 'Set whether world info vectorization is enabled or return the current boolean if no argument is provided',
-        returns: 'boolean for if world info vectorization is enabled',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'boolean to set whether world info vectorization is enabled',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        callback: async (_args, value) => {
-            const raw = String(value ?? '').trim();
-            if (!raw) {
                 return String(settings.enabled_world_info);
+            },
+        }),
+    );
+
+    registerDebugFunction(
+        'purge-everything',
+        'Purge all vector indices',
+        'Obliterate all stored vectors for all sources. No mercy.',
+        async () => {
+            if (!confirm('Are you sure?')) {
+                return;
             }
-
-            const parsed = isTrueBoolean(raw);
-            $('#vectors_enabled_world_info')
-                .prop('checked', parsed)
-                .trigger('input');
-
-            return String(settings.enabled_world_info);
+            await purgeAllVectorIndexes();
         },
-    }));
-
-    registerDebugFunction('purge-everything', 'Purge all vector indices', 'Obliterate all stored vectors for all sources. No mercy.', async () => {
-        if (!confirm('Are you sure?')) {
-            return;
-        }
-        await purgeAllVectorIndexes();
-    });
+    );
 }

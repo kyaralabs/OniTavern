@@ -13,8 +13,12 @@ function findServers(request, resolve, serverLabel) {
     }
 
     const needle = request.term.toLowerCase();
-    const result = power_user.servers.filter(x => x.label == serverLabel).sort((a, b) => b.lastConnection - a.lastConnection).map(x => x.url).slice(0, 5);
-    const hasExactMatch = result.findIndex(x => x.toLowerCase() == needle) !== -1;
+    const result = power_user.servers
+        .filter((x) => x.label == serverLabel)
+        .sort((a, b) => b.lastConnection - a.lastConnection)
+        .map((x) => x.url)
+        .slice(0, 5);
+    const hasExactMatch = result.findIndex((x) => x.toLowerCase() == needle) !== -1;
 
     if (request.term && !hasExactMatch) {
         result.unshift(request.term);
@@ -56,19 +60,21 @@ function onInputFocus() {
 function onServerConnectClick() {
     const serverLabels = String($(this).data('server-connect')).split(',');
 
-    serverLabels.forEach(serverLabel => {
+    serverLabels.forEach((serverLabel) => {
         if (!power_user.servers) {
             power_user.servers = [];
         }
 
-        const value = String($(`[data-server-history="${serverLabel}"]`).val()).toLowerCase().trim();
+        const value = String($(`[data-server-history="${serverLabel}"]`).val())
+            .toLowerCase()
+            .trim();
 
         // Don't save empty values or invalid URLs
         if (!value || !isValidUrl(value)) {
             return;
         }
 
-        const server = power_user.servers.find(x => x.url === value && x.label === serverLabel);
+        const server = power_user.servers.find((x) => x.url === value && x.label === serverLabel);
 
         if (!server) {
             power_user.servers.push({ label: serverLabel, url: value, lastConnection: Date.now() });

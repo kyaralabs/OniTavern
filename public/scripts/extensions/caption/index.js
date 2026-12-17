@@ -1,13 +1,32 @@
-import { ensureImageFormatSupported, getBase64Async, getFileExtension, isTrueBoolean, saveBase64AsFile } from '../../utils.js';
+import {
+    ensureImageFormatSupported,
+    getBase64Async,
+    getFileExtension,
+    isTrueBoolean,
+    saveBase64AsFile,
+} from '../../utils.js';
 import { getContext, extension_settings, renderExtensionTemplateAsync } from '../../extensions.js';
-import { appendMediaToMessage, chat_metadata, eventSource, event_types, getRequestHeaders, saveChatConditional, saveSettingsDebounced, substituteParams } from '../../../script.js';
+import {
+    appendMediaToMessage,
+    chat_metadata,
+    eventSource,
+    event_types,
+    getRequestHeaders,
+    saveChatConditional,
+    saveSettingsDebounced,
+    substituteParams,
+} from '../../../script.js';
 import { getMessageTimeStamp } from '../../RossAscends-mods.js';
 import { SECRET_KEYS, secret_state } from '../../secrets.js';
 import { oai_settings, POLLINATIONS_ENDPOINT } from '../../openai.js';
 import { downloadOllamaModel, getMultimodalCaption, LOCAL_CAPTION_APIS } from '../shared.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from '../../slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from '../../slash-commands/SlashCommandArgument.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { callGenericPopup, Popup, POPUP_TYPE } from '../../popup.js';
 import { debounce_timeout, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../constants.js';
@@ -15,7 +34,7 @@ export { MODULE_NAME };
 
 const MODULE_NAME = 'caption';
 
-const PROMPT_DEFAULT = 'What\'s in this image?';
+const PROMPT_DEFAULT = "What's in this image?";
 const TEMPLATE_DEFAULT = '[{{user}} sends {{char}} a picture that contains: {{caption}}]';
 const GOOGLE_MODEL_MIGRATIONS = new Map([
     ['gemini-3.1-flash-lite-preview', 'gemini-3.1-flash-lite'],
@@ -51,8 +70,9 @@ function migrateSettings() {
     }
 
     if (['google', 'vertexai'].includes(extension_settings.caption.multimodal_api)) {
-        extension_settings.caption.multimodal_model = GOOGLE_MODEL_MIGRATIONS.get(extension_settings.caption.multimodal_model)
-            ?? extension_settings.caption.multimodal_model;
+        extension_settings.caption.multimodal_model =
+            GOOGLE_MODEL_MIGRATIONS.get(extension_settings.caption.multimodal_model) ??
+            extension_settings.caption.multimodal_model;
     }
 
     if (!extension_settings.caption.multimodal_api) {
@@ -122,7 +142,8 @@ async function wrapCaptionTemplate(caption) {
             'Review and edit the generated caption:',
             'Press "Cancel" to abort the caption sending.',
             messageText,
-            { rows: 8, okButton: 'Send' });
+            { rows: 8, okButton: 'Send' },
+        );
 
         if (!messageText) {
             throw new Error('User aborted the caption sending.');
@@ -276,7 +297,9 @@ async function captionMultimodal(base64Img, externalPrompt) {
     let prompt = externalPrompt || extension_settings.caption.prompt || PROMPT_DEFAULT;
 
     if (!externalPrompt && extension_settings.caption.prompt_ask) {
-        const customPrompt = await callGenericPopup('Enter a comment or question:', POPUP_TYPE.INPUT, prompt, { rows: 4 });
+        const customPrompt = await callGenericPopup('Enter a comment or question:', POPUP_TYPE.INPUT, prompt, {
+            rows: 4,
+        });
         if (!customPrompt) {
             throw new Error('User aborted the caption sending.');
         }
@@ -378,7 +401,9 @@ async function captionCommandCallback(args, prompt) {
                     return '';
                 }
                 if (mediaAttachment.type === MEDIA_TYPE.VIDEO && !isVideoCaptioningAvailable()) {
-                    toastr.error('The specified media is a video. Captioning videos is not supported for the current source.');
+                    toastr.error(
+                        'The specified media is a video. Captioning videos is not supported for the current source.',
+                    );
                     return '';
                 }
                 const fetchResult = await fetch(mediaAttachment.url);
@@ -393,7 +418,7 @@ async function captionCommandCallback(args, prompt) {
         }
     }
 
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/*,video/*';
@@ -440,14 +465,14 @@ export async function init() {
 
                     // APIs that support reverse proxy
                     const reverseProxyApis = {
-                        'openai': SECRET_KEYS.OPENAI,
-                        'mistral': SECRET_KEYS.MISTRALAI,
-                        'google': SECRET_KEYS.MAKERSUITE,
-                        'vertexai': SECRET_KEYS.VERTEXAI,
-                        'anthropic': SECRET_KEYS.CLAUDE,
-                        'xai': SECRET_KEYS.XAI,
-                        'zai': SECRET_KEYS.ZAI,
-                        'moonshot': SECRET_KEYS.MOONSHOT,
+                        openai: SECRET_KEYS.OPENAI,
+                        mistral: SECRET_KEYS.MISTRALAI,
+                        google: SECRET_KEYS.MAKERSUITE,
+                        vertexai: SECRET_KEYS.VERTEXAI,
+                        anthropic: SECRET_KEYS.CLAUDE,
+                        xai: SECRET_KEYS.XAI,
+                        zai: SECRET_KEYS.ZAI,
+                        moonshot: SECRET_KEYS.MOONSHOT,
                     };
 
                     if (reverseProxyApis[api]) {
@@ -457,15 +482,15 @@ export async function init() {
                     }
 
                     const chatCompletionApis = {
-                        'openrouter': SECRET_KEYS.OPENROUTER,
-                        'groq': SECRET_KEYS.GROQ,
-                        'cohere': SECRET_KEYS.COHERE,
-                        'aimlapi': SECRET_KEYS.AIMLAPI,
-                        'nanogpt': SECRET_KEYS.NANOGPT,
-                        'chutes': SECRET_KEYS.CHUTES,
-                        'electronhub': SECRET_KEYS.ELECTRONHUB,
-                        'pollinations': SECRET_KEYS.POLLINATIONS,
-                        'workers_ai': SECRET_KEYS.WORKERS_AI,
+                        openrouter: SECRET_KEYS.OPENROUTER,
+                        groq: SECRET_KEYS.GROQ,
+                        cohere: SECRET_KEYS.COHERE,
+                        aimlapi: SECRET_KEYS.AIMLAPI,
+                        nanogpt: SECRET_KEYS.NANOGPT,
+                        chutes: SECRET_KEYS.CHUTES,
+                        electronhub: SECRET_KEYS.ELECTRONHUB,
+                        pollinations: SECRET_KEYS.POLLINATIONS,
+                        workers_ai: SECRET_KEYS.WORKERS_AI,
                     };
 
                     if (chatCompletionApis[api] && secret_state[chatCompletionApis[api]]) {
@@ -477,7 +502,11 @@ export async function init() {
                     }
 
                     // Custom API and anonymous Pollinations don't need additional checks
-                    if (api === 'custom' || (api === 'pollinations' && oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS)) {
+                    if (
+                        api === 'custom' ||
+                        (api === 'pollinations' &&
+                            oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS)
+                    ) {
                         return true;
                     }
                 }
@@ -486,7 +515,10 @@ export async function init() {
             })();
 
             if (!hasCaptionModule) {
-                toastr.error('Choose other captioning source in the extension settings.', 'Captioning is not available');
+                toastr.error(
+                    'Choose other captioning source in the extension settings.',
+                    'Captioning is not available',
+                );
                 return;
             }
 
@@ -535,7 +567,10 @@ export async function init() {
             if (!(dropdown instanceof HTMLSelectElement)) {
                 return;
             }
-            if (extension_settings.caption.source !== 'multimodal' || extension_settings.caption.multimodal_api !== api) {
+            if (
+                extension_settings.caption.source !== 'multimodal' ||
+                extension_settings.caption.multimodal_api !== api
+            ) {
                 return;
             }
             const options = Array.from(dropdown.options);
@@ -550,7 +585,11 @@ export async function init() {
             const modelIds = await response.json();
             if (Array.isArray(modelIds) && modelIds.length > 0) {
                 modelIds.sort().forEach((modelId) => {
-                    if (!modelId || typeof modelId !== 'string' || options.some(o => o.value === modelId && o.dataset.type === api)) {
+                    if (
+                        !modelId ||
+                        typeof modelId !== 'string' ||
+                        options.some((o) => o.value === modelId && o.dataset.type === api)
+                    ) {
                         return;
                     }
                     const option = document.createElement('option');
@@ -571,7 +610,9 @@ export async function init() {
         await processEndpoint('mistral', '/api/backends/chat-completions/multimodal-models/mistral');
         await processEndpoint('xai', '/api/backends/chat-completions/multimodal-models/xai');
         await processEndpoint('moonshot', '/api/backends/chat-completions/multimodal-models/moonshot');
-        await processEndpoint('workers_ai', '/api/backends/chat-completions/multimodal-models/workers_ai', { workers_ai_account_id: oai_settings.workers_ai_account_id });
+        await processEndpoint('workers_ai', '/api/backends/chat-completions/multimodal-models/workers_ai', {
+            workers_ai_account_id: oai_settings.workers_ai_account_id,
+        });
     }
 
     await addSettings();
@@ -581,10 +622,10 @@ export async function init() {
     migrateSettings();
     await switchMultimodalBlocks();
 
-    $('#caption_refine_mode').prop('checked', !!(extension_settings.caption.refine_mode));
-    $('#caption_allow_reverse_proxy').prop('checked', !!(extension_settings.caption.allow_reverse_proxy));
-    $('#caption_prompt_ask').prop('checked', !!(extension_settings.caption.prompt_ask));
-    $('#caption_auto_mode').prop('checked', !!(extension_settings.caption.auto_mode));
+    $('#caption_refine_mode').prop('checked', !!extension_settings.caption.refine_mode);
+    $('#caption_allow_reverse_proxy').prop('checked', !!extension_settings.caption.allow_reverse_proxy);
+    $('#caption_prompt_ask').prop('checked', !!extension_settings.caption.prompt_ask);
+    $('#caption_auto_mode').prop('checked', !!extension_settings.caption.auto_mode);
     $('#caption_source').val(extension_settings.caption.source);
     $('#caption_prompt').val(extension_settings.caption.prompt);
     $('#caption_template').val(extension_settings.caption.template);
@@ -617,7 +658,8 @@ export async function init() {
     $('#caption_ollama_pull').on('click', async (e) => {
         e.preventDefault();
         const selectedModel = extension_settings.caption.multimodal_model;
-        const presetModel = selectedModel === 'ollama_custom' ? extension_settings.caption.ollama_custom_model : selectedModel;
+        const presetModel =
+            selectedModel === 'ollama_custom' ? extension_settings.caption.ollama_custom_model : selectedModel;
         await downloadOllamaModel(extension_settings.caption.server_url, presetModel);
     });
     $('#caption_multimodal_api').on('change', async () => {
@@ -631,26 +673,36 @@ export async function init() {
         extension_settings.caption.multimodal_model = String($('#caption_multimodal_model').val());
         saveSettingsDebounced();
     });
-    $('#caption_altEndpoint_url').val(extension_settings.caption.server_url).on('input', () => {
-        extension_settings.caption.server_url = String($('#caption_altEndpoint_url').val());
-        saveSettingsDebounced();
-    });
-    $('#caption_show_in_chat').prop('checked', !!(extension_settings.caption.show_in_chat)).on('input', () => {
-        extension_settings.caption.show_in_chat = !!$('#caption_show_in_chat').prop('checked');
-        saveSettingsDebounced();
-    });
-    $('#caption_ollama_custom_model').val(extension_settings.caption.ollama_custom_model || '').on('input', () => {
-        extension_settings.caption.ollama_custom_model = String($('#caption_ollama_custom_model').val()).trim();
-        saveSettingsDebounced();
-    });
-    $('#caption_vllm_model').val(extension_settings.caption.vllm_model || '').on('input', () => {
-        extension_settings.caption.vllm_model = String($('#caption_vllm_model').val()).trim();
-        saveSettingsDebounced();
-    });
-    $('#caption_custom_model').val(extension_settings.caption.custom_model || '').on('input', () => {
-        extension_settings.caption.custom_model = String($('#caption_custom_model').val()).trim();
-        saveSettingsDebounced();
-    });
+    $('#caption_altEndpoint_url')
+        .val(extension_settings.caption.server_url)
+        .on('input', () => {
+            extension_settings.caption.server_url = String($('#caption_altEndpoint_url').val());
+            saveSettingsDebounced();
+        });
+    $('#caption_show_in_chat')
+        .prop('checked', !!extension_settings.caption.show_in_chat)
+        .on('input', () => {
+            extension_settings.caption.show_in_chat = !!$('#caption_show_in_chat').prop('checked');
+            saveSettingsDebounced();
+        });
+    $('#caption_ollama_custom_model')
+        .val(extension_settings.caption.ollama_custom_model || '')
+        .on('input', () => {
+            extension_settings.caption.ollama_custom_model = String($('#caption_ollama_custom_model').val()).trim();
+            saveSettingsDebounced();
+        });
+    $('#caption_vllm_model')
+        .val(extension_settings.caption.vllm_model || '')
+        .on('input', () => {
+            extension_settings.caption.vllm_model = String($('#caption_vllm_model').val()).trim();
+            saveSettingsDebounced();
+        });
+    $('#caption_custom_model')
+        .val(extension_settings.caption.custom_model || '')
+        .on('input', () => {
+            extension_settings.caption.custom_model = String($('#caption_custom_model').val()).trim();
+            saveSettingsDebounced();
+        });
     $('#caption_refresh_models').on('click', async () => {
         extension_settings.caption.multimodal_model = '';
         await switchMultimodalBlocks();
@@ -711,33 +763,35 @@ export async function init() {
         }
     });
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'caption',
-        callback: captionCommandCallback,
-        returns: 'caption',
-        namedArgumentList: [
-            new SlashCommandNamedArgument(
-                'quiet', 'suppress sending a captioned message', [ARGUMENT_TYPE.BOOLEAN], false, false, 'false',
-            ),
-            SlashCommandNamedArgument.fromProps({
-                name: 'mesId',
-                description: 'get image from a message with this ID',
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                enumProvider: commonEnumProviders.messages(),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'index',
-                description: 'index of the image in the message to caption (starting from 0)',
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                enumProvider: commonEnumProviders.messageMedia(),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'prompt', [ARGUMENT_TYPE.STRING], false,
-            ),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'caption',
+            callback: captionCommandCallback,
+            returns: 'caption',
+            namedArgumentList: [
+                new SlashCommandNamedArgument(
+                    'quiet',
+                    'suppress sending a captioned message',
+                    [ARGUMENT_TYPE.BOOLEAN],
+                    false,
+                    false,
+                    'false',
+                ),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'mesId',
+                    description: 'get image from a message with this ID',
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    enumProvider: commonEnumProviders.messages(),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'index',
+                    description: 'index of the image in the message to caption (starting from 0)',
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    enumProvider: commonEnumProviders.messageMedia(),
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('prompt', [ARGUMENT_TYPE.STRING], false)],
+            helpString: `
             <div>
                 Caption an image with an optional prompt and passes the caption down the pipe.
             </div>
@@ -751,7 +805,8 @@ export async function init() {
                 Set the "quiet" argument to true to suppress sending a captioned message, default: false.
             </div>
         `,
-    }));
+        }),
+    );
 
     document.body.classList.add('caption');
 }

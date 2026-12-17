@@ -87,20 +87,22 @@ test.describe('MacroEnvBuilder', () => {
         });
 
         // We do not assert on concrete values, only that the known keys exist
-        expect(keys).toEqual(expect.arrayContaining([
-            'charPrompt',
-            'charInstruction',
-            'description',
-            'personality',
-            'scenario',
-            'persona',
-            'mesExamplesRaw',
-            'version',
-            'charDepthPrompt',
-            'creatorNotes',
-            'firstMessage',
-            'alternateGreetings',
-        ]));
+        expect(keys).toEqual(
+            expect.arrayContaining([
+                'charPrompt',
+                'charInstruction',
+                'description',
+                'personality',
+                'scenario',
+                'persona',
+                'mesExamplesRaw',
+                'version',
+                'charDepthPrompt',
+                'creatorNotes',
+                'firstMessage',
+                'alternateGreetings',
+            ]),
+        );
     });
 
     test('wraps original string into a one-shot helper function', async ({ page }) => {

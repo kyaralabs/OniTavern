@@ -9,7 +9,7 @@ export class SlashCommandEnumAutoCompleteOption extends AutoCompleteOption {
      * @returns {SlashCommandEnumAutoCompleteOption}
      */
     static from(cmd, enumValue) {
-        const mapped = this.valueToOptionMap.find(it => enumValue instanceof it.value)?.option ?? this;
+        const mapped = this.valueToOptionMap.find((it) => enumValue instanceof it.value)?.option ?? this;
         return new mapped(cmd, enumValue);
     }
     /**@type {{value:(typeof SlashCommandEnumValue), option:(typeof SlashCommandEnumAutoCompleteOption)}[]} */
@@ -17,17 +17,22 @@ export class SlashCommandEnumAutoCompleteOption extends AutoCompleteOption {
     /**@type {SlashCommand}*/ cmd;
     /**@type {SlashCommandEnumValue}*/ enumValue;
 
-
     /**
      * @param {SlashCommand} cmd
      * @param {SlashCommandEnumValue} enumValue
      */
     constructor(cmd, enumValue) {
-        super(enumValue.value, enumValue.typeIcon, enumValue.type, enumValue.matchProvider, enumValue.valueProvider, enumValue.makeSelectable);
+        super(
+            enumValue.value,
+            enumValue.typeIcon,
+            enumValue.type,
+            enumValue.matchProvider,
+            enumValue.valueProvider,
+            enumValue.makeSelectable,
+        );
         this.cmd = cmd;
         this.enumValue = enumValue;
     }
-
 
     renderItem() {
         let li;
@@ -36,7 +41,6 @@ export class SlashCommandEnumAutoCompleteOption extends AutoCompleteOption {
         li.setAttribute('data-option-type', this.type);
         return li;
     }
-
 
     renderDetails() {
         return this.cmd.renderHelpDetails();

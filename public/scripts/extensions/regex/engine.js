@@ -1,4 +1,10 @@
-import { characters, saveSettingsDebounced, substituteParams, substituteParamsExtended, this_chid } from '../../../script.js';
+import {
+    characters,
+    saveSettingsDebounced,
+    substituteParams,
+    substituteParamsExtended,
+    this_chid,
+} from '../../../script.js';
 import { extension_settings, writeExtensionField } from '../../extensions.js';
 import { getPresetManager } from '../../preset-manager.js';
 import { regexFromString } from '../../utils.js';
@@ -52,9 +58,7 @@ export class RegexProvider {
      */
     get(regexString) {
         const isCached = this.#cache.has(regexString);
-        const regex = isCached
-            ? this.#cache.get(regexString)
-            : regexFromString(regexString);
+        const regex = isCached ? this.#cache.get(regexString) : regexFromString(regexString);
 
         if (!regex) {
             return null;
@@ -96,7 +100,7 @@ export class RegexProvider {
  * @returns {RegexScript[]} An array of regex scripts, where each script is an object containing the necessary information.
  */
 export function getRegexScripts(options = DEFAULT_GET_REGEX_SCRIPTS_OPTIONS) {
-    return [...Object.values(SCRIPT_TYPES).flatMap(type => getScriptsByType(type, options))];
+    return [...Object.values(SCRIPT_TYPES).flatMap((type) => getScriptsByType(type, options))];
 }
 
 /**
@@ -112,14 +116,20 @@ export function getScriptsByType(scriptType, { allowedOnly } = DEFAULT_GET_REGEX
         case SCRIPT_TYPES.GLOBAL:
             return extension_settings.regex ?? [];
         case SCRIPT_TYPES.SCOPED: {
-            if (allowedOnly && !extension_settings?.character_allowed_regex?.includes(characters?.[this_chid]?.avatar)) {
+            if (
+                allowedOnly &&
+                !extension_settings?.character_allowed_regex?.includes(characters?.[this_chid]?.avatar)
+            ) {
                 return [];
             }
             const scopedScripts = characters[this_chid]?.data?.extensions?.regex_scripts;
             return Array.isArray(scopedScripts) ? scopedScripts : [];
         }
         case SCRIPT_TYPES.PRESET: {
-            if (allowedOnly && !extension_settings?.preset_allowed_regex?.[getCurrentPresetAPI()]?.includes(getCurrentPresetName())) {
+            if (
+                allowedOnly &&
+                !extension_settings?.preset_allowed_regex?.[getCurrentPresetAPI()]?.includes(getCurrentPresetName())
+            ) {
                 return [];
             }
             const presetManager = getPresetManager();
@@ -302,25 +312,26 @@ export const substitute_find_regex = {
 };
 
 function sanitizeRegexMacro(x) {
-    return (x && typeof x === 'string') ?
-        x.replaceAll(/[\n\r\t\v\f\0.^$*+?{}[\]\\/|()]/gs, function (s) {
-            switch (s) {
-                case '\n':
-                    return '\\n';
-                case '\r':
-                    return '\\r';
-                case '\t':
-                    return '\\t';
-                case '\v':
-                    return '\\v';
-                case '\f':
-                    return '\\f';
-                case '\0':
-                    return '\\0';
-                default:
-                    return '\\' + s;
-            }
-        }) : x;
+    return x && typeof x === 'string'
+        ? x.replaceAll(/[\n\r\t\v\f\0.^$*+?{}[\]\\/|()]/gs, function (s) {
+              switch (s) {
+                  case '\n':
+                      return '\\n';
+                  case '\r':
+                      return '\\r';
+                  case '\t':
+                      return '\\t';
+                  case '\v':
+                      return '\\v';
+                  case '\f':
+                      return '\\f';
+                  case '\0':
+                      return '\\0';
+                  default:
+                      return '\\' + s;
+              }
+          })
+        : x;
 }
 
 /**
@@ -331,7 +342,11 @@ function sanitizeRegexMacro(x) {
  * @returns {string} The regexed string
  * @typedef {{characterOverride?: string, isMarkdown?: boolean, isPrompt?: boolean, isEdit?: boolean, depth?: number }} RegexParams The parameters to use for the regex script
  */
-export function getRegexedString(rawString, placement, { characterOverride, isMarkdown, isPrompt, isEdit, depth } = {}) {
+export function getRegexedString(
+    rawString,
+    placement,
+    { characterOverride, isMarkdown, isPrompt, isEdit, depth } = {},
+) {
     // WTF have you passed me?
     if (typeof rawString !== 'string') {
         console.warn('getRegexedString: rawString is not a string. Returning empty string.');
@@ -360,13 +375,27 @@ export function getRegexedString(rawString, placement, { characterOverride, isMa
 
             // Check if the depth is within the min/max depth
             if (typeof depth === 'number') {
-                if (!isNaN(script.minDepth) && script.minDepth !== null && script.minDepth >= -1 && depth < script.minDepth) {
-                    console.debug(`getRegexedString: Skipping script ${script.scriptName} because depth ${depth} is less than minDepth ${script.minDepth}`);
+                if (
+                    !isNaN(script.minDepth) &&
+                    script.minDepth !== null &&
+                    script.minDepth >= -1 &&
+                    depth < script.minDepth
+                ) {
+                    console.debug(
+                        `getRegexedString: Skipping script ${script.scriptName} because depth ${depth} is less than minDepth ${script.minDepth}`,
+                    );
                     return;
                 }
 
-                if (!isNaN(script.maxDepth) && script.maxDepth !== null && script.maxDepth >= 0 && depth > script.maxDepth) {
-                    console.debug(`getRegexedString: Skipping script ${script.scriptName} because depth ${depth} is greater than maxDepth ${script.maxDepth}`);
+                if (
+                    !isNaN(script.maxDepth) &&
+                    script.maxDepth !== null &&
+                    script.maxDepth >= 0 &&
+                    depth > script.maxDepth
+                ) {
+                    console.debug(
+                        `getRegexedString: Skipping script ${script.scriptName} because depth ${depth} is greater than maxDepth ${script.maxDepth}`,
+                    );
                     return;
                 }
             }
@@ -390,7 +419,7 @@ export function getRegexedString(rawString, placement, { characterOverride, isMa
  */
 export function runRegexScript(regexScript, rawString, { characterOverride } = {}) {
     let newString = rawString;
-    if (!regexScript || !!(regexScript.disabled) || !regexScript?.findRegex || !rawString) {
+    if (!regexScript || !!regexScript.disabled || !regexScript?.findRegex || !rawString) {
         return newString;
     }
 
@@ -403,7 +432,9 @@ export function runRegexScript(regexScript, rawString, { characterOverride } = {
             case substitute_find_regex.ESCAPED:
                 return substituteParamsExtended(regexScript.findRegex, {}, sanitizeRegexMacro);
             default:
-                console.warn(`runRegexScript: Unknown substituteRegex value ${regexScript.substituteRegex}. Using raw regex.`);
+                console.warn(
+                    `runRegexScript: Unknown substituteRegex value ${regexScript.substituteRegex}. Using raw regex.`,
+                );
                 return regexScript.findRegex;
         }
     };

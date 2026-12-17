@@ -65,9 +65,7 @@ class GoogleTranslateTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            voice => voice.name == voiceName || voice.voice_id == voiceName,
-        )[0];
+        const match = this.voices.filter((voice) => voice.name == voiceName || voice.voice_id == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -95,7 +93,7 @@ class GoogleTranslateTtsProvider {
         let responseJson = await response.json();
         responseJson = Object.entries(responseJson)
             .sort((a, b) => a[1].localeCompare(b[1]))
-            .map(x => ({ name: x[1], voice_id: x[0], preview_url: false, lang: x[0] }));
+            .map((x) => ({ name: x[1], voice_id: x[0], preview_url: false, lang: x[0] }));
         return responseJson;
     }
 

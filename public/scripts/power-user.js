@@ -30,19 +30,34 @@ import {
     settingsReady,
 } from '../script.js';
 import { isMobile, initMovingUI, favsToHotswap } from './RossAscends-mods.js';
-import {
-    groups,
-    resetSelectedGroup,
-} from './group-chats.js';
+import { groups, resetSelectedGroup } from './group-chats.js';
 
 import { getTagsList, tag_import_setting, tag_map, tag_sort_mode, tags } from './tags.js';
 import { renderTemplateAsync } from './templates.js';
 
-import { countOccurrences, debounce, delay, download, getFileText, getSanitizedFilename, isOdd, isTrueBoolean, onlyUnique, shuffle, sortMoments, stringToRange, timestampToMoment } from './utils.js';
+import {
+    countOccurrences,
+    debounce,
+    delay,
+    download,
+    getFileText,
+    getSanitizedFilename,
+    isOdd,
+    isTrueBoolean,
+    onlyUnique,
+    shuffle,
+    sortMoments,
+    stringToRange,
+    timestampToMoment,
+} from './utils.js';
 import { FILTER_TYPES } from './filters.js';
 import { PARSER_FLAG, SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { AUTOCOMPLETE_SELECT_KEY, AUTOCOMPLETE_STATE, AUTOCOMPLETE_WIDTH } from './autocomplete/AutoComplete.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
@@ -331,8 +346,12 @@ export function fixMarkdown(text, forDisplay) {
     let newText = text;
     for (let i = matches.length - 1; i >= 0; i--) {
         let matchText = matches[i][0];
-        let replacementText = matchText.replace(/(\*|_)([\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]+)|([\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]+)(\*|_)/g, '$1$4');
-        newText = newText.slice(0, matches[i].index) + replacementText + newText.slice(matches[i].index + matchText.length);
+        let replacementText = matchText.replace(
+            /(\*|_)([\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]+)|([\t \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff]+)(\*|_)/g,
+            '$1$4',
+        );
+        newText =
+            newText.slice(0, matches[i].index) + replacementText + newText.slice(matches[i].index + matchText.length);
     }
 
     // Don't auto-fix asterisks if this is a message clean-up procedure.
@@ -410,11 +429,14 @@ function switchReducedMotion() {
     setAnimationDuration(overrideDuration);
     $('#reduced_motion').prop('checked', power_user.reduced_motion);
     $('#reduced_motion').prop('disabled', osReduced);
-    $('#reduced_motion').closest('label').attr('title',
-        osReduced
-            ? t`Controlled by your operating system's reduced motion setting`
-            : t`Disable animations and transitions`,
-    );
+    $('#reduced_motion')
+        .closest('label')
+        .attr(
+            'title',
+            osReduced
+                ? t`Controlled by your operating system's reduced motion setting`
+                : t`Disable animations and transitions`,
+        );
     $('body').toggleClass('reduced-motion', power_user.reduced_motion);
 }
 
@@ -446,10 +468,7 @@ async function switchLabMode({ noReset = false } = {}) {
         });
         //console.log(originalSliderValues)
         //remove limits on all inputs and hide sliders
-        $('#advanced-ai-config-block input')
-            .attr('min', '-99999')
-            .attr('max', '99999')
-            .attr('step', '0.001');
+        $('#advanced-ai-config-block input').attr('min', '-99999').attr('max', '99999').attr('step', '0.001');
         $('#labModeWarning').removeClass('displayNone');
         //$("#advanced-ai-config-block input[type='range']").hide()
     } else if (!noReset) {
@@ -461,7 +480,7 @@ async function switchLabMode({ noReset = false } = {}) {
                 .attr('step', slider.step)
                 .trigger('input');
         });
-        $('#advanced-ai-config-block input[type=\'range\']').show();
+        $("#advanced-ai-config-block input[type='range']").show();
         $('#labModeWarning').addClass('displayNone');
     }
 }
@@ -599,13 +618,15 @@ function applyChatWidth(type) {
         //document.documentElement.style.setProperty('--sheldWidth', power_user.chat_width);
     } else {
         //this is to prevent the slider from updating page in real time
-        $('#chat_width_slider').off('mouseup touchend').on('mouseup touchend', async () => {
-            // This is a hack for Firefox to let it render before applying the block width.
-            // Otherwise it takes the incorrect slider position with the new value AFTER the resizing.
-            await delay(1);
-            document.documentElement.style.setProperty('--sheldWidth', `${power_user.chat_width}vw`);
-            await delay(1);
-        });
+        $('#chat_width_slider')
+            .off('mouseup touchend')
+            .on('mouseup touchend', async () => {
+                // This is a hack for Firefox to let it render before applying the block width.
+                // Otherwise it takes the incorrect slider position with the new value AFTER the resizing.
+                await delay(1);
+                document.documentElement.style.setProperty('--sheldWidth', `${power_user.chat_width}vw`);
+                await delay(1);
+            });
     }
 
     $('#chat_width_slider_counter').val(power_user.chat_width);
@@ -641,10 +662,16 @@ function applyThemeColor(type) {
         document.documentElement.style.setProperty('--SmartThemeChatTintColor', power_user.chat_tint_color);
     }
     if (type === 'userMesBlurTint') {
-        document.documentElement.style.setProperty('--SmartThemeUserMesBlurTintColor', power_user.user_mes_blur_tint_color);
+        document.documentElement.style.setProperty(
+            '--SmartThemeUserMesBlurTintColor',
+            power_user.user_mes_blur_tint_color,
+        );
     }
     if (type === 'botMesBlurTint') {
-        document.documentElement.style.setProperty('--SmartThemeBotMesBlurTintColor', power_user.bot_mes_blur_tint_color);
+        document.documentElement.style.setProperty(
+            '--SmartThemeBotMesBlurTintColor',
+            power_user.bot_mes_blur_tint_color,
+        );
     }
     if (type === 'shadow') {
         document.documentElement.style.setProperty('--SmartThemeShadowColor', power_user.shadow_color);
@@ -685,9 +712,11 @@ function applyFontScale(type) {
         document.documentElement.style.setProperty('--fontScale', String(power_user.font_scale));
     } else {
         //this is to prevent the slider from updating page in real time
-        $('#font_scale').off('mouseup touchend').on('mouseup touchend', () => {
-            document.documentElement.style.setProperty('--fontScale', String(power_user.font_scale));
-        });
+        $('#font_scale')
+            .off('mouseup touchend')
+            .on('mouseup touchend', () => {
+                document.documentElement.style.setProperty('--fontScale', String(power_user.font_scale));
+            });
     }
 
     $('#font_scale_counter').val(power_user.font_scale);
@@ -727,15 +756,13 @@ function showMediaDisplayReloadPrompt() {
     if (!isMediaDisplayReloadNeeded()) {
         return;
     }
-    toastr.info(
-        t`Reload the chat to apply the changes. Click here to reload.`,
-        t`Media Style changed`,
-        { onclick: () => void reloadCurrentChat() },
-    );
+    toastr.info(t`Reload the chat to apply the changes. Click here to reload.`, t`Media Style changed`, {
+        onclick: () => void reloadCurrentChat(),
+    });
 }
 
 function applyTheme(name) {
-    const theme = themes.find(x => x.name == name);
+    const theme = themes.find((x) => x.name == name);
 
     if (!theme) {
         return;
@@ -946,14 +973,13 @@ function applyTheme(name) {
 
 async function applyMovingUIPreset(name) {
     await resetMovablePanels('quiet');
-    const movingUIPreset = movingUIPresets.find(x => x.name == name);
+    const movingUIPreset = movingUIPresets.find((x) => x.name == name);
 
     if (!movingUIPreset) {
         return;
     }
 
     power_user.movingUIState = movingUIPreset.movingUIState;
-
 
     console.log('MovingUI Preset applied: ' + name);
     loadMovingUIState();
@@ -1024,7 +1050,15 @@ export function applyStylePins() {
             return;
         }
 
-        const formattedMessage = messageFormatting(firstMessage.mes, firstMessage.name, firstMessage.is_system, firstMessage.is_user, 0, {}, false);
+        const formattedMessage = messageFormatting(
+            firstMessage.mes,
+            firstMessage.name,
+            firstMessage.is_system,
+            firstMessage.is_user,
+            0,
+            {},
+            false,
+        );
         const htmlElement = document.createElement('div');
         htmlElement.innerHTML = formattedMessage;
 
@@ -1060,11 +1094,19 @@ export async function loadPowerUserSettings(settings, data) {
     // Load from settings.json
     if (settings.power_user !== undefined) {
         // Migrate old preference to a new setting
-        if (settings.power_user.click_to_edit === undefined && settings.power_user.chat_display === chat_styles.DOCUMENT) {
+        if (
+            settings.power_user.click_to_edit === undefined &&
+            settings.power_user.chat_display === chat_styles.DOCUMENT
+        ) {
             settings.power_user.click_to_edit = true;
         }
-        if (Object.hasOwn(settings.power_user, 'auto_sort_tags') && !Object.hasOwn(settings.power_user, 'tag_sort_mode')) {
-            settings.power_user.tag_sort_mode = settings.power_user.auto_sort_tags ? tag_sort_mode.ALPHABETICAL : tag_sort_mode.MANUAL;
+        if (
+            Object.hasOwn(settings.power_user, 'auto_sort_tags') &&
+            !Object.hasOwn(settings.power_user, 'tag_sort_mode')
+        ) {
+            settings.power_user.tag_sort_mode = settings.power_user.auto_sort_tags
+                ? tag_sort_mode.ALPHABETICAL
+                : tag_sort_mode.MANUAL;
             delete settings.power_user.auto_sort_tags;
         }
         // Only KoboldAI Classic used this, and it was removed
@@ -1088,13 +1130,15 @@ export async function loadPowerUserSettings(settings, data) {
                 power_user.stscript.autocomplete.font = defaultStscript.autocomplete.font;
             }
             if (power_user.stscript.autocomplete.style === undefined) {
-                power_user.stscript.autocomplete.style = power_user.stscript.autocomplete_style || defaultStscript.autocomplete.style;
+                power_user.stscript.autocomplete.style =
+                    power_user.stscript.autocomplete_style || defaultStscript.autocomplete.style;
             }
             if (power_user.stscript.autocomplete.select === undefined) {
                 power_user.stscript.autocomplete.select = defaultStscript.autocomplete.select;
             }
             if (power_user.stscript.autocomplete.showInAllMacroFields === undefined) {
-                power_user.stscript.autocomplete.showInAllMacroFields = defaultStscript.autocomplete.showInAllMacroFields;
+                power_user.stscript.autocomplete.showInAllMacroFields =
+                    defaultStscript.autocomplete.showInAllMacroFields;
             }
         }
         if (power_user.stscript.parser === undefined) {
@@ -1166,7 +1210,10 @@ export async function loadPowerUserSettings(settings, data) {
     $('#bogus_folders').prop('checked', power_user.bogus_folders);
     $('#zoomed_avatar_magnification').prop('checked', power_user.zoomed_avatar_magnification);
     $(`#send_on_enter option[value=${power_user.send_on_enter}]`).prop('selected', true);
-    $('#confirm_message_delete').prop('checked', power_user.confirm_message_delete !== undefined ? !!power_user.confirm_message_delete : true);
+    $('#confirm_message_delete').prop(
+        'checked',
+        power_user.confirm_message_delete !== undefined ? !!power_user.confirm_message_delete : true,
+    );
     $('#spoiler_free_mode').prop('checked', power_user.spoiler_free_mode);
     $('#collapse-newlines-checkbox').prop('checked', power_user.collapse_newlines);
     $('#trim_sentences_checkbox').prop('checked', power_user.trim_sentences);
@@ -1207,20 +1254,41 @@ export async function loadPowerUserSettings(settings, data) {
     $('#tag_import_setting').val(power_user.tag_import_setting);
 
     $('#stscript_autocomplete_state').val(power_user.stscript.autocomplete.state).trigger('input');
-    $('#stscript_autocomplete_autoHide').prop('checked', power_user.stscript.autocomplete.autoHide ?? false).trigger('input');
-    $('#stscript_autocomplete_showInAllMacroFields').prop('checked', power_user.stscript.autocomplete.showInAllMacroFields ?? false).trigger('input');
+    $('#stscript_autocomplete_autoHide')
+        .prop('checked', power_user.stscript.autocomplete.autoHide ?? false)
+        .trigger('input');
+    $('#stscript_autocomplete_showInAllMacroFields')
+        .prop('checked', power_user.stscript.autocomplete.showInAllMacroFields ?? false)
+        .trigger('input');
     $('#stscript_matching').val(power_user.stscript.matching ?? 'fuzzy');
     $('#stscript_autocomplete_style').val(power_user.stscript.autocomplete.style ?? 'theme');
     document.body.setAttribute('data-stscript-style', power_user.stscript.autocomplete.style);
-    $('#stscript_autocomplete_select').val(power_user.stscript.autocomplete.select ?? (AUTOCOMPLETE_SELECT_KEY.TAB + AUTOCOMPLETE_SELECT_KEY.ENTER));
-    $('#stscript_parser_flag_strict_escaping').prop('checked', power_user.stscript.parser.flags[PARSER_FLAG.STRICT_ESCAPING] ?? false);
-    $('#stscript_parser_flag_replace_getvar').prop('checked', power_user.stscript.parser.flags[PARSER_FLAG.REPLACE_GETVAR] ?? false);
-    $('#stscript_autocomplete_font_scale').val(power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale);
-    $('#stscript_autocomplete_font_scale_counter').val(power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale);
-    document.body.style.setProperty('--ac-font-scale', power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale.toString());
+    $('#stscript_autocomplete_select').val(
+        power_user.stscript.autocomplete.select ?? AUTOCOMPLETE_SELECT_KEY.TAB + AUTOCOMPLETE_SELECT_KEY.ENTER,
+    );
+    $('#stscript_parser_flag_strict_escaping').prop(
+        'checked',
+        power_user.stscript.parser.flags[PARSER_FLAG.STRICT_ESCAPING] ?? false,
+    );
+    $('#stscript_parser_flag_replace_getvar').prop(
+        'checked',
+        power_user.stscript.parser.flags[PARSER_FLAG.REPLACE_GETVAR] ?? false,
+    );
+    $('#stscript_autocomplete_font_scale').val(
+        power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale,
+    );
+    $('#stscript_autocomplete_font_scale_counter').val(
+        power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale,
+    );
+    document.body.style.setProperty(
+        '--ac-font-scale',
+        power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale.toString(),
+    );
     $('#stscript_autocomplete_width_left').val(power_user.stscript.autocomplete.width.left ?? AUTOCOMPLETE_WIDTH.CHAT);
     document.querySelector('#stscript_autocomplete_width_left')?.dispatchEvent(new Event('input', { bubbles: true }));
-    $('#stscript_autocomplete_width_right').val(power_user.stscript.autocomplete.width.right ?? AUTOCOMPLETE_WIDTH.CHAT);
+    $('#stscript_autocomplete_width_right').val(
+        power_user.stscript.autocomplete.width.right ?? AUTOCOMPLETE_WIDTH.CHAT,
+    );
     document.querySelector('#stscript_autocomplete_width_right')?.dispatchEvent(new Event('input', { bubbles: true }));
 
     $('#restore_user_input').prop('checked', power_user.restore_user_input);
@@ -1281,8 +1349,9 @@ export async function loadPowerUserSettings(settings, data) {
         $('#movingUIPresets').append(option);
     }
 
-
-    $(`#character_sort_order option[data-order="${power_user.sort_order}"][data-field="${power_user.sort_field}"]`).prop('selected', true);
+    $(
+        `#character_sort_order option[data-order="${power_user.sort_order}"][data-field="${power_user.sort_field}"]`,
+    ).prop('selected', true);
     switchReducedMotion();
     switchCompactInputArea();
     reloadMarkdownProcessor();
@@ -1310,9 +1379,7 @@ function loadCharListState() {
 }
 
 export function loadMovingUIState() {
-    if (!isMobile()
-        && power_user.movingUIState
-        && power_user.movingUI === true) {
+    if (!isMobile() && power_user.movingUIState && power_user.movingUI === true) {
         console.debug('loading movingUI state');
         for (var elmntName of Object.keys(power_user.movingUIState)) {
             var elmntState = power_user.movingUIState[elmntName];
@@ -1379,7 +1446,14 @@ export function performFuzzySearch(type, data, keys, searchValue, fuzzySearchCac
 export function fuzzySearchCharacters(searchValue, fuzzySearchCaches = null) {
     const keys = [
         { name: 'data.name', weight: 20 },
-        { name: '#tags', weight: 10, getFn: (character) => getTagsList(character.avatar).map(x => x.name).join('||') },
+        {
+            name: '#tags',
+            weight: 10,
+            getFn: (character) =>
+                getTagsList(character.avatar)
+                    .map((x) => x.name)
+                    .join('||'),
+        },
         { name: 'data.description', weight: 3 },
         { name: 'data.mes_example', weight: 3 },
         { name: 'data.scenario', weight: 2 },
@@ -1423,7 +1497,7 @@ export function fuzzySearchWorldInfo(data, searchValue, fuzzySearchCaches = null
  * @returns {import('fuse.js').FuseResult<any>[]} Results as items with their score
  */
 export function fuzzySearchPersonas(data, searchValue, fuzzySearchCaches = null) {
-    const mappedData = data.map(x => ({
+    const mappedData = data.map((x) => ({
         key: x,
         name: power_user.personas[x] ?? '',
         description: power_user.persona_descriptions[x]?.description ?? '',
@@ -1444,9 +1518,7 @@ export function fuzzySearchPersonas(data, searchValue, fuzzySearchCaches = null)
  * @returns {import('fuse.js').FuseResult<any>[]} Results as items with their score
  */
 export function fuzzySearchTags(searchValue, fuzzySearchCaches = null) {
-    const keys = [
-        { name: 'name', weight: 1 },
-    ];
+    const keys = [{ name: 'name', weight: 1 }];
 
     return performFuzzySearch(fuzzySearchCategories.tags, tags, keys, searchValue, fuzzySearchCaches);
 }
@@ -1461,14 +1533,21 @@ export function fuzzySearchGroups(searchValue, fuzzySearchCaches = null) {
     const keys = [
         { name: 'name', weight: 20 },
         { name: 'members', weight: 15 },
-        { name: '#tags', weight: 10, getFn: (group) => getTagsList(group.id).map(x => x.name).join('||') },
+        {
+            name: '#tags',
+            weight: 10,
+            getFn: (group) =>
+                getTagsList(group.id)
+                    .map((x) => x.name)
+                    .join('||'),
+        },
         { name: 'id', weight: 1 },
     ];
 
     return performFuzzySearch(fuzzySearchCategories.groups, groups, keys, searchValue, fuzzySearchCaches);
 }
 
-const sortFunc = (a, b) => power_user.sort_order == 'asc' ? compareFunc(a, b) : compareFunc(b, a);
+const sortFunc = (a, b) => (power_user.sort_order == 'asc' ? compareFunc(a, b) : compareFunc(b, a));
 const compareFunc = (first, second) => {
     const a = first[power_user.sort_field];
     const b = second[power_user.sort_field];
@@ -1479,16 +1558,14 @@ const compareFunc = (first, second) => {
 
     switch (power_user.sort_rule) {
         case 'boolean':
-            if (a === true || a === 'true') return 1;  // Prioritize 'true' or true
+            if (a === true || a === 'true') return 1; // Prioritize 'true' or true
             if (b === true || b === 'true') return -1; // Prioritize 'true' or true
-            if (a && !b) return -1;        // Move truthy values to the end
-            if (!a && b) return 1;         // Move falsy values to the beginning
-            if (a === b) return 0;         // Sort equal values normally
-            return a < b ? -1 : 1;         // Sort non-boolean values normally
+            if (a && !b) return -1; // Move truthy values to the end
+            if (!a && b) return 1; // Move falsy values to the beginning
+            if (a === b) return 0; // Sort equal values normally
+            return a < b ? -1 : 1; // Sort non-boolean values normally
         default:
-            return typeof a == 'string'
-                ? a.localeCompare(b)
-                : a - b;
+            return typeof a == 'string' ? a.localeCompare(b) : a - b;
     }
 };
 
@@ -1522,7 +1599,7 @@ export function sortEntitiesList(entities, forceSearch, filterHelper = null) {
         if (isSearch) {
             const aScore = filterHelper.getScore(FILTER_TYPES.SEARCH, `${a.type}.${a.id}`);
             const bScore = filterHelper.getScore(FILTER_TYPES.SEARCH, `${b.type}.${b.id}`);
-            return (aScore - bScore);
+            return aScore - bScore;
         }
 
         return sortFunc(a.item, b.item);
@@ -1563,7 +1640,7 @@ async function deleteTheme() {
         return;
     }
 
-    const themeIndex = themes.findIndex(x => x.name == themeName);
+    const themeIndex = themes.findIndex((x) => x.name == themeName);
 
     if (themeIndex !== -1) {
         themes.splice(themeIndex, 1);
@@ -1603,7 +1680,7 @@ async function importTheme(file) {
         throw new Error('Missing name');
     }
 
-    if (themes.some(t => t.name === parsed.name)) {
+    if (themes.some((t) => t.name === parsed.name)) {
         throw new Error('Theme with that name already exists');
     }
 
@@ -1654,12 +1731,15 @@ async function saveTheme(name = undefined, theme = undefined) {
     });
 
     if (!response.ok) {
-        toastr.error('Check the server connection and reload the page to prevent data loss.', 'Theme could not be saved');
+        toastr.error(
+            'Check the server connection and reload the page to prevent data loss.',
+            'Theme could not be saved',
+        );
         console.error('Theme could not be saved', response);
         throw new Error('Theme could not be saved');
     }
 
-    const themeIndex = themes.findIndex(x => x.name == name);
+    const themeIndex = themes.findIndex((x) => x.name == name);
 
     if (themeIndex == -1) {
         themes.push(theme);
@@ -1764,7 +1844,7 @@ async function saveMovingUI() {
     });
 
     if (response.ok) {
-        const movingUIPresetIndex = movingUIPresets.findIndex(x => x.name == name);
+        const movingUIPresetIndex = movingUIPresets.findIndex((x) => x.name == name);
 
         if (movingUIPresetIndex == -1) {
             movingUIPresets.push(movingUIPreset);
@@ -1820,7 +1900,10 @@ async function resetMovablePanels(type) {
      * @type {HTMLElement[]} Generic panels that don't have a known ID
      */
     const draggedElements = Array.from(document.querySelectorAll('[data-dragged]'));
-    const allDraggable = panelIds.map(id => document.getElementById(id)).concat(draggedElements).filter(onlyUnique);
+    const allDraggable = panelIds
+        .map((id) => document.getElementById(id))
+        .concat(draggedElements)
+        .filter(onlyUnique);
 
     const panelStyles = ['top', 'left', 'right', 'bottom', 'height', 'width', 'margin'];
     allDraggable.forEach((panel) => {
@@ -1880,24 +1963,20 @@ async function resetMovablePanels(type) {
  * @returns {string} The ID of the tag with the given name.
  */
 function findTagIdByName(name) {
-    const matchTypes = [
-        (a, b) => a === b,
-        (a, b) => a.startsWith(b),
-        (a, b) => a.includes(b),
-    ];
+    const matchTypes = [(a, b) => a === b, (a, b) => a.startsWith(b), (a, b) => a.includes(b)];
 
     // Only get tags that contain at least one record in the tag_map
     const liveTagIds = new Set(Object.values(tag_map).flat());
-    const liveTags = tags.filter(x => liveTagIds.has(x.id));
+    const liveTags = tags.filter((x) => liveTagIds.has(x.id));
 
-    const exactNameMatchIndex = liveTags.map(x => x.name.toLowerCase()).indexOf(name.toLowerCase());
+    const exactNameMatchIndex = liveTags.map((x) => x.name.toLowerCase()).indexOf(name.toLowerCase());
 
     if (exactNameMatchIndex !== -1) {
         return liveTags[exactNameMatchIndex].id;
     }
 
     for (const matchType of matchTypes) {
-        const index = liveTags.findIndex(x => matchType(x.name.toLowerCase(), name.toLowerCase()));
+        const index = liveTags.findIndex((x) => matchType(x.name.toLowerCase(), name.toLowerCase()));
         if (index !== -1) {
             return liveTags[index].id;
         }
@@ -1916,11 +1995,11 @@ async function doRandomChat(_, tagName) {
 
         const tagId = findTagIdByName(tagName);
         const taggedCharacters = Object.entries(tag_map)
-            .filter(x => x[1].includes(tagId)) // Get only records that include the tag
-            .map(x => x[0]) // Map the character avatar
-            .filter(x => characters.find(y => y.avatar === x)); // Filter out characters that don't exist
+            .filter((x) => x[1].includes(tagId)) // Get only records that include the tag
+            .map((x) => x[0]) // Map the character avatar
+            .filter((x) => characters.find((y) => y.avatar === x)); // Filter out characters that don't exist
         const randomCharacter = taggedCharacters[Math.floor(Math.random() * taggedCharacters.length)];
-        const randomIndex = characters.findIndex(x => x.avatar === randomCharacter);
+        const randomIndex = characters.findIndex((x) => x.avatar === randomCharacter);
         if (randomIndex === -1) {
             return;
         }
@@ -2071,7 +2150,7 @@ async function setAvgBG(args) {
     const themeName = nameOverride || `bgcol - ${bgName}`;
 
     // Check if a theme with the same name already exists
-    if (themes.some(t => t.name === themeName) && !force) {
+    if (themes.some((t) => t.name === themeName) && !force) {
         toastr.warning('Pass "force=true" to overwrite.', `A theme named "${themeName}" already exists.`);
         return '';
     }
@@ -2112,9 +2191,7 @@ async function setThemeCallback(_, themeName) {
 
     // @ts-ignore
     const fuse = new Fuse(themes, {
-        keys: [
-            { name: 'name', weight: 1 },
-        ],
+        keys: [{ name: 'name', weight: 1 }],
     });
 
     const results = fuse.search(themeName);
@@ -2136,9 +2213,7 @@ async function setThemeCallback(_, themeName) {
 async function setmovingUIPreset(_, text) {
     // @ts-ignore
     const fuse = new Fuse(movingUIPresets, {
-        keys: [
-            { name: 'name', weight: 1 },
-        ],
+        keys: [{ name: 'name', weight: 1 }],
     });
 
     const results = fuse.search(text);
@@ -2209,7 +2284,13 @@ export function generatedTextFiltered(text) {
             }
         }
         if (power_user.auto_swipe_blacklist.length && power_user.auto_swipe_blacklist_threshold) {
-            if (containsBlacklistedWords(text, power_user.auto_swipe_blacklist, power_user.auto_swipe_blacklist_threshold)) {
+            if (
+                containsBlacklistedWords(
+                    text,
+                    power_user.auto_swipe_blacklist,
+                    power_user.auto_swipe_blacklist_threshold,
+                )
+            ) {
                 console.log('Generated text has blacklisted words');
                 return true;
             }
@@ -2241,11 +2322,11 @@ export function getCustomStoppingStrings(limit = undefined) {
             }
 
             // Make sure all the elements are strings and non-empty.
-            strings = strings.filter(s => typeof s === 'string' && s.length > 0);
+            strings = strings.filter((s) => typeof s === 'string' && s.length > 0);
 
             // Substitute params if necessary
             if (power_user.custom_stopping_strings_macro) {
-                strings = strings.map(x => substituteParams(x));
+                strings = strings.map((x) => substituteParams(x));
             }
 
             return strings;
@@ -2292,8 +2373,12 @@ jQuery(() => {
         const winHeight = window.innerHeight;
         const originalWidth = winWidth * zoomLevel;
         const originalHeight = winHeight * zoomLevel;
-        console.debug(`Window resize: ${coreTruthWinWidth}x${coreTruthWinHeight} -> ${window.innerWidth}x${window.innerHeight}`);
-        console.debug(`Zoom: ${zoomLevel}, X:${winWidth}, Y:${winHeight}, original: ${originalWidth}x${originalHeight} `);
+        console.debug(
+            `Window resize: ${coreTruthWinWidth}x${coreTruthWinHeight} -> ${window.innerWidth}x${window.innerHeight}`,
+        );
+        console.debug(
+            `Zoom: ${zoomLevel}, X:${winWidth}, Y:${winHeight}, original: ${originalWidth}x${originalHeight} `,
+        );
         return zoomLevel;
     });
 
@@ -2677,8 +2762,8 @@ jQuery(() => {
     $('#auto_swipe_blacklist').on('input', function () {
         power_user.auto_swipe_blacklist = String($(this).val())
             .split(',')
-            .map(str => str.trim())
-            .filter(str => str);
+            .map((str) => str.trim())
+            .filter((str) => str);
         console.log('power_user.auto_swipe_blacklist', power_user.auto_swipe_blacklist);
         saveSettingsDebounced();
     });
@@ -2940,15 +3025,11 @@ jQuery(() => {
         }
 
         eventSource.once(event_types.SETTINGS_UPDATED, function () {
-            toastr.warning(
-                t`Click here to reload.`,
-                t`Toggling the Experimental Macro Engine requires a reload.`,
-                {
-                    onclick: () => window.location.reload(),
-                    timeOut: 10000,
-                    preventDuplicates: true,
-                },
-            );
+            toastr.warning(t`Click here to reload.`, t`Toggling the Experimental Macro Engine requires a reload.`, {
+                onclick: () => window.location.reload(),
+                timeOut: 10000,
+                preventDuplicates: true,
+            });
         });
     });
 
@@ -3040,7 +3121,10 @@ jQuery(() => {
     $('#stscript_autocomplete_width_left').on('input', function () {
         const value = $(this).val();
         power_user.stscript.autocomplete.width.left = Number(value);
-        /**@type {HTMLElement}*/(this.closest('.doubleRangeInputContainer')).style.setProperty('--value', value.toString());
+        /**@type {HTMLElement}*/ (this.closest('.doubleRangeInputContainer')).style.setProperty(
+            '--value',
+            value.toString(),
+        );
         window.dispatchEvent(new Event('resize', { bubbles: true }));
         saveSettingsDebounced();
     });
@@ -3048,7 +3132,10 @@ jQuery(() => {
     $('#stscript_autocomplete_width_right').on('input', function () {
         const value = $(this).val();
         power_user.stscript.autocomplete.width.right = Number(value);
-        /**@type {HTMLElement}*/(this.closest('.doubleRangeInputContainer')).style.setProperty('--value', value.toString());
+        /**@type {HTMLElement}*/ (this.closest('.doubleRangeInputContainer')).style.setProperty(
+            '--value',
+            value.toString(),
+        );
         window.dispatchEvent(new Event('resize', { bubbles: true }));
         saveSettingsDebounced();
     });
@@ -3154,7 +3241,7 @@ jQuery(() => {
 
     $(document).on('click', '#debug_table [data-debug-function]', function () {
         const functionId = $(this).data('debug-function');
-        const functionRecord = debug_functions.find(f => f.functionId === functionId);
+        const functionRecord = debug_functions.find((f) => f.functionId === functionId);
 
         if (functionRecord) {
             functionRecord.func();
@@ -3171,85 +3258,95 @@ jQuery(() => {
         browser_has_focus = false;
     });
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'vn',
-        callback: toggleWaifu,
-        helpString: 'Swaps Visual Novel Mode On/Off',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'newchat',
-        /** @type {(args: { delete: string?}, string) => Promise<''>} */
-        callback: async (args, _) => {
-            await doNewChat({ deleteCurrentChat: isTrueBoolean(args.delete) });
-            return '';
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'delete',
-                description: 'delete the current chat',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        helpString: 'Start a new chat with the current character',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'random',
-        callback: doRandomChat,
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'optional tag name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: () => tags.filter(tag => Object.values(tag_map).some(x => x.includes(tag.id))).map(tag => new SlashCommandEnumValue(tag.name, null, enumTypes.enum, enumIcons.tag)),
-            }),
-        ],
-        helpString: 'Start a new chat with a random character. If an argument is provided, only considers characters that have the specified tag.',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'del',
-        callback: doDelMode,
-        aliases: ['delete', 'delmode'],
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'toolcalls',
-                description: 'also delete associated tool-call messages',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'true',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'optional number', [ARGUMENT_TYPE.NUMBER], false,
-            ),
-        ],
-        helpString: 'Enter message deletion mode, and auto-deletes last N messages if numeric argument is provided.',
-        returns: 'The text of the deleted messages.',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'cut',
-        callback: doMesCut,
-        returns: 'the text of cut messages separated by a newline',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'toolcalls',
-                description: 'also delete associated tool-call messages',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'true',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'number or range',
-                typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.RANGE],
-                isRequired: true,
-                acceptsMultiple: true,
-                enumProvider: commonEnumProviders.messages(),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vn',
+            callback: toggleWaifu,
+            helpString: 'Swaps Visual Novel Mode On/Off',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'newchat',
+            /** @type {(args: { delete: string?}, string) => Promise<''>} */
+            callback: async (args, _) => {
+                await doNewChat({ deleteCurrentChat: isTrueBoolean(args.delete) });
+                return '';
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'delete',
+                    description: 'delete the current chat',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            helpString: 'Start a new chat with the current character',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'random',
+            callback: doRandomChat,
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'optional tag name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: () =>
+                        tags
+                            .filter((tag) => Object.values(tag_map).some((x) => x.includes(tag.id)))
+                            .map((tag) => new SlashCommandEnumValue(tag.name, null, enumTypes.enum, enumIcons.tag)),
+                }),
+            ],
+            helpString:
+                'Start a new chat with a random character. If an argument is provided, only considers characters that have the specified tag.',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'del',
+            callback: doDelMode,
+            aliases: ['delete', 'delmode'],
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'toolcalls',
+                    description: 'also delete associated tool-call messages',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'true',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('optional number', [ARGUMENT_TYPE.NUMBER], false)],
+            helpString:
+                'Enter message deletion mode, and auto-deletes last N messages if numeric argument is provided.',
+            returns: 'The text of the deleted messages.',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'cut',
+            callback: doMesCut,
+            returns: 'the text of cut messages separated by a newline',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'toolcalls',
+                    description: 'also delete associated tool-call messages',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'true',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'number or range',
+                    typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.RANGE],
+                    isRequired: true,
+                    acceptsMultiple: true,
+                    enumProvider: commonEnumProviders.messages(),
+                }),
+            ],
+            helpString: `
             <div>
                 Cuts the specified message or continuous chunk from the chat.
             </div>
@@ -3265,50 +3362,57 @@ jQuery(() => {
                 </ul>
             </div>
         `,
-        aliases: [],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'resetpanels',
-        callback: doResetPanels,
-        helpString: 'resets UI panels to original state',
-        aliases: ['resetui'],
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'bgcol',
-        callback: setAvgBG,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'force',
-                description: 'force generation even if a theme with the same name already exists',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'override the generated theme name',
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'bg',
-                description: 'background image filename to use instead of the current one',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: commonEnumProviders.backgrounds,
-            }),
-        ],
-        helpString: 'Generates a new theme based on a dominant color of the specified background image. Saves as "bgcol - background name".',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'theme',
-        callback: setThemeCallback,
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'theme name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: () => themes.map(theme => new SlashCommandEnumValue(theme.name)),
-            }),
-        ],
-        helpString: `
+            aliases: [],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'resetpanels',
+            callback: doResetPanels,
+            helpString: 'resets UI panels to original state',
+            aliases: ['resetui'],
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'bgcol',
+            callback: setAvgBG,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'force',
+                    description: 'force generation even if a theme with the same name already exists',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'override the generated theme name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'bg',
+                    description: 'background image filename to use instead of the current one',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: commonEnumProviders.backgrounds,
+                }),
+            ],
+            helpString:
+                'Generates a new theme based on a dominant color of the specified background image. Saves as "bgcol - background name".',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'theme',
+            callback: setThemeCallback,
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'theme name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: () => themes.map((theme) => new SlashCommandEnumValue(theme.name)),
+                }),
+            ],
+            helpString: `
         <div>
             Sets a UI theme by name.
         </div>
@@ -3327,73 +3431,75 @@ jQuery(() => {
             </ul>
         </div>
     `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'css-var',
-        /** @param {{to: string, varname: string }} args @param {string} value @returns {string} */
-        callback: (args, value) => {
-            // Map enum to target selector
-            const targetSelector = {
-                chat: '#chat',
-                background: '#bg1',
-                gallery: '#gallery',
-                zoomedAvatar: 'div.zoomed_avatar',
-            }[args.to || 'chat'];
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'css-var',
+            /** @param {{to: string, varname: string }} args @param {string} value @returns {string} */
+            callback: (args, value) => {
+                // Map enum to target selector
+                const targetSelector = {
+                    chat: '#chat',
+                    background: '#bg1',
+                    gallery: '#gallery',
+                    zoomedAvatar: 'div.zoomed_avatar',
+                }[args.to || 'chat'];
 
-            if (!targetSelector) {
-                toastr.error(`Invalid target: ${args.to}`);
-                return;
-            }
+                if (!targetSelector) {
+                    toastr.error(`Invalid target: ${args.to}`);
+                    return;
+                }
 
-            if (!args.varname) {
-                toastr.error('CSS variable name is required');
-                return;
-            }
-            if (!args.varname.startsWith('--')) {
-                toastr.error('CSS variable names must start with "--"');
-                return;
-            }
+                if (!args.varname) {
+                    toastr.error('CSS variable name is required');
+                    return;
+                }
+                if (!args.varname.startsWith('--')) {
+                    toastr.error('CSS variable names must start with "--"');
+                    return;
+                }
 
-            const elements = document.querySelectorAll(targetSelector);
-            if (elements.length === 0) {
-                toastr.error(`No elements found for ${args.to ?? 'chat'} with selector "${targetSelector}"`);
-                return;
-            }
+                const elements = document.querySelectorAll(targetSelector);
+                if (elements.length === 0) {
+                    toastr.error(`No elements found for ${args.to ?? 'chat'} with selector "${targetSelector}"`);
+                    return;
+                }
 
-            elements.forEach(element => {
-                element.style.setProperty(args.varname, value);
-            });
+                elements.forEach((element) => {
+                    element.style.setProperty(args.varname, value);
+                });
 
-            console.info(`Set CSS variable "${args.varname}" to "${value}" on "${targetSelector}"`);
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'varname',
-                description: 'CSS variable name (starting with double dashes)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'to',
-                description: 'The target element to which the CSS variable will be applied',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumList: [
-                    new SlashCommandEnumValue('chat', null, enumTypes.enum, enumIcons.message),
-                    new SlashCommandEnumValue('background', null, enumTypes.enum, enumIcons.image),
-                    new SlashCommandEnumValue('zoomedAvatar', null, enumTypes.enum, enumIcons.character),
-                    new SlashCommandEnumValue('gallery', null, enumTypes.enum, enumIcons.image),
-                ],
-                defaultValue: 'chat',
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'CSS variable value',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-            }),
-        ],
-        helpString: `
+                console.info(`Set CSS variable "${args.varname}" to "${value}" on "${targetSelector}"`);
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'varname',
+                    description: 'CSS variable name (starting with double dashes)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'to',
+                    description: 'The target element to which the CSS variable will be applied',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: [
+                        new SlashCommandEnumValue('chat', null, enumTypes.enum, enumIcons.message),
+                        new SlashCommandEnumValue('background', null, enumTypes.enum, enumIcons.image),
+                        new SlashCommandEnumValue('zoomedAvatar', null, enumTypes.enum, enumIcons.character),
+                        new SlashCommandEnumValue('gallery', null, enumTypes.enum, enumIcons.image),
+                    ],
+                    defaultValue: 'chat',
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'CSS variable value',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                }),
+            ],
+            helpString: `
             <div>
                 Sets a CSS variable to a specified value on a target element.
                 <br />
@@ -3416,24 +3522,28 @@ jQuery(() => {
                 </ul>
             </div>
         `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'movingui',
-        callback: setmovingUIPreset,
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: () => movingUIPresets.map(preset => new SlashCommandEnumValue(preset.name)),
-            }),
-        ],
-        helpString: 'activates a movingUI preset by name',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'stop-strings',
-        aliases: ['stopping-strings', 'custom-stopping-strings', 'custom-stop-strings'],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'movingui',
+            callback: setmovingUIPreset,
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: () => movingUIPresets.map((preset) => new SlashCommandEnumValue(preset.name)),
+                }),
+            ],
+            helpString: 'activates a movingUI preset by name',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'stop-strings',
+            aliases: ['stopping-strings', 'custom-stopping-strings', 'custom-stop-strings'],
+            helpString: `
             <div>
                 Sets a list of custom stopping strings. Gets the list if no value is provided.
                 Use a "force" argument to force set an empty value.
@@ -3447,55 +3557,63 @@ jQuery(() => {
                 <li>Pipe characters must be escaped with a backslash: <pre><code class="language-stscript">/stop-strings ["left\\|right"]</code></pre></li>
             </ul>
         `,
-        returns: ARGUMENT_TYPE.LIST,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'force',
-                description: 'force set a value if empty',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'list of strings',
-                typeList: [ARGUMENT_TYPE.LIST],
-                acceptsMultiple: false,
-                isRequired: false,
-            }),
-        ],
-        callback: (args, value) => {
-            const force = isTrueBoolean(String(args?.force ?? false));
-            value = String(value ?? '').trim();
+            returns: ARGUMENT_TYPE.LIST,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'force',
+                    description: 'force set a value if empty',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'list of strings',
+                    typeList: [ARGUMENT_TYPE.LIST],
+                    acceptsMultiple: false,
+                    isRequired: false,
+                }),
+            ],
+            callback: (args, value) => {
+                const force = isTrueBoolean(String(args?.force ?? false));
+                value = String(value ?? '').trim();
 
-            // Skip processing if no value and not forced
-            if (!force && !value) {
+                // Skip processing if no value and not forced
+                if (!force && !value) {
+                    return power_user.custom_stopping_strings;
+                }
+
+                // Use empty array for forced empty value
+                if (force && !value) {
+                    value = JSON.stringify([]);
+                }
+
+                const parsedValue = ((x) => {
+                    try {
+                        return JSON.parse(x.toString());
+                    } catch {
+                        return null;
+                    }
+                })(value);
+                if (!parsedValue || !Array.isArray(parsedValue)) {
+                    throw new Error('Invalid list format. The value must be a JSON-serialized array of strings.');
+                }
+                parsedValue.forEach((item, index) => {
+                    parsedValue[index] = String(item);
+                });
+                power_user.custom_stopping_strings = JSON.stringify(parsedValue);
+                $('#custom_stopping_strings').val(power_user.custom_stopping_strings);
+                saveSettingsDebounced();
+
                 return power_user.custom_stopping_strings;
-            }
-
-            // Use empty array for forced empty value
-            if (force && !value) {
-                value = JSON.stringify([]);
-            }
-
-            const parsedValue = ((x) => { try { return JSON.parse(x.toString()); } catch { return null; } })(value);
-            if (!parsedValue || !Array.isArray(parsedValue)) {
-                throw new Error('Invalid list format. The value must be a JSON-serialized array of strings.');
-            }
-            parsedValue.forEach((item, index) => {
-                parsedValue[index] = String(item);
-            });
-            power_user.custom_stopping_strings = JSON.stringify(parsedValue);
-            $('#custom_stopping_strings').val(power_user.custom_stopping_strings);
-            saveSettingsDebounced();
-
-            return power_user.custom_stopping_strings;
-        },
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'start-reply-with',
-        helpString: `
+            },
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'start-reply-with',
+            helpString: `
             <div>
                 Sets a "Start Reply With". Gets the current value if no value is provided.
                 Use a "force" argument to force set an empty value.
@@ -3508,36 +3626,37 @@ jQuery(() => {
                 <li>Force set an empty value: <pre><code class="language-stscript">/start-reply-with force="true" {{noop}}</code></pre></li>
             </ul>
         `,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'force',
-                description: 'force set a value if empty',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'value',
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                isRequired: false,
-            }),
-        ],
-        callback: (args, value) => {
-            const force = isTrueBoolean(String(args?.force ?? false));
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'force',
+                    description: 'force set a value if empty',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'value',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    isRequired: false,
+                }),
+            ],
+            callback: (args, value) => {
+                const force = isTrueBoolean(String(args?.force ?? false));
 
-            // Skip processing if no value and not forced
-            if (!force && !value) {
+                // Skip processing if no value and not forced
+                if (!force && !value) {
+                    return power_user.user_prompt_bias;
+                }
+
+                power_user.user_prompt_bias = String(value ?? '');
+                $('#start_reply_with').val(power_user.user_prompt_bias);
+                saveSettingsDebounced();
+
                 return power_user.user_prompt_bias;
-            }
-
-            power_user.user_prompt_bias = String(value ?? '');
-            $('#start_reply_with').val(power_user.user_prompt_bias);
-            saveSettingsDebounced();
-
-            return power_user.user_prompt_bias;
-        },
-    }));
+            },
+        }),
+    );
 });

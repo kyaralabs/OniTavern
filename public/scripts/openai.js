@@ -1,8 +1,8 @@
 /*
-* CODE FOR OPENAI SUPPORT
-* By CncAnon (@CncAnon1)
-* https://github.com/CncAnon1/TavernAITurbo
-*/
+ * CODE FOR OPENAI SUPPORT
+ * By CncAnon (@CncAnon1)
+ * https://github.com/CncAnon1/TavernAITurbo
+ */
 import { Fuse, DOMPurify } from '../lib.js';
 
 import {
@@ -43,7 +43,12 @@ import {
     promptManagerDefaultPromptOrders,
 } from './PromptManager.js';
 
-import { forceCharacterEditorTokenize, getCustomStoppingStrings, persona_description_positions, power_user } from './power-user.js';
+import {
+    forceCharacterEditorTokenize,
+    getCustomStoppingStrings,
+    persona_description_positions,
+    power_user,
+} from './power-user.js';
 import { SECRET_KEYS, secret_state, writeSecret } from './secrets.js';
 
 import { getEventSourceStream } from './sse-stream.js';
@@ -81,7 +86,12 @@ import { t } from './i18n.js';
 import { ToolManager } from './tool-calling.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { COMETAPI_IGNORE_PATTERNS, IGNORE_SYMBOL, MEDIA_DISPLAY, MEDIA_TYPE } from './constants.js';
-import { syncNanoGptProvidersForModel, syncOpenRouterProvidersForModel, updateNanoGptProvidersWarning, updateOpenRouterProvidersWarning } from './model-providers.js';
+import {
+    syncNanoGptProvidersForModel,
+    syncOpenRouterProvidersForModel,
+    updateNanoGptProvidersWarning,
+    updateOpenRouterProvidersWarning,
+} from './model-providers.js';
 
 export {
     openai_messages_count,
@@ -99,11 +109,13 @@ export {
 
 let openai_messages_count = 0;
 
-const default_main_prompt = 'Write {{char}}\'s next reply in a fictional chat between {{charIfNotGroup}} and {{user}}.';
+const default_main_prompt = "Write {{char}}'s next reply in a fictional chat between {{charIfNotGroup}} and {{user}}.";
 const default_nsfw_prompt = '';
 const default_jailbreak_prompt = '';
-const default_impersonation_prompt = '[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline for the writing style of {{user}}. Don\'t write as {{char}} or system. Don\'t describe actions of {{char}}.]';
-const default_enhance_definitions_prompt = 'If you have more knowledge of {{char}}, add to the character\'s lore and personality to enhance them but keep the Character Sheet\'s definitions absolute.';
+const default_impersonation_prompt =
+    "[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline for the writing style of {{user}}. Don't write as {{char}} or system. Don't describe actions of {{char}}.]";
+const default_enhance_definitions_prompt =
+    "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.";
 const default_wi_format = '{0}';
 const default_new_chat_prompt = '[Start a new Chat]';
 const default_new_group_chat_prompt = '[Start a new group chat. Group members: {{group}}]';
@@ -259,10 +271,7 @@ export const tool_reasoning_modes = {
 };
 
 // Providers that support interleaved reasoning forwarding in tool-call chains.
-const interleaved_reasoning_providers = [
-    chat_completion_sources.OPENROUTER,
-    chat_completion_sources.CUSTOM,
-];
+const interleaved_reasoning_providers = [chat_completion_sources.OPENROUTER, chat_completion_sources.CUSTOM];
 
 export const ZAI_ENDPOINT = {
     COMMON: 'common',
@@ -550,7 +559,14 @@ async function validateReverseProxy() {
     const rememberKey = `Proxy_SkipConfirm_${getStringHash(oai_settings.reverse_proxy)}`;
     const skipConfirm = accountStorage.getItem(rememberKey) === 'true';
 
-    const confirmation = skipConfirm || await Popup.show.confirm(t`Connecting To Proxy`, await renderTemplateAsync('proxyConnectionWarning', { proxyURL: DOMPurify.sanitize(oai_settings.reverse_proxy) }));
+    const confirmation =
+        skipConfirm ||
+        (await Popup.show.confirm(
+            t`Connecting To Proxy`,
+            await renderTemplateAsync('proxyConnectionWarning', {
+                proxyURL: DOMPurify.sanitize(oai_settings.reverse_proxy),
+            }),
+        ));
 
     if (!confirmation) {
         toastr.error(t`Update or remove your reverse proxy settings.`);
@@ -596,7 +612,12 @@ function setOpenAIMessages(chat) {
             case character_names_behavior.NONE:
                 break;
             case character_names_behavior.DEFAULT:
-                if ((selected_group && chat[j].name !== name1) || (chat[j].force_avatar && chat[j].name !== name1 && chat[j].extra?.type !== system_message_types.NARRATOR)) {
+                if (
+                    (selected_group && chat[j].name !== name1) ||
+                    (chat[j].force_avatar &&
+                        chat[j].name !== name1 &&
+                        chat[j].extra?.type !== system_message_types.NARRATOR)
+                ) {
                     content = `${chat[j].name}: ${content}`;
                 }
                 break;
@@ -641,7 +662,17 @@ function setOpenAIMessages(chat) {
             });
         }
 
-        messages[i] = { 'role': role, 'content': content, name: name, 'media': media, 'mediaDisplay': mediaDisplay, 'mediaIndex': mediaIndex, 'invocations': invocations, 'signature': signature, 'reasoning': reasoning };
+        messages[i] = {
+            role: role,
+            content: content,
+            name: name,
+            media: media,
+            mediaDisplay: mediaDisplay,
+            mediaIndex: mediaIndex,
+            invocations: invocations,
+            signature: signature,
+            reasoning: reasoning,
+        };
         j++;
     }
 
@@ -727,7 +758,7 @@ function setupChatCompletionPromptManager(openAiSettings) {
  * @returns {Message[]} Array of message objects
  */
 export function parseExampleIntoIndividual(messageExampleString, appendNamesForGroup = true) {
-    const groupBotNames = getGroupNames().map(name => `${name}:`);
+    const groupBotNames = getGroupNames().map((name) => `${name}:`);
 
     let result = []; // array of msgs
     let tmp = messageExampleString.split('\n');
@@ -741,13 +772,16 @@ export function parseExampleIntoIndividual(messageExampleString, appendNamesForG
         // join different newlines (we split them by \n and join by \n)
         // remove char name
         // strip to remove extra spaces
-        let parsed_msg = cur_msg_lines.join('\n').replace(name + ':', '').trim();
+        let parsed_msg = cur_msg_lines
+            .join('\n')
+            .replace(name + ':', '')
+            .trim();
 
         if (appendNamesForGroup && selected_group && ['example_user', 'example_assistant'].includes(system_name)) {
             parsed_msg = `${name}: ${parsed_msg}`;
         }
 
-        result.push({ 'role': role, 'content': parsed_msg, 'name': system_name });
+        result.push({ role: role, content: parsed_msg, name: system_name });
         cur_msg_lines = [];
     }
     // skip first line as it'll always be "This is how {bot name} should talk"
@@ -762,7 +796,7 @@ export function parseExampleIntoIndividual(messageExampleString, appendNamesForG
                 add_msg(botName, 'system', 'example_assistant');
             }
             in_bot = false;
-        } else if (cur_str.startsWith(name2 + ':') || groupBotNames.some(n => cur_str.startsWith(n))) {
+        } else if (cur_str.startsWith(name2 + ':') || groupBotNames.some((n) => cur_str.startsWith(n))) {
             if (!cur_str.startsWith(name2 + ':') && groupBotNames.length) {
                 botName = cur_str.split(':')[0];
             }
@@ -811,15 +845,15 @@ async function populationInjectionPrompts(prompts, messages) {
     let totalInsertedMessages = 0;
 
     const roleTypes = {
-        'system': extension_prompt_roles.SYSTEM,
-        'user': extension_prompt_roles.USER,
-        'assistant': extension_prompt_roles.ASSISTANT,
+        system: extension_prompt_roles.SYSTEM,
+        user: extension_prompt_roles.USER,
+        assistant: extension_prompt_roles.ASSISTANT,
     };
 
     const maxDepth = getExtensionPromptMaxDepth();
     for (let i = 0; i <= maxDepth; i++) {
         // Get prompts for current depth
-        const depthPrompts = prompts.filter(prompt => prompt.injection_depth === i && prompt.content);
+        const depthPrompts = prompts.filter((prompt) => prompt.injection_depth === i && prompt.content);
 
         const roleMessages = [];
         const separator = '\n';
@@ -847,18 +881,22 @@ async function populationInjectionPrompts(prompts, messages) {
             const roles = ['system', 'user', 'assistant'];
             for (const role of roles) {
                 const rolePrompts = orderPrompts
-                    .filter(prompt => prompt.role === role)
-                    .map(x => x.content)
+                    .filter((prompt) => prompt.role === role)
+                    .map((x) => x.content)
                     .join(separator);
 
                 // Get extension prompt
-                const extensionPrompt = order === extensionPromptsOrder
-                    ? await getExtensionPrompt(extension_prompt_types.IN_CHAT, i, separator, roleTypes[role], wrap)
-                    : '';
-                const jointPrompt = [rolePrompts, extensionPrompt].filter(x => x).map(x => x.trim()).join(separator);
+                const extensionPrompt =
+                    order === extensionPromptsOrder
+                        ? await getExtensionPrompt(extension_prompt_types.IN_CHAT, i, separator, roleTypes[role], wrap)
+                        : '';
+                const jointPrompt = [rolePrompts, extensionPrompt]
+                    .filter((x) => x)
+                    .map((x) => x.trim())
+                    .join(separator);
 
                 if (jointPrompt && jointPrompt.length) {
-                    roleMessages.push({ 'role': role, 'content': jointPrompt, injected: true });
+                    roleMessages.push({ role: role, content: jointPrompt, injected: true });
                 }
             }
         }
@@ -908,11 +946,13 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         const promptObject = {
             identifier: 'continueNudge',
             role: 'system',
-            content: substituteParamsExtended(oai_settings.continue_nudge_prompt, { lastChatMessage: String(cyclePrompt).trim() }),
+            content: substituteParamsExtended(oai_settings.continue_nudge_prompt, {
+                lastChatMessage: String(cyclePrompt).trim(),
+            }),
             system_prompt: true,
         };
         continueMessageCollection = new MessageCollection('continueNudge');
-        const continueMessageIndex = messages.findLastIndex(x => !x.injected);
+        const continueMessageIndex = messages.findLastIndex((x) => !x.injected);
         if (continueMessageIndex >= 0) {
             const continueMessage = messages.splice(continueMessageIndex, 1)[0];
             const prompt = new Prompt(continueMessage);
@@ -928,7 +968,12 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
 
     const lastChatPrompt = messages[messages.length - 1];
     const message = await Message.createAsync('user', oai_settings.send_if_empty, 'emptyUserMessageReplacement');
-    if (lastChatPrompt && lastChatPrompt.role === 'assistant' && oai_settings.send_if_empty && chatCompletion.canAfford(message)) {
+    if (
+        lastChatPrompt &&
+        lastChatPrompt.role === 'assistant' &&
+        oai_settings.send_if_empty &&
+        chatCompletion.canAfford(message)
+    ) {
         chatCompletion.insert(message, 'chatHistory');
     }
 
@@ -938,11 +983,9 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
     const canUseTools = ToolManager.isToolCallingSupported();
     const includeSignature = isReasoningSignatureSupported();
     const isToolReasoningProvider = interleaved_reasoning_providers.includes(oai_settings.chat_completion_source);
-    const toolReasoningMode = isToolReasoningProvider
-        ? getEffectiveToolReasoningMode()
-        : tool_reasoning_modes.DISABLED;
+    const toolReasoningMode = isToolReasoningProvider ? getEffectiveToolReasoningMode() : tool_reasoning_modes.DISABLED;
     const includeToolReasoning = toolReasoningMode !== tool_reasoning_modes.DISABLED;
-    const lastUserIdx = messages.findLastIndex(x => x.role === 'user');
+    const lastUserIdx = messages.findLastIndex((x) => x.role === 'user');
 
     // Insert chat messages as long as there is budget available
     const chatPool = [...messages].reverse();
@@ -955,7 +998,9 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         const chatMessage = await Message.fromPromptAsync(promptManager.preparePrompt(prompt));
 
         if (promptManager.serviceSettings.names_behavior === character_names_behavior.COMPLETION && prompt.name) {
-            const messageName = promptManager.isValidName(prompt.name) ? prompt.name : promptManager.sanitizeName(prompt.name);
+            const messageName = promptManager.isValidName(prompt.name)
+                ? prompt.name
+                : promptManager.sanitizeName(prompt.name);
             await chatMessage.setName(messageName);
         }
 
@@ -995,8 +1040,7 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
 
         if (canUseTools && Array.isArray(chatPrompt.invocations)) {
             const promptIdx = messages.indexOf(chatPrompt);
-            const reasoningIsEligible = toolReasoningMode !== tool_reasoning_modes.DISABLED
-                && promptIdx > lastUserIdx;
+            const reasoningIsEligible = toolReasoningMode !== tool_reasoning_modes.DISABLED && promptIdx > lastUserIdx;
             let previousAssistantReasoning = '';
             if (reasoningIsEligible) {
                 if (toolReasoningMode === tool_reasoning_modes.ACTIVE_CHAIN) {
@@ -1009,10 +1053,11 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
                         if (candidate?.role === 'assistant' && Array.isArray(candidate.invocations)) {
                             continue;
                         }
-                        const hasAssistantText = candidate?.role === 'assistant'
-                            && !Array.isArray(candidate.invocations)
-                            && typeof candidate.content === 'string'
-                            && candidate.content.trim().length > 0;
+                        const hasAssistantText =
+                            candidate?.role === 'assistant' &&
+                            !Array.isArray(candidate.invocations) &&
+                            typeof candidate.content === 'string' &&
+                            candidate.content.trim().length > 0;
                         if (hasAssistantText) {
                             previousAssistantReasoning = String(candidate.reasoning ?? '');
                         }
@@ -1022,10 +1067,11 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
                     // Broad mode: use the latest assistant text reasoning anywhere since the last user.
                     for (let idx = promptIdx - 1; idx > lastUserIdx; idx--) {
                         const candidate = messages[idx];
-                        const hasAssistantText = candidate?.role === 'assistant'
-                            && !Array.isArray(candidate.invocations)
-                            && typeof candidate.content === 'string'
-                            && candidate.content.trim().length > 0;
+                        const hasAssistantText =
+                            candidate?.role === 'assistant' &&
+                            !Array.isArray(candidate.invocations) &&
+                            typeof candidate.content === 'string' &&
+                            candidate.content.trim().length > 0;
                         if (!hasAssistantText) {
                             continue;
                         }
@@ -1038,7 +1084,7 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
                 }
             }
             /** @type {import('./tool-calling.js').ToolInvocation[]} */
-            const invocations = chatPrompt.invocations.map(invocation => {
+            const invocations = chatPrompt.invocations.map((invocation) => {
                 const clone = structuredClone(invocation);
                 if (!reasoningIsEligible) {
                     delete clone.reasoning;
@@ -1048,8 +1094,19 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
                 }
                 return clone;
             });
-            const toolCallMessage = await Message.createAsync(chatMessage.role, undefined, 'toolCall-' + chatMessage.identifier);
-            const toolResultMessages = await Promise.all(invocations.slice().reverse().map((invocation) => Message.createAsync('tool', invocation.result || '[No content]', invocation.id)));
+            const toolCallMessage = await Message.createAsync(
+                chatMessage.role,
+                undefined,
+                'toolCall-' + chatMessage.identifier,
+            );
+            const toolResultMessages = await Promise.all(
+                invocations
+                    .slice()
+                    .reverse()
+                    .map((invocation) =>
+                        Message.createAsync('tool', invocation.result || '[No content]', invocation.id),
+                    ),
+            );
             await toolCallMessage.setToolCalls(invocations, includeSignature, includeToolReasoning);
             if (chatCompletion.canAffordAll([toolCallMessage, ...toolResultMessages])) {
                 for (const resultMessage of toolResultMessages) {
@@ -1105,7 +1162,11 @@ async function populateDialogueExamples(prompts, chatCompletion, messageExamples
 
     chatCompletion.add(new MessageCollection('dialogueExamples'), prompts.index('dialogueExamples'));
     if (Array.isArray(messageExamples) && messageExamples.length) {
-        const newExampleChat = await Message.createAsync('system', substituteParams(oai_settings.new_example_chat_prompt), 'newChat');
+        const newExampleChat = await Message.createAsync(
+            'system',
+            substituteParams(oai_settings.new_example_chat_prompt),
+            'newChat',
+        );
         for (const dialogue of [...messageExamples]) {
             const dialogueIndex = messageExamples.indexOf(dialogue);
             const chatMessages = [];
@@ -1182,7 +1243,11 @@ export function getPromptRole(role) {
  * @param {object[]} options.messageExamples - Array containing all message examples.
  * @returns {Promise<void>}
  */
-async function populateChatCompletion(prompts, chatCompletion, { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples }) {
+async function populateChatCompletion(
+    prompts,
+    chatCompletion,
+    { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples },
+) {
     // Helper function for preparing a prompt, that already exists within the prompt collection, for completion
     const addToChatCompletion = async (source, target = null) => {
         // We need the prompts array to determine a position for the source.
@@ -1221,12 +1286,12 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
     chatCompletion.setOverriddenPrompts(prompts.overriddenPrompts);
     const controlPrompts = new MessageCollection('controlPrompts');
 
-    const impersonateMessage = await Message.fromPromptAsync(prompts.get('impersonate')) ?? null;
+    const impersonateMessage = (await Message.fromPromptAsync(prompts.get('impersonate'))) ?? null;
     if (type === 'impersonate') controlPrompts.add(impersonateMessage);
 
     // Add quiet prompt to control prompts
     // This should always be last, even in control prompts. Add all further control prompts BEFORE this prompt
-    const quietPromptMessage = await Message.fromPromptAsync(prompts.get('quietPrompt')) ?? null;
+    const quietPromptMessage = (await Message.fromPromptAsync(prompts.get('quietPrompt'))) ?? null;
     if (quietPromptMessage && quietPromptMessage.content) {
         if (isImageInliningSupported() && quietImage) {
             await quietPromptMessage.addImage(quietImage);
@@ -1269,7 +1334,7 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
         } else {
             // Convert the relative prompt to an injection and place it relative to main prompt
             // Keeping prompts in the same order bucket will squash them together during in-chat injection
-            const indexOfMain = absolutePrompts.findIndex(p => p.identifier === 'main');
+            const indexOfMain = absolutePrompts.findIndex((p) => p.identifier === 'main');
             if (indexOfMain >= 0) {
                 const main = absolutePrompts[indexOfMain];
                 const promptCopy = new Prompt(prompt);
@@ -1283,12 +1348,7 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
         }
     };
 
-    const knownPrompts = [
-        'summary',
-        'authorsNote',
-        'vectorsMemory',
-        'vectorsDataBank',
-    ];
+    const knownPrompts = ['summary', 'authorsNote', 'vectorsMemory', 'vectorsDataBank'];
 
     // Known relative extension prompts
     for (const key of knownPrompts) {
@@ -1301,7 +1361,7 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
     }
 
     // Other relative extension prompts
-    for (const prompt of prompts.collection.filter(p => p.extension && p.position)) {
+    for (const prompt of prompts.collection.filter((p) => p.extension && p.position)) {
         await injectToMain(prompt, prompt.position);
     }
 
@@ -1321,10 +1381,13 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
         const isAssistantRole = chatMessage.role === 'assistant';
         const supportsAssistantPrefill = oai_settings.chat_completion_source === chat_completion_sources.CLAUDE;
         const namesInCompletion = oai_settings.names_behavior === character_names_behavior.COMPLETION;
-        const assistantPrefill = isAssistantRole && supportsAssistantPrefill ? substituteParams(oai_settings.assistant_prefill) : '';
-        const messageContent = [assistantPrefill, chatMessage.content].filter(x => x).join('\n\n');
+        const assistantPrefill =
+            isAssistantRole && supportsAssistantPrefill ? substituteParams(oai_settings.assistant_prefill) : '';
+        const messageContent = [assistantPrefill, chatMessage.content].filter((x) => x).join('\n\n');
         const continueMessage = await Message.createAsync(chatMessage.role, messageContent, 'continuePrefill');
-        chatMessage.name && namesInCompletion && await continueMessage.setName(promptManager.sanitizeName(chatMessage.name));
+        chatMessage.name &&
+            namesInCompletion &&
+            (await continueMessage.setName(promptManager.sanitizeName(chatMessage.name)));
         controlPrompts.add(continueMessage);
         chatCompletion.reserveBudget(continueMessage);
     }
@@ -1363,11 +1426,30 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
  * @param {string} options.type - The type of generation that triggered the prompt
  * @returns {Promise<Object>} prompts - The prepared and merged system and user-defined prompts.
  */
-async function preparePromptsForChatCompletion({ scenario, charPersonality, name2, worldInfoBefore, worldInfoAfter, charDescription, quietPrompt, bias, extensionPrompts, systemPromptOverride, jailbreakPromptOverride, type }) {
-    const scenarioText = scenario && oai_settings.scenario_format ? substituteParams(oai_settings.scenario_format) : (scenario || '');
-    const charPersonalityText = charPersonality && oai_settings.personality_format ? substituteParams(oai_settings.personality_format) : (charPersonality || '');
+async function preparePromptsForChatCompletion({
+    scenario,
+    charPersonality,
+    name2,
+    worldInfoBefore,
+    worldInfoAfter,
+    charDescription,
+    quietPrompt,
+    bias,
+    extensionPrompts,
+    systemPromptOverride,
+    jailbreakPromptOverride,
+    type,
+}) {
+    const scenarioText =
+        scenario && oai_settings.scenario_format ? substituteParams(oai_settings.scenario_format) : scenario || '';
+    const charPersonalityText =
+        charPersonality && oai_settings.personality_format
+            ? substituteParams(oai_settings.personality_format)
+            : charPersonality || '';
     const groupNudge = substituteParams(oai_settings.group_nudge_prompt);
-    const impersonationPrompt = oai_settings.impersonation_prompt ? substituteParams(oai_settings.impersonation_prompt) : '';
+    const impersonationPrompt = oai_settings.impersonation_prompt
+        ? substituteParams(oai_settings.impersonation_prompt)
+        : '';
 
     // Create entries for system prompts
     const systemPrompts = [
@@ -1386,42 +1468,53 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
 
     // Summarize extension
     const summary = extensionPrompts['1_memory'];
-    if (summary && summary.value) systemPrompts.push({
-        role: getPromptRole(summary.role),
-        content: summary.value,
-        identifier: 'summary',
-        position: getPromptPosition(summary.position),
-    });
+    if (summary && summary.value)
+        systemPrompts.push({
+            role: getPromptRole(summary.role),
+            content: summary.value,
+            identifier: 'summary',
+            position: getPromptPosition(summary.position),
+        });
 
     // Authors Note
     const authorsNote = extensionPrompts['2_floating_prompt'];
-    if (authorsNote && authorsNote.value) systemPrompts.push({
-        role: getPromptRole(authorsNote.role),
-        content: authorsNote.value,
-        identifier: 'authorsNote',
-        position: getPromptPosition(authorsNote.position),
-    });
+    if (authorsNote && authorsNote.value)
+        systemPrompts.push({
+            role: getPromptRole(authorsNote.role),
+            content: authorsNote.value,
+            identifier: 'authorsNote',
+            position: getPromptPosition(authorsNote.position),
+        });
 
     // Vectors Memory
     const vectorsMemory = extensionPrompts['3_vectors'];
-    if (vectorsMemory && vectorsMemory.value) systemPrompts.push({
-        role: 'system',
-        content: vectorsMemory.value,
-        identifier: 'vectorsMemory',
-        position: getPromptPosition(vectorsMemory.position),
-    });
+    if (vectorsMemory && vectorsMemory.value)
+        systemPrompts.push({
+            role: 'system',
+            content: vectorsMemory.value,
+            identifier: 'vectorsMemory',
+            position: getPromptPosition(vectorsMemory.position),
+        });
 
     const vectorsDataBank = extensionPrompts['4_vectors_data_bank'];
-    if (vectorsDataBank && vectorsDataBank.value) systemPrompts.push({
-        role: getPromptRole(vectorsDataBank.role),
-        content: vectorsDataBank.value,
-        identifier: 'vectorsDataBank',
-        position: getPromptPosition(vectorsDataBank.position),
-    });
+    if (vectorsDataBank && vectorsDataBank.value)
+        systemPrompts.push({
+            role: getPromptRole(vectorsDataBank.role),
+            content: vectorsDataBank.value,
+            identifier: 'vectorsDataBank',
+            position: getPromptPosition(vectorsDataBank.position),
+        });
 
     // Persona Description
-    if (power_user.persona_description && power_user.persona_description_position === persona_description_positions.IN_PROMPT) {
-        systemPrompts.push({ role: 'system', content: power_user.persona_description, identifier: 'personaDescription' });
+    if (
+        power_user.persona_description &&
+        power_user.persona_description_position === persona_description_positions.IN_PROMPT
+    ) {
+        systemPrompts.push({
+            role: 'system',
+            content: power_user.persona_description,
+            identifier: 'personaDescription',
+        });
     }
 
     const knownExtensionPrompts = [
@@ -1440,10 +1533,11 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
             const prompt = extensionPrompts[key];
             if (knownExtensionPrompts.includes(key)) continue;
             if (!extensionPrompts[key].value) continue;
-            if (![extension_prompt_types.BEFORE_PROMPT, extension_prompt_types.IN_PROMPT].includes(prompt.position)) continue;
+            if (![extension_prompt_types.BEFORE_PROMPT, extension_prompt_types.IN_PROMPT].includes(prompt.position))
+                continue;
 
             const hasFilter = typeof prompt.filter === 'function';
-            if (hasFilter && !await prompt.filter()) continue;
+            if (hasFilter && !(await prompt.filter())) continue;
 
             systemPrompts.push({
                 identifier: key.replace(/\W/g, '_'),
@@ -1459,7 +1553,7 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
     const prompts = promptManager.getPromptCollection(type);
 
     // Merge system prompts with prompt manager prompts
-    systemPrompts.forEach(prompt => {
+    systemPrompts.forEach((prompt) => {
         const collectionPrompt = prompts.get(prompt.identifier);
 
         // Apply system prompt role/depth overrides if they set in the prompt manager
@@ -1494,7 +1588,12 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
     // Apply character-specific jailbreak
     const jailbreakPrompt = prompts.get('jailbreak') ?? null;
     const isJailbreakPromptDisabled = promptManager.isPromptDisabledForActiveCharacter('jailbreak');
-    if (jailbreakPromptOverride && jailbreakPrompt && jailbreakPrompt.forbid_overrides !== true && !isJailbreakPromptDisabled) {
+    if (
+        jailbreakPromptOverride &&
+        jailbreakPrompt &&
+        jailbreakPrompt.forbid_overrides !== true &&
+        !isJailbreakPromptDisabled
+    ) {
         const jbOriginalContent = jailbreakPrompt.content;
         jailbreakPrompt.content = jailbreakPromptOverride;
         const jbReplacement = promptManager.preparePrompt(jailbreakPrompt, jbOriginalContent);
@@ -1528,24 +1627,27 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
  * @param dryRun - Whether this is a live call or not.
  * @returns {Promise<(any[]|boolean)[]>} An array where the first element is the prepared chat and the second element is a boolean flag.
  */
-export async function prepareOpenAIMessages({
-    name2,
-    charDescription,
-    charPersonality,
-    scenario,
-    worldInfoBefore,
-    worldInfoAfter,
-    bias,
-    type,
-    quietPrompt,
-    quietImage,
-    extensionPrompts,
-    cyclePrompt,
-    systemPromptOverride,
-    jailbreakPromptOverride,
-    messages,
-    messageExamples,
-}, dryRun) {
+export async function prepareOpenAIMessages(
+    {
+        name2,
+        charDescription,
+        charPersonality,
+        scenario,
+        worldInfoBefore,
+        worldInfoAfter,
+        bias,
+        type,
+        quietPrompt,
+        quietImage,
+        extensionPrompts,
+        cyclePrompt,
+        systemPromptOverride,
+        jailbreakPromptOverride,
+        messages,
+        messageExamples,
+    },
+    dryRun,
+) {
     // Without a character selected, there is no way to accurately calculate tokens
     if (!promptManager.activeCharacter && dryRun) return [null, false];
 
@@ -1573,7 +1675,15 @@ export async function prepareOpenAIMessages({
         });
 
         // Fill the chat completion with as much context as the budget allows
-        await populateChatCompletion(prompts, chatCompletion, { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples });
+        await populateChatCompletion(prompts, chatCompletion, {
+            bias,
+            quietPrompt,
+            quietImage,
+            type,
+            cyclePrompt,
+            messages,
+            messageExamples,
+        });
     } catch (error) {
         if (error instanceof TokenBudgetExceededError) {
             toastr.error(t`Mandatory prompts exceed the context size.`);
@@ -1584,7 +1694,9 @@ export async function prepareOpenAIMessages({
             chatCompletion.log('Invalid character name');
             promptManager.error = t`The name of at least one character contained whitespaces or special characters. Please check your user and character name.`;
         } else {
-            toastr.error(t`An unknown error occurred while counting tokens. Further information may be available in console.`);
+            toastr.error(
+                t`An unknown error occurred while counting tokens. Further information may be available in console.`,
+            );
             chatCompletion.log('----- Unexpected error while preparing prompts -----');
             chatCompletion.log(error);
             chatCompletion.log(error.stack);
@@ -1607,7 +1719,8 @@ export async function prepareOpenAIMessages({
     const eventData = { chat, dryRun };
     await eventSource.emit(event_types.CHAT_COMPLETION_PROMPT_READY, eventData);
 
-    openai_messages_count = chat.filter(x => !x?.tool_calls && ['user', 'assistant', 'tool'].includes(x?.role)).length || 0;
+    openai_messages_count =
+        chat.filter((x) => !x?.tool_calls && ['user', 'assistant', 'tool'].includes(x?.role)).length || 0;
 
     return [chat, promptManager.tokenHandler.counts];
 }
@@ -1623,7 +1736,7 @@ export async function prepareOpenAIMessages({
  */
 function getChatCompletionErrorMessage(data, response) {
     const error = data?.error ?? data?.detail?.error;
-    const message = typeof error === 'string' ? error : (error?.message || error?.code || error?.type);
+    const message = typeof error === 'string' ? error : error?.message || error?.code || error?.type;
     return String(message || (!response.ok && response.statusText) || t`Unknown error`);
 }
 
@@ -1771,7 +1884,7 @@ export function getChatCompletionModel(settings = null) {
 }
 
 function getOpenRouterModelTemplate(option) {
-    const model = model_list.find(x => x.id === option?.element?.value);
+    const model = model_list.find((x) => x.id === option?.element?.value);
 
     if (!option.id || !model) {
         return option.text;
@@ -1782,11 +1895,11 @@ function getOpenRouterModelTemplate(option) {
 
     const price = 0 === Number(model.pricing?.prompt) ? 'Free' : `${tokens_rounded}k t/$ `;
 
-    return $((`
+    return $(`
         <div class="flex-container flexFlowColumn" title="${DOMPurify.sanitize(model.id)}">
             <div><strong>${DOMPurify.sanitize(model.name)}</strong> | ${model.context_length} ctx | <small>${price}</small></div>
         </div>
-    `));
+    `);
 }
 
 function calculateOpenRouterCost() {
@@ -1795,14 +1908,14 @@ function calculateOpenRouterCost() {
     }
 
     let cost = 'Unknown';
-    const model = model_list.find(x => x.id === oai_settings.openrouter_model);
+    const model = model_list.find((x) => x.id === oai_settings.openrouter_model);
 
     if (model?.pricing) {
         const completionCost = Number(model.pricing.completion);
         const promptCost = Number(model.pricing.prompt);
         const completionTokens = oai_settings.openai_max_tokens;
-        const promptTokens = (oai_settings.openai_max_context - completionTokens);
-        const totalCost = (completionCost * completionTokens) + (promptCost * promptTokens);
+        const promptTokens = oai_settings.openai_max_context - completionTokens;
+        const totalCost = completionCost * completionTokens + promptCost * promptTokens;
         if (!isNaN(totalCost)) {
             cost = '$' + totalCost.toFixed(3);
         }
@@ -1817,7 +1930,7 @@ function calculateOpenRouterCost() {
 }
 
 function getElectronHubModelTemplate(option) {
-    const model = model_list.find(x => x.id === option?.element?.value);
+    const model = model_list.find((x) => x.id === option?.element?.value);
 
     if (!option.id || !model) {
         return option.text;
@@ -1827,10 +1940,18 @@ function getElectronHubModelTemplate(option) {
     const outputPrice = model.pricing?.output;
     const price = inputPrice && outputPrice ? `$${inputPrice}/$${outputPrice} in/out Mtoken` : 'Unknown';
 
-    const visionIcon = model.metadata?.vision ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>' : '';
-    const reasoningIcon = model.metadata?.reasoning ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>' : '';
-    const toolCallsIcon = model.metadata?.function_call ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports function tools"></i>' : '';
-    const premiumIcon = model?.premium_model ? '<i class="fa-solid fa-crown fa-sm" title="This model requires a subscription"></i>' : '';
+    const visionIcon = model.metadata?.vision
+        ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>'
+        : '';
+    const reasoningIcon = model.metadata?.reasoning
+        ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>'
+        : '';
+    const toolCallsIcon = model.metadata?.function_call
+        ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports function tools"></i>'
+        : '';
+    const premiumIcon = model?.premium_model
+        ? '<i class="fa-solid fa-crown fa-sm" title="This model requires a subscription"></i>'
+        : '';
 
     const iconsContainer = document.createElement('span');
     iconsContainer.insertAdjacentHTML('beforeend', visionIcon);
@@ -1838,13 +1959,13 @@ function getElectronHubModelTemplate(option) {
     iconsContainer.insertAdjacentHTML('beforeend', toolCallsIcon);
     iconsContainer.insertAdjacentHTML('beforeend', premiumIcon);
 
-    const capabilities = (iconsContainer.children.length) ? ` | ${iconsContainer.innerHTML}` : '';
+    const capabilities = iconsContainer.children.length ? ` | ${iconsContainer.innerHTML}` : '';
 
-    return $((`
+    return $(`
         <div class="flex-container alignItemsBaseline" title="${DOMPurify.sanitize(model.id)}">
             <strong>${DOMPurify.sanitize(model.name)}</strong> | ${model.tokens} ctx | <small>${price}</small>${capabilities}
         </div>
-    `));
+    `);
 }
 
 function calculateElectronHubCost() {
@@ -1853,14 +1974,14 @@ function calculateElectronHubCost() {
     }
 
     let cost = 'Unknown';
-    const model = model_list.find(x => x.id === oai_settings.electronhub_model);
+    const model = model_list.find((x) => x.id === oai_settings.electronhub_model);
 
     if (model?.pricing) {
         const outputCost = Number(model.pricing.output / 1000000);
         const inputCost = Number(model.pricing.input / 1000000);
         const outputTokens = oai_settings.openai_max_tokens;
-        const inputTokens = (oai_settings.openai_max_context - outputTokens);
-        const totalCost = (outputCost * outputTokens) + (inputCost * inputTokens);
+        const inputTokens = oai_settings.openai_max_context - outputTokens;
+        const totalCost = outputCost * outputTokens + inputCost * inputTokens;
         if (!isNaN(totalCost)) {
             cost = '$' + totalCost.toFixed(4);
         }
@@ -1870,7 +1991,7 @@ function calculateElectronHubCost() {
 }
 
 function getChutesModelTemplate(option) {
-    const model = model_list.find(x => x.id === option?.element?.value);
+    const model = model_list.find((x) => x.id === option?.element?.value);
 
     if (!option.id || !model) {
         return option.text;
@@ -1890,22 +2011,28 @@ function getChutesModelTemplate(option) {
     }
 
     const contextLength = model.context_length || model.max_model_len || 'Unknown';
-    const visionIcon = model.input_modalities?.includes('image') ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>' : '';
-    const reasoningIcon = model.supported_features?.includes('reasoning') ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>' : '';
-    const toolCallsIcon = model.supported_features?.includes('structured_outputs') ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports function tools"></i>' : '';
+    const visionIcon = model.input_modalities?.includes('image')
+        ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>'
+        : '';
+    const reasoningIcon = model.supported_features?.includes('reasoning')
+        ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>'
+        : '';
+    const toolCallsIcon = model.supported_features?.includes('structured_outputs')
+        ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports function tools"></i>'
+        : '';
 
     const iconsContainer = document.createElement('span');
     iconsContainer.insertAdjacentHTML('beforeend', visionIcon);
     iconsContainer.insertAdjacentHTML('beforeend', reasoningIcon);
     iconsContainer.insertAdjacentHTML('beforeend', toolCallsIcon);
 
-    const capabilities = (iconsContainer.children.length) ? ` | ${iconsContainer.innerHTML}` : '';
+    const capabilities = iconsContainer.children.length ? ` | ${iconsContainer.innerHTML}` : '';
 
-    return $((`
+    return $(`
         <div class="flex-container alignItemsBaseline" title="${DOMPurify.sanitize(model.id)}">
             <strong>${DOMPurify.sanitize(model.id)}</strong> | ${contextLength} ctx | <small>${price}</small>${capabilities}
         </div>
-    `));
+    `);
 }
 
 function calculateChutesCost() {
@@ -1914,7 +2041,7 @@ function calculateChutesCost() {
     }
 
     let cost = 'Unknown';
-    const model = model_list.find(x => x.id === oai_settings.chutes_model);
+    const model = model_list.find((x) => x.id === oai_settings.chutes_model);
 
     if (model?.pricing) {
         const outputPrice = model.pricing?.output;
@@ -1924,8 +2051,8 @@ function calculateChutesCost() {
             const outputCost = Number(outputPrice / 1000000);
             const inputCost = Number(inputPrice / 1000000);
             const outputTokens = oai_settings.openai_max_tokens;
-            const inputTokens = (oai_settings.openai_max_context - outputTokens);
-            const totalCost = (outputCost * outputTokens) + (inputCost * inputTokens);
+            const inputTokens = oai_settings.openai_max_context - outputTokens;
+            const totalCost = outputCost * outputTokens + inputCost * inputTokens;
             if (!isNaN(totalCost)) {
                 cost = '$' + totalCost.toFixed(4);
             }
@@ -1936,7 +2063,7 @@ function calculateChutesCost() {
 }
 
 function getNanoGptModelTemplate(option) {
-    const model = model_list.find(x => x.id === option?.element?.value);
+    const model = model_list.find((x) => x.id === option?.element?.value);
 
     if (!option.id || !model) {
         return option.text;
@@ -1954,9 +2081,15 @@ function getNanoGptModelTemplate(option) {
         }
     }
 
-    const visionIcon = model.capabilities?.vision ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>' : '';
-    const reasoningIcon = model.capabilities?.reasoning ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>' : '';
-    const toolCallsIcon = model.capabilities?.tool_calling ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports tool calling"></i>' : '';
+    const visionIcon = model.capabilities?.vision
+        ? '<i class="fa-solid fa-eye fa-sm" title="This model supports vision"></i>'
+        : '';
+    const reasoningIcon = model.capabilities?.reasoning
+        ? '<i class="fa-solid fa-brain fa-sm" title="This model supports reasoning"></i>'
+        : '';
+    const toolCallsIcon = model.capabilities?.tool_calling
+        ? '<i class="fa-solid fa-wrench fa-sm" title="This model supports tool calling"></i>'
+        : '';
 
     let subHtml = '';
     const sub = model.subscription;
@@ -1983,20 +2116,20 @@ function getNanoGptModelTemplate(option) {
     iconsContainer.insertAdjacentHTML('beforeend', toolCallsIcon);
     iconsContainer.insertAdjacentHTML('beforeend', subHtml);
 
-    const capabilities = (iconsContainer.children.length) ? ` | ${iconsContainer.innerHTML}` : '';
+    const capabilities = iconsContainer.children.length ? ` | ${iconsContainer.innerHTML}` : '';
 
     const contextLength = model.context_length || 'Unknown';
     const modelName = model.name || model.id;
 
-    return $((`
+    return $(`
         <div class="flex-container alignItemsBaseline" title="${DOMPurify.sanitize(model.id)}">
             <strong>${DOMPurify.sanitize(modelName)}</strong> | ${contextLength} ctx | <small>${price}</small>${capabilities}
         </div>
-    `));
+    `);
 }
 
 function getAimlapiModelTemplate(option) {
-    const model = model_list.find(x => x.id === option?.element?.value);
+    const model = model_list.find((x) => x.id === option?.element?.value);
 
     if (!option.id || !model) {
         return option.text;
@@ -2004,11 +2137,11 @@ function getAimlapiModelTemplate(option) {
 
     const vendor = model.id.split('/')[0];
 
-    return $((`
+    return $(`
         <div class="flex-container flexFlowColumn" title="${DOMPurify.sanitize(model.id)}">
             <div><strong>${DOMPurify.sanitize(model.info?.name || model.name || model.id)}</strong> | ${vendor}</div>
         </div>
-    `));
+    `);
 }
 
 function saveModelList(data) {
@@ -2018,7 +2151,9 @@ function saveModelList(data) {
     if (oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER) {
         model_list = sortModelsBy(model_list, oai_settings.sort_models, chat_completion_sources.OPENROUTER);
         $('#model_openrouter_select').empty();
-        $('#model_openrouter_select').append($('<option>', { value: openrouter_website_model, text: t`Use OpenRouter website setting` }));
+        $('#model_openrouter_select').append(
+            $('<option>', { value: openrouter_website_model, text: t`Use OpenRouter website setting` }),
+        );
 
         if (oai_settings.group_models) {
             groupModelsByVendor(model_list, chat_completion_sources.OPENROUTER).forEach((models, vendor) => {
@@ -2044,11 +2179,15 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.id,
-                }));
+                }),
+            );
         });
         // If the selected model is not in the list, revert to default
         if (oai_settings.show_external_models) {
-            const model = model_list.findIndex((model) => model.id == oai_settings.openai_model) !== -1 ? oai_settings.openai_model : default_settings.openai_model;
+            const model =
+                model_list.findIndex((model) => model.id == oai_settings.openai_model) !== -1
+                    ? oai_settings.openai_model
+                    : default_settings.openai_model;
             $('#model_openai_select').val(model).trigger('change');
         }
     }
@@ -2062,7 +2201,8 @@ function saveModelList(data) {
                     value: model.id,
                     text: model.id,
                     selected: model.id == oai_settings.custom_model,
-                }));
+                }),
+            );
         });
 
         if (!oai_settings.custom_model && model_list.length > 0) {
@@ -2071,7 +2211,7 @@ function saveModelList(data) {
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.AIMLAPI) {
-        model_list = model_list.filter(m => m.type === 'chat-completion');
+        model_list = model_list.filter((m) => m.type === 'chat-completion');
         model_list = sortModelsBy(model_list, oai_settings.sort_models, chat_completion_sources.AIMLAPI);
         $('#model_aimlapi_select').empty();
 
@@ -2085,7 +2225,9 @@ function saveModelList(data) {
             });
         } else {
             model_list.forEach((model) => {
-                $('#model_aimlapi_select').append($('<option>', { value: model.id, text: model.info?.name || model.id }));
+                $('#model_aimlapi_select').append(
+                    $('<option>', { value: model.id, text: model.info?.name || model.id }),
+                );
             });
         }
 
@@ -2099,20 +2241,20 @@ function saveModelList(data) {
     if (oai_settings.chat_completion_source == chat_completion_sources.MISTRALAI) {
         $('#model_mistralai_select').empty();
 
-        for (const model of model_list.filter(model => model?.capabilities?.completion_chat)) {
+        for (const model of model_list.filter((model) => model?.capabilities?.completion_chat)) {
             $('#model_mistralai_select').append(new Option(model.id, model.id));
         }
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.mistralai_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.mistralai_model);
         if (!selectedModel) {
-            oai_settings.mistralai_model = model_list.find(model => model?.capabilities?.completion_chat)?.id;
+            oai_settings.mistralai_model = model_list.find((model) => model?.capabilities?.completion_chat)?.id;
         }
 
         $('#model_mistralai_select').val(oai_settings.mistralai_model).trigger('change');
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.ELECTRONHUB) {
-        model_list = model_list.filter(model => model?.endpoints?.includes('/v1/chat/completions'));
+        model_list = model_list.filter((model) => model?.endpoints?.includes('/v1/chat/completions'));
         model_list = sortModelsBy(model_list, oai_settings.sort_models, chat_completion_sources.ELECTRONHUB);
         $('#model_electronhub_select').empty();
 
@@ -2130,7 +2272,7 @@ function saveModelList(data) {
             });
         }
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.electronhub_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.electronhub_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.electronhub_model)) {
             oai_settings.electronhub_model = model_list[0].id;
         }
@@ -2139,7 +2281,9 @@ function saveModelList(data) {
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.CHUTES) {
-        model_list = model_list.filter(model => typeof model.id === 'string' && !model.id.toLowerCase().includes('affine'));
+        model_list = model_list.filter(
+            (model) => typeof model.id === 'string' && !model.id.toLowerCase().includes('affine'),
+        );
         model_list = sortModelsBy(model_list, oai_settings.sort_models, chat_completion_sources.CHUTES);
         $('#model_chutes_select').empty();
 
@@ -2157,7 +2301,7 @@ function saveModelList(data) {
             });
         }
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.chutes_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.chutes_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.chutes_model)) {
             oai_settings.chutes_model = model_list[0].id;
         }
@@ -2183,7 +2327,7 @@ function saveModelList(data) {
             });
         }
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.nanogpt_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.nanogpt_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.nanogpt_model)) {
             oai_settings.nanogpt_model = model_list[0].id;
         }
@@ -2197,7 +2341,7 @@ function saveModelList(data) {
             $('#model_deepseek_select').append($('<option>', { value: model.id, text: model.id }));
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.deepseek_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.deepseek_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.deepseek_model)) {
             oai_settings.deepseek_model = model_list[0].id;
         }
@@ -2211,7 +2355,7 @@ function saveModelList(data) {
             $('#model_pollinations_select').append($('<option>', { value: model.id, text: model.id }));
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.pollinations_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.pollinations_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.pollinations_model)) {
             oai_settings.pollinations_model = model_list[0].id;
         }
@@ -2237,18 +2381,19 @@ function saveModelList(data) {
                     $('<option>', {
                         value: model.id,
                         text: model.id,
-                    }));
+                    }),
+                );
             }
         });
 
         // Merge static models into model_list
-        staticModels.forEach(modelId => {
-            if (!model_list.some(model => model.id === modelId)) {
+        staticModels.forEach((modelId) => {
+            if (!model_list.some((model) => model.id === modelId)) {
                 model_list.push({ id: modelId });
             }
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.google_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.google_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.google_model)) {
             oai_settings.google_model = model_list[0].id;
         }
@@ -2263,10 +2408,11 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.id,
-                }));
+                }),
+            );
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.groq_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.groq_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.groq_model)) {
             oai_settings.groq_model = model_list[0].id;
         }
@@ -2281,10 +2427,11 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.id,
-                }));
+                }),
+            );
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.siliconflow_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.siliconflow_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.siliconflow_model)) {
             oai_settings.siliconflow_model = model_list[0].id;
         }
@@ -2300,10 +2447,11 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.name || model.id,
-                }));
+                }),
+            );
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.fireworks_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.fireworks_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.fireworks_model)) {
             oai_settings.fireworks_model = model_list[0].id;
         }
@@ -2318,10 +2466,11 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.id,
-                }));
+                }),
+            );
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.workers_ai_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.workers_ai_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.workers_ai_model)) {
             oai_settings.workers_ai_model = model_list[0].id;
         }
@@ -2334,7 +2483,7 @@ function saveModelList(data) {
 
         model_list.forEach((model) => {
             const modelId = model.id.toLowerCase();
-            const isIgnoredModel = COMETAPI_IGNORE_PATTERNS.some(pattern => modelId.includes(pattern));
+            const isIgnoredModel = COMETAPI_IGNORE_PATTERNS.some((pattern) => modelId.includes(pattern));
 
             if (isIgnoredModel) {
                 return;
@@ -2343,7 +2492,7 @@ function saveModelList(data) {
             $('#model_cometapi_select').append(new Option(model.id, model.id));
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.cometapi_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.cometapi_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.cometapi_model)) {
             oai_settings.cometapi_model = model_list[0].id;
             saveSettingsDebounced();
@@ -2369,10 +2518,11 @@ function saveModelList(data) {
                 $('<option>', {
                     value: model.id,
                     text: model.id,
-                }));
+                }),
+            );
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.xai_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.xai_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.xai_model)) {
             oai_settings.xai_model = model_list[0].id;
         }
@@ -2386,7 +2536,7 @@ function saveModelList(data) {
             $('#model_moonshot_select').append(new Option(model.id, model.id));
         });
 
-        const selectedModel = model_list.find(model => model.id === oai_settings.moonshot_model);
+        const selectedModel = model_list.find((model) => model.id === oai_settings.moonshot_model);
         if (model_list.length > 0 && (!selectedModel || !oai_settings.moonshot_model)) {
             oai_settings.moonshot_model = model_list[0].id;
         }
@@ -2485,7 +2635,10 @@ function groupModelsByVendor(array, source) {
             }, new Map());
         case chat_completion_sources.ELECTRONHUB:
             return array.reduce((acc, curr) => {
-                const vendor = String(curr?.name || curr?.id || 'Other').split(':')[0].trim() || 'Other';
+                const vendor =
+                    String(curr?.name || curr?.id || 'Other')
+                        .split(':')[0]
+                        .trim() || 'Other';
                 if (!acc.has(vendor)) {
                     acc.set(vendor, []);
                 }
@@ -2609,7 +2762,11 @@ function getReasoningEffort(settings = null, model = null) {
                     return 'none';
                 }
 
-                if ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(settings.chat_completion_source)) {
+                if (
+                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
+                        settings.chat_completion_source,
+                    )
+                ) {
                     if (/^gpt-5\.(4|5|6)/.test(model)) {
                         return 'none';
                     }
@@ -2620,12 +2777,20 @@ function getReasoningEffort(settings = null, model = null) {
 
                 return reasoning_effort_types.low;
             case reasoning_effort_types.max:
-                if ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(settings.chat_completion_source)
-                    && /^gpt-6-astra/.test(model)) {
+                if (
+                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
+                        settings.chat_completion_source,
+                    ) &&
+                    /^gpt-6-astra/.test(model)
+                ) {
                     return reasoning_effort_types.max;
                 }
-                if ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(settings.chat_completion_source)
-                    && /^gpt-5\.6/.test(model)) {
+                if (
+                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
+                        settings.chat_completion_source,
+                    ) &&
+                    /^gpt-5\.6/.test(model)
+                ) {
                     // GPT-5.6 reserves "max" effort for the Responses API.
                     return 'xhigh';
                 }
@@ -2640,7 +2805,7 @@ function getReasoningEffort(settings = null, model = null) {
     // Check if the resolved effort supported by the model
     if (settings.chat_completion_source === chat_completion_sources.ELECTRONHUB) {
         if (Array.isArray(model_list) && reasoningEffort) {
-            const currentModel = model_list.find(m => m.id === model);
+            const currentModel = model_list.find((m) => m.id === model);
             const supportedEfforts = currentModel?.metadata?.supported_reasoning_efforts;
             if (Array.isArray(supportedEfforts) && supportedEfforts.includes(reasoningEffort)) {
                 return reasoningEffort;
@@ -2682,18 +2847,19 @@ export async function createGenerationParameters(settings, model, type, messages
     if (!Array.isArray(messages)) {
         throw new Error('messages must be an array');
     }
-    messages = messages.filter(msg => msg && typeof msg === 'object');
+    messages = messages.filter((msg) => msg && typeof msg === 'object');
 
     // DeepSeek only accepts image blocks in user messages. Media can also be
     // attached to system and assistant messages by the shared inlining path.
-    const isDeepSeekVisionModel = typeof model === 'string' && model.toLowerCase().includes('deepseek-v4-flash-vision-exp');
+    const isDeepSeekVisionModel =
+        typeof model === 'string' && model.toLowerCase().includes('deepseek-v4-flash-vision-exp');
     if (isDeepSeekVisionModel) {
         messages = messages.flatMap((message) => {
             if (!['system', 'assistant'].includes(message.role) || !Array.isArray(message.content)) {
                 return [message];
             }
 
-            const content = message.content.filter(block => block?.type !== 'image_url');
+            const content = message.content.filter((block) => block?.type !== 'image_url');
             return content.length > 0 ? [{ ...message, content }] : [];
         });
     }
@@ -2774,14 +2940,19 @@ export async function createGenerationParameters(settings, model, type, messages
     const stream = settings.stream_openai && type !== 'quiet' && !isO1 && !isWorkersAIJsonMode;
 
     const noMultiSwipeTypes = ['quiet', 'impersonate', 'continue'];
-    const canMultiSwipe = settings.n > 1 && !noMultiSwipeTypes.includes(type) && multiswipeSources.includes(settings.chat_completion_source);
+    const canMultiSwipe =
+        settings.n > 1 &&
+        !noMultiSwipeTypes.includes(type) &&
+        multiswipeSources.includes(settings.chat_completion_source);
 
     let logit_bias = {};
-    if (settings.bias_preset_selected
-        && logitBiasSources.includes(settings.chat_completion_source)
-        && Array.isArray(settings.bias_presets[settings.bias_preset_selected])
-        && settings.bias_presets[settings.bias_preset_selected].length) {
-        logit_bias = biasCache || await calculateLogitBias();
+    if (
+        settings.bias_preset_selected &&
+        logitBiasSources.includes(settings.chat_completion_source) &&
+        Array.isArray(settings.bias_presets[settings.bias_preset_selected]) &&
+        settings.bias_presets[settings.bias_preset_selected].length
+    ) {
+        logit_bias = biasCache || (await calculateLogitBias());
         biasCache = logit_bias;
     }
 
@@ -2790,30 +2961,30 @@ export async function createGenerationParameters(settings, model, type, messages
     }
 
     const generate_data = {
-        'type': type,
-        'messages': messages,
-        'model': model,
-        'temperature': Number(settings.temp_openai),
-        'frequency_penalty': Number(settings.freq_pen_openai),
-        'presence_penalty': Number(settings.pres_pen_openai),
-        'top_p': Number(settings.top_p_openai),
-        'max_tokens': settings.openai_max_tokens,
-        'stream': stream,
-        'logit_bias': logit_bias,
-        'stop': getCustomStoppingStrings(openai_max_stop_strings),
-        'chat_completion_source': settings.chat_completion_source,
-        'n': canMultiSwipe ? settings.n : undefined,
-        'user_name': name1,
-        'char_name': name2,
-        'group_names': getGroupNames(),
-        'include_reasoning': Boolean(settings.show_thoughts),
-        'reasoning_effort': getReasoningEffort(settings, model),
-        'enable_web_search': Boolean(settings.enable_web_search),
-        'request_images': Boolean(settings.request_images),
-        'request_image_resolution': String(settings.request_image_resolution),
-        'request_image_aspect_ratio': String(settings.request_image_aspect_ratio),
-        'custom_prompt_post_processing': settings.custom_prompt_post_processing,
-        'verbosity': getVerbosity(settings),
+        type: type,
+        messages: messages,
+        model: model,
+        temperature: Number(settings.temp_openai),
+        frequency_penalty: Number(settings.freq_pen_openai),
+        presence_penalty: Number(settings.pres_pen_openai),
+        top_p: Number(settings.top_p_openai),
+        max_tokens: settings.openai_max_tokens,
+        stream: stream,
+        logit_bias: logit_bias,
+        stop: getCustomStoppingStrings(openai_max_stop_strings),
+        chat_completion_source: settings.chat_completion_source,
+        n: canMultiSwipe ? settings.n : undefined,
+        user_name: name1,
+        char_name: name2,
+        group_names: getGroupNames(),
+        include_reasoning: Boolean(settings.show_thoughts),
+        reasoning_effort: getReasoningEffort(settings, model),
+        enable_web_search: Boolean(settings.enable_web_search),
+        request_images: Boolean(settings.request_images),
+        request_image_resolution: String(settings.request_image_resolution),
+        request_image_aspect_ratio: String(settings.request_image_aspect_ratio),
+        custom_prompt_post_processing: settings.custom_prompt_post_processing,
+        verbosity: getVerbosity(settings),
     };
 
     if (settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI) {
@@ -2848,7 +3019,7 @@ export async function createGenerationParameters(settings, model, type, messages
     }
 
     // Remove logit bias/logprobs/stop-strings if not supported by the model
-    const isVision = (m) => ['gpt', 'vision'].every(x => typeof m === 'string' && m.includes(x));
+    const isVision = (m) => ['gpt', 'vision'].every((x) => typeof m === 'string' && m.includes(x));
     if (gptSources.includes(settings.chat_completion_source) && isVision(model)) {
         delete generate_data.logit_bias;
         delete generate_data.stop;
@@ -2864,9 +3035,10 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.stop = getCustomStoppingStrings(); // Claude shouldn't have limits on stop strings.
         // Don't add a prefill on quiet gens (summarization) and when using continue prefill.
         if (type !== 'quiet' && !(type === 'continue' && settings.continue_prefill)) {
-            generate_data.assistant_prefill = type === 'impersonate'
-                ? substituteParams(settings.assistant_impersonation)
-                : substituteParams(settings.assistant_prefill);
+            generate_data.assistant_prefill =
+                type === 'impersonate'
+                    ? substituteParams(settings.assistant_impersonation)
+                    : substituteParams(settings.assistant_prefill);
         }
     }
 
@@ -2891,10 +3063,14 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.chat_id = getCurrentChatId();
     }
 
-    if ([chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(settings.chat_completion_source)) {
+    if (
+        [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(settings.chat_completion_source)
+    ) {
         const stopStringsLimit = 5;
         generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.stop = getCustomStoppingStrings(stopStringsLimit).slice(0, stopStringsLimit).filter(x => x.length >= 1 && x.length <= 16);
+        generate_data.stop = getCustomStoppingStrings(stopStringsLimit)
+            .slice(0, stopStringsLimit)
+            .filter((x) => x.length >= 1 && x.length <= 16);
         generate_data.use_sysprompt = settings.use_sysprompt;
         if (settings.chat_completion_source === chat_completion_sources.VERTEXAI) {
             generate_data.vertexai_auth_mode = settings.vertexai_auth_mode;
@@ -3036,8 +3212,13 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.seed = settings.seed;
     }
 
-    if ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(settings.chat_completion_source) && /^(o1|o3|o4)/.test(model) ||
-        (chat_completion_sources.OPENROUTER === settings.chat_completion_source && /^openai\/(o1|o3|o4)/.test(model))) {
+    if (
+        ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
+            settings.chat_completion_source,
+        ) &&
+            /^(o1|o3|o4)/.test(model)) ||
+        (chat_completion_sources.OPENROUTER === settings.chat_completion_source && /^openai\/(o1|o3|o4)/.test(model))
+    ) {
         generate_data.max_completion_tokens = generate_data.max_tokens;
         delete generate_data.max_tokens;
         delete generate_data.logprobs;
@@ -3131,7 +3312,13 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
     }
 
     const model = getChatCompletionModel(oai_settings);
-    const { generate_data, stream, canMultiSwipe } = await createGenerationParameters(oai_settings, model, type, messages, { jsonSchema });
+    const { generate_data, stream, canMultiSwipe } = await createGenerationParameters(
+        oai_settings,
+        model,
+        type,
+        messages,
+        { jsonSchema },
+    );
     await eventSource.emit(event_types.CHAT_COMPLETION_SETTINGS_READY, generate_data);
 
     const generate_url = '/api/backends/chat-completions/generate';
@@ -3166,14 +3353,21 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
                 if (canMultiSwipe && Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
                     const swipeIndex = parsed.choices[0].index - 1;
                     // FIXME: state.reasoning should be an array to support multi-swipe
-                    swipes[swipeIndex] = (swipes[swipeIndex] || '') + getStreamingReply(parsed, state, { overrideShowThoughts: false });
+                    swipes[swipeIndex] =
+                        (swipes[swipeIndex] || '') + getStreamingReply(parsed, state, { overrideShowThoughts: false });
                 } else {
                     text += getStreamingReply(parsed, state);
                 }
 
                 ToolManager.parseToolCalls(toolCalls, parsed, state.toolSignatures);
 
-                yield { text, swipes: swipes, logprobs: parseChatCompletionLogprobs(parsed), toolCalls: toolCalls, state: state };
+                yield {
+                    text,
+                    swipes: swipes,
+                    logprobs: parseChatCompletionLogprobs(parsed),
+                    toolCalls: toolCalls,
+                    state: state,
+                };
             }
         };
     } else {
@@ -3217,13 +3411,19 @@ export function getStreamingReply(data, state, { chatCompletionSource = null, ov
             state.reasoning += data?.delta?.thinking || '';
         }
         return data?.delta?.text || '';
-    } else if ([chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(chat_completion_source)) {
-        const inlineData = data?.candidates?.[0]?.content?.parts?.filter(x => x.inlineData && !x.thought)?.map(x => x.inlineData) || [];
+    } else if (
+        [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(chat_completion_source)
+    ) {
+        const inlineData =
+            data?.candidates?.[0]?.content?.parts
+                ?.filter((x) => x.inlineData && !x.thought)
+                ?.map((x) => x.inlineData) || [];
         if (Array.isArray(inlineData) && inlineData.length > 0) {
-            state.images.push(...inlineData.map(x => `data:${x.mimeType};base64,${x.data}`).filter(isDataURL));
+            state.images.push(...inlineData.map((x) => `data:${x.mimeType};base64,${x.data}`).filter(isDataURL));
         }
         if (show_thoughts) {
-            state.reasoning += (data?.candidates?.[0]?.content?.parts?.filter(x => x.thought)?.map(x => x.text)?.[0] || '');
+            state.reasoning +=
+                data?.candidates?.[0]?.content?.parts?.filter((x) => x.thought)?.map((x) => x.text)?.[0] || '';
         }
         // Extract thought signatures from streaming chunks (typically in final chunk)
         const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -3232,30 +3432,34 @@ export function getStreamingReply(data, state, { chatCompletionSource = null, ov
                 state.signature = part.thoughtSignature;
             }
         });
-        return data?.candidates?.[0]?.content?.parts?.filter(x => !x.thought)?.map(x => x.text)?.[0] || '';
+        return data?.candidates?.[0]?.content?.parts?.filter((x) => !x.thought)?.map((x) => x.text)?.[0] || '';
     } else if (chat_completion_source === chat_completion_sources.COHERE) {
         return data?.delta?.message?.content?.text || data?.delta?.message?.tool_plan || '';
     } else if (chat_completion_source === chat_completion_sources.DEEPSEEK) {
         if (show_thoughts) {
-            state.reasoning += (data.choices?.filter(x => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '');
+            state.reasoning +=
+                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '';
         }
         return data.choices?.[0]?.delta?.content || '';
     } else if (chat_completion_source === chat_completion_sources.XAI) {
         if (show_thoughts) {
-            state.reasoning += (data.choices?.filter(x => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '');
+            state.reasoning +=
+                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '';
         }
         return data.choices?.[0]?.delta?.content || '';
     } else if (chat_completion_source === chat_completion_sources.OPENROUTER) {
-        const imageUrls = data?.choices?.[0]?.delta?.images?.filter(x => x.type === 'image_url')?.map(x => x?.image_url?.url) || [];
+        const imageUrls =
+            data?.choices?.[0]?.delta?.images?.filter((x) => x.type === 'image_url')?.map((x) => x?.image_url?.url) ||
+            [];
         if (Array.isArray(imageUrls) && imageUrls.length > 0) {
             state.images.push(...imageUrls.filter(isDataURL));
         }
         if (show_thoughts) {
             state.reasoning +=
-                data.choices?.filter(x => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
-                data.choices?.filter(x => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
-                data.choices?.filter(x => x?.message?.reasoning)?.[0]?.message?.reasoning ??
-                data.choices?.filter(x => x?.message?.reasoning_content)?.[0]?.message?.reasoning_content ??
+                data.choices?.filter((x) => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
+                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
+                data.choices?.filter((x) => x?.message?.reasoning)?.[0]?.message?.reasoning ??
+                data.choices?.filter((x) => x?.message?.reasoning_content)?.[0]?.message?.reasoning_content ??
                 '';
         }
         // Extract thought signatures from OpenRouter streaming.
@@ -3274,23 +3478,52 @@ export function getStreamingReply(data, state, { chatCompletionSource = null, ov
                 }
             }
         });
-        return data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
-    } else if ([chat_completion_sources.CUSTOM, chat_completion_sources.POLLINATIONS, chat_completion_sources.AIMLAPI, chat_completion_sources.MOONSHOT, chat_completion_sources.COMETAPI, chat_completion_sources.ELECTRONHUB, chat_completion_sources.NANOGPT, chat_completion_sources.ZAI, chat_completion_sources.SILICONFLOW, chat_completion_sources.CHUTES, chat_completion_sources.WORKERS_AI, chat_completion_sources.FIREWORKS].includes(chat_completion_source)) {
+        return (
+            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
+        );
+    } else if (
+        [
+            chat_completion_sources.CUSTOM,
+            chat_completion_sources.POLLINATIONS,
+            chat_completion_sources.AIMLAPI,
+            chat_completion_sources.MOONSHOT,
+            chat_completion_sources.COMETAPI,
+            chat_completion_sources.ELECTRONHUB,
+            chat_completion_sources.NANOGPT,
+            chat_completion_sources.ZAI,
+            chat_completion_sources.SILICONFLOW,
+            chat_completion_sources.CHUTES,
+            chat_completion_sources.WORKERS_AI,
+            chat_completion_sources.FIREWORKS,
+        ].includes(chat_completion_source)
+    ) {
         if (show_thoughts) {
             state.reasoning +=
-                data.choices?.filter(x => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
-                data.choices?.filter(x => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
+                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
+                data.choices?.filter((x) => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
                 '';
         }
-        return data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
+        return (
+            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
+        );
     } else if (chat_completion_source === chat_completion_sources.MISTRALAI) {
         if (show_thoughts) {
-            state.reasoning += (data.choices?.filter(x => x?.delta?.content?.[0]?.thinking)?.[0]?.delta?.content?.[0]?.thinking?.[0]?.text || '');
+            state.reasoning +=
+                data.choices?.filter((x) => x?.delta?.content?.[0]?.thinking)?.[0]?.delta?.content?.[0]?.thinking?.[0]
+                    ?.text || '';
         }
-        const content = data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
-        return Array.isArray(content) ? content.map(x => x.text).filter(x => x).join('') : content;
+        const content =
+            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
+        return Array.isArray(content)
+            ? content
+                  .map((x) => x.text)
+                  .filter((x) => x)
+                  .join('')
+            : content;
     } else {
-        return data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
+        return (
+            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
+        );
     }
 }
 
@@ -3413,14 +3646,14 @@ class TokenHandler {
     constructor(countTokenAsyncFn) {
         this.countTokenAsyncFn = countTokenAsyncFn;
         this.counts = {
-            'start_chat': 0,
-            'prompt': 0,
-            'bias': 0,
-            'nudge': 0,
-            'jailbreak': 0,
-            'impersonate': 0,
-            'examples': 0,
-            'conversation': 0,
+            start_chat: 0,
+            prompt: 0,
+            bias: 0,
+            nudge: 0,
+            jailbreak: 0,
+            impersonate: 0,
+            examples: 0,
+            conversation: 0,
         };
     }
 
@@ -3429,7 +3662,7 @@ class TokenHandler {
     }
 
     resetCounts() {
-        Object.keys(this.counts).forEach((key) => this.counts[key] = 0);
+        Object.keys(this.counts).forEach((key) => (this.counts[key] = 0));
     }
 
     setCounts(counts) {
@@ -3463,10 +3696,9 @@ class TokenHandler {
     }
 
     log() {
-        console.table({ ...this.counts, 'total': this.getTotal() });
+        console.table({ ...this.counts, total: this.getTotal() });
     }
 }
-
 
 const tokenHandler = new TokenHandler(countTokensOpenAIAsync);
 
@@ -3562,7 +3794,7 @@ class Message {
      * @returns {Promise<void>}
      */
     async setToolCalls(invocations, includeSignature, includeReasoning = false) {
-        this.tool_calls = invocations.map(i => ({
+        this.tool_calls = invocations.map((i) => ({
             id: i.id,
             type: 'function',
             function: {
@@ -3571,7 +3803,8 @@ class Message {
             },
             ...(includeSignature && i.signature ? { signature: i.signature } : {}),
         }));
-        const fallbackReasoning = invocations.find(i => typeof i.reasoning === 'string' && i.reasoning.length > 0)?.reasoning || null;
+        const fallbackReasoning =
+            invocations.find((i) => typeof i.reasoning === 'string' && i.reasoning.length > 0)?.reasoning || null;
         this.reasoning = includeReasoning ? fallbackReasoning : null;
         this.tokens = await tokenHandler.countAsync({
             role: this.role,
@@ -3628,7 +3861,7 @@ class Message {
         image = await this.compressImage(image);
 
         const quality = oai_settings.inline_image_quality || default_settings.inline_image_quality;
-        this.content.push({ type: 'image_url', image_url: { 'url': image, 'detail': quality } });
+        this.content.push({ type: 'image_url', image_url: { url: image, detail: quality } });
 
         try {
             const tokens = await this.getImageTokenCost(image, quality);
@@ -3661,7 +3894,7 @@ class Message {
 
         // Note: No compression for videos (unlike images)
         const quality = oai_settings.inline_image_quality || default_settings.inline_image_quality;
-        this.content.push({ type: 'video_url', video_url: { 'url': video, 'detail': quality } });
+        this.content.push({ type: 'video_url', video_url: { url: video, detail: quality } });
 
         try {
             // Using Gemini calculation (263 tokens per second)
@@ -3694,7 +3927,7 @@ class Message {
             }
         }
 
-        this.content.push({ type: 'audio_url', audio_url: { 'url': audio } });
+        this.content.push({ type: 'audio_url', audio_url: { url: audio } });
 
         try {
             // Using Gemini calculation (32 tokens per second)
@@ -3752,12 +3985,12 @@ class Message {
         }
 
         /*
-        * Images are first scaled to fit within a 2048 x 2048 square, maintaining their aspect ratio.
-        * Then, they are scaled such that the shortest side of the image is 768px long.
-        * Finally, we count how many 512px squares the image consists of.
-        * Each of those squares costs 170 tokens. Another 85 tokens are always added to the final total.
-        * https://platform.openai.com/docs/guides/vision/calculating-costs
-        */
+         * Images are first scaled to fit within a 2048 x 2048 square, maintaining their aspect ratio.
+         * Then, they are scaled such that the shortest side of the image is 768px long.
+         * Finally, we count how many 512px squares the image consists of.
+         * Each of those squares costs 170 tokens. Another 85 tokens are always added to the final total.
+         * https://platform.openai.com/docs/guides/vision/calculating-costs
+         */
 
         const scale = 2048 / Math.min(size.width, size.height);
         const scaledWidth = Math.round(size.width * scale);
@@ -3786,7 +4019,9 @@ class Message {
      * Returns the number of tokens in the message.
      * @returns {number} Number of tokens in the message.
      */
-    getTokens() { return this.tokens; }
+    getTokens() {
+        return this.tokens;
+    }
 }
 
 /**
@@ -3857,7 +4092,7 @@ class MessageCollection {
      * @returns {Object} The found item, or undefined if no item was found.
      */
     getItemByIdentifier(identifier) {
-        return this.collection.find(item => item?.identifier === identifier);
+        return this.collection.find((item) => item?.identifier === identifier);
     }
 
     /**
@@ -3866,7 +4101,7 @@ class MessageCollection {
      * @returns {boolean} True if an item with the given identifier exists, false otherwise.
      */
     hasItemWithIdentifier(identifier) {
-        return this.collection.some(message => message.identifier === identifier);
+        return this.collection.some((message) => message.identifier === identifier);
     }
 
     /**
@@ -3928,7 +4163,10 @@ export class ChatCompletion {
             if (shouldSquash(message)) {
                 if (lastMessage && shouldSquash(lastMessage)) {
                     lastMessage.content += '\n' + message.content;
-                    lastMessage.tokens = await tokenHandler.countAsync({ role: lastMessage.role, content: lastMessage.content });
+                    lastMessage.tokens = await tokenHandler.countAsync({
+                        role: lastMessage.role,
+                        content: lastMessage.content,
+                    });
                 } else {
                     squashedMessages.push(message);
                     lastMessage = message;
@@ -4036,7 +4274,8 @@ export class ChatCompletion {
         if (message.content || message.tool_calls) {
             if ('start' === position) this.messages.collection[index].collection.unshift(message);
             else if ('end' === position) this.messages.collection[index].collection.push(message);
-            else if (typeof position === 'number') this.messages.collection[index].collection.splice(position, 0, message);
+            else if (typeof position === 'number')
+                this.messages.collection[index].collection.splice(position, 0, message);
 
             this.decreaseTokenBudgetBy(message.getTokens());
 
@@ -4206,7 +4445,9 @@ export class ChatCompletion {
      *
      * @param {Message|MessageCollection} message - The message whose tokens to free.
      */
-    freeBudget(message) { this.increaseTokenBudgetBy(message.getTokens()); }
+    freeBudget(message) {
+        this.increaseTokenBudgetBy(message.getTokens());
+    }
 
     /**
      * Increases the token budget by the given number of tokens.
@@ -4236,7 +4477,7 @@ export class ChatCompletion {
      * @returns {number} The index of the message in the collection.
      */
     findMessageIndex(identifier) {
-        const index = this.messages.collection.findIndex(item => item?.identifier === identifier);
+        const index = this.messages.collection.findIndex((item) => item?.identifier === identifier);
         if (index < 0) {
             throw new IdentifierNotFoundError(identifier);
         }
@@ -4262,35 +4503,106 @@ export class ChatCompletion {
  */
 function migrateChatCompletionSettings(settings) {
     const migrateMap = [
-        { oldKey: 'names_in_completion', oldValue: true, newKey: 'names_behavior', newValue: character_names_behavior.COMPLETION },
-        { oldKey: 'chat_completion_source', oldValue: 'palm', newKey: 'chat_completion_source', newValue: chat_completion_sources.MAKERSUITE },
-        { oldKey: 'custom_prompt_post_processing', oldValue: custom_prompt_post_processing_types.CLAUDE, newKey: 'custom_prompt_post_processing', newValue: custom_prompt_post_processing_types.MERGE },
+        {
+            oldKey: 'names_in_completion',
+            oldValue: true,
+            newKey: 'names_behavior',
+            newValue: character_names_behavior.COMPLETION,
+        },
+        {
+            oldKey: 'chat_completion_source',
+            oldValue: 'palm',
+            newKey: 'chat_completion_source',
+            newValue: chat_completion_sources.MAKERSUITE,
+        },
+        {
+            oldKey: 'custom_prompt_post_processing',
+            oldValue: custom_prompt_post_processing_types.CLAUDE,
+            newKey: 'custom_prompt_post_processing',
+            newValue: custom_prompt_post_processing_types.MERGE,
+        },
         { oldKey: 'ai21_model', oldValue: /^j2-/, newKey: 'ai21_model', newValue: 'jamba-large' },
-        { oldKey: 'google_model', oldValue: 'gemini-3.1-flash-lite-preview', newKey: 'google_model', newValue: 'gemini-3.1-flash-lite' },
-        { oldKey: 'vertexai_model', oldValue: 'gemini-3.1-flash-lite-preview', newKey: 'vertexai_model', newValue: 'gemini-3.1-flash-lite' },
-        { oldKey: 'google_model', oldValue: 'gemini-3.1-flash-image-preview', newKey: 'google_model', newValue: 'gemini-3.1-flash-image' },
-        { oldKey: 'vertexai_model', oldValue: 'gemini-3.1-flash-image-preview', newKey: 'vertexai_model', newValue: 'gemini-3.1-flash-image' },
-        { oldKey: 'google_model', oldValue: 'gemini-3-pro-image-preview', newKey: 'google_model', newValue: 'gemini-3-pro-image' },
-        { oldKey: 'vertexai_model', oldValue: 'gemini-3-pro-image-preview', newKey: 'vertexai_model', newValue: 'gemini-3-pro-image' },
+        {
+            oldKey: 'google_model',
+            oldValue: 'gemini-3.1-flash-lite-preview',
+            newKey: 'google_model',
+            newValue: 'gemini-3.1-flash-lite',
+        },
+        {
+            oldKey: 'vertexai_model',
+            oldValue: 'gemini-3.1-flash-lite-preview',
+            newKey: 'vertexai_model',
+            newValue: 'gemini-3.1-flash-lite',
+        },
+        {
+            oldKey: 'google_model',
+            oldValue: 'gemini-3.1-flash-image-preview',
+            newKey: 'google_model',
+            newValue: 'gemini-3.1-flash-image',
+        },
+        {
+            oldKey: 'vertexai_model',
+            oldValue: 'gemini-3.1-flash-image-preview',
+            newKey: 'vertexai_model',
+            newValue: 'gemini-3.1-flash-image',
+        },
+        {
+            oldKey: 'google_model',
+            oldValue: 'gemini-3-pro-image-preview',
+            newKey: 'google_model',
+            newValue: 'gemini-3-pro-image',
+        },
+        {
+            oldKey: 'vertexai_model',
+            oldValue: 'gemini-3-pro-image-preview',
+            newKey: 'vertexai_model',
+            newValue: 'gemini-3-pro-image',
+        },
         { oldKey: 'image_inlining', oldValue: false, newKey: 'media_inlining', newValue: false },
         { oldKey: 'image_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
         { oldKey: 'video_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
         { oldKey: 'audio_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
         { oldKey: 'claude_use_sysprompt', oldValue: true, newKey: 'use_sysprompt', newValue: true },
         { oldKey: 'use_makersuite_sysprompt', oldValue: true, newKey: 'use_sysprompt', newValue: true },
-        { oldKey: 'mistralai_model', oldValue: /^(mistral-medium|mistral-small)$/, newKey: 'mistralai_model', newValue: (settings.mistralai_model + '-latest') },
-        { oldKey: 'deepseek_model', oldValue: /^deepseek-(chat|reasoner|coder)$/, newKey: 'deepseek_model', newValue: 'deepseek-v4-flash' },
-        { oldKey: 'openrouter_sort_models', oldValue: 'alphabetically', newKey: 'sort_models', newValue: 'alphabetically' },
-        { oldKey: 'openrouter_sort_models', oldValue: 'pricing.prompt', newKey: 'sort_models', newValue: 'pricing.prompt' },
-        { oldKey: 'openrouter_sort_models', oldValue: 'context_length', newKey: 'sort_models', newValue: 'context_length' },
+        {
+            oldKey: 'mistralai_model',
+            oldValue: /^(mistral-medium|mistral-small)$/,
+            newKey: 'mistralai_model',
+            newValue: settings.mistralai_model + '-latest',
+        },
+        {
+            oldKey: 'deepseek_model',
+            oldValue: /^deepseek-(chat|reasoner|coder)$/,
+            newKey: 'deepseek_model',
+            newValue: 'deepseek-v4-flash',
+        },
+        {
+            oldKey: 'openrouter_sort_models',
+            oldValue: 'alphabetically',
+            newKey: 'sort_models',
+            newValue: 'alphabetically',
+        },
+        {
+            oldKey: 'openrouter_sort_models',
+            oldValue: 'pricing.prompt',
+            newKey: 'sort_models',
+            newValue: 'pricing.prompt',
+        },
+        {
+            oldKey: 'openrouter_sort_models',
+            oldValue: 'context_length',
+            newKey: 'sort_models',
+            newValue: 'context_length',
+        },
         { oldKey: 'openrouter_group_models', oldValue: true, newKey: 'group_models', newValue: true },
     ];
 
     for (const migration of migrateMap) {
         if (Object.hasOwn(settings, migration.oldKey)) {
-            const shouldMigrate = migration.oldValue instanceof RegExp
-                ? migration.oldValue.test(settings[migration.oldKey])
-                : settings[migration.oldKey] === migration.oldValue;
+            const shouldMigrate =
+                migration.oldValue instanceof RegExp
+                    ? migration.oldValue.test(settings[migration.oldKey])
+                    : settings[migration.oldKey] === migration.oldValue;
             if (shouldMigrate) {
                 settings[migration.newKey] = migration.newValue;
             }
@@ -4355,7 +4667,10 @@ function loadOpenAISettings(data, settings) {
         }
     }
 
-    $(`#settings_preset_openai option[value="${openai_setting_names[oai_settings.preset_settings_openai]}"]`).prop('selected', true);
+    $(`#settings_preset_openai option[value="${openai_setting_names[oai_settings.preset_settings_openai]}"]`).prop(
+        'selected',
+        true,
+    );
     $('#bind_preset_to_connection').prop('checked', oai_settings.bind_preset_to_connection);
     $('#openai_external_category').toggle(oai_settings.show_external_models);
     $('.reverse_proxy_warning').toggle(oai_settings.reverse_proxy !== '');
@@ -4461,13 +4776,19 @@ async function getStatusOpen() {
         return resultCheckStatus();
     }
 
-    if (oai_settings.chat_completion_source === chat_completion_sources.CUSTOM && !isValidUrl(oai_settings.custom_url)) {
+    if (
+        oai_settings.chat_completion_source === chat_completion_sources.CUSTOM &&
+        !isValidUrl(oai_settings.custom_url)
+    ) {
         console.debug('Invalid endpoint URL of Custom OpenAI API:', oai_settings.custom_url);
         setOnlineStatus(t`Invalid endpoint URL. Requests may fail.`);
         return resultCheckStatus();
     }
 
-    if (oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI && !isValidUrl(oai_settings.azure_base_url)) {
+    if (
+        oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI &&
+        !isValidUrl(oai_settings.azure_base_url)
+    ) {
         console.debug('Invalid endpoint URL of Azure OpenAI API:', oai_settings.azure_base_url);
         setOnlineStatus(t`Invalid Azure endpoint URL. Requests may fail.`);
         return resultCheckStatus();
@@ -4522,7 +4843,9 @@ async function getStatusOpen() {
         data.pollinations_endpoint = oai_settings.pollinations_endpoint || POLLINATIONS_ENDPOINT.AUTHENTICATED;
     }
 
-    const canBypass = (oai_settings.chat_completion_source === chat_completion_sources.OPENAI && oai_settings.bypass_status_check) || oai_settings.chat_completion_source === chat_completion_sources.CUSTOM;
+    const canBypass =
+        (oai_settings.chat_completion_source === chat_completion_sources.OPENAI && oai_settings.bypass_status_check) ||
+        oai_settings.chat_completion_source === chat_completion_sources.CUSTOM;
     if (canBypass) {
         setOnlineStatus(t`Status check bypassed`);
     }
@@ -4679,34 +5002,40 @@ function createLogitBiasListItem(entry) {
     const id = entry.id;
     const template = $('#openai_logit_bias_template .openai_logit_bias_form').clone();
     template.data('id', id);
-    template.find('.openai_logit_bias_text').val(entry.text).on('input', function () {
-        entry.text = String($(this).val());
-        biasCache = undefined;
-        saveSettingsDebounced();
-    });
-    template.find('.openai_logit_bias_value').val(entry.value).on('input', function () {
-        const min = Number($(this).attr('min'));
-        const max = Number($(this).attr('max'));
-        let value = Number($(this).val());
+    template
+        .find('.openai_logit_bias_text')
+        .val(entry.text)
+        .on('input', function () {
+            entry.text = String($(this).val());
+            biasCache = undefined;
+            saveSettingsDebounced();
+        });
+    template
+        .find('.openai_logit_bias_value')
+        .val(entry.value)
+        .on('input', function () {
+            const min = Number($(this).attr('min'));
+            const max = Number($(this).attr('max'));
+            let value = Number($(this).val());
 
-        if (value < min) {
-            $(this).val(min);
-            value = min;
-        }
+            if (value < min) {
+                $(this).val(min);
+                value = min;
+            }
 
-        if (value > max) {
-            $(this).val(max);
-            value = max;
-        }
+            if (value > max) {
+                $(this).val(max);
+                value = max;
+            }
 
-        entry.value = value;
-        biasCache = undefined;
-        saveSettingsDebounced();
-    });
+            entry.value = value;
+            biasCache = undefined;
+            saveSettingsDebounced();
+        });
     template.find('.openai_logit_bias_remove').on('click', function () {
         $(this).closest('.openai_logit_bias_form').remove();
         const preset = oai_settings.bias_presets[oai_settings.bias_preset_selected];
-        const index = preset.findIndex(item => item.id === id);
+        const index = preset.findIndex((item) => item.id === id);
         if (index >= 0) {
             preset.splice(index, 1);
         }
@@ -4771,7 +5100,7 @@ async function onPresetImportFileChange(e) {
         return;
     }
 
-    const fields = sensitiveFields.filter(field => presetBody[field]).map(field => `<b>${field}</b>`);
+    const fields = sensitiveFields.filter((field) => presetBody[field]).map((field) => `<b>${field}</b>`);
     const shouldConfirm = fields.length > 0;
 
     if (shouldConfirm) {
@@ -4787,7 +5116,7 @@ async function onPresetImportFileChange(e) {
         }
 
         if (popupResult === POPUP_RESULT.AFFIRMATIVE) {
-            sensitiveFields.forEach(field => delete presetBody[field]);
+            sensitiveFields.forEach((field) => delete presetBody[field]);
         }
     }
 
@@ -4843,10 +5172,15 @@ async function onExportPresetClick() {
 
     const preset = structuredClone(openai_settings[openai_setting_names[oai_settings.preset_settings_openai]]);
 
-    const fieldValues = sensitiveFields.filter(field => preset[field]).map(field => `<b>${field}</b>: <code>${preset[field]}</code>`);
+    const fieldValues = sensitiveFields
+        .filter((field) => preset[field])
+        .map((field) => `<b>${field}</b>: <code>${preset[field]}</code>`);
     if (fieldValues.length > 0) {
         const textHeader = t`Your preset contains proxy and/or custom endpoint settings.`;
-        const textMessage = '<div>' + t`Do you want to remove these fields before exporting?` + `</div><br>${DOMPurify.sanitize(fieldValues.join('<br>'))}`;
+        const textMessage =
+            '<div>' +
+            t`Do you want to remove these fields before exporting?` +
+            `</div><br>${DOMPurify.sanitize(fieldValues.join('<br>'))}`;
         const cancelButton = { text: 'Cancel', result: POPUP_RESULT.CANCELLED, appendAtEnd: true };
         const popupOptions = { customButtons: [cancelButton] };
         const popupResult = await Popup.show.confirm(textHeader, textMessage, popupOptions);
@@ -4857,14 +5191,15 @@ async function onExportPresetClick() {
         }
 
         if (popupResult === POPUP_RESULT.AFFIRMATIVE) {
-            sensitiveFields.forEach(field => delete preset[field]);
+            sensitiveFields.forEach((field) => delete preset[field]);
         }
     }
 
     const exportConnectionTemplate = $(await renderTemplateAsync('exportPreset'));
     await new Popup(exportConnectionTemplate, POPUP_TYPE.TEXT).show();
 
-    const removeConnectionData = exportConnectionTemplate.find('input[name="export_connection_data"]:checked').val() === 'false';
+    const removeConnectionData =
+        exportConnectionTemplate.find('input[name="export_connection_data"]:checked').val() === 'false';
     if (removeConnectionData) {
         for (const [, [, settingName, , isConnection]] of Object.entries(settingsToUpdate)) {
             if (isConnection) {
@@ -4904,8 +5239,7 @@ async function onLogitBiasPresetImportFileChange(e) {
 
     for (const entry of importedFile) {
         if (typeof entry == 'object' && entry !== null) {
-            if (Object.hasOwn(entry, 'text') &&
-                Object.hasOwn(entry, 'value')) {
+            if (Object.hasOwn(entry, 'text') && Object.hasOwn(entry, 'value')) {
                 if (!entry.id) {
                     entry.id = uuidv4();
                 }
@@ -4932,7 +5266,10 @@ function onLogitBiasPresetExportClick() {
 }
 
 async function onDeletePresetClick() {
-    const confirm = await callGenericPopup(t`Delete the preset? This action is irreversible and your current settings will be overwritten.`, POPUP_TYPE.CONFIRM);
+    const confirm = await callGenericPopup(
+        t`Delete the preset? This action is irreversible and your current settings will be overwritten.`,
+        POPUP_TYPE.CONFIRM,
+    );
 
     if (!confirm) {
         return;
@@ -5017,56 +5354,59 @@ function onSettingsPresetChange() {
     migrateChatCompletionSettings(preset);
 
     const updateInput = (selector, value) => $(selector).val(value).trigger('input', { source: 'preset' });
-    const updateCheckbox = (selector, value) => $(selector).prop('checked', value).trigger('input', { source: 'preset' });
+    const updateCheckbox = (selector, value) =>
+        $(selector).prop('checked', value).trigger('input', { source: 'preset' });
 
     // Allow subscribers to alter the preset before applying deltas
-    presetApplicationPromise = eventSource.emit(event_types.OAI_PRESET_CHANGED_BEFORE, {
-        preset: preset,
-        presetName: presetName,
-        settingsToUpdate: settingsToUpdate,
-        settings: oai_settings,
-        savePreset: saveOpenAIPreset,
-        presetNameBefore: presetNameBefore,
-    }).finally(async () => {
-        if (oai_settings.bind_preset_to_connection) {
-            $('.model_custom_select').empty();
-        }
-
-        for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
-            if (isConnection && !oai_settings.bind_preset_to_connection) {
-                continue;
+    presetApplicationPromise = eventSource
+        .emit(event_types.OAI_PRESET_CHANGED_BEFORE, {
+            preset: preset,
+            presetName: presetName,
+            settingsToUpdate: settingsToUpdate,
+            settings: oai_settings,
+            savePreset: saveOpenAIPreset,
+            presetNameBefore: presetNameBefore,
+        })
+        .finally(async () => {
+            if (oai_settings.bind_preset_to_connection) {
+                $('.model_custom_select').empty();
             }
 
-            // Extensions don't need UI updates and shouldn't fallback to current settings
-            if (key === 'extensions') {
-                oai_settings.extensions = preset.extensions || {};
-                continue;
-            }
-
-            if (preset[key] !== undefined) {
-                if (isCheckbox) {
-                    updateCheckbox(selector, preset[key]);
-                } else {
-                    updateInput(selector, preset[key]);
+            for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
+                if (isConnection && !oai_settings.bind_preset_to_connection) {
+                    continue;
                 }
-                oai_settings[setting] = preset[key];
+
+                // Extensions don't need UI updates and shouldn't fallback to current settings
+                if (key === 'extensions') {
+                    oai_settings.extensions = preset.extensions || {};
+                    continue;
+                }
+
+                if (preset[key] !== undefined) {
+                    if (isCheckbox) {
+                        updateCheckbox(selector, preset[key]);
+                    } else {
+                        updateInput(selector, preset[key]);
+                    }
+                    oai_settings[setting] = preset[key];
+                }
             }
-        }
 
-        // These cannot be changed via preset if unbound to connection
-        if (oai_settings.bind_preset_to_connection) {
-            $('#chat_completion_source').trigger('change');
-            $('#openrouter_providers_chat').trigger('change');
-            $('#openrouter_quantizations_chat').trigger('change');
-            $('#nanogpt_provider').trigger('change');
-        }
+            // These cannot be changed via preset if unbound to connection
+            if (oai_settings.bind_preset_to_connection) {
+                $('#chat_completion_source').trigger('change');
+                $('#openrouter_providers_chat').trigger('change');
+                $('#openrouter_quantizations_chat').trigger('change');
+                $('#nanogpt_provider').trigger('change');
+            }
 
-        $('#openai_logit_bias_preset').trigger('change');
+            $('#openai_logit_bias_preset').trigger('change');
 
-        saveSettingsDebounced();
-        await eventSource.emit(event_types.OAI_PRESET_CHANGED_AFTER);
-        await eventSource.emit(event_types.PRESET_CHANGED, { apiId: 'openai', name: presetName });
-    });
+            saveSettingsDebounced();
+            await eventSource.emit(event_types.OAI_PRESET_CHANGED_AFTER);
+            await eventSource.emit(event_types.PRESET_CHANGED, { apiId: 'openai', name: presetName });
+        });
 }
 
 /**
@@ -5409,7 +5749,7 @@ function getChutesMaxContext(model, isUnlocked) {
     }
 
     if (Array.isArray(model_list)) {
-        const modelInfo = model_list.find(m => m.id === model);
+        const modelInfo = model_list.find((m) => m.id === model);
         if (modelInfo?.context_length) {
             return modelInfo.context_length;
         }
@@ -5429,7 +5769,7 @@ function getElectronHubMaxContext(model, isUnlocked) {
     }
 
     if (Array.isArray(model_list)) {
-        const modelInfo = model_list.find(m => m.id === model);
+        const modelInfo = model_list.find((m) => m.id === model);
         if (modelInfo?.tokens) {
             return modelInfo.tokens;
         }
@@ -5449,7 +5789,7 @@ function getNanoGptMaxContext(model, isUnlocked) {
     }
 
     if (Array.isArray(model_list)) {
-        const modelInfo = model_list.find(m => m.id === model);
+        const modelInfo = model_list.find((m) => m.id === model);
         if (modelInfo?.context_length) {
             return modelInfo.context_length;
         }
@@ -5681,13 +6021,20 @@ async function onModelChange() {
         oai_settings.workers_ai_model = value;
     }
 
-    if ([chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(oai_settings.chat_completion_source)) {
+    if (
+        [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(
+            oai_settings.chat_completion_source,
+        )
+    ) {
         const contextSize = getGeminiMaxContext(value, oai_settings.max_context_unlocked);
         const maxTemp = getGeminiMaxTemp(value);
         $('#openai_max_context').attr('max', contextSize);
         oai_settings.temp_openai = Math.min(maxTemp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', maxTemp).val(oai_settings.temp_openai).trigger('input');
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
     }
 
@@ -5695,14 +6042,17 @@ async function onModelChange() {
         if (oai_settings.max_context_unlocked) {
             $('#openai_max_context').attr('max', unlocked_max);
         } else {
-            const model = model_list.find(m => m.id == oai_settings.openrouter_model);
+            const model = model_list.find((m) => m.id == oai_settings.openrouter_model);
             if (model?.context_length) {
                 $('#openai_max_context').attr('max', model.context_length);
             } else {
                 $('#openai_max_context').attr('max', max_128k);
             }
         }
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
 
         if (value && (value.includes('claude') || value.includes('palm-2'))) {
@@ -5727,7 +6077,10 @@ async function onModelChange() {
             $('#openai_max_context').attr('max', max_200k);
         }
 
-        oai_settings.openai_max_context = Math.min(oai_settings.openai_max_context, Number($('#openai_max_context').attr('max')));
+        oai_settings.openai_max_context = Math.min(
+            oai_settings.openai_max_context,
+            Number($('#openai_max_context').attr('max')),
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
 
         $('#openai_reverse_proxy').attr('placeholder', 'https://api.anthropic.com/v1');
@@ -5736,9 +6089,16 @@ async function onModelChange() {
         $('#temp_openai').attr('max', claude_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
 
-    if ([chat_completion_sources.AZURE_OPENAI, chat_completion_sources.OPENAI].includes(oai_settings.chat_completion_source)) {
+    if (
+        [chat_completion_sources.AZURE_OPENAI, chat_completion_sources.OPENAI].includes(
+            oai_settings.chat_completion_source,
+        )
+    ) {
         $('#openai_max_context').attr('max', getMaxContextOpenAI(value));
-        oai_settings.openai_max_context = Math.min(oai_settings.openai_max_context, Number($('#openai_max_context').attr('max')));
+        oai_settings.openai_max_context = Math.min(
+            oai_settings.openai_max_context,
+            Number($('#openai_max_context').attr('max')),
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
 
         $('#openai_reverse_proxy').attr('placeholder', 'https://api.openai.com/v1');
@@ -5750,7 +6110,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.MISTRALAI) {
         const maxContext = getMistralMaxContext(oai_settings.mistralai_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(oai_settings.openai_max_context, Number($('#openai_max_context').attr('max')));
+        oai_settings.openai_max_context = Math.min(
+            oai_settings.openai_max_context,
+            Number($('#openai_max_context').attr('max')),
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(mistral_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', mistral_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5761,7 +6124,12 @@ async function onModelChange() {
             $('#openai_max_context').attr('max', unlocked_max);
         } else if (['command-light-nightly', 'command-light', 'command'].includes(oai_settings.cohere_model)) {
             $('#openai_max_context').attr('max', max_4k);
-        } else if (oai_settings.cohere_model.includes('command-r') || ['c4ai-aya-23', 'c4ai-aya-expanse-32b', 'command-nightly', 'command-a-vision-07-2025'].includes(oai_settings.cohere_model)) {
+        } else if (
+            oai_settings.cohere_model.includes('command-r') ||
+            ['c4ai-aya-23', 'c4ai-aya-expanse-32b', 'command-nightly', 'command-a-vision-07-2025'].includes(
+                oai_settings.cohere_model,
+            )
+        ) {
             $('#openai_max_context').attr('max', max_128k);
         } else if (['command-a-03-2025'].includes(oai_settings.cohere_model)) {
             $('#openai_max_context').attr('max', max_256k);
@@ -5772,7 +6140,10 @@ async function onModelChange() {
         } else {
             $('#openai_max_context').attr('max', max_4k);
         }
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', claude_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5780,7 +6151,9 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.PERPLEXITY) {
         if (oai_settings.max_context_unlocked) {
             $('#openai_max_context').attr('max', unlocked_max);
-        } else if (['sonar', 'sonar-reasoning', 'sonar-reasoning-pro', 'r1-1776'].includes(oai_settings.perplexity_model)) {
+        } else if (
+            ['sonar', 'sonar-reasoning', 'sonar-reasoning-pro', 'r1-1776'].includes(oai_settings.perplexity_model)
+        ) {
             $('#openai_max_context').attr('max', 127000);
         } else if (['sonar-pro'].includes(oai_settings.perplexity_model)) {
             $('#openai_max_context').attr('max', 200000);
@@ -5791,7 +6164,10 @@ async function onModelChange() {
         } else {
             $('#openai_max_context').attr('max', max_128k);
         }
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5800,7 +6176,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source == chat_completion_sources.GROQ) {
         const maxContext = getGroqMaxContext(oai_settings.groq_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5813,14 +6192,20 @@ async function onModelChange() {
             $('#openai_max_context').attr('max', max_256k);
         }
 
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.CUSTOM) {
         $('#openai_max_context').attr('max', unlocked_max);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5828,7 +6213,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source == chat_completion_sources.CHUTES) {
         const maxContext = getChutesMaxContext(oai_settings.chutes_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5839,7 +6227,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source == chat_completion_sources.ELECTRONHUB) {
         const maxContext = getElectronHubMaxContext(oai_settings.electronhub_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5850,7 +6241,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.NANOGPT) {
         const maxContext = getNanoGptMaxContext(oai_settings.nanogpt_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5863,7 +6257,10 @@ async function onModelChange() {
             $('#openai_max_context').attr('max', max_128k);
         }
 
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5871,7 +6268,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.DEEPSEEK) {
         const maxContext = oai_settings.max_context_unlocked ? unlocked_max : max_1mil;
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5880,12 +6280,16 @@ async function onModelChange() {
         if (oai_settings.max_context_unlocked) {
             $('#openai_max_context').attr('max', unlocked_max);
         } else {
-            const model = model_list.find(m => m.id === oai_settings.workers_ai_model);
-            const ctxProp = Array.isArray(model?.properties) && model.properties.find(p => p.property_id === 'context_window');
+            const model = model_list.find((m) => m.id === oai_settings.workers_ai_model);
+            const ctxProp =
+                Array.isArray(model?.properties) && model.properties.find((p) => p.property_id === 'context_window');
             const contextLength = ctxProp ? Number(ctxProp.value) : max_8k;
             $('#openai_max_context').attr('max', contextLength || max_8k);
         }
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         const workersAiMaxTemp = 5.0;
         oai_settings.temp_openai = Math.min(workersAiMaxTemp, oai_settings.temp_openai);
@@ -5894,7 +6298,10 @@ async function onModelChange() {
 
     if (oai_settings.chat_completion_source === chat_completion_sources.COMETAPI) {
         $('#openai_max_context').attr('max', oai_settings.max_context_unlocked ? unlocked_max : max_128k);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5915,7 +6322,10 @@ async function onModelChange() {
             $('#openai_max_context').attr('max', max_128k);
         }
 
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
     }
@@ -5925,7 +6335,7 @@ async function onModelChange() {
         if (oai_settings.max_context_unlocked) {
             maxContext = unlocked_max;
         } else {
-            const model = model_list.find(m => m.id === oai_settings.aimlapi_model);
+            const model = model_list.find((m) => m.id === oai_settings.aimlapi_model);
             maxContext = (model?.info?.contextLength ?? model?.context_length) || max_32k;
             console.log('[AI/ML API] Model CTX:', model?.info?.contextLength);
         }
@@ -5935,10 +6345,7 @@ async function onModelChange() {
             .val(Math.min(Number(oai_settings.openai_max_context), maxContext))
             .trigger('input');
 
-        $('#temp_openai')
-            .prop('max', oai_max_temp)
-            .val(Number(oai_settings.temp_openai))
-            .trigger('input');
+        $('#temp_openai').prop('max', oai_max_temp).val(Number(oai_settings.temp_openai)).trigger('input');
 
         oai_settings.openai_max_context = Number($('#openai_max_context').val());
         oai_settings.temp_openai = Number($('#temp_openai').val());
@@ -5957,7 +6364,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.MOONSHOT) {
         const maxContext = getMoonshotMaxContext(oai_settings.moonshot_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(claude_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', claude_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5966,7 +6376,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.FIREWORKS) {
         const maxContext = getFireworksMaxContext(oai_settings.fireworks_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5975,7 +6388,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.SILICONFLOW) {
         const maxContext = getSiliconflowMaxContext(oai_settings.siliconflow_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(oai_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', oai_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5984,7 +6400,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source === chat_completion_sources.MINIMAX) {
         const maxContext = oai_settings.minimax_model === 'M2-her' ? 65536 : 204800;
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(claude_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', claude_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -5993,7 +6412,10 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source == chat_completion_sources.ZAI) {
         const maxContext = getZaiMaxContext(oai_settings.zai_model, oai_settings.max_context_unlocked);
         $('#openai_max_context').attr('max', maxContext);
-        oai_settings.openai_max_context = Math.min(Number($('#openai_max_context').attr('max')), oai_settings.openai_max_context);
+        oai_settings.openai_max_context = Math.min(
+            Number($('#openai_max_context').attr('max')),
+            oai_settings.openai_max_context,
+        );
         $('#openai_max_context').val(oai_settings.openai_max_context).trigger('input');
         oai_settings.temp_openai = Math.min(claude_max_temp, oai_settings.temp_openai);
         $('#temp_openai').attr('max', claude_max_temp).val(oai_settings.temp_openai).trigger('input');
@@ -6007,7 +6429,11 @@ async function onModelChange() {
 }
 
 async function onNewPresetClick() {
-    const name = await Popup.show.input(t`Preset name:`, t`Hint: Use a character/group name to bind preset to a specific chat.`, oai_settings.preset_settings_openai);
+    const name = await Popup.show.input(
+        t`Preset name:`,
+        t`Hint: Use a character/group name to bind preset to a specific chat.`,
+        oai_settings.preset_settings_openai,
+    );
 
     if (!name) {
         return;
@@ -6027,42 +6453,97 @@ async function onConnectButtonClick(e) {
 
     /** @type {Object.<string, {key: string, selector: string, proxy?: boolean, keyless?: boolean}>} */
     const apiSourceConfig = {
-        [chat_completion_sources.OPENROUTER]: { key: SECRET_KEYS.OPENROUTER, selector: '#api_key_openrouter', proxy: false },
-        [chat_completion_sources.MAKERSUITE]: { key: SECRET_KEYS.MAKERSUITE, selector: '#api_key_makersuite', proxy: true },
+        [chat_completion_sources.OPENROUTER]: {
+            key: SECRET_KEYS.OPENROUTER,
+            selector: '#api_key_openrouter',
+            proxy: false,
+        },
+        [chat_completion_sources.MAKERSUITE]: {
+            key: SECRET_KEYS.MAKERSUITE,
+            selector: '#api_key_makersuite',
+            proxy: true,
+        },
         [chat_completion_sources.CLAUDE]: { key: SECRET_KEYS.CLAUDE, selector: '#api_key_claude', proxy: true },
         [chat_completion_sources.OPENAI]: { key: SECRET_KEYS.OPENAI, selector: '#api_key_openai', proxy: true },
         [chat_completion_sources.AI21]: { key: SECRET_KEYS.AI21, selector: '#api_key_ai21', proxy: false },
-        [chat_completion_sources.MISTRALAI]: { key: SECRET_KEYS.MISTRALAI, selector: '#api_key_mistralai', proxy: true },
-        [chat_completion_sources.CUSTOM]: { key: SECRET_KEYS.CUSTOM, selector: '#api_key_custom', proxy: false, keyless: true },
+        [chat_completion_sources.MISTRALAI]: {
+            key: SECRET_KEYS.MISTRALAI,
+            selector: '#api_key_mistralai',
+            proxy: true,
+        },
+        [chat_completion_sources.CUSTOM]: {
+            key: SECRET_KEYS.CUSTOM,
+            selector: '#api_key_custom',
+            proxy: false,
+            keyless: true,
+        },
         [chat_completion_sources.COHERE]: { key: SECRET_KEYS.COHERE, selector: '#api_key_cohere', proxy: false },
-        [chat_completion_sources.PERPLEXITY]: { key: SECRET_KEYS.PERPLEXITY, selector: '#api_key_perplexity', proxy: false },
+        [chat_completion_sources.PERPLEXITY]: {
+            key: SECRET_KEYS.PERPLEXITY,
+            selector: '#api_key_perplexity',
+            proxy: false,
+        },
         [chat_completion_sources.GROQ]: { key: SECRET_KEYS.GROQ, selector: '#api_key_groq', proxy: false },
-        [chat_completion_sources.SILICONFLOW]: { key: SECRET_KEYS.SILICONFLOW, selector: '#api_key_siliconflow', proxy: false },
-        [chat_completion_sources.ELECTRONHUB]: { key: SECRET_KEYS.ELECTRONHUB, selector: '#api_key_electronhub', proxy: false },
+        [chat_completion_sources.SILICONFLOW]: {
+            key: SECRET_KEYS.SILICONFLOW,
+            selector: '#api_key_siliconflow',
+            proxy: false,
+        },
+        [chat_completion_sources.ELECTRONHUB]: {
+            key: SECRET_KEYS.ELECTRONHUB,
+            selector: '#api_key_electronhub',
+            proxy: false,
+        },
         [chat_completion_sources.NANOGPT]: { key: SECRET_KEYS.NANOGPT, selector: '#api_key_nanogpt', proxy: false },
         [chat_completion_sources.DEEPSEEK]: { key: SECRET_KEYS.DEEPSEEK, selector: '#api_key_deepseek', proxy: true },
         [chat_completion_sources.XAI]: { key: SECRET_KEYS.XAI, selector: '#api_key_xai', proxy: true },
         [chat_completion_sources.AIMLAPI]: { key: SECRET_KEYS.AIMLAPI, selector: '#api_key_aimlapi', proxy: false },
         [chat_completion_sources.MOONSHOT]: { key: SECRET_KEYS.MOONSHOT, selector: '#api_key_moonshot', proxy: true },
-        [chat_completion_sources.FIREWORKS]: { key: SECRET_KEYS.FIREWORKS, selector: '#api_key_fireworks', proxy: false },
+        [chat_completion_sources.FIREWORKS]: {
+            key: SECRET_KEYS.FIREWORKS,
+            selector: '#api_key_fireworks',
+            proxy: false,
+        },
         [chat_completion_sources.COMETAPI]: { key: SECRET_KEYS.COMETAPI, selector: '#api_key_cometapi', proxy: false },
-        [chat_completion_sources.AZURE_OPENAI]: { key: SECRET_KEYS.AZURE_OPENAI, selector: '#api_key_azure_openai', proxy: false },
+        [chat_completion_sources.AZURE_OPENAI]: {
+            key: SECRET_KEYS.AZURE_OPENAI,
+            selector: '#api_key_azure_openai',
+            proxy: false,
+        },
         [chat_completion_sources.ZAI]: { key: SECRET_KEYS.ZAI, selector: '#api_key_zai', proxy: true },
         [chat_completion_sources.CHUTES]: { key: SECRET_KEYS.CHUTES, selector: '#api_key_chutes', proxy: false },
-        [chat_completion_sources.POLLINATIONS]: { key: SECRET_KEYS.POLLINATIONS, selector: '#api_key_pollinations', proxy: false, keyless: oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS },
-        [chat_completion_sources.WORKERS_AI]: { key: SECRET_KEYS.WORKERS_AI, selector: '#api_key_workers_ai', proxy: false },
+        [chat_completion_sources.POLLINATIONS]: {
+            key: SECRET_KEYS.POLLINATIONS,
+            selector: '#api_key_pollinations',
+            proxy: false,
+            keyless: oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS,
+        },
+        [chat_completion_sources.WORKERS_AI]: {
+            key: SECRET_KEYS.WORKERS_AI,
+            selector: '#api_key_workers_ai',
+            proxy: false,
+        },
         [chat_completion_sources.MINIMAX]: { key: SECRET_KEYS.MINIMAX, selector: '#api_key_minimax', proxy: false },
     };
 
     // Vertex AI Express version - use API key
     if (oai_settings.vertexai_auth_mode === 'express') {
-        apiSourceConfig[chat_completion_sources.VERTEXAI] = { key: SECRET_KEYS.VERTEXAI, selector: '#api_key_vertexai', proxy: true };
+        apiSourceConfig[chat_completion_sources.VERTEXAI] = {
+            key: SECRET_KEYS.VERTEXAI,
+            selector: '#api_key_vertexai',
+            proxy: true,
+        };
     }
 
     // Vertex AI Full version - use service account
-    if (oai_settings.chat_completion_source === chat_completion_sources.VERTEXAI && oai_settings.vertexai_auth_mode === 'full') {
+    if (
+        oai_settings.chat_completion_source === chat_completion_sources.VERTEXAI &&
+        oai_settings.vertexai_auth_mode === 'full'
+    ) {
         if (!secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT]) {
-            toastr.error(t`Service Account JSON is required for Vertex AI full version. Please validate and save your Service Account JSON.`);
+            toastr.error(
+                t`Service Account JSON is required for Vertex AI full version. Please validate and save your Service Account JSON.`,
+            );
             return;
         }
     }
@@ -6132,7 +6613,9 @@ function toggleChatCompletionForms() {
     } else if (oai_settings.chat_completion_source == chat_completion_sources.XAI) {
         $('#model_xai_select').trigger('change');
     } else if (oai_settings.chat_completion_source == chat_completion_sources.POLLINATIONS) {
-        $('#pollinations_key_section').toggle(oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.AUTHENTICATED);
+        $('#pollinations_key_section').toggle(
+            oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.AUTHENTICATED,
+        );
         $('#model_pollinations_select').trigger('change');
     } else if (oai_settings.chat_completion_source == chat_completion_sources.MOONSHOT) {
         $('#model_moonshot_select').trigger('change');
@@ -6166,7 +6649,7 @@ async function testApiConnection() {
     }
 
     try {
-        const reply = await sendOpenAIRequest('quiet', [{ 'role': 'user', 'content': 'Hi' }], new AbortController().signal);
+        const reply = await sendOpenAIRequest('quiet', [{ role: 'user', content: 'Hi' }], new AbortController().signal);
         console.log(reply);
         toastr.success(t`API connection successful!`);
     } catch (err) {
@@ -6193,20 +6676,29 @@ function onProxyAccessKeyShowClick() {
 async function onCustomizeParametersClick() {
     const template = $(await renderTemplateAsync('customEndpointAdditionalParameters'));
 
-    template.find('#custom_include_body').val(oai_settings.custom_include_body).on('input', function () {
-        oai_settings.custom_include_body = String($(this).val());
-        saveSettingsDebounced();
-    });
+    template
+        .find('#custom_include_body')
+        .val(oai_settings.custom_include_body)
+        .on('input', function () {
+            oai_settings.custom_include_body = String($(this).val());
+            saveSettingsDebounced();
+        });
 
-    template.find('#custom_exclude_body').val(oai_settings.custom_exclude_body).on('input', function () {
-        oai_settings.custom_exclude_body = String($(this).val());
-        saveSettingsDebounced();
-    });
+    template
+        .find('#custom_exclude_body')
+        .val(oai_settings.custom_exclude_body)
+        .on('input', function () {
+            oai_settings.custom_exclude_body = String($(this).val());
+            saveSettingsDebounced();
+        });
 
-    template.find('#custom_include_headers').val(oai_settings.custom_include_headers).on('input', function () {
-        oai_settings.custom_include_headers = String($(this).val());
-        saveSettingsDebounced();
-    });
+    template
+        .find('#custom_include_headers')
+        .val(oai_settings.custom_include_headers)
+        .on('input', function () {
+            oai_settings.custom_include_headers = String($(this).val());
+            saveSettingsDebounced();
+        });
 
     await callGenericPopup(template, POPUP_TYPE.TEXT, '', { wide: true, large: true });
 }
@@ -6291,57 +6783,95 @@ export function isImageInliningSupported() {
     switch (oai_settings.chat_completion_source) {
         case chat_completion_sources.OPENAI:
         case chat_completion_sources.AZURE_OPENAI: {
-            const modelToCheck = oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI
-                ? oai_settings.azure_openai_model
-                : oai_settings.openai_model;
-            return visionSupportedModels.some(model =>
-                modelToCheck.includes(model)
-                && ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'].some(x => !modelToCheck.includes(x)),
+            const modelToCheck =
+                oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI
+                    ? oai_settings.azure_openai_model
+                    : oai_settings.openai_model;
+            return visionSupportedModels.some(
+                (model) =>
+                    modelToCheck.includes(model) &&
+                    ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'].some((x) => !modelToCheck.includes(x)),
             );
         }
         case chat_completion_sources.MAKERSUITE:
-            return visionSupportedModels.some(model => oai_settings.google_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.google_model.includes(model));
         case chat_completion_sources.VERTEXAI:
-            return visionSupportedModels.some(model => oai_settings.vertexai_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
         case chat_completion_sources.CLAUDE:
-            return visionSupportedModels.some(model => oai_settings.claude_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.claude_model.includes(model));
         case chat_completion_sources.OPENROUTER:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.openrouter_model)?.architecture?.input_modalities?.includes('image'));
+            return (
+                Array.isArray(model_list) &&
+                model_list
+                    .find((m) => m.id === oai_settings.openrouter_model)
+                    ?.architecture?.input_modalities?.includes('image')
+            );
         case chat_completion_sources.CUSTOM:
             return true;
         case chat_completion_sources.MISTRALAI:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.mistralai_model)?.capabilities?.vision);
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.mistralai_model)?.capabilities?.vision
+            );
         case chat_completion_sources.COHERE:
-            return visionSupportedModels.some(model => oai_settings.cohere_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.cohere_model.includes(model));
         case chat_completion_sources.XAI:
             // TODO: xAI's /models endpoint doesn't return modality info
-            return visionSupportedModels.some(model => oai_settings.xai_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.xai_model.includes(model));
         case chat_completion_sources.AIMLAPI:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.aimlapi_model)?.features?.includes('openai/chat-completion.vision'));
+            return (
+                Array.isArray(model_list) &&
+                model_list
+                    .find((m) => m.id === oai_settings.aimlapi_model)
+                    ?.features?.includes('openai/chat-completion.vision')
+            );
         case chat_completion_sources.CHUTES:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.chutes_model)?.input_modalities?.includes('image'));
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.chutes_model)?.input_modalities?.includes('image')
+            );
         case chat_completion_sources.ELECTRONHUB:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.electronhub_model)?.metadata?.vision);
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.electronhub_model)?.metadata?.vision
+            );
         case chat_completion_sources.POLLINATIONS:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.pollinations_model)?.input_modalities?.includes('image'));
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.pollinations_model)?.input_modalities?.includes('image')
+            );
         case chat_completion_sources.COMETAPI:
             return true;
         case chat_completion_sources.MOONSHOT:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.moonshot_model)?.supports_image_in);
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.moonshot_model)?.supports_image_in
+            );
         case chat_completion_sources.NANOGPT:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.nanogpt_model)?.capabilities?.vision);
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.nanogpt_model)?.capabilities?.vision
+            );
         case chat_completion_sources.ZAI:
-            return visionSupportedModels.some(model => oai_settings.zai_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.zai_model.includes(model));
         case chat_completion_sources.SILICONFLOW:
-            return visionSupportedModels.some(model => oai_settings.siliconflow_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.siliconflow_model.includes(model));
         case chat_completion_sources.DEEPSEEK:
-            return visionSupportedModels.some(model => oai_settings.deepseek_model.includes(model));
+            return visionSupportedModels.some((model) => oai_settings.deepseek_model.includes(model));
         case chat_completion_sources.WORKERS_AI: {
-            const waiModel = Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.workers_ai_model);
-            return Boolean(waiModel && Array.isArray(waiModel.properties) && waiModel.properties.some(p => p.property_id === 'vision' && p.value === 'true'));
+            const waiModel =
+                Array.isArray(model_list) && model_list.find((m) => m.id === oai_settings.workers_ai_model);
+            return Boolean(
+                waiModel &&
+                Array.isArray(waiModel.properties) &&
+                waiModel.properties.some((p) => p.property_id === 'vision' && p.value === 'true'),
+            );
         }
         case chat_completion_sources.FIREWORKS:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.fireworks_model)?.supports_image_input);
+            return (
+                Array.isArray(model_list) &&
+                model_list.find((m) => m.id === oai_settings.fireworks_model)?.supports_image_input
+            );
         default:
             return false;
     }
@@ -6371,13 +6901,18 @@ export function isVideoInliningSupported() {
 
     switch (oai_settings.chat_completion_source) {
         case chat_completion_sources.MAKERSUITE:
-            return videoSupportedModels.some(model => oai_settings.google_model.includes(model));
+            return videoSupportedModels.some((model) => oai_settings.google_model.includes(model));
         case chat_completion_sources.VERTEXAI:
-            return videoSupportedModels.some(model => oai_settings.vertexai_model.includes(model));
+            return videoSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
         case chat_completion_sources.OPENROUTER:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.openrouter_model)?.architecture?.input_modalities?.includes('video'));
+            return (
+                Array.isArray(model_list) &&
+                model_list
+                    .find((m) => m.id === oai_settings.openrouter_model)
+                    ?.architecture?.input_modalities?.includes('video')
+            );
         case chat_completion_sources.ZAI:
-            return videoSupportedModels.some(model => oai_settings.zai_model.includes(model));
+            return videoSupportedModels.some((model) => oai_settings.zai_model.includes(model));
         default:
             return false;
     }
@@ -6407,13 +6942,18 @@ export function isAudioInliningSupported() {
 
     switch (oai_settings.chat_completion_source) {
         case chat_completion_sources.OPENAI:
-            return audioSupportedModels.some(model => oai_settings.openai_model.includes(model));
+            return audioSupportedModels.some((model) => oai_settings.openai_model.includes(model));
         case chat_completion_sources.MAKERSUITE:
-            return audioSupportedModels.some(model => oai_settings.google_model.includes(model));
+            return audioSupportedModels.some((model) => oai_settings.google_model.includes(model));
         case chat_completion_sources.VERTEXAI:
-            return audioSupportedModels.some(model => oai_settings.vertexai_model.includes(model));
+            return audioSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
         case chat_completion_sources.OPENROUTER:
-            return (Array.isArray(model_list) && model_list.find(m => m.id === oai_settings.openrouter_model)?.architecture?.input_modalities?.includes('audio'));
+            return (
+                Array.isArray(model_list) &&
+                model_list
+                    .find((m) => m.id === oai_settings.openrouter_model)
+                    ?.architecture?.input_modalities?.includes('audio')
+            );
         case chat_completion_sources.CUSTOM:
             return true;
         default:
@@ -6455,9 +6995,13 @@ function getEffectiveToolReasoningMode(settings = oai_settings) {
  */
 export function isReasoningSignatureSupported(settings = oai_settings) {
     // If it's Vertex AI or Makersuite, that's OK - convertGooglePrompt() will handle it later
-    const isGoogle = [chat_completion_sources.VERTEXAI, chat_completion_sources.MAKERSUITE].includes(settings.chat_completion_source);
+    const isGoogle = [chat_completion_sources.VERTEXAI, chat_completion_sources.MAKERSUITE].includes(
+        settings.chat_completion_source,
+    );
     // Need a more crunchy check for OpenRouter: look for Gemini models
-    const isOpenRouterGemini = settings.chat_completion_source === chat_completion_sources.OPENROUTER && /google\/gemini/i.test(settings.openrouter_model);
+    const isOpenRouterGemini =
+        settings.chat_completion_source === chat_completion_sources.OPENROUTER &&
+        /google\/gemini/i.test(settings.openrouter_model);
     return isGoogle || isOpenRouterGemini;
 }
 
@@ -6487,7 +7031,7 @@ export function loadProxyPresets(settings) {
 }
 
 function setProxyPreset(name, url, password) {
-    const preset = proxies.find(p => p.name === name);
+    const preset = proxies.find((p) => p.name === name);
     if (preset) {
         preset.url = url;
         preset.password = password;
@@ -6508,7 +7052,7 @@ function setProxyPreset(name, url, password) {
 
 function onProxyPresetChange() {
     const value = String($('#openai_proxy_preset').find(':selected').val());
-    const selectedPreset = proxies.find(preset => preset.name === value);
+    const selectedPreset = proxies.find((preset) => preset.name === value);
 
     if (selectedPreset) {
         setProxyPreset(selectedPreset.name, selectedPreset.url, selectedPreset.password);
@@ -6538,7 +7082,7 @@ $('#save_proxy').on('click', async function () {
 
 $('#delete_proxy').on('click', async function () {
     const presetName = $('#openai_reverse_proxy_name').val();
-    const index = proxies.findIndex(preset => preset.name === presetName);
+    const index = proxies.findIndex((preset) => preset.name === presetName);
 
     if (index !== -1) {
         proxies.splice(index, 1);
@@ -6570,7 +7114,7 @@ function runProxyCallback(_, value) {
         return selected_proxy?.name || '';
     }
 
-    const proxyNames = proxies.map(preset => preset.name);
+    const proxyNames = proxies.map((preset) => preset.name);
     const fuse = new Fuse(proxyNames);
     const result = fuse.search(value);
 
@@ -6594,7 +7138,9 @@ function onVertexAIAuthModeChange() {
     $('#vertexai_form [data-mode]').each(function () {
         const mode = $(this).data('mode');
         $(this).toggle(mode === authMode);
-        $(this).find('option').toggle(mode === authMode);
+        $(this)
+            .find('option')
+            .toggle(mode === authMode);
     });
 
     saveSettingsDebounced();
@@ -6614,7 +7160,7 @@ async function onVertexAIValidateServiceAccount() {
     try {
         const serviceAccount = JSON.parse(jsonContent);
         const requiredFields = ['type', 'project_id', 'private_key', 'client_email', 'client_id'];
-        const missingFields = requiredFields.filter(field => !serviceAccount[field]);
+        const missingFields = requiredFields.filter((field) => !serviceAccount[field]);
 
         if (missingFields.length > 0) {
             toastr.error(t`Missing required fields: ${missingFields.join(', ')}`);
@@ -6633,7 +7179,10 @@ async function onVertexAIValidateServiceAccount() {
         await writeSecret(SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT, jsonContent, keyLabel);
 
         // Show success status
-        updateVertexAIServiceAccountStatus(true, `Project: ${serviceAccount.project_id}, Email: ${serviceAccount.client_email}`);
+        updateVertexAIServiceAccountStatus(
+            true,
+            `Project: ${serviceAccount.project_id}, Email: ${serviceAccount.client_email}`,
+        );
 
         toastr.success(t`Service Account JSON is valid and saved securely`);
         saveSettingsDebounced();
@@ -6674,7 +7223,7 @@ function onVertexAIServiceAccountJsonChange() {
         try {
             const serviceAccount = JSON.parse(jsonContent);
             const requiredFields = ['type', 'project_id', 'private_key', 'client_email'];
-            const hasAllFields = requiredFields.every(field => serviceAccount[field]);
+            const hasAllFields = requiredFields.every((field) => serviceAccount[field]);
 
             if (hasAllFields && serviceAccount.type === 'service_account') {
                 updateVertexAIServiceAccountStatus(false, t`JSON appears valid - click "Validate JSON" to save`);
@@ -6735,21 +7284,23 @@ function updateFeatureSupportFlags() {
 }
 
 export function initOpenAI() {
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'proxy',
-        callback: runProxyCallback,
-        returns: 'current proxy',
-        namedArgumentList: [],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: () => proxies.map(preset => new SlashCommandEnumValue(preset.name, preset.url)),
-            }),
-        ],
-        helpString: 'Sets a proxy preset by name.',
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'proxy',
+            callback: runProxyCallback,
+            returns: 'current proxy',
+            namedArgumentList: [],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: () => proxies.map((preset) => new SlashCommandEnumValue(preset.name, preset.url)),
+                }),
+            ],
+            helpString: 'Sets a proxy preset by name.',
+        }),
+    );
 
     $('#test_api_button').on('click', testApiConnection);
 
@@ -7316,7 +7867,9 @@ export function initOpenAI() {
     });
     $('#pollinations_endpoint').on('input', function () {
         oai_settings.pollinations_endpoint = String($(this).val());
-        $('#pollinations_key_section').toggle(oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.AUTHENTICATED);
+        $('#pollinations_key_section').toggle(
+            oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.AUTHENTICATED,
+        );
         reconnectOpenAi();
         saveSettingsDebounced();
     });

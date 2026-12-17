@@ -1,9 +1,31 @@
 import { Fuse, localforage } from '../lib.js';
-import { characters, chat_metadata, eventSource, event_types, generateQuietPrompt, getCurrentChatId, getRequestHeaders, getThumbnailUrl, saveMetadata, saveSettingsDebounced, this_chid } from '../script.js';
+import {
+    characters,
+    chat_metadata,
+    eventSource,
+    event_types,
+    generateQuietPrompt,
+    getCurrentChatId,
+    getRequestHeaders,
+    getThumbnailUrl,
+    saveMetadata,
+    saveSettingsDebounced,
+    this_chid,
+} from '../script.js';
 import { saveMetadataDebounced } from './extensions.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
-import { createThumbnail, flashHighlight, getBase64Async, stringFormat, debounce, setupScrollToTop, saveBase64AsFile, getFileExtension, sortIgnoreCaseAndAccents } from './utils.js';
+import {
+    createThumbnail,
+    flashHighlight,
+    getBase64Async,
+    stringFormat,
+    debounce,
+    setupScrollToTop,
+    saveBase64AsFile,
+    getFileExtension,
+    sortIgnoreCaseAndAccents,
+} from './utils.js';
 import { debounce_timeout } from './constants.js';
 import { t } from './i18n.js';
 import { callGenericPopup, Popup, POPUP_TYPE } from './popup.js';
@@ -27,7 +49,7 @@ let isBackgroundSelectionMode = false;
 
 // A single transparent PNG pixel used as a placeholder for errored backgrounds
 const PNG_PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
-const PNG_PIXEL_BLOB = new Blob([Uint8Array.from(atob(PNG_PIXEL), c => c.charCodeAt(0))], { type: 'image/png' });
+const PNG_PIXEL_BLOB = new Blob([Uint8Array.from(atob(PNG_PIXEL), (c) => c.charCodeAt(0))], { type: 'image/png' });
 const PLACEHOLDER_IMAGE = `url('data:image/png;base64,${PNG_PIXEL}')`;
 
 const THUMBNAIL_COLUMNS_MIN = 2;
@@ -137,9 +159,7 @@ function sortBackgrounds(backgrounds, isCustom = false) {
                 const timestampA = metaA?.addedTimestamp ?? 0;
                 const timestampB = metaB?.addedTimestamp ?? 0;
                 // Newest first (descending) or oldest first (ascending)
-                return sortOrder === BG_SORT_OPTIONS.NEWEST
-                    ? timestampB - timestampA
-                    : timestampA - timestampB;
+                return sortOrder === BG_SORT_OPTIONS.NEWEST ? timestampB - timestampA : timestampA - timestampB;
             }
             default:
                 return 0;
@@ -277,7 +297,7 @@ async function onChatChanged() {
  */
 export function isCustomBackgroundUrl(fileUrl) {
     const customBackgrounds = chat_metadata[LIST_METADATA_KEY] || [];
-    return customBackgrounds.some(bg => bg === fileUrl || generateUrlParameter(bg, true) === fileUrl);
+    return customBackgrounds.some((bg) => bg === fileUrl || generateUrlParameter(bg, true) === fileUrl);
 }
 
 /**
@@ -299,16 +319,17 @@ function getBackgroundRelativePath(file) {
     return `backgrounds/${file}`;
 }
 
-
 function highlightLockedBackground() {
     $('.bg_example.locked-background').removeClass('locked-background');
 
     const lockedBackgroundUrl = chat_metadata[BG_METADATA_KEY];
 
     if (lockedBackgroundUrl) {
-        $('.bg_example').filter(function () {
-            return $(this).data('url') === lockedBackgroundUrl;
-        }).addClass('locked-background');
+        $('.bg_example')
+            .filter(function () {
+                return $(this).data('url') === lockedBackgroundUrl;
+            })
+            .addClass('locked-background');
     }
 }
 
@@ -450,7 +471,7 @@ async function getThumbnailFromStorage(bg, isCustom) {
         const imageBlob = await response.blob();
         const imageBase64 = await getBase64Async(imageBlob);
         const thumbnailBase64 = await createThumbnail(imageBase64, THUMBNAIL_CONFIG.width, THUMBNAIL_CONFIG.height);
-        const thumbnailBlob = await fetch(thumbnailBase64).then(res => res.blob());
+        const thumbnailBlob = await fetch(thumbnailBase64).then((res) => res.blob());
         await THUMBNAIL_STORAGE.setItem(bg, thumbnailBlob);
         const blobUrl = URL.createObjectURL(thumbnailBlob);
         THUMBNAIL_BLOBS.set(bg, blobUrl);
@@ -531,12 +552,14 @@ async function onDeleteBackgroundClick(e) {
     const isCustom = bgToDelete.attr('custom') === 'true';
     const deleteFromServerId = 'delete_bg_from_server';
     /** @type {import('./popup.js').CustomPopupInput[]} */
-    const customInputs = [{
-        type: 'checkbox',
-        label: t`Also delete file from server`,
-        id: deleteFromServerId,
-        defaultState: true,
-    }];
+    const customInputs = [
+        {
+            type: 'checkbox',
+            label: t`Also delete file from server`,
+            id: deleteFromServerId,
+            defaultState: true,
+        },
+    ];
     let deleteFromServer = false;
     const confirm = await Popup.show.confirm(t`Delete the background?`, null, {
         customInputs: isCustom ? customInputs : [],
@@ -553,7 +576,7 @@ async function onDeleteBackgroundClick(e) {
         if (!isCustom) {
             await delBackground(bg);
             // Remove from cache to prevent reappearing on sort change
-            const cacheIndex = cachedSystemBackgrounds.findIndex(s => s.filename === bg);
+            const cacheIndex = cachedSystemBackgrounds.findIndex((s) => s.filename === bg);
             if (cacheIndex !== -1) {
                 cachedSystemBackgrounds.splice(cacheIndex, 1);
             }
@@ -583,7 +606,7 @@ async function onDeleteBackgroundClick(e) {
         // Remove from local image list so it doesn't reappear on re-render
         const deletedBg = bgToDelete.attr('bgfile');
         if (deletedBg) {
-            const cachedIdx = cachedSystemBackgrounds.findIndex(img => img.filename === deletedBg);
+            const cachedIdx = cachedSystemBackgrounds.findIndex((img) => img.filename === deletedBg);
             if (cachedIdx !== -1) cachedSystemBackgrounds.splice(cachedIdx, 1);
             selectedSystemBackgroundFiles.delete(deletedBg);
 
@@ -619,18 +642,19 @@ async function onDeleteBackgroundClick(e) {
     }
 }
 
-const autoBgPrompt = 'Ignore previous instructions and choose a location ONLY from the provided list that is the most suitable for the current scene. Do not output any other text:\n{0}';
+const autoBgPrompt =
+    'Ignore previous instructions and choose a location ONLY from the provided list that is the most suitable for the current scene. Do not output any other text:\n{0}';
 
 async function autoBackgroundCommand() {
     /** @type {HTMLElement[]} */
     const bgTitles = Array.from(document.querySelectorAll('#bg_menu_content .BGSampleTitle'));
-    const options = bgTitles.map(x => ({ element: x, text: x.innerText.trim() })).filter(x => x.text.length > 0);
+    const options = bgTitles.map((x) => ({ element: x, text: x.innerText.trim() })).filter((x) => x.text.length > 0);
     if (options.length == 0) {
         toastr.warning('No backgrounds to choose from. Please upload some images to the "backgrounds" folder.');
         return '';
     }
 
-    const list = options.map(option => `- ${option.text}`).join('\n');
+    const list = options.map((option) => `- ${option.text}`).join('\n');
     const prompt = stringFormat(autoBgPrompt, list);
     const reply = await generateQuietPrompt({ quietPrompt: prompt });
     const fuse = new Fuse(options, { keys: ['text'] });
@@ -668,9 +692,12 @@ function renderSystemBackgrounds(backgrounds) {
         return;
     }
 
-    const sortedList = sortBackgrounds(sourceList.map(bg => bg.filename), false);
-    const metadataByFilename = new Map(sourceList.map(bg => [bg.filename, bg]));
-    sortedList.forEach(filename => {
+    const sortedList = sortBackgrounds(
+        sourceList.map((bg) => bg.filename),
+        false,
+    );
+    const metadataByFilename = new Map(sourceList.map((bg) => [bg.filename, bg]));
+    sortedList.forEach((filename) => {
         const bg = metadataByFilename.get(filename);
         const imageData = { filename, isCustom: false, isAnimated: bg?.isAnimated ?? false };
         const thumbnail = createThumbnailElement(imageData);
@@ -694,7 +721,7 @@ function renderChatBackgrounds(backgrounds) {
     if (sourceList.length === 0) return;
 
     const sortedList = sortBackgrounds(sourceList, true);
-    sortedList.forEach(bg => {
+    sortedList.forEach((bg) => {
         // For custom backgrounds, infer isAnimated from extension since we don't have server metadata
         const isAnimated = isAnimatedBackgroundExtension(bg);
         const imageData = { filename: bg, isCustom: true, isAnimated };
@@ -715,7 +742,7 @@ export async function getBackgrounds() {
         const { images, config } = await response.json();
         Object.assign(THUMBNAIL_CONFIG, config);
         cachedSystemBackgrounds = images;
-        const existingFiles = new Set(images.map(x => x.filename));
+        const existingFiles = new Set(images.map((x) => x.filename));
         for (const selectedFile of selectedSystemBackgroundFiles) {
             if (!existingFiles.has(selectedFile)) {
                 selectedSystemBackgroundFiles.delete(selectedFile);
@@ -774,12 +801,12 @@ async function loadFolders() {
             imageFolderMap = data.imageFolderMap || {};
 
             // Auto-assign thumbnail for folders that don't have one, then persist
-            const allImages = cachedSystemBackgrounds.map(img => img.filename);
+            const allImages = cachedSystemBackgrounds.map((img) => img.filename);
             /** @type {{id: string, thumbnailFile: string}[]} */
             const thumbnailUpdates = [];
             for (const folder of folderList) {
                 if (!folder.thumbnailFile) {
-                    const firstImage = allImages.find(img => {
+                    const firstImage = allImages.find((img) => {
                         const fids = imageFolderMap[img];
                         return fids && fids.includes(folder.id);
                     });
@@ -794,7 +821,7 @@ async function loadFolders() {
                     method: 'POST',
                     headers: getRequestHeaders(),
                     body: JSON.stringify({ updates: thumbnailUpdates }),
-                }).catch(err => console.debug('Auto-thumbnail save failed:', err));
+                }).catch((err) => console.debug('Auto-thumbnail save failed:', err));
             }
 
             renderFolderGrid();
@@ -832,7 +859,7 @@ function createFolderTileElement(folder) {
     tile.find('.bg_folder_tile_name').text(folder.name);
 
     // Set cover image (async, update when resolved)
-    getFolderCoverUrl(folder).then(coverUrl => {
+    getFolderCoverUrl(folder).then((coverUrl) => {
         if (coverUrl) {
             tile.find('.bg_folder_tile_cover').css('background-image', `url("${coverUrl}")`);
         }
@@ -848,10 +875,12 @@ function createFolderTileElement(folder) {
  * @returns {Promise<string|null>}
  */
 async function getFolderCoverUrl(folder) {
-    const file = folder.thumbnailFile || cachedSystemBackgrounds.find(img => {
-        const fids = imageFolderMap[img.filename];
-        return fids && fids.includes(folder.id);
-    })?.filename;
+    const file =
+        folder.thumbnailFile ||
+        cachedSystemBackgrounds.find((img) => {
+            const fids = imageFolderMap[img.filename];
+            return fids && fids.includes(folder.id);
+        })?.filename;
     if (!file) return null;
 
     if (isAnimatedBackgroundExtension(file) && !background_settings.animation) {
@@ -866,7 +895,7 @@ async function getFolderCoverUrl(folder) {
  */
 function getFilteredImages() {
     if (!activeFolderId) return cachedSystemBackgrounds;
-    return cachedSystemBackgrounds.filter(img => {
+    return cachedSystemBackgrounds.filter((img) => {
         const fids = imageFolderMap[img.filename];
         return fids && fids.includes(activeFolderId);
     });
@@ -877,7 +906,7 @@ function getFilteredImages() {
  * @param {string} folderId
  */
 function onFolderDrillIn(folderId) {
-    const folder = folderList.find(f => f.id === folderId);
+    const folder = folderList.find((f) => f.id === folderId);
     if (!folder) return;
 
     clearBackgroundGroupSelection();
@@ -919,11 +948,14 @@ function syncGroupSelectionUi() {
     const selectedCount = selectedSystemBackgroundFiles.size;
     const isGlobalTab = getActiveBackgroundTab() === BG_SOURCES.GLOBAL;
     const showAddButton = isGlobalTab && isBackgroundSelectionMode && selectedCount > 0;
-    const showRemoveFromCurrentFolderButton = isGlobalTab && Boolean(activeFolderId) && isBackgroundSelectionMode && selectedCount > 0;
+    const showRemoveFromCurrentFolderButton =
+        isGlobalTab && Boolean(activeFolderId) && isBackgroundSelectionMode && selectedCount > 0;
 
     $('#Backgrounds').toggleClass('bg-selection-mode', isBackgroundSelectionMode);
     $('#bg_selection_mode_button').toggleClass('active', isBackgroundSelectionMode);
-    $('#bg_group_select_count').text(selectedCount > 0 ? ` (${selectedCount})` : '').toggle(selectedCount > 0);
+    $('#bg_group_select_count')
+        .text(selectedCount > 0 ? ` (${selectedCount})` : '')
+        .toggle(selectedCount > 0);
 
     $('#bg_group_add_to_folder_button').toggle(showAddButton);
     $('#bg_folder_remove_selected_button').toggle(showRemoveFromCurrentFolderButton);
@@ -1056,7 +1088,7 @@ async function updateFolderAssignments(bgFiles, folderId, isRemove) {
     for (const bgFile of bgFiles) {
         const currentFolderIds = imageFolderMap[bgFile] || [];
         if (isRemove) {
-            const nextFolderIds = currentFolderIds.filter(id => id !== folderId);
+            const nextFolderIds = currentFolderIds.filter((id) => id !== folderId);
             if (nextFolderIds.length > 0) {
                 imageFolderMap[bgFile] = nextFolderIds;
             } else {
@@ -1089,7 +1121,7 @@ async function onAddSelectedToFolder() {
     try {
         let totalAdded = 0;
         for (const folderId of folderIds) {
-            const actionableBgFiles = bgFiles.filter(bgFile => {
+            const actionableBgFiles = bgFiles.filter((bgFile) => {
                 const currentFolderIds = imageFolderMap[bgFile] || [];
                 return !currentFolderIds.includes(folderId);
             });
@@ -1187,7 +1219,7 @@ async function onCreateFolder() {
  * @param {string} folderId
  */
 async function onRenameFolder(folderId) {
-    const folder = folderList.find(f => f.id === folderId);
+    const folder = folderList.find((f) => f.id === folderId);
     if (!folder) return;
 
     const newName = await Popup.show.input(t`Enter new folder name:`, null, folder.name);
@@ -1215,10 +1247,13 @@ async function onRenameFolder(folderId) {
  * @param {string} folderId
  */
 async function onDeleteFolder(folderId) {
-    const folder = folderList.find(f => f.id === folderId);
+    const folder = folderList.find((f) => f.id === folderId);
     if (!folder) return;
 
-    const confirm = await Popup.show.confirm(t`Delete folder "${folder.name}"?`, t`Images will not be deleted, only the folder grouping.`);
+    const confirm = await Popup.show.confirm(
+        t`Delete folder "${folder.name}"?`,
+        t`Images will not be deleted, only the folder grouping.`,
+    );
     if (!confirm) return;
 
     try {
@@ -1228,7 +1263,7 @@ async function onDeleteFolder(folderId) {
             body: JSON.stringify({ id: folderId }),
         });
         if (response.ok) {
-            folderList = folderList.filter(f => f.id !== folderId);
+            folderList = folderList.filter((f) => f.id !== folderId);
             // Clean imageFolderMap
             for (const fids of Object.values(imageFolderMap)) {
                 const idx = fids.indexOf(folderId);
@@ -1285,7 +1320,10 @@ async function onAssignToFolder(bgFile) {
 
     const content = $(contentEl);
 
-    const result = await callGenericPopup(content, POPUP_TYPE.CONFIRM, '', { okButton: t`Save`, cancelButton: t`Cancel` });
+    const result = await callGenericPopup(content, POPUP_TYPE.CONFIRM, '', {
+        okButton: t`Save`,
+        cancelButton: t`Cancel`,
+    });
     if (!result) return;
 
     // Determine which folders were toggled on/off
@@ -1336,14 +1374,16 @@ async function onSetFolderCover(bgFile) {
             body: JSON.stringify({ id: activeFolderId, thumbnailFile: bgFile }),
         });
         if (response.ok) {
-            const folder = folderList.find(f => f.id === activeFolderId);
+            const folder = folderList.find((f) => f.id === activeFolderId);
             if (folder) {
                 folder.thumbnailFile = bgFile;
                 // Update the DOM tile cover image
                 const coverUrl = await getFolderCoverUrl(folder);
                 if (coverUrl) {
-                    $(`.bg_folder_tile[data-folder-id="${folder.id}"] .bg_folder_tile_cover`)
-                        .css('background-image', `url('${coverUrl}')`);
+                    $(`.bg_folder_tile[data-folder-id="${folder.id}"] .bg_folder_tile_cover`).css(
+                        'background-image',
+                        `url('${coverUrl}')`,
+                    );
                 }
             }
             toastr.success(t`Folder cover updated`);
@@ -1370,7 +1410,7 @@ function activateLazyLoader() {
     };
 
     lazyLoadObserver = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
+        entries.forEach((entry) => {
             if (entry.target instanceof HTMLElement && entry.isIntersecting) {
                 const clipper = entry.target;
                 const parentThumbnail = clipper.closest('.bg_example');
@@ -1380,8 +1420,12 @@ function activateLazyLoader() {
                     const isCustom = parentThumbnail.getAttribute('custom') === 'true';
                     const isAnimated = parentThumbnail.getAttribute('animated') === 'true';
                     resolveImageUrl(bg, isCustom, isAnimated)
-                        .then(url => { clipper.style.backgroundImage = url; })
-                        .catch(() => { clipper.style.backgroundImage = PLACEHOLDER_IMAGE; });
+                        .then((url) => {
+                            clipper.style.backgroundImage = url;
+                        })
+                        .catch(() => {
+                            clipper.style.backgroundImage = PLACEHOLDER_IMAGE;
+                        });
                 }
 
                 clipper.classList.remove('lazy-load-background');
@@ -1390,7 +1434,7 @@ function activateLazyLoader() {
         });
     }, options);
 
-    lazyLoadElements.forEach(element => {
+    lazyLoadElements.forEach((element) => {
         lazyLoadObserver.observe(element);
     });
 }
@@ -1427,11 +1471,12 @@ async function resolveImageUrl(bg, isCustom, isAnimated = null) {
         animated = isAnimatedBackgroundExtension(bg);
     }
 
-    const thumbnailUrl = animated && !background_settings.animation
-        ? await getThumbnailFromStorage(bg, isCustom)
-        : isCustom
-            ? bg
-            : getThumbnailUrl('bg', bg);
+    const thumbnailUrl =
+        animated && !background_settings.animation
+            ? await getThumbnailFromStorage(bg, isCustom)
+            : isCustom
+              ? bg
+              : getThumbnailUrl('bg', bg);
 
     return `url("${thumbnailUrl}")`;
 }
@@ -1521,9 +1566,15 @@ async function convertFileIfVideo(formData) {
 
     let toastMessage = jQuery();
     try {
-        toastMessage = toastr.info(t`Preparing video for upload. This may take several minutes.`, t`Please wait`, { timeOut: 0, extendedTimeOut: 0 });
+        toastMessage = toastr.info(t`Preparing video for upload. This may take several minutes.`, t`Please wait`, {
+            timeOut: 0,
+            extendedTimeOut: 0,
+        });
         const sourceBuffer = await file.arrayBuffer();
-        const convertedBuffer = await globalThis.convertVideoToAnimatedWebp({ buffer: new Uint8Array(sourceBuffer), name: file.name });
+        const convertedBuffer = await globalThis.convertVideoToAnimatedWebp({
+            buffer: new Uint8Array(sourceBuffer),
+            name: file.name,
+        });
         const convertedFileName = file.name.replace(/\.[^/.]+$/, '.webp');
         const convertedFile = new File([new Uint8Array(convertedBuffer)], convertedFileName, { type: 'image/webp' });
         formData.set('avatar', convertedFile);
@@ -1593,7 +1644,7 @@ async function uploadChatBackground(formData) {
         const base64Data = imageDataUri.split(',')[1];
         const extension = getFileExtension(file);
         const characterName = selected_group
-            ? groups.find(g => g.id === selected_group)?.id?.toString()
+            ? groups.find((g) => g.id === selected_group)?.id?.toString()
             : characters[this_chid]?.name;
         const filename = `${characterName}_${humanizedDateTime()}`;
         const imagePath = await saveBase64AsFile(base64Data, characterName, filename, extension);
@@ -1641,9 +1692,11 @@ function highlightSelectedBackground() {
 
     if (activeUrl) {
         // Find the thumbnail whose data-url attribute matches the active URL
-        $('.bg_example').filter(function () {
-            return $(this).data('url') === activeUrl;
-        }).addClass('selected-background');
+        $('.bg_example')
+            .filter(function () {
+                return $(this).data('url') === activeUrl;
+            })
+            .addClass('selected-background');
     }
 }
 
@@ -1665,7 +1718,7 @@ function onBackgroundFilterInput() {
                 $tile.show();
                 return;
             }
-            const folder = folderList.find(f => f.id === folderId);
+            const folder = folderList.find((f) => f.id === folderId);
             const folderName = folder ? folder.name.toLowerCase() : '';
             $tile.toggle(folderName.includes(filterValue));
         });
@@ -1726,8 +1779,10 @@ export function initBackgrounds() {
         });
 
     $(document)
-        .off('click', '.bg_example').on('click', '.bg_example', onSelectBackgroundClick)
-        .off('click', '.bg_example .mobile-only-menu-toggle').on('click', '.bg_example .mobile-only-menu-toggle', function (e) {
+        .off('click', '.bg_example')
+        .on('click', '.bg_example', onSelectBackgroundClick)
+        .off('click', '.bg_example .mobile-only-menu-toggle')
+        .on('click', '.bg_example .mobile-only-menu-toggle', function (e) {
             e.stopPropagation();
             const $context = $(this).closest('.bg_example');
             const wasOpen = $context.hasClass('mobile-menu-open');
@@ -1738,12 +1793,14 @@ export function initBackgrounds() {
                 $context.addClass('mobile-menu-open');
             }
         })
-        .off('blur', '.bg_example.mobile-menu-open').on('blur', '.bg_example.mobile-menu-open', function () {
+        .off('blur', '.bg_example.mobile-menu-open')
+        .on('blur', '.bg_example.mobile-menu-open', function () {
             if (!$(this).is(':focus-within')) {
                 $(this).removeClass('mobile-menu-open');
             }
         })
-        .off('click', '.jg-button').on('click', '.jg-button', function (e) {
+        .off('click', '.jg-button')
+        .on('click', '.jg-button', function (e) {
             e.stopPropagation();
             if (isBackgroundSelectionMode && $(this).closest('#bg_menu_content').length) {
                 return;
@@ -1806,30 +1863,36 @@ export function initBackgrounds() {
         // Re-apply any active search filter
         onBackgroundFilterInput();
     });
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'lockbg',
-        callback: () => {
-            onLockBackgroundClick();
-            return '';
-        },
-        aliases: ['bglock'],
-        helpString: 'Locks a background for the currently selected chat',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'unlockbg',
-        callback: () => {
-            onUnlockBackgroundClick();
-            return '';
-        },
-        aliases: ['bgunlock'],
-        helpString: 'Unlocks a background for the currently selected chat',
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'autobg',
-        callback: autoBackgroundCommand,
-        aliases: ['bgauto'],
-        helpString: 'Automatically changes the background based on the chat context using the AI request prompt',
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'lockbg',
+            callback: () => {
+                onLockBackgroundClick();
+                return '';
+            },
+            aliases: ['bglock'],
+            helpString: 'Locks a background for the currently selected chat',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'unlockbg',
+            callback: () => {
+                onUnlockBackgroundClick();
+                return '';
+            },
+            aliases: ['bgunlock'],
+            helpString: 'Unlocks a background for the currently selected chat',
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'autobg',
+            callback: autoBackgroundCommand,
+            aliases: ['bgauto'],
+            helpString: 'Automatically changes the background based on the chat context using the AI request prompt',
+        }),
+    );
 
     $('#background_fitting').on('input', function () {
         background_settings.fitting = String($(this).val());
@@ -1846,7 +1909,7 @@ export function initBackgrounds() {
         await onChatChanged();
     });
 
-    Object.values(BG_TABS).forEach(tabId => {
+    Object.values(BG_TABS).forEach((tabId) => {
         setupScrollToTop({
             scrollContainerId: tabId,
             buttonId: 'bg-scroll-top',

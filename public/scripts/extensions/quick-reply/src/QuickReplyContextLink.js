@@ -7,7 +7,6 @@ export class QuickReplyContextLink {
         return x;
     }
 
-
     /**@type {QuickReplySet}*/ set;
     /**@type {Boolean}*/ isChained = false;
 

@@ -4,14 +4,12 @@ export class MacroAutoCompleteOption extends AutoCompleteOption {
     /**@type {string}*/ fullName;
     /**@type {string}*/ description;
 
-
     constructor(name, fullName, description) {
         super(name, '{}');
         this.fullName = fullName;
         this.description = description;
         this.nameOffset = 2;
     }
-
 
     renderItem() {
         let li;
@@ -21,12 +19,13 @@ export class MacroAutoCompleteOption extends AutoCompleteOption {
         return li;
     }
 
-
     renderDetails() {
         const frag = document.createDocumentFragment();
-        const specs = document.createElement('div'); {
+        const specs = document.createElement('div');
+        {
             specs.classList.add('specs');
-            const name = document.createElement('div'); {
+            const name = document.createElement('div');
+            {
                 name.classList.add('name');
                 name.classList.add('monospace');
                 name.textContent = this.fullName;
@@ -34,7 +33,8 @@ export class MacroAutoCompleteOption extends AutoCompleteOption {
             }
             frag.append(specs);
         }
-        const help = document.createElement('span'); {
+        const help = document.createElement('span');
+        {
             help.classList.add('help');
             help.innerHTML = this.description;
             frag.append(help);

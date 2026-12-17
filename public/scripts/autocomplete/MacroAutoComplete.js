@@ -68,7 +68,11 @@ const elementAutoCompleteMap = new WeakMap();
  * @param {MACRO_AUTOCOMPLETE_MODE} [options.autocompleteMode=MACRO_AUTOCOMPLETE_MODE.DEFAULT] - The autocomplete mode.
  * @returns {boolean}
  */
-function shouldActivateMacroAutocomplete(text, cursorPos, { isForced = false, autocompleteMode = MACRO_AUTOCOMPLETE_MODE.DEFAULT } = {}) {
+function shouldActivateMacroAutocomplete(
+    text,
+    cursorPos,
+    { isForced = false, autocompleteMode = MACRO_AUTOCOMPLETE_MODE.DEFAULT } = {},
+) {
     // If mode is 'hide', never show autocomplete
     if (autocompleteMode === MACRO_AUTOCOMPLETE_MODE.HIDE) {
         return false;
@@ -97,7 +101,7 @@ function shouldActivateMacroAutocomplete(text, cursorPos, { isForced = false, au
     const macro = findMacroAtCursor(text, cursorPos);
     if (macro !== null) {
         if (!shouldShowNormally) return false;
-        return !onlyAfter2 || (macro.content.trim()).length >= 2;
+        return !onlyAfter2 || macro.content.trim().length >= 2;
     }
 
     // Check if we're in scoped content of an unclosed scoped macro
@@ -116,10 +120,17 @@ function shouldActivateMacroAutocomplete(text, cursorPos, { isForced = false, au
  * @param {MACRO_AUTOCOMPLETE_STYLE} [options.autocompleteStyle=MACRO_AUTOCOMPLETE_STYLE.SMALL] - The autocomplete style.
  * @returns {AutoComplete} The autocomplete instance.
  */
-export function setMacroAutoComplete(textarea, { autocompleteMode = MACRO_AUTOCOMPLETE_MODE.DEFAULT, autocompleteStyle = MACRO_AUTOCOMPLETE_STYLE.SMALL } = {}) {
+export function setMacroAutoComplete(
+    textarea,
+    { autocompleteMode = MACRO_AUTOCOMPLETE_MODE.DEFAULT, autocompleteStyle = MACRO_AUTOCOMPLETE_STYLE.SMALL } = {},
+) {
     const ac = new AutoComplete(
         textarea,
-        () => shouldActivateMacroAutocomplete(ac.text, textarea.selectionStart, { isForced: ac.isShowForced, autocompleteMode }),
+        () =>
+            shouldActivateMacroAutocomplete(ac.text, textarea.selectionStart, {
+                isForced: ac.isShowForced,
+                autocompleteMode,
+            }),
         (text, index) => getMacroAutoCompleteAt(text, index, { isForced: ac.isShowForced }),
         true, // isFloating - always use floating mode for free text macro autocomplete
     );
@@ -233,7 +244,7 @@ function handleNodeChange(node) {
  * MutationObserver to watch for dynamically added elements with macro autocomplete attribute.
  * @type {MutationObserver}
  */
-const observer = new MutationObserver(mutations => {
+const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
         if (mutation.type === 'childList') {
             for (const node of mutation.addedNodes) {
@@ -242,9 +253,10 @@ const observer = new MutationObserver(mutations => {
         }
         if (mutation.type === 'attributes') {
             const target = mutation.target;
-            const isRelevantAttr = mutation.attributeName === MACRO_AUTOCOMPLETE_ATTRIBUTE ||
-                                   mutation.attributeName === MACRO_AUTOCOMPLETE_MODE_ATTRIBUTE ||
-                                   mutation.attributeName === MACRO_AUTOCOMPLETE_STYLE_ATTRIBUTE;
+            const isRelevantAttr =
+                mutation.attributeName === MACRO_AUTOCOMPLETE_ATTRIBUTE ||
+                mutation.attributeName === MACRO_AUTOCOMPLETE_MODE_ATTRIBUTE ||
+                mutation.attributeName === MACRO_AUTOCOMPLETE_STYLE_ATTRIBUTE;
             if (isRelevantAttr && target instanceof Element) {
                 handleNodeChange(target);
             }
@@ -279,7 +291,11 @@ export function initMacroAutoComplete() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: [MACRO_AUTOCOMPLETE_ATTRIBUTE, MACRO_AUTOCOMPLETE_MODE_ATTRIBUTE, MACRO_AUTOCOMPLETE_STYLE_ATTRIBUTE],
+        attributeFilter: [
+            MACRO_AUTOCOMPLETE_ATTRIBUTE,
+            MACRO_AUTOCOMPLETE_MODE_ATTRIBUTE,
+            MACRO_AUTOCOMPLETE_STYLE_ATTRIBUTE,
+        ],
     });
 
     return instances;
@@ -293,9 +309,7 @@ export function initMacroAutoComplete() {
  * @returns {AutoComplete|null} The autocomplete instance, or null if element not found.
  */
 export function enableMacroAutoCompleteById(elementId) {
-    const element = /** @type {HTMLTextAreaElement|HTMLInputElement|null} */ (
-        document.getElementById(elementId)
-    );
+    const element = /** @type {HTMLTextAreaElement|HTMLInputElement|null} */ (document.getElementById(elementId));
 
     if (!element || !(element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement)) {
         console.warn(`[MacroAutoComplete] Element not found or invalid: ${elementId}`);

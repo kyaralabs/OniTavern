@@ -25,11 +25,11 @@ beforeAll(async () => {
     app.use(express.json());
     app.use('/api/search', router);
     server = app.listen(0, '127.0.0.1');
-    await new Promise(resolve => server.once('listening', resolve));
+    await new Promise((resolve) => server.once('listening', resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
-afterAll(() => new Promise(resolve => server.close(resolve)));
+afterAll(() => new Promise((resolve) => server.close(resolve)));
 
 beforeEach(() => {
     fetchMock.mockReset();
@@ -88,9 +88,12 @@ describe('POST /api/search/visit URL validation', () => {
             expect(response.status).toBe(200);
             expect(await response.text()).toBe('<html>ok</html>');
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({
-                agent: getUntrustedRequestAgent(),
-            }));
+            expect(fetchMock).toHaveBeenCalledWith(
+                url,
+                expect.objectContaining({
+                    agent: getUntrustedRequestAgent(),
+                }),
+            );
             expect(getUntrustedRequestAgent()).toBeDefined();
         });
     }

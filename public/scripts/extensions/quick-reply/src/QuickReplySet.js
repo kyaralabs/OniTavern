@@ -24,7 +24,7 @@ export class QuickReplySet {
      * @param {string} name - name of the QuickReplySet
      */
     static get(name) {
-        return this.list.find(it => it.name == name);
+        return this.list.find((it) => it.name == name);
     }
 
     /**@type {string}*/ name;
@@ -46,7 +46,7 @@ export class QuickReplySet {
     }
 
     init() {
-        this.qrList.forEach(qr => this.hookQuickReply(qr));
+        this.qrList.forEach((qr) => this.hookQuickReply(qr));
     }
 
     unrender() {
@@ -56,13 +56,16 @@ export class QuickReplySet {
     render() {
         this.unrender();
         if (!this.dom) {
-            const root = document.createElement('div'); {
+            const root = document.createElement('div');
+            {
                 this.dom = root;
                 root.classList.add('qr--buttons');
                 this.updateColor();
-                this.qrList.filter(qr => !qr.isHidden).forEach(qr => {
-                    root.append(qr.render());
-                });
+                this.qrList
+                    .filter((qr) => !qr.isHidden)
+                    .forEach((qr) => {
+                        root.append(qr.render());
+                    });
             }
         }
         return this.dom;
@@ -70,9 +73,11 @@ export class QuickReplySet {
     rerender() {
         if (!this.dom) return;
         this.dom.innerHTML = '';
-        this.qrList.filter(qr => !qr.isHidden).forEach(qr => {
-            this.dom.append(qr.render());
-        });
+        this.qrList
+            .filter((qr) => !qr.isHidden)
+            .forEach((qr) => {
+                this.dom.append(qr.render());
+            });
     }
     updateColor() {
         if (!this.dom) return;
@@ -93,7 +98,8 @@ export class QuickReplySet {
 
     renderSettings() {
         if (!this.settingsDom) {
-            this.settingsDom = document.createElement('div'); {
+            this.settingsDom = document.createElement('div');
+            {
                 this.settingsDom.classList.add('qr--set-qrListContents');
                 this.qrList.forEach((qr, idx) => {
                     this.renderSettingsItem(qr, idx);
@@ -137,14 +143,17 @@ export class QuickReplySet {
      * @returns
      */
     async executeWithOptions(qr, options = {}) {
-        options = Object.assign({
-            message: null,
-            isAutoExecute: false,
-            isEditor: false,
-            isRun: false,
-            scope: null,
-            executionOptions: {},
-        }, options);
+        options = Object.assign(
+            {
+                message: null,
+                isAutoExecute: false,
+                isEditor: false,
+                isRun: false,
+                scope: null,
+                executionOptions: {},
+            },
+            options,
+        );
         const execOptions = options.executionOptions;
         /**@type {HTMLTextAreaElement}*/
         const ta = document.querySelector('#send_textarea');
@@ -163,24 +172,33 @@ export class QuickReplySet {
         if (input[0] == '/' && !this.disableSend) {
             let result;
             if (options.isAutoExecute || options.isRun) {
-                result = await executeSlashCommandsWithOptions(input, Object.assign(execOptions, {
-                    handleParserErrors: true,
-                    scope: options.scope,
-                    source: `${this.name}.${qr.label}`,
-                }));
+                result = await executeSlashCommandsWithOptions(
+                    input,
+                    Object.assign(execOptions, {
+                        handleParserErrors: true,
+                        scope: options.scope,
+                        source: `${this.name}.${qr.label}`,
+                    }),
+                );
             } else if (options.isEditor) {
-                result = await executeSlashCommandsWithOptions(input, Object.assign(execOptions, {
-                    handleParserErrors: false,
-                    scope: options.scope,
-                    abortController: qr.abortController,
-                    source: `${this.name}.${qr.label}`,
-                    onProgress: (done, total) => qr.updateEditorProgress(done, total),
-                }));
+                result = await executeSlashCommandsWithOptions(
+                    input,
+                    Object.assign(execOptions, {
+                        handleParserErrors: false,
+                        scope: options.scope,
+                        abortController: qr.abortController,
+                        source: `${this.name}.${qr.label}`,
+                        onProgress: (done, total) => qr.updateEditorProgress(done, total),
+                    }),
+                );
             } else {
-                result = await executeSlashCommandsOnChatInput(input, Object.assign(execOptions, {
-                    scope: options.scope,
-                    source: `${this.name}.${qr.label}`,
-                }));
+                result = await executeSlashCommandsOnChatInput(
+                    input,
+                    Object.assign(execOptions, {
+                        scope: options.scope,
+                        source: `${this.name}.${qr.label}`,
+                    }),
+                );
             }
             return typeof result === 'object' ? result?.pipe : '';
         }
@@ -208,7 +226,11 @@ export class QuickReplySet {
     }
 
     addQuickReply(data = {}) {
-        const id = Math.max(this.idIndex, this.qrList.reduce((max, qr) => Math.max(max, qr.id), 0)) + 1;
+        const id =
+            Math.max(
+                this.idIndex,
+                this.qrList.reduce((max, qr) => Math.max(max, qr.id), 0),
+            ) + 1;
         data.id = this.idIndex = id + 1;
         const qr = QuickReply.from(data);
         this.qrList.push(qr);
@@ -273,28 +295,34 @@ export class QuickReplySet {
             /**@type {HTMLSelectElement} */
             let sel;
             let isCopy = false;
-            const dom = document.createElement('div'); {
+            const dom = document.createElement('div');
+            {
                 dom.classList.add('qr--transferModal');
-                const title = document.createElement('h3'); {
+                const title = document.createElement('h3');
+                {
                     title.textContent = 'Transfer Quick Reply';
                     dom.append(title);
                 }
-                const subTitle = document.createElement('h4'); {
+                const subTitle = document.createElement('h4');
+                {
                     const entryName = qr.label;
                     const bookName = this.name;
                     subTitle.textContent = `${bookName}: ${entryName}`;
                     dom.append(subTitle);
                 }
-                sel = document.createElement('select'); {
+                sel = document.createElement('select');
+                {
                     sel.classList.add('qr--transferSelect');
                     sel.setAttribute('autofocus', '1');
-                    const noOpt = document.createElement('option'); {
+                    const noOpt = document.createElement('option');
+                    {
                         noOpt.value = '';
                         noOpt.textContent = '-- Select QR Set --';
                         sel.append(noOpt);
                     }
                     for (const qrs of QuickReplySet.list) {
-                        const opt = document.createElement('option'); {
+                        const opt = document.createElement('option');
+                        {
                             opt.value = qrs.name;
                             opt.textContent = qrs.name;
                             sel.append(opt);
@@ -321,8 +349,10 @@ export class QuickReplySet {
                     });
                     dom.append(sel);
                 }
-                const hintP = document.createElement('p'); {
-                    const hint = document.createElement('small'); {
+                const hintP = document.createElement('p');
+                {
+                    const hint = document.createElement('small');
+                    {
                         hint.textContent = 'Type or arrows to select QR Set. Enter to transfer. Shift+Enter to copy.';
                         hintP.append(hint);
                     }
@@ -330,7 +360,8 @@ export class QuickReplySet {
                 }
             }
             const dlg = new Popup(dom, POPUP_TYPE.CONFIRM, null, { okButton: 'Transfer', cancelButton: 'Cancel' });
-            const copyBtn = document.createElement('div'); {
+            const copyBtn = document.createElement('div');
+            {
                 copyBtn.classList.add('qr--copy');
                 copyBtn.classList.add('menu_button');
                 copyBtn.textContent = 'Copy';
@@ -345,7 +376,7 @@ export class QuickReplySet {
             sel.focus();
             await prom;
             if (dlg.result == POPUP_RESULT.AFFIRMATIVE) {
-                const qrs = QuickReplySet.list.find(it => it.name == sel.value);
+                const qrs = QuickReplySet.list.find((it) => it.name == sel.value);
                 qrs.addQuickReply(qr.toJSON());
                 if (!isCopy) {
                     qr.delete();

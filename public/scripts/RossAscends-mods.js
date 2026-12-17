@@ -21,17 +21,11 @@ import {
     cancelStatusCheck,
 } from '../script.js';
 
-import {
-    power_user,
-    send_on_enter_options,
-} from './power-user.js';
+import { power_user, send_on_enter_options } from './power-user.js';
 
 import { selected_group, is_group_generating, openGroupById } from './group-chats.js';
 import { getTagKeyForEntity, applyTagsOnCharacterSelect } from './tags.js';
-import {
-    SECRET_KEYS,
-    secret_state,
-} from './secrets.js';
+import { SECRET_KEYS, secret_state } from './secrets.js';
 import { debounce, getStringHash, isValidUrl } from './utils.js';
 import { chat_completion_sources, oai_settings, POLLINATIONS_ENDPOINT } from './openai.js';
 import { getTokenCountAsync } from './tokenizers.js';
@@ -86,7 +80,6 @@ const observer = new MutationObserver(function (mutations) {
 
 observer.observe(document.documentElement, observerConfig);
 
-
 /**
  * Converts generation time from milliseconds to a human-readable format.
  *
@@ -109,9 +102,15 @@ export function humanizeGenTime(total_gen_time) {
     time_spent = Math.floor(time_spent / 24);
     let days = time_spent;
     let result = '';
-    if (days > 0) { result += `${days} Days, `; }
-    if (hours > 0) { result += `${hours} Hours, `; }
-    if (minutes > 0) { result += `${minutes} Minutes, `; }
+    if (days > 0) {
+        result += `${days} Days, `;
+    }
+    if (hours > 0) {
+        result += `${hours} Hours, `;
+    }
+    if (minutes > 0) {
+        result += `${minutes} Minutes, `;
+    }
     result += `${seconds} Seconds`;
     return result;
 }
@@ -191,15 +190,19 @@ export function getMessageTimeStamp(timestamp = Date.now()) {
     return date.toISOString();
 }
 
-
 // triggers:
-$('#rm_button_create').on('click', function () {                 //when "+New Character" is clicked
-    $(SelectedCharacterTab).children('h2').html('');        // empty nav's 3rd panel tab
+$('#rm_button_create').on('click', function () {
+    //when "+New Character" is clicked
+    $(SelectedCharacterTab).children('h2').html(''); // empty nav's 3rd panel tab
 });
 //when any input is made to the create/edit character form textareas
-$('#rm_ch_create_block').on('input', function () { countTokensDebounced(); });
+$('#rm_ch_create_block').on('input', function () {
+    countTokensDebounced();
+});
 //when any input is made to the advanced editing popup textareas
-$('#character_popup').on('input', function () { countTokensDebounced(); });
+$('#character_popup').on('input', function () {
+    countTokensDebounced();
+});
 //function:
 export async function RA_CountCharTokens() {
     counterNonce = Date.now();
@@ -251,8 +254,8 @@ export async function RA_CountCharTokens() {
     }
 
     // Warn if total tokens exceeds the limit of half the max context
-    const tokenLimit = Math.max((oai_settings.openai_max_context / 2), 1024);
-    const showWarning = (total_tokens > tokenLimit);
+    const tokenLimit = Math.max(oai_settings.openai_max_context / 2, 1024);
+    const showWarning = total_tokens > tokenLimit;
     $('#result_info_total_tokens').text(total_tokens);
     $('#result_info_permanent_tokens').text(permanent_tokens);
     $('#result_info_text').toggleClass('neutral_warning', showWarning);
@@ -269,23 +272,29 @@ export async function RA_CountCharTokens() {
 async function RA_autoloadchat() {
     // active character is the name, we should look it up in the character list and get the id
     if (active_character !== null && active_character !== undefined) {
-        const active_character_id = characters.findIndex(x => getTagKeyForEntity(x) === active_character);
+        const active_character_id = characters.findIndex((x) => getTagKeyForEntity(x) === active_character);
         if (active_character_id !== -1) {
             await selectCharacterById(active_character_id);
 
             // Do a little tomfoolery to spoof the tag selector
-            const selectedCharElement = $(`#rm_print_characters_block .character_select[chid="${active_character_id}"]`);
+            const selectedCharElement = $(
+                `#rm_print_characters_block .character_select[chid="${active_character_id}"]`,
+            );
             applyTagsOnCharacterSelect.call(selectedCharElement);
         } else {
             setActiveCharacter(null);
             saveSettingsDebounced();
-            console.warn(`Currently active character with ID ${active_character} not found. Resetting to no active character.`);
+            console.warn(
+                `Currently active character with ID ${active_character} not found. Resetting to no active character.`,
+            );
         }
     }
 
     if (active_group !== null && active_group !== undefined) {
         if (active_character) {
-            console.warn('Active character and active group are both set. Only active character will be loaded. Resetting active group.');
+            console.warn(
+                'Active character and active group are both set. Only active character will be loaded. Resetting active group.',
+            );
             setActiveGroup(null);
             saveSettingsDebounced();
         } else {
@@ -306,11 +315,13 @@ export async function favsToHotswap() {
     // Hard limit is required because even if all hotswaps don't fit the screen, their images would still be loaded
     // 25 is roughly calculated as the maximum number of favs that can fit an ultrawide monitor with the default theme
     const FAVS_LIMIT = 25;
-    const favs = entities.filter(x => x.item.fav || x.item.fav == 'true').slice(0, FAVS_LIMIT);
+    const favs = entities.filter((x) => x.item.fav || x.item.fav == 'true').slice(0, FAVS_LIMIT);
 
     //helpful instruction message if no characters are favorited
     if (favs.length == 0) {
-        container.html(`<small><span><i class="fa-solid fa-star"></i>&nbsp;${DOMPurify.sanitize(container.attr('no_favs'))}</span></small>`);
+        container.html(
+            `<small><span><i class="fa-solid fa-star"></i>&nbsp;${DOMPurify.sanitize(container.attr('no_favs'))}</span></small>`,
+        );
         return;
     }
 
@@ -366,33 +377,60 @@ function RA_autoconnect() {
         return;
     }
     if (online_status === 'no_connection' && power_user.auto_connect) {
-        if (((secret_state[SECRET_KEYS.OPENAI] || oai_settings.reverse_proxy) && oai_settings.chat_completion_source == chat_completion_sources.OPENAI)
-            || ((secret_state[SECRET_KEYS.CLAUDE] || oai_settings.reverse_proxy) && oai_settings.chat_completion_source == chat_completion_sources.CLAUDE)
-            || (secret_state[SECRET_KEYS.OPENROUTER] && oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER)
-            || (secret_state[SECRET_KEYS.AI21] && oai_settings.chat_completion_source == chat_completion_sources.AI21)
-            || (secret_state[SECRET_KEYS.MAKERSUITE] && oai_settings.chat_completion_source == chat_completion_sources.MAKERSUITE)
-            || (secret_state[SECRET_KEYS.VERTEXAI] && oai_settings.chat_completion_source == chat_completion_sources.VERTEXAI && oai_settings.vertexai_auth_mode === 'express')
-            || (secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT] && oai_settings.chat_completion_source == chat_completion_sources.VERTEXAI && oai_settings.vertexai_auth_mode === 'full')
-            || (secret_state[SECRET_KEYS.MISTRALAI] && oai_settings.chat_completion_source == chat_completion_sources.MISTRALAI)
-            || (secret_state[SECRET_KEYS.COHERE] && oai_settings.chat_completion_source == chat_completion_sources.COHERE)
-            || (secret_state[SECRET_KEYS.PERPLEXITY] && oai_settings.chat_completion_source == chat_completion_sources.PERPLEXITY)
-            || (secret_state[SECRET_KEYS.GROQ] && oai_settings.chat_completion_source == chat_completion_sources.GROQ)
-            || (secret_state[SECRET_KEYS.CHUTES] && oai_settings.chat_completion_source == chat_completion_sources.CHUTES)
-            || (secret_state[SECRET_KEYS.SILICONFLOW] && oai_settings.chat_completion_source == chat_completion_sources.SILICONFLOW)
-            || (secret_state[SECRET_KEYS.ELECTRONHUB] && oai_settings.chat_completion_source == chat_completion_sources.ELECTRONHUB)
-            || (secret_state[SECRET_KEYS.NANOGPT] && oai_settings.chat_completion_source == chat_completion_sources.NANOGPT)
-            || (secret_state[SECRET_KEYS.DEEPSEEK] && oai_settings.chat_completion_source == chat_completion_sources.DEEPSEEK)
-            || (secret_state[SECRET_KEYS.XAI] && oai_settings.chat_completion_source == chat_completion_sources.XAI)
-            || (secret_state[SECRET_KEYS.AIMLAPI] && oai_settings.chat_completion_source == chat_completion_sources.AIMLAPI)
-            || (secret_state[SECRET_KEYS.MOONSHOT] && oai_settings.chat_completion_source == chat_completion_sources.MOONSHOT)
-            || (secret_state[SECRET_KEYS.FIREWORKS] && oai_settings.chat_completion_source == chat_completion_sources.FIREWORKS)
-            || (secret_state[SECRET_KEYS.COMETAPI] && oai_settings.chat_completion_source == chat_completion_sources.COMETAPI)
-            || (secret_state[SECRET_KEYS.ZAI] && oai_settings.chat_completion_source == chat_completion_sources.ZAI)
-            || ((secret_state[SECRET_KEYS.POLLINATIONS] || oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS) && oai_settings.chat_completion_source === chat_completion_sources.POLLINATIONS)
-            || (secret_state[SECRET_KEYS.WORKERS_AI] && oai_settings.chat_completion_source == chat_completion_sources.WORKERS_AI)
-            || (secret_state[SECRET_KEYS.MINIMAX] && oai_settings.chat_completion_source == chat_completion_sources.MINIMAX)
-            || (isValidUrl(oai_settings.custom_url) && oai_settings.chat_completion_source == chat_completion_sources.CUSTOM)
-            || (secret_state[SECRET_KEYS.AZURE_OPENAI] && oai_settings.chat_completion_source == chat_completion_sources.AZURE_OPENAI)
+        if (
+            ((secret_state[SECRET_KEYS.OPENAI] || oai_settings.reverse_proxy) &&
+                oai_settings.chat_completion_source == chat_completion_sources.OPENAI) ||
+            ((secret_state[SECRET_KEYS.CLAUDE] || oai_settings.reverse_proxy) &&
+                oai_settings.chat_completion_source == chat_completion_sources.CLAUDE) ||
+            (secret_state[SECRET_KEYS.OPENROUTER] &&
+                oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER) ||
+            (secret_state[SECRET_KEYS.AI21] && oai_settings.chat_completion_source == chat_completion_sources.AI21) ||
+            (secret_state[SECRET_KEYS.MAKERSUITE] &&
+                oai_settings.chat_completion_source == chat_completion_sources.MAKERSUITE) ||
+            (secret_state[SECRET_KEYS.VERTEXAI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.VERTEXAI &&
+                oai_settings.vertexai_auth_mode === 'express') ||
+            (secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT] &&
+                oai_settings.chat_completion_source == chat_completion_sources.VERTEXAI &&
+                oai_settings.vertexai_auth_mode === 'full') ||
+            (secret_state[SECRET_KEYS.MISTRALAI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.MISTRALAI) ||
+            (secret_state[SECRET_KEYS.COHERE] &&
+                oai_settings.chat_completion_source == chat_completion_sources.COHERE) ||
+            (secret_state[SECRET_KEYS.PERPLEXITY] &&
+                oai_settings.chat_completion_source == chat_completion_sources.PERPLEXITY) ||
+            (secret_state[SECRET_KEYS.GROQ] && oai_settings.chat_completion_source == chat_completion_sources.GROQ) ||
+            (secret_state[SECRET_KEYS.CHUTES] &&
+                oai_settings.chat_completion_source == chat_completion_sources.CHUTES) ||
+            (secret_state[SECRET_KEYS.SILICONFLOW] &&
+                oai_settings.chat_completion_source == chat_completion_sources.SILICONFLOW) ||
+            (secret_state[SECRET_KEYS.ELECTRONHUB] &&
+                oai_settings.chat_completion_source == chat_completion_sources.ELECTRONHUB) ||
+            (secret_state[SECRET_KEYS.NANOGPT] &&
+                oai_settings.chat_completion_source == chat_completion_sources.NANOGPT) ||
+            (secret_state[SECRET_KEYS.DEEPSEEK] &&
+                oai_settings.chat_completion_source == chat_completion_sources.DEEPSEEK) ||
+            (secret_state[SECRET_KEYS.XAI] && oai_settings.chat_completion_source == chat_completion_sources.XAI) ||
+            (secret_state[SECRET_KEYS.AIMLAPI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.AIMLAPI) ||
+            (secret_state[SECRET_KEYS.MOONSHOT] &&
+                oai_settings.chat_completion_source == chat_completion_sources.MOONSHOT) ||
+            (secret_state[SECRET_KEYS.FIREWORKS] &&
+                oai_settings.chat_completion_source == chat_completion_sources.FIREWORKS) ||
+            (secret_state[SECRET_KEYS.COMETAPI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.COMETAPI) ||
+            (secret_state[SECRET_KEYS.ZAI] && oai_settings.chat_completion_source == chat_completion_sources.ZAI) ||
+            ((secret_state[SECRET_KEYS.POLLINATIONS] ||
+                oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS) &&
+                oai_settings.chat_completion_source === chat_completion_sources.POLLINATIONS) ||
+            (secret_state[SECRET_KEYS.WORKERS_AI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.WORKERS_AI) ||
+            (secret_state[SECRET_KEYS.MINIMAX] &&
+                oai_settings.chat_completion_source == chat_completion_sources.MINIMAX) ||
+            (isValidUrl(oai_settings.custom_url) &&
+                oai_settings.chat_completion_source == chat_completion_sources.CUSTOM) ||
+            (secret_state[SECRET_KEYS.AZURE_OPENAI] &&
+                oai_settings.chat_completion_source == chat_completion_sources.AZURE_OPENAI)
         ) {
             $('#api_button_openai').trigger('click');
         }
@@ -437,7 +475,9 @@ function restoreUserInput() {
 
     const userInput = localStorage.getItem(getUserInputKey());
     if (userInput) {
-        $('#send_textarea').val(userInput)[0].dispatchEvent(new Event('input', { bubbles: true }));
+        $('#send_textarea')
+            .val(userInput)[0]
+            .dispatchEvent(new Event('input', { bubbles: true }));
     }
 }
 
@@ -458,9 +498,11 @@ export function dragElement($elmnt) {
     let actionType = null; // "drag" or "resize"
     let isMouseDown = false;
 
-    let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
-    let height, width, top, left, right, bottom,
-        maxX, maxY, winHeight, winWidth;
+    let pos1 = 0,
+        pos2 = 0,
+        pos3 = 0,
+        pos4 = 0;
+    let height, width, top, left, right, bottom, maxX, maxY, winHeight, winWidth;
 
     const elmntName = $elmnt.attr('id');
     const elmntNameEscaped = $.escapeSelector(elmntName);
@@ -553,7 +595,8 @@ export function dragElement($elmnt) {
                 if (
                     power_user.movingUIState[elmntName].width === $elmnt.width() &&
                     power_user.movingUIState[elmntName].height === $elmnt.height()
-                ) return;
+                )
+                    return;
                 savePositionAndSize();
                 observer.disconnect();
             });
@@ -586,8 +629,8 @@ export function dragElement($elmnt) {
         pos3 = e.clientX;
         pos4 = e.clientY;
         $elmnt.attr('data-dragged', 'true');
-        $elmnt.css('left', ($elmnt.offset().left - pos1) + 'px');
-        $elmnt.css('top', ($elmnt.offset().top - pos2) + 'px');
+        $elmnt.css('left', $elmnt.offset().left - pos1 + 'px');
+        $elmnt.css('top', $elmnt.offset().top - pos2 + 'px');
         $elmnt.css('margin', 'unset');
         $elmnt.css('height', height);
         $elmnt.css('width', width);
@@ -736,7 +779,8 @@ export function initRossMods() {
         }
     });
 
-    if (!isMobile()) { //only read/set pin states on non-mobile devices
+    if (!isMobile()) {
+        //only read/set pin states on non-mobile devices
         // read the state of right Nav Lock and apply to rightnav classlist
         $(RPanelPin).prop('checked', accountStorage.getItem('NavLockOn') == 'true');
         if (accountStorage.getItem('NavLockOn') == 'true') {
@@ -777,26 +821,31 @@ export function initRossMods() {
         }
     }
 
-
     //save state of Right nav being open or closed
     $('#rightNavDrawerIcon').on('click', function () {
         if (!$('#rightNavDrawerIcon').hasClass('openIcon')) {
             accountStorage.setItem('NavOpened', 'true');
-        } else { accountStorage.setItem('NavOpened', 'false'); }
+        } else {
+            accountStorage.setItem('NavOpened', 'false');
+        }
     });
 
     //save state of Left nav being open or closed
     $('#leftNavDrawerIcon').on('click', function () {
         if (!$('#leftNavDrawerIcon').hasClass('openIcon')) {
             accountStorage.setItem('LNavOpened', 'true');
-        } else { accountStorage.setItem('LNavOpened', 'false'); }
+        } else {
+            accountStorage.setItem('LNavOpened', 'false');
+        }
     });
 
     //save state of Left nav being open or closed
     $('#WorldInfo').on('click', function () {
         if (!$('#WorldInfo').hasClass('openIcon')) {
             accountStorage.setItem('WINavOpened', 'true');
-        } else { accountStorage.setItem('WINavOpened', 'false'); }
+        } else {
+            accountStorage.setItem('WINavOpened', 'false');
+        }
     });
 
     var chatbarInFocus = false;
@@ -812,8 +861,12 @@ export function initRossMods() {
         OpenNavPanels();
     }, 300);
 
-    $(SelectedCharacterTab).on('click', function () { accountStorage.setItem('SelectedNavTab', 'rm_button_selected_ch'); });
-    $('#rm_button_characters').on('click', function () { accountStorage.setItem('SelectedNavTab', 'rm_button_characters'); });
+    $(SelectedCharacterTab).on('click', function () {
+        accountStorage.setItem('SelectedNavTab', 'rm_button_selected_ch');
+    });
+    $('#rm_button_characters').on('click', function () {
+        accountStorage.setItem('SelectedNavTab', 'rm_button_characters');
+    });
 
     // when a char is selected from the list, save them as the auto-load character for next page load
 
@@ -845,7 +898,8 @@ export function initRossMods() {
                 const threshold = 1;
                 const newHeight = chatBlock.offsetHeight;
                 const deltaHeight = newHeight - lastHeight;
-                const isScrollAtBottom = Math.abs(chatBlock.scrollHeight - chatBlock.scrollTop - newHeight) <= threshold;
+                const isScrollAtBottom =
+                    Math.abs(chatBlock.scrollHeight - chatBlock.scrollTop - newHeight) <= threshold;
 
                 if (!isScrollAtBottom && Math.abs(deltaHeight) > threshold) {
                     chatBlock.scrollTop -= deltaHeight;
@@ -927,7 +981,6 @@ export function initRossMods() {
         }
     });
 
-
     function isInputElementInFocus() {
         //return $(document.activeElement).is(":input");
         var focused = $(':focus');
@@ -941,11 +994,7 @@ export function initRossMods() {
     }
 
     function isModifiedKeyboardEvent(event) {
-        return (event instanceof KeyboardEvent &&
-            (event.shiftKey ||
-            event.ctrlKey ||
-            event.altKey ||
-            event.metaKey));
+        return event instanceof KeyboardEvent && (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey);
     }
 
     $(document).on('keydown', async function (event) {
@@ -953,8 +1002,8 @@ export function initRossMods() {
     });
 
     const hotkeyTargets = {
-        'send_textarea': sendTextArea,
-        'dialogue_popup_input': document.querySelector('#dialogue_popup_input'),
+        send_textarea: sendTextArea,
+        dialogue_popup_input: document.querySelector('#dialogue_popup_input'),
     };
 
     //Additional hotkeys CTRL+ENTER and CTRL+UPARROW
@@ -970,7 +1019,14 @@ export function initRossMods() {
         //Enter to send when send_textarea in focus
         if (document.activeElement == hotkeyTargets.send_textarea) {
             const sendOnEnter = shouldSendOnEnter();
-            if (!event.isComposing && !event.shiftKey && !event.ctrlKey && !event.altKey && event.key == 'Enter' && sendOnEnter) {
+            if (
+                !event.isComposing &&
+                !event.shiftKey &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                event.key == 'Enter' &&
+                sendOnEnter
+            ) {
                 event.preventDefault();
                 sendTextareaMessage();
                 return;
@@ -988,18 +1044,26 @@ export function initRossMods() {
             event.preventDefault();
             let contextLine = $('.lastInContext');
             if (contextLine.length !== 0) {
-                $('#chat').animate({
-                    scrollTop: contextLine.offset().top - $('#chat').offset().top + $('#chat').scrollTop(),
-                }, 300);
-            } else { toastr.warning('Context line not found, send a message first!'); }
+                $('#chat').animate(
+                    {
+                        scrollTop: contextLine.offset().top - $('#chat').offset().top + $('#chat').scrollTop(),
+                    },
+                    300,
+                );
+            } else {
+                toastr.warning('Context line not found, send a message first!');
+            }
             return;
         }
         //ctrl+shift+down to scroll to bottom of chat
         if (event.shiftKey && event.ctrlKey && event.key == 'ArrowDown') {
             event.preventDefault();
-            $('#chat').animate({
-                scrollTop: $('#chat').prop('scrollHeight'),
-            }, 300);
+            $('#chat').animate(
+                {
+                    scrollTop: $('#chat').prop('scrollHeight'),
+                },
+                300,
+            );
             return;
         }
 
@@ -1051,12 +1115,18 @@ export function initRossMods() {
                     doRegenerate();
                 } else {
                     let regenerateWithCtrlEnter = false;
-                    const result = await Popup.show.confirm('Regenerate Message', 'Are you sure you want to regenerate the latest message?', {
-                        customInputs: [{ id: 'regenerateWithCtrlEnter', label: 'Don\'t ask again' }],
-                        onClose: (popup) => {
-                            regenerateWithCtrlEnter = Boolean(popup.inputResults.get('regenerateWithCtrlEnter') ?? false);
+                    const result = await Popup.show.confirm(
+                        'Regenerate Message',
+                        'Are you sure you want to regenerate the latest message?',
+                        {
+                            customInputs: [{ id: 'regenerateWithCtrlEnter', label: "Don't ask again" }],
+                            onClose: (popup) => {
+                                regenerateWithCtrlEnter = Boolean(
+                                    popup.inputResults.get('regenerateWithCtrlEnter') ?? false,
+                                );
+                            },
                         },
-                    });
+                    );
                     if (!result) {
                         return;
                     }
@@ -1076,10 +1146,11 @@ export function initRossMods() {
             return document.body.classList.contains('nGY2_body_scrollbar');
         }
 
-        if (event.key == 'ArrowLeft') {        //swipes left
+        if (event.key == 'ArrowLeft') {
+            //swipes left
             if (
                 isSwipingAllowed() &&
-                !isNanogallery2LightboxActive() &&  // Check if lightbox is NOT active
+                !isNanogallery2LightboxActive() && // Check if lightbox is NOT active
                 $('#send_textarea').val() === '' &&
                 $('#character_popup').css('display') === 'none' &&
                 $('#shadow_select_chat_popup').css('display') === 'none' &&
@@ -1091,10 +1162,11 @@ export function initRossMods() {
                 return;
             }
         }
-        if (event.key == 'ArrowRight') { //swipes right
+        if (event.key == 'ArrowRight') {
+            //swipes right
             if (
                 isSwipingAllowed() &&
-                !isNanogallery2LightboxActive() &&  // Check if lightbox is NOT active
+                !isNanogallery2LightboxActive() && // Check if lightbox is NOT active
                 $('#send_textarea').val() === '' &&
                 $('#character_popup').css('display') === 'none' &&
                 $('#shadow_select_chat_popup').css('display') === 'none' &&
@@ -1107,8 +1179,8 @@ export function initRossMods() {
             }
         }
 
-
-        if (event.ctrlKey && event.key == 'ArrowUp') { //edits last USER message if chatbar is empty and focused
+        if (event.ctrlKey && event.key == 'ArrowUp') {
+            //edits last USER message if chatbar is empty and focused
             if (
                 hotkeyTargets.send_textarea.value === '' &&
                 chatbarInFocus === true &&
@@ -1126,7 +1198,8 @@ export function initRossMods() {
             }
         }
 
-        if (event.key == 'ArrowUp') { //edits last message if chatbar is empty and focused
+        if (event.key == 'ArrowUp') {
+            //edits last message if chatbar is empty and focused
             console.log('got uparrow input');
             if (
                 hotkeyTargets.send_textarea.value === '' &&
@@ -1145,7 +1218,8 @@ export function initRossMods() {
             }
         }
 
-        if (event.key == 'Escape') { //closes various panels
+        if (event.key == 'Escape') {
+            //closes various panels
             //dont override Escape hotkey functions from script.js
             //"close edit box" and "cancel stream generation".
             if ($('#curEditTextarea').is(':visible') || $('#mes_stop').is(':visible')) {
@@ -1178,14 +1252,16 @@ export function initRossMods() {
                 return;
             }
 
-            if ($('.drawer-content')
-                .not('#WorldInfo')
-                .not('#left-nav-panel')
-                .not('#right-nav-panel')
-                .not('#floatingPrompt')
-                .not('#logprobsViewer')
-                .not('#movingDivs > div')
-                .is(':visible')) {
+            if (
+                $('.drawer-content')
+                    .not('#WorldInfo')
+                    .not('#left-nav-panel')
+                    .not('#right-nav-panel')
+                    .not('#floatingPrompt')
+                    .not('#logprobsViewer')
+                    .not('#movingDivs > div')
+                    .is(':visible')
+            ) {
                 let visibleDrawerContent = $('.drawer-content:visible')
                     .not('#WorldInfo')
                     .not('#left-nav-panel')
@@ -1220,14 +1296,12 @@ export function initRossMods() {
                 }
             }
 
-            if ($('#left-nav-panel').is(':visible') &&
-                $(LPanelPin).prop('checked') === false) {
+            if ($('#left-nav-panel').is(':visible') && $(LPanelPin).prop('checked') === false) {
                 $('#leftNavDrawerIcon').trigger('click');
                 return;
             }
 
-            if ($('#right-nav-panel').is(':visible') &&
-                $(RPanelPin).prop('checked') === false) {
+            if ($('#right-nav-panel').is(':visible') && $(RPanelPin).prop('checked') === false) {
                 $('#rightNavDrawerIcon').trigger('click');
                 return;
             }
@@ -1237,7 +1311,6 @@ export function initRossMods() {
                 return;
             }
         }
-
 
         if (event.ctrlKey && /^[1-9]$/.test(event.key)) {
             // This will eventually be to trigger quick replies

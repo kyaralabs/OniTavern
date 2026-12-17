@@ -48,7 +48,9 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
         try {
             response = await fetchImpl(requestUrl.toString());
         } catch (cause) {
-            throw new GoogleModelsResponseError(`Failed to fetch Google AI Studio models page ${pageNumber}.`, { cause });
+            throw new GoogleModelsResponseError(`Failed to fetch Google AI Studio models page ${pageNumber}.`, {
+                cause,
+            });
         }
 
         if (!response.ok) {
@@ -59,11 +61,15 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
         try {
             data = await response.json();
         } catch (cause) {
-            throw new GoogleModelsResponseError(`Failed to parse Google AI Studio models page ${pageNumber}.`, { cause });
+            throw new GoogleModelsResponseError(`Failed to parse Google AI Studio models page ${pageNumber}.`, {
+                cause,
+            });
         }
 
         if (!data || !Array.isArray(data.models)) {
-            throw new GoogleModelsResponseError(`Google AI Studio models page ${pageNumber} has an invalid models field.`);
+            throw new GoogleModelsResponseError(
+                `Google AI Studio models page ${pageNumber} has an invalid models field.`,
+            );
         }
 
         models.push(...data.models);
@@ -73,10 +79,14 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
             break;
         }
         if (typeof nextPageToken !== 'string') {
-            throw new GoogleModelsResponseError(`Google AI Studio models page ${pageNumber} has an invalid nextPageToken.`);
+            throw new GoogleModelsResponseError(
+                `Google AI Studio models page ${pageNumber} has an invalid nextPageToken.`,
+            );
         }
         if (pageTokens.has(nextPageToken)) {
-            throw new GoogleModelsResponseError(`Google AI Studio models pagination repeated token on page ${pageNumber}.`);
+            throw new GoogleModelsResponseError(
+                `Google AI Studio models pagination repeated token on page ${pageNumber}.`,
+            );
         }
 
         pageTokens.add(nextPageToken);
@@ -85,7 +95,7 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
     }
 
     return models
-        .filter(model => model?.supportedGenerationMethods?.includes('generateContent'))
+        .filter((model) => model?.supportedGenerationMethods?.includes('generateContent'))
         .map((model, index) => {
             if (typeof model.name !== 'string') {
                 throw new GoogleModelsResponseError(`Google AI Studio model at index ${index} has an invalid name.`);

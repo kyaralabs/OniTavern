@@ -109,7 +109,6 @@ export async function initSystemMessages() {
     SAFETY_CHAT.splice(0, SAFETY_CHAT.length, safetyMessage);
 }
 
-
 /**
  * Gets a system message by type.
  * By default system messages are not swipeable.

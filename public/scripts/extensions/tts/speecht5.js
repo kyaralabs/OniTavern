@@ -81,10 +81,12 @@ class SpeechT5TtsProvider {
         }
 
         for (const speaker of this.settings.speakers) {
-            $('#speecht5_tts_speaker').append($('<option>', {
-                value: speaker.voice_id,
-                text: speaker.name,
-            }));
+            $('#speecht5_tts_speaker').append(
+                $('<option>', {
+                    value: speaker.voice_id,
+                    text: speaker.name,
+                }),
+            );
         }
 
         $('#speecht5_tts_speaker').val(this.settings.speaker);
@@ -108,10 +110,12 @@ class SpeechT5TtsProvider {
                 preview_url: false,
             };
             this.settings.speakers.push(speaker);
-            $('#speecht5_tts_speaker').append($('<option>', {
-                value: speaker.voice_id,
-                text: speaker.name,
-            }));
+            $('#speecht5_tts_speaker').append(
+                $('<option>', {
+                    value: speaker.voice_id,
+                    text: speaker.name,
+                }),
+            );
             $('#speecht5_tts_speaker').val(speaker.name);
             this.onSettingsChange();
         });
@@ -122,7 +126,7 @@ class SpeechT5TtsProvider {
                 return;
             }
 
-            const speaker = this.settings.speakers.find(s => s.voice_id === this.settings.speaker);
+            const speaker = this.settings.speakers.find((s) => s.voice_id === this.settings.speaker);
             if (!speaker) {
                 toastr.error('Speaker not found');
                 return;
@@ -151,7 +155,7 @@ class SpeechT5TtsProvider {
     }
 
     async getVoice(voiceName) {
-        return this.settings.speakers.find(s => s.voice_id === voiceName);
+        return this.settings.speakers.find((s) => s.voice_id === voiceName);
     }
 
     async generateTts(text, voiceId) {
@@ -172,18 +176,15 @@ class SpeechT5TtsProvider {
             throw new Error(`Speaker not found: ${voiceId}`);
         }
 
-        const response = await fetch(
-            '/api/speech/synthesize',
-            {
-                method: 'POST',
-                headers: getRequestHeaders(),
-                body: JSON.stringify({
-                    'text': inputText,
-                    'speaker': speaker.data,
-                    'model': 'Xenova/speecht5_tts',
-                }),
-            },
-        );
+        const response = await fetch('/api/speech/synthesize', {
+            method: 'POST',
+            headers: getRequestHeaders(),
+            body: JSON.stringify({
+                text: inputText,
+                speaker: speaker.data,
+                model: 'Xenova/speecht5_tts',
+            }),
+        });
 
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');

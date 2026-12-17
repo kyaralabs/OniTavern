@@ -106,12 +106,12 @@ function getLastMessage() {
 }
 
 function getLastUserMessage() {
-    const mid = getLastMessageId({ filter: m => m.is_user && !m.is_system });
+    const mid = getLastMessageId({ filter: (m) => m.is_user && !m.is_system });
     return typeof mid === 'number' ? (chat[mid]?.mes ?? '') : '';
 }
 
 function getLastCharMessage() {
-    const mid = getLastMessageId({ filter: m => !m.is_user && !m.is_system });
+    const mid = getLastMessageId({ filter: (m) => !m.is_user && !m.is_system });
     return typeof mid === 'number' ? (chat[mid]?.mes ?? '') : '';
 }
 

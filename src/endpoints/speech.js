@@ -27,7 +27,7 @@ function getWaveFile(audio) {
 
             // Merge channels (into first channel to save memory)
             for (let i = 0; i < audioData[0].length; ++i) {
-                audioData[0][i] = SCALING_FACTOR * (audioData[0][i] + audioData[1][i]) / 2;
+                audioData[0][i] = (SCALING_FACTOR * (audioData[0][i] + audioData[1][i])) / 2;
             }
         }
 
@@ -63,7 +63,10 @@ router.post('/synthesize', async (req, res) => {
         const { text, model, speaker } = req.body;
         const pipe = await getPipeline(TASK, model);
         const speaker_embeddings = speaker
-            ? new Float32Array(new Uint8Array(Buffer.from(speaker.startsWith('data:') ? speaker.split(',')[1] : speaker, 'base64')).buffer)
+            ? new Float32Array(
+                  new Uint8Array(Buffer.from(speaker.startsWith('data:') ? speaker.split(',')[1] : speaker, 'base64'))
+                      .buffer,
+              )
             : null;
         const start = performance.now();
         const result = await pipe(text, { speaker_embeddings: speaker_embeddings });
@@ -100,7 +103,7 @@ pollinations.post('/voices', async (req, res) => {
             throw new Error('Invalid data format received from Pollinations');
         }
 
-        const audioModelData = data.find(m => m.name === model || m.aliases?.includes(model));
+        const audioModelData = data.find((m) => m.name === model || m.aliases?.includes(model));
         if (!audioModelData || !Array.isArray(audioModelData.voices)) {
             throw new Error('No voices found for the specified model');
         }
@@ -130,7 +133,7 @@ pollinations.post('/generate', async (req, res) => {
         const response = await fetch('https://gen.pollinations.ai/v1/chat/completions', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
@@ -142,10 +145,12 @@ pollinations.post('/generate', async (req, res) => {
                     format: 'mp3',
                     voice: voice,
                 },
-                messages: [{
-                    role: 'user',
-                    content: text,
-                }],
+                messages: [
+                    {
+                        role: 'user',
+                        content: text,
+                    },
+                ],
             }),
         });
 
@@ -349,14 +354,18 @@ elevenlabs.post('/voices/add', async (req, res) => {
         formData.append('description', description || 'Uploaded via SillyTavern');
         formData.append('labels', labels || '');
 
-        for (const fileData of (files || [])) {
+        for (const fileData of files || []) {
             const [mimeType, base64Data] = /^data:(.+);base64,(.+)$/.exec(fileData)?.slice(1) || [];
             if (!mimeType || !base64Data) {
                 console.warn('Invalid audio file data provided for ElevenLabs voice upload');
                 continue;
             }
             const buffer = Buffer.from(base64Data, 'base64');
-            formData.append('files', new Blob([buffer], { type: mimeType }), `audio.${mime.extension(mimeType) || 'wav'}`);
+            formData.append(
+                'files',
+                new Blob([buffer], { type: mimeType }),
+                `audio.${mime.extension(mimeType) || 'wav'}`,
+            );
         }
 
         console.debug('ElevenLabs voice upload request:', { name, description, labels, files: files?.length || 0 });

@@ -46,15 +46,15 @@
     text-align: left;
 }
 
-.sd_comfy_workflow_editor_placeholder_list>li[data-placeholder]:before {
-    content: "✅ ";
+.sd_comfy_workflow_editor_placeholder_list > li[data-placeholder]:before {
+    content: '✅ ';
 }
 
-.sd_comfy_workflow_editor_placeholder_list>li.sd_comfy_workflow_editor_not_found:before {
-    content: "❌ ";
+.sd_comfy_workflow_editor_placeholder_list > li.sd_comfy_workflow_editor_not_found:before {
+    content: '❌ ';
 }
 
-.sd_comfy_workflow_editor_placeholder_list>li>.notes-link {
+.sd_comfy_workflow_editor_placeholder_list > li > .notes-link {
     cursor: help;
 }
 
@@ -62,7 +62,8 @@
     font-size: inherit;
     margin: 0;
 }
-.sd_comfy_workflow_editor_custom_remove, #sd_comfy_workflow_editor_placeholder_add {
+.sd_comfy_workflow_editor_custom_remove,
+#sd_comfy_workflow_editor_placeholder_add {
     cursor: pointer;
     font-weight: bold;
     width: 1em;
@@ -72,7 +73,7 @@
     }
 }
 
-.sd_settings .flex1.checkbox_label input[type="checkbox"] {
+.sd_settings .flex1.checkbox_label input[type='checkbox'] {
     margin-right: 5px;
     margin-left: 5px;
 }

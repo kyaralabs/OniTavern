@@ -38,7 +38,7 @@ export function registerInstructMacros() {
         MacroRegistry.registerMacro(primary, {
             category: MacroCategory.PROMPTS,
             description: 'Removed with the Text Completion templates. Always empty.',
-            aliases: aliasNames.length > 0 ? aliasNames.map(alias => ({ alias })) : undefined,
+            aliases: aliasNames.length > 0 ? aliasNames.map((alias) => ({ alias })) : undefined,
             handler: () => '',
         });
     }

@@ -29,7 +29,7 @@ test.describe('Quick Reply overwrite cancellation', () => {
                         return POPUP_RESULT.NEGATIVE;
                     };
                     QuickReplySet.prototype.addQuickReply = () => {};
-                    QuickReplySet.from = props => ({
+                    QuickReplySet.from = (props) => ({
                         ...props,
                         qrList: [],
                         init: () => {},
@@ -58,7 +58,7 @@ test.describe('Quick Reply overwrite cancellation', () => {
                     return {
                         confirmMessage,
                         deleteCalls,
-                        setNames: QuickReplySet.list.map(set => set.name),
+                        setNames: QuickReplySet.list.map((set) => set.name),
                         setName,
                     };
                 } finally {

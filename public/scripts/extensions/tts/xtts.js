@@ -28,23 +28,23 @@ class XTTSTtsProvider {
     }
 
     languageLabels = {
-        'Arabic': 'ar',
+        Arabic: 'ar',
         'Brazilian Portuguese': 'pt',
-        'Chinese': 'zh-cn',
-        'Czech': 'cs',
-        'Dutch': 'nl',
-        'English': 'en',
-        'French': 'fr',
-        'German': 'de',
-        'Italian': 'it',
-        'Polish': 'pl',
-        'Russian': 'ru',
-        'Spanish': 'es',
-        'Turkish': 'tr',
-        'Japanese': 'ja',
-        'Korean': 'ko',
-        'Hungarian': 'hu',
-        'Hindi': 'hi',
+        Chinese: 'zh-cn',
+        Czech: 'cs',
+        Dutch: 'nl',
+        English: 'en',
+        French: 'fr',
+        German: 'de',
+        Italian: 'it',
+        Polish: 'pl',
+        Russian: 'ru',
+        Spanish: 'es',
+        Turkish: 'tr',
+        Japanese: 'ja',
+        Korean: 'ko',
+        Hungarian: 'hu',
+        Hindi: 'hi',
     };
 
     defaultSettings = {
@@ -185,17 +185,39 @@ class XTTSTtsProvider {
         $('#xtts_stream_chunk_size_output').text(this.settings.stream_chunk_size);
 
         // Register input/change event listeners to update settings on user interaction
-        $('#xtts_tts_endpoint').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_api_language').on('change', () => { this.onSettingsChange(); });
-        $('#xtts_speed').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_temperature').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_length_penalty').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_repetition_penalty').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_top_k').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_top_p').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_enable_text_splitting').on('change', () => { this.onSettingsChange(); });
-        $('#xtts_stream_chunk_size').on('input', () => { this.onSettingsChange(); });
-        $('#xtts_tts_streaming').on('change', () => { this.onSettingsChange(); });
+        $('#xtts_tts_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_api_language').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_speed').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_temperature').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_length_penalty').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_repetition_penalty').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_top_k').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_top_p').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_enable_text_splitting').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_stream_chunk_size').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#xtts_tts_streaming').on('change', () => {
+            this.onSettingsChange();
+        });
 
         await this.checkReady();
 
@@ -219,9 +241,7 @@ class XTTSTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            XTTSVoice => XTTSVoice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((XTTSVoice) => XTTSVoice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -251,26 +271,23 @@ class XTTSTtsProvider {
             return;
         }
 
-        const response = await fetch(
-            `${this.settings.provider_endpoint}/set_tts_settings`,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-cache',
-                },
-                body: JSON.stringify({
-                    'temperature': this.settings.temperature,
-                    'speed': this.settings.speed,
-                    'length_penalty': this.settings.length_penalty,
-                    'repetition_penalty': this.settings.repetition_penalty,
-                    'top_p': this.settings.top_p,
-                    'top_k': this.settings.top_k,
-                    'enable_text_splitting': this.settings.enable_text_splitting,
-                    'stream_chunk_size': this.settings.stream_chunk_size,
-                }),
+        const response = await fetch(`${this.settings.provider_endpoint}/set_tts_settings`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache',
             },
-        );
+            body: JSON.stringify({
+                temperature: this.settings.temperature,
+                speed: this.settings.speed,
+                length_penalty: this.settings.length_penalty,
+                repetition_penalty: this.settings.repetition_penalty,
+                top_p: this.settings.top_p,
+                top_k: this.settings.top_k,
+                enable_text_splitting: this.settings.enable_text_splitting,
+                stream_chunk_size: this.settings.stream_chunk_size,
+            }),
+        });
         return response;
     }
 
@@ -285,21 +302,18 @@ class XTTSTtsProvider {
             return `${this.settings.provider_endpoint}/tts_stream/?${params.toString()}`;
         }
 
-        const response = await fetch(
-            `${this.settings.provider_endpoint}/tts_to_audio/`,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-cache',  // Added this line to disable caching of file so new files are always played - Rolyat 7/7/23
-                },
-                body: JSON.stringify({
-                    'text': inputText,
-                    'speaker_wav': voiceId,
-                    'language': this.settings.language,
-                }),
+        const response = await fetch(`${this.settings.provider_endpoint}/tts_to_audio/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache', // Added this line to disable caching of file so new files are always played - Rolyat 7/7/23
             },
-        );
+            body: JSON.stringify({
+                text: inputText,
+                speaker_wav: voiceId,
+                language: this.settings.language,
+            }),
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);

@@ -70,12 +70,23 @@ class PrivateRequestAgent extends Agent {
      * @param {boolean} options.allowUnresolvedHosts Whether to allow requests to hosts that cannot be resolved.
      * @param {boolean} options.enableKeepAlive Whether to enable HTTP/HTTPS keep-alive.
      */
-    constructor(options = { privateAddressWhitelist: [], logBlocked: true, logAllowed: false, allowUnresolvedHosts: false, enableKeepAlive: false }) {
+    constructor(
+        options = {
+            privateAddressWhitelist: [],
+            logBlocked: true,
+            logAllowed: false,
+            allowUnresolvedHosts: false,
+            enableKeepAlive: false,
+        },
+    ) {
         super({ keepAlive: options.enableKeepAlive });
 
-        const logEntryWarning = (entry, message) => `${color.red('Warning')}: Ignoring invalid private whitelist entry ${color.yellow(entry)} - ${message}`;
+        const logEntryWarning = (entry, message) =>
+            `${color.red('Warning')}: Ignoring invalid private whitelist entry ${color.yellow(entry)} - ${message}`;
         const whitelistArray = Array.isArray(options.privateAddressWhitelist) ? options.privateAddressWhitelist : [];
-        this.privateAddressWhitelist = Object.freeze(filterValidIpPatterns(whitelistArray, logEntryWarning).map(pattern => ipMatch.getMatch(pattern)));
+        this.privateAddressWhitelist = Object.freeze(
+            filterValidIpPatterns(whitelistArray, logEntryWarning).map((pattern) => ipMatch.getMatch(pattern)),
+        );
         this.allowUnresolvedHosts = options.allowUnresolvedHosts;
         this.logBlocked = options.logBlocked;
         this.logAllowed = options.logAllowed;
@@ -87,7 +98,7 @@ class PrivateRequestAgent extends Agent {
      * @returns {boolean} Whether the given address is a private IP address.
      */
     #isPrivateIp(address) {
-        return privateIpRanges.some(range => range.matches(address));
+        return privateIpRanges.some((range) => range.matches(address));
     }
 
     /**
@@ -97,7 +108,7 @@ class PrivateRequestAgent extends Agent {
      */
     #isAllowedPrivateAddress(address) {
         // Permit the request if the private IP address is in the whitelist
-        return this.privateAddressWhitelist.some(match => match.matches(address));
+        return this.privateAddressWhitelist.some((match) => match.matches(address));
     }
 
     /**
@@ -186,7 +197,10 @@ class PrivateRequestAgent extends Agent {
                 if (this.allowUnresolvedHosts) {
                     return connect();
                 } else {
-                    return raiseError(`Unable to resolve host: ${host}. Set privateAddressWhitelist.allowUnresolvedHosts to true to bypass this check.`, true);
+                    return raiseError(
+                        `Unable to resolve host: ${host}. Set privateAddressWhitelist.allowUnresolvedHosts to true to bypass this check.`,
+                        true,
+                    );
                 }
             }
 
@@ -219,7 +233,13 @@ export function getUntrustedRequestAgent() {
         return undefined;
     }
     if (!strictAgent) {
-        strictAgent = new PrivateRequestAgent({ privateAddressWhitelist: [], logBlocked: true, logAllowed: false, allowUnresolvedHosts: false, enableKeepAlive: false });
+        strictAgent = new PrivateRequestAgent({
+            privateAddressWhitelist: [],
+            logBlocked: true,
+            logAllowed: false,
+            allowUnresolvedHosts: false,
+            enableKeepAlive: false,
+        });
     }
     return strictAgent;
 }
@@ -236,19 +256,42 @@ export function getUntrustedRequestAgent() {
  * @param {boolean} options.enableKeepAlive Whether to enable HTTP/HTTPS keep-alive.
  * @param {boolean} [options.requestProxyEnabled] Whether a request proxy is enabled and owns outbound routing.
  */
-export default function initPrivateRequestFilter({ listen, enabled, privateAddressWhitelist, logBlocked, logAllowed, allowUnresolvedHosts, enableKeepAlive, requestProxyEnabled }) {
+export default function initPrivateRequestFilter({
+    listen,
+    enabled,
+    privateAddressWhitelist,
+    logBlocked,
+    logAllowed,
+    allowUnresolvedHosts,
+    enableKeepAlive,
+    requestProxyEnabled,
+}) {
     untrustedFilteringDelegated = !!enabled || !!requestProxyEnabled;
 
     if (!enabled) {
         if (listen) {
             console.warn();
-            console.warn(color.yellow('Warning: listen is enabled but private request filter is disabled. This may expose your server to SSRF attacks.'));
-            console.warn(color.blue('To enable, provide trusted addresses in privateAddressWhitelist.allowedRanges and set privateAddressWhitelist.enabled to true in config.yaml and restart the server.'));
+            console.warn(
+                color.yellow(
+                    'Warning: listen is enabled but private request filter is disabled. This may expose your server to SSRF attacks.',
+                ),
+            );
+            console.warn(
+                color.blue(
+                    'To enable, provide trusted addresses in privateAddressWhitelist.allowedRanges and set privateAddressWhitelist.enabled to true in config.yaml and restart the server.',
+                ),
+            );
         }
         return;
     }
 
-    const agent = new PrivateRequestAgent({ privateAddressWhitelist, logBlocked, logAllowed, allowUnresolvedHosts, enableKeepAlive });
+    const agent = new PrivateRequestAgent({
+        privateAddressWhitelist,
+        logBlocked,
+        logAllowed,
+        allowUnresolvedHosts,
+        enableKeepAlive,
+    });
 
     http.globalAgent = agent;
     https.globalAgent = agent;
@@ -256,7 +299,11 @@ export default function initPrivateRequestFilter({ listen, enabled, privateAddre
     console.info();
     console.info(color.green(LOG_HEADER), 'Enabled');
     if (agent.privateAddressWhitelist.length > 0) {
-        console.info(color.green(LOG_HEADER), 'Allowed private addresses:', color.blue(agent.privateAddressWhitelist.join(', ')));
+        console.info(
+            color.green(LOG_HEADER),
+            'Allowed private addresses:',
+            color.blue(agent.privateAddressWhitelist.join(', ')),
+        );
     }
     console.info();
 }

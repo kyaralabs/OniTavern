@@ -17,8 +17,9 @@ import { t } from '../../i18n.js';
 var speechUtteranceChunker = function (utt, settings, callback) {
     settings = settings || {};
     var newUtt;
-    var txt = (settings && settings.offset !== undefined ? utt.text.substring(settings.offset) : utt.text);
-    if (utt.voice && utt.voice.voiceURI === 'native') { // Not part of the spec
+    var txt = settings && settings.offset !== undefined ? utt.text.substring(settings.offset) : utt.text;
+    if (utt.voice && utt.voice.voiceURI === 'native') {
+        // Not part of the spec
         newUtt = utt;
         newUtt.text = txt;
         newUtt.addEventListener('end', function () {
@@ -31,7 +32,17 @@ var speechUtteranceChunker = function (utt, settings, callback) {
         });
     } else {
         var chunkLength = (settings && settings.chunkLength) || 160;
-        var pattRegex = new RegExp('^[\\s\\S]{' + Math.floor(chunkLength / 2) + ',' + chunkLength + '}[.!?,]{1}|^[\\s\\S]{1,' + chunkLength + '}$|^[\\s\\S]{1,' + chunkLength + '} ');
+        var pattRegex = new RegExp(
+            '^[\\s\\S]{' +
+                Math.floor(chunkLength / 2) +
+                ',' +
+                chunkLength +
+                '}[.!?,]{1}|^[\\s\\S]{1,' +
+                chunkLength +
+                '}$|^[\\s\\S]{1,' +
+                chunkLength +
+                '} ',
+        );
         var chunkArr = txt.match(pattRegex);
 
         if (chunkArr == null || chunkArr[0] === undefined || chunkArr[0].length <= 2) {
@@ -99,11 +110,19 @@ class SystemTtsProvider {
             return t`Your browser or operating system doesn't support speech synthesis`;
         }
 
-        return '<p>' + t`Uses the voices provided by your operating system` + `</p>
-        <label for="system_tts_rate">` + t`Rate:` + ` <span id="system_tts_rate_output"></span></label>
+        return (
+            '<p>' +
+            t`Uses the voices provided by your operating system` +
+            `</p>
+        <label for="system_tts_rate">` +
+            t`Rate:` +
+            ` <span id="system_tts_rate_output"></span></label>
         <input id="system_tts_rate" type="range" value="${this.defaultSettings.rate}" min="0.1" max="2" step="0.01" />
-        <label for="system_tts_pitch">` + t`Pitch:` + ` <span id="system_tts_pitch_output"></span></label>
-        <input id="system_tts_pitch" type="range" value="${this.defaultSettings.pitch}" min="0" max="2" step="0.01" />`;
+        <label for="system_tts_pitch">` +
+            t`Pitch:` +
+            ` <span id="system_tts_pitch_output"></span></label>
+        <input id="system_tts_pitch" type="range" value="${this.defaultSettings.pitch}" min="0" max="2" step="0.01" />`
+        );
     }
 
     onSettingsChange() {
@@ -150,8 +169,12 @@ class SystemTtsProvider {
         $('#system_tts_pitch').val(this.settings.pitch || this.defaultSettings.pitch);
 
         // Trigger updates
-        $('#system_tts_rate').on('input', () => { this.onSettingsChange(); });
-        $('#system_tts_pitch').on('input', () => { this.onSettingsChange(); });
+        $('#system_tts_rate').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#system_tts_pitch').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#system_tts_pitch_output').text(this.settings.pitch);
         $('#system_tts_rate_output').text(this.settings.rate);
@@ -192,7 +215,7 @@ class SystemTtsProvider {
                 } else {
                     const mappedVoices = voices
                         .sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name))
-                        .map(x => ({ name: x.name, voice_id: x.voiceURI, preview_url: false, lang: x.lang }));
+                        .map((x) => ({ name: x.name, voice_id: x.voiceURI, preview_url: false, lang: x.lang }));
                     resolve(mappedVoices);
                 }
             }, 50);
@@ -207,10 +230,12 @@ class SystemTtsProvider {
         let voice = null;
         if (voiceId !== SystemTtsProvider.BROWSER_DEFAULT_VOICE_ID) {
             const voices = speechSynthesis.getVoices();
-            voice = voices.find(x => x.voiceURI === voiceId);
+            voice = voices.find((x) => x.voiceURI === voiceId);
 
             if (!voice && voices.length > 0) {
-                console.warn(`SystemTTS Preview: Voice ID "${voiceId}" not found among available voices. Using browser default.`);
+                console.warn(
+                    `SystemTTS Preview: Voice ID "${voiceId}" not found among available voices. Using browser default.`,
+                );
             } else if (!voice && voices.length === 0) {
                 console.warn('SystemTTS Preview: Voice list is empty. Using browser default.');
             }
@@ -219,7 +244,7 @@ class SystemTtsProvider {
         }
 
         speechSynthesis.cancel();
-        const langForPreview = voice ? voice.lang : (navigator.language || 'en-US');
+        const langForPreview = voice ? voice.lang : navigator.language || 'en-US';
         const text = getPreviewString(langForPreview);
         const utterance = new SpeechSynthesisUtterance(text);
 
@@ -259,7 +284,7 @@ class SystemTtsProvider {
             };
         }
 
-        const match = voices.find(x => x.name == voiceName);
+        const match = voices.find((x) => x.name == voiceName);
 
         if (!match) {
             throw new Error(`SystemTTS getVoice: TTS Voice name "${voiceName}" not found`);
@@ -277,19 +302,23 @@ class SystemTtsProvider {
 
         return new Promise((resolve, reject) => {
             const voices = speechSynthesis.getVoices();
-            const voice = voices.find(x => x.voiceURI === voiceId);
+            const voice = voices.find((x) => x.voiceURI === voiceId);
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.voice = voice;
             utterance.rate = this.settings.rate || 1;
             utterance.pitch = this.settings.pitch || 1;
             utterance.onend = () => resolve(silence);
             utterance.onerror = () => reject();
-            speechUtteranceChunker(utterance, {
-                chunkLength: 200,
-            }, function () {
-                resolve(silence);
-                console.log('System TTS done');
-            });
+            speechUtteranceChunker(
+                utterance,
+                {
+                    chunkLength: 200,
+                },
+                function () {
+                    resolve(silence);
+                    console.log('System TTS done');
+                },
+            );
         });
     }
 }

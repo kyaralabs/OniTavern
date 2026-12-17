@@ -60,10 +60,12 @@ export async function downloadOllamaModel(serverUrl, model = '') {
  */
 export async function getMultimodalCaption(base64Img, prompt) {
     const useReverseProxy =
-        (['openai', 'anthropic', 'google', 'mistral', 'vertexai', 'xai', 'zai', 'moonshot'].includes(extension_settings.caption.multimodal_api))
-        && extension_settings.caption.allow_reverse_proxy
-        && oai_settings.reverse_proxy
-        && isValidUrl(oai_settings.reverse_proxy);
+        ['openai', 'anthropic', 'google', 'mistral', 'vertexai', 'xai', 'zai', 'moonshot'].includes(
+            extension_settings.caption.multimodal_api,
+        ) &&
+        extension_settings.caption.allow_reverse_proxy &&
+        oai_settings.reverse_proxy &&
+        isValidUrl(oai_settings.reverse_proxy);
 
     throwIfInvalidModel(useReverseProxy);
 
@@ -79,7 +81,9 @@ export async function getMultimodalCaption(base64Img, prompt) {
     const safeMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     const mimeType = base64Img?.split(';')?.[0]?.split(':')?.[1] || 'image/jpeg';
     const isImage = mimeType.startsWith('image/');
-    const thumbnailNeeded = ['google', 'openrouter', 'mistral', 'groq', 'vertexai'].includes(extension_settings.caption.multimodal_api);
+    const thumbnailNeeded = ['google', 'openrouter', 'mistral', 'groq', 'vertexai'].includes(
+        extension_settings.caption.multimodal_api,
+    );
     if ((isImage && thumbnailNeeded && base64Bytes > compressionLimit) || isOoba || isKoboldCpp) {
         const maxSide = 2048;
         base64Img = await createThumbnail(base64Img, maxSide, maxSide);
@@ -216,7 +220,9 @@ function throwIfInvalidModel(useReverseProxy) {
         } else if (authMode === 'full') {
             // Full mode requires Service Account JSON and region settings
             if (!secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT]) {
-                throw new Error('Service Account JSON is required for Vertex AI Full mode. Please validate and save your Service Account JSON.');
+                throw new Error(
+                    'Service Account JSON is required for Vertex AI Full mode. Please validate and save your Service Account JSON.',
+                );
             }
             if (!oai_settings.vertexai_region) {
                 throw new Error('Region is required for Vertex AI Full mode.');
@@ -236,7 +242,11 @@ function throwIfInvalidModel(useReverseProxy) {
         throw new Error('xAI API key is not set.');
     }
 
-    if (multimodalApi === 'ollama' && multimodalModel === 'ollama_custom' && !extension_settings.caption.ollama_custom_model) {
+    if (
+        multimodalApi === 'ollama' &&
+        multimodalModel === 'ollama_custom' &&
+        !extension_settings.caption.ollama_custom_model
+    ) {
         throw new Error('Ollama custom model tag is not set.');
     }
 
@@ -276,11 +286,18 @@ function throwIfInvalidModel(useReverseProxy) {
         throw new Error('Z.AI API key is not set.');
     }
 
-    if (multimodalApi === 'pollinations' && oai_settings.pollinations_endpoint !== POLLINATIONS_ENDPOINT.ANONYMOUS && !secret_state[SECRET_KEYS.POLLINATIONS]) {
+    if (
+        multimodalApi === 'pollinations' &&
+        oai_settings.pollinations_endpoint !== POLLINATIONS_ENDPOINT.ANONYMOUS &&
+        !secret_state[SECRET_KEYS.POLLINATIONS]
+    ) {
         throw new Error('Pollinations API key is not set.');
     }
 
-    if (multimodalApi === 'workers_ai' && (!secret_state[SECRET_KEYS.WORKERS_AI] || !oai_settings.workers_ai_account_id)) {
+    if (
+        multimodalApi === 'workers_ai' &&
+        (!secret_state[SECRET_KEYS.WORKERS_AI] || !oai_settings.workers_ai_account_id)
+    ) {
         throw new Error('Workers AI API key or account ID is not set.');
     }
 }
@@ -402,7 +419,13 @@ export class ConnectionManagerRequestService {
      * @param {Record<string, any>} [overridePayload] - Override payload for the request
      * @returns {Promise<import('../custom-request.js').ExtractedData | (() => AsyncGenerator<import('../custom-request.js').StreamResponse>)>} If not streaming, returns extracted data; if streaming, returns a function that creates an AsyncGenerator
      */
-    static async sendRequest(profileId, prompt, maxTokens, custom = this.defaultSendRequestParams, overridePayload = {}) {
+    static async sendRequest(
+        profileId,
+        prompt,
+        maxTokens,
+        custom = this.defaultSendRequestParams,
+        overridePayload = {},
+    ) {
         const { stream, signal, extractData, includePreset } = { ...this.defaultSendRequestParams, ...custom };
 
         const context = SillyTavern.getContext();
@@ -421,26 +444,31 @@ export class ConnectionManagerRequestService {
             const proxyPreset = proxies.find((p) => p.name === profile.proxy);
 
             const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
-            return await context.ChatCompletionService.processRequest({
-                stream,
-                messages,
-                max_tokens: maxTokens,
-                model: profile.model,
-                chat_completion_source: selectedApiMap.source,
-                secret_id: profile['secret-id'],
-                custom_url: profile['api-url'],
-                vertexai_region: profile['api-url'],
-                zai_endpoint: profile['api-url'],
-                siliconflow_endpoint: profile['api-url'],
-                minimax_endpoint: profile['api-url'],
-                pollinations_endpoint: profile['api-url'],
-                reverse_proxy: proxyPreset?.url,
-                proxy_password: proxyPreset?.password,
-                custom_prompt_post_processing: profile['prompt-post-processing'],
-                ...overridePayload,
-            }, {
-                presetName: includePreset ? profile.preset : undefined,
-            }, extractData, signal);
+            return await context.ChatCompletionService.processRequest(
+                {
+                    stream,
+                    messages,
+                    max_tokens: maxTokens,
+                    model: profile.model,
+                    chat_completion_source: selectedApiMap.source,
+                    secret_id: profile['secret-id'],
+                    custom_url: profile['api-url'],
+                    vertexai_region: profile['api-url'],
+                    zai_endpoint: profile['api-url'],
+                    siliconflow_endpoint: profile['api-url'],
+                    minimax_endpoint: profile['api-url'],
+                    pollinations_endpoint: profile['api-url'],
+                    reverse_proxy: proxyPreset?.url,
+                    proxy_password: proxyPreset?.password,
+                    custom_prompt_post_processing: profile['prompt-post-processing'],
+                    ...overridePayload,
+                },
+                {
+                    presetName: includePreset ? profile.preset : undefined,
+                },
+                extractData,
+                signal,
+            );
         } catch (error) {
             throw new Error('API request failed', { cause: error });
         }
@@ -467,7 +495,9 @@ export class ConnectionManagerRequestService {
      * @throws {Error}
      */
     static getProfile(profileId) {
-        const profile = SillyTavern.getContext().extensionSettings.connectionManager.profiles.find((p) => p.id === profileId);
+        const profile = SillyTavern.getContext().extensionSettings.connectionManager.profiles.find(
+            (p) => p.id === profileId,
+        );
         if (!profile) throw new Error(`Profile not found (ID: ${profileId})`);
         return profile;
     }
@@ -479,11 +509,11 @@ export class ConnectionManagerRequestService {
      * @returns {HTMLImageElement | null}
      */
     static getProfileIcon(profileId) {
-        if ((SillyTavern.getContext()).extensionSettings.disabledExtensions.includes('connection-manager')) {
+        if (SillyTavern.getContext().extensionSettings.disabledExtensions.includes('connection-manager')) {
             return null;
         }
 
-        const id = profileId ?? (SillyTavern.getContext()).extensionSettings.connectionManager.selectedProfile;
+        const id = profileId ?? SillyTavern.getContext().extensionSettings.connectionManager.selectedProfile;
         if (!id) return null;
 
         try {
@@ -532,7 +562,9 @@ export class ConnectionManagerRequestService {
             throw new Error(`Unknown API type ${profile.api}`);
         }
         if (!Object.hasOwn(this.getAllowedTypes(), selectedApiMap.selected)) {
-            throw new Error(`API type ${selectedApiMap.selected} is not supported. Supported types: ${Object.values(this.getAllowedTypes()).join(', ')}`);
+            throw new Error(
+                `API type ${selectedApiMap.selected} is not supported. Supported types: ${Object.values(this.getAllowedTypes()).join(', ')}`,
+            );
         }
 
         return selectedApiMap;
@@ -550,10 +582,10 @@ export class ConnectionManagerRequestService {
     static handleDropdown(
         selector,
         initialSelectedProfileId,
-        onChange = () => { },
-        onCreate = () => { },
-        unUpdate = () => { },
-        onDelete = () => { },
+        onChange = () => {},
+        onCreate = () => {},
+        unUpdate = () => {},
+        onDelete = () => {},
     ) {
         const context = SillyTavern.getContext();
         if (context.extensionSettings.disabledExtensions.includes('connection-manager')) {

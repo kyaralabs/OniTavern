@@ -9,16 +9,16 @@ import { AutoCompleteSecondaryNameResult } from './AutoCompleteSecondaryNameResu
 /**@readonly*/
 /**@enum {Number}*/
 export const AUTOCOMPLETE_WIDTH = {
-    'INPUT': 0,
-    'CHAT': 1,
-    'FULL': 2,
+    INPUT: 0,
+    CHAT: 1,
+    FULL: 2,
 };
 
 /**@readonly*/
 /**@enum {Number}*/
 export const AUTOCOMPLETE_SELECT_KEY = {
-    'TAB': 1, // 2^0
-    'ENTER': 2, // 2^1
+    TAB: 1, // 2^0
+    ENTER: 2, // 2^1
 };
 
 /** @readonly */
@@ -45,7 +45,9 @@ export class AutoComplete {
     /**@type {string}*/ text;
     /**@type {AutoCompleteNameResult}*/ parserResult;
     /**@type {AutoCompleteSecondaryNameResult}*/ secondaryParserResult;
-    get effectiveParserResult() { return this.secondaryParserResult ?? this.parserResult; }
+    get effectiveParserResult() {
+        return this.secondaryParserResult ?? this.parserResult;
+    }
     /**@type {string}*/ name;
 
     /**@type {boolean}*/ startQuote;
@@ -79,7 +81,6 @@ export class AutoComplete {
         return power_user.stscript.autocomplete.autoHide ?? false;
     }
 
-
     /**
      * @param {HTMLTextAreaElement|HTMLInputElement} textarea The textarea to receive autocomplete.
      * @param {() => boolean} checkIfActivate Function should return true only if under the current conditions, autocomplete should display (e.g., for slash commands: autoComplete.text[0] == '/')
@@ -92,19 +93,23 @@ export class AutoComplete {
         this.getNameAt = getNameAt;
         this.isFloating = isFloating;
 
-        this.domWrap = document.createElement('div'); {
+        this.domWrap = document.createElement('div');
+        {
             this.domWrap.classList.add('autoComplete-wrap');
             if (isFloating) this.domWrap.classList.add('isFloating');
         }
-        this.dom = document.createElement('ul'); {
+        this.dom = document.createElement('ul');
+        {
             this.dom.classList.add('autoComplete');
             this.domWrap.append(this.dom);
         }
-        this.detailsWrap = document.createElement('div'); {
+        this.detailsWrap = document.createElement('div');
+        {
             this.detailsWrap.classList.add('autoComplete-detailsWrap');
             if (isFloating) this.detailsWrap.classList.add('isFloating');
         }
-        this.detailsDom = document.createElement('div'); {
+        this.detailsDom = document.createElement('div');
+        {
             this.detailsDom.classList.add('autoComplete-details');
             this.detailsWrap.append(this.detailsDom);
         }
@@ -148,12 +153,11 @@ export class AutoComplete {
         // gotta listen to pointerdown (happens before textarea-blur)
         li.addEventListener('pointerdown', (evt) => {
             evt.preventDefault();
-            this.selectedItem = this.result.find(it => it.name == li.getAttribute('data-name'));
+            this.selectedItem = this.result.find((it) => it.name == li.getAttribute('data-name'));
             this.select();
         });
         return li;
     }
-
 
     /**
      *
@@ -162,7 +166,7 @@ export class AutoComplete {
     updateName(item) {
         const chars = Array.from(item.dom.querySelector('.name').children);
         if (item.forceFullNameMatch) {
-            chars.forEach(c => c.classList.toggle('matched', true));
+            chars.forEach((c) => c.classList.toggle('matched', true));
             return;
         }
         switch (this.matchType) {
@@ -193,15 +197,15 @@ export class AutoComplete {
                 item.name.replace(this.fuzzyRegex, (_, ...parts) => {
                     parts.splice(-2, 2);
                     if (parts.length == 2) {
-                        chars.forEach(c => c.classList.remove('matched'));
+                        chars.forEach((c) => c.classList.remove('matched'));
                     } else {
                         let cIdx = item.nameOffset;
                         parts.forEach((it, idx) => {
                             if (it === null || it.length == 0) return '';
                             if (idx % 2 == 1) {
-                                chars.slice(cIdx, cIdx + it.length).forEach(c => c.classList.add('matched'));
+                                chars.slice(cIdx, cIdx + it.length).forEach((c) => c.classList.add('matched'));
                             } else {
-                                chars.slice(cIdx, cIdx + it.length).forEach(c => c.classList.remove('matched'));
+                                chars.slice(cIdx, cIdx + it.length).forEach((c) => c.classList.remove('matched'));
                             }
                             cIdx += it.length;
                         });
@@ -268,11 +272,14 @@ export class AutoComplete {
 
     basicAutoHideCheck() {
         // auto hide only if at least one char has been typed after the name + space
-        return this.textarea.selectionStart > this.parserResult.start
-            + this.parserResult.name.length
-            + (this.startQuote ? 1 : 0)
-            + (this.endQuote ? 1 : 0)
-            + 1;
+        return (
+            this.textarea.selectionStart >
+            this.parserResult.start +
+                this.parserResult.name.length +
+                (this.startQuote ? 1 : 0) +
+                (this.endQuote ? 1 : 0) +
+                1
+        );
     }
 
     /**
@@ -312,7 +319,8 @@ export class AutoComplete {
         // need to know if name can be inside quotes, and then check if quotes are already there
         if (this.parserResult.canBeQuoted) {
             this.startQuote = this.text[this.parserResult.start] == '"';
-            this.endQuote = this.startQuote && this.text[this.parserResult.start + this.parserResult.name.length + 1] == '"';
+            this.endQuote =
+                this.startQuote && this.text[this.parserResult.start + this.parserResult.name.length + 1] == '"';
         } else {
             this.startQuote = false;
             this.endQuote = false;
@@ -321,13 +329,19 @@ export class AutoComplete {
         // use lowercase name for matching
         this.name = this.parserResult.name.toLowerCase() ?? '';
 
-        const isCursorInNamePart = this.textarea.selectionStart >= this.parserResult.start && this.textarea.selectionStart <= this.parserResult.start + this.parserResult.name.length + (this.startQuote ? 1 : 0);
+        const isCursorInNamePart =
+            this.textarea.selectionStart >= this.parserResult.start &&
+            this.textarea.selectionStart <=
+                this.parserResult.start + this.parserResult.name.length + (this.startQuote ? 1 : 0);
         if (isForced || isInput || isSelect) {
             // if forced (ctrl+space) or user input or just selected an option...
             if (isCursorInNamePart) {
                 // ...and cursor is somewhere in the name part (including right behind the final char)
                 // -> show autocomplete for the (partial if cursor in the middle) name
-                this.name = this.name.slice(0, this.textarea.selectionStart - (this.parserResult.start) - (this.startQuote ? 1 : 0));
+                this.name = this.name.slice(
+                    0,
+                    this.textarea.selectionStart - this.parserResult.start - (this.startQuote ? 1 : 0),
+                );
                 this.parserResult.name = this.name;
                 this.isReplaceable = true;
                 this.isForceHidden = false;
@@ -362,39 +376,56 @@ export class AutoComplete {
 
         if (this.matchType == 'fuzzy') {
             // only build the fuzzy regex if match type is set to fuzzy
-            this.fuzzyRegex = new RegExp(`^(.*?)${this.name.split('').map(char => `(${escapeRegex(char)})`).join('(.*?)')}(.*?)$`, 'i');
+            this.fuzzyRegex = new RegExp(
+                `^(.*?)${this.name
+                    .split('')
+                    .map((char) => `(${escapeRegex(char)})`)
+                    .join('(.*?)')}(.*?)$`,
+                'i',
+            );
         }
 
         //TODO maybe move the matchers somewhere else; a single match function? matchType is available as property
         const matchers = {
-            'strict': (name) => name.toLowerCase().startsWith(this.name),
-            'includes': (name) => name.toLowerCase().includes(this.name),
-            'fuzzy': (name) => this.fuzzyRegex.test(name),
+            strict: (name) => name.toLowerCase().startsWith(this.name),
+            includes: (name) => name.toLowerCase().includes(this.name),
+            fuzzy: (name) => this.fuzzyRegex.test(name),
         };
 
         this.result = this.effectiveParserResult.optionList
             // filter the list of options by the partial name according to the matching type
-            .filter(it => this.isReplaceable || it.name == '' ? (it.matchProvider ? it.matchProvider(this.name) : matchers[this.matchType](it.name)) : it.name.toLowerCase() == this.name)
+            .filter((it) =>
+                this.isReplaceable || it.name == ''
+                    ? it.matchProvider
+                        ? it.matchProvider(this.name)
+                        : matchers[this.matchType](it.name)
+                    : it.name.toLowerCase() == this.name,
+            )
             // remove aliases
-            .filter((it, idx, list) => list.findIndex(opt => opt.value == it.value) == idx);
+            .filter((it, idx, list) => list.findIndex((opt) => opt.value == it.value) == idx);
 
         if (this.result.length == 0 && this.effectiveParserResult != this.parserResult && isForced) {
             // no matching secondary results and forced trigger -> show current command details
             this.secondaryParserResult = null;
-            this.result = [this.effectiveParserResult.optionList.find(it => it.name == this.effectiveParserResult.name)];
+            this.result = [
+                this.effectiveParserResult.optionList.find((it) => it.name == this.effectiveParserResult.name),
+            ];
             this.name = this.effectiveParserResult.name;
             this.fuzzyRegex = /(.*)(.*)(.*)/;
         }
 
         this.result = this.result
             // update remaining options
-            .map(option => {
+            .map((option) => {
                 // build element
                 option.dom = this.makeItem(option);
                 // update replacer and add quotes if necessary
                 const optionName = option.valueProvider ? option.valueProvider(this.name) : option.name;
                 if (this.effectiveParserResult.canBeQuoted) {
-                    option.replacer = optionName.includes(' ') || this.startQuote || this.endQuote ? `"${optionName.replace(/"/g, '\\"')}"` : `${optionName}`;
+                    option.replacer =
+                        optionName.includes(' ') || this.startQuote || this.endQuote
+                            ? `"${optionName.replace(/"/g, '\\"')}"`
+                            : `${optionName}`;
                 } else {
                     option.replacer = optionName;
                 }
@@ -419,12 +450,17 @@ export class AutoComplete {
                 return a.name.localeCompare(b.name);
             });
 
-
         if (this.isForceHidden) {
             // hidden with escape
             return this.hide();
         }
-        if (this.autoHide && this.canBeAutoHidden && !isForced && this.effectiveParserResult == this.parserResult && this.result.length == 1) {
+        if (
+            this.autoHide &&
+            this.canBeAutoHidden &&
+            !isForced &&
+            this.effectiveParserResult == this.parserResult &&
+            this.result.length == 1
+        ) {
             // auto hide user setting enabled and somewhere after name part and would usually show command details
             return this.hide();
         }
@@ -433,19 +469,26 @@ export class AutoComplete {
                 // no result and no input? hide autocomplete
                 return this.hide();
             }
-            if (this.effectiveParserResult instanceof AutoCompleteSecondaryNameResult && !this.effectiveParserResult.forceMatch) {
+            if (
+                this.effectiveParserResult instanceof AutoCompleteSecondaryNameResult &&
+                !this.effectiveParserResult.forceMatch
+            ) {
                 // no result and matching is no forced? hide autocomplete
                 return this.hide();
             }
             // otherwise add "no match" notice
             const option = new BlankAutoCompleteOption(
-                this.name.length ?
-                    this.effectiveParserResult.makeNoMatchText()
-                    : this.effectiveParserResult.makeNoOptionsText()
-                ,
+                this.name.length
+                    ? this.effectiveParserResult.makeNoMatchText()
+                    : this.effectiveParserResult.makeNoOptionsText(),
             );
             this.result.push(option);
-        } else if (this.result.length == 1 && this.effectiveParserResult && this.effectiveParserResult != this.secondaryParserResult && this.result[0].name == this.effectiveParserResult.name) {
+        } else if (
+            this.result.length == 1 &&
+            this.effectiveParserResult &&
+            this.effectiveParserResult != this.secondaryParserResult &&
+            this.result[0].name == this.effectiveParserResult.name
+        ) {
             // only one result that is exactly the current value? just show hint, no autocomplete
             this.isReplaceable = false;
             this.isShowingDetails = false;
@@ -468,7 +511,6 @@ export class AutoComplete {
         this.isShowingDetails = false;
         this.wasForced = false;
     }
-
 
     /**
      * Create updated DOM.
@@ -517,7 +559,6 @@ export class AutoComplete {
         return this.textarea.closest('dialog, body');
     }
 
-
     /**
      * Update position of DOM.
      */
@@ -534,11 +575,23 @@ export class AutoComplete {
             this.domWrap.style.bottom = `${window.innerHeight - rect[AUTOCOMPLETE_WIDTH.INPUT].top}px`;
             if (this.isShowingDetails) {
                 this.domWrap.style.setProperty('--leftOffset', '1vw');
-                this.domWrap.style.setProperty('--leftOffset', `max(1vw, ${rect[power_user.stscript.autocomplete.width.left].left}px)`);
-                this.domWrap.style.setProperty('--rightOffset', `calc(100vw - min(${rect[power_user.stscript.autocomplete.width.right].right}px, ${this.isShowingDetails ? 74 : 0}vw)`);
+                this.domWrap.style.setProperty(
+                    '--leftOffset',
+                    `max(1vw, ${rect[power_user.stscript.autocomplete.width.left].left}px)`,
+                );
+                this.domWrap.style.setProperty(
+                    '--rightOffset',
+                    `calc(100vw - min(${rect[power_user.stscript.autocomplete.width.right].right}px, ${this.isShowingDetails ? 74 : 0}vw)`,
+                );
             } else {
-                this.domWrap.style.setProperty('--leftOffset', `max(1vw, ${rect[power_user.stscript.autocomplete.width.left].left}px)`);
-                this.domWrap.style.setProperty('--rightOffset', `calc(100vw - min(99vw, ${rect[power_user.stscript.autocomplete.width.right].right}px)`);
+                this.domWrap.style.setProperty(
+                    '--leftOffset',
+                    `max(1vw, ${rect[power_user.stscript.autocomplete.width.left].left}px)`,
+                );
+                this.domWrap.style.setProperty(
+                    '--rightOffset',
+                    `calc(100vw - min(99vw, ${rect[power_user.stscript.autocomplete.width.right].right}px)`,
+                );
             }
         }
         this.updateDetailsPosition();
@@ -561,19 +614,33 @@ export class AutoComplete {
                     const selRect = this.selectedItem.dom.children[0].getBoundingClientRect();
                     this.detailsWrap.style.setProperty('--targetOffset', `${selRect.top}`);
                     this.detailsWrap.style.setProperty('--rightOffset', '1vw');
-                    this.detailsWrap.style.setProperty('--bottomOffset', `calc(100vh - ${rect[AUTOCOMPLETE_WIDTH.INPUT].top}px)`);
-                    this.detailsWrap.style.setProperty('--leftOffset', `calc(100vw - ${this.domWrap.style.getPropertyValue('--rightOffset')}`);
+                    this.detailsWrap.style.setProperty(
+                        '--bottomOffset',
+                        `calc(100vh - ${rect[AUTOCOMPLETE_WIDTH.INPUT].top}px)`,
+                    );
+                    this.detailsWrap.style.setProperty(
+                        '--leftOffset',
+                        `calc(100vw - ${this.domWrap.style.getPropertyValue('--rightOffset')}`,
+                    );
                 } else {
                     this.detailsWrap.classList.add('full');
                     this.detailsWrap.style.setProperty('--targetOffset', `${rect[AUTOCOMPLETE_WIDTH.INPUT].top}`);
-                    this.detailsWrap.style.setProperty('--bottomOffset', `calc(100vh - ${rect[AUTOCOMPLETE_WIDTH.INPUT].top}px)`);
-                    this.detailsWrap.style.setProperty('--leftOffset', `${rect[power_user.stscript.autocomplete.width.left].left}px`);
-                    this.detailsWrap.style.setProperty('--rightOffset', `calc(100vw - ${rect[power_user.stscript.autocomplete.width.right].right}px)`);
+                    this.detailsWrap.style.setProperty(
+                        '--bottomOffset',
+                        `calc(100vh - ${rect[AUTOCOMPLETE_WIDTH.INPUT].top}px)`,
+                    );
+                    this.detailsWrap.style.setProperty(
+                        '--leftOffset',
+                        `${rect[power_user.stscript.autocomplete.width.left].left}px`,
+                    );
+                    this.detailsWrap.style.setProperty(
+                        '--rightOffset',
+                        `calc(100vw - ${rect[power_user.stscript.autocomplete.width.right].right}px)`,
+                    );
                 }
             }
         }
     }
-
 
     /**
      * Update position of floating autocomplete.
@@ -583,7 +650,12 @@ export class AutoComplete {
         const rect = this.textarea.getBoundingClientRect();
         const layerRect = this.getLayer().getBoundingClientRect();
         // cursor is out of view -> hide
-        if (location.bottom < rect.top || location.top > rect.bottom || location.left < rect.left || location.left > rect.right) {
+        if (
+            location.bottom < rect.top ||
+            location.top > rect.bottom ||
+            location.left < rect.left ||
+            location.left > rect.right
+        ) {
             return this.hide();
         }
         const left = Math.max(rect.left, location.left) - layerRect.left;
@@ -605,7 +677,12 @@ export class AutoComplete {
         if (!location) location = this.getCursorPosition();
         const rect = this.textarea.getBoundingClientRect();
         const layerRect = this.getLayer().getBoundingClientRect();
-        if (location.bottom < rect.top || location.top > rect.bottom || location.left < rect.left || location.left > rect.right) {
+        if (
+            location.bottom < rect.top ||
+            location.top > rect.bottom ||
+            location.left < rect.left ||
+            location.left > rect.right
+        ) {
             return this.hide();
         }
         let left = Math.max(rect.left, location.left) - layerRect.left;
@@ -669,8 +746,8 @@ export class AutoComplete {
             this.clone.style.position = 'fixed';
             this.clone.style.visibility = 'hidden';
             document.body.append(this.clone);
-            const mo = new MutationObserver(muts => {
-                if (muts.find(it => Array.from(it.removedNodes).includes(this.textarea))) {
+            const mo = new MutationObserver((muts) => {
+                if (muts.find((it) => Array.from(it.removedNodes).includes(this.textarea))) {
                     this.clone.remove();
                 }
             });
@@ -701,7 +778,6 @@ export class AutoComplete {
         return location;
     }
 
-
     /**
      * Toggle details view alongside autocomplete list.
      */
@@ -710,7 +786,6 @@ export class AutoComplete {
         this.renderDetailsDebounced();
         this.updatePosition();
     }
-
 
     /**
      * Select an item for autocomplete and put text into textarea.
@@ -734,7 +809,6 @@ export class AutoComplete {
         this.onSelect?.(this.selectedItem);
     }
 
-
     /**
      * Select the default item for the autocomplete list.
      * Selects the first selectable item if any is present, or falls back to the last item.
@@ -746,7 +820,7 @@ export class AutoComplete {
         if (result.length === 0) return null;
 
         // Find first selectable item
-        const firstSelectable = result.find(it => it.isSelectable);
+        const firstSelectable = result.find((it) => it.isSelectable);
         if (firstSelectable) return firstSelectable;
 
         // Fall back to last item
@@ -764,7 +838,8 @@ export class AutoComplete {
         const rect = this.selectedItem.dom.children[0].getBoundingClientRect();
         const rectParent = this.dom.getBoundingClientRect();
         if (rect.top < rectParent.top || rect.bottom > rectParent.bottom) {
-            this.dom.scrollTop += rect.top < rectParent.top ? rect.top - rectParent.top : rect.bottom - rectParent.bottom;
+            this.dom.scrollTop +=
+                rect.top < rectParent.top ? rect.top - rectParent.top : rect.bottom - rectParent.bottom;
         }
         this.renderDetailsDebounced();
     }
@@ -802,7 +877,11 @@ export class AutoComplete {
                 }
                 case 'Enter': {
                     // pick the selected item to autocomplete
-                    if ((power_user.stscript.autocomplete.select & AUTOCOMPLETE_SELECT_KEY.ENTER) != AUTOCOMPLETE_SELECT_KEY.ENTER) break;
+                    if (
+                        (power_user.stscript.autocomplete.select & AUTOCOMPLETE_SELECT_KEY.ENTER) !=
+                        AUTOCOMPLETE_SELECT_KEY.ENTER
+                    )
+                        break;
                     if (evt.ctrlKey || evt.altKey || evt.shiftKey || this.selectedItem.value == '') break;
                     if (this.selectedItem.name == this.name) break;
                     if (!this.selectedItem.isSelectable) break;
@@ -813,7 +892,11 @@ export class AutoComplete {
                 }
                 case 'Tab': {
                     // pick the selected item to autocomplete
-                    if ((power_user.stscript.autocomplete.select & AUTOCOMPLETE_SELECT_KEY.TAB) != AUTOCOMPLETE_SELECT_KEY.TAB) break;
+                    if (
+                        (power_user.stscript.autocomplete.select & AUTOCOMPLETE_SELECT_KEY.TAB) !=
+                        AUTOCOMPLETE_SELECT_KEY.TAB
+                    )
+                        break;
                     if (evt.ctrlKey || evt.altKey || evt.shiftKey || this.selectedItem.value == '') break;
                     evt.preventDefault();
                     evt.stopImmediatePropagation();
@@ -872,7 +955,7 @@ export class AutoComplete {
         }
         // await keyup to see if cursor position or text has changed
         const oldText = this.textarea.value;
-        await new Promise(resolve => {
+        await new Promise((resolve) => {
             window.addEventListener('keyup', resolve, { once: true });
         });
         if (this.selectionStart != this.textarea.selectionStart) {

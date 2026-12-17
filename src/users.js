@@ -15,8 +15,22 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import sanitize from 'sanitize-filename';
 import ipMatching from 'ip-matching';
 
-import { USER_DIRECTORY_TEMPLATE, DEFAULT_USER, PUBLIC_DIRECTORIES, SETTINGS_FILE, UPLOADS_DIRECTORY } from './constants.js';
-import { getConfigValue, color, delay, generateTimestamp, invalidateFirefoxCache, isPathUnderParent, setPermissionsSync } from './util.js';
+import {
+    USER_DIRECTORY_TEMPLATE,
+    DEFAULT_USER,
+    PUBLIC_DIRECTORIES,
+    SETTINGS_FILE,
+    UPLOADS_DIRECTORY,
+} from './constants.js';
+import {
+    getConfigValue,
+    color,
+    delay,
+    generateTimestamp,
+    invalidateFirefoxCache,
+    isPathUnderParent,
+    setPermissionsSync,
+} from './util.js';
 import { allowKeysExposure, readSecret, writeSecret, SECRETS_FILE } from './endpoints/secrets.js';
 import { serverDirectory } from './server-directory.js';
 import { filterValidIpPatterns, getIpFromRequest } from './express-common.js';
@@ -28,7 +42,11 @@ const AUTHELIA_AUTH = getConfigValue('sso.autheliaAuth', false, 'boolean');
 const AUTHENTIK_AUTH = getConfigValue('sso.authentikAuth', false, 'boolean');
 const PER_USER_BASIC_AUTH = getConfigValue('perUserBasicAuth', false, 'boolean');
 const ANON_CSRF_SECRET = crypto.randomBytes(64).toString('base64');
-const TRUSTED_PROXIES = filterValidIpPatterns(getConfigValue('sso.trustedProxies', ['127.0.0.1', '::1']) ?? [], (entry, message) => `${color.red('Warning')}: Ignoring invalid sso.trustedProxies entry ${color.yellow(entry)} - ${message}`);
+const TRUSTED_PROXIES = filterValidIpPatterns(
+    getConfigValue('sso.trustedProxies', ['127.0.0.1', '::1']) ?? [],
+    (entry, message) =>
+        `${color.red('Warning')}: Ignoring invalid sso.trustedProxies entry ${color.yellow(entry)} - ${message}`,
+);
 
 /**
  * Cache for user directories.
@@ -108,7 +126,7 @@ export async function ensurePublicDirectoriesExist() {
     }
 
     const userHandles = await getAllUserHandles();
-    const directoriesList = userHandles.map(handle => getUserDirectories(handle));
+    const directoriesList = userHandles.map((handle) => getUserDirectories(handle));
     for (const userDirectories of directoriesList) {
         for (const dir of Object.values(userDirectories)) {
             if (!fs.existsSync(dir)) {
@@ -129,7 +147,7 @@ function logSecurityAlert(message) {
     if (basicAuthMode || whitelistMode) return; // safe!
     console.error(color.red(message));
     if (getConfigValue('securityOverride', false, 'boolean')) {
-        console.warn(color.red('Security has been overridden. If it\'s not a trusted network, change the settings.'));
+        console.warn(color.red("Security has been overridden. If it's not a trusted network, change the settings."));
         return;
     }
     process.exit(1);
@@ -148,38 +166,48 @@ export async function verifySecuritySettings() {
     }
 
     if (!ENABLE_ACCOUNTS) {
-        logSecurityAlert('Your current SillyTavern configuration is insecure (listening to non-localhost). Enable whitelisting, basic authentication or user accounts.');
+        logSecurityAlert(
+            'Your current SillyTavern configuration is insecure (listening to non-localhost). Enable whitelisting, basic authentication or user accounts.',
+        );
     }
 
     const users = await getAllEnabledUsers();
-    const unprotectedUsers = users.filter(x => !x.password);
-    const unprotectedAdminUsers = unprotectedUsers.filter(x => x.admin);
+    const unprotectedUsers = users.filter((x) => !x.password);
+    const unprotectedAdminUsers = unprotectedUsers.filter((x) => x.admin);
 
     if (unprotectedUsers.length > 0) {
         console.warn(color.blue('A friendly reminder that the following users are not password protected:'));
-        unprotectedUsers.map(x => `${color.yellow(x.handle)} ${color.red(x.admin ? '(admin)' : '')}`).forEach(x => console.warn(x));
+        unprotectedUsers
+            .map((x) => `${color.yellow(x.handle)} ${color.red(x.admin ? '(admin)' : '')}`)
+            .forEach((x) => console.warn(x));
         console.log();
-        console.warn(`Consider setting a password in the admin panel or by using the ${color.blue('recover.js')} script.`);
+        console.warn(
+            `Consider setting a password in the admin panel or by using the ${color.blue('recover.js')} script.`,
+        );
         console.log();
 
         if (unprotectedAdminUsers.length > 0) {
-            logSecurityAlert('If you are not using basic authentication or whitelisting, you should set a password for all admin users.');
+            logSecurityAlert(
+                'If you are not using basic authentication or whitelisting, you should set a password for all admin users.',
+            );
         }
     }
 
     if (basicAuthMode) {
         const perUserBasicAuth = getConfigValue('perUserBasicAuth', false, 'boolean');
         if (perUserBasicAuth && !ENABLE_ACCOUNTS) {
-            console.error(color.red(
-                'Per-user basic authentication is enabled, but user accounts are disabled. This configuration may be insecure.',
-            ));
+            console.error(
+                color.red(
+                    'Per-user basic authentication is enabled, but user accounts are disabled. This configuration may be insecure.',
+                ),
+            );
         } else if (!perUserBasicAuth) {
             const basicAuthUserName = getConfigValue('basicAuthUser.username', '');
             const basicAuthUserPassword = getConfigValue('basicAuthUser.password', '');
             if (!basicAuthUserName || !basicAuthUserPassword) {
-                console.warn(color.yellow(
-                    'Basic Authentication is enabled, but username or password is not set or empty!',
-                ));
+                console.warn(
+                    color.yellow('Basic Authentication is enabled, but username or password is not set or empty!'),
+                );
             }
         }
     }
@@ -196,7 +224,7 @@ export function cleanUploads() {
             }
 
             console.debug(`Cleaning uploads folder (${uploads.length} files)`);
-            uploads.forEach(file => {
+            uploads.forEach((file) => {
                 const pathToFile = path.join(uploadsPath, file);
                 fs.unlinkSync(pathToFile);
             });
@@ -212,7 +240,7 @@ export function cleanUploads() {
  */
 export async function getUserDirectoriesList() {
     const userHandles = await getAllUserHandles();
-    const directoriesList = userHandles.map(handle => getUserDirectories(handle));
+    const directoriesList = userHandles.map((handle) => getUserDirectories(handle));
     return directoriesList;
 }
 
@@ -360,21 +388,19 @@ export async function migrateUserData() {
                 // Copy the file to the new location
                 fs.cpSync(migration.old, migration.new, { force: true });
                 // Move the file to the backup location
-                fs.cpSync(
-                    migration.old,
-                    path.join(backupDirectory, path.basename(migration.old)),
-                    { recursive: true, force: true },
-                );
+                fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
+                    recursive: true,
+                    force: true,
+                });
                 fs.rmSync(migration.old, { recursive: true, force: true });
             } else {
                 // Copy the directory to the new location
                 fs.cpSync(migration.old, migration.new, { recursive: true, force: true });
                 // Move the directory to the backup location
-                fs.cpSync(
-                    migration.old,
-                    path.join(backupDirectory, path.basename(migration.old)),
-                    { recursive: true, force: true },
-                );
+                fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
+                    recursive: true,
+                    force: true,
+                });
                 fs.rmSync(migration.old, { recursive: true, force: true });
             }
         } catch (error) {
@@ -385,7 +411,7 @@ export async function migrateUserData() {
 
     if (errors.length > 0) {
         console.log(color.red('Migration completed with errors. Move the following files manually:'));
-        errors.forEach(error => console.error(error));
+        errors.forEach((error) => console.error(error));
     }
 
     console.log(color.green('Migration completed!'));
@@ -573,8 +599,8 @@ export function getCsrfSecret(request) {
  * @returns {Promise<string[]>} - The list of user handles
  */
 export async function getAllUserHandles() {
-    const keys = await storage.keys(x => x.key.startsWith(KEY_PREFIX));
-    const handles = keys.map(x => x.replace(KEY_PREFIX, ''));
+    const keys = await storage.keys((x) => x.key.startsWith(KEY_PREFIX));
+    const handles = keys.map((x) => x.replace(KEY_PREFIX, ''));
     return handles;
 }
 
@@ -661,15 +687,15 @@ export async function tryAutoLogin(request, basicAuthMode) {
             return true;
         }
 
-        if (AUTHELIA_AUTH && await autheliaUserLogin(request)) {
+        if (AUTHELIA_AUTH && (await autheliaUserLogin(request))) {
             return true;
         }
 
-        if (AUTHENTIK_AUTH && await authentikUserLogin(request)) {
+        if (AUTHENTIK_AUTH && (await authentikUserLogin(request))) {
             return true;
         }
 
-        if (basicAuthMode && PER_USER_BASIC_AUTH && await basicUserLogin(request)) {
+        if (basicAuthMode && PER_USER_BASIC_AUTH && (await basicUserLogin(request))) {
             return true;
         }
     }
@@ -726,13 +752,21 @@ async function authentikUserLogin(request) {
  */
 function isRequestFromTrustedProxy(ip) {
     if (!Array.isArray(TRUSTED_PROXIES)) {
-        console.warn(color.yellow('sso.trustedProxies is not an array. Please check your config.yaml. SSO auto-login will not work.'));
+        console.warn(
+            color.yellow(
+                'sso.trustedProxies is not an array. Please check your config.yaml. SSO auto-login will not work.',
+            ),
+        );
         return false;
     }
 
     // Bypass magic value check if the user explicitly configured
     if (TRUSTED_PROXIES.length === 1 && TRUSTED_PROXIES[0] === '*') {
-        console.warn(color.yellow('sso.trustedProxies is set to accept all IPs. This is not recommended for production environments.'));
+        console.warn(
+            color.yellow(
+                'sso.trustedProxies is set to accept all IPs. This is not recommended for production environments.',
+            ),
+        );
         return true;
     }
 
@@ -817,9 +851,7 @@ async function basicUserLogin(request) {
         return false;
     }
 
-    const [username, ...passwordParts] = Buffer.from(credentials, 'base64')
-        .toString('utf8')
-        .split(':');
+    const [username, ...passwordParts] = Buffer.from(credentials, 'base64').toString('utf8').split(':');
     const password = passwordParts.join(':');
 
     const userHandles = await getAllUserHandles();
@@ -844,7 +876,8 @@ async function basicUserLogin(request) {
  * @returns {string} Account version tag
  */
 export function getAccountVersion(user) {
-    return crypto.createHash('shake256', { outputLength: 8 })
+    return crypto
+        .createHash('shake256', { outputLength: 8 })
         .update(JSON.stringify([user.handle, user.password, user.salt]))
         .digest('hex');
 }
@@ -1070,16 +1103,34 @@ async function getAllUsers() {
  */
 export async function getAllEnabledUsers() {
     const users = await getAllUsers();
-    return users.filter(x => x.enabled);
+    return users.filter((x) => x.enabled);
 }
 
 /**
  * Express router for serving files from the user's directories.
  */
 export const router = express.Router();
-router.use('/backgrounds/*', createRouteHandler(req => req.user.directories.backgrounds));
-router.use('/characters/*', createRouteHandler(req => req.user.directories.characters));
-router.use('/User%20Avatars/*', createRouteHandler(req => req.user.directories.avatars));
-router.use('/assets/*', createRouteHandler(req => req.user.directories.assets));
-router.use('/user/images/*', createRouteHandler(req => req.user.directories.userImages));
-router.use('/user/files/*', createRouteHandler(req => req.user.directories.files));
+router.use(
+    '/backgrounds/*',
+    createRouteHandler((req) => req.user.directories.backgrounds),
+);
+router.use(
+    '/characters/*',
+    createRouteHandler((req) => req.user.directories.characters),
+);
+router.use(
+    '/User%20Avatars/*',
+    createRouteHandler((req) => req.user.directories.avatars),
+);
+router.use(
+    '/assets/*',
+    createRouteHandler((req) => req.user.directories.assets),
+);
+router.use(
+    '/user/images/*',
+    createRouteHandler((req) => req.user.directories.userImages),
+);
+router.use(
+    '/user/files/*',
+    createRouteHandler((req) => req.user.directories.files),
+);

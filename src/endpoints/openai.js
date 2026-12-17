@@ -120,7 +120,7 @@ router.post('/caption-image', async (request, response) => {
                     role: 'user',
                     content: [
                         { type: 'text', text: request.body.prompt },
-                        { type: 'image_url', image_url: { 'url': request.body.image } },
+                        { type: 'image_url', image_url: { url: request.body.image } },
                     ],
                 },
             ],
@@ -184,7 +184,9 @@ router.post('/caption-image', async (request, response) => {
 
         if (request.body.api === 'pollinations') {
             const isAnonymous = request.body.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
-            apiUrl = isAnonymous ? 'https://text.pollinations.ai/v1/chat/completions' : 'https://gen.pollinations.ai/v1/chat/completions';
+            apiUrl = isAnonymous
+                ? 'https://text.pollinations.ai/v1/chat/completions'
+                : 'https://gen.pollinations.ai/v1/chat/completions';
         }
 
         if (request.body.api === 'moonshot' && !request.body.reverse_proxy) {
@@ -204,16 +206,17 @@ router.post('/caption-image', async (request, response) => {
         }
 
         if (request.body.api === 'zai' && !request.body.reverse_proxy) {
-            apiUrl = request.body.zai_endpoint === ZAI_ENDPOINT.CODING
-                ? 'https://api.z.ai/api/coding/paas/v4/chat/completions'
-                : 'https://api.z.ai/api/paas/v4/chat/completions';
+            apiUrl =
+                request.body.zai_endpoint === ZAI_ENDPOINT.CODING
+                    ? 'https://api.z.ai/api/coding/paas/v4/chat/completions'
+                    : 'https://api.z.ai/api/paas/v4/chat/completions';
         }
 
         // Handle video inlining for Z.AI
         if (request.body.api === 'zai' && /data:video\/\w+;base64,/.test(request.body.image)) {
-            const message = body.messages.find(msg => Array.isArray(msg.content));
+            const message = body.messages.find((msg) => Array.isArray(msg.content));
             if (message) {
-                const imgContent = message.content.find(c => c.type === 'image_url');
+                const imgContent = message.content.find((c) => c.type === 'image_url');
                 if (imgContent) {
                     imgContent.type = 'video_url';
                     imgContent.video_url = imgContent.image_url;
@@ -339,9 +342,11 @@ router.post('/electronhub/generate-voice', async (request, response) => {
         if (request.body.instructions) requestBody.instructions = request.body.instructions;
         if (request.body.speaker_transcript) requestBody.speaker_transcript = request.body.speaker_transcript;
         if (Number.isFinite(request.body.cfg_scale)) requestBody.cfg_scale = Number(request.body.cfg_scale);
-        if (Number.isFinite(request.body.cfg_filter_top_k)) requestBody.cfg_filter_top_k = Number(request.body.cfg_filter_top_k);
+        if (Number.isFinite(request.body.cfg_filter_top_k))
+            requestBody.cfg_filter_top_k = Number(request.body.cfg_filter_top_k);
         if (Number.isFinite(request.body.speech_rate)) requestBody.speech_rate = Number(request.body.speech_rate);
-        if (Number.isFinite(request.body.pitch_adjustment)) requestBody.pitch_adjustment = Number(request.body.pitch_adjustment);
+        if (Number.isFinite(request.body.pitch_adjustment))
+            requestBody.pitch_adjustment = Number(request.body.pitch_adjustment);
         if (request.body.emotional_style) requestBody.emotional_style = request.body.emotional_style;
 
         // Handle dynamic parameters sent from the frontend
@@ -353,7 +358,7 @@ router.post('/electronhub/generate-voice', async (request, response) => {
         }
 
         // Clean undefineds
-        Object.keys(requestBody).forEach(k => requestBody[k] === undefined && delete requestBody[k]);
+        Object.keys(requestBody).forEach((k) => requestBody[k] === undefined && delete requestBody[k]);
 
         console.debug('ElectronHub TTS request', requestBody);
 
@@ -505,7 +510,7 @@ router.post('/nanogpt/models/embedding', async (request, response) => {
         const result = await fetch('https://nano-gpt.com/api/v1/embedding-models', {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Accept-Encoding': 'identity',
             },
         });
@@ -539,9 +544,10 @@ router.post('/siliconflow/models/embedding', async (request, response) => {
             return response.sendStatus(400);
         }
 
-        const apiUrl = request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
-            ? 'https://api.siliconflow.cn/v1/models?type=text&sub_type=embedding'
-            : 'https://api.siliconflow.com/v1/models?type=text&sub_type=embedding';
+        const apiUrl =
+            request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
+                ? 'https://api.siliconflow.cn/v1/models?type=text&sub_type=embedding'
+                : 'https://api.siliconflow.com/v1/models?type=text&sub_type=embedding';
 
         const result = await fetch(apiUrl, {
             method: 'GET',
@@ -608,7 +614,7 @@ router.post('/workers-ai/models/embedding', async (request, response) => {
             return response.sendStatus(500);
         }
 
-        return response.json(data.result.map(m => ({ ...m, id: m.name })));
+        return response.json(data.result.map((m) => ({ ...m, id: m.name })));
     } catch (error) {
         console.error('Workers AI embedding models fetch failed', error);
         response.sendStatus(500);
@@ -670,7 +676,7 @@ router.post('/generate-video', async (request, response) => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
                 prompt: request.body.prompt,
@@ -707,7 +713,7 @@ router.post('/generate-video', async (request, response) => {
             const pollResponse = await fetch(`https://api.openai.com/v1/videos/${videoJob.id}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${key}`,
+                    Authorization: `Bearer ${key}`,
                 },
             });
 
@@ -730,7 +736,7 @@ router.post('/generate-video', async (request, response) => {
                 const contentResponse = await fetch(`https://api.openai.com/v1/videos/${videoJob.id}/content`, {
                     method: 'GET',
                     headers: {
-                        'Authorization': `Bearer ${key}`,
+                        Authorization: `Bearer ${key}`,
                     },
                 });
 
@@ -829,7 +835,7 @@ function createTranscribeHandler({ secretKey, apiUrl, providerName }) {
             const result = await fetch(apiUrl, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${key}`,
+                    Authorization: `Bearer ${key}`,
                 },
                 body: formData,
             });
@@ -851,29 +857,41 @@ function createTranscribeHandler({ secretKey, apiUrl, providerName }) {
     };
 }
 
-router.post('/transcribe-audio', createTranscribeHandler({
-    secretKey: SECRET_KEYS.OPENAI,
-    apiUrl: 'https://api.openai.com/v1/audio/transcriptions',
-    providerName: 'OpenAI',
-}));
+router.post(
+    '/transcribe-audio',
+    createTranscribeHandler({
+        secretKey: SECRET_KEYS.OPENAI,
+        apiUrl: 'https://api.openai.com/v1/audio/transcriptions',
+        providerName: 'OpenAI',
+    }),
+);
 
-router.post('/groq/transcribe-audio', createTranscribeHandler({
-    secretKey: SECRET_KEYS.GROQ,
-    apiUrl: 'https://api.groq.com/openai/v1/audio/transcriptions',
-    providerName: 'Groq',
-}));
+router.post(
+    '/groq/transcribe-audio',
+    createTranscribeHandler({
+        secretKey: SECRET_KEYS.GROQ,
+        apiUrl: 'https://api.groq.com/openai/v1/audio/transcriptions',
+        providerName: 'Groq',
+    }),
+);
 
-router.post('/mistral/transcribe-audio', createTranscribeHandler({
-    secretKey: SECRET_KEYS.MISTRALAI,
-    apiUrl: 'https://api.mistral.ai/v1/audio/transcriptions',
-    providerName: 'MistralAI',
-}));
+router.post(
+    '/mistral/transcribe-audio',
+    createTranscribeHandler({
+        secretKey: SECRET_KEYS.MISTRALAI,
+        apiUrl: 'https://api.mistral.ai/v1/audio/transcriptions',
+        providerName: 'MistralAI',
+    }),
+);
 
-router.post('/zai/transcribe-audio', createTranscribeHandler({
-    secretKey: SECRET_KEYS.ZAI,
-    apiUrl: 'https://api.z.ai/api/paas/v4/audio/transcriptions',
-    providerName: 'Z.AI',
-}));
+router.post(
+    '/zai/transcribe-audio',
+    createTranscribeHandler({
+        secretKey: SECRET_KEYS.ZAI,
+        apiUrl: 'https://api.z.ai/api/paas/v4/audio/transcriptions',
+        providerName: 'Z.AI',
+    }),
+);
 
 router.post('/chutes/transcribe-audio', async (request, response) => {
     try {
@@ -895,7 +913,7 @@ router.post('/chutes/transcribe-audio', async (request, response) => {
         const result = await fetch(`https://${request.body.model}.chutes.ai/transcribe`, {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
@@ -918,7 +936,10 @@ router.post('/chutes/transcribe-audio', async (request, response) => {
             return response.sendStatus(500);
         }
 
-        const fullText = data.map(chunk => chunk.text || '').join('').trim();
+        const fullText = data
+            .map((chunk) => chunk.text || '')
+            .join('')
+            .trim();
         return response.json({ text: fullText });
     } catch (error) {
         console.error('Chutes transcription failed', error);

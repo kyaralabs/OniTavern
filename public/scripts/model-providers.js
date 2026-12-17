@@ -101,220 +101,220 @@ const OPENROUTER_PROVIDERS = [
  */
 const NANOGPT_PROVIDERS = [
     {
-        'id': 'akash',
-        'label': 'Akash',
+        id: 'akash',
+        label: 'Akash',
     },
     {
-        'id': 'alibaba',
-        'label': 'Alibaba',
+        id: 'alibaba',
+        label: 'Alibaba',
     },
     {
-        'id': 'ambient',
-        'label': 'Ambient',
+        id: 'ambient',
+        label: 'Ambient',
     },
     {
-        'id': 'arliai',
-        'label': 'ArliAI',
+        id: 'arliai',
+        label: 'ArliAI',
     },
     {
-        'id': 'atlascloud',
-        'label': 'AtlasCloud',
+        id: 'atlascloud',
+        label: 'AtlasCloud',
     },
     {
-        'id': 'azure',
-        'label': 'Azure',
+        id: 'azure',
+        label: 'Azure',
     },
     {
-        'id': 'awsbedrock',
-        'label': 'Amazon Bedrock',
+        id: 'awsbedrock',
+        label: 'Amazon Bedrock',
     },
     {
-        'id': 'baidu',
-        'label': 'Baidu',
+        id: 'baidu',
+        label: 'Baidu',
     },
     {
-        'id': 'baseten',
-        'label': 'BaseTen',
+        id: 'baseten',
+        label: 'BaseTen',
     },
     {
-        'id': 'cerebras',
-        'label': 'Cerebras',
+        id: 'cerebras',
+        label: 'Cerebras',
     },
     {
-        'id': 'chutes',
-        'label': 'Chutes',
+        id: 'chutes',
+        label: 'Chutes',
     },
     {
-        'id': 'clarifai',
-        'label': 'Clarifai',
+        id: 'clarifai',
+        label: 'Clarifai',
     },
     {
-        'id': 'cloudflare',
-        'label': 'Cloudflare',
+        id: 'cloudflare',
+        label: 'Cloudflare',
     },
     {
-        'id': 'crusoe',
-        'label': 'Crusoe',
+        id: 'crusoe',
+        label: 'Crusoe',
     },
     {
-        'id': 'dekallm',
-        'label': 'DekaLLM',
+        id: 'dekallm',
+        label: 'DekaLLM',
     },
     {
-        'id': 'deepinfra',
-        'label': 'DeepInfra',
+        id: 'deepinfra',
+        label: 'DeepInfra',
     },
     {
-        'id': 'deepseek',
-        'label': 'DeepSeek',
+        id: 'deepseek',
+        label: 'DeepSeek',
     },
     {
-        'id': 'fireworks',
-        'label': 'Fireworks',
+        id: 'fireworks',
+        label: 'Fireworks',
     },
     {
-        'id': 'friendli',
-        'label': 'Friendli',
+        id: 'friendli',
+        label: 'Friendli',
     },
     {
-        'id': 'gmicloud',
-        'label': 'GMICloud',
+        id: 'gmicloud',
+        label: 'GMICloud',
     },
     {
-        'id': 'lilac',
-        'label': 'Lilac',
+        id: 'lilac',
+        label: 'Lilac',
     },
     {
-        'id': 'google',
-        'label': 'Google',
+        id: 'google',
+        label: 'Google',
     },
     {
-        'id': 'groq',
-        'label': 'Groq',
+        id: 'groq',
+        label: 'Groq',
     },
     {
-        'id': 'hyperbolic',
-        'label': 'Hyperbolic',
+        id: 'hyperbolic',
+        label: 'Hyperbolic',
     },
     {
-        'id': 'ionet',
-        'label': 'io.net',
+        id: 'ionet',
+        label: 'io.net',
     },
     {
-        'id': 'inceptron',
-        'label': 'Inceptron',
+        id: 'inceptron',
+        label: 'Inceptron',
     },
     {
-        'id': 'mancer',
-        'label': 'Mancer',
+        id: 'mancer',
+        label: 'Mancer',
     },
     {
-        'id': 'mara',
-        'label': 'Mara',
+        id: 'mara',
+        label: 'Mara',
     },
     {
-        'id': 'meganova',
-        'label': 'MegaNova',
+        id: 'meganova',
+        label: 'MegaNova',
     },
     {
-        'id': 'minimax',
-        'label': 'MiniMax',
+        id: 'minimax',
+        label: 'MiniMax',
     },
     {
-        'id': 'modelrun',
-        'label': 'ModelRun',
+        id: 'modelrun',
+        label: 'ModelRun',
     },
     {
-        'id': 'moonshot',
-        'label': 'Moonshot',
+        id: 'moonshot',
+        label: 'Moonshot',
     },
     {
-        'id': 'morph',
-        'label': 'Morph',
+        id: 'morph',
+        label: 'Morph',
     },
     {
-        'id': 'ncompass',
-        'label': 'NCompass',
+        id: 'ncompass',
+        label: 'NCompass',
     },
     {
-        'id': 'nebius',
-        'label': 'Nebius',
+        id: 'nebius',
+        label: 'Nebius',
     },
     {
-        'id': 'neuralwatt',
-        'label': 'NeuralWatt',
+        id: 'neuralwatt',
+        label: 'NeuralWatt',
     },
     {
-        'id': 'tensorix',
-        'label': 'Tensorix',
+        id: 'tensorix',
+        label: 'Tensorix',
     },
     {
-        'id': 'nextbit',
-        'label': 'NextBit',
+        id: 'nextbit',
+        label: 'NextBit',
     },
     {
-        'id': 'novita',
-        'label': 'Novita',
+        id: 'novita',
+        label: 'Novita',
     },
     {
-        'id': 'parasail',
-        'label': 'Parasail',
+        id: 'parasail',
+        label: 'Parasail',
     },
     {
-        'id': 'phala',
-        'label': 'Phala',
+        id: 'phala',
+        label: 'Phala',
     },
     {
-        'id': 'redpill',
-        'label': 'Redpill',
+        id: 'redpill',
+        label: 'Redpill',
     },
     {
-        'id': 'sambanova',
-        'label': 'SambaNova',
+        id: 'sambanova',
+        label: 'SambaNova',
     },
     {
-        'id': 'sambanova-high-throughput',
-        'label': 'SambaNova (High Throughput)',
+        id: 'sambanova-high-throughput',
+        label: 'SambaNova (High Throughput)',
     },
     {
-        'id': 'siliconflow',
-        'label': 'SiliconFlow',
+        id: 'siliconflow',
+        label: 'SiliconFlow',
     },
     {
-        'id': 'streamlake',
-        'label': 'StreamLake',
+        id: 'streamlake',
+        label: 'StreamLake',
     },
     {
-        'id': 'tinfoil',
-        'label': 'Tinfoil',
+        id: 'tinfoil',
+        label: 'Tinfoil',
     },
     {
-        'id': 'together',
-        'label': 'Together',
+        id: 'together',
+        label: 'Together',
     },
     {
-        'id': 'uomi',
-        'label': 'UOMI',
+        id: 'uomi',
+        label: 'UOMI',
     },
     {
-        'id': 'venice',
-        'label': 'Venice',
+        id: 'venice',
+        label: 'Venice',
     },
     {
-        'id': 'wafer',
-        'label': 'Wafer',
+        id: 'wafer',
+        label: 'Wafer',
     },
     {
-        'id': 'wandb',
-        'label': 'Weights & Biases',
+        id: 'wandb',
+        label: 'Weights & Biases',
     },
     {
-        'id': 'xiaomi',
-        'label': 'Xiaomi',
+        id: 'xiaomi',
+        label: 'Xiaomi',
     },
     {
-        'id': 'zai',
-        'label': 'Z.AI',
+        id: 'zai',
+        label: 'Z.AI',
     },
 ];
 
@@ -465,18 +465,22 @@ export function updateNanoGptProvidersWarning(providersSelector) {
 export function initModelProviderSelects() {
     const providersSelect = $('.openrouter_providers');
     for (const provider of OPENROUTER_PROVIDERS) {
-        providersSelect.append($('<option>', {
-            value: provider,
-            text: provider,
-        }));
+        providersSelect.append(
+            $('<option>', {
+                value: provider,
+                text: provider,
+            }),
+        );
     }
 
     const nanoGptProvidersSelect = $('#nanogpt_provider');
     for (const provider of NANOGPT_PROVIDERS) {
-        nanoGptProvidersSelect.append($('<option>', {
-            value: provider.id,
-            text: provider.label,
-        }));
+        nanoGptProvidersSelect.append(
+            $('<option>', {
+                value: provider.id,
+                text: provider.label,
+            }),
+        );
     }
 
     if (isMobile()) {
@@ -491,7 +495,7 @@ export function initModelProviderSelects() {
         width: '100%',
     });
     providersSelect.select2({
-        sorter: data => data.sort((a, b) => a.text.localeCompare(b.text)),
+        sorter: (data) => data.sort((a, b) => a.text.localeCompare(b.text)),
         placeholder: t`Select providers. No selection = all providers.`,
         searchInputPlaceholder: t`Search providers...`,
         searchInputCssClass: 'text_pole',
@@ -507,7 +511,7 @@ export function initModelProviderSelects() {
         $(this).trigger('change');
     });
     nanoGptProvidersSelect.select2({
-        sorter: data => data.sort((a, b) => a.text.localeCompare(b.text)),
+        sorter: (data) => data.sort((a, b) => a.text.localeCompare(b.text)),
         placeholder: t`Select providers. No selection = all providers.`,
         searchInputPlaceholder: t`Search providers...`,
         searchInputCssClass: 'text_pole',

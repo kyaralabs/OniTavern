@@ -25,18 +25,18 @@ class VITSTtsProvider {
     audioFormats = ['wav', 'ogg', 'silk', 'mp3', 'flac'];
 
     languageLabels = {
-        'Auto': 'auto',
-        'Chinese': 'zh',
-        'English': 'en',
-        'Japanese': 'ja',
-        'Korean': 'ko',
+        Auto: 'auto',
+        Chinese: 'zh',
+        English: 'en',
+        Japanese: 'ja',
+        Korean: 'ko',
     };
 
     langKey2LangCode = {
-        'zh': 'zh-CN',
-        'en': 'en-US',
-        'ja': 'ja-JP',
-        'ko': 'ko-KR',
+        zh: 'zh-CN',
+        en: 'en-US',
+        ja: 'ja-JP',
+        ko: 'ko-KR',
     };
 
     modelTypes = {
@@ -211,20 +211,48 @@ class VITSTtsProvider {
         $('#vits_style_weight_output').text(this.settings.style_weight);
 
         // Register input/change event listeners to update settings on user interaction
-        $('#vits_endpoint').on('input', () => { this.onSettingsChange(); });
-        $('#vits_lang').on('change', () => { this.onSettingsChange(); });
-        $('#vits_format').on('change', () => { this.onSettingsChange(); });
-        $('#vits_length').on('change', () => { this.onSettingsChange(); });
-        $('#vits_noise').on('change', () => { this.onSettingsChange(); });
-        $('#vits_noisew').on('change', () => { this.onSettingsChange(); });
-        $('#vits_segment_size').on('change', () => { this.onSettingsChange(); });
-        $('#vits_streaming').on('change', () => { this.onSettingsChange(); });
-        $('#vits_dim_emotion').on('change', () => { this.onSettingsChange(); });
-        $('#vits_sdp_ratio').on('change', () => { this.onSettingsChange(); });
-        $('#vits_emotion').on('change', () => { this.onSettingsChange(); });
-        $('#vits_text_prompt').on('change', () => { this.onSettingsChange(); });
-        $('#vits_style_text').on('change', () => { this.onSettingsChange(); });
-        $('#vits_style_weight').on('change', () => { this.onSettingsChange(); });
+        $('#vits_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_lang').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_format').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_length').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_noise').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_noisew').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_segment_size').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_streaming').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_dim_emotion').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_sdp_ratio').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_emotion').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_text_prompt').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_style_text').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#vits_style_weight').on('change', () => {
+            this.onSettingsChange();
+        });
 
         await this.checkReady();
 
@@ -248,9 +276,7 @@ class VITSTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            v => v.name == voiceName,
-        )[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -261,9 +287,7 @@ class VITSTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            v => v.voice_id == voiceId,
-        )[0];
+        const match = this.voices.filter((v) => v.voice_id == voiceId)[0];
         if (!match) {
             throw `TTS Voice id ${voiceId} not found`;
         }
@@ -287,7 +311,7 @@ class VITSTtsProvider {
         const voices = [];
 
         const addVoices = (modelType) => {
-            jsonData[modelType].forEach(voice => {
+            jsonData[modelType].forEach((voice) => {
                 voices.push({
                     name: `[${modelType}] ${voice.name} (${voice.lang})`,
                     voice_id: `${modelType}&${voice.id}`,
@@ -305,8 +329,7 @@ class VITSTtsProvider {
     }
 
     // Each time a parameter is changed, we change the configuration
-    async changeTTSSettings() {
-    }
+    async changeTTSSettings() {}
 
     /**
      * Fetch TTS generation from the API.
@@ -354,16 +377,13 @@ class VITSTtsProvider {
             return url + `?${params.toString()}`;
         }
 
-        const response = await fetch(
-            url,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: params,
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
             },
-        );
+            body: params,
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);

@@ -62,9 +62,13 @@ describe('getChatInfo', () => {
 
     test('applies the matcher against message content', async () => {
         fs.writeFileSync(chatFile, makeChatJsonl());
-        const matching = await chats.getChatInfo(chatFile, {}, false, lines => lines.some(l => l.includes('Second')));
+        const matching = await chats.getChatInfo(chatFile, {}, false, (lines) =>
+            lines.some((l) => l.includes('Second')),
+        );
         expect(matching.match).toBe(true);
-        const nonMatching = await chats.getChatInfo(chatFile, {}, false, lines => lines.some(l => l.includes('nope')));
+        const nonMatching = await chats.getChatInfo(chatFile, {}, false, (lines) =>
+            lines.some((l) => l.includes('nope')),
+        );
         expect(nonMatching.match).toBe(false);
     });
 
@@ -75,7 +79,7 @@ describe('getChatInfo', () => {
 
     test('resolves without match when the file is deleted between stat and read', async () => {
         // Simulate the race: stat succeeds, but the file is gone when the stream opens
-        jest.spyOn(fs.promises, 'stat').mockResolvedValue(/** @type {any} */({ size: 100, mtimeMs: 1_000_000 }));
+        jest.spyOn(fs.promises, 'stat').mockResolvedValue(/** @type {any} */ ({ size: 100, mtimeMs: 1_000_000 }));
         const info = await chats.getChatInfo(path.join(tmpDir, 'ghost.jsonl'));
         expect(info).toEqual({ match: false });
     });
@@ -83,7 +87,7 @@ describe('getChatInfo', () => {
     test('resolves instead of hanging when the file is truncated between stat and read', async () => {
         // Simulate the race: stat reports content, but the file is empty when read
         fs.writeFileSync(chatFile, '');
-        jest.spyOn(fs.promises, 'stat').mockResolvedValue(/** @type {any} */({ size: 100, mtimeMs: 1_000_000 }));
+        jest.spyOn(fs.promises, 'stat').mockResolvedValue(/** @type {any} */ ({ size: 100, mtimeMs: 1_000_000 }));
         const info = await chats.getChatInfo(chatFile);
         expect(info.file_name).toBe('chat.jsonl');
         expect(info.chat_items).toBe(0);
@@ -120,10 +124,14 @@ describe('getChatInfo', () => {
 
     test('matcher still applies to intact messages when the last line is unparseable', async () => {
         fs.writeFileSync(chatFile, makeChatJsonl() + '\n' + '{"broken');
-        const matching = await chats.getChatInfo(chatFile, {}, false, lines => lines.some(l => l.includes('Second')));
+        const matching = await chats.getChatInfo(chatFile, {}, false, (lines) =>
+            lines.some((l) => l.includes('Second')),
+        );
         expect(matching.match).toBe(true);
         expect(matching.file_name).toBe('chat.jsonl');
-        const nonMatching = await chats.getChatInfo(chatFile, {}, false, lines => lines.some(l => l.includes('nope')));
+        const nonMatching = await chats.getChatInfo(chatFile, {}, false, (lines) =>
+            lines.some((l) => l.includes('nope')),
+        );
         expect(nonMatching.match).toBe(false);
         expect(nonMatching.file_name).toBe('chat.jsonl');
     });

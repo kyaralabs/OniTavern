@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
 
 const SOURCES = {
-    'nomicai': {
+    nomicai: {
         secretKey: SECRET_KEYS.NOMICAI,
         url: 'api-atlas.nomic.ai/v1/embedding/text',
         model: 'nomic-embed-text-v1.5',

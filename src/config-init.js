@@ -142,7 +142,7 @@ function getAllKeys(obj, prefix = '') {
         return [];
     }
 
-    return _.flatMap(Object.keys(obj), key => {
+    return _.flatMap(Object.keys(obj), (key) => {
         const newPrefix = prefix ? `${prefix}.${key}` : key;
         if (typeof obj[key] === 'object' && !Array.isArray(obj[key])) {
             return getAllKeys(obj[key], newPrefix);
@@ -161,7 +161,11 @@ export function addMissingConfigValues(configPath) {
         const defaultConfig = yaml.parse(fs.readFileSync(path.join(serverDirectory, './default/config.yaml'), 'utf8'));
 
         if (!fs.existsSync(configPath)) {
-            console.warn(color.yellow(`Warning: config.yaml not found at ${configPath}. Creating a new one with default values.`));
+            console.warn(
+                color.yellow(
+                    `Warning: config.yaml not found at ${configPath}. Creating a new one with default values.`,
+                ),
+            );
             fs.writeFileSync(configPath, yaml.stringify(defaultConfig));
             return;
         }
@@ -179,7 +183,11 @@ export function addMissingConfigValues(configPath) {
                 const newValue = migrate(stringToBool(oldValue));
                 process.env[newEnvKey] = newValue;
                 delete process.env[oldEnvKey];
-                console.warn(color.yellow(`Warning: Using a deprecated environment variable: ${oldEnvKey}. Please use ${newEnvKey} instead.`));
+                console.warn(
+                    color.yellow(
+                        `Warning: Using a deprecated environment variable: ${oldEnvKey}. Please use ${newEnvKey} instead.`,
+                    ),
+                );
                 console.log(`Redirecting ${color.blue(oldEnvKey)}=${oldValue} -> ${color.blue(newEnvKey)}=${newValue}`);
             }
 

@@ -19,7 +19,7 @@ beforeAll(async () => {
     chats = await import('../src/endpoints/chats.js');
 });
 
-const BOM = String.fromCharCode(0xFEFF);
+const BOM = String.fromCharCode(0xfeff);
 const SLUG = '1e6905db-bab6-4901-913b-06d18cab5a8f';
 const OTHER_SLUG = 'f1c1d103-464a-418a-a643-f9dab81589b9';
 
@@ -42,7 +42,7 @@ function makeChat(slug) {
  * @returns {string} JSONL string
  */
 function toJsonl(chatData) {
-    return chatData.map(m => JSON.stringify(m)).join('\n');
+    return chatData.map((m) => JSON.stringify(m)).join('\n');
 }
 
 describe('trySaveChat integrity check', () => {

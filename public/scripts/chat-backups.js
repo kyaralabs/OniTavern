@@ -42,7 +42,7 @@ class BackupsBrowser {
             /** @type {ChatMessage[]} */
             const parsedLines = [];
             const fileText = await response.text();
-            fileText.split('\n').forEach(line => {
+            fileText.split('\n').forEach((line) => {
                 try {
                     /** @type {ChatMessage} */
                     const lineData = JSON.parse(line);
@@ -56,8 +56,14 @@ class BackupsBrowser {
             const textArea = document.createElement('textarea');
             textArea.classList.add('text_pole', 'monospace', 'textarea_compact', 'margin0', 'height100p');
             textArea.readOnly = true;
-            textArea.value = parsedLines.map(l => `${l.name} [${timestampToMoment(l.send_date).format('lll')}]\n${l.mes}`).join('\n\n\n');
-            await callGenericPopup(textArea, POPUP_TYPE.TEXT, '', { allowVerticalScrolling: true, large: true, wide: true });
+            textArea.value = parsedLines
+                .map((l) => `${l.name} [${timestampToMoment(l.send_date).format('lll')}]\n${l.mes}`)
+                .join('\n\n\n');
+            await callGenericPopup(textArea, POPUP_TYPE.TEXT, '', {
+                allowVerticalScrolling: true,
+                large: true,
+                wide: true,
+            });
         } catch (error) {
             console.error('Failed to parse chat backup content:', error);
             toastr.error(t`Failed to parse backup content.`);
@@ -167,7 +173,9 @@ class BackupsBrowser {
         /** @type {import('../../src/endpoints/chats.js').ChatInfo[]} */
         const backupsList = await response.json();
 
-        for (const backup of backupsList.sort((a, b) => sortMoments(timestampToMoment(a.last_mes), timestampToMoment(b.last_mes)))) {
+        for (const backup of backupsList.sort((a, b) =>
+            sortMoments(timestampToMoment(a.last_mes), timestampToMoment(b.last_mes)),
+        )) {
             const listItem = document.createElement('div');
             listItem.classList.add('chatBackupsListItem');
 

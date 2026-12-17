@@ -38,7 +38,7 @@ type ByafManifest = {
 };
 
 type ByafAiMessage = {
-    type: "ai";
+    type: 'ai';
     outputs: Array<{
         createdAt: string;
         updatedAt: string;
@@ -48,7 +48,7 @@ type ByafAiMessage = {
 };
 
 type ByafHumanMessage = {
-    type: "human";
+    type: 'human';
     createdAt: string;
     updatedAt: string;
     text: string;
@@ -70,7 +70,7 @@ type ByafScenario = {
     canDeleteExampleMessages: boolean;
     firstMessages: Array<ByafExampleMessage>;
     narrative: string;
-    promptTemplate: "general" | "ChatML" | "Llama3" | "Gemma2" | "CommandR" | "MistralInstruct" | null;
+    promptTemplate: 'general' | 'ChatML' | 'Llama3' | 'Gemma2' | 'CommandR' | 'MistralInstruct' | null;
     grammar: string | null;
     messages: Array<ByafAiMessage | ByafHumanMessage>;
     backgroundImage?: string;
@@ -83,9 +83,9 @@ type ByafChatBackground = {
 };
 
 type ByafParseResult = {
-    card: TavernCardV2,
-    images: { filename: string, image: Buffer, label: string }[],
-    scenarios: Partial<ByafScenario>[],
-    chatBackgrounds: Array<ByafChatBackground>,
-    character: ByafCharacter
+    card: TavernCardV2;
+    images: { filename: string; image: Buffer; label: string }[];
+    scenarios: Partial<ByafScenario>[];
+    chatBackgrounds: Array<ByafChatBackground>;
+    character: ByafCharacter;
 };

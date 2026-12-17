@@ -29,8 +29,10 @@ router.use(extensionsEnabledFeatureGuard);
 router.get('/discover', function (_request, response) {
     const extensions = fs
         .readdirSync(PUBLIC_DIRECTORIES.extensions, { withFileTypes: true })
-        .filter(f => f.isDirectory() && fs.existsSync(path.join(PUBLIC_DIRECTORIES.extensions, f.name, 'manifest.json')))
-        .map(f => ({ type: 'system', name: f.name }));
+        .filter(
+            (f) => f.isDirectory() && fs.existsSync(path.join(PUBLIC_DIRECTORIES.extensions, f.name, 'manifest.json')),
+        )
+        .map((f) => ({ type: 'system', name: f.name }));
 
     return response.send(extensions);
 });

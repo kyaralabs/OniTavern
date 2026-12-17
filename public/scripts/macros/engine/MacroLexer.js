@@ -3,7 +3,6 @@ const { createToken, Lexer } = chevrotain;
 
 /** @typedef {import('chevrotain').TokenType} TokenType */
 
-
 /** Regex for lexer token matching (no anchors). */
 const IDENTIFIER_LEXER_PATTERN = /[a-zA-Z][\w-_]*/;
 
@@ -44,7 +43,7 @@ const modes = Object.freeze({
  * @readonly
  */
 const Tokens = Object.freeze({
-/** General capture-all plaintext without macros. Consumes any character that is not the first '{' of a macro opener '{{'. */
+    /** General capture-all plaintext without macros. Consumes any character that is not the first '{' of a macro opener '{{'. */
     Plaintext: createToken({ name: 'Plaintext', pattern: /(?:[^{]|\{(?!\{))+/u, line_breaks: true }),
     /** Single literal '{' that appears immediately before a macro opener '{{' */
     PlaintextOpenBrace: createToken({ name: 'Plaintext.OpenBrace', pattern: /\{(?=\{\{)/ }),
@@ -73,7 +72,11 @@ const Tokens = Object.freeze({
          */
         Identifier: createToken({ name: 'Macro.Identifier', pattern: IDENTIFIER_LEXER_PATTERN }),
         /** At the end of an identifier, there has to be whitspace, or must be directly followed by colon/double-colon separator, output modifier or closing braces */
-        EndOfIdentifier: createToken({ name: 'Macro.EndOfIdentifier', pattern: /(?:\s+|(?=:{1,2})|(?=[|}]))/, group: Lexer.SKIPPED }),
+        EndOfIdentifier: createToken({
+            name: 'Macro.EndOfIdentifier',
+            pattern: /(?:\s+|(?=:{1,2})|(?=[|}]))/,
+            group: Lexer.SKIPPED,
+        }),
         BeforeEnd: createToken({ name: 'Macro.BeforeEnd', pattern: /(?=\}\})/, group: Lexer.SKIPPED }),
         End: createToken({ name: 'Macro.End', pattern: /\}\}/ }),
     },
@@ -91,7 +94,11 @@ const Tokens = Object.freeze({
         Pipe: createToken({ name: 'Filter.Pipe', pattern: /\|/ }),
         Identifier: createToken({ name: 'Filter.Identifier', pattern: IDENTIFIER_LEXER_PATTERN }),
         /** At the end of an identifier, there has to be whitspace, or must be directly followed by colon/double-colon separator, output modifier or closing braces */
-        EndOfIdentifier: createToken({ name: 'Filter.EndOfIdentifier', pattern: /(?:\s+|(?=:{1,2})|(?=[|}]))/, group: Lexer.SKIPPED }),
+        EndOfIdentifier: createToken({
+            name: 'Filter.EndOfIdentifier',
+            pattern: /(?:\s+|(?=:{1,2})|(?=[|}]))/,
+            group: Lexer.SKIPPED,
+        }),
     },
 
     // All tokens that can be captured inside a macro
@@ -264,7 +271,9 @@ const Def = {
             // Check for operators - order matters: longer patterns first
             using(Tokens.Var.Operators.Increment),
             using(Tokens.Var.Operators.Decrement),
-            enter(Tokens.Var.Operators.NullishCoalescingEquals, modes.var_value, { andExits: modes.var_after_identifier }),
+            enter(Tokens.Var.Operators.NullishCoalescingEquals, modes.var_value, {
+                andExits: modes.var_after_identifier,
+            }),
             enter(Tokens.Var.Operators.NullishCoalescing, modes.var_value, { andExits: modes.var_after_identifier }),
             enter(Tokens.Var.Operators.LogicalOrEquals, modes.var_value, { andExits: modes.var_after_identifier }),
             enter(Tokens.Var.Operators.LogicalOr, modes.var_value, { andExits: modes.var_after_identifier }),
@@ -308,7 +317,9 @@ export { instance as MacroLexer };
 
 class MacroLexer extends Lexer {
     /** @type {MacroLexer} */ static #instance;
-    /** @type {MacroLexer} */ static get instance() { return MacroLexer.#instance ?? (MacroLexer.#instance = new MacroLexer()); }
+    /** @type {MacroLexer} */ static get instance() {
+        return MacroLexer.#instance ?? (MacroLexer.#instance = new MacroLexer());
+    }
 
     // Define the tokens
     /** @readonly */ static tokens = Tokens;
@@ -328,7 +339,11 @@ class MacroLexer extends Lexer {
         return {
             errors: result.errors,
             groups: result.groups,
-            tokens: result.tokens.map(({ tokenType, ...rest }) => ({ type: tokenType.name, ...rest, tokenType: tokenType })),
+            tokens: result.tokens.map(({ tokenType, ...rest }) => ({
+                type: tokenType.name,
+                ...rest,
+                tokenType: tokenType,
+            })),
         };
     }
 }
@@ -353,7 +368,9 @@ instance = MacroLexer.instance;
 function enter(token, mode, { andExits = undefined } = {}) {
     if (!token) throw new Error('Token must not be undefined');
     if (enterModesMap.has(token.name) && enterModesMap.get(token.name) !== mode) {
-        throw new Error(`Token ${token.name} already is set to enter mode ${enterModesMap.get(token.name)}. The token definition are global, so they cannot be used to lead to different modes.`);
+        throw new Error(
+            `Token ${token.name} already is set to enter mode ${enterModesMap.get(token.name)}. The token definition are global, so they cannot be used to lead to different modes.`,
+        );
     }
 
     if (andExits) exits(token, andExits);
@@ -392,7 +409,9 @@ function exits(token, mode) {
 function using(token) {
     if (!token) throw new Error('Token must not be undefined');
     if (enterModesMap.has(token.name)) {
-        throw new Error(`Token ${token.name} is already marked to enter a mode (${enterModesMap.get(token.name)}). The token definition are global, so they cannot be used to lead or stay differently.`);
+        throw new Error(
+            `Token ${token.name} is already marked to enter a mode (${enterModesMap.get(token.name)}). The token definition are global, so they cannot be used to lead or stay differently.`,
+        );
     }
     return token;
 }

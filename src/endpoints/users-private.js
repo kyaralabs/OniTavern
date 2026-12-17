@@ -6,7 +6,16 @@ import storage from 'node-persist';
 import express from 'express';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 
-import { getUserAvatar, toKey, getPasswordHash, getPasswordSalt, createBackupArchive, ensurePublicDirectoriesExist, toAvatarKey, getAccountVersion } from '../users.js';
+import {
+    getUserAvatar,
+    toKey,
+    getPasswordHash,
+    getPasswordSalt,
+    createBackupArchive,
+    ensurePublicDirectoriesExist,
+    toAvatarKey,
+    getAccountVersion,
+} from '../users.js';
 import { SETTINGS_FILE } from '../constants.js';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
 import { color, Cache, getConfigValue } from '../util.js';
@@ -125,7 +134,11 @@ router.post('/change-password', async (request, response) => {
             return response.status(403).json({ error: 'User is disabled' });
         }
 
-        if (!request.user.profile.admin && user.password && user.password !== getPasswordHash(request.body.oldPassword, user.salt)) {
+        if (
+            !request.user.profile.admin &&
+            user.password &&
+            user.password !== getPasswordHash(request.body.oldPassword, user.salt)
+        ) {
             console.error('Change password failed: Incorrect password');
             return response.status(403).json({ error: 'Incorrect password' });
         }
@@ -190,7 +203,10 @@ router.post('/reset-settings', async (request, response) => {
     try {
         const password = request.body.password;
 
-        if (request.user.profile.password && request.user.profile.password !== getPasswordHash(password, request.user.profile.salt)) {
+        if (
+            request.user.profile.password &&
+            request.user.profile.password !== getPasswordHash(password, request.user.profile.salt)
+        ) {
             console.warn('Reset settings failed: Incorrect password');
             return response.status(403).json({ error: 'Incorrect password' });
         }
@@ -255,7 +271,9 @@ router.post('/reset-step1', async (request, response) => {
     } catch (error) {
         if (error instanceof RateLimiterRes) {
             console.error('Reset step 1 failed: Rate limited from', getIpAddress(request, PREFER_REAL_IP_HEADER));
-            return retryAfter(response, error).status(429).send({ error: 'Too many attempts. Try again later or contact your admin.' });
+            return retryAfter(response, error)
+                .status(429)
+                .send({ error: 'Too many attempts. Try again later or contact your admin.' });
         }
 
         console.error('Reset step 1 failed:', error);
@@ -270,7 +288,10 @@ router.post('/reset-step2', async (request, response) => {
             return response.status(400).json({ error: 'Missing required fields' });
         }
 
-        if (request.user.profile.password && request.user.profile.password !== getPasswordHash(request.body.password, request.user.profile.salt)) {
+        if (
+            request.user.profile.password &&
+            request.user.profile.password !== getPasswordHash(request.body.password, request.user.profile.salt)
+        ) {
             console.warn('Reset step 2 failed: Incorrect password');
             return response.status(400).json({ error: 'Incorrect password' });
         }
@@ -302,7 +323,9 @@ router.post('/reset-step2', async (request, response) => {
     } catch (error) {
         if (error instanceof RateLimiterRes) {
             console.error('Reset step 2 failed: Rate limited from', getIpAddress(request, PREFER_REAL_IP_HEADER));
-            return retryAfter(response, error).status(429).send({ error: 'Too many attempts. Try again later or contact your admin.' });
+            return retryAfter(response, error)
+                .status(429)
+                .send({ error: 'Too many attempts. Try again later or contact your admin.' });
         }
 
         console.error('Reset step 2 failed:', error);

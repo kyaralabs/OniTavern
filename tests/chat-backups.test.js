@@ -64,15 +64,29 @@ describe('chat backups', () => {
         // numberOfBackups is 1: with a shared backup key, the second chat's
         // backup would evict the first; with a shared throttle, it would not be
         // written at the leading edge at all
-        await chats.trySaveChat(makeChat('first'), path.join(chatsDir, 'a.jsonl'), true, 'test-user', '雷电将军', backupsDir);
-        await chats.trySaveChat(makeChat('second'), path.join(chatsDir, 'b.jsonl'), true, 'test-user', '测试角色', backupsDir);
+        await chats.trySaveChat(
+            makeChat('first'),
+            path.join(chatsDir, 'a.jsonl'),
+            true,
+            'test-user',
+            '雷电将军',
+            backupsDir,
+        );
+        await chats.trySaveChat(
+            makeChat('second'),
+            path.join(chatsDir, 'b.jsonl'),
+            true,
+            'test-user',
+            '测试角色',
+            backupsDir,
+        );
 
         const backupFiles = fs.readdirSync(backupsDir);
         expect(backupFiles).toHaveLength(2);
 
         const keyA = chats.getBackupKey('雷电将军');
         const keyB = chats.getBackupKey('测试角色');
-        expect(backupFiles.some(f => f.startsWith(`chat_${keyA}_`))).toBe(true);
-        expect(backupFiles.some(f => f.startsWith(`chat_${keyB}_`))).toBe(true);
+        expect(backupFiles.some((f) => f.startsWith(`chat_${keyA}_`))).toBe(true);
+        expect(backupFiles.some((f) => f.startsWith(`chat_${keyB}_`))).toBe(true);
     });
 });

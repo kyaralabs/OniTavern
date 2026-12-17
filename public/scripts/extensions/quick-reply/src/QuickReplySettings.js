@@ -14,7 +14,6 @@ export class QuickReplySettings {
         return instance;
     }
 
-
     /**@type {Boolean}*/ isEnabled = false;
     /**@type {Boolean}*/ isCombined = false;
     /**@type {Boolean}*/ isPopout = false;
@@ -47,7 +46,6 @@ export class QuickReplySettings {
     /**@type {Function}*/ onSave;
     /**@type {Function}*/ onRequestEditSet;
 
-
     init() {
         this.hookConfig(this.config);
         this.hookConfig(this.chatConfig);
@@ -66,7 +64,6 @@ export class QuickReplySettings {
             config.onRequestEditSet = null;
         }
     }
-
 
     save() {
         extension_settings.quickReplyV2 = this.toJSON();

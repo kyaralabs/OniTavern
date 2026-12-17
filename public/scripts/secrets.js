@@ -4,7 +4,11 @@ import { t } from './i18n.js';
 import { chat_completion_sources } from './openai.js';
 import { callGenericPopup, Popup, POPUP_RESULT, POPUP_TYPE } from './popup.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandExecutor } from './slash-commands/SlashCommandExecutor.js';
@@ -196,7 +200,7 @@ export function getSecretLabelById(id) {
         if (!Array.isArray(secrets)) {
             continue;
         }
-        const secret = secrets.find(s => s.id === id);
+        const secret = secrets.find((s) => s.id === id);
         if (secret) {
             return `${secret.label} (${secret.value})`;
         }
@@ -222,7 +226,7 @@ export function updateSecretDisplay() {
 function getActiveSecretLabel(key) {
     const selectedSecret = secret_state[key];
     if (Array.isArray(selectedSecret)) {
-        const activeSecret = selectedSecret.find(x => x.active);
+        const activeSecret = selectedSecret.find((x) => x.active);
         if (!activeSecret) {
             return '';
         }
@@ -261,7 +265,10 @@ async function viewSecrets() {
     });
 
     if (response.status == 403) {
-        await Popup.show.text(t`Forbidden`, t`To view your API keys here, set the value of allowKeysExposure to true in config.yaml file and restart the SillyTavern server.`);
+        await Popup.show.text(
+            t`Forbidden`,
+            t`To view your API keys here, set the value of allowKeysExposure to true in config.yaml file and restart the SillyTavern server.`,
+        );
         return;
     }
 
@@ -278,7 +285,11 @@ async function viewSecrets() {
         $(table).append(`<tr><td>${DOMPurify.sanitize(key)}</td><td>${DOMPurify.sanitize(value)}</td></tr>`);
     }
 
-    await callGenericPopup(table.outerHTML, POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
+    await callGenericPopup(table.outerHTML, POPUP_TYPE.TEXT, '', {
+        wide: true,
+        large: true,
+        allowVerticalScrolling: true,
+    });
 }
 
 /**
@@ -463,7 +474,10 @@ const generateChallenge = (input) => {
     const encoder = new TextEncoder();
     const data = encoder.encode(input);
     const hashBytes = sha256.array(data);
-    return btoa(String.fromCharCode(...hashBytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return btoa(String.fromCharCode(...hashBytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
 };
 
 /**
@@ -471,7 +485,10 @@ const generateChallenge = (input) => {
  */
 async function authorizeOpenRouter() {
     if (secret_state[SECRET_KEYS.OPENROUTER]) {
-        const confirmed = await Popup.show.confirm(t`OpenRouter API key already exists`, t`Do you really wish to create a new OpenRouter key? Your existing key will not be deleted.`);
+        const confirmed = await Popup.show.confirm(
+            t`OpenRouter API key already exists`,
+            t`Do you really wish to create a new OpenRouter key? Your existing key will not be deleted.`,
+        );
         if (!confirmed) {
             return;
         }
@@ -595,7 +612,7 @@ function updateInputDataLists() {
         }
 
         // Set the input element to use the datalist
-        inputElements.forEach(element => {
+        inputElements.forEach((element) => {
             element.setAttribute('list', dataListId);
         });
     }
@@ -612,12 +629,14 @@ async function openKeyManagerDialog(key) {
         let label = '';
         let result = POPUP_RESULT.CANCELLED;
         const value = await Popup.show.input(t`Add Secret`, t`Secret value (can be empty):`, '', {
-            customInputs: [{
-                id: 'newSecretLabel',
-                type: 'text',
-                label: t`Label (optional):`,
-            }],
-            onClose: popup => {
+            customInputs: [
+                {
+                    id: 'newSecretLabel',
+                    type: 'text',
+                    label: t`Label (optional):`,
+                },
+            ],
+            onClose: (popup) => {
                 if (popup.result) {
                     label = popup.inputResults.get('newSecretLabel').toString().trim();
                     result = popup.result;
@@ -628,7 +647,10 @@ async function openKeyManagerDialog(key) {
             if (result !== POPUP_RESULT.AFFIRMATIVE) {
                 return;
             }
-            const allowEmpty = await Popup.show.confirm(t`No value entered`, t`No value was entered for the secret. Do you want to add an empty secret?`);
+            const allowEmpty = await Popup.show.confirm(
+                t`No value entered`,
+                t`No value was entered for the secret. Do you want to add an empty secret?`,
+            );
             if (!allowEmpty) {
                 return;
             }
@@ -662,14 +684,21 @@ async function openKeyManagerDialog(key) {
             itemTemplate.find('button[data-action="copy-secret"]').on('click', async function () {
                 const secretValue = await findSecret(key, secret.id);
                 if (secretValue === null) {
-                    toastr.error(t`The key exposure might be disabled by the server config.`, t`Failed to copy secret value`);
+                    toastr.error(
+                        t`The key exposure might be disabled by the server config.`,
+                        t`Failed to copy secret value`,
+                    );
                     return;
                 }
                 await copyText(secretValue);
                 toastr.info(t`Secret value copied to clipboard.`);
             });
             itemTemplate.find('button[data-action="rename-secret"]').on('click', async function () {
-                const label = await Popup.show.input(t`Rename Secret`, t`Enter new label for the secret:`, secret?.label || getLabel());
+                const label = await Popup.show.input(
+                    t`Rename Secret`,
+                    t`Enter new label for the secret:`,
+                    secret?.label || getLabel(),
+                );
                 if (!label) {
                     return;
                 }
@@ -677,7 +706,10 @@ async function openKeyManagerDialog(key) {
                 await renderSecretsList();
             });
             itemTemplate.find('button[data-action="delete-secret"]').on('click', async function () {
-                const confirm = await Popup.show.confirm(t`Delete Secret: ${secret?.label}`, t`Are you sure you want to delete this secret? This action cannot be undone.`);
+                const confirm = await Popup.show.confirm(
+                    t`Delete Secret: ${secret?.label}`,
+                    t`Are you sure you want to delete this secret? This action cannot be undone.`,
+                );
                 if (!confirm) {
                     return;
                 }
@@ -701,386 +733,428 @@ async function openKeyManagerDialog(key) {
 }
 
 function registerSecretSlashCommands() {
-    const secretKeyEnumProvider = () => Object.values(SECRET_KEYS).map(key => new SlashCommandEnumValue(key, FRIENDLY_NAMES[key] || key, enumTypes.name, enumIcons.key));
-    const secretIdEnumProvider = (/** @type {SlashCommandExecutor} */ executor, /** @type {SlashCommandScope} */ _scope) => {
-        const key = executor?.namedArgumentList?.find(x => x.name === 'key')?.value?.toString() || resolveSecretKey();
+    const secretKeyEnumProvider = () =>
+        Object.values(SECRET_KEYS).map(
+            (key) => new SlashCommandEnumValue(key, FRIENDLY_NAMES[key] || key, enumTypes.name, enumIcons.key),
+        );
+    const secretIdEnumProvider = (
+        /** @type {SlashCommandExecutor} */ executor,
+        /** @type {SlashCommandScope} */ _scope,
+    ) => {
+        const key = executor?.namedArgumentList?.find((x) => x.name === 'key')?.value?.toString() || resolveSecretKey();
         if (!key || !secret_state[key] || !Array.isArray(secret_state[key]) || secret_state[key].length === 0) {
             return [];
         }
 
-        return secret_state[key].map(secret => {
-            return new SlashCommandEnumValue(secret.id, `${secret.label} (${secret.value})`, enumTypes.name, enumIcons.key);
+        return secret_state[key].map((secret) => {
+            return new SlashCommandEnumValue(
+                secret.id,
+                `${secret.label} (${secret.value})`,
+                enumTypes.name,
+                enumIcons.key,
+            );
         });
     };
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'secret-id',
-        aliases: ['secret-rotate'],
-        helpString: t`Sets the ID of a currently active secret key. Gets the ID of the secret key if no value is provided.`,
-        returns: t`The ID of the secret key that is now active.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`Suppress toast message notifications.`,
-                isRequired: false,
-                defaultValue: String(false),
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'key',
-                description: t`The key to get the secret ID for. If not provided, will use the currently active API secrets.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretKeyEnumProvider,
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`The ID or a label of the secret key to set as active. If not provided, will return the currently active secret ID.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretIdEnumProvider,
-            }),
-        ],
-        callback: async (args, value) => {
-            const quiet = isTrueBoolean(args?.quiet?.toString());
-            const id = value?.toString()?.trim();
-            const key = args?.key?.toString()?.trim() || resolveSecretKey();
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'secret-id',
+            aliases: ['secret-rotate'],
+            helpString: t`Sets the ID of a currently active secret key. Gets the ID of the secret key if no value is provided.`,
+            returns: t`The ID of the secret key that is now active.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`Suppress toast message notifications.`,
+                    isRequired: false,
+                    defaultValue: String(false),
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'key',
+                    description: t`The key to get the secret ID for. If not provided, will use the currently active API secrets.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretKeyEnumProvider,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`The ID or a label of the secret key to set as active. If not provided, will return the currently active secret ID.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretIdEnumProvider,
+                }),
+            ],
+            callback: async (args, value) => {
+                const quiet = isTrueBoolean(args?.quiet?.toString());
+                const id = value?.toString()?.trim();
+                const key = args?.key?.toString()?.trim() || resolveSecretKey();
 
-            if (!key) {
-                if (!quiet) {
-                    toastr.error(t`No secret key provided, and the key can't be resolved for the currently selected API type.`);
-                }
-                return '';
-            }
-
-            const secrets = secret_state[key];
-            if (!Array.isArray(secrets) || secrets.length === 0) {
-                if (!quiet) {
-                    toastr.error(t`No saved secrets found for the key: ${key}`);
-                }
-                return '';
-            }
-
-            if (!id) {
-                const activeSecret = secrets.find(s => s.active);
-                if (!activeSecret) {
+                if (!key) {
                     if (!quiet) {
-                        toastr.error(t`No active secret found for the key: ${key}`);
+                        toastr.error(
+                            t`No secret key provided, and the key can't be resolved for the currently selected API type.`,
+                        );
                     }
                     return '';
                 }
-                return activeSecret.id;
-            }
 
-            const savedSecret = secrets.find(s => s.id === id) ?? secrets.find(s => s.label === id);
-            if (!savedSecret) {
-                if (!quiet) {
-                    toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                const secrets = secret_state[key];
+                if (!Array.isArray(secrets) || secrets.length === 0) {
+                    if (!quiet) {
+                        toastr.error(t`No saved secrets found for the key: ${key}`);
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            // Set the secret as active
-            await rotateSecret(key, savedSecret.id);
-            if (!quiet) {
-                toastr.success(t`Secret with ID: ${id} is now active for the key: ${key}`);
-            }
-
-            return savedSecret.id;
-        },
-    }));
-
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'secret-delete',
-        helpString: t`Deletes a secret key by ID.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`Suppress toast message notifications.`,
-                isRequired: false,
-                defaultValue: String(false),
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'key',
-                description: t`The key to delete the secret from. If not provided, will use the currently active API secrets.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretKeyEnumProvider,
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`The ID or a label of the secret key to delete. If not provided, will delete the active secret.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretIdEnumProvider,
-            }),
-        ],
-        callback: async (args, value) => {
-            const quiet = isTrueBoolean(args?.quiet?.toString());
-            const id = value?.toString()?.trim();
-            const key = args?.key?.toString()?.trim() || resolveSecretKey();
-
-            if (!key) {
-                if (!quiet) {
-                    toastr.error(t`No secret key provided, and the key can't be resolved for the currently selected API type.`);
+                if (!id) {
+                    const activeSecret = secrets.find((s) => s.active);
+                    if (!activeSecret) {
+                        if (!quiet) {
+                            toastr.error(t`No active secret found for the key: ${key}`);
+                        }
+                        return '';
+                    }
+                    return activeSecret.id;
                 }
-                return '';
-            }
 
-            const secrets = secret_state[key];
-            if (!Array.isArray(secrets) || secrets.length === 0) {
-                if (!quiet) {
-                    toastr.error(t`No saved secrets found for the key: ${key}`);
+                const savedSecret = secrets.find((s) => s.id === id) ?? secrets.find((s) => s.label === id);
+                if (!savedSecret) {
+                    if (!quiet) {
+                        toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            const savedSecret = secrets.find(s => s.id === id) ?? secrets.find(s => s.label === id) ?? secrets.find(s => s.active);
-            if (!savedSecret) {
+                // Set the secret as active
+                await rotateSecret(key, savedSecret.id);
                 if (!quiet) {
-                    toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                    toastr.success(t`Secret with ID: ${id} is now active for the key: ${key}`);
                 }
-                return '';
-            }
 
-            // Delete the secret
-            await deleteSecret(key, savedSecret.id);
-            if (!quiet) {
-                toastr.success(t`Secret with ID: ${id} has been deleted for the key: ${key}`);
-            }
+                return savedSecret.id;
+            },
+        }),
+    );
 
-            return savedSecret.id;
-        },
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'secret-delete',
+            helpString: t`Deletes a secret key by ID.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`Suppress toast message notifications.`,
+                    isRequired: false,
+                    defaultValue: String(false),
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'key',
+                    description: t`The key to delete the secret from. If not provided, will use the currently active API secrets.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretKeyEnumProvider,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`The ID or a label of the secret key to delete. If not provided, will delete the active secret.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretIdEnumProvider,
+                }),
+            ],
+            callback: async (args, value) => {
+                const quiet = isTrueBoolean(args?.quiet?.toString());
+                const id = value?.toString()?.trim();
+                const key = args?.key?.toString()?.trim() || resolveSecretKey();
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'secret-write',
-        helpString: t`Writes a secret key with a value and an optional label.`,
-        returns: t`The ID of the newly created secret key.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`Suppress toast message notifications.`,
-                isRequired: false,
-                defaultValue: String(false),
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'key',
-                description: t`The key to write the secret to. If not provided, will use the currently active API secrets.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretKeyEnumProvider,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'label',
-                description: t`The label for the secret key. If not provided, will use the current date and time.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'empty',
-                description: t`Whether to allow empty values.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: String(false),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`The value of the secret key to write.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-        ],
-        callback: async (args, value) => {
-            const quiet = isTrueBoolean(args?.quiet?.toString());
-            const allowEmpty = isTrueBoolean(args?.empty?.toString());
-            const key = args?.key?.toString()?.trim() || resolveSecretKey();
+                if (!key) {
+                    if (!quiet) {
+                        toastr.error(
+                            t`No secret key provided, and the key can't be resolved for the currently selected API type.`,
+                        );
+                    }
+                    return '';
+                }
 
-            if (!key) {
+                const secrets = secret_state[key];
+                if (!Array.isArray(secrets) || secrets.length === 0) {
+                    if (!quiet) {
+                        toastr.error(t`No saved secrets found for the key: ${key}`);
+                    }
+                    return '';
+                }
+
+                const savedSecret =
+                    secrets.find((s) => s.id === id) ??
+                    secrets.find((s) => s.label === id) ??
+                    secrets.find((s) => s.active);
+                if (!savedSecret) {
+                    if (!quiet) {
+                        toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                    }
+                    return '';
+                }
+
+                // Delete the secret
+                await deleteSecret(key, savedSecret.id);
                 if (!quiet) {
-                    toastr.error(t`No secret key provided, and the key can't be resolved for the currently selected API type.`);
+                    toastr.success(t`Secret with ID: ${id} has been deleted for the key: ${key}`);
                 }
-                return '';
-            }
 
-            const secrets = secret_state[key];
-            if (!Array.isArray(secrets) || secrets.length === 0) {
+                return savedSecret.id;
+            },
+        }),
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'secret-write',
+            helpString: t`Writes a secret key with a value and an optional label.`,
+            returns: t`The ID of the newly created secret key.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`Suppress toast message notifications.`,
+                    isRequired: false,
+                    defaultValue: String(false),
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'key',
+                    description: t`The key to write the secret to. If not provided, will use the currently active API secrets.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretKeyEnumProvider,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'label',
+                    description: t`The label for the secret key. If not provided, will use the current date and time.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'empty',
+                    description: t`Whether to allow empty values.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: String(false),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`The value of the secret key to write.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+            ],
+            callback: async (args, value) => {
+                const quiet = isTrueBoolean(args?.quiet?.toString());
+                const allowEmpty = isTrueBoolean(args?.empty?.toString());
+                const key = args?.key?.toString()?.trim() || resolveSecretKey();
+
+                if (!key) {
+                    if (!quiet) {
+                        toastr.error(
+                            t`No secret key provided, and the key can't be resolved for the currently selected API type.`,
+                        );
+                    }
+                    return '';
+                }
+
+                const secrets = secret_state[key];
+                if (!Array.isArray(secrets) || secrets.length === 0) {
+                    if (!quiet) {
+                        toastr.error(t`No saved secrets found for the key: ${key}`);
+                    }
+                    return '';
+                }
+
+                const valueStr = value?.toString()?.trim();
+                if (!valueStr && !allowEmpty) {
+                    if (!quiet) {
+                        toastr.error(t`No value provided for the secret key: ${key}`);
+                    }
+                    return '';
+                }
+
+                const label = args?.label?.toString()?.trim() || getLabel();
+                const id = await writeSecret(key, valueStr, label, { allowEmpty });
+
                 if (!quiet) {
-                    toastr.error(t`No saved secrets found for the key: ${key}`);
+                    toastr.success(t`Secret has been written for the key: ${key}`);
                 }
-                return '';
-            }
 
-            const valueStr = value?.toString()?.trim();
-            if (!valueStr && !allowEmpty) {
+                return id || '';
+            },
+        }),
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'secret-rename',
+            helpString: t`Renames a secret key by ID.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`Suppress toast message notifications.`,
+                    isRequired: false,
+                    defaultValue: String(false),
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'key',
+                    description: t`The key to rename the secret in. If not provided, will use the currently active API secrets.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretKeyEnumProvider,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'id',
+                    description: t`The ID of the secret to rename. If not provided, will rename the active secret.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`The new label for the secret key.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+            ],
+            callback: async (args, value) => {
+                const quiet = isTrueBoolean(args?.quiet?.toString());
+                const key = args?.key?.toString()?.trim() || resolveSecretKey();
+                const id = args?.id?.toString()?.trim();
+
+                if (!key) {
+                    if (!quiet) {
+                        toastr.error(
+                            t`No secret key provided, and the key can't be resolved for the currently selected API type.`,
+                        );
+                    }
+                    return '';
+                }
+
+                const secrets = secret_state[key];
+                if (!Array.isArray(secrets) || secrets.length === 0) {
+                    if (!quiet) {
+                        toastr.error(t`No saved secrets found for the key: ${key}`);
+                    }
+                    return '';
+                }
+
+                const newLabel = value?.toString()?.trim();
+                if (!newLabel) {
+                    if (!quiet) {
+                        toastr.error(t`No new label provided for the secret key: ${key}`);
+                    }
+                    return '';
+                }
+
+                const savedSecret =
+                    secrets.find((s) => s.id === id) ??
+                    secrets.find((s) => s.label === id) ??
+                    secrets.find((s) => s.active);
+                if (!savedSecret) {
+                    if (!quiet) {
+                        toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                    }
+                    return '';
+                }
+
+                // Rename the secret
+                await renameSecret(key, savedSecret.id, newLabel);
                 if (!quiet) {
-                    toastr.error(t`No value provided for the secret key: ${key}`);
+                    toastr.success(t`Secret with ID: ${id} has been renamed to "${newLabel}" for the key: ${key}`);
                 }
-                return '';
-            }
 
-            const label = args?.label?.toString()?.trim() || getLabel();
-            const id = await writeSecret(key, valueStr, label, { allowEmpty });
+                return savedSecret.id;
+            },
+        }),
+    );
 
-            if (!quiet) {
-                toastr.success(t`Secret has been written for the key: ${key}`);
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'secret-read',
+            aliases: ['secret-find', 'secret-get'],
+            helpString: t`Reads a secret key by ID. If key exposure is disabled, this command will not work!`,
+            returns: t`The value of the secret key.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`Suppress toast message notifications.`,
+                    isRequired: false,
+                    defaultValue: String(false),
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'key',
+                    description: t`The key to read the secret from. If not provided, will use the currently active API secrets.`,
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretKeyEnumProvider,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`The ID or a label of the secret key to read. If not provided, will return the currently active secret value.`,
+                    isRequired: true,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: secretIdEnumProvider,
+                }),
+            ],
+            callback: async (args, value) => {
+                const quiet = isTrueBoolean(args?.quiet?.toString());
+                const key = args?.key?.toString()?.trim() || resolveSecretKey();
+                const id = value?.toString()?.trim();
 
-            return id || '';
-        },
-    }));
-
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'secret-rename',
-        helpString: t`Renames a secret key by ID.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`Suppress toast message notifications.`,
-                isRequired: false,
-                defaultValue: String(false),
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'key',
-                description: t`The key to rename the secret in. If not provided, will use the currently active API secrets.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretKeyEnumProvider,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'id',
-                description: t`The ID of the secret to rename. If not provided, will rename the active secret.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`The new label for the secret key.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-        ],
-        callback: async (args, value) => {
-            const quiet = isTrueBoolean(args?.quiet?.toString());
-            const key = args?.key?.toString()?.trim() || resolveSecretKey();
-            const id = args?.id?.toString()?.trim();
-
-            if (!key) {
-                if (!quiet) {
-                    toastr.error(t`No secret key provided, and the key can't be resolved for the currently selected API type.`);
+                if (!key) {
+                    if (!quiet) {
+                        toastr.error(
+                            t`No secret key provided, and the key can't be resolved for the currently selected API type.`,
+                        );
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            const secrets = secret_state[key];
-            if (!Array.isArray(secrets) || secrets.length === 0) {
-                if (!quiet) {
-                    toastr.error(t`No saved secrets found for the key: ${key}`);
+                const secrets = secret_state[key];
+                if (!Array.isArray(secrets) || secrets.length === 0) {
+                    if (!quiet) {
+                        toastr.error(t`No saved secrets found for the key: ${key}`);
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            const newLabel = value?.toString()?.trim();
-            if (!newLabel) {
-                if (!quiet) {
-                    toastr.error(t`No new label provided for the secret key: ${key}`);
+                const savedSecret =
+                    secrets.find((s) => s.id === id) ??
+                    secrets.find((s) => s.label === id) ??
+                    secrets.find((s) => s.active);
+                if (!savedSecret) {
+                    if (!quiet) {
+                        toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            const savedSecret = secrets.find(s => s.id === id) ?? secrets.find(s => s.label === id) ?? secrets.find(s => s.active);
-            if (!savedSecret) {
-                if (!quiet) {
-                    toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
+                const secretValue = await findSecret(key, savedSecret.id);
+                if (secretValue === null) {
+                    if (!quiet) {
+                        toastr.error(
+                            t`Could not retrieve the secret value for key: ${key}. Key exposure might be disabled.`,
+                        );
+                    }
+                    return '';
                 }
-                return '';
-            }
 
-            // Rename the secret
-            await renameSecret(key, savedSecret.id, newLabel);
-            if (!quiet) {
-                toastr.success(t`Secret with ID: ${id} has been renamed to "${newLabel}" for the key: ${key}`);
-            }
-
-            return savedSecret.id;
-        },
-    }));
-
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'secret-read',
-        aliases: ['secret-find', 'secret-get'],
-        helpString: t`Reads a secret key by ID. If key exposure is disabled, this command will not work!`,
-        returns: t`The value of the secret key.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`Suppress toast message notifications.`,
-                isRequired: false,
-                defaultValue: String(false),
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'key',
-                description: t`The key to read the secret from. If not provided, will use the currently active API secrets.`,
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretKeyEnumProvider,
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`The ID or a label of the secret key to read. If not provided, will return the currently active secret value.`,
-                isRequired: true,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: secretIdEnumProvider,
-            }),
-        ],
-        callback: async (args, value) => {
-            const quiet = isTrueBoolean(args?.quiet?.toString());
-            const key = args?.key?.toString()?.trim() || resolveSecretKey();
-            const id = value?.toString()?.trim();
-
-            if (!key) {
-                if (!quiet) {
-                    toastr.error(t`No secret key provided, and the key can't be resolved for the currently selected API type.`);
-                }
-                return '';
-            }
-
-            const secrets = secret_state[key];
-            if (!Array.isArray(secrets) || secrets.length === 0) {
-                if (!quiet) {
-                    toastr.error(t`No saved secrets found for the key: ${key}`);
-                }
-                return '';
-            }
-
-            const savedSecret = secrets.find(s => s.id === id) ?? secrets.find(s => s.label === id) ?? secrets.find(s => s.active);
-            if (!savedSecret) {
-                if (!quiet) {
-                    toastr.error(t`No secret found with ID: ${id} for the key: ${key}`);
-                }
-                return '';
-            }
-
-            const secretValue = await findSecret(key, savedSecret.id);
-            if (secretValue === null) {
-                if (!quiet) {
-                    toastr.error(t`Could not retrieve the secret value for key: ${key}. Key exposure might be disabled.`);
-                }
-                return '';
-            }
-
-            return secretValue;
-        },
-    }));
+                return secretValue;
+            },
+        }),
+    );
 }
 
 export async function initSecrets() {
@@ -1106,7 +1180,7 @@ export async function initSecrets() {
             if (!Array.isArray(secrets)) {
                 continue;
             }
-            const secretMatch = secrets.find(secret => secret.id === value);
+            const secretMatch = secrets.find((secret) => secret.id === value);
             if (secretMatch) {
                 $(this).val('');
                 return rotateSecret(key, secretMatch.id);
@@ -1161,13 +1235,18 @@ export async function initSecrets() {
 
         const addUsage = (label, usage, limit) => {
             if (usage) {
-                rows.push([label, t`${formatNanoGptNumber(usage.used)} / ${formatNanoGptNumber(limit)} (${formatNanoGptNumber(usage.remaining)} left)`]);
+                rows.push([
+                    label,
+                    t`${formatNanoGptNumber(usage.used)} / ${formatNanoGptNumber(limit)} (${formatNanoGptNumber(usage.remaining)} left)`,
+                ]);
             }
         };
 
         if (credits.subscription?.active) {
             const sub = credits.subscription;
-            const subEndDate = sub.period?.currentPeriodEnd ? moment(sub.period.currentPeriodEnd).format('LL') : t`Unknown`;
+            const subEndDate = sub.period?.currentPeriodEnd
+                ? moment(sub.period.currentPeriodEnd).format('LL')
+                : t`Unknown`;
             rows.push([t`Sub`, t`Active (until ${subEndDate})`]);
             addUsage(t`Tokens/wk`, sub.weekly_tokens, sub.limits?.weeklyInputTokens);
             addUsage(t`Tokens/day`, sub.daily_tokens, sub.limits?.dailyInputTokens);

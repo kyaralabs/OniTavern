@@ -46,7 +46,10 @@ export function getRealOrForwardedIp(req) {
 
     // Check for X-Forwarded-For and parse if available
     if (req.headers['x-forwarded-for'] && xForwardedForEnabled) {
-        const ipList = req.headers['x-forwarded-for'].toString().split(',').map(ip => ip.trim());
+        const ipList = req.headers['x-forwarded-for']
+            .toString()
+            .split(',')
+            .map((ip) => ip.trim());
         return ipList[0];
     }
 

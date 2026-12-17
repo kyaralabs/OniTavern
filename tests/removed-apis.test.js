@@ -38,10 +38,20 @@ describe('migrateRemovedApis', () => {
     });
 
     test('moves KoboldAI Classic to the Custom source, with its server URL ending in /v1 instead of /api', () => {
-        const settings = { main_api: 'kobold', kai_settings: { api_server: 'http://127.0.0.1:5001/api/' }, oai_settings: {} };
+        const settings = {
+            main_api: 'kobold',
+            kai_settings: { api_server: 'http://127.0.0.1:5001/api/' },
+            oai_settings: {},
+        };
         const result = migrateRemovedApis(settings);
         expect(settings.main_api).toBe('openai');
-        expect(settings.oai_settings).toEqual({ chat_completion_source: 'custom', custom_url: 'http://127.0.0.1:5001/v1', custom_include_headers: '', custom_include_body: '', custom_exclude_body: '' });
+        expect(settings.oai_settings).toEqual({
+            chat_completion_source: 'custom',
+            custom_url: 'http://127.0.0.1:5001/v1',
+            custom_include_headers: '',
+            custom_include_body: '',
+            custom_exclude_body: '',
+        });
         expect(result.notices).toHaveLength(1);
     });
 
@@ -52,7 +62,12 @@ describe('migrateRemovedApis', () => {
     });
 
     test('prefers the saved KoboldCpp URL over the KoboldAI Classic one', () => {
-        const settings = { main_api: 'kobold', kai_settings: { api_server: 'http://old.test/api' }, textgenerationwebui_settings: { server_urls: { koboldcpp: 'http://127.0.0.1:5001' } }, oai_settings: {} };
+        const settings = {
+            main_api: 'kobold',
+            kai_settings: { api_server: 'http://old.test/api' },
+            textgenerationwebui_settings: { server_urls: { koboldcpp: 'http://127.0.0.1:5001' } },
+            oai_settings: {},
+        };
         migrateRemovedApis(settings);
         expect(settings.oai_settings.custom_url).toBe('http://127.0.0.1:5001/v1');
     });
@@ -116,13 +131,23 @@ describe('Text Completion', () => {
             max_context: 16384,
             amount_gen: 512,
             textgenerationwebui_settings,
-            oai_settings: { chat_completion_source: 'openai', openai_max_context: 4095, openai_max_tokens: 300, stream_openai: false },
+            oai_settings: {
+                chat_completion_source: 'openai',
+                openai_max_context: 4095,
+                openai_max_tokens: 300,
+                stream_openai: false,
+            },
         };
         return { settings, result: migrateRemovedApis(settings) };
     }
 
     test('moves a local server to the Custom source, at its /v1 URL, with the same limits', () => {
-        const { settings, result } = migrate({ type: 'koboldcpp', streaming: true, server_urls: { koboldcpp: 'http://127.0.0.1:5001/' }, llamacpp_model: 'other-model' });
+        const { settings, result } = migrate({
+            type: 'koboldcpp',
+            streaming: true,
+            server_urls: { koboldcpp: 'http://127.0.0.1:5001/' },
+            llamacpp_model: 'other-model',
+        });
         expect(settings.main_api).toBe('openai');
         expect(settings.oai_settings).toEqual({
             chat_completion_source: 'custom',
@@ -139,18 +164,34 @@ describe('Text Completion', () => {
     });
 
     test('does not add a second /v1, and uses the custom model for Text Generation WebUI', () => {
-        const { settings } = migrate({ type: 'ooba', server_urls: { ooba: 'http://127.0.0.1:5000/v1' }, custom_model: 'my-model' });
-        expect(settings.oai_settings).toMatchObject({ custom_url: 'http://127.0.0.1:5000/v1', custom_model: 'my-model' });
+        const { settings } = migrate({
+            type: 'ooba',
+            server_urls: { ooba: 'http://127.0.0.1:5000/v1' },
+            custom_model: 'my-model',
+        });
+        expect(settings.oai_settings).toMatchObject({
+            custom_url: 'http://127.0.0.1:5000/v1',
+            custom_model: 'my-model',
+        });
     });
 
     test('points hosted services at their OpenAI-compatible URLs', () => {
-        expect(migrate({ type: 'togetherai', togetherai_model: 'm' }).settings.oai_settings).toMatchObject({ custom_url: 'https://api.together.xyz/v1', custom_model: 'm' });
-        expect(migrate({ type: 'dreamgen' }).settings.oai_settings).toMatchObject({ custom_url: 'https://dreamgen.com/api/openai/v1', custom_model: '' });
+        expect(migrate({ type: 'togetherai', togetherai_model: 'm' }).settings.oai_settings).toMatchObject({
+            custom_url: 'https://api.together.xyz/v1',
+            custom_model: 'm',
+        });
+        expect(migrate({ type: 'dreamgen' }).settings.oai_settings).toMatchObject({
+            custom_url: 'https://dreamgen.com/api/openai/v1',
+            custom_model: '',
+        });
     });
 
     test('moves OpenRouter to the OpenRouter source with the same model', () => {
         const { settings } = migrate({ type: 'openrouter', openrouter_model: 'meta-llama/llama-3-70b' });
-        expect(settings.oai_settings).toMatchObject({ chat_completion_source: 'openrouter', openrouter_model: 'meta-llama/llama-3-70b' });
+        expect(settings.oai_settings).toMatchObject({
+            chat_completion_source: 'openrouter',
+            openrouter_model: 'meta-llama/llama-3-70b',
+        });
     });
 
     test('falls back to OpenRouter for an unknown type', () => {
@@ -166,7 +207,20 @@ describe('Text Completion', () => {
 
     test('changes Text Completion connection profiles to Chat Completion and drops what Chat Completion lacks', () => {
         const profiles = [
-            { id: '1', mode: 'tc', api: 'kcpp', 'api-url': 'http://127.0.0.1:5001', model: 'm', preset: 'Universal-Light', instruct: 'ChatML', 'instruct-state': 'true', context: 'ChatML', tokenizer: 'Best match', 'secret-id': 'abc', 'stop-strings': '[]' },
+            {
+                id: '1',
+                mode: 'tc',
+                api: 'kcpp',
+                'api-url': 'http://127.0.0.1:5001',
+                model: 'm',
+                preset: 'Universal-Light',
+                instruct: 'ChatML',
+                'instruct-state': 'true',
+                context: 'ChatML',
+                tokenizer: 'Best match',
+                'secret-id': 'abc',
+                'stop-strings': '[]',
+            },
             { id: '2', mode: 'tc', api: 'openrouter-text', 'api-url': '', model: 'meta-llama/llama-3-70b' },
             { id: '3', mode: 'tc', api: 'mancer' },
             { id: '4', mode: 'cc', api: 'claude', preset: 'Default' },
@@ -174,7 +228,15 @@ describe('Text Completion', () => {
         const settings = { main_api: 'openai', extension_settings: { connectionManager: { profiles } } };
         expect(migrateRemovedApis(settings).changed).toBe(true);
         expect(profiles).toEqual([
-            { id: '1', mode: 'cc', api: 'custom', 'api-url': 'http://127.0.0.1:5001/v1', model: 'm', 'secret-id': 'abc', 'stop-strings': '[]' },
+            {
+                id: '1',
+                mode: 'cc',
+                api: 'custom',
+                'api-url': 'http://127.0.0.1:5001/v1',
+                model: 'm',
+                'secret-id': 'abc',
+                'stop-strings': '[]',
+            },
             { id: '2', mode: 'cc', api: 'openrouter', model: 'meta-llama/llama-3-70b' },
             { id: '3', mode: 'cc', api: 'custom', 'api-url': 'https://neuro.mancer.tech/oai/v1' },
             { id: '4', mode: 'cc', api: 'claude', preset: 'Default' },
@@ -184,7 +246,11 @@ describe('Text Completion', () => {
 
 describe('local server URLs of captioning and vector storage', () => {
     const textgenerationwebui_settings = {
-        server_urls: { ollama: 'http://127.0.0.1:11434', vllm: 'http://127.0.0.1:8000', koboldcpp: 'http://127.0.0.1:5001' },
+        server_urls: {
+            ollama: 'http://127.0.0.1:11434',
+            vllm: 'http://127.0.0.1:8000',
+            koboldcpp: 'http://127.0.0.1:5001',
+        },
         ollama_model: 'llava:latest',
         vllm_model: 'Qwen/Qwen2.5-VL-7B-Instruct',
     };
@@ -198,17 +264,28 @@ describe('local server URLs of captioning and vector storage', () => {
             },
         };
         expect(migrateRemovedApis(settings).changed).toBe(true);
-        expect(settings.extension_settings.caption).toEqual({ multimodal_api: 'ollama', server_url: 'http://127.0.0.1:11434' });
-        expect(settings.extension_settings.vectors).toEqual({ source: 'koboldcpp', server_url: 'http://127.0.0.1:5001' });
+        expect(settings.extension_settings.caption).toEqual({
+            multimodal_api: 'ollama',
+            server_url: 'http://127.0.0.1:11434',
+        });
+        expect(settings.extension_settings.vectors).toEqual({
+            source: 'koboldcpp',
+            server_url: 'http://127.0.0.1:5001',
+        });
     });
 
     test('keeps the secondary URL when it was on', () => {
         const settings = {
             textgenerationwebui_settings,
-            extension_settings: { caption: { multimodal_api: 'vllm', alt_endpoint_enabled: true, alt_endpoint_url: 'http://other:8000' } },
+            extension_settings: {
+                caption: { multimodal_api: 'vllm', alt_endpoint_enabled: true, alt_endpoint_url: 'http://other:8000' },
+            },
         };
         migrateRemovedApis(settings);
-        expect(settings.extension_settings.caption).toEqual({ multimodal_api: 'vllm', server_url: 'http://other:8000' });
+        expect(settings.extension_settings.caption).toEqual({
+            multimodal_api: 'vllm',
+            server_url: 'http://other:8000',
+        });
     });
 
     test('runs once, so a cleared URL stays cleared', () => {
@@ -222,12 +299,26 @@ describe('local server URLs of captioning and vector storage', () => {
     });
 
     test('replaces the "currently selected" captioning models with the Text Completion model', () => {
-        const ollama = { textgenerationwebui_settings, extension_settings: { caption: { multimodal_api: 'ollama', multimodal_model: 'ollama_current', ollama_custom_model: 'old' } } };
+        const ollama = {
+            textgenerationwebui_settings,
+            extension_settings: {
+                caption: { multimodal_api: 'ollama', multimodal_model: 'ollama_current', ollama_custom_model: 'old' },
+            },
+        };
         migrateRemovedApis(ollama);
-        expect(ollama.extension_settings.caption).toMatchObject({ multimodal_model: 'ollama_custom', ollama_custom_model: 'llava:latest' });
+        expect(ollama.extension_settings.caption).toMatchObject({
+            multimodal_model: 'ollama_custom',
+            ollama_custom_model: 'llava:latest',
+        });
 
-        const vllm = { textgenerationwebui_settings, extension_settings: { caption: { multimodal_api: 'vllm', multimodal_model: 'vllm_current' } } };
+        const vllm = {
+            textgenerationwebui_settings,
+            extension_settings: { caption: { multimodal_api: 'vllm', multimodal_model: 'vllm_current' } },
+        };
         migrateRemovedApis(vllm);
-        expect(vllm.extension_settings.caption).toMatchObject({ multimodal_model: 'vllm_custom', vllm_model: 'Qwen/Qwen2.5-VL-7B-Instruct' });
+        expect(vllm.extension_settings.caption).toMatchObject({
+            multimodal_model: 'vllm_custom',
+            vllm_model: 'Qwen/Qwen2.5-VL-7B-Instruct',
+        });
     });
 });

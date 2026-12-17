@@ -105,7 +105,9 @@ export class AudioPlayer {
         const requiredElements = ['playPauseBtn', 'currentTime', 'totalTime', 'progress', 'progressBar', 'volumeBtn'];
         for (const key of requiredElements) {
             if (!this.elements[key]) {
-                console.warn(`AudioPlayer: Required element .audio-player-${key.replace(/([A-Z])/g, '-$1').toLowerCase()} not found`);
+                console.warn(
+                    `AudioPlayer: Required element .audio-player-${key.replace(/([A-Z])/g, '-$1').toLowerCase()} not found`,
+                );
             }
         }
     }
@@ -119,8 +121,12 @@ export class AudioPlayer {
         this.observer = new MutationObserver((mutations) => {
             for (const mutation of mutations) {
                 for (const node of mutation.removedNodes) {
-                    if (node === this.audio || node === this.container ||
-                        node.contains?.(this.audio) || node.contains?.(this.container)) {
+                    if (
+                        node === this.audio ||
+                        node === this.container ||
+                        node.contains?.(this.audio) ||
+                        node.contains?.(this.container)
+                    ) {
                         this.destroy();
                         return;
                     }
@@ -467,7 +473,7 @@ export class AudioPlayer {
         if (this.audio.paused) {
             const playPromise = this.audio.play();
             if (playPromise !== undefined) {
-                playPromise.catch(error => {
+                playPromise.catch((error) => {
                     console.error('Audio play failed:', error);
                 });
             }

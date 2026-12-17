@@ -87,7 +87,7 @@ function drawChunks(chunks, ids) {
 async function doCount() {
     // get all of the messages in the chat
     const context = getContext();
-    const messages = context.chat.filter(x => x.mes && !x.is_system).map(x => x.mes);
+    const messages = context.chat.filter((x) => x.mes && !x.is_system).map((x) => x.mes);
 
     //concat all the messages into a single string
     const allMessages = messages.join(' ');
@@ -101,17 +101,20 @@ async function doCount() {
 }
 
 export function init() {
-    const buttonHtml = `
+    const buttonHtml =
+        `
         <div id="token_counter" class="list-group-item flex-container flexGap5">
             <div class="fa-solid fa-1 extensionsMenuExtensionButton" /></div>` +
-            t`Token Counter` +
+        t`Token Counter` +
         '</div>';
     $('#token_counter_wand_container').append(buttonHtml);
     $('#token_counter').on('click', doTokenCounter);
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'count',
-        callback: async () => String(await doCount()),
-        returns: 'number of tokens',
-        helpString: 'Counts the number of tokens in the current chat.',
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'count',
+            callback: async () => String(await doCount()),
+            returns: 'number of tokens',
+            helpString: 'Counts the number of tokens in the current chat.',
+        }),
+    );
 }

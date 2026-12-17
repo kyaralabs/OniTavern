@@ -151,20 +151,26 @@ async function onUserSelected(user) {
 
     $('#passwordRecoveryBlock').hide();
     $('#passwordEntryBlock').show();
-    $('#loginButton').off('click').on('click', async () => {
-        const password = String($('#userPassword').val());
-        await performLogin(user.handle, password);
-    });
+    $('#loginButton')
+        .off('click')
+        .on('click', async () => {
+            const password = String($('#userPassword').val());
+            await performLogin(user.handle, password);
+        });
 
-    $('#recoverPassword').off('click').on('click', async () => {
-        await sendRecoveryPart1(user.handle);
-    });
+    $('#recoverPassword')
+        .off('click')
+        .on('click', async () => {
+            await sendRecoveryPart1(user.handle);
+        });
 
-    $('#sendRecovery').off('click').on('click', async () => {
-        const code = String($('#recoveryCode').val());
-        const newPassword = String($('#newPassword').val());
-        await sendRecoveryPart2(user.handle, code, newPassword);
-    });
+    $('#sendRecovery')
+        .off('click')
+        .on('click', async () => {
+            const code = String($('#recoveryCode').val());
+            const newPassword = String($('#newPassword').val());
+            await sendRecoveryPart2(user.handle, code, newPassword);
+        });
 
     displayError('');
 }
@@ -247,23 +253,29 @@ function configureDiscreetLogin() {
     $('#userList').hide();
     $('#passwordRecoveryBlock').hide();
     $('#passwordEntryBlock').show();
-    $('#loginButton').off('click').on('click', async () => {
-        const handle = String($('#userHandle').val());
-        const password = String($('#userPassword').val());
-        await performLogin(handle, password);
-    });
+    $('#loginButton')
+        .off('click')
+        .on('click', async () => {
+            const handle = String($('#userHandle').val());
+            const password = String($('#userPassword').val());
+            await performLogin(handle, password);
+        });
 
-    $('#recoverPassword').off('click').on('click', async () => {
-        const handle = String($('#userHandle').val());
-        await sendRecoveryPart1(handle);
-    });
+    $('#recoverPassword')
+        .off('click')
+        .on('click', async () => {
+            const handle = String($('#userHandle').val());
+            await sendRecoveryPart1(handle);
+        });
 
-    $('#sendRecovery').off('click').on('click', async () => {
-        const handle = String($('#userHandle').val());
-        const code = String($('#recoveryCode').val());
-        const newPassword = String($('#newPassword').val());
-        await sendRecoveryPart2(handle, code, newPassword);
-    });
+    $('#sendRecovery')
+        .off('click')
+        .on('click', async () => {
+            const handle = String($('#userHandle').val());
+            const code = String($('#recoveryCode').val());
+            const newPassword = String($('#newPassword').val());
+            await sendRecoveryPart2(handle, code, newPassword);
+        });
 }
 
 (async function () {

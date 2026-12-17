@@ -217,7 +217,10 @@
     visibility: hidden;
     transform: scale(0.9);
     transform-origin: center;
-    transition: opacity var(--animation-duration) ease-out, visibility var(--animation-duration) ease-out, transform var(--animation-duration) ease-out;
+    transition:
+        opacity var(--animation-duration) ease-out,
+        visibility var(--animation-duration) ease-out,
+        transform var(--animation-duration) ease-out;
 }
 
 .bg_example:hover .jg-menu,
@@ -294,8 +297,8 @@
     background-position: center;
 }
 
-.bg_example:not([custom="true"]) .jg-copy,
-.bg_example[custom="true"] .jg-edit {
+.bg_example:not([custom='true']) .jg-copy,
+.bg_example[custom='true'] .jg-edit {
     display: none;
 }
 
@@ -398,7 +401,7 @@
     padding: 10px;
 }
 
-#bg_custom_content:not(:empty)~#bg_chat_hint {
+#bg_custom_content:not(:empty) ~ #bg_chat_hint {
     display: none;
 }
 
@@ -493,7 +496,10 @@
     visibility: hidden;
     transform: scale(0.9);
     transform-origin: center;
-    transition: opacity var(--animation-duration) ease-out, visibility var(--animation-duration) ease-out, transform var(--animation-duration) ease-out;
+    transition:
+        opacity var(--animation-duration) ease-out,
+        visibility var(--animation-duration) ease-out,
+        transform var(--animation-duration) ease-out;
 }
 
 .bg_folder_tile:hover .bg_folder_tile_menu,
@@ -563,7 +569,7 @@
 }
 
 /* Hide folder actions on custom (chat-specific) backgrounds */
-.bg_example[custom="true"] .jg-folder,
-.bg_example[custom="true"] .jg-set-cover {
+.bg_example[custom='true'] .jg-folder,
+.bg_example[custom='true'] .jg-set-cover {
     display: none !important;
 }

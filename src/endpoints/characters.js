@@ -13,8 +13,23 @@ import { Jimp, JimpMime } from '../jimp.js';
 import storage from 'node-persist';
 
 import { AVATAR_WIDTH, AVATAR_HEIGHT, DEFAULT_AVATAR_PATH } from '../constants.js';
-import { default as validateAvatarUrlMiddleware, getFileNameValidationFunction, forbiddenRegExp } from '../middleware/validateFileName.js';
-import { deepMerge, humanizedDateTime, tryParse, MemoryLimitedMap, getConfigValue, mutateJsonString, clientRelativePath, getUniqueName, sanitizeSafeCharacterReplacements, getArrayBufferSlice } from '../util.js';
+import {
+    default as validateAvatarUrlMiddleware,
+    getFileNameValidationFunction,
+    forbiddenRegExp,
+} from '../middleware/validateFileName.js';
+import {
+    deepMerge,
+    humanizedDateTime,
+    tryParse,
+    MemoryLimitedMap,
+    getConfigValue,
+    mutateJsonString,
+    clientRelativePath,
+    getUniqueName,
+    sanitizeSafeCharacterReplacements,
+    getArrayBufferSlice,
+} from '../util.js';
 import { TavernCardValidator } from '../validator/TavernCardValidator.js';
 import { parse, read, write } from '../character-card-parser.js';
 import { readWorldInfoFile } from './worldinfo.js';
@@ -87,7 +102,7 @@ class DiskCache {
                 return;
             }
 
-            const directories = [...this.syncQueue].map(entry => getUserDirectories(entry));
+            const directories = [...this.syncQueue].map((entry) => getUserDirectories(entry));
             this.syncQueue.clear();
 
             await this.verify(directories);
@@ -133,7 +148,7 @@ class DiskCache {
             const validKeys = new Set();
             for (const dir of directoriesList) {
                 const files = fs.readdirSync(dir.characters, { withFileTypes: true });
-                for (const file of files.filter(f => f.isFile() && path.extname(f.name) === '.png')) {
+                for (const file of files.filter((f) => f.isFile() && path.extname(f.name) === '.png')) {
                     const filePath = path.join(dir.characters, file.name);
                     const cacheKey = getCacheKey(filePath);
                     validKeys.add(path.parse(cache.getDatumPath(cacheKey)).base);
@@ -244,7 +259,9 @@ async function writeCharacterData(inputFile, data, outputFile, request, crop = u
 
                 return await tryReadImage(inputFile, crop);
             } catch (error) {
-                const message = Buffer.isBuffer(inputFile) ? 'Failed to read image buffer.' : `Failed to read image: ${inputFile}.`;
+                const message = Buffer.isBuffer(inputFile)
+                    ? 'Failed to read image buffer.'
+                    : `Failed to read image: ${inputFile}.`;
                 console.warn(message, 'Using a fallback image.', error);
                 return await fs.promises.readFile(DEFAULT_AVATAR_PATH);
             }
@@ -286,10 +303,11 @@ export async function applyAvatarCropResize(jimp, crop) {
     }
 
     const image = /** @type {InstanceType<typeof Jimp>} */ (jimp);
-    let finalWidth = image.bitmap.width, finalHeight = image.bitmap.height;
+    let finalWidth = image.bitmap.width,
+        finalHeight = image.bitmap.height;
 
     // Apply crop if defined
-    if (typeof crop == 'object' && [crop.x, crop.y, crop.width, crop.height].every(x => typeof x === 'number')) {
+    if (typeof crop == 'object' && [crop.x, crop.y, crop.width, crop.height].every((x) => typeof x === 'number')) {
         image.crop({ x: crop.x, y: crop.y, w: crop.width, h: crop.height });
         // Apply standard resize if requested
         if (crop.want_resize) {
@@ -468,23 +486,26 @@ function getCharaCardV2(jsonObject, directories, hoistDate = true) {
  */
 function convertToV2(char, directories) {
     // Simulate incoming data from frontend form
-    const result = charaFormatData({
-        json_data: JSON.stringify(char),
-        ch_name: char.name,
-        description: char.description,
-        personality: char.personality,
-        scenario: char.scenario,
-        first_mes: char.first_mes,
-        mes_example: char.mes_example,
-        creator_notes: char.creatorcomment,
-        talkativeness: char.talkativeness,
-        fav: char.fav,
-        creator: char.creator,
-        tags: char.tags,
-        depth_prompt_prompt: char.depth_prompt_prompt,
-        depth_prompt_depth: char.depth_prompt_depth,
-        depth_prompt_role: char.depth_prompt_role,
-    }, directories);
+    const result = charaFormatData(
+        {
+            json_data: JSON.stringify(char),
+            ch_name: char.name,
+            description: char.description,
+            personality: char.personality,
+            scenario: char.scenario,
+            first_mes: char.first_mes,
+            mes_example: char.mes_example,
+            creator_notes: char.creatorcomment,
+            talkativeness: char.talkativeness,
+            fav: char.fav,
+            creator: char.creator,
+            tags: char.tags,
+            depth_prompt_prompt: char.depth_prompt_prompt,
+            depth_prompt_depth: char.depth_prompt_depth,
+            depth_prompt_role: char.depth_prompt_role,
+        },
+        directories,
+    );
 
     result.chat = char.chat ?? `${char.name} - ${humanizedDateTime()}`;
     result.create_date = char.create_date;
@@ -546,7 +567,11 @@ function readFromV2(char) {
             }
         }
         if (!_.isUndefined(char[charField]) && !_.isUndefined(v2Value) && String(char[charField]) !== String(v2Value)) {
-            console.warn(`Char ${char.name} has Spec v2 data mismatch with Spec v1 for field: ${charField}`, char[charField], v2Value);
+            console.warn(
+                `Char ${char.name} has Spec v2 data mismatch with Spec v1 for field: ${charField}`,
+                char[charField],
+                v2Value,
+            );
         }
         char[charField] = v2Value;
     });
@@ -570,7 +595,7 @@ function charaFormatData(data, directories) {
     _.unset(char, 'json_data');
 
     // Checks if data.alternate_greetings is an array, a string, or neither, and acts accordingly. (expected to be an array of strings)
-    const getAlternateGreetings = data => {
+    const getAlternateGreetings = (data) => {
         if (Array.isArray(data.alternate_greetings)) return data.alternate_greetings;
         if (typeof data.alternate_greetings === 'string') return [data.alternate_greetings];
         return [];
@@ -590,7 +615,16 @@ function charaFormatData(data, directories) {
     _.set(char, 'chat', data.ch_name + ' - ' + humanizedDateTime());
     _.set(char, 'talkativeness', data.talkativeness || 0.5);
     _.set(char, 'fav', data.fav == 'true');
-    _.set(char, 'tags', typeof data.tags == 'string' ? (data.tags.split(',').map(x => x.trim()).filter(x => x)) : data.tags || []);
+    _.set(
+        char,
+        'tags',
+        typeof data.tags == 'string'
+            ? data.tags
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter((x) => x)
+            : data.tags || [],
+    );
 
     // Spec V2 fields
     _.set(char, 'spec', 'chara_card_v2');
@@ -606,7 +640,16 @@ function charaFormatData(data, directories) {
     _.set(char, 'data.creator_notes', data.creator_notes || '');
     _.set(char, 'data.system_prompt', data.system_prompt || '');
     _.set(char, 'data.post_history_instructions', data.post_history_instructions || '');
-    _.set(char, 'data.tags', typeof data.tags == 'string' ? (data.tags.split(',').map(x => x.trim()).filter(x => x)) : data.tags || []);
+    _.set(
+        char,
+        'data.tags',
+        typeof data.tags == 'string'
+            ? data.tags
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter((x) => x)
+            : data.tags || [],
+    );
     _.set(char, 'data.creator', data.creator || '');
     _.set(char, 'data.character_version', data.character_version || '');
     _.set(char, 'data.alternate_greetings', getAlternateGreetings(data));
@@ -735,21 +778,24 @@ async function importFromYaml(uploadPath, context, preservedFileName) {
     console.info('Importing from YAML');
     yamlData.name = sanitize(yamlData.name);
     const fileName = preservedFileName || getPngName(yamlData.name, context.request.user.directories);
-    let char = convertToV2({
-        'name': yamlData.name,
-        'description': yamlData.context ?? '',
-        'first_mes': yamlData.greeting ?? '',
-        'create_date': new Date().toISOString(),
-        'chat': `${yamlData.name} - ${humanizedDateTime()}`,
-        'personality': '',
-        'creatorcomment': '',
-        'avatar': 'none',
-        'mes_example': '',
-        'scenario': '',
-        'talkativeness': 0.5,
-        'creator': '',
-        'tags': '',
-    }, context.request.user.directories);
+    let char = convertToV2(
+        {
+            name: yamlData.name,
+            description: yamlData.context ?? '',
+            first_mes: yamlData.greeting ?? '',
+            create_date: new Date().toISOString(),
+            chat: `${yamlData.name} - ${humanizedDateTime()}`,
+            personality: '',
+            creatorcomment: '',
+            avatar: 'none',
+            mes_example: '',
+            scenario: '',
+            talkativeness: 0.5,
+            creator: '',
+            tags: '',
+        },
+        context.request.user.directories,
+    );
     const result = await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(char), fileName, context.request);
     return result ? fileName : '';
 }
@@ -787,9 +833,16 @@ async function importFromCharX(uploadPath, { request }, preservedFileName) {
 
     if (auxiliaryAssets.length > 0) {
         try {
-            const summary = persistCharXAssets(auxiliaryAssets, extractedBuffers, request.user.directories, characterFolder);
+            const summary = persistCharXAssets(
+                auxiliaryAssets,
+                extractedBuffers,
+                request.user.directories,
+                characterFolder,
+            );
             if (summary.sprites || summary.backgrounds || summary.misc) {
-                console.log(`CharX: Imported ${summary.sprites} sprite(s), ${summary.backgrounds} background(s), ${summary.misc} misc asset(s) for ${characterFolder}`);
+                console.log(
+                    `CharX: Imported ${summary.sprites} sprite(s), ${summary.backgrounds} background(s), ${summary.misc} misc asset(s) for ${characterFolder}`,
+                );
             }
         } catch (error) {
             console.warn(`CharX: Failed to persist auxiliary assets for ${characterFolder}`, error);
@@ -807,19 +860,30 @@ async function importFromByaf(uploadPath, { request }, preservedFileName) {
 
     const byafData = await new ByafParser(data).parse();
     const card = readFromV2(byafData.card);
-    const fileName = preservedFileName || getPngName(sanitize(byafData.character.displayName || card.name, { replacement: sanitizeSafeCharacterReplacements }), request.user.directories);
+    const fileName =
+        preservedFileName ||
+        getPngName(
+            sanitize(byafData.character.displayName || card.name, { replacement: sanitizeSafeCharacterReplacements }),
+            request.user.directories,
+        );
 
     // Don't import chats and images if the character is being replaced or updated, instead of newly imported.
     if (!preservedFileName) {
         /**
          * @param {Partial<ByafScenario>} scenario
-        */
+         */
         const createChatAsCurrentPersona = (scenario) => {
-            const chatName = sanitize(`${scenario.title || card.name} - ${humanizedDateTime()} imported.jsonl`, { replacement: sanitizeSafeCharacterReplacements });
+            const chatName = sanitize(`${scenario.title || card.name} - ${humanizedDateTime()} imported.jsonl`, {
+                replacement: sanitizeSafeCharacterReplacements,
+            });
             const filePath = path.join(request.user.directories.chats, path.basename(fileName), chatName);
             const dir = path.dirname(filePath);
             if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            writeFileAtomicSync(filePath, ByafParser.getChatFromScenario(scenario, request.body.user_name, card.name, byafData.chatBackgrounds), 'utf8');
+            writeFileAtomicSync(
+                filePath,
+                ByafParser.getChatFromScenario(scenario, request.body.user_name, card.name, byafData.chatBackgrounds),
+                'utf8',
+            );
             console.log(`Created ${chatName} chat from BYAF import`);
             return chatName;
         };
@@ -861,7 +925,10 @@ async function importFromByaf(uploadPath, { request }, preservedFileName) {
             const altImagesFolder = path.join(request.user.directories.characters, altImagesName);
             if (!fs.existsSync(altImagesFolder)) fs.mkdirSync(altImagesFolder, { recursive: true });
             const extension = path.extname(icon.filename) || '.png';
-            const file = getUniqueName(`${sanitize(icon.label, { replacement: sanitizeSafeCharacterReplacements }) || 'alt'}`, (name) => fs.existsSync(path.join(altImagesFolder, `${name}${extension}`)));
+            const file = getUniqueName(
+                `${sanitize(icon.label, { replacement: sanitizeSafeCharacterReplacements }) || 'alt'}`,
+                (name) => fs.existsSync(path.join(altImagesFolder, `${name}${extension}`)),
+            );
             if (Buffer.isBuffer(icon.image)) {
                 writeFileAtomicSync(path.join(altImagesFolder, `${file}${extension}`), icon.image);
                 console.log(`Created ${file}${extension} alternate icon from BYAF import`);
@@ -905,23 +972,23 @@ async function importFromJson(uploadPath, { request }, preservedFileName) {
         console.info('Importing from v1 json');
         jsonData.name = sanitize(jsonData.name);
         if (jsonData.creator_notes) {
-            jsonData.creator_notes = jsonData.creator_notes.replace('Creator\'s notes go here.', '');
+            jsonData.creator_notes = jsonData.creator_notes.replace("Creator's notes go here.", '');
         }
         const pngName = preservedFileName || getPngName(jsonData.name, request.user.directories);
         let char = {
-            'name': jsonData.name,
-            'description': jsonData.description ?? '',
-            'creatorcomment': jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
-            'personality': jsonData.personality ?? '',
-            'first_mes': jsonData.first_mes ?? '',
-            'avatar': 'none',
-            'chat': jsonData.name + ' - ' + humanizedDateTime(),
-            'mes_example': jsonData.mes_example ?? '',
-            'scenario': jsonData.scenario ?? '',
-            'create_date': new Date().toISOString(),
-            'talkativeness': jsonData.talkativeness ?? 0.5,
-            'creator': jsonData.creator ?? '',
-            'tags': jsonData.tags ?? '',
+            name: jsonData.name,
+            description: jsonData.description ?? '',
+            creatorcomment: jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
+            personality: jsonData.personality ?? '',
+            first_mes: jsonData.first_mes ?? '',
+            avatar: 'none',
+            chat: jsonData.name + ' - ' + humanizedDateTime(),
+            mes_example: jsonData.mes_example ?? '',
+            scenario: jsonData.scenario ?? '',
+            create_date: new Date().toISOString(),
+            talkativeness: jsonData.talkativeness ?? 0.5,
+            creator: jsonData.creator ?? '',
+            tags: jsonData.tags ?? '',
         };
         char = convertToV2(char, request.user.directories);
         let charJSON = JSON.stringify(char);
@@ -932,23 +999,23 @@ async function importFromJson(uploadPath, { request }, preservedFileName) {
         console.info('Importing from gradio json');
         jsonData.char_name = sanitize(jsonData.char_name);
         if (jsonData.creator_notes) {
-            jsonData.creator_notes = jsonData.creator_notes.replace('Creator\'s notes go here.', '');
+            jsonData.creator_notes = jsonData.creator_notes.replace("Creator's notes go here.", '');
         }
         const pngName = preservedFileName || getPngName(jsonData.char_name, request.user.directories);
         let char = {
-            'name': jsonData.char_name,
-            'description': jsonData.char_persona ?? '',
-            'creatorcomment': jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
-            'personality': '',
-            'first_mes': jsonData.char_greeting ?? '',
-            'avatar': 'none',
-            'chat': jsonData.name + ' - ' + humanizedDateTime(),
-            'mes_example': jsonData.example_dialogue ?? '',
-            'scenario': jsonData.world_scenario ?? '',
-            'create_date': new Date().toISOString(),
-            'talkativeness': jsonData.talkativeness ?? 0.5,
-            'creator': jsonData.creator ?? '',
-            'tags': jsonData.tags ?? '',
+            name: jsonData.char_name,
+            description: jsonData.char_persona ?? '',
+            creatorcomment: jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
+            personality: '',
+            first_mes: jsonData.char_greeting ?? '',
+            avatar: 'none',
+            chat: jsonData.name + ' - ' + humanizedDateTime(),
+            mes_example: jsonData.example_dialogue ?? '',
+            scenario: jsonData.world_scenario ?? '',
+            create_date: new Date().toISOString(),
+            talkativeness: jsonData.talkativeness ?? 0.5,
+            creator: jsonData.creator ?? '',
+            tags: jsonData.tags ?? '',
         };
         char = convertToV2(char, request.user.directories);
         const charJSON = JSON.stringify(char);
@@ -992,23 +1059,23 @@ async function importFromPng(uploadPath, { request }, preservedFileName) {
         console.info('Found a v1 character file.');
 
         if (jsonData.creator_notes) {
-            jsonData.creator_notes = jsonData.creator_notes.replace('Creator\'s notes go here.', '');
+            jsonData.creator_notes = jsonData.creator_notes.replace("Creator's notes go here.", '');
         }
 
         let char = {
-            'name': jsonData.name,
-            'description': jsonData.description ?? '',
-            'creatorcomment': jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
-            'personality': jsonData.personality ?? '',
-            'first_mes': jsonData.first_mes ?? '',
-            'avatar': 'none',
-            'chat': jsonData.name + ' - ' + humanizedDateTime(),
-            'mes_example': jsonData.mes_example ?? '',
-            'scenario': jsonData.scenario ?? '',
-            'create_date': new Date().toISOString(),
-            'talkativeness': jsonData.talkativeness ?? 0.5,
-            'creator': jsonData.creator ?? '',
-            'tags': jsonData.tags ?? '',
+            name: jsonData.name,
+            description: jsonData.description ?? '',
+            creatorcomment: jsonData.creatorcomment ?? jsonData.creator_notes ?? '',
+            personality: jsonData.personality ?? '',
+            first_mes: jsonData.first_mes ?? '',
+            avatar: 'none',
+            chat: jsonData.name + ' - ' + humanizedDateTime(),
+            mes_example: jsonData.mes_example ?? '',
+            scenario: jsonData.scenario ?? '',
+            create_date: new Date().toISOString(),
+            talkativeness: jsonData.talkativeness ?? 0.5,
+            creator: jsonData.creator ?? '',
+            tags: jsonData.tags ?? '',
         };
         char = convertToV2(char, request.user.directories);
         const charJSON = JSON.stringify(char);
@@ -1116,7 +1183,7 @@ router.post('/edit', validateAvatarUrlMiddleware, async function (request, respo
     char.chat = request.body.chat;
     char.create_date = request.body.create_date;
     char = JSON.stringify(char);
-    let targetFile = (request.body.avatar_url).replace('.png', '');
+    let targetFile = request.body.avatar_url.replace('.png', '');
 
     try {
         if (!request.file) {
@@ -1223,7 +1290,7 @@ router.post('/edit-attribute', validateAvatarUrlMiddleware, async function (requ
         char[request.body.field] = request.body.value;
         char.data[request.body.field] = request.body.value;
         let newCharJSON = JSON.stringify(char);
-        const targetFile = (request.body.avatar_url).replace('.png', '');
+        const targetFile = request.body.avatar_url.replace('.png', '');
         await writeCharacterData(avatarPath, newCharJSON, targetFile, request);
         return response.sendStatus(200);
     } catch (err) {
@@ -1340,7 +1407,11 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
             let targetAvatars;
             if (avatars.length > 0) {
                 for (const avatar of avatars) {
-                    if (typeof avatar !== 'string' || forbiddenRegExp.test(avatar) || path.extname(avatar).toLowerCase() !== '.png') {
+                    if (
+                        typeof avatar !== 'string' ||
+                        forbiddenRegExp.test(avatar) ||
+                        path.extname(avatar).toLowerCase() !== '.png'
+                    ) {
                         return response.status(400).send({ message: `Invalid avatar filename: ${avatar}` });
                     }
                 }
@@ -1348,7 +1419,7 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
             } else {
                 // Empty array → scan all characters in the directory
                 const files = fs.readdirSync(request.user.directories.characters);
-                targetAvatars = files.filter(file => path.extname(file).toLowerCase() === '.png');
+                targetAvatars = files.filter((file) => path.extname(file).toLowerCase() === '.png');
             }
 
             const updated = [];
@@ -1431,7 +1502,7 @@ router.post('/delete', validateAvatarUrlMiddleware, async function (request, res
 
     fs.unlinkSync(avatarPath);
     invalidateThumbnail(request.user.directories, 'avatar', request.body.avatar_url);
-    let dir_name = (request.body.avatar_url.replace('.png', ''));
+    let dir_name = request.body.avatar_url.replace('.png', '');
 
     if (!dir_name.length) {
         console.error('Malicious dirname prevented');
@@ -1440,7 +1511,10 @@ router.post('/delete', validateAvatarUrlMiddleware, async function (request, res
 
     if (request.body.delete_chats == true) {
         try {
-            await fs.promises.rm(path.join(request.user.directories.chats, sanitize(dir_name)), { recursive: true, force: true });
+            await fs.promises.rm(path.join(request.user.directories.chats, sanitize(dir_name)), {
+                recursive: true,
+                force: true,
+            });
         } catch (err) {
             console.error(err);
             return response.sendStatus(500);
@@ -1467,9 +1541,11 @@ router.post('/delete', validateAvatarUrlMiddleware, async function (request, res
 router.post('/all', async function (request, response) {
     try {
         const files = fs.readdirSync(request.user.directories.characters);
-        const pngFiles = files.filter(file => file.endsWith('.png'));
-        const processingPromises = pngFiles.map(file => processCharacter(file, request.user.directories, { shallow: useShallowCharacters }));
-        const data = (await Promise.all(processingPromises)).filter(c => c.name);
+        const pngFiles = files.filter((file) => file.endsWith('.png'));
+        const processingPromises = pngFiles.map((file) =>
+            processCharacter(file, request.user.directories, { shallow: useShallowCharacters }),
+        );
+        const data = (await Promise.all(processingPromises)).filter((c) => c.name);
         return response.send(data);
     } catch (err) {
         console.error(err);
@@ -1501,7 +1577,7 @@ router.post('/chats', validateAvatarUrlMiddleware, async function (request, resp
     try {
         if (!request.body) return response.sendStatus(400);
 
-        const characterDirectory = (request.body.avatar_url).replace('.png', '');
+        const characterDirectory = request.body.avatar_url.replace('.png', '');
         const chatsDirectory = path.join(request.user.directories.chats, characterDirectory);
 
         if (!fs.existsSync(chatsDirectory)) {
@@ -1509,14 +1585,16 @@ router.post('/chats', validateAvatarUrlMiddleware, async function (request, resp
         }
 
         const files = fs.readdirSync(chatsDirectory, { withFileTypes: true });
-        const jsonFiles = files.filter(file => file.isFile() && path.extname(file.name) === '.jsonl').map(file => file.name);
+        const jsonFiles = files
+            .filter((file) => file.isFile() && path.extname(file.name) === '.jsonl')
+            .map((file) => file.name);
 
         if (jsonFiles.length === 0) {
             return response.send([]);
         }
 
         if (request.body.simple) {
-            return response.send(jsonFiles.map(file => ({ file_name: file, file_id: path.parse(file).name })));
+            return response.send(jsonFiles.map((file) => ({ file_name: file, file_id: path.parse(file).name })));
         }
 
         const jsonFilesPromise = jsonFiles.map((file) => {
@@ -1525,8 +1603,10 @@ router.post('/chats', validateAvatarUrlMiddleware, async function (request, resp
             return getChatInfo(pathToFile, {}, withMetadata);
         });
 
-        const chatData = (await Promise.allSettled(jsonFilesPromise)).filter(x => x.status === 'fulfilled').map(x => x.value);
-        const validFiles = chatData.filter(i => i.file_name);
+        const chatData = (await Promise.allSettled(jsonFilesPromise))
+            .filter((x) => x.status === 'fulfilled')
+            .map((x) => x.value);
+        const validFiles = chatData.filter((i) => i.file_name);
 
         return response.send(validFiles);
     } catch (error) {
@@ -1543,8 +1623,13 @@ router.post('/chats', validateAvatarUrlMiddleware, async function (request, resp
  */
 function getPngName(file, directories) {
     file = sanitize(file);
-    return getUniqueName(file, (name) => fs.existsSync(path.join(directories.characters, `${name}.png`)),
-        { nameBuilder: (base, i) => i === 0 ? base : `${base}${i}`, startIndex: 0, maxTries: 10000 }) ?? file;
+    return (
+        getUniqueName(file, (name) => fs.existsSync(path.join(directories.characters, `${name}.png`)), {
+            nameBuilder: (base, i) => (i === 0 ? base : `${base}${i}`),
+            startIndex: 0,
+            maxTries: 10000,
+        }) ?? file
+    );
 }
 
 /**
@@ -1566,12 +1651,12 @@ router.post('/import', async function (request, response) {
     const preservedFileName = getPreservedName(request);
 
     const formatImportFunctions = {
-        'yaml': importFromYaml,
-        'yml': importFromYaml,
-        'json': importFromJson,
-        'png': importFromPng,
-        'charx': importFromCharX,
-        'byaf': importFromByaf,
+        yaml: importFromYaml,
+        yml: importFromYaml,
+        json: importFromJson,
+        png: importFromPng,
+        charx: importFromCharX,
+        byaf: importFromByaf,
     };
 
     try {
@@ -1631,7 +1716,10 @@ router.post('/duplicate', validateAvatarUrlMiddleware, async function (request, 
 
         while (fs.existsSync(newFilename)) {
             let suffixStr = '_' + suffix;
-            newFilename = path.join(request.user.directories.characters, `${baseName}${suffixStr}${path.extname(filename)}`);
+            newFilename = path.join(
+                request.user.directories.characters,
+                `${baseName}${suffixStr}${path.extname(filename)}`,
+            );
             suffix++;
         }
 
@@ -1664,7 +1752,10 @@ router.post('/export', validateAvatarUrlMiddleware, async function (request, res
                 const mutatedBuffer = write(rawBuffer, mutatedData);
                 const contentType = mime.lookup(filename) || 'image/png';
                 response.setHeader('Content-Type', contentType);
-                response.setHeader('Content-Disposition', `attachment; filename="${encodeURI(path.basename(filename))}"`);
+                response.setHeader(
+                    'Content-Disposition',
+                    `attachment; filename="${encodeURI(path.basename(filename))}"`,
+                );
                 return response.send(mutatedBuffer);
             }
             case 'json': {

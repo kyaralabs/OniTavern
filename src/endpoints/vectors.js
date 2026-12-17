@@ -42,9 +42,7 @@ const SOURCES = [
 
 // Sources that are no longer supported. Requests that use them are rejected, but /purge and /purge-all
 // still delete their stored vectors.
-const REMOVED_SOURCES = [
-    'extras',
-];
+const REMOVED_SOURCES = ['extras'];
 
 /**
  * Sends a 400 response if the request uses a vector source that is no longer supported.
@@ -124,63 +122,91 @@ async function getVector(source, sourceSettings, text, isQuery, directories) {
  */
 async function getBatchVector(source, sourceSettings, texts, isQuery, directories) {
     const batchSize = 10;
-    const batches = Array(Math.ceil(texts.length / batchSize)).fill(undefined).map((_, i) => texts.slice(i * batchSize, i * batchSize + batchSize));
+    const batches = Array(Math.ceil(texts.length / batchSize))
+        .fill(undefined)
+        .map((_, i) => texts.slice(i * batchSize, i * batchSize + batchSize));
 
     let results = [];
     for (let batch of batches) {
         switch (source) {
             case 'nomicai':
-                results.push(...await getNomicAIBatchVector(batch, source, directories));
+                results.push(...(await getNomicAIBatchVector(batch, source, directories)));
                 break;
             case 'togetherai':
             case 'mistral':
             case 'openai':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model));
+                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
                 break;
             case 'electronhub':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model));
+                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
                 break;
             case 'openrouter':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model));
+                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
                 break;
             case 'transformers':
-                results.push(...await getTransformersBatchVector(batch));
+                results.push(...(await getTransformersBatchVector(batch)));
                 break;
             case 'palm':
-                results.push(...await getMakerSuiteBatchVector(batch, sourceSettings.model, sourceSettings.request));
+                results.push(...(await getMakerSuiteBatchVector(batch, sourceSettings.model, sourceSettings.request)));
                 break;
             case 'vertexai':
-                results.push(...await getVertexBatchVector(batch, sourceSettings.model, sourceSettings.request));
+                results.push(...(await getVertexBatchVector(batch, sourceSettings.model, sourceSettings.request)));
                 break;
             case 'cohere':
-                results.push(...await getCohereBatchVector(batch, isQuery, directories, sourceSettings.model));
+                results.push(...(await getCohereBatchVector(batch, isQuery, directories, sourceSettings.model)));
                 break;
             case 'llamacpp':
-                results.push(...await getLlamaCppBatchVector(batch, sourceSettings.apiUrl, directories));
+                results.push(...(await getLlamaCppBatchVector(batch, sourceSettings.apiUrl, directories)));
                 break;
             case 'vllm':
-                results.push(...await getVllmBatchVector(batch, sourceSettings.apiUrl, sourceSettings.model, directories));
+                results.push(
+                    ...(await getVllmBatchVector(batch, sourceSettings.apiUrl, sourceSettings.model, directories)),
+                );
                 break;
             case 'ollama':
-                results.push(...await getOllamaBatchVector(batch, sourceSettings.apiUrl, sourceSettings.model, sourceSettings.keep, directories));
+                results.push(
+                    ...(await getOllamaBatchVector(
+                        batch,
+                        sourceSettings.apiUrl,
+                        sourceSettings.model,
+                        sourceSettings.keep,
+                        directories,
+                    )),
+                );
                 break;
             case 'webllm':
-                results.push(...texts.map(x => sourceSettings.embeddings[x]));
+                results.push(...texts.map((x) => sourceSettings.embeddings[x]));
                 break;
             case 'koboldcpp':
-                results.push(...texts.map(x => sourceSettings.embeddings[x]));
+                results.push(...texts.map((x) => sourceSettings.embeddings[x]));
                 break;
             case 'chutes':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model));
+                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
                 break;
             case 'nanogpt':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model));
+                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
                 break;
             case 'siliconflow':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model, sourceSettings.urlOverride));
+                results.push(
+                    ...(await getOpenAIBatchVector(
+                        batch,
+                        source,
+                        directories,
+                        sourceSettings.model,
+                        sourceSettings.urlOverride,
+                    )),
+                );
                 break;
             case 'workers_ai':
-                results.push(...await getOpenAIBatchVector(batch, source, directories, sourceSettings.model, sourceSettings.urlOverride));
+                results.push(
+                    ...(await getOpenAIBatchVector(
+                        batch,
+                        source,
+                        directories,
+                        sourceSettings.model,
+                        sourceSettings.urlOverride,
+                    )),
+                );
                 break;
             default:
                 throw new Error(`Unknown vector source ${source}`);
@@ -272,8 +298,7 @@ function getSourceSettings(source, request) {
         case 'siliconflow':
             return {
                 model: String(request.body.model || 'Qwen/Qwen3-Embedding-0.6B'),
-                urlOverride: request.body.siliconflow_endpoint === 'cn'
-                    ? 'https://api.siliconflow.cn/v1' : null,
+                urlOverride: request.body.siliconflow_endpoint === 'cn' ? 'https://api.siliconflow.cn/v1' : null,
             };
         case 'workers_ai': {
             const accountId = String(request.body.workers_ai_account_id || '').trim();
@@ -295,7 +320,7 @@ function getSourceSettings(source, request) {
  * @returns {string} The model scope for the source
  */
 function getModelScope(sourceSettings) {
-    return (sourceSettings?.model || '');
+    return sourceSettings?.model || '';
 }
 
 /**
@@ -311,7 +336,7 @@ async function getIndex(directories, collectionId, source, sourceSettings) {
     const pathToFile = path.join(directories.vectors, sanitize(source), sanitize(collectionId), sanitize(model));
     const store = new vectra.LocalIndex(pathToFile);
 
-    if (!await store.isIndexCreated()) {
+    if (!(await store.isIndexCreated())) {
         await store.createIndex();
     }
 
@@ -331,7 +356,13 @@ async function insertVectorItems(directories, collectionId, source, sourceSettin
 
     await store.beginUpdate();
 
-    const vectors = await getBatchVector(source, sourceSettings, items.map(x => x.text), false, directories);
+    const vectors = await getBatchVector(
+        source,
+        sourceSettings,
+        items.map((x) => x.text),
+        false,
+        directories,
+    );
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -354,7 +385,7 @@ async function getSavedHashes(directories, collectionId, source, sourceSettings)
     const store = await getIndex(directories, collectionId, source, sourceSettings);
 
     const items = await store.listItems();
-    const hashes = items.map(x => Number(x.metadata.hash));
+    const hashes = items.map((x) => Number(x.metadata.hash));
 
     return hashes;
 }
@@ -369,7 +400,7 @@ async function getSavedHashes(directories, collectionId, source, sourceSettings)
  */
 async function deleteVectorItems(directories, collectionId, source, sourceSettings, hashes) {
     const store = await getIndex(directories, collectionId, source, sourceSettings);
-    const items = await store.listItemsByMetadata({ hash: { '$in': hashes } });
+    const items = await store.listItemsByMetadata({ hash: { $in: hashes } });
 
     await store.beginUpdate();
 
@@ -396,8 +427,8 @@ async function queryCollection(directories, collectionId, source, sourceSettings
     const vector = await getVector(source, sourceSettings, searchText, true, directories);
 
     const result = await store.queryItems(vector, topK);
-    const metadata = result.filter(x => x.score >= threshold).map(x => x.item.metadata);
-    const hashes = result.map(x => Number(x.item.metadata.hash));
+    const metadata = result.filter((x) => x.score >= threshold).map((x) => x.item.metadata);
+    const hashes = result.map((x) => Number(x.item.metadata.hash));
     return { metadata, hashes };
 }
 
@@ -420,13 +451,13 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
     for (const collectionId of collectionIds) {
         const store = await getIndex(directories, collectionId, source, sourceSettings);
         const result = await store.queryItems(vector, topK);
-        results.push(...result.map(result => ({ collectionId, result })));
+        results.push(...result.map((result) => ({ collectionId, result })));
     }
 
     // Sort results by descending similarity, apply threshold, and take top K
     const sortedResults = results
         .sort((a, b) => b.result.score - a.result.score)
-        .filter(x => x.result.score >= threshold)
+        .filter((x) => x.result.score >= threshold)
         .slice(0, topK);
 
     /**
@@ -494,7 +525,15 @@ router.post('/query', async (req, res) => {
         }
         const sourceSettings = getSourceSettings(source, req);
 
-        const results = await queryCollection(req.user.directories, collectionId, source, sourceSettings, searchText, topK, threshold);
+        const results = await queryCollection(
+            req.user.directories,
+            collectionId,
+            source,
+            sourceSettings,
+            searchText,
+            topK,
+            threshold,
+        );
         return res.json(results);
     } catch (error) {
         return regenerateCorruptedIndexErrorHandler(req, res, error);
@@ -507,7 +546,7 @@ router.post('/query-multi', async (req, res) => {
             return res.sendStatus(400);
         }
 
-        const collectionIds = req.body.collectionIds.map(x => String(x));
+        const collectionIds = req.body.collectionIds.map((x) => String(x));
         const searchText = String(req.body.searchText);
         const topK = Number(req.body.topK) || 10;
         const threshold = Number(req.body.threshold) || 0.0;
@@ -517,7 +556,15 @@ router.post('/query-multi', async (req, res) => {
         }
         const sourceSettings = getSourceSettings(source, req);
 
-        const results = await multiQueryCollection(req.user.directories, collectionIds, source, sourceSettings, searchText, topK, threshold);
+        const results = await multiQueryCollection(
+            req.user.directories,
+            collectionIds,
+            source,
+            sourceSettings,
+            searchText,
+            topK,
+            threshold,
+        );
         return res.json(results);
     } catch (error) {
         return regenerateCorruptedIndexErrorHandler(req, res, error);
@@ -531,7 +578,7 @@ router.post('/insert', async (req, res) => {
         }
 
         const collectionId = String(req.body.collectionId);
-        const items = req.body.items.map(x => ({ hash: x.hash, text: x.text, index: x.index }));
+        const items = req.body.items.map((x) => ({ hash: x.hash, text: x.text, index: x.index }));
         const source = String(req.body.source) || 'transformers';
         if (rejectRemovedSource(source, res)) {
             return;
@@ -572,7 +619,7 @@ router.post('/delete', async (req, res) => {
         }
 
         const collectionId = String(req.body.collectionId);
-        const hashes = req.body.hashes.map(x => Number(x));
+        const hashes = req.body.hashes.map((x) => Number(x));
         const source = String(req.body.source) || 'transformers';
         if (rejectRemovedSource(source, res)) {
             return;

@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { testSetup } from './frontent-test-utils.js';
 
-function createEditableReasoningMessageHtml({ detailsAttributes = 'data-has-content="false"', includeMessageContainers = false, includeMessageEditControls = false } = {}) {
+function createEditableReasoningMessageHtml({
+    detailsAttributes = 'data-has-content="false"',
+    includeMessageContainers = false,
+    includeMessageEditControls = false,
+} = {}) {
     const messageContainers = includeMessageContainers
         ? `
                         <div class="mes_text"></div>
@@ -203,7 +207,7 @@ test.describe('Reasoning hidden blocks', () => {
 
             addReasoning.click();
             addReasoning.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             const textareas = chat.querySelectorAll('.reasoning_edit_textarea');
             return {
@@ -268,7 +272,7 @@ test.describe('Reasoning hidden blocks', () => {
             };
 
             closeAll.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             return {
                 before,
@@ -307,7 +311,7 @@ test.describe('Reasoning hidden blocks', () => {
             }
 
             addReasoning.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
             const details = chat.querySelector('.mes_reasoning_details');
             const textarea = chat.querySelector('.reasoning_edit_textarea');
             const beforeDone = {
@@ -317,7 +321,7 @@ test.describe('Reasoning hidden blocks', () => {
             };
 
             chat.querySelector('.mes_reasoning_edit_done')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             return {
                 beforeDone,
@@ -357,7 +361,7 @@ test.describe('Reasoning hidden blocks', () => {
             }
 
             addReasoning.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
             const details = chat.querySelector('.mes_reasoning_details');
             const beforeCancel = {
                 detailsOpen: details?.open,
@@ -365,7 +369,7 @@ test.describe('Reasoning hidden blocks', () => {
             };
 
             chat.querySelector('.mes_reasoning_edit_cancel')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             return {
                 beforeCancel,
@@ -382,53 +386,58 @@ test.describe('Reasoning hidden blocks', () => {
         expect(result.afterCancel.detailsOpen).toBe(false);
     });
 
-    test('collapses whitespace-only reasoning after confirming message edit with reasoning edit open', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const [reasoningModule, scriptModule] = await Promise.all([
-                import('/scripts/reasoning.js'),
-                import('/script.js'),
-            ]);
-            reasoningModule.initReasoning();
+    test('collapses whitespace-only reasoning after confirming message edit with reasoning edit open', async ({
+        page,
+    }) => {
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const [reasoningModule, scriptModule] = await Promise.all([
+                    import('/scripts/reasoning.js'),
+                    import('/script.js'),
+                ]);
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
-            chat.setAttribute('data-show-hidden-reasoning', 'true');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
+                chat.setAttribute('data-show-hidden-reasoning', 'true');
+                chat.innerHTML = messageHtml;
 
-            chat.querySelector('.mes_edit_add_reasoning')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-            await scriptModule.messageEdit(0);
-            await new Promise(resolve => setTimeout(resolve, 100));
-            const editTextarea = chat.querySelector('#curEditTextarea');
-            if (editTextarea) {
-                editTextarea.value = 'Foo edited';
-            }
-            const beforeDone = {
-                detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
-                reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
-                messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
-            };
-
-            chat.querySelector('.mes_edit_done')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-
-            return {
-                beforeDone,
-                afterDone: {
+                chat.querySelector('.mes_edit_add_reasoning')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                await scriptModule.messageEdit(0);
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                const editTextarea = chat.querySelector('#curEditTextarea');
+                if (editTextarea) {
+                    editTextarea.value = 'Foo edited';
+                }
+                const beforeDone = {
                     detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
                     reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
                     messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
-                    messageValue: context.chat[0]?.mes,
-                    reasoningValue: context.chat[0]?.extra?.reasoning,
-                },
-            };
-        }, createEditableReasoningMessageHtml({ includeMessageContainers: true, includeMessageEditControls: true }));
+                };
+
+                chat.querySelector('.mes_edit_done')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+
+                return {
+                    beforeDone,
+                    afterDone: {
+                        detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
+                        reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
+                        messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
+                        messageValue: context.chat[0]?.mes,
+                        reasoningValue: context.chat[0]?.extra?.reasoning,
+                    },
+                };
+            },
+            createEditableReasoningMessageHtml({ includeMessageContainers: true, includeMessageEditControls: true }),
+        );
 
         expect(result.beforeDone.detailsOpen).toBe(true);
         expect(result.beforeDone.reasoningTextareaCount).toBe(1);
@@ -440,53 +449,58 @@ test.describe('Reasoning hidden blocks', () => {
         expect(result.afterDone.reasoningValue).toBe('\n');
     });
 
-    test('collapses whitespace-only reasoning after canceling message edit with reasoning edit open', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const [reasoningModule, scriptModule] = await Promise.all([
-                import('/scripts/reasoning.js'),
-                import('/script.js'),
-            ]);
-            reasoningModule.initReasoning();
+    test('collapses whitespace-only reasoning after canceling message edit with reasoning edit open', async ({
+        page,
+    }) => {
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const [reasoningModule, scriptModule] = await Promise.all([
+                    import('/scripts/reasoning.js'),
+                    import('/script.js'),
+                ]);
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
-            chat.setAttribute('data-show-hidden-reasoning', 'true');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
+                chat.setAttribute('data-show-hidden-reasoning', 'true');
+                chat.innerHTML = messageHtml;
 
-            chat.querySelector('.mes_edit_add_reasoning')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-            await scriptModule.messageEdit(0);
-            await new Promise(resolve => setTimeout(resolve, 100));
-            const editTextarea = chat.querySelector('#curEditTextarea');
-            if (editTextarea) {
-                editTextarea.value = 'Foo should cancel';
-            }
-            const beforeCancel = {
-                detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
-                reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
-                messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
-            };
-
-            chat.querySelector('.mes_edit_cancel')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-
-            return {
-                beforeCancel,
-                afterCancel: {
+                chat.querySelector('.mes_edit_add_reasoning')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                await scriptModule.messageEdit(0);
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                const editTextarea = chat.querySelector('#curEditTextarea');
+                if (editTextarea) {
+                    editTextarea.value = 'Foo should cancel';
+                }
+                const beforeCancel = {
                     detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
                     reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
                     messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
-                    messageValue: context.chat[0]?.mes,
-                    reasoningValue: context.chat[0]?.extra?.reasoning,
-                },
-            };
-        }, createEditableReasoningMessageHtml({ includeMessageContainers: true, includeMessageEditControls: true }));
+                };
+
+                chat.querySelector('.mes_edit_cancel')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+
+                return {
+                    beforeCancel,
+                    afterCancel: {
+                        detailsOpen: chat.querySelector('.mes_reasoning_details')?.open,
+                        reasoningTextareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
+                        messageTextareaCount: chat.querySelectorAll('#curEditTextarea').length,
+                        messageValue: context.chat[0]?.mes,
+                        reasoningValue: context.chat[0]?.extra?.reasoning,
+                    },
+                };
+            },
+            createEditableReasoningMessageHtml({ includeMessageContainers: true, includeMessageEditControls: true }),
+        );
 
         expect(result.beforeCancel.detailsOpen).toBe(true);
         expect(result.beforeCancel.reasoningTextareaCount).toBe(1);
@@ -499,86 +513,102 @@ test.describe('Reasoning hidden blocks', () => {
     });
 
     test('keeps whitespace-only reasoning collapsed when auto-expand is enabled', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const [reasoningModule, powerUserModule] = await Promise.all([
-                import('/scripts/reasoning.js'),
-                import('/scripts/power-user.js'),
-            ]);
-            reasoningModule.initReasoning();
-            reasoningModule.initReasoning();
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const [reasoningModule, powerUserModule] = await Promise.all([
+                    import('/scripts/reasoning.js'),
+                    import('/scripts/power-user.js'),
+                ]);
+                reasoningModule.initReasoning();
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo', gen_started: new Date().toISOString() });
-            chat.setAttribute('data-show-hidden-reasoning', 'true');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({
+                    extra: { reasoning: '\n' },
+                    name: 'Ilo',
+                    mes: 'Foo',
+                    gen_started: new Date().toISOString(),
+                });
+                chat.setAttribute('data-show-hidden-reasoning', 'true');
+                chat.innerHTML = messageHtml;
 
-            const previousAutoExpand = powerUserModule.power_user.reasoning.auto_expand;
-            powerUserModule.power_user.reasoning.auto_expand = true;
-            try {
-                reasoningModule.updateReasoningUI(chat.querySelector('.mes'));
-            } finally {
-                powerUserModule.power_user.reasoning.auto_expand = previousAutoExpand;
-            }
+                const previousAutoExpand = powerUserModule.power_user.reasoning.auto_expand;
+                powerUserModule.power_user.reasoning.auto_expand = true;
+                try {
+                    reasoningModule.updateReasoningUI(chat.querySelector('.mes'));
+                } finally {
+                    powerUserModule.power_user.reasoning.auto_expand = previousAutoExpand;
+                }
 
-            const details = chat.querySelector('.mes_reasoning_details');
-            return {
-                detailsOpen: details?.open,
-                hasContent: details?.getAttribute('data-has-content'),
-            };
-        }, createEditableReasoningMessageHtml({ detailsAttributes: '' }));
+                const details = chat.querySelector('.mes_reasoning_details');
+                return {
+                    detailsOpen: details?.open,
+                    hasContent: details?.getAttribute('data-has-content'),
+                };
+            },
+            createEditableReasoningMessageHtml({ detailsAttributes: '' }),
+        );
 
         expect(result.hasContent).toBeNull();
         expect(result.detailsOpen).toBe(false);
     });
 
     test('treats whitespace-only reasoning as hidden-like when trim spaces is disabled', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const [reasoningModule, powerUserModule] = await Promise.all([
-                import('/scripts/reasoning.js'),
-                import('/scripts/power-user.js'),
-            ]);
-            reasoningModule.initReasoning();
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const [reasoningModule, powerUserModule] = await Promise.all([
+                    import('/scripts/reasoning.js'),
+                    import('/scripts/power-user.js'),
+                ]);
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo', gen_started: new Date().toISOString() });
-            chat.removeAttribute('data-show-hidden-reasoning');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({
+                    extra: { reasoning: '\n' },
+                    name: 'Ilo',
+                    mes: 'Foo',
+                    gen_started: new Date().toISOString(),
+                });
+                chat.removeAttribute('data-show-hidden-reasoning');
+                chat.innerHTML = messageHtml;
 
-            const previousTrimSpaces = powerUserModule.power_user.trim_spaces;
-            try {
-                powerUserModule.power_user.trim_spaces = false;
-                reasoningModule.updateReasoningUI(chat.querySelector('.mes'));
-            } finally {
-                powerUserModule.power_user.trim_spaces = previousTrimSpaces;
-            }
+                const previousTrimSpaces = powerUserModule.power_user.trim_spaces;
+                try {
+                    powerUserModule.power_user.trim_spaces = false;
+                    reasoningModule.updateReasoningUI(chat.querySelector('.mes'));
+                } finally {
+                    powerUserModule.power_user.trim_spaces = previousTrimSpaces;
+                }
 
-            const details = chat.querySelector('.mes_reasoning_details');
-            const beforeAddDisplay = details ? getComputedStyle(details).display : null;
-            const addReasoning = chat.querySelector('.mes_edit_add_reasoning');
-            addReasoning?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-            const textarea = chat.querySelector('.reasoning_edit_textarea');
-            return {
-                beforeAddDisplay,
-                afterAddDisplay: details ? getComputedStyle(details).display : null,
-                detailsOpen: details?.open,
-                hasContent: details?.getAttribute('data-has-content'),
-                textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
-                textareaValue: textarea?.value,
-            };
-        }, createEditableReasoningMessageHtml({ detailsAttributes: '' }));
+                const details = chat.querySelector('.mes_reasoning_details');
+                const beforeAddDisplay = details ? getComputedStyle(details).display : null;
+                const addReasoning = chat.querySelector('.mes_edit_add_reasoning');
+                addReasoning?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                const textarea = chat.querySelector('.reasoning_edit_textarea');
+                return {
+                    beforeAddDisplay,
+                    afterAddDisplay: details ? getComputedStyle(details).display : null,
+                    detailsOpen: details?.open,
+                    hasContent: details?.getAttribute('data-has-content'),
+                    textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
+                    textareaValue: textarea?.value,
+                };
+            },
+            createEditableReasoningMessageHtml({ detailsAttributes: '' }),
+        );
 
         expect(result.hasContent).toBeNull();
         expect(result.beforeAddDisplay).toBe('none');
@@ -626,38 +656,41 @@ test.describe('Reasoning hidden blocks', () => {
     });
 
     test('expands visible reasoning through slash commands', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const [reasoningModule, slashCommandsModule] = await Promise.all([
-                import('/scripts/reasoning.js'),
-                import('/scripts/slash-commands.js'),
-            ]);
-            reasoningModule.initReasoning();
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const [reasoningModule, slashCommandsModule] = await Promise.all([
+                    import('/scripts/reasoning.js'),
+                    import('/scripts/slash-commands.js'),
+                ]);
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: 'visible reasoning' }, name: 'Ilo', mes: 'Foo' });
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({ extra: { reasoning: 'visible reasoning' }, name: 'Ilo', mes: 'Foo' });
+                chat.innerHTML = messageHtml;
 
-            const details = chat.querySelector('.mes_reasoning_details');
-            await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-expand 0');
-            const afterExpand = details?.open;
-            await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-toggle 0');
-            const afterToggleClosed = details?.open;
-            await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-toggle 0');
-            const afterToggleOpen = details?.open;
+                const details = chat.querySelector('.mes_reasoning_details');
+                await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-expand 0');
+                const afterExpand = details?.open;
+                await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-toggle 0');
+                const afterToggleClosed = details?.open;
+                await slashCommandsModule.executeSlashCommandsWithOptions('/reasoning-toggle 0');
+                const afterToggleOpen = details?.open;
 
-            return {
-                afterExpand,
-                afterToggleClosed,
-                afterToggleOpen,
-                hasContent: details?.getAttribute('data-has-content'),
-            };
-        }, createEditableReasoningMessageHtml({ detailsAttributes: 'data-has-content="true"' }));
+                return {
+                    afterExpand,
+                    afterToggleClosed,
+                    afterToggleOpen,
+                    hasContent: details?.getAttribute('data-has-content'),
+                };
+            },
+            createEditableReasoningMessageHtml({ detailsAttributes: 'data-has-content="true"' }),
+        );
 
         expect(result.hasContent).toBe('true');
         expect(result.afterExpand).toBe(true);
@@ -666,36 +699,39 @@ test.describe('Reasoning hidden blocks', () => {
     });
 
     test('keeps reasoning expanded after changing whitespace-only reasoning to visible content', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const reasoningModule = await import('/scripts/reasoning.js');
-            reasoningModule.initReasoning();
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const reasoningModule = await import('/scripts/reasoning.js');
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
-            chat.setAttribute('data-show-hidden-reasoning', 'true');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
+                chat.setAttribute('data-show-hidden-reasoning', 'true');
+                chat.innerHTML = messageHtml;
 
-            chat.querySelector('.mes_edit_add_reasoning')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-            const textarea = chat.querySelector('.reasoning_edit_textarea');
-            textarea.value = 'visible reasoning';
-            chat.querySelector('.mes_reasoning_edit_done')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+                chat.querySelector('.mes_edit_add_reasoning')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                const textarea = chat.querySelector('.reasoning_edit_textarea');
+                textarea.value = 'visible reasoning';
+                chat.querySelector('.mes_reasoning_edit_done')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
 
-            const details = chat.querySelector('.mes_reasoning_details');
-            return {
-                detailsOpen: details?.open,
-                hasContent: details?.getAttribute('data-has-content'),
-                textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
-                reasoningText: chat.querySelector('.mes_reasoning')?.textContent,
-            };
-        }, createEditableReasoningMessageHtml({ includeMessageContainers: true }));
+                const details = chat.querySelector('.mes_reasoning_details');
+                return {
+                    detailsOpen: details?.open,
+                    hasContent: details?.getAttribute('data-has-content'),
+                    textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
+                    reasoningText: chat.querySelector('.mes_reasoning')?.textContent,
+                };
+            },
+            createEditableReasoningMessageHtml({ includeMessageContainers: true }),
+        );
 
         expect(result.textareaCount).toBe(0);
         expect(result.hasContent).toBe('true');
@@ -704,35 +740,38 @@ test.describe('Reasoning hidden blocks', () => {
     });
 
     test('collapses reasoning after changing whitespace-only reasoning to different whitespace', async ({ page }) => {
-        const result = await page.evaluate(async (messageHtml) => {
-            const reasoningModule = await import('/scripts/reasoning.js');
-            reasoningModule.initReasoning();
+        const result = await page.evaluate(
+            async (messageHtml) => {
+                const reasoningModule = await import('/scripts/reasoning.js');
+                reasoningModule.initReasoning();
 
-            const context = window.SillyTavern.getContext();
-            const chat = document.getElementById('chat');
-            if (!chat) {
-                throw new Error('Missing #chat container');
-            }
+                const context = window.SillyTavern.getContext();
+                const chat = document.getElementById('chat');
+                if (!chat) {
+                    throw new Error('Missing #chat container');
+                }
 
-            context.chat.length = 0;
-            context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
-            chat.setAttribute('data-show-hidden-reasoning', 'true');
-            chat.innerHTML = messageHtml;
+                context.chat.length = 0;
+                context.chat.push({ extra: { reasoning: '\n' }, name: 'Ilo', mes: 'Foo' });
+                chat.setAttribute('data-show-hidden-reasoning', 'true');
+                chat.innerHTML = messageHtml;
 
-            chat.querySelector('.mes_edit_add_reasoning')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
-            const textarea = chat.querySelector('.reasoning_edit_textarea');
-            textarea.value = '   ';
-            chat.querySelector('.mes_reasoning_edit_done')?.click();
-            await new Promise(resolve => setTimeout(resolve, 100));
+                chat.querySelector('.mes_edit_add_reasoning')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                const textarea = chat.querySelector('.reasoning_edit_textarea');
+                textarea.value = '   ';
+                chat.querySelector('.mes_reasoning_edit_done')?.click();
+                await new Promise((resolve) => setTimeout(resolve, 100));
 
-            const details = chat.querySelector('.mes_reasoning_details');
-            return {
-                detailsOpen: details?.open,
-                hasContent: details?.getAttribute('data-has-content'),
-                textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
-            };
-        }, createEditableReasoningMessageHtml({ includeMessageContainers: true }));
+                const details = chat.querySelector('.mes_reasoning_details');
+                return {
+                    detailsOpen: details?.open,
+                    hasContent: details?.getAttribute('data-has-content'),
+                    textareaCount: chat.querySelectorAll('.reasoning_edit_textarea').length,
+                };
+            },
+            createEditableReasoningMessageHtml({ includeMessageContainers: true }),
+        );
 
         expect(result.textareaCount).toBe(0);
         expect(result.hasContent).toBeNull();

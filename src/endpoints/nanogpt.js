@@ -43,7 +43,7 @@ router.post('/credits', async (req, res) => {
         }
 
         const headers = {
-            'Accept': 'application/json',
+            Accept: 'application/json',
             'x-api-key': key,
         };
 
@@ -54,7 +54,10 @@ router.post('/credits', async (req, res) => {
         ]);
 
         if (balanceReq.status !== 'fulfilled' || !balanceReq.value.ok) {
-            console.warn('NanoGPT balance request failed', balanceReq.status === 'fulfilled' ? balanceReq.value.statusText : balanceReq.reason);
+            console.warn(
+                'NanoGPT balance request failed',
+                balanceReq.status === 'fulfilled' ? balanceReq.value.statusText : balanceReq.reason,
+            );
             return res.sendStatus(500);
         }
 
@@ -113,7 +116,7 @@ router.post('/models/providers', async (req, res) => {
         const response = await fetch(`${API_NANOGPT}/models/${encodedModel}/providers`, {
             method: 'GET',
             headers: {
-                'Accept': 'application/json',
+                Accept: 'application/json',
             },
         });
 
@@ -124,7 +127,10 @@ router.post('/models/providers', async (req, res) => {
         /** @type {any} */
         const data = await response.json();
         const providers = Array.isArray(data?.providers)
-            ? data.providers.filter(p => p?.available !== false).map(p => p.provider).filter(Boolean)
+            ? data.providers
+                  .filter((p) => p?.available !== false)
+                  .map((p) => p.provider)
+                  .filter(Boolean)
             : [];
 
         return res.json({

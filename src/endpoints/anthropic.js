@@ -15,16 +15,17 @@ router.post('/caption-image', async (request, response) => {
             model: request.body.model,
             messages: [
                 {
-                    'role': 'user', 'content': [
+                    role: 'user',
+                    content: [
                         {
-                            'type': 'image',
-                            'source': {
-                                'type': 'base64',
-                                'media_type': mimeType,
-                                'data': base64Data,
+                            type: 'image',
+                            source: {
+                                type: 'base64',
+                                media_type: mimeType,
+                                data: base64Data,
                             },
                         },
-                        { 'type': 'text', 'text': request.body.prompt },
+                        { type: 'text', text: request.body.prompt },
                     ],
                 },
             ],
@@ -39,7 +40,9 @@ router.post('/caption-image', async (request, response) => {
             headers: {
                 'Content-Type': 'application/json',
                 'anthropic-version': '2023-06-01',
-                'x-api-key': request.body.reverse_proxy ? request.body.proxy_password : readSecret(request.user.directories, SECRET_KEYS.CLAUDE),
+                'x-api-key': request.body.reverse_proxy
+                    ? request.body.proxy_password
+                    : readSecret(request.user.directories, SECRET_KEYS.CLAUDE),
             },
         });
 

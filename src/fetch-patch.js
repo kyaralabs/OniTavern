@@ -7,12 +7,13 @@ import { getRequestURL, isFileURL, isPathUnderParent } from './util.js';
 
 const originalFetch = globalThis.fetch;
 
-const ALLOWED_EXTENSIONS = [
-    '.wasm',
-];
+const ALLOWED_EXTENSIONS = ['.wasm'];
 
 // Patched fetch function that handles file URLs
-globalThis.fetch = async (/** @type {string | URL | Request} */ request, /** @type {RequestInit | undefined} */ options) => {
+globalThis.fetch = async (
+    /** @type {string | URL | Request} */ request,
+    /** @type {RequestInit | undefined} */ options,
+) => {
     if (!isFileURL(request)) {
         return originalFetch(request, options);
     }

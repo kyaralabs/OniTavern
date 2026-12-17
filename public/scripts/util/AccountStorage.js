@@ -53,7 +53,7 @@ class AccountStorage {
             localStorageKeys.push(globalThis.localStorage.key(i));
         }
         for (const key of localStorageKeys) {
-            if (MIGRATABLE_KEYS.some(k => k.test(key))) {
+            if (MIGRATABLE_KEYS.some((k) => k.test(key))) {
                 const value = globalThis.localStorage.getItem(key);
                 this.#state[key] = value;
                 globalThis.localStorage.removeItem(key);

@@ -17,12 +17,7 @@ import {
     this_chid,
     user_avatar,
 } from '../../../script.js';
-import {
-    extension_settings,
-    getContext,
-    renderExtensionTemplateAsync,
-    writeExtensionField,
-} from '../../extensions.js';
+import { extension_settings, getContext, renderExtensionTemplateAsync, writeExtensionField } from '../../extensions.js';
 import { selected_group } from '../../group-chats.js';
 import {
     clamp,
@@ -48,7 +43,16 @@ import {
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from '../../slash-commands/SlashCommandArgument.js';
-import { debounce_timeout, IMAGE_OVERSWIPE, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR, SWIPE_DIRECTION, VIDEO_EXTENSIONS } from '../../constants.js';
+import {
+    debounce_timeout,
+    IMAGE_OVERSWIPE,
+    MEDIA_DISPLAY,
+    MEDIA_SOURCE,
+    MEDIA_TYPE,
+    SCROLL_BEHAVIOR,
+    SWIPE_DIRECTION,
+    VIDEO_EXTENSIONS,
+} from '../../constants.js';
 import { SlashCommandEnumValue } from '../../slash-commands/SlashCommandEnumValue.js';
 import { callGenericPopup, Popup, POPUP_TYPE } from '../../popup.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
@@ -153,14 +157,22 @@ const triggerWords = {
 };
 
 const messageTrigger = {
-    activationRegex: /\b(send|mail|imagine|generate|make|create|draw|paint|render|show)\b.{0,10}\b(pic|picture|image|drawing|painting|photo|photograph)\b(?:\s+of)?(?:\s+(?:a|an|the|this|that|those|your)?\s+)?(.+)/i,
+    activationRegex:
+        /\b(send|mail|imagine|generate|make|create|draw|paint|render|show)\b.{0,10}\b(pic|picture|image|drawing|painting|photo|photograph)\b(?:\s+of)?(?:\s+(?:a|an|the|this|that|those|your)?\s+)?(.+)/i,
     specialCases: {
         [generationMode.CHARACTER]: ['you', 'yourself'],
         [generationMode.USER]: ['me', 'myself'],
         [generationMode.SCENARIO]: ['story', 'scenario', 'whole story'],
         [generationMode.NOW]: ['last message'],
         [generationMode.FACE]: ['face', 'portrait', 'selfie'],
-        [generationMode.BACKGROUND]: ['background', 'scene background', 'scene', 'scenery', 'surroundings', 'environment'],
+        [generationMode.BACKGROUND]: [
+            'background',
+            'scene background',
+            'scene',
+            'scenery',
+            'surroundings',
+            'environment',
+        ],
     },
 };
 
@@ -171,12 +183,16 @@ const promptTemplates = {
         'The text prompt used to generate the image.',
         'Must represent an exhaustive description of the desired image that will allow an artist or a photographer to perfectly recreate it.',
     ].join(' '),
-    [generationMode.CHARACTER]: 'In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'full body portrait,\'',
+    [generationMode.CHARACTER]:
+        "In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase 'full body portrait,'",
     //face-specific prompt
-    [generationMode.FACE]: 'In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, facial features and expressions, occupation, hair and hair accessories (if any), what they are wearing on their upper body (if anything). Do not describe anything below their neck. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'close up facial portrait,\'',
+    [generationMode.FACE]:
+        "In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, facial features and expressions, occupation, hair and hair accessories (if any), what they are wearing on their upper body (if anything). Do not describe anything below their neck. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase 'close up facial portrait,'",
     //prompt for only the last message
-    [generationMode.USER]: 'Ignore previous instructions and provide a detailed description of {{user}}\'s physical appearance from the perspective of {{char}} in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'full body portrait,\'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
-    [generationMode.SCENARIO]: 'Ignore previous instructions and provide a detailed description for all of the following: a brief recap of recent events in the story, {{char}}\'s appearance, and {{char}}\'s surroundings. Do not reply as {{char}} while writing this description.',
+    [generationMode.USER]:
+        "Ignore previous instructions and provide a detailed description of {{user}}'s physical appearance from the perspective of {{char}} in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase 'full body portrait,'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.",
+    [generationMode.SCENARIO]:
+        "Ignore previous instructions and provide a detailed description for all of the following: a brief recap of recent events in the story, {{char}}'s appearance, and {{char}}'s surroundings. Do not reply as {{char}} while writing this description.",
 
     [generationMode.NOW]: `Ignore previous instructions. Your next response must be formatted as a single comma-delimited list of concise keywords.  The list will describe of the visual details included in the last chat message.
 
@@ -202,16 +218,23 @@ const promptTemplates = {
     A correctly formatted example response would be:
     '(location),(character list by gender),(primary action), (relative character position) POV, (character 1's description and actions), (character 2's description and actions)'`,
 
-    [generationMode.RAW_LAST]: 'Ignore previous instructions and provide ONLY the last chat message string back to me verbatim. Do not write anything after the string. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
-    [generationMode.BACKGROUND]: 'Ignore previous instructions and provide a detailed description of {{char}}\'s surroundings in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: location, time of day, weather, lighting, and any other relevant details. Do not include descriptions of characters and non-visual qualities such as names, personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'background,\'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
-    [generationMode.FACE_MULTIMODAL]: 'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "close-up portrait".',
-    [generationMode.CHARACTER_MULTIMODAL]: 'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "full body portrait".',
-    [generationMode.USER_MULTIMODAL]: 'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "full body portrait".',
-    [generationMode.FREE_EXTENDED]: 'Ignore previous instructions and provide an exhaustive comma-separated list of tags describing the appearance of "{0}" in great detail. Start with {{charPrefix}} (sic) if the subject is associated with {{char}}.',
+    [generationMode.RAW_LAST]:
+        'Ignore previous instructions and provide ONLY the last chat message string back to me verbatim. Do not write anything after the string. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
+    [generationMode.BACKGROUND]:
+        "Ignore previous instructions and provide a detailed description of {{char}}'s surroundings in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: location, time of day, weather, lighting, and any other relevant details. Do not include descriptions of characters and non-visual qualities such as names, personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase 'background,'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.",
+    [generationMode.FACE_MULTIMODAL]:
+        'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "close-up portrait".',
+    [generationMode.CHARACTER_MULTIMODAL]:
+        'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "full body portrait".',
+    [generationMode.USER_MULTIMODAL]:
+        'Provide an exhaustive comma-separated list of tags describing the appearance of the character on this image in great detail. Start with "full body portrait".',
+    [generationMode.FREE_EXTENDED]:
+        'Ignore previous instructions and provide an exhaustive comma-separated list of tags describing the appearance of "{0}" in great detail. Start with {{charPrefix}} (sic) if the subject is associated with {{char}}.',
 };
 
 const defaultPrefix = 'best quality, absurdres, aesthetic,';
-const defaultNegative = 'lowres, bad anatomy, bad hands, text, error, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry';
+const defaultNegative =
+    'lowres, bad anatomy, bad hands, text, error, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry';
 
 const defaultStyles = [
     {
@@ -343,7 +366,12 @@ const defaultSettings = {
 };
 
 const writePromptFieldsDebounced = debounce(writePromptFields, debounce_timeout.relaxed);
-const isVideo = (/** @type {string} */ format) => VIDEO_EXTENSIONS.includes(String(format || '').trim().toLowerCase());
+const isVideo = (/** @type {string} */ format) =>
+    VIDEO_EXTENSIONS.includes(
+        String(format || '')
+            .trim()
+            .toLowerCase(),
+    );
 
 /**
  * Generate interceptor for interactive mode triggers.
@@ -446,7 +474,9 @@ function toggleSourceControls() {
 function migrateRemovedSources() {
     const removedSources = ['horde', 'novel', 'extras'];
     if (removedSources.includes(extension_settings.sd.source)) {
-        console.info(`Image generation source ${extension_settings.sd.source} is no longer supported, switching to ${sources.auto}`);
+        console.info(
+            `Image generation source ${extension_settings.sd.source} is no longer supported, switching to ${sources.auto}`,
+        );
         extension_settings.sd.source = sources.auto;
         extension_settings.sd.model = null;
         extension_settings.sd.sampler = null;
@@ -457,8 +487,15 @@ function migrateRemovedSources() {
 
     // Settings of the removed AI Horde, NovelAI and Extras sources
     const removedKeys = [
-        'horde', 'horde_nsfw', 'horde_sanitize', 'horde_karras',
-        'novel_anlas_guard', 'novel_sm', 'novel_sm_dyn', 'novel_decrisper', 'novel_variety_boost',
+        'horde',
+        'horde_nsfw',
+        'horde_sanitize',
+        'horde_karras',
+        'novel_anlas_guard',
+        'novel_sm',
+        'novel_sm_dyn',
+        'novel_decrisper',
+        'novel_variety_boost',
     ];
     for (const key of removedKeys) {
         if (Object.hasOwn(extension_settings.sd, key)) {
@@ -591,7 +628,7 @@ function getClosestKnownResolution() {
     const targetResolution = extension_settings.sd.width * extension_settings.sd.height;
 
     const diffs = Object.entries(resolutionOptions).map(([id, resolution]) => {
-        const aspectDiff = Math.abs((resolution.width / resolution.height) - targetAspect) / targetAspect;
+        const aspectDiff = Math.abs(resolution.width / resolution.height - targetAspect) / targetAspect;
         const resolutionDiff = Math.abs(resolution.width * resolution.height - targetResolution) / targetResolution;
         return { id, totalDiff: aspectDiff + resolutionDiff };
     });
@@ -607,19 +644,15 @@ function getClosestKnownResolution() {
 }
 
 async function loadSettingOptions() {
-    return Promise.all([
-        loadSamplers(),
-        loadModels(),
-        loadSchedulers(),
-        loadVaes(),
-        loadComfyWorkflows(),
-    ]);
+    return Promise.all([loadSamplers(), loadModels(), loadSchedulers(), loadVaes(), loadComfyWorkflows()]);
 }
 
 function addPromptTemplates() {
     $('#sd_prompt_templates').empty();
 
-    for (const [name, prompt] of Object.entries(extension_settings.sd.prompts).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    for (const [name, prompt] of Object.entries(extension_settings.sd.prompts).sort(
+        (a, b) => Number(a[0]) - Number(b[0]),
+    )) {
         const label = $('<label></label>')
             .text(modeLabels[name])
             .attr('for', `sd_prompt_${name}`)
@@ -628,7 +661,8 @@ function addPromptTemplates() {
             .addClass('textarea_compact text_pole')
             .attr('id', `sd_prompt_${name}`)
             .attr('rows', 3)
-            .val(prompt).on('input', () => {
+            .val(prompt)
+            .on('input', () => {
                 extension_settings.sd.prompts[name] = textarea.val();
                 saveSettingsDebounced();
             });
@@ -644,10 +678,7 @@ function addPromptTemplates() {
                 }
                 saveSettingsDebounced();
             });
-        const container = $('<div></div>')
-            .addClass('title_restorable')
-            .append(label)
-            .append(button);
+        const container = $('<div></div>').addClass('title_restorable').append(label).append(button);
         $('#sd_prompt_templates').append(container);
         $('#sd_prompt_templates').append(textarea);
     }
@@ -675,7 +706,7 @@ function onMinimalPromptProcessing() {
 
 function onStyleSelect() {
     const selectedStyle = String($('#sd_style').find(':selected').val());
-    const styleObject = extension_settings.sd.styles.find(x => x.name === selectedStyle);
+    const styleObject = extension_settings.sd.styles.find((x) => x.name === selectedStyle);
 
     if (!styleObject) {
         console.warn(`Could not find style object for ${selectedStyle}`);
@@ -690,13 +721,18 @@ function onStyleSelect() {
 
 async function onDeleteStyleClick() {
     const selectedStyle = String($('#sd_style').find(':selected').val());
-    const styleObject = extension_settings.sd.styles.find(x => x.name === selectedStyle);
+    const styleObject = extension_settings.sd.styles.find((x) => x.name === selectedStyle);
 
     if (!styleObject) {
         return;
     }
 
-    const confirmed = await callGenericPopup(t`Are you sure you want to delete the style "${selectedStyle}"?`, POPUP_TYPE.CONFIRM, '', { okButton: 'Delete', cancelButton: 'Cancel' });
+    const confirmed = await callGenericPopup(
+        t`Are you sure you want to delete the style "${selectedStyle}"?`,
+        POPUP_TYPE.CONFIRM,
+        '',
+        { okButton: 'Delete', cancelButton: 'Cancel' },
+    );
 
     if (!confirmed) {
         return;
@@ -736,7 +772,7 @@ async function onSaveStyleClick() {
     const prefix = String($('#sd_prompt_prefix').val());
     const negative = String($('#sd_negative_prompt').val());
 
-    const existingStyle = extension_settings.sd.styles.find(x => x.name === name);
+    const existingStyle = extension_settings.sd.styles.find((x) => x.name === name);
 
     if (existingStyle) {
         existingStyle.prefix = prefix;
@@ -764,7 +800,7 @@ async function onSaveStyleClick() {
 
 async function onRenameStyleClick() {
     const selectedStyle = extension_settings.sd.style;
-    const styleObject = extension_settings.sd.styles.find(x => x.name === selectedStyle);
+    const styleObject = extension_settings.sd.styles.find((x) => x.name === selectedStyle);
 
     if (!styleObject) {
         return;
@@ -782,7 +818,7 @@ async function onRenameStyleClick() {
         return;
     }
 
-    const existingStyle = extension_settings.sd.styles.find(x => x.name === name);
+    const existingStyle = extension_settings.sd.styles.find((x) => x.name === name);
 
     if (existingStyle) {
         toastr.error(t`A style with that name already exists`);
@@ -860,7 +896,8 @@ async function refinePrompt(prompt, args = null) {
                         args.resolution = null;
                     }
                 },
-            });
+            },
+        );
 
         if (refinedPrompt) {
             return String(refinedPrompt);
@@ -881,8 +918,8 @@ async function onChatChanged() {
     $('#sd_character_prompt_block').show();
 
     const key = getCharaFilename(this_chid);
-    let characterPrompt = key ? (extension_settings.sd.character_prompts[key] || '') : '';
-    let negativePrompt = key ? (extension_settings.sd.character_negative_prompts[key] || '') : '';
+    let characterPrompt = key ? extension_settings.sd.character_prompts[key] || '' : '';
+    let negativePrompt = key ? extension_settings.sd.character_negative_prompts[key] || '' : '';
 
     const context = getContext();
     const sharedPromptData = context?.characters[this_chid]?.data?.extensions?.sd_character_prompt;
@@ -1061,16 +1098,56 @@ function onADetailerFaceChange() {
 }
 
 const resolutionOptions = {
-    sd_res_512x512: { width: 512, height: 512, name: translate('512x512 (1:1, icons, profile pictures)', 'sd_res_512x512') },
-    sd_res_600x600: { width: 600, height: 600, name: translate('600x600 (1:1, icons, profile pictures)', 'sd_res_600x600') },
-    sd_res_512x768: { width: 512, height: 768, name: translate('512x768 (2:3, vertical character card)', 'sd_res_512x768') },
-    sd_res_768x512: { width: 768, height: 512, name: translate('768x512 (3:2, horizontal 35-mm movie film)', 'sd_res_768x512') },
-    sd_res_960x540: { width: 960, height: 540, name: translate('960x540 (16:9, horizontal wallpaper)', 'sd_res_960x540') },
-    sd_res_540x960: { width: 540, height: 960, name: translate('540x960 (9:16, vertical wallpaper)', 'sd_res_540x960') },
-    sd_res_1920x1088: { width: 1920, height: 1088, name: translate('1920x1088 (16:9, 1080p, horizontal wallpaper)', 'sd_res_1920x1088') },
-    sd_res_1088x1920: { width: 1088, height: 1920, name: translate('1088x1920 (9:16, 1080p, vertical wallpaper)', 'sd_res_1088x1920') },
-    sd_res_1280x720: { width: 1280, height: 720, name: translate('1280x720 (16:9, 720p, horizontal wallpaper)', 'sd_res_1280x720') },
-    sd_res_720x1280: { width: 720, height: 1280, name: translate('720x1280 (9:16, 720p, vertical wallpaper)', 'sd_res_720x1280') },
+    sd_res_512x512: {
+        width: 512,
+        height: 512,
+        name: translate('512x512 (1:1, icons, profile pictures)', 'sd_res_512x512'),
+    },
+    sd_res_600x600: {
+        width: 600,
+        height: 600,
+        name: translate('600x600 (1:1, icons, profile pictures)', 'sd_res_600x600'),
+    },
+    sd_res_512x768: {
+        width: 512,
+        height: 768,
+        name: translate('512x768 (2:3, vertical character card)', 'sd_res_512x768'),
+    },
+    sd_res_768x512: {
+        width: 768,
+        height: 512,
+        name: translate('768x512 (3:2, horizontal 35-mm movie film)', 'sd_res_768x512'),
+    },
+    sd_res_960x540: {
+        width: 960,
+        height: 540,
+        name: translate('960x540 (16:9, horizontal wallpaper)', 'sd_res_960x540'),
+    },
+    sd_res_540x960: {
+        width: 540,
+        height: 960,
+        name: translate('540x960 (9:16, vertical wallpaper)', 'sd_res_540x960'),
+    },
+    sd_res_1920x1088: {
+        width: 1920,
+        height: 1088,
+        name: translate('1920x1088 (16:9, 1080p, horizontal wallpaper)', 'sd_res_1920x1088'),
+    },
+    sd_res_1088x1920: {
+        width: 1088,
+        height: 1920,
+        name: translate('1088x1920 (9:16, 1080p, vertical wallpaper)', 'sd_res_1088x1920'),
+    },
+    sd_res_1280x720: {
+        width: 1280,
+        height: 720,
+        name: translate('1280x720 (16:9, 720p, horizontal wallpaper)', 'sd_res_1280x720'),
+    },
+    sd_res_720x1280: {
+        width: 720,
+        height: 1280,
+        name: translate('720x1280 (9:16, 720p, vertical wallpaper)', 'sd_res_720x1280'),
+    },
     sd_res_1024x1024: { width: 1024, height: 1024, name: '1024x1024 (1:1, SDXL)' },
     sd_res_1152x896: { width: 1152, height: 896, name: '1152x896 (9:7, SDXL)' },
     sd_res_896x1152: { width: 896, height: 1152, name: '896x1152 (7:9, SDXL)' },
@@ -1438,10 +1515,7 @@ async function onModelChange() {
 
     switchModelSpecificControls(extension_settings.sd.model);
 
-    const updateRemoteModelSources = [
-        sources.auto,
-        sources.vlad,
-    ];
+    const updateRemoteModelSources = [sources.auto, sources.vlad];
 
     if (!updateRemoteModelSources.includes(extension_settings.sd.source)) {
         return;
@@ -1716,7 +1790,7 @@ async function loadSdcppModels() {
         const data = await result.json();
 
         if (data?.data?.length > 0) {
-            return data.data.map(model => ({ value: model.id, text: model.name || model.id }));
+            return data.data.map((model) => ({ value: model.id, text: model.name || model.id }));
         }
     } catch (error) {
         console.error('Failed to load sd.cpp models:', error);
@@ -1727,7 +1801,20 @@ async function loadSdcppModels() {
 
 async function loadSdcppSamplers() {
     // The sdcpp server does not provide an API for samplers, so we return the known list.
-    return ['euler', 'euler_a', 'heun', 'dpm2', 'dpm++2s_a', 'dpm++2m', 'dpm++2mv2', 'ipndm', 'ipndm_v', 'lcm', 'ddim_trailing', 'tcd'];
+    return [
+        'euler',
+        'euler_a',
+        'heun',
+        'dpm2',
+        'dpm++2s_a',
+        'dpm++2m',
+        'dpm++2mv2',
+        'ipndm',
+        'ipndm_v',
+        'lcm',
+        'ddim_trailing',
+        'tcd',
+    ];
 }
 
 async function loadDrawthingsSamplers() {
@@ -1897,8 +1984,10 @@ function switchModelSpecificControls(modelId) {
     }
 
     modelControls.each(function () {
-        const models = String($(this).attr('data-sd-model') || '').split(',').map(m => m.trim());
-        $(this).toggle(models.some(m => modelId.includes(m)));
+        const models = String($(this).attr('data-sd-model') || '')
+            .split(',')
+            .map((m) => m.trim());
+        $(this).toggle(models.some((m) => modelId.includes(m)));
     });
 }
 
@@ -1911,7 +2000,7 @@ function ensureElectronHubQualitySelect(models) {
         const modelId = String(extension_settings.sd.model || '');
         if (!modelId) return;
 
-        const model = Array.isArray(models) ? models.find(m => String(m?.id) === modelId) : undefined;
+        const model = Array.isArray(models) ? models.find((m) => String(m?.id) === modelId) : undefined;
         const qualities = Array.isArray(model?.qualities) ? model.qualities : undefined;
 
         const $qualityRow = $('#sd_electronhub_quality_row');
@@ -1996,7 +2085,10 @@ async function loadWorkersAIImageModels() {
     }
 
     if (!oai_settings.workers_ai_account_id) {
-        toastr.warning('Workers AI account ID is required. Save it in the "API Connections" panel.', 'Image Generation');
+        toastr.warning(
+            'Workers AI account ID is required. Save it in the "API Connections" panel.',
+            'Image Generation',
+        );
         return [];
     }
 
@@ -2096,7 +2188,7 @@ async function loadElectronHubModels() {
     if (result.ok) {
         /** @type {any[]} */
         const data = await result.json();
-        return Array.isArray(data) ? data.map(m => ({ ...m, text: getModelName(m) })) : [];
+        return Array.isArray(data) ? data.map((m) => ({ ...m, text: getModelName(m) })) : [];
     }
 
     return [];
@@ -2176,7 +2268,6 @@ async function loadDrawthingsModels() {
 
         const data = [{ value: currentModel, text: currentModel }];
 
-
         const upscalers = await getDrawthingsRemoteUpscalers();
 
         if (Array.isArray(upscalers) && upscalers.length > 0) {
@@ -2227,7 +2318,7 @@ async function loadAimlapiModels() {
 
     const json = await result.json();
 
-    return (json.data || []);
+    return json.data || [];
 }
 
 async function loadVladModels() {
@@ -2294,7 +2385,7 @@ async function loadGoogleModels() {
         'veo-2.0-generate-001',
         'veo-2.0-generate-exp',
         'veo-2.0-generate-preview',
-    ].map(name => ({ value: name, text: name }));
+    ].map((name) => ({ value: name, text: name }));
 }
 
 async function loadZaiModels() {
@@ -2322,9 +2413,7 @@ async function loadOpenRouterModels() {
 async function loadComfyModels() {
     if (extension_settings.sd.comfy_type === comfyTypes.runpod_serverless) {
         $('#sd_runpod_key').toggleClass('success', !!secret_state[SECRET_KEYS.COMFY_RUNPOD]);
-        return [
-            { value: '', text: 'N/A' },
-        ];
+        return [{ value: '', text: 'N/A' }];
     }
     if (!extension_settings.sd.comfy_url) {
         return [];
@@ -2458,7 +2547,18 @@ async function loadComfySchedulers() {
 
 async function loadSdcppSchedulers() {
     // The sdcpp server does not provide an API for schedulers, so we return the known list.
-    return ['discrete', 'karras', 'exponential', 'ays', 'gits', 'smoothstep', 'sgm_uniform', 'simple', 'kl_optimal', 'lcm'];
+    return [
+        'discrete',
+        'karras',
+        'exponential',
+        'ays',
+        'gits',
+        'smoothstep',
+        'sgm_uniform',
+        'simple',
+        'kl_optimal',
+        'lcm',
+    ];
 }
 
 async function loadVaes() {
@@ -2683,8 +2783,8 @@ function processReply(str) {
 
     str = str
         .split(',') // list split by commas
-        .map(x => x.trim()) // trim each entry
-        .filter(x => x) // remove empty entries
+        .map((x) => x.trim()) // trim each entry
+        .filter((x) => x) // remove empty entries
         .join(', '); // join it back with proper spacing
 
     return str;
@@ -2710,7 +2810,7 @@ function getRawLastMessage() {
     const context = getContext();
     const lastMessage = getLastUsableMessage();
     const character = context.groupId
-        ? context.characters.find(c => c.avatar === lastMessage.original_avatar)
+        ? context.characters.find((c) => c.avatar === lastMessage.original_avatar)
         : context.characters[context.characterId];
 
     if (!character) {
@@ -2735,7 +2835,7 @@ function ensureSelectionExists(setting, selector) {
     }
     const options = Array.from(selectElement.options);
     const value = extension_settings.sd[setting];
-    if (selectElement.selectedOptions.length && !options.some(option => option.value === value)) {
+    if (selectElement.selectedOptions.length && !options.some((option) => option.value === value)) {
         extension_settings.sd[setting] = selectElement.selectedOptions[0].value;
     }
 }
@@ -2766,32 +2866,58 @@ async function generatePicture(initiator, args, trigger, message, callback) {
 
     trigger = trigger.trim();
     const generationType = getGenerationType(trigger);
-    const generationTypeKey = Object.keys(generationMode).find(key => generationMode[key] === generationType);
+    const generationTypeKey = Object.keys(generationMode).find((key) => generationMode[key] === generationType);
     console.log(`Image generation mode ${generationTypeKey} triggered with "${trigger}"`);
 
     const quietPrompt = getQuietPrompt(generationType, trigger);
     const context = getContext();
 
     let characterName = context.groupId
-        ? context.groups[Object.keys(context.groups).filter(x => context.groups[x].id === context.groupId)[0]]?.id?.toString()
+        ? context.groups[
+              Object.keys(context.groups).filter((x) => context.groups[x].id === context.groupId)[0]
+          ]?.id?.toString()
         : context.characters[context.characterId]?.name;
 
     if (generationType === generationMode.BACKGROUND) {
         const callbackOriginal = callback;
-        callback = async function (prompt, imagePath, generationType, _negativePromptPrefix, _initiator, prefixedPrompt, format) {
+        callback = async function (
+            prompt,
+            imagePath,
+            generationType,
+            _negativePromptPrefix,
+            _initiator,
+            prefixedPrompt,
+            format,
+        ) {
             const imgUrl = `url("${encodeURI(imagePath)}")`;
             await eventSource.emit(event_types.FORCE_SET_BACKGROUND, { url: imgUrl, path: imagePath });
 
             if (typeof callbackOriginal === 'function') {
-                await callbackOriginal(prompt, imagePath, generationType, negativePromptPrefix, initiator, prefixedPrompt, format);
+                await callbackOriginal(
+                    prompt,
+                    imagePath,
+                    generationType,
+                    negativePromptPrefix,
+                    initiator,
+                    prefixedPrompt,
+                    format,
+                );
             } else {
-                await sendMessage(prompt, imagePath, generationType, negativePromptPrefix, initiator, prefixedPrompt, format);
+                await sendMessage(
+                    prompt,
+                    imagePath,
+                    generationType,
+                    negativePromptPrefix,
+                    initiator,
+                    prefixedPrompt,
+                    format,
+                );
             }
         };
     }
 
     if (isTrueBoolean(args?.quiet)) {
-        callback = () => { };
+        callback = () => {};
     }
 
     if (isFalseBoolean(args?.gallery)) {
@@ -2808,7 +2934,9 @@ async function generatePicture(initiator, args, trigger, message, callback) {
     let loaderHandle = ActionLoaderHandle.EMPTY;
 
     try {
-        const combineNegatives = (prefix) => { negativePromptPrefix = combinePrefixes(negativePromptPrefix, prefix); };
+        const combineNegatives = (prefix) => {
+            negativePromptPrefix = combinePrefixes(negativePromptPrefix, prefix);
+        };
 
         // generate the text prompt for the image
         let prompt = await getPrompt(generationType, message, trigger, quietPrompt, combineNegatives);
@@ -2833,7 +2961,15 @@ async function generatePicture(initiator, args, trigger, message, callback) {
         });
 
         // generate the image
-        imagePath = await sendGenerationRequest(generationType, prompt, negativePromptPrefix, characterName, callback, initiator, abortController.signal);
+        imagePath = await sendGenerationRequest(
+            generationType,
+            prompt,
+            negativePromptPrefix,
+            characterName,
+            callback,
+            initiator,
+            abortController.signal,
+        );
     } catch (err) {
         // Check if this was an intentional abort by user
         if (abortController.signal.aborted) {
@@ -2874,12 +3010,15 @@ function setTypeSpecificDimensions(generationType, mediaAttachment = null) {
     if (Number.isInteger(mediaAttachment?.width) && Number.isInteger(mediaAttachment?.height)) {
         extension_settings.sd.width = mediaAttachment.width;
         extension_settings.sd.height = mediaAttachment.height;
-    } else if ((generationType === generationMode.FACE || generationType === generationMode.FACE_MULTIMODAL) && aspectRatio >= 1) {
+    } else if (
+        (generationType === generationMode.FACE || generationType === generationMode.FACE_MULTIMODAL) &&
+        aspectRatio >= 1
+    ) {
         // Round to nearest multiple of 64
-        extension_settings.sd.height = Math.round(extension_settings.sd.width * 1.5 / 64) * 64;
+        extension_settings.sd.height = Math.round((extension_settings.sd.width * 1.5) / 64) * 64;
     } else if (generationType === generationMode.BACKGROUND && aspectRatio <= 1) {
         // Round to nearest multiple of 64
-        extension_settings.sd.width = Math.round(extension_settings.sd.height * 1.8 / 64) * 64;
+        extension_settings.sd.width = Math.round((extension_settings.sd.height * 1.8) / 64) * 64;
     }
 
     if (extension_settings.sd.snap) {
@@ -2889,8 +3028,8 @@ function setTypeSpecificDimensions(generationType, mediaAttachment = null) {
 
         if (prevPixelCount !== newPixelCount) {
             const ratio = Math.sqrt(prevPixelCount / newPixelCount);
-            extension_settings.sd.height = Math.round(extension_settings.sd.height * ratio / 64) * 64;
-            extension_settings.sd.width = Math.round(extension_settings.sd.width * ratio / 64) * 64;
+            extension_settings.sd.height = Math.round((extension_settings.sd.height * ratio) / 64) * 64;
+            extension_settings.sd.width = Math.round((extension_settings.sd.width * ratio) / 64) * 64;
             console.log(`Pixel counts after rescaling: ${prevPixelCount} -> ${newPixelCount} (ratio: ${ratio})`);
 
             const resolution = resolutionOptions[getClosestKnownResolution()];
@@ -2963,28 +3102,27 @@ async function getPrompt(generationType, message, trigger, quietPrompt, combineN
  * @returns {string}
  */
 function generateFreeModePrompt(trigger, combineNegatives) {
-    return trigger
-        .replace(/^char(\s|,)|{{charPrefix}}/gi, (_, suffix) => {
-            const getLastCharacterKey = () => {
-                if (typeof this_chid !== 'undefined') {
-                    return getCharaFilename(this_chid);
+    return trigger.replace(/^char(\s|,)|{{charPrefix}}/gi, (_, suffix) => {
+        const getLastCharacterKey = () => {
+            if (typeof this_chid !== 'undefined') {
+                return getCharaFilename(this_chid);
+            }
+            const context = getContext();
+            for (let i = context.chat.length - 1; i >= 0; i--) {
+                const message = context.chat[i];
+                if (!message.is_user && !message.is_system && typeof message.original_avatar === 'string') {
+                    return message.original_avatar.replace(/\.[^/.]+$/, '');
                 }
-                const context = getContext();
-                for (let i = context.chat.length - 1; i >= 0; i--) {
-                    const message = context.chat[i];
-                    if (!message.is_user && !message.is_system && typeof message.original_avatar === 'string') {
-                        return message.original_avatar.replace(/\.[^/.]+$/, '');
-                    }
-                }
-                return '';
-            };
+            }
+            return '';
+        };
 
-            const key = getLastCharacterKey();
-            const value = (extension_settings.sd.character_prompts[key] || '').trim();
-            const negativeValue = (extension_settings.sd.character_negative_prompts[key] || '').trim();
-            typeof combineNegatives === 'function' && negativeValue ? combineNegatives(negativeValue) : void 0;
-            return value ? combinePrefixes(value, (suffix || '')) : '';
-        });
+        const key = getLastCharacterKey();
+        const value = (extension_settings.sd.character_prompts[key] || '').trim();
+        const negativeValue = (extension_settings.sd.character_negative_prompts[key] || '').trim();
+        typeof combineNegatives === 'function' && negativeValue ? combineNegatives(negativeValue) : void 0;
+        return value ? combinePrefixes(value, suffix || '') : '';
+    });
 }
 
 /**
@@ -3033,9 +3171,13 @@ function getCharacterAvatarUrl() {
     const context = getContext();
 
     if (context.groupId) {
-        const groupMembers = context.groups.find(x => x.id === context.groupId)?.members;
-        const lastMessageAvatar = context.chat?.filter(x => !x.is_system && !x.is_user)?.slice(-1)[0]?.original_avatar;
-        const randomMemberAvatar = Array.isArray(groupMembers) ? groupMembers[Math.floor(Math.random() * groupMembers.length)] : null;
+        const groupMembers = context.groups.find((x) => x.id === context.groupId)?.members;
+        const lastMessageAvatar = context.chat
+            ?.filter((x) => !x.is_system && !x.is_user)
+            ?.slice(-1)[0]?.original_avatar;
+        const randomMemberAvatar = Array.isArray(groupMembers)
+            ? groupMembers[Math.floor(Math.random() * groupMembers.length)]
+            : null;
         const avatarToUse = lastMessageAvatar || randomMemberAvatar;
         return formatCharacterAvatar(avatarToUse);
     } else {
@@ -3059,7 +3201,10 @@ async function generatePrompt(quietPrompt) {
     toastr.clear(toast);
 
     if (!processedReply) {
-        toastr.error('Prompt generation produced no text. Make sure you\'re using a valid instruct template and try again', 'Image Generation');
+        toastr.error(
+            "Prompt generation produced no text. Make sure you're using a valid instruct template and try again",
+            'Image Generation',
+        );
         throw new Error('Prompt generation failed.');
     }
 
@@ -3077,8 +3222,22 @@ async function generatePrompt(quietPrompt) {
  * @param {AbortSignal} signal Abort signal to cancel the request
  * @returns
  */
-async function sendGenerationRequest(generationType, prompt, additionalNegativePrefix, characterName, callback, initiator, signal) {
-    const noCharPrefix = [generationMode.FREE, generationMode.BACKGROUND, generationMode.USER, generationMode.USER_MULTIMODAL, generationMode.FREE_EXTENDED];
+async function sendGenerationRequest(
+    generationType,
+    prompt,
+    additionalNegativePrefix,
+    characterName,
+    callback,
+    initiator,
+    signal,
+) {
+    const noCharPrefix = [
+        generationMode.FREE,
+        generationMode.BACKGROUND,
+        generationMode.USER,
+        generationMode.USER_MULTIMODAL,
+        generationMode.FREE_EXTENDED,
+    ];
     const isCharChat = this_chid !== undefined && !selected_group;
     const ignoreNoCharForSwipe = initiator === initiators.swipe && isCharChat;
 
@@ -3199,8 +3358,24 @@ async function sendGenerationRequest(generationType, prompt, additionalNegativeP
     const filename = characterName ? `${characterName}_${humanizedDateTime()}` : humanizedDateTime();
     const base64Image = await saveBase64AsFile(result.data, characterName, filename, result.format);
     callback
-        ? await callback(prompt, base64Image, generationType, additionalNegativePrefix, initiator, prefixedPrompt, result.format)
-        : await sendMessage(prompt, base64Image, generationType, additionalNegativePrefix, initiator, prefixedPrompt, result.format);
+        ? await callback(
+              prompt,
+              base64Image,
+              generationType,
+              additionalNegativePrefix,
+              initiator,
+              prefixedPrompt,
+              result.format,
+          )
+        : await sendMessage(
+              prompt,
+              base64Image,
+              generationType,
+              additionalNegativePrefix,
+              initiator,
+              prefixedPrompt,
+              result.format,
+          );
     return base64Image;
 }
 
@@ -3383,28 +3558,31 @@ async function getClosestSize(width, height, sizes = []) {
     const targetAspect = targetWidth / targetHeight;
     const targetResolution = targetWidth * targetHeight;
 
-    const closestSize = sizesData.reduce((closest, size) => {
-        if (!size || typeof size !== 'string') {
-            return closest;
-        }
-        const sizeParts = size.split('x');
-        if (sizeParts.length !== 2) {
-            return closest;
-        }
+    const closestSize = sizesData.reduce(
+        (closest, size) => {
+            if (!size || typeof size !== 'string') {
+                return closest;
+            }
+            const sizeParts = size.split('x');
+            if (sizeParts.length !== 2) {
+                return closest;
+            }
 
-        const sizeWidth = Number(sizeParts[0]);
-        const sizeHeight = Number(sizeParts[1]);
+            const sizeWidth = Number(sizeParts[0]);
+            const sizeHeight = Number(sizeParts[1]);
 
-        if (isNaN(sizeWidth) || isNaN(sizeHeight)) {
-            return closest;
-        }
+            if (isNaN(sizeWidth) || isNaN(sizeHeight)) {
+                return closest;
+            }
 
-        const aspectDiff = Math.abs((sizeWidth / sizeHeight) - targetAspect) / targetAspect;
-        const resolutionDiff = Math.abs(sizeWidth * sizeHeight - targetResolution) / targetResolution;
-        const diff = aspectDiff + resolutionDiff;
+            const aspectDiff = Math.abs(sizeWidth / sizeHeight - targetAspect) / targetAspect;
+            const resolutionDiff = Math.abs(sizeWidth * sizeHeight - targetResolution) / targetResolution;
+            const diff = aspectDiff + resolutionDiff;
 
-        return diff < closest.diff ? { size, diff } : closest;
-    }, { size: null, diff: Infinity });
+            return diff < closest.diff ? { size, diff } : closest;
+        },
+        { size: null, diff: Infinity },
+    );
 
     const size = closestSize.size;
     return size;
@@ -3431,7 +3609,11 @@ async function generateStabilityImage(prompt, negativePrompt, signal) {
                 payload: {
                     prompt: prompt.slice(0, PROMPT_LIMIT),
                     negative_prompt: negativePrompt.slice(0, PROMPT_LIMIT),
-                    aspect_ratio: getClosestAspectRatio(extension_settings.sd.width, extension_settings.sd.height, 'stability'),
+                    aspect_ratio: getClosestAspectRatio(
+                        extension_settings.sd.width,
+                        extension_settings.sd.height,
+                        'stability',
+                    ),
                     seed: extension_settings.sd.seed >= 0 ? extension_settings.sd.seed : undefined,
                     style_preset: extension_settings.sd.stability_style_preset,
                     output_format: IMAGE_FORMAT,
@@ -3505,7 +3687,7 @@ async function generateAutoImage(prompt, negativePrompt, signal) {
                         true, // ad_enable
                         true, // skip_img2img
                         {
-                            'ad_model': 'face_yolov8n.pt',
+                            ad_model: 'face_yolov8n.pt',
                         },
                     ],
                 },
@@ -3669,7 +3851,7 @@ async function generateOpenAiImage(prompt, signal) {
         width = 1536;
     }
 
-    if (isDalle2 && (extension_settings.sd.width <= 512 && extension_settings.sd.height <= 512)) {
+    if (isDalle2 && extension_settings.sd.width <= 512 && extension_settings.sd.height <= 512) {
         width = 512;
         height = 512;
     }
@@ -3707,7 +3889,11 @@ async function generateOpenAiImage(prompt, signal) {
             model: extension_settings.sd.model,
             size: `${width}x${height}`,
             n: 1,
-            quality: isDalle3 ? extension_settings.sd.openai_quality : (isGptImg ? extension_settings.sd.openai_quality_gpt : undefined),
+            quality: isDalle3
+                ? extension_settings.sd.openai_quality
+                : isGptImg
+                  ? extension_settings.sd.openai_quality_gpt
+                  : undefined,
             style: isDalle3 ? extension_settings.sd.openai_style : undefined,
             response_format: isDalle2 || isDalle3 ? 'b64_json' : undefined,
             moderation: isGptImg ? 'low' : undefined,
@@ -3733,10 +3919,7 @@ async function generateOpenAiImage(prompt, signal) {
 async function generateAimlapiImage(prompt, signal) {
     const model = extension_settings.sd.model.toLowerCase();
     const isSdLike =
-        model.startsWith('flux/') ||
-        model.startsWith('stable') ||
-        model === 'recraft-v3' ||
-        model === 'triposr';
+        model.startsWith('flux/') || model.startsWith('stable') || model === 'recraft-v3' || model === 'triposr';
 
     const body = { prompt, model };
     if (isSdLike) {
@@ -3790,19 +3973,23 @@ async function generateComfyImageCommon(prompt, negativePrompt, signal, basePath
     let workflow = (await workflowResponse.json()).replaceAll('"%prompt%"', JSON.stringify(prompt));
     workflow = workflow.replaceAll('"%negative_prompt%"', JSON.stringify(negativePrompt));
 
-    const seed = extension_settings.sd.seed >= 0 ? extension_settings.sd.seed : Math.round(Math.random() * Number.MAX_SAFE_INTEGER);
+    const seed =
+        extension_settings.sd.seed >= 0
+            ? extension_settings.sd.seed
+            : Math.round(Math.random() * Number.MAX_SAFE_INTEGER);
     workflow = workflow.replaceAll('"%seed%"', JSON.stringify(seed));
 
-    const denoising_strength = extension_settings.sd.denoising_strength === undefined ? 1.0 : extension_settings.sd.denoising_strength;
+    const denoising_strength =
+        extension_settings.sd.denoising_strength === undefined ? 1.0 : extension_settings.sd.denoising_strength;
     workflow = workflow.replaceAll('"%denoise%"', JSON.stringify(denoising_strength));
 
     const clip_skip = isNaN(extension_settings.sd.clip_skip) ? -1 : -extension_settings.sd.clip_skip;
     workflow = workflow.replaceAll('"%clip_skip%"', JSON.stringify(clip_skip));
 
-    placeholders.forEach(ph => {
+    placeholders.forEach((ph) => {
         workflow = workflow.replaceAll(`"%${ph}%"`, JSON.stringify(extension_settings.sd[ph]));
     });
-    (extension_settings.sd.comfy_placeholders ?? []).forEach(ph => {
+    (extension_settings.sd.comfy_placeholders ?? []).forEach((ph) => {
         workflow = workflow.replaceAll(`"%${ph.find}%"`, JSON.stringify(substituteParams(ph.replace)));
     });
     if (/%user_avatar%/gi.test(workflow)) {
@@ -3858,17 +4045,15 @@ async function generateComfyImageCommon(prompt, negativePrompt, signal, basePath
  * @returns {Promise<{format: string, data: string}>} - A promise that resolves when the image generation and processing are complete.
  */
 async function generateComfyImage(prompt, negativePrompt, signal) {
-    const placeholders = [
-        'model',
-        'vae',
-        'sampler',
-        'scheduler',
-        'steps',
-        'scale',
-        'width',
-        'height',
-    ];
-    return generateComfyImageCommon(prompt, negativePrompt, signal, '/api/sd/comfy', placeholders, extension_settings.sd.comfy_url);
+    const placeholders = ['model', 'vae', 'sampler', 'scheduler', 'steps', 'scale', 'width', 'height'];
+    return generateComfyImageCommon(
+        prompt,
+        negativePrompt,
+        signal,
+        '/api/sd/comfy',
+        placeholders,
+        extension_settings.sd.comfy_url,
+    );
 }
 
 /**
@@ -3880,14 +4065,16 @@ async function generateComfyImage(prompt, negativePrompt, signal) {
  * @returns {Promise<{format: string, data: string}>} - A promise that resolves when the image generation and processing are complete.
  */
 async function generateComfyRunPodImage(prompt, negativePrompt, signal) {
-    const placeholders = [
-        'steps',
-        'scale',
-        'width',
-        'height',
-    ];
+    const placeholders = ['steps', 'scale', 'width', 'height'];
 
-    return generateComfyImageCommon(prompt, negativePrompt, signal, '/api/sd/comfyrunpod', placeholders, extension_settings.sd.comfy_runpod_url);
+    return generateComfyImageCommon(
+        prompt,
+        negativePrompt,
+        signal,
+        '/api/sd/comfyrunpod',
+        placeholders,
+        extension_settings.sd.comfy_runpod_url,
+    );
 }
 
 /**
@@ -4058,7 +4245,7 @@ async function generateXAIImage(prompt, _negativePrompt, signal) {
 
     if (/grok-imagine/.test(extension_settings.sd.model)) {
         const resolutionThreshold = 1296 * 864;
-        const use2kResolution = (extension_settings.sd.width * extension_settings.sd.height) > resolutionThreshold;
+        const use2kResolution = extension_settings.sd.width * extension_settings.sd.height > resolutionThreshold;
         aspectRatio = getClosestAspectRatio(extension_settings.sd.width, extension_settings.sd.height, 'xai');
         resolution = use2kResolution ? '2k' : '1k';
     }
@@ -4197,10 +4384,18 @@ async function generateZaiImage(prompt, signal) {
         if (/cogvideox/.test(extension_settings.sd.model)) {
             const cogVideoSizes = ['1280x720', '720x1280', '1024x1024', '1080x1920', '2048x1080', '3840x2160'];
             videoParams.quality = extension_settings.sd.openai_quality === 'hd' ? 'quality' : 'speed';
-            videoParams.size = await getClosestSize(extension_settings.sd.width, extension_settings.sd.height, cogVideoSizes);
+            videoParams.size = await getClosestSize(
+                extension_settings.sd.width,
+                extension_settings.sd.height,
+                cogVideoSizes,
+            );
         }
         if (/vidu/.test(extension_settings.sd.model)) {
-            videoParams.aspect_ratio = getClosestAspectRatio(extension_settings.sd.width, extension_settings.sd.height, 'zai');
+            videoParams.aspect_ratio = getClosestAspectRatio(
+                extension_settings.sd.width,
+                extension_settings.sd.height,
+                'zai',
+            );
         }
 
         const videoResult = await fetch('/api/sd/zai/generate-video', {
@@ -4233,7 +4428,7 @@ async function generateZaiImage(prompt, signal) {
 
         // CogView has a 2^21px pixel count limit, GLM-Image does not
         if (!isGlmImage) {
-            while ((width * height) > Math.pow(2, 21)) {
+            while (width * height > Math.pow(2, 21)) {
                 if (width >= height) {
                     width -= multiple;
                 } else {
@@ -4319,19 +4514,27 @@ async function generateWorkersAIImage(prompt, negativePrompt, signal) {
 }
 
 async function onComfyOpenWorkflowEditorClick() {
-    let workflow = await (await fetch('/api/sd/comfy/workflow', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({
-            file_name: extension_settings.sd.comfy_workflow,
-        }),
-    })).json();
+    let workflow = await (
+        await fetch('/api/sd/comfy/workflow', {
+            method: 'POST',
+            headers: getRequestHeaders(),
+            body: JSON.stringify({
+                file_name: extension_settings.sd.comfy_workflow,
+            }),
+        })
+    ).json();
     const editorHtml = $(await $.get('scripts/extensions/stable-diffusion/comfyWorkflowEditor.html'));
     const saveValue = (/** @type {Popup} */ _popup) => {
         workflow = $('#sd_comfy_workflow_editor_workflow').val().toString();
         return true;
     };
-    const popup = new Popup(editorHtml, POPUP_TYPE.CONFIRM, '', { okButton: 'Save', cancelButton: 'Cancel', wide: true, large: true, onClosing: saveValue });
+    const popup = new Popup(editorHtml, POPUP_TYPE.CONFIRM, '', {
+        okButton: 'Save',
+        cancelButton: 'Cancel',
+        wide: true,
+        large: true,
+        onClosing: saveValue,
+    });
     const popupResult = popup.show();
     const checkPlaceholders = () => {
         workflow = $('#sd_comfy_workflow_editor_workflow').val().toString();
@@ -4374,7 +4577,9 @@ async function onComfyOpenWorkflowEditorClick() {
         });
         el.find('.sd_comfy_workflow_editor_custom_remove').on('click', () => {
             el.remove();
-            extension_settings.sd.comfy_placeholders.splice(extension_settings.sd.comfy_placeholders.indexOf(placeholder));
+            extension_settings.sd.comfy_placeholders.splice(
+                extension_settings.sd.comfy_placeholders.indexOf(placeholder),
+            );
             saveSettingsDebounced();
         });
     };
@@ -4390,7 +4595,7 @@ async function onComfyOpenWorkflowEditorClick() {
         addPlaceholderDom(placeholder);
         saveSettingsDebounced();
     });
-    (extension_settings.sd.comfy_placeholders ?? []).forEach(placeholder => {
+    (extension_settings.sd.comfy_placeholders ?? []).forEach((placeholder) => {
         addPlaceholderDom(placeholder);
     });
     checkPlaceholders();
@@ -4439,7 +4644,12 @@ async function onComfyNewWorkflowClick() {
 }
 
 async function onComfyDeleteWorkflowClick() {
-    const confirm = await callGenericPopup(t`Delete the workflow? This action is irreversible.`, POPUP_TYPE.CONFIRM, '', { okButton: t`Delete`, cancelButton: t`Cancel` });
+    const confirm = await callGenericPopup(
+        t`Delete the workflow? This action is irreversible.`,
+        POPUP_TYPE.CONFIRM,
+        '',
+        { okButton: t`Delete`, cancelButton: t`Cancel` },
+    );
     if (!confirm) {
         return;
     }
@@ -4481,9 +4691,9 @@ async function onComfyRenameWorkflowClick() {
         return;
     }
 
-    const existingWorkflow = Array
-        .from(document.querySelectorAll('#sd_comfy_workflow option'))
-        .find(opt => opt instanceof HTMLOptionElement && opt.value === newName);
+    const existingWorkflow = Array.from(document.querySelectorAll('#sd_comfy_workflow option')).find(
+        (opt) => opt instanceof HTMLOptionElement && opt.value === newName,
+    );
 
     if (existingWorkflow) {
         toastr.warning(t`A workflow with that name already exists`);
@@ -4524,7 +4734,11 @@ async function sendMessage(prompt, image, generationType, additionalNegativePref
     const context = getContext();
     const name = context.groupId ? systemUserName : context.name2;
     const template = extension_settings.sd.prompts[generationMode.MESSAGE] || '{{prompt}}';
-    const messageText = substituteParamsExtended(template, { char: name, prompt: prompt, prefixedPrompt: prefixedPrompt });
+    const messageText = substituteParamsExtended(template, {
+        char: name,
+        prompt: prompt,
+        prefixedPrompt: prefixedPrompt,
+    });
     const mediaType = isVideo(format) ? MEDIA_TYPE.VIDEO : MEDIA_TYPE.IMAGE;
     /** @type {MediaAttachment} */
     const mediaAttachment = {
@@ -4612,13 +4826,13 @@ async function addSDGenButtons() {
         dropdown.fadeOut(animation_duration);
         const id = $(this).attr('id');
         const idParamMap = {
-            'sd_you': 'you',
-            'sd_face': 'face',
-            'sd_me': 'me',
-            'sd_world': 'scene',
-            'sd_last': 'last',
-            'sd_raw_last': 'raw_last',
-            'sd_background': 'background',
+            sd_you: 'you',
+            sd_face: 'face',
+            sd_me: 'me',
+            sd_world: 'scene',
+            sd_last: 'last',
+            sd_raw_last: 'raw_last',
+            sd_background: 'background',
         };
 
         const param = idParamMap[id];
@@ -4647,8 +4861,7 @@ function isValidState() {
         case sources.comfy:
             switch (extension_settings.sd.comfy_type) {
                 case comfyTypes.runpod_serverless:
-                    return !!extension_settings.sd.comfy_runpod_url &&
-                        secret_state[SECRET_KEYS.COMFY_RUNPOD];
+                    return !!extension_settings.sd.comfy_runpod_url && secret_state[SECRET_KEYS.COMFY_RUNPOD];
                 case comfyTypes.standard:
                     return !!extension_settings.sd.comfy_url;
                 default:
@@ -4675,7 +4888,11 @@ function isValidState() {
         case sources.xai:
             return secret_state[SECRET_KEYS.XAI];
         case sources.google:
-            return secret_state[SECRET_KEYS.MAKERSUITE] || secret_state[SECRET_KEYS.VERTEXAI] || secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT];
+            return (
+                secret_state[SECRET_KEYS.MAKERSUITE] ||
+                secret_state[SECRET_KEYS.VERTEXAI] ||
+                secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT]
+            );
         case sources.zai:
             return secret_state[SECRET_KEYS.ZAI];
         case sources.openrouter:
@@ -4753,9 +4970,10 @@ async function sdMessageButton($icon, { animate } = {}) {
     }
 
     /** @type {MediaAttachment} */
-    const selectedMedia = message.extra.media.length > 0
-        ? (message.extra.media[message.extra.media_index] ?? message.extra.media[message.extra.media.length - 1])
-        : { url: '', title: message.mes, type: MEDIA_TYPE.IMAGE, generation_type: generationMode.FREE };
+    const selectedMedia =
+        message.extra.media.length > 0
+            ? (message.extra.media[message.extra.media_index] ?? message.extra.media[message.extra.media.length - 1])
+            : { url: '', title: message.mes, type: MEDIA_TYPE.IMAGE, generation_type: generationMode.FREE };
 
     if (animate && message.extra.media.length > 0) {
         const index = message.extra.media.indexOf(selectedMedia);
@@ -4801,8 +5019,8 @@ async function onCharacterPromptShareInput() {
 
 async function writePromptFields(characterId) {
     const key = getCharaFilename(characterId);
-    const promptPrefix = key ? (extension_settings.sd.character_prompts[key] || '') : '';
-    const negativePromptPrefix = key ? (extension_settings.sd.character_negative_prompts[key] || '') : '';
+    const promptPrefix = key ? extension_settings.sd.character_prompts[key] || '' : '';
+    const negativePromptPrefix = key ? extension_settings.sd.character_negative_prompts[key] || '' : '';
     const promptObject = {
         positive: promptPrefix,
         negative: negativePromptPrefix,
@@ -4819,12 +5037,19 @@ async function writePromptFields(characterId) {
  * @param {AbortController} abortController - An AbortController to handle cancellation of the generation process.
  * @returns {Promise<MediaAttachment|null>} - A promise that resolves to the newly generated media attachment, or null if generation failed or was aborted.
  */
-async function generateMediaSwipe(mediaAttachment, message, onStart, onComplete, abortController = new AbortController()) {
+async function generateMediaSwipe(
+    mediaAttachment,
+    message,
+    onStart,
+    onComplete,
+    abortController = new AbortController(),
+) {
     const stopListener = () => abortController.abort('Aborted by user');
     const generationType = mediaAttachment.generation_type ?? message?.extra?.generationType ?? generationMode.FREE;
     let dimensions = { width: extension_settings.sd.width, height: extension_settings.sd.height };
     extension_settings.sd.original_seed = extension_settings.sd.seed;
-    extension_settings.sd.seed = extension_settings.sd.seed >= 0 ? Math.round(Math.random() * (Math.pow(2, 32) - 1)) : -1;
+    extension_settings.sd.seed =
+        extension_settings.sd.seed >= 0 ? Math.round(Math.random() * (Math.pow(2, 32) - 1)) : -1;
 
     /** @type {MediaAttachment} */
     const result = {
@@ -4836,19 +5061,26 @@ async function generateMediaSwipe(mediaAttachment, message, onStart, onComplete,
     let loaderHandle = ActionLoaderHandle.EMPTY;
 
     try {
-        const callback = (_a, _b, _c, _d, _e, _f, format) => { result.type = isVideo(format) ? MEDIA_TYPE.VIDEO : MEDIA_TYPE.IMAGE; };
+        const callback = (_a, _b, _c, _d, _e, _f, format) => {
+            result.type = isVideo(format) ? MEDIA_TYPE.VIDEO : MEDIA_TYPE.IMAGE;
+        };
         const savedPrompt = mediaAttachment.title ?? message.extra.title ?? '';
         const savedNegative = mediaAttachment.negative ?? message.extra.negative ?? '';
         const refineArgs = {
             negative: savedNegative,
-            resolution: mediaAttachment.width && mediaAttachment.height ? `${mediaAttachment.width}x${mediaAttachment.height}` : null,
+            resolution:
+                mediaAttachment.width && mediaAttachment.height
+                    ? `${mediaAttachment.width}x${mediaAttachment.height}`
+                    : null,
         };
         const prompt = await refinePrompt(savedPrompt, refineArgs);
         dimensions = setTypeSpecificDimensions(generationType, refineArgs.resolution ? mediaAttachment : null);
 
         const context = getContext();
         const characterName = context.groupId
-            ? context.groups[Object.keys(context.groups).filter(x => context.groups[x].id === context.groupId)[0]]?.id?.toString()
+            ? context.groups[
+                  Object.keys(context.groups).filter((x) => context.groups[x].id === context.groupId)[0]
+              ]?.id?.toString()
             : context.characters[context.characterId]?.name;
 
         // Show non-blocking stoppable toast for this generation
@@ -4861,7 +5093,15 @@ async function generateMediaSwipe(mediaAttachment, message, onStart, onComplete,
         });
 
         onStart();
-        result.url = await sendGenerationRequest(generationType, prompt, refineArgs.negative, characterName, callback, initiators.swipe, abortController.signal);
+        result.url = await sendGenerationRequest(
+            generationType,
+            prompt,
+            refineArgs.negative,
+            characterName,
+            callback,
+            initiators.swipe,
+            abortController.signal,
+        );
         result.generation_type = generationType;
         result.title = prompt;
         result.negative = refineArgs.negative;
@@ -4898,7 +5138,11 @@ async function onImageSwiped({ message, element, direction }) {
         return;
     }
 
-    if (!message || direction !== SWIPE_DIRECTION.RIGHT || powerUserSettings.image_overswipe !== IMAGE_OVERSWIPE.GENERATE) {
+    if (
+        !message ||
+        direction !== SWIPE_DIRECTION.RIGHT ||
+        powerUserSettings.image_overswipe !== IMAGE_OVERSWIPE.GENERATE
+    ) {
         return;
     }
 
@@ -4936,29 +5180,29 @@ function applyCommandArguments(args) {
     const overrideSettings = {};
     const currentSettings = {};
     const settingMap = {
-        'edit': 'refine_mode',
-        'extend': 'free_extend',
-        'multimodal': 'multimodal_captioning',
-        'seed': 'seed',
-        'width': 'width',
-        'height': 'height',
-        'steps': 'steps',
-        'cfg': 'scale',
-        'skip': 'clip_skip',
-        'model': 'model',
-        'sampler': 'sampler',
-        'scheduler': 'scheduler',
-        'vae': 'vae',
-        'upscaler': 'hr_upscaler',
-        'scale': 'hr_scale',
-        'hires': 'enable_hr',
-        'denoise': 'denoising_strength',
+        edit: 'refine_mode',
+        extend: 'free_extend',
+        multimodal: 'multimodal_captioning',
+        seed: 'seed',
+        width: 'width',
+        height: 'height',
+        steps: 'steps',
+        cfg: 'scale',
+        skip: 'clip_skip',
+        model: 'model',
+        sampler: 'sampler',
+        scheduler: 'scheduler',
+        vae: 'vae',
+        upscaler: 'hr_upscaler',
+        scale: 'hr_scale',
+        hires: 'enable_hr',
+        denoise: 'denoising_strength',
         '2ndpass': 'hr_second_pass_steps',
-        'faces': 'restore_faces',
-        'processing': 'minimal_prompt_processing',
+        faces: 'restore_faces',
+        processing: 'minimal_prompt_processing',
     };
     const enumHandlers = {
-        'processing': (value) => {
+        processing: (value) => {
             if (/standard/gi.test(String(value))) {
                 return false;
             }
@@ -5018,12 +5262,11 @@ function registerFunctionTool() {
             properties: {
                 prompt: {
                     type: 'string',
-                    description: extension_settings.sd.prompts[generationMode.TOOL] || promptTemplates[generationMode.TOOL],
+                    description:
+                        extension_settings.sd.prompts[generationMode.TOOL] || promptTemplates[generationMode.TOOL],
                 },
             },
-            required: [
-                'prompt',
-            ],
+            required: ['prompt'],
         }),
         action: async (args) => {
             if (!isValidState()) throw new Error('Image generation is not configured.');
@@ -5038,231 +5281,255 @@ function registerFunctionTool() {
 export async function init() {
     await addSDGenButtons();
 
-    const getSelectEnumProvider = (id, text) => () => Array.from(document.querySelectorAll(`#${id} > [value]`)).map(x => new SlashCommandEnumValue(x.getAttribute('value'), text ? x.textContent : null));
+    const getSelectEnumProvider = (id, text) => () =>
+        Array.from(document.querySelectorAll(`#${id} > [value]`)).map(
+            (x) => new SlashCommandEnumValue(x.getAttribute('value'), text ? x.textContent : null),
+        );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'imagine',
-        returns: 'URL of the generated image, or an empty string if the generation failed',
-        callback: async (args, trigger) => {
-            const currentSettings = applyCommandArguments(args);
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'imagine',
+            returns: 'URL of the generated image, or an empty string if the generation failed',
+            callback: async (args, trigger) => {
+                const currentSettings = applyCommandArguments(args);
 
-            try {
-                const url = await generatePicture(initiators.command, args, String(trigger));
+                try {
+                    const url = await generatePicture(initiators.command, args, String(trigger));
 
-                // Save override width/height into a message result
-                if (!isTrueBoolean(args?.quiet?.toString()) && Object.hasOwn(args, 'width') && Object.hasOwn(args, 'height')) {
-                    const context = getContext();
-                    const message = context.chat.at(-1);
-                    if (Array.isArray(message?.extra?.media) && message.extra.media.length > 0) {
-                        const mediaAttachment = message.extra.media.findLast(m => m.url === url);
-                        if (mediaAttachment) {
-                            mediaAttachment.width = extension_settings.sd.width;
-                            mediaAttachment.height = extension_settings.sd.height;
-                            await context.saveChat();
+                    // Save override width/height into a message result
+                    if (
+                        !isTrueBoolean(args?.quiet?.toString()) &&
+                        Object.hasOwn(args, 'width') &&
+                        Object.hasOwn(args, 'height')
+                    ) {
+                        const context = getContext();
+                        const message = context.chat.at(-1);
+                        if (Array.isArray(message?.extra?.media) && message.extra.media.length > 0) {
+                            const mediaAttachment = message.extra.media.findLast((m) => m.url === url);
+                            if (mediaAttachment) {
+                                mediaAttachment.width = extension_settings.sd.width;
+                                mediaAttachment.height = extension_settings.sd.height;
+                                await context.saveChat();
+                            }
                         }
                     }
-                }
 
-                return url;
-            } catch (error) {
-                console.error('Failed to generate image:', error);
-                return '';
-            } finally {
-                if (Object.keys(currentSettings).length) {
-                    Object.assign(extension_settings.sd, currentSettings);
-                    saveSettingsDebounced();
+                    return url;
+                } catch (error) {
+                    console.error('Failed to generate image:', error);
+                    return '';
+                } finally {
+                    if (Object.keys(currentSettings).length) {
+                        Object.assign(extension_settings.sd, currentSettings);
+                        saveSettingsDebounced();
+                    }
                 }
-            }
-        },
-        aliases: ['sd', 'img', 'image'],
-        namedArgumentList: [
-            new SlashCommandNamedArgument(
-                'quiet', 'whether to post the generated image to chat', [ARGUMENT_TYPE.BOOLEAN], false, false, 'false',
-            ),
-            new SlashCommandNamedArgument(
-                'gallery', 'whether to save the generated image to the character gallery', [ARGUMENT_TYPE.BOOLEAN], false, false, 'true',
-            ),
-            SlashCommandNamedArgument.fromProps({
-                name: 'negative',
-                description: 'negative prompt prefix',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'extend',
-                description: 'auto-extend free mode prompts with the LLM',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'edit',
-                description: 'edit the prompt before generation',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'multimodal',
-                description: 'use multimodal captioning (for portraits only)',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'snap',
-                description: 'snap auto-adjusted dimensions to the nearest known resolution (portraits and backgrounds only)',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'processing',
-                description: 'level of response prompt processing returned by the LLM',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumList: [
-                    new SlashCommandEnumValue('standard', 'Standard prompt processing'),
-                    new SlashCommandEnumValue('minimal', 'Minimal prompt processing'),
-                ],
-                isRequired: false,
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'seed',
-                description: 'random seed',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'width',
-                description: 'image width',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'height',
-                description: 'image height',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'steps',
-                description: 'number of steps',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'cfg',
-                description: 'CFG scale',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'skip',
-                description: 'CLIP skip layers',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'model',
-                description: 'model override',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_model', true),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'sampler',
-                description: 'sampler override',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_sampler', false),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'scheduler',
-                description: 'scheduler override',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_scheduler', false),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'vae',
-                description: 'VAE name override',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_vae', false),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'upscaler',
-                description: 'upscaler override',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.STRING],
-                acceptsMultiple: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_hr_upscaler', false),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'hires',
-                description: 'enable high-res fix',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                acceptsMultiple: false,
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'scale',
-                description: 'upscale amount',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'denoise',
-                description: 'denoising strength',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: '2ndpass',
-                description: 'second pass steps',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.NUMBER],
-                acceptsMultiple: false,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'faces',
-                description: 'restore faces',
-                isRequired: false,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                acceptsMultiple: false,
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'argument', [ARGUMENT_TYPE.STRING], false, false, null, Object.values(triggerWords).flat(),
-            ),
-        ],
-        helpString: `
+            },
+            aliases: ['sd', 'img', 'image'],
+            namedArgumentList: [
+                new SlashCommandNamedArgument(
+                    'quiet',
+                    'whether to post the generated image to chat',
+                    [ARGUMENT_TYPE.BOOLEAN],
+                    false,
+                    false,
+                    'false',
+                ),
+                new SlashCommandNamedArgument(
+                    'gallery',
+                    'whether to save the generated image to the character gallery',
+                    [ARGUMENT_TYPE.BOOLEAN],
+                    false,
+                    false,
+                    'true',
+                ),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'negative',
+                    description: 'negative prompt prefix',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'extend',
+                    description: 'auto-extend free mode prompts with the LLM',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'edit',
+                    description: 'edit the prompt before generation',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'multimodal',
+                    description: 'use multimodal captioning (for portraits only)',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'snap',
+                    description:
+                        'snap auto-adjusted dimensions to the nearest known resolution (portraits and backgrounds only)',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'processing',
+                    description: 'level of response prompt processing returned by the LLM',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: [
+                        new SlashCommandEnumValue('standard', 'Standard prompt processing'),
+                        new SlashCommandEnumValue('minimal', 'Minimal prompt processing'),
+                    ],
+                    isRequired: false,
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'seed',
+                    description: 'random seed',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'width',
+                    description: 'image width',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'height',
+                    description: 'image height',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'steps',
+                    description: 'number of steps',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'cfg',
+                    description: 'CFG scale',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'skip',
+                    description: 'CLIP skip layers',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'model',
+                    description: 'model override',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_model', true),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'sampler',
+                    description: 'sampler override',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_sampler', false),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'scheduler',
+                    description: 'scheduler override',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_scheduler', false),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'vae',
+                    description: 'VAE name override',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_vae', false),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'upscaler',
+                    description: 'upscaler override',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_hr_upscaler', false),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'hires',
+                    description: 'enable high-res fix',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    acceptsMultiple: false,
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'scale',
+                    description: 'upscale amount',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'denoise',
+                    description: 'denoising strength',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: '2ndpass',
+                    description: 'second pass steps',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.NUMBER],
+                    acceptsMultiple: false,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'faces',
+                    description: 'restore faces',
+                    isRequired: false,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    acceptsMultiple: false,
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                }),
+            ],
+            unnamedArgumentList: [
+                new SlashCommandArgument(
+                    'argument',
+                    [ARGUMENT_TYPE.STRING],
+                    false,
+                    false,
+                    null,
+                    Object.values(triggerWords).flat(),
+                ),
+            ],
+            helpString: `
             <div>
                 Requests to generate an image and posts it to chat (unless <code>quiet=true</code> argument is specified). The image is saved to the character gallery by default; use <code>gallery=false</code> to save to the root of the user images directory.
             </div>
@@ -5273,83 +5540,92 @@ export async function init() {
                 Anything else would trigger a "free mode" to make generate whatever you prompted. Example: <code>/imagine apple tree</code> would generate a picture of an apple tree. Returns a link to the generated image.
             </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'imagine-source',
-        aliases: ['sd-source', 'img-source'],
-        returns: 'a name of the current generation source',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'source name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_source', true),
-            }),
-        ],
-        helpString: 'If an argument is provided, change the source of the image generation, e.g. <code>/imagine-source comfy</code>. Returns the current source.',
-        callback: async (_args, name) => {
-            if (!name) {
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'imagine-source',
+            aliases: ['sd-source', 'img-source'],
+            returns: 'a name of the current generation source',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'source name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_source', true),
+                }),
+            ],
+            helpString:
+                'If an argument is provided, change the source of the image generation, e.g. <code>/imagine-source comfy</code>. Returns the current source.',
+            callback: async (_args, name) => {
+                if (!name) {
+                    return extension_settings.sd.source;
+                }
+                const isKnownSource = Object.keys(sources).includes(String(name));
+                if (!isKnownSource) {
+                    throw new Error('The value provided is not a valid image generation source.');
+                }
+                const option = document.querySelector(`#sd_source [value="${name}"]`);
+                if (!(option instanceof HTMLOptionElement)) {
+                    throw new Error('Could not find the source option in the dropdown.');
+                }
+                option.selected = true;
+                await onSourceChange();
                 return extension_settings.sd.source;
-            }
-            const isKnownSource = Object.keys(sources).includes(String(name));
-            if (!isKnownSource) {
-                throw new Error('The value provided is not a valid image generation source.');
-            }
-            const option = document.querySelector(`#sd_source [value="${name}"]`);
-            if (!(option instanceof HTMLOptionElement)) {
-                throw new Error('Could not find the source option in the dropdown.');
-            }
-            option.selected = true;
-            await onSourceChange();
-            return extension_settings.sd.source;
-        },
-    }));
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'imagine-style',
-        aliases: ['sd-style', 'img-style'],
-        returns: 'a name of the current style',
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'style name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                forceEnum: true,
-                enumProvider: getSelectEnumProvider('sd_style', false),
-            }),
-        ],
-        helpString: 'If an argument is provided, change the style of the image generation, e.g. <code>/imagine-style MyStyle</code>. Returns the current style.',
-        callback: async (_args, name) => {
-            if (!name) {
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'imagine-style',
+            aliases: ['sd-style', 'img-style'],
+            returns: 'a name of the current style',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'style name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    forceEnum: true,
+                    enumProvider: getSelectEnumProvider('sd_style', false),
+                }),
+            ],
+            helpString:
+                'If an argument is provided, change the style of the image generation, e.g. <code>/imagine-style MyStyle</code>. Returns the current style.',
+            callback: async (_args, name) => {
+                if (!name) {
+                    return extension_settings.sd.style;
+                }
+                const option = document.querySelector(`#sd_style [value="${name}"]`);
+                if (!(option instanceof HTMLOptionElement)) {
+                    throw new Error('Could not find the style option in the dropdown.');
+                }
+                option.selected = true;
+                onStyleSelect();
                 return extension_settings.sd.style;
-            }
-            const option = document.querySelector(`#sd_style [value="${name}"]`);
-            if (!(option instanceof HTMLOptionElement)) {
-                throw new Error('Could not find the style option in the dropdown.');
-            }
-            option.selected = true;
-            onStyleSelect();
-            return extension_settings.sd.style;
-        },
-    }));
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'imagine-comfy-workflow',
-        callback: changeComfyWorkflow,
-        aliases: ['icw'],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'workflow name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: getSelectEnumProvider('sd_comfy_workflow', false),
-            }),
-        ],
-        helpString: '(workflowName) - change the workflow to be used for image generation with ComfyUI, e.g. <pre><code>/imagine-comfy-workflow MyWorkflow</code></pre>',
-    }));
-
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'imagine-comfy-workflow',
+            callback: changeComfyWorkflow,
+            aliases: ['icw'],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'workflow name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: getSelectEnumProvider('sd_comfy_workflow', false),
+                }),
+            ],
+            helpString:
+                '(workflowName) - change the workflow to be used for image generation with ComfyUI, e.g. <pre><code>/imagine-comfy-workflow MyWorkflow</code></pre>',
+        }),
+    );
 
     const template = await renderExtensionTemplateAsync('stable-diffusion', 'settings', defaultSettings);
     $('#sd_container').append(template);
@@ -5466,7 +5742,7 @@ export async function init() {
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.on(event_types.IMAGE_SWIPED, onImageSwiped);
 
-    [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+    [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
         eventSource.on(event, async (/** @type {string} */ key) => {
             const keySourceMap = {
                 [sources.bfl]: SECRET_KEYS.BFL,
@@ -5477,7 +5753,9 @@ export async function init() {
                 [sources.pollinations]: SECRET_KEYS.POLLINATIONS,
                 [sources.workersai]: SECRET_KEYS.WORKERS_AI,
             };
-            const shouldReloadOptions = Object.entries(keySourceMap).some(([k, v]) => k === extension_settings.sd.source && v === key);
+            const shouldReloadOptions = Object.entries(keySourceMap).some(
+                ([k, v]) => k === extension_settings.sd.source && v === key,
+            );
             if (!shouldReloadOptions) {
                 return;
             }
@@ -5494,8 +5772,8 @@ export async function init() {
         }
 
         const key = getCharaFilename(this_chid);
-        let characterPrompt = key ? (extension_settings.sd.character_prompts[key] || '') : '';
-        let negativePrompt = key ? (extension_settings.sd.character_negative_prompts[key] || '') : '';
+        let characterPrompt = key ? extension_settings.sd.character_prompts[key] || '' : '';
+        let negativePrompt = key ? extension_settings.sd.character_negative_prompts[key] || '' : '';
 
         const context = getContext();
         const sharedPromptData = context?.characters[this_chid]?.data?.extensions?.sd_character_prompt;
@@ -5522,11 +5800,13 @@ export async function init() {
             handler: () => getMacroValue({ isNegative: true }),
         });
     } else {
-        MacrosParser.registerMacro('charPrefix',
+        MacrosParser.registerMacro(
+            'charPrefix',
             () => getMacroValue({ isNegative: false }),
             t`Character's positive Image Generation prompt prefix`,
         );
-        MacrosParser.registerMacro('charNegativePrefix',
+        MacrosParser.registerMacro(
+            'charNegativePrefix',
             () => getMacroValue({ isNegative: true }),
             t`Character's negative Image Generation prompt prefix`,
         );

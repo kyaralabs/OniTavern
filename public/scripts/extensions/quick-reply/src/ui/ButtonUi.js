@@ -9,11 +9,9 @@ export class ButtonUi {
     /**@type {HTMLElement}*/ dom;
     /**@type {HTMLElement}*/ popoutDom;
 
-
-    constructor(/**@type {QuickReplySettings}*/settings) {
+    constructor(/**@type {QuickReplySettings}*/ settings) {
         this.settings = settings;
     }
-
 
     render() {
         if (this.settings.isPopout) {
@@ -52,11 +50,11 @@ export class ButtonUi {
         this.show();
     }
 
-
     renderBar() {
         if (!this.dom) {
             let buttonHolder;
-            const root = document.createElement('div'); {
+            const root = document.createElement('div');
+            {
                 this.dom = root;
                 buttonHolder = root;
                 root.id = 'qr--bar';
@@ -64,7 +62,8 @@ export class ButtonUi {
                 root.classList.add('flexGap5');
                 if (this.settings.showPopoutButton) {
                     root.classList.add('popoutVisible');
-                    const popout = document.createElement('div'); {
+                    const popout = document.createElement('div');
+                    {
                         popout.id = 'qr--popoutTrigger';
                         popout.classList.add('menu_button');
                         popout.classList.add('fa-solid');
@@ -78,38 +77,45 @@ export class ButtonUi {
                     }
                 }
                 if (this.settings.isCombined) {
-                    const buttons = document.createElement('div'); {
+                    const buttons = document.createElement('div');
+                    {
                         buttonHolder = buttons;
                         buttons.classList.add('qr--buttons');
                         root.append(buttons);
                     }
                 }
-                [...this.settings.config.setList, ...(this.settings.chatConfig?.setList ?? []), ...(this.settings.charConfig?.setList ?? [])]
-                    .filter(link => link.isVisible)
-                    .forEach(link => buttonHolder.append(link.set.render()))
-                ;
+                [
+                    ...this.settings.config.setList,
+                    ...(this.settings.chatConfig?.setList ?? []),
+                    ...(this.settings.charConfig?.setList ?? []),
+                ]
+                    .filter((link) => link.isVisible)
+                    .forEach((link) => buttonHolder.append(link.set.render()));
             }
         }
         return this.dom;
     }
 
-
     renderPopout() {
         if (!this.popoutDom) {
             let buttonHolder;
-            const root = document.createElement('div'); {
+            const root = document.createElement('div');
+            {
                 this.popoutDom = root;
                 root.id = 'qr--popout';
                 root.classList.add('qr--popout');
                 root.classList.add('draggable');
-                const head = document.createElement('div'); {
+                const head = document.createElement('div');
+                {
                     head.classList.add('qr--header');
                     root.append(head);
-                    const controls = document.createElement('div'); {
+                    const controls = document.createElement('div');
+                    {
                         controls.classList.add('qr--controls');
                         controls.classList.add('panelControlBar');
                         controls.classList.add('flex-container');
-                        const drag = document.createElement('div'); {
+                        const drag = document.createElement('div');
+                        {
                             drag.id = 'qr--popoutheader';
                             drag.classList.add('fa-solid');
                             drag.classList.add('fa-grip');
@@ -117,7 +123,8 @@ export class ButtonUi {
                             drag.classList.add('hoverglow');
                             controls.append(drag);
                         }
-                        const close = document.createElement('div'); {
+                        const close = document.createElement('div');
+                        {
                             close.classList.add('qr--close');
                             close.classList.add('fa-solid');
                             close.classList.add('fa-circle-xmark');
@@ -132,20 +139,25 @@ export class ButtonUi {
                         head.append(controls);
                     }
                 }
-                const body = document.createElement('div'); {
+                const body = document.createElement('div');
+                {
                     buttonHolder = body;
                     body.classList.add('qr--body');
                     if (this.settings.isCombined) {
-                        const buttons = document.createElement('div'); {
+                        const buttons = document.createElement('div');
+                        {
                             buttonHolder = buttons;
                             buttons.classList.add('qr--buttons');
                             body.append(buttons);
                         }
                     }
-                    [...this.settings.config.setList, ...(this.settings.chatConfig?.setList ?? []), ...(this.settings.charConfig?.setList ?? [])]
-                        .filter(link => link.isVisible)
-                        .forEach(link => buttonHolder.append(link.set.render()))
-                    ;
+                    [
+                        ...this.settings.config.setList,
+                        ...(this.settings.chatConfig?.setList ?? []),
+                        ...(this.settings.charConfig?.setList ?? []),
+                    ]
+                        .filter((link) => link.isVisible)
+                        .forEach((link) => buttonHolder.append(link.set.render()));
                     root.append(body);
                 }
             }

@@ -8,26 +8,25 @@ export class SubMenu {
 
     /**@type {HTMLElement}*/ root;
 
-
-    constructor(/**@type {MenuItem[]}*/items) {
+    constructor(/**@type {MenuItem[]}*/ items) {
         this.itemList = items;
     }
 
     render() {
         if (!this.root) {
-            const menu = document.createElement('ul'); {
+            const menu = document.createElement('ul');
+            {
                 this.root = menu;
                 menu.classList.add('list-group');
                 menu.classList.add('ctx-menu');
                 menu.classList.add('ctx-sub-menu');
-                this.itemList.forEach(it => menu.append(it.render()));
+                this.itemList.forEach((it) => menu.append(it.render()));
             }
         }
         return this.root;
     }
 
-
-    show(/**@type {HTMLElement}*/parent) {
+    show(/**@type {HTMLElement}*/ parent) {
         if (this.isActive) return;
         this.isActive = true;
         this.render();
@@ -52,7 +51,7 @@ export class SubMenu {
         }
         this.isActive = false;
     }
-    toggle(/**@type {HTMLElement}*/parent) {
+    toggle(/**@type {HTMLElement}*/ parent) {
         if (this.isActive) {
             this.hide();
         } else {

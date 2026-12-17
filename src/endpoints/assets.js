@@ -22,12 +22,12 @@ export function validateAssetFileName(inputFilename) {
     if (!/^[a-zA-Z0-9_\-.]+$/.test(inputFilename)) {
         return {
             error: true,
-            message: 'Illegal character in filename; only alphanumeric, \'_\', \'-\' are accepted.',
+            message: "Illegal character in filename; only alphanumeric, '_', '-' are accepted.",
         };
     }
 
     const inputExtension = path.extname(inputFilename).toLowerCase();
-    if (UNSAFE_EXTENSIONS.some(ext => ext === inputExtension)) {
+    if (UNSAFE_EXTENSIONS.some((ext) => ext === inputExtension)) {
         return {
             error: true,
             message: 'Forbidden file extension.',
@@ -37,7 +37,7 @@ export function validateAssetFileName(inputFilename) {
     if (inputFilename.startsWith('.')) {
         return {
             error: true,
-            message: 'Filename cannot start with \'.\'',
+            message: "Filename cannot start with '.'",
         };
     }
 
@@ -113,12 +113,10 @@ router.post('/get', async (request, response) => {
         if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) {
             ensureFoldersExist(request.user.directories);
 
-            const folders = fs.readdirSync(folderPath, { withFileTypes: true })
-                .filter(file => file.isDirectory());
+            const folders = fs.readdirSync(folderPath, { withFileTypes: true }).filter((file) => file.isDirectory());
 
             for (const { name: folder } of folders) {
-                if (folder == 'temp')
-                    continue;
+                if (folder == 'temp') continue;
 
                 // Live2d assets
                 if (folder == 'live2d') {
@@ -137,7 +135,7 @@ router.post('/get', async (request, response) => {
 
                 // VRM assets
                 if (folder == 'vrm') {
-                    output[folder] = { 'model': [], 'animation': [] };
+                    output[folder] = { model: [], animation: [] };
                     // Extract models
                     const vrm_model_folder = path.normalize(path.join(folderPath, 'vrm', 'model'));
                     let files = getFiles(vrm_model_folder);
@@ -163,10 +161,9 @@ router.post('/get', async (request, response) => {
                 }
 
                 // Other assets (bgm/ambient/blip)
-                const files = fs.readdirSync(path.join(folderPath, folder))
-                    .filter(filename => {
-                        return filename != '.placeholder';
-                    });
+                const files = fs.readdirSync(path.join(folderPath, folder)).filter((filename) => {
+                    return filename != '.placeholder';
+                });
                 output[folder] = [];
                 for (const file of files) {
                     output[folder].push(`assets/${folder}/${file}`);
@@ -199,15 +196,15 @@ router.post('/download', async (request, response) => {
 
         const host = getHostFromUrl(url);
         if (!isHostWhitelisted(host)) {
-            console.error(`Received an import for "${host}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`);
+            console.error(
+                `Received an import for "${host}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`,
+            );
             return response.sendStatus(404);
         }
 
         // Check category
         let category = null;
-        for (let i of VALID_CATEGORIES)
-            if (i == inputCategory)
-                category = i;
+        for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
 
         if (category === null) {
             console.error('Bad request: unsupported asset category.');
@@ -217,8 +214,7 @@ router.post('/download', async (request, response) => {
         // Validate filename
         ensureFoldersExist(request.user.directories);
         const validation = validateAssetFileName(request.body.filename);
-        if (validation.error)
-            return response.status(400).send(validation.message);
+        if (validation.error) return response.status(400).send(validation.message);
 
         const temp_path = path.join(request.user.directories.assets, 'temp', request.body.filename);
         const file_path = path.join(request.user.directories.assets, category, request.body.filename);
@@ -271,9 +267,7 @@ router.post('/delete', async (request, response) => {
 
     // Check category
     let category = null;
-    for (let i of VALID_CATEGORIES)
-        if (i == inputCategory)
-            category = i;
+    for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
 
     if (category === null) {
         console.error('Bad request: unsupported asset category.');
@@ -282,8 +276,7 @@ router.post('/delete', async (request, response) => {
 
     // Validate filename
     const validation = validateAssetFileName(request.body.filename);
-    if (validation.error)
-        return response.status(400).send(validation.message);
+    if (validation.error) return response.status(400).send(validation.message);
 
     const file_path = path.join(request.user.directories.assets, category, request.body.filename);
     console.info('Request received to delete', category, file_path);
@@ -321,9 +314,7 @@ router.post('/character', async (request, response) => {
 
     // Check category
     let category = null;
-    for (let i of VALID_CATEGORIES)
-        if (i == inputCategory)
-            category = i;
+    for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
 
     if (category === null) {
         console.error('Bad request: unsupported asset category.');
@@ -353,13 +344,11 @@ router.post('/character', async (request, response) => {
             }
 
             // Other assets
-            const files = fs.readdirSync(folderPath)
-                .filter(filename => {
-                    return filename != '.placeholder';
-                });
+            const files = fs.readdirSync(folderPath).filter((filename) => {
+                return filename != '.placeholder';
+            });
 
-            for (let i of files)
-                output.push(`/characters/${name}/${category}/${i}`);
+            for (let i of files) output.push(`/characters/${name}/${category}/${i}`);
         }
         return response.send(output);
     } catch (err) {

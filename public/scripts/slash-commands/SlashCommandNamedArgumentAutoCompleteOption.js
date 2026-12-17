@@ -15,15 +15,21 @@ export class SlashCommandNamedArgumentAutoCompleteOption extends AutoCompleteOpt
         this.cmd = cmd;
     }
 
-
     renderItem() {
         let li;
-        li = this.makeItem(this.name, '⌗', true, [], [], null, `${this.arg.isRequired ? '' : '(optional) '}${this.arg.description ?? ''}`);
+        li = this.makeItem(
+            this.name,
+            '⌗',
+            true,
+            [],
+            [],
+            null,
+            `${this.arg.isRequired ? '' : '(optional) '}${this.arg.description ?? ''}`,
+        );
         li.setAttribute('data-name', this.name);
         li.setAttribute('data-option-type', 'namedArgument');
         return li;
     }
-
 
     renderDetails() {
         return this.cmd.renderHelpDetails();

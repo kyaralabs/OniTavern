@@ -9,12 +9,13 @@ test.describe('deleting assistant messages with tool calls', () => {
             const { addOneMessage, chat, deleteMessage, newAssistantChat } = await import('./script.js');
             const commands = window.SillyTavern.getContext().SlashCommandParser.commands;
             const testMessages = new Set(['Run a tool', 'Tool result', 'Done']);
-            const snapshot = () => chat
-                .filter(message => testMessages.has(message.mes))
-                .map(message => ({
-                    mes: message.mes,
-                    toolCall: Array.isArray(message.extra?.tool_invocations),
-                }));
+            const snapshot = () =>
+                chat
+                    .filter((message) => testMessages.has(message.mes))
+                    .map((message) => ({
+                        mes: message.mes,
+                        toolCall: Array.isArray(message.extra?.tool_invocations),
+                    }));
 
             const addMessages = async () => {
                 const messages = [
@@ -50,16 +51,16 @@ test.describe('deleting assistant messages with tool calls', () => {
             await addOneMessage(chat.at(-1));
             await commands.del.callback({ toolcalls: 'true' }, '2');
             const range = chat
-                .filter(message => new Set([...testMessages, 'Later']).has(message.mes))
-                .map(message => message.mes);
+                .filter((message) => new Set([...testMessages, 'Later']).has(message.mes))
+                .map((message) => message.mes);
 
             await newAssistantChat({ temporary: true });
             await addMessages();
             document.querySelector('#option_delete_mes').click();
-            await new Promise(resolve => setTimeout(resolve, 200));
+            await new Promise((resolve) => setTimeout(resolve, 200));
             document.querySelector(`.mes[mesid="${chat.length - 1}"]`).click();
             document.querySelector('#dialogue_del_mes_ok').click();
-            await new Promise(resolve => setTimeout(resolve, 50));
+            await new Promise((resolve) => setTimeout(resolve, 50));
             const deleteMode = snapshot();
 
             return { automatic, deleteMode, disabled, range };

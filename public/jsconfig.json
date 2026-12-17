@@ -9,9 +9,7 @@
         "strictBindCallApply": true,
         "baseUrl": ".",
         "paths": {
-            "/*": [
-                "./*"
-            ]
+            "/*": ["./*"]
         }
     },
     "exclude": [

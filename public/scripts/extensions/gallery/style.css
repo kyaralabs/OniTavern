@@ -7,7 +7,7 @@
 
 .gallery-folder-input {
     background-color: transparent;
-    font-size: calc(var(--mainFontSize)* 0.9);
+    font-size: calc(var(--mainFontSize) * 0.9);
     opacity: 0.8;
     flex-grow: 1;
 }

@@ -47,7 +47,7 @@ class ChutesTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -75,7 +75,7 @@ class ChutesTtsProvider {
         $('#chutes_tts_speed_output').text(this.settings.speed);
 
         $('#chutes_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.CHUTES]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -171,7 +171,7 @@ class ChutesTtsProvider {
             { id: 'zm_yunyang', name: 'Yunyang (Chinese Male)', lang: 'zh-CN' },
         ];
 
-        this.voices = kokoroVoices.map(v => ({
+        this.voices = kokoroVoices.map((v) => ({
             name: v.name,
             voice_id: v.id,
             lang: v.lang,
@@ -182,8 +182,8 @@ class ChutesTtsProvider {
         if (this.voices.length === 0) {
             await this.updateVoices();
         }
-        const voice = this.voices.find(v => v.name === voiceName || v.voice_id === voiceName);
-        return voice || this.voices.find(v => v.voice_id === 'af_heart');
+        const voice = this.voices.find((v) => v.name === voiceName || v.voice_id === voiceName);
+        return voice || this.voices.find((v) => v.voice_id === 'af_heart');
     }
 
     async generateTts(text, voiceId) {
@@ -221,8 +221,11 @@ class ChutesTtsProvider {
             await this.updateVoices();
         }
 
-        const voiceIds = this.voices
-            .map(voice => ({ name: voice.name, voice_id: voice.voice_id, preview_url: false }));
+        const voiceIds = this.voices.map((voice) => ({
+            name: voice.name,
+            voice_id: voice.voice_id,
+            preview_url: false,
+        }));
         return voiceIds;
     }
 

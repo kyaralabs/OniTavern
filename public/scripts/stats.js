@@ -52,28 +52,16 @@ function calculateTotalStats() {
     for (let stats of Object.values(charStats)) {
         totalStats.total_gen_time += verifyStatValue(stats.total_gen_time);
         totalStats.user_msg_count += verifyStatValue(stats.user_msg_count);
-        totalStats.non_user_msg_count += verifyStatValue(
-            stats.non_user_msg_count,
-        );
+        totalStats.non_user_msg_count += verifyStatValue(stats.non_user_msg_count);
         totalStats.user_word_count += verifyStatValue(stats.user_word_count);
-        totalStats.non_user_word_count += verifyStatValue(
-            stats.non_user_word_count,
-        );
-        totalStats.total_swipe_count += verifyStatValue(
-            stats.total_swipe_count,
-        );
+        totalStats.non_user_word_count += verifyStatValue(stats.non_user_word_count);
+        totalStats.total_swipe_count += verifyStatValue(stats.total_swipe_count);
 
         if (verifyStatValue(stats.date_last_chat) != 0) {
-            totalStats.date_last_chat = Math.max(
-                totalStats.date_last_chat,
-                stats.date_last_chat,
-            );
+            totalStats.date_last_chat = Math.max(totalStats.date_last_chat, stats.date_last_chat);
         }
         if (verifyStatValue(stats.date_first_chat) != 0) {
-            totalStats.date_first_chat = Math.min(
-                totalStats.date_first_chat,
-                stats.date_first_chat,
-            );
+            totalStats.date_first_chat = Math.min(totalStats.date_first_chat, stats.date_first_chat);
         }
     }
 
@@ -103,9 +91,7 @@ function createHtml(statsType, stats) {
     let timeStirng = humanizeGenTime(stats.total_gen_time);
     let chatAge = 'Never';
     if (stats.date_first_chat < Date.now()) {
-        chatAge = moment
-            .duration(stats.date_last_chat - stats.date_first_chat)
-            .humanize();
+        chatAge = moment.duration(stats.date_last_chat - stats.date_first_chat).humanize();
     }
     let statsTypeTranslated = translate(statsType, `stats_header_${statsType}`);
 
@@ -118,10 +104,7 @@ function createHtml(statsType, stats) {
     }
     html += createStatBlock(t`Chat Time`, timeStirng);
     html += createStatBlock(t`User Messages`, stats.user_msg_count);
-    html += createStatBlock(
-        t`Character Messages`,
-        stats.non_user_msg_count - stats.total_swipe_count,
-    );
+    html += createStatBlock(t`Character Messages`, stats.non_user_msg_count - stats.total_swipe_count);
     html += createStatBlock(t`User Words`, stats.user_word_count);
     html += createStatBlock(t`Character Words`, stats.non_user_word_count);
     html += createStatBlock(t`Swipes`, stats.total_swipe_count);
@@ -214,7 +197,6 @@ async function recreateStats() {
     }
 }
 
-
 /**
  * Calculates the generation time based on start and finish times.
  *
@@ -288,10 +270,7 @@ async function statMesProcess(line, type, characters, this_chid, oldMessage) {
         };
     }
 
-    stat.total_gen_time += calculateGenTime(
-        line.gen_started,
-        line.gen_finished,
-    );
+    stat.total_gen_time += calculateGenTime(line.gen_started, line.gen_finished);
     if (line.is_user) {
         if (type != 'append' && type != 'continue' && type != 'appendFinal') {
             stat.user_msg_count++;
@@ -316,10 +295,7 @@ async function statMesProcess(line, type, characters, this_chid, oldMessage) {
         stat.total_swipe_count++;
     }
     stat.date_last_chat = Date.now();
-    stat.date_first_chat = Math.min(
-        stat.date_first_chat ?? new Date('9999-12-31T23:59:59.999Z').getTime(),
-        Date.now(),
-    );
+    stat.date_first_chat = Math.min(stat.date_first_chat ?? new Date('9999-12-31T23:59:59.999Z').getTime(), Date.now());
     updateStats();
 }
 
@@ -328,7 +304,12 @@ export function initStats() {
         characterStatsHandler(characters, this_chid);
     });
     // Wait for debug functions to load, then add the refresh stats function
-    registerDebugFunction('refreshStats', 'Refresh Stat File', 'Recreates the stats file based on existing chat files', recreateStats);
+    registerDebugFunction(
+        'refreshStats',
+        'Refresh Stat File',
+        'Recreates the stats file based on existing chat files',
+        recreateStats,
+    );
 }
 
 export { userStatsHandler, characterStatsHandler, getStats, statMesProcess, charStats };

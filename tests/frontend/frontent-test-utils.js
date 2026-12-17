@@ -26,8 +26,13 @@ export const testSetup = {
             for (let i = userCount - 1; i >= 0; i--) {
                 await userSelects.nth(i).click();
                 const loggedIn = await page
-                    .waitForURL(url => url.toString().startsWith(baseURL) && url.pathname !== '/login', { timeout: 3000 })
-                    .then(() => true, () => false);
+                    .waitForURL((url) => url.toString().startsWith(baseURL) && url.pathname !== '/login', {
+                        timeout: 3000,
+                    })
+                    .then(
+                        () => true,
+                        () => false,
+                    );
                 if (loggedIn) {
                     break;
                 }
@@ -45,6 +50,6 @@ export const testSetup = {
      * @param {import('@playwright/test').Page} params.page
      */
     isLoginPage: async ({ page }) => {
-        return await page.locator('body.login').count() > 0;
+        return (await page.locator('body.login').count()) > 0;
     },
 };

@@ -12,8 +12,8 @@ listenAddress:
 # - Use option "auto" to automatically detect support
 # - Use true or false (no qoutes) to enable or disable each protocol
 protocol:
-    ipv4: true
-    ipv6: false
+  ipv4: true
+  ipv6: false
 # Prefers IPv6 for DNS. Enable this on ISPs that don't have issues with IPv6
 dnsPreferIPv6: false
 # -- BROWSER LAUNCH CONFIGURATION --
@@ -49,12 +49,12 @@ ssl:
   # Enable SSL/TLS encryption
   enabled: false
   # Path to certificate (relative to server root)
-  certPath: "./certs/cert.pem"
+  certPath: './certs/cert.pem'
   # Path to private key (relative to server root)
-  keyPath: "./certs/privkey.pem"
+  keyPath: './certs/privkey.pem'
   # Private key passphrase (leave empty if not needed)
   # For better security, use a CLI argument or an environment variable (SILLYTAVERN_SSL_KEYPASSPHRASE)
-  keyPassphrase: ""
+  keyPassphrase: ''
 # -- SECURITY CONFIGURATION --
 # Toggle whitelist mode
 whitelistMode: true
@@ -70,8 +70,8 @@ whitelistDockerHosts: true
 basicAuthMode: false
 # Basic authentication credentials
 basicAuthUser:
-  username: "user"
-  password: "password"
+  username: 'user'
+  password: 'password'
 # CORS settings (applied to all routes)
 cors:
   # Enable or disable CORS middleware
@@ -79,10 +79,10 @@ cors:
   # Allowed origins. Use "null" to match the default browser file origin.
   # You can set "*" to allow any origin, or a list of allowed origins.
   origin:
-    - "null"
+    - 'null'
   # Allowed methods
   methods:
-    - "OPTIONS"
+    - 'OPTIONS'
   # Allowed request headers (optional)
   allowedHeaders: []
   # Exposed response headers (optional)
@@ -96,7 +96,7 @@ requestProxy:
   # If a proxy is enabled, all outgoing HTTP/HTTPS requests will be routed through it.
   enabled: false
   # Proxy URL. Possible protocols: http, https, socks, socks5, socks4, pac
-  url: "socks5://username:password@example.com:1080"
+  url: 'socks5://username:password@example.com:1080'
   # Proxy bypass list. Requests to these hosts won't be routed through the proxy.
   bypass:
     - localhost
@@ -166,8 +166,8 @@ privateAddressWhitelist:
   # List of allowed private IP ranges (in CIDR notation or wildcard format).
   # Allows loopback IP ranges by default, but you can customize this list to fit your needs.
   allowedRanges:
-    - '127.0.0.0/8'      # Loopback (IPv4)
-    - '::1/128'          # Loopback (IPv6)
+    - '127.0.0.0/8' # Loopback (IPv4)
+    - '::1/128' # Loopback (IPv6)
 
 # User session timeout *in seconds* (defaults to 24 hours).
 ## Set to a positive number to expire session after a certain time of inactivity
@@ -234,7 +234,7 @@ thumbnails:
   # * "jpg": best compression with adjustable quality, no transparency
   # * "png": preserves transparency but increases filesize by about 100%
   # Changing this only affects new thumbnails. To recreate the old ones, clear out /thumbnails folder in your user data.
-  format: "jpg"
+  format: 'jpg'
   # JPG thumbnail quality (0-100)
   quality: 95
   # Maximum thumbnail dimensions per type [width, height]
@@ -310,14 +310,14 @@ extensions:
 enableDownloadableTokenizers: true
 # -- OPENAI CONFIGURATION --
 # A placeholder message to use in strict prompt post-processing mode when the prompt doesn't start with a user message
-promptPlaceholder: "[Start a new chat]"
+promptPlaceholder: '[Start a new chat]'
 openai:
   # Will send a random user ID to OpenAI completion API
   randomizeUserId: false
   # If not empty, will add this as a system message to the start of every caption completion prompt
   # Example: "Perform the instructions to the best of your ability.\n" (for LLaVA)
   # Not used in image inlining mode
-  captionSystemPrompt: ""
+  captionSystemPrompt: ''
 # -- DEEPL TRANSLATION CONFIGURATION --
 deepl:
   # Available options: default, more, less, prefer_more, prefer_less

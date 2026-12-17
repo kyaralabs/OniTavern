@@ -6,7 +6,5 @@ export class SlashCommandNamedArgumentAssignment {
     /** @type {string} */ name;
     /** @type {string|SlashCommandClosure} */ value;
 
-
-    constructor() {
-    }
+    constructor() {}
 }

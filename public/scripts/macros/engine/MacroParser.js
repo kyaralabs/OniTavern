@@ -18,7 +18,9 @@ export { instance as MacroParser };
 
 class MacroParser extends CstParser {
     /** @type {MacroParser} */ static #instance;
-    /** @type {MacroParser} */ static get instance() { return MacroParser.#instance ?? (MacroParser.#instance = new MacroParser()); }
+    /** @type {MacroParser} */ static get instance() {
+        return MacroParser.#instance ?? (MacroParser.#instance = new MacroParser());
+    }
 
     /** @private */
     constructor() {
@@ -100,14 +102,20 @@ class MacroParser extends CstParser {
                 {
                     ALT: () => {
                         $.OR5([
-                            { ALT: () => $.CONSUME(Tokens.Var.Operators.NullishCoalescingEquals, { LABEL: 'Var.operator' }) },
+                            {
+                                ALT: () =>
+                                    $.CONSUME(Tokens.Var.Operators.NullishCoalescingEquals, { LABEL: 'Var.operator' }),
+                            },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.NullishCoalescing, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.LogicalOrEquals, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.LogicalOr, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.MinusEquals, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.DoubleEquals, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.NotEquals, { LABEL: 'Var.operator' }) },
-                            { ALT: () => $.CONSUME(Tokens.Var.Operators.GreaterThanOrEqual, { LABEL: 'Var.operator' }) },
+                            {
+                                ALT: () =>
+                                    $.CONSUME(Tokens.Var.Operators.GreaterThanOrEqual, { LABEL: 'Var.operator' }),
+                            },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.GreaterThan, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.LessThanOrEqual, { LABEL: 'Var.operator' }) },
                             { ALT: () => $.CONSUME(Tokens.Var.Operators.LessThan, { LABEL: 'Var.operator' }) },
@@ -176,10 +184,7 @@ class MacroParser extends CstParser {
         });
         $.argumentAllowingColons = $.RULE('argumentAllowingColons', () => {
             $.AT_LEAST_ONE(() => {
-                $.OR([
-                    ...validArgumentTokens,
-                    { ALT: () => $.CONSUME(Tokens.Args.DoubleColon) },
-                ]);
+                $.OR([...validArgumentTokens, { ALT: () => $.CONSUME(Tokens.Args.DoubleColon) }]);
             });
         });
 
@@ -202,10 +207,7 @@ class MacroParser extends CstParser {
         this.input = lexingResult.tokens;
         const cst = this.document();
 
-        const errors = [
-            ...lexingResult.errors,
-            ...this.errors,
-        ];
+        const errors = [...lexingResult.errors, ...this.errors];
 
         return { cst, errors, lexingErrors: lexingResult.errors, parserErrors: this.errors };
     }
@@ -218,7 +220,7 @@ class MacroParser extends CstParser {
 
         // For testing purposes we need to actually persist the error messages in the object,
         // otherwise the test cases cannot read those, as they don't have access to the exception object type.
-        const errors = this.errors.map(x => ({ message: x.message, ...x, stack: x.stack }));
+        const errors = this.errors.map((x) => ({ message: x.message, ...x, stack: x.stack }));
 
         return { cst, errors: errors };
     }

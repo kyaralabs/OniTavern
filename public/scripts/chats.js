@@ -350,7 +350,7 @@ async function onFileAttach(fileList) {
 
     const name = fileList.length === 1 ? fileList[0].name : t`${fileList.length} files selected`;
     const size = [...fileList].reduce((acc, file) => acc + file.size, 0);
-    const title = [...fileList].map(x => x.name).join('\n');
+    const title = [...fileList].map((x) => x.name).join('\n');
     $('#file_form .file_name').text(name).attr('title', title);
     $('#file_form .file_size').text(humanFileSize(size)).attr('title', size);
     $('#file_form').removeClass('displayNone');
@@ -451,10 +451,7 @@ function embedMessageFile(messageId, messageBlock) {
         return;
     }
 
-    $('#embed_file_input')
-        .off('change')
-        .on('change', parseAndUploadEmbed)
-        .trigger('click');
+    $('#embed_file_input').off('change').on('change', parseAndUploadEmbed).trigger('click');
 
     async function parseAndUploadEmbed(/** @type {JQuery.ChangeEvent} */ e) {
         if (!(e.target instanceof HTMLInputElement)) return;
@@ -540,7 +537,7 @@ export function decodeStyleTags(text, { prefix } = { prefix: '.mes_text ' }) {
             }
         }
         if (!mediaAllowed && Array.isArray(rule.declarations) && rule.declarations.length > 0) {
-            rule.declarations = rule.declarations.filter(declaration => !declaration.value.includes('://'));
+            rule.declarations = rule.declarations.filter((declaration) => !declaration.value.includes('://'));
         }
     }
 
@@ -562,16 +559,19 @@ export function decodeStyleTags(text, { prefix } = { prefix: '.mes_text ' }) {
 
     function sanitizeSimpleSelector(selector) {
         // Split by spaces but preserve complex selectors
-        return selector.split(/\s+/).map((part) => {
-            // Handle class selectors, but preserve pseudo-classes and other complex parts
-            return part.replace(/\.([\w-]+)/g, (match, className) => {
-                // Don't modify if it's already prefixed with 'custom-'
-                if (className.startsWith('custom-')) {
-                    return match;
-                }
-                return `.custom-${className}`;
-            });
-        }).join(' ');
+        return selector
+            .split(/\s+/)
+            .map((part) => {
+                // Handle class selectors, but preserve pseudo-classes and other complex parts
+                return part.replace(/\.([\w-]+)/g, (match, className) => {
+                    // Don't modify if it's already prefixed with 'custom-'
+                    if (className.startsWith('custom-')) {
+                        return match;
+                    }
+                    return `.custom-${className}`;
+                });
+            })
+            .join(' ');
     }
 
     function sanitizeRuleSet(ruleSet) {
@@ -580,7 +580,7 @@ export function decodeStyleTags(text, { prefix } = { prefix: '.mes_text ' }) {
         }
 
         if (Array.isArray(ruleSet.rules)) {
-            ruleSet.rules = ruleSet.rules.filter(rule => rule.type !== 'import');
+            ruleSet.rules = ruleSet.rules.filter((rule) => rule.type !== 'import');
 
             for (const mediaRule of ruleSet.rules) {
                 sanitizeRuleSet(mediaRule);
@@ -629,9 +629,7 @@ class StylesPreference {
      * @returns {boolean} True if preference exists, false otherwise
      */
     exists() {
-        return this.avatarId
-            ? accountStorage.getItem(this.key) !== null
-            : true; // No character == assume preference is set
+        return this.avatarId ? accountStorage.getItem(this.key) !== null : true; // No character == assume preference is set
     }
 
     /**
@@ -639,9 +637,7 @@ class StylesPreference {
      * @returns {boolean} True if global styles are allowed, false otherwise
      */
     get() {
-        return this.avatarId
-            ? accountStorage.getItem(this.key) === 'true'
-            : false; // Always disabled when creating a new character
+        return this.avatarId ? accountStorage.getItem(this.key) === 'true' : false; // Always disabled when creating a new character
     }
 
     /**
@@ -793,8 +789,8 @@ function getStyleContentsFromMarkdown(text) {
     const parsedDocument = new DOMParser().parseFromString(html, 'text/html');
     const styleElements = Array.from(parsedDocument.querySelectorAll('style'));
     return styleElements
-        .filter(s => s.textContent.trim().length > 0)
-        .map(s => s.textContent.trim())
+        .filter((s) => s.textContent.trim().length > 0)
+        .map((s) => s.textContent.trim())
         .join('\n\n');
 }
 
@@ -918,7 +914,7 @@ function expandMessageMedia(messageId, mediaIndex) {
     mediaContainer.classList.add('img_enlarged_container');
     mediaContainer.append(mediaHolder);
 
-    mediaElement.addEventListener('click', event => {
+    mediaElement.addEventListener('click', (event) => {
         const shouldZoom = !mediaElement.classList.contains('zoomed') && mediaElement.nodeName === 'IMG';
         mediaElement.classList.toggle('zoomed', shouldZoom);
         event.stopPropagation();
@@ -930,7 +926,7 @@ function expandMessageMedia(messageId, mediaIndex) {
         mediaTitleCode.classList.add('img_enlarged_title', 'txt');
         mediaTitleCode.textContent = title;
         mediaTitlePre.append(mediaTitleCode);
-        mediaTitleCode.addEventListener('click', event => {
+        mediaTitleCode.addEventListener('click', (event) => {
             event.stopPropagation();
         });
         mediaContainer.append(mediaTitlePre);
@@ -1156,16 +1152,27 @@ async function editAttachment(attachment, source, callback) {
     const template = $(await renderExtensionTemplateAsync('attachments', 'notepad'));
 
     let editedFileText = originalFileText;
-    template.find('[name="notepadFileContent"]').val(editedFileText).on('input', function () {
-        editedFileText = String($(this).val());
-    });
+    template
+        .find('[name="notepadFileContent"]')
+        .val(editedFileText)
+        .on('input', function () {
+            editedFileText = String($(this).val());
+        });
 
     let editedFileName = attachment.name;
-    template.find('[name="notepadFileName"]').val(editedFileName).on('input', function () {
-        editedFileName = String($(this).val());
-    });
+    template
+        .find('[name="notepadFileName"]')
+        .val(editedFileName)
+        .on('input', function () {
+            editedFileName = String($(this).val());
+        });
 
-    const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', { wide: true, large: true, okButton: 'Save', cancelButton: 'Cancel' });
+    const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+        wide: true,
+        large: true,
+        okButton: 'Save',
+        cancelButton: 'Cancel',
+    });
 
     if (result !== POPUP_RESULT.AFFIRMATIVE) {
         return;
@@ -1175,7 +1182,7 @@ async function editAttachment(attachment, source, callback) {
         return;
     }
 
-    const nullCallback = () => { };
+    const nullCallback = () => {};
     await deleteAttachment(attachment, source, nullCallback, false);
     const file = new File([editedFileText], editedFileName, { type: 'text/plain' });
     await uploadFileAttachmentToServer(file, source);
@@ -1205,7 +1212,9 @@ async function downloadAttachment(attachment) {
  */
 function enableAttachment(attachment, callback) {
     ensureAttachmentsExist();
-    extension_settings.disabled_attachments = extension_settings.disabled_attachments.filter(url => url !== attachment.url);
+    extension_settings.disabled_attachments = extension_settings.disabled_attachments.filter(
+        (url) => url !== attachment.url,
+    );
     saveSettingsDebounced();
     callback();
 }
@@ -1232,12 +1241,22 @@ function disableAttachment(attachment, callback) {
 async function moveAttachment(attachment, source, callback) {
     let selectedTarget = source;
     const targets = getAvailableTargets();
-    const template = $(await renderExtensionTemplateAsync('attachments', 'move-attachment', { name: attachment.name, targets }));
-    template.find('.moveAttachmentTarget').val(source).on('input', function () {
-        selectedTarget = String($(this).val());
-    });
+    const template = $(
+        await renderExtensionTemplateAsync('attachments', 'move-attachment', { name: attachment.name, targets }),
+    );
+    template
+        .find('.moveAttachmentTarget')
+        .val(source)
+        .on('input', function () {
+            selectedTarget = String($(this).val());
+        });
 
-    const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', { wide: false, large: false, okButton: 'Move', cancelButton: 'Cancel' });
+    const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+        wide: false,
+        large: false,
+        okButton: 'Move',
+        cancelButton: 'Cancel',
+    });
 
     if (result !== POPUP_RESULT.AFFIRMATIVE) {
         console.debug('Move attachment cancelled');
@@ -1251,7 +1270,7 @@ async function moveAttachment(attachment, source, callback) {
 
     const content = await getFileAttachment(attachment.url);
     const file = new File([content], attachment.name, { type: 'text/plain' });
-    await deleteAttachment(attachment, source, () => { }, false);
+    await deleteAttachment(attachment, source, () => {}, false);
     await uploadFileAttachmentToServer(file, selectedTarget);
     callback();
 }
@@ -1285,12 +1304,20 @@ export async function deleteAttachment(attachment, source, callback, confirm = t
             saveMetadataDebounced();
             break;
         case 'character':
-            extension_settings.character_attachments[characters[this_chid]?.avatar] = extension_settings.character_attachments[characters[this_chid]?.avatar].filter((a) => a.url !== attachment.url);
+            extension_settings.character_attachments[characters[this_chid]?.avatar] =
+                extension_settings.character_attachments[characters[this_chid]?.avatar].filter(
+                    (a) => a.url !== attachment.url,
+                );
             break;
     }
 
-    if (Array.isArray(extension_settings.disabled_attachments) && extension_settings.disabled_attachments.includes(attachment.url)) {
-        extension_settings.disabled_attachments = extension_settings.disabled_attachments.filter(url => url !== attachment.url);
+    if (
+        Array.isArray(extension_settings.disabled_attachments) &&
+        extension_settings.disabled_attachments.includes(attachment.url)
+    ) {
+        extension_settings.disabled_attachments = extension_settings.disabled_attachments.filter(
+            (url) => url !== attachment.url,
+        );
         saveSettingsDebounced();
     }
 
@@ -1305,7 +1332,7 @@ export async function deleteAttachment(attachment, source, callback, confirm = t
  * @returns {boolean} True if attachment is disabled, false otherwise.
  */
 function isAttachmentDisabled(attachment) {
-    return extension_settings.disabled_attachments.some(url => url === attachment?.url);
+    return extension_settings.disabled_attachments.some((url) => url === attachment?.url);
 }
 
 /**
@@ -1373,12 +1400,24 @@ async function openAttachmentManager() {
             attachmentTemplate.find('.attachmentListItemSize').text(humanFileSize(attachment.size));
             attachmentTemplate.find('.attachmentListItemCreated').text(new Date(attachment.created).toLocaleString());
             attachmentTemplate.find('.viewAttachmentButton').on('click', () => openFilePopup(attachment));
-            attachmentTemplate.find('.editAttachmentButton').on('click', () => editAttachment(attachment, source, renderAttachments));
-            attachmentTemplate.find('.deleteAttachmentButton').on('click', () => deleteAttachment(attachment, source, renderAttachments));
+            attachmentTemplate
+                .find('.editAttachmentButton')
+                .on('click', () => editAttachment(attachment, source, renderAttachments));
+            attachmentTemplate
+                .find('.deleteAttachmentButton')
+                .on('click', () => deleteAttachment(attachment, source, renderAttachments));
             attachmentTemplate.find('.downloadAttachmentButton').on('click', () => downloadAttachment(attachment));
-            attachmentTemplate.find('.moveAttachmentButton').on('click', () => moveAttachment(attachment, source, renderAttachments));
-            attachmentTemplate.find('.enableAttachmentButton').toggle(isDisabled).on('click', () => enableAttachment(attachment, renderAttachments));
-            attachmentTemplate.find('.disableAttachmentButton').toggle(!isDisabled).on('click', () => disableAttachment(attachment, renderAttachments));
+            attachmentTemplate
+                .find('.moveAttachmentButton')
+                .on('click', () => moveAttachment(attachment, source, renderAttachments));
+            attachmentTemplate
+                .find('.enableAttachmentButton')
+                .toggle(isDisabled)
+                .on('click', () => enableAttachment(attachment, renderAttachments));
+            attachmentTemplate
+                .find('.disableAttachmentButton')
+                .toggle(!isDisabled)
+                .on('click', () => disableAttachment(attachment, renderAttachments));
             template.find(sources[source]).append(attachmentTemplate);
 
             if (selected.includes(attachment.url)) {
@@ -1423,38 +1462,40 @@ async function openAttachmentManager() {
             modal.append(buttonTemplate);
         }
 
-        const modalButtonData = Object.entries(sources).map(entry => {
-            const [source, selector] = entry;
-            const button = template.find(selector).find('.openActionModalButton').get(0);
+        const modalButtonData = Object.entries(sources)
+            .map((entry) => {
+                const [source, selector] = entry;
+                const button = template.find(selector).find('.openActionModalButton').get(0);
 
-            if (!button) {
-                return;
-            }
-
-            const bodyListener = (e) => {
-                if (modal.is(':visible') && (!$(e.target).closest('.openActionModalButton').length)) {
-                    modal.hide();
+                if (!button) {
+                    return;
                 }
 
-                // Replay a click if the modal was already open by another button
-                if ($(e.target).closest('.openActionModalButton').length && !modal.is(':visible')) {
-                    modal.show();
-                }
-            };
-            document.body.addEventListener('click', bodyListener);
+                const bodyListener = (e) => {
+                    if (modal.is(':visible') && !$(e.target).closest('.openActionModalButton').length) {
+                        modal.hide();
+                    }
 
-            const popper = Popper.createPopper(button, modal.get(0), { placement: 'bottom-end' });
-            button.addEventListener('click', () => {
-                modal.attr('data-attachment-manager-target', source);
-                modal.toggle();
-                popper.update();
-            });
+                    // Replay a click if the modal was already open by another button
+                    if ($(e.target).closest('.openActionModalButton').length && !modal.is(':visible')) {
+                        modal.show();
+                    }
+                };
+                document.body.addEventListener('click', bodyListener);
 
-            return { popper, bodyListener };
-        }).filter(Boolean);
+                const popper = Popper.createPopper(button, modal.get(0), { placement: 'bottom-end' });
+                button.addEventListener('click', () => {
+                    modal.attr('data-attachment-manager-target', source);
+                    modal.toggle();
+                    popper.update();
+                });
+
+                return { popper, bodyListener };
+            })
+            .filter(Boolean);
 
         return () => {
-            modalButtonData.forEach(p => {
+            modalButtonData.forEach((p) => {
                 const { popper, bodyListener } = p;
                 popper.destroy();
                 document.body.removeEventListener('click', bodyListener);
@@ -1491,11 +1532,21 @@ async function openAttachmentManager() {
         let selectedTarget = ATTACHMENT_SOURCE.GLOBAL;
         const targets = getAvailableTargets();
 
-        const targetSelectTemplate = $(await renderExtensionTemplateAsync('attachments', 'files-dropped', { count: files.length, targets: targets }));
+        const targetSelectTemplate = $(
+            await renderExtensionTemplateAsync('attachments', 'files-dropped', {
+                count: files.length,
+                targets: targets,
+            }),
+        );
         targetSelectTemplate.find('.droppedFilesTarget').on('input', function () {
             selectedTarget = String($(this).val());
         });
-        const result = await callGenericPopup(targetSelectTemplate, POPUP_TYPE.CONFIRM, '', { wide: false, large: false, okButton: 'Upload', cancelButton: 'Cancel' });
+        const result = await callGenericPopup(targetSelectTemplate, POPUP_TYPE.CONFIRM, '', {
+            wide: false,
+            large: false,
+            okButton: 'Upload',
+            cancelButton: 'Cancel',
+        });
         if (result !== POPUP_RESULT.AFFIRMATIVE) {
             console.log('File upload cancelled');
             return;
@@ -1529,7 +1580,9 @@ async function openAttachmentManager() {
     });
     function handleBulkAction(action) {
         return async () => {
-            const selectedAttachments = document.querySelectorAll('.attachmentListItemCheckboxContainer .attachmentListItemCheckbox:checked');
+            const selectedAttachments = document.querySelectorAll(
+                '.attachmentListItemCheckboxContainer .attachmentListItemCheckbox:checked',
+            );
 
             if (selectedAttachments.length === 0) {
                 toastr.info(t`No attachments selected.`, t`Data Bank`);
@@ -1552,35 +1605,46 @@ async function openAttachmentManager() {
                 }
                 const url = listItem.dataset.attachmentUrl;
                 const source = listItem.dataset.attachmentSource;
-                const attachment = attachments.find(a => a.url === url);
+                const attachment = attachments.find((a) => a.url === url);
                 if (!attachment) {
                     return;
                 }
                 await action.perform(attachment, source);
             });
 
-            document.querySelectorAll('.attachmentListItemCheckbox, .attachmentsBulkEditCheckbox').forEach(checkbox => {
-                if (checkbox instanceof HTMLInputElement) {
-                    checkbox.checked = false;
-                }
-            });
+            document
+                .querySelectorAll('.attachmentListItemCheckbox, .attachmentsBulkEditCheckbox')
+                .forEach((checkbox) => {
+                    if (checkbox instanceof HTMLInputElement) {
+                        checkbox.checked = false;
+                    }
+                });
 
             await renderAttachments();
         };
     }
 
-    template.find('.bulkActionDisable').on('click', handleBulkAction({
-        perform: (attachment) => disableAttachment(attachment, () => { }),
-    }));
+    template.find('.bulkActionDisable').on(
+        'click',
+        handleBulkAction({
+            perform: (attachment) => disableAttachment(attachment, () => {}),
+        }),
+    );
 
-    template.find('.bulkActionEnable').on('click', handleBulkAction({
-        perform: (attachment) => enableAttachment(attachment, () => { }),
-    }));
+    template.find('.bulkActionEnable').on(
+        'click',
+        handleBulkAction({
+            perform: (attachment) => enableAttachment(attachment, () => {}),
+        }),
+    );
 
-    template.find('.bulkActionDelete').on('click', handleBulkAction({
-        confirmMessage: 'Are you sure you want to delete the selected attachments?',
-        perform: async (attachment, source) => await deleteAttachment(attachment, source, () => { }, false),
-    }));
+    template.find('.bulkActionDelete').on(
+        'click',
+        handleBulkAction({
+            confirmMessage: 'Are you sure you want to delete the selected attachments?',
+            perform: async (attachment, source) => await deleteAttachment(attachment, source, () => {}, false),
+        }),
+    );
 
     template.find('.bulkActionSelectAll').on('click', () => {
         $('.attachmentListItemCheckbox:visible').each((_, checkbox) => {
@@ -1600,7 +1664,12 @@ async function openAttachmentManager() {
     const cleanupFn = await renderButtons();
     await verifyAttachments();
     await renderAttachments();
-    await callGenericPopup(template, POPUP_TYPE.TEXT, '', { wide: true, large: true, okButton: 'Close', allowVerticalScrolling: true });
+    await callGenericPopup(template, POPUP_TYPE.TEXT, '', {
+        wide: true,
+        large: true,
+        okButton: 'Close',
+        allowVerticalScrolling: true,
+    });
 
     cleanupFn();
     dragDropHandler.destroy();
@@ -1762,7 +1831,9 @@ export function getDataBankAttachments(includeDisabled = false) {
     const chatAttachments = chat_metadata.attachments ?? [];
     const characterAttachments = extension_settings.character_attachments?.[characters[this_chid]?.avatar] ?? [];
 
-    return [...globalAttachments, ...chatAttachments, ...characterAttachments].filter(x => includeDisabled || !isAttachmentDisabled(x));
+    return [...globalAttachments, ...chatAttachments, ...characterAttachments].filter(
+        (x) => includeDisabled || !isAttachmentDisabled(x),
+    );
 }
 
 /**
@@ -1787,7 +1858,7 @@ export function getDataBankAttachmentsForSource(source, includeDisabled = true) 
         return [];
     }
 
-    return getBySource().filter(x => includeDisabled || !isAttachmentDisabled(x));
+    return getBySource().filter((x) => includeDisabled || !isAttachmentDisabled(x));
 }
 
 /**
@@ -1808,7 +1879,7 @@ async function verifyAttachments() {
 async function verifyAttachmentsForSource(source) {
     try {
         const attachments = getDataBankAttachmentsForSource(source);
-        const urls = attachments.map(a => a.url);
+        const urls = attachments.map((a) => a.url);
         const response = await fetch('/api/files/verify', {
             method: 'POST',
             headers: getRequestHeaders(),
@@ -1824,7 +1895,7 @@ async function verifyAttachmentsForSource(source) {
         for (const attachment of attachments) {
             if (verifiedUrls[attachment.url] === false) {
                 console.log('Deleting orphaned attachment', attachment);
-                await deleteAttachment(attachment, source, () => { }, false);
+                await deleteAttachment(attachment, source, () => {}, false);
             }
         }
     } catch (error) {
@@ -1894,20 +1965,27 @@ export function addDOMPurifyHooks() {
 
         /* Retain the classes on UI elements of messages that interact with the main UI */
         const permittedNodeTypes = ['BUTTON', 'DIV'];
-        if (config.MESSAGE_ALLOW_SYSTEM_UI && node.classList.contains('menu_button') && permittedNodeTypes.includes(node.nodeName)) {
+        if (
+            config.MESSAGE_ALLOW_SYSTEM_UI &&
+            node.classList.contains('menu_button') &&
+            permittedNodeTypes.includes(node.nodeName)
+        ) {
             return;
         }
 
         switch (data.attrName) {
             case 'class': {
                 if (data.attrValue) {
-                    data.attrValue = data.attrValue.split(' ').map((v) => {
-                        if (v.startsWith('fa-') || v.startsWith('note-') || v === 'monospace') {
-                            return v;
-                        }
+                    data.attrValue = data.attrValue
+                        .split(' ')
+                        .map((v) => {
+                            if (v.startsWith('fa-') || v.startsWith('note-') || v === 'monospace') {
+                                return v;
+                            }
 
-                        return 'custom-' + v;
-                    }).join(' ');
+                            return 'custom-' + v;
+                        })
+                        .join(' ');
                 }
                 break;
             }
@@ -1969,44 +2047,46 @@ export function addDOMPurifyHooks() {
             case 'TRACK':
             case 'EMBED':
             case 'OBJECT':
-            case 'IMG': {
-                const isExternalUrl = (url) => (url.indexOf('://') > 0 || url.indexOf('//') === 0) && !url.startsWith(window.location.origin);
-                const src = node.getAttribute('src');
-                const data = node.getAttribute('data');
-                const srcset = node.getAttribute('srcset');
+            case 'IMG':
+                {
+                    const isExternalUrl = (url) =>
+                        (url.indexOf('://') > 0 || url.indexOf('//') === 0) && !url.startsWith(window.location.origin);
+                    const src = node.getAttribute('src');
+                    const data = node.getAttribute('data');
+                    const srcset = node.getAttribute('srcset');
 
-                if (srcset) {
-                    const srcsetUrls = srcset.split(',');
+                    if (srcset) {
+                        const srcsetUrls = srcset.split(',');
 
-                    for (const srcsetUrl of srcsetUrls) {
-                        const [url] = srcsetUrl.trim().split(' ');
+                        for (const srcsetUrl of srcsetUrls) {
+                            const [url] = srcsetUrl.trim().split(' ');
 
-                        if (isExternalUrl(url)) {
-                            console.warn('External media blocked', url);
-                            node.remove();
-                            mediaBlocked = true;
-                            break;
+                            if (isExternalUrl(url)) {
+                                console.warn('External media blocked', url);
+                                node.remove();
+                                mediaBlocked = true;
+                                break;
+                            }
                         }
                     }
-                }
 
-                if (src && isExternalUrl(src)) {
-                    console.warn('External media blocked', src);
-                    mediaBlocked = true;
-                    node.remove();
-                }
+                    if (src && isExternalUrl(src)) {
+                        console.warn('External media blocked', src);
+                        mediaBlocked = true;
+                        node.remove();
+                    }
 
-                if (data && isExternalUrl(data)) {
-                    console.warn('External media blocked', data);
-                    mediaBlocked = true;
-                    node.remove();
-                }
+                    if (data && isExternalUrl(data)) {
+                        console.warn('External media blocked', data);
+                        mediaBlocked = true;
+                        node.remove();
+                    }
 
-                if (mediaBlocked && (node instanceof HTMLMediaElement)) {
-                    node.autoplay = false;
-                    node.pause();
+                    if (mediaBlocked && node instanceof HTMLMediaElement) {
+                        node.autoplay = false;
+                        node.pause();
+                    }
                 }
-            }
                 break;
         }
 
@@ -2122,12 +2202,13 @@ export function initChatUtilities() {
             user_name: 'unused',
             character_name: 'unused',
         };
-        const chatToSave = [
-            chatHeader,
-            ...chat.filter(x => x?.extra?.type !== system_message_types.ASSISTANT_NOTE),
-        ];
+        const chatToSave = [chatHeader, ...chat.filter((x) => x?.extra?.type !== system_message_types.ASSISTANT_NOTE)];
 
-        download(chatToSave.map((m) => JSON.stringify(m)).join('\n'), `Assistant - ${humanizedDateTime()}.jsonl`, 'application/json');
+        download(
+            chatToSave.map((m) => JSON.stringify(m)).join('\n'),
+            `Assistant - ${humanizedDateTime()}.jsonl`,
+            'application/json',
+        );
     });
 
     $(document).on('click', '.assistant_note_import', async function () {
@@ -2139,8 +2220,8 @@ export function initChatUtilities() {
 
             try {
                 const text = await getFileText(file);
-                const lines = text.split('\n').filter(line => line.trim() !== '');
-                const messages = lines.map(line => JSON.parse(line));
+                const lines = text.split('\n').filter((line) => line.trim() !== '');
+                const messages = lines.map((line) => JSON.parse(line));
                 const metadata = messages.shift()?.chat_metadata || {};
                 messages.unshift(getSystemMessageByType(system_message_types.ASSISTANT_NOTE));
                 await clearChat();
@@ -2174,7 +2255,7 @@ export function initChatUtilities() {
 
         $fileInput.off('change').on('change', async () => {
             for (const file of fileInput.files) {
-                if (!Array.from(dataTransfer.files).some(f => isSameFile(f, file))) {
+                if (!Array.from(dataTransfer.files).some((f) => isSameFile(f, file))) {
                     dataTransfer.items.add(file);
                 }
             }
@@ -2283,7 +2364,9 @@ export function initChatUtilities() {
         const entityId = getCurrentEntityId();
         if (!entityId) return;
         power_user.external_media_allowed_overrides.push(entityId);
-        power_user.external_media_forbidden_overrides = power_user.external_media_forbidden_overrides.filter((v) => v !== entityId);
+        power_user.external_media_forbidden_overrides = power_user.external_media_forbidden_overrides.filter(
+            (v) => v !== entityId,
+        );
         saveSettingsDebounced();
         reloadCurrentChat();
     });
@@ -2291,15 +2374,21 @@ export function initChatUtilities() {
         const entityId = getCurrentEntityId();
         if (!entityId) return;
         power_user.external_media_forbidden_overrides.push(entityId);
-        power_user.external_media_allowed_overrides = power_user.external_media_allowed_overrides.filter((v) => v !== entityId);
+        power_user.external_media_allowed_overrides = power_user.external_media_allowed_overrides.filter(
+            (v) => v !== entityId,
+        );
         saveSettingsDebounced();
         reloadCurrentChat();
     });
     $(document).on('input', '#forbid_media_override_global', function () {
         const entityId = getCurrentEntityId();
         if (!entityId) return;
-        power_user.external_media_allowed_overrides = power_user.external_media_allowed_overrides.filter((v) => v !== entityId);
-        power_user.external_media_forbidden_overrides = power_user.external_media_forbidden_overrides.filter((v) => v !== entityId);
+        power_user.external_media_allowed_overrides = power_user.external_media_allowed_overrides.filter(
+            (v) => v !== entityId,
+        );
+        power_user.external_media_forbidden_overrides = power_user.external_media_forbidden_overrides.filter(
+            (v) => v !== entityId,
+        );
         saveSettingsDebounced();
         reloadCurrentChat();
     });
@@ -2389,7 +2478,7 @@ export function initChatUtilities() {
 
         // Preserve existing non-duplicate files in the input
         for (const file of files) {
-            if (!Array.from(dataTransfer.files).some(f => isSameFile(f, file))) {
+            if (!Array.from(dataTransfer.files).some((f) => isSameFile(f, file))) {
                 dataTransfer.items.add(file);
             }
         }

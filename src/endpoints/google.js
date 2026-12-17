@@ -24,8 +24,8 @@ function createWavHeader(dataSize, sampleRate, numChannels = 1, bitsPerSample = 
     header.writeUInt16LE(1, 20);
     header.writeUInt16LE(numChannels, 22);
     header.writeUInt32LE(sampleRate, 24);
-    header.writeUInt32LE(sampleRate * numChannels * bitsPerSample / 8, 28);
-    header.writeUInt16LE(numChannels * bitsPerSample / 8, 32);
+    header.writeUInt32LE((sampleRate * numChannels * bitsPerSample) / 8, 28);
+    header.writeUInt16LE((numChannels * bitsPerSample) / 8, 32);
     header.writeUInt16LE(bitsPerSample, 34);
     header.write('data', 36);
     header.writeUInt32LE(dataSize, 40);
@@ -181,9 +181,10 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
             // Express mode: use API key parameter
             const keyParam = authHeader.replace('Bearer ', '');
             const projectId = request.body.vertexai_express_project_id;
-            baseUrl = region === 'global'
-                ? 'https://aiplatform.googleapis.com/v1'
-                : `https://${region}-aiplatform.googleapis.com/v1`;
+            baseUrl =
+                region === 'global'
+                    ? 'https://aiplatform.googleapis.com/v1'
+                    : `https://${region}-aiplatform.googleapis.com/v1`;
             url = projectId
                 ? `${baseUrl}/projects/${projectId}/locations/${region}/publishers/google/models/${model}:${endpoint}`
                 : `${baseUrl}/publishers/google/models/${model}:${endpoint}`;
@@ -204,9 +205,10 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
                 throw new Error('Failed to extract project ID from Service Account JSON.', { cause: error });
             }
             // Handle global region differently - no region prefix in hostname
-            baseUrl = region === 'global'
-                ? 'https://aiplatform.googleapis.com/v1'
-                : `https://${region}-aiplatform.googleapis.com/v1`;
+            baseUrl =
+                region === 'global'
+                    ? 'https://aiplatform.googleapis.com/v1'
+                    : `https://${region}-aiplatform.googleapis.com/v1`;
             url = `${baseUrl}/projects/${projectId}/locations/${region}/publishers/google/models/${model}:${endpoint}`;
             headers['Authorization'] = authHeader;
         } else {
@@ -218,7 +220,9 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
         }
     } else {
         // Google AI Studio
-        const apiKey = request.body.reverse_proxy ? request.body.proxy_password : readSecret(request.user.directories, SECRET_KEYS.MAKERSUITE);
+        const apiKey = request.body.reverse_proxy
+            ? request.body.proxy_password
+            : readSecret(request.user.directories, SECRET_KEYS.MAKERSUITE);
         const apiUrl = trimTrailingSlash(request.body.reverse_proxy || API_MAKERSUITE);
         const apiVersion = getConfigValue('gemini.apiVersion', 'v1beta');
         baseUrl = `${apiUrl}/${apiVersion}`;
@@ -239,17 +243,20 @@ router.post('/caption-image', async (request, response) => {
         const { url, headers, apiName, safetySettings } = await getGoogleApiConfig(request, model);
 
         const body = {
-            contents: [{
-                role: 'user',
-                parts: [
-                    { text: request.body.prompt },
-                    {
-                        inlineData: {
-                            mimeType: mimeType,
-                            data: base64Data,
+            contents: [
+                {
+                    role: 'user',
+                    parts: [
+                        { text: request.body.prompt },
+                        {
+                            inlineData: {
+                                mimeType: mimeType,
+                                data: base64Data,
+                            },
                         },
-                    }],
-            }],
+                    ],
+                },
+            ],
             safetySettings: safetySettings,
         };
 
@@ -299,7 +306,7 @@ router.post('/generate-voice', async (request, response) => {
 
         const result = await speak(text, { to: voice, forceBatch: false });
         const buffer = Array.isArray(result)
-            ? Buffer.concat(result.map(x => new Uint8Array(Buffer.from(x.toString(), 'base64'))))
+            ? Buffer.concat(result.map((x) => new Uint8Array(Buffer.from(x.toString(), 'base64'))))
             : Buffer.from(result.toString(), 'base64');
 
         response.setHeader('Content-Type', 'audio/mpeg');
@@ -361,10 +368,12 @@ router.post('/generate-native-tts', async (request, response) => {
         console.debug(`${apiName} TTS request`, { model, text, voice });
 
         const requestBody = {
-            contents: [{
-                role: 'user',
-                parts: [{ text: text }],
-            }],
+            contents: [
+                {
+                    role: 'user',
+                    parts: [{ text: text }],
+                },
+            ],
             generationConfig: {
                 responseModalities: ['AUDIO'],
                 speechConfig: {
@@ -442,14 +451,16 @@ router.post('/generate-image', async (request, response) => {
         const personGeneration = getConfigValue('gemini.image.personGeneration', 'allow_adult');
 
         const requestBody = {
-            instances: [{
-                prompt: request.body.prompt || '',
-            }],
+            instances: [
+                {
+                    prompt: request.body.prompt || '',
+                },
+            ],
             parameters: {
                 sampleCount: 1,
                 seed: isVertex ? Number(request.body.seed ?? Math.floor(Math.random() * 1000000)) : undefined,
                 enhancePrompt: isVertex ? Boolean(request.body.enhance ?? false) : undefined,
-                negativePrompt: isVertex ? (request.body.negative_prompt || undefined) : undefined,
+                negativePrompt: isVertex ? request.body.negative_prompt || undefined : undefined,
                 aspectRatio: String(request.body.aspect_ratio || '1:1'),
                 personGeneration: !isDeprecated && personGeneration ? personGeneration : undefined,
                 language: isVertex ? 'auto' : undefined,
@@ -512,9 +523,11 @@ router.post('/generate-video', async (request, response) => {
         const upperBound = isVeo3 ? 8 : 8;
 
         const requestBody = {
-            instances: [{
-                prompt: String(request.body.prompt || ''),
-            }],
+            instances: [
+                {
+                    prompt: String(request.body.prompt || ''),
+                },
+            ],
             parameters: {
                 negativePrompt: String(request.body.negative_prompt || ''),
                 durationSeconds: lodash.clamp(Number(request.body.seconds || 6), lowerBound, upperBound),
@@ -533,7 +546,10 @@ router.post('/generate-video', async (request, response) => {
 
         if (!videoJobResponse.ok) {
             const errorText = await videoJobResponse.text();
-            console.warn(`${apiName} video generation error: ${videoJobResponse.status} ${videoJobResponse.statusText}`, errorText);
+            console.warn(
+                `${apiName} video generation error: ${videoJobResponse.status} ${videoJobResponse.statusText}`,
+                errorText,
+            );
             return response.status(500).send('Video generation request failed');
         }
 
@@ -557,7 +573,11 @@ router.post('/generate-video', async (request, response) => {
             await delay(5000 + attempt * 1000);
 
             if (useVertexAi) {
-                const { url: pollUrl, headers: pollHeaders } = await getGoogleApiConfig(request, model, 'fetchPredictOperation');
+                const { url: pollUrl, headers: pollHeaders } = await getGoogleApiConfig(
+                    request,
+                    model,
+                    'fetchPredictOperation',
+                );
 
                 const pollResponse = await fetch(pollUrl, {
                     method: 'POST',
@@ -567,7 +587,10 @@ router.post('/generate-video', async (request, response) => {
 
                 if (!pollResponse.ok) {
                     const errorText = await pollResponse.text();
-                    console.warn(`${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`, errorText);
+                    console.warn(
+                        `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
+                        errorText,
+                    );
                     return response.status(500).send('Video job status request failed');
                 }
 
@@ -595,7 +618,10 @@ router.post('/generate-video', async (request, response) => {
 
                 if (!pollResponse.ok) {
                     const errorText = await pollResponse.text();
-                    console.warn(`${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`, errorText);
+                    console.warn(
+                        `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
+                        errorText,
+                    );
                     return response.status(500).send('Video job status request failed');
                 }
 
@@ -620,7 +646,9 @@ router.post('/generate-video', async (request, response) => {
                     });
 
                     if (!videoResponse.ok) {
-                        console.warn(`${apiName} video fetch error: ${videoResponse.status} ${videoResponse.statusText}`);
+                        console.warn(
+                            `${apiName} video fetch error: ${videoResponse.status} ${videoResponse.statusText}`,
+                        );
                         return response.status(500).send('Video fetch request failed');
                     }
 

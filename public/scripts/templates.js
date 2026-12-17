@@ -57,7 +57,13 @@ function getUrlAsync(url) {
  * @param {boolean} fullPath Should the template ID be treated as a full path or a relative path
  * @returns {Promise<string>} Rendered template
  */
-export async function renderTemplateAsync(templateId, templateData = {}, sanitize = true, localize = true, fullPath = false) {
+export async function renderTemplateAsync(
+    templateId,
+    templateData = {},
+    sanitize = true,
+    localize = true,
+    fullPath = false,
+) {
     async function fetchTemplateAsync(pathToTemplate) {
         let template = TEMPLATE_CACHE.get(pathToTemplate);
         if (!template) {

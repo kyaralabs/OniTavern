@@ -46,7 +46,8 @@ export function registerVariableMacros() {
                 description: 'The value to add to the local variable.',
             },
         ],
-        description: 'Adds a value to an existing local variable (numeric or string append). If the variable does not exist, it will be created.',
+        description:
+            'Adds a value to an existing local variable (numeric or string append). If the variable does not exist, it will be created.',
         returns: '',
         exampleUsage: ['{{addvar::mystrvar::foo}}', '{{addvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
@@ -65,7 +66,8 @@ export function registerVariableMacros() {
                 description: 'The name of the local variable to increment.',
             },
         ],
-        description: 'Increments a local variable by 1 and returns the new value. If the variable does not exist, it will be created.',
+        description:
+            'Increments a local variable by 1 and returns the new value. If the variable does not exist, it will be created.',
         returns: 'The new value of the local variable.',
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{incvar::myintvar}}', '{{incvar some-local-int-var}}'],
@@ -85,7 +87,8 @@ export function registerVariableMacros() {
                 description: 'The name of the local variable to decrement.',
             },
         ],
-        description: 'Decrements a local variable by 1 and returns the new value. If the variable does not exist, it will be created.',
+        description:
+            'Decrements a local variable by 1 and returns the new value. If the variable does not exist, it will be created.',
         returns: 'The new value of the local variable.',
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{decvar::myintvar}}', '{{decvar some-local-int-var}}'],
@@ -176,7 +179,8 @@ export function registerVariableMacros() {
                 description: 'The value to set at the specified key or index.',
             },
         ],
-        description: 'Sets a value at a specific key or index in a local object or array. If the variable does not exist, it will be created based on the type of the key.',
+        description:
+            'Sets a value at a specific key or index in a local object or array. If the variable does not exist, it will be created based on the type of the key.',
         returns: '',
         exampleUsage: ['{{setvarkey::myarray::0::foo}}', '{{setvarkey::myobj::uniquekey::somevalue}}'],
         handler: ({ unnamedArgs: [name, key, value] }) => {
@@ -250,7 +254,8 @@ export function registerVariableMacros() {
                 description: 'The value to add to the global variable.',
             },
         ],
-        description: 'Adds a value to an existing global variable (numeric or string append). If the variable does not exist, it will be created.',
+        description:
+            'Adds a value to an existing global variable (numeric or string append). If the variable does not exist, it will be created.',
         returns: '',
         exampleUsage: ['{{addglobalvar::mystrvar::foo}}', '{{addglobalvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
@@ -269,7 +274,8 @@ export function registerVariableMacros() {
                 description: 'The name of the global variable to increment.',
             },
         ],
-        description: 'Increments a global variable by 1 and returns the new value. If the variable does not exist, it will be created.',
+        description:
+            'Increments a global variable by 1 and returns the new value. If the variable does not exist, it will be created.',
         returns: 'The new value of the global variable.',
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{incglobalvar::myintvar}}', '{{incglobalvar some-global-int-var}}'],
@@ -289,7 +295,8 @@ export function registerVariableMacros() {
                 description: 'The name of the global variable to decrement.',
             },
         ],
-        description: 'Decrements a global variable by 1 and returns the new value. If the variable does not exist, it will be created.',
+        description:
+            'Decrements a global variable by 1 and returns the new value. If the variable does not exist, it will be created.',
         returns: 'The new value of the global variable.',
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{decglobalvar::myintvar}}', '{{decglobalvar some-global-int-var}}'],
@@ -380,7 +387,8 @@ export function registerVariableMacros() {
                 description: 'The value to set at the specified key or index.',
             },
         ],
-        description: 'Sets a value at a specific key or index in a global object or array variable. If the variable does not exist, it will be created based on the type of the key.',
+        description:
+            'Sets a value at a specific key or index in a global object or array variable. If the variable does not exist, it will be created based on the type of the key.',
         returns: '',
         exampleUsage: ['{{setglobalvarkey::myarray::0::foo}}', '{{setglobalvarkey::myobj::uniquekey::bar}}'],
         handler: ({ unnamedArgs: [name, key, value] }) => {

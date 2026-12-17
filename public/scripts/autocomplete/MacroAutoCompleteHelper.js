@@ -105,7 +105,7 @@ export function findUnclosedScopesRegex(text) {
         if (isClosing) {
             // Find matching opener in stack (case-insensitive)
             // When closing an outer scope, all inner unclosed scopes are implicitly closed
-            const matchIndex = stack.findLastIndex(s => s.name.toLowerCase() === name.toLowerCase());
+            const matchIndex = stack.findLastIndex((s) => s.name.toLowerCase() === name.toLowerCase());
             if (matchIndex !== -1) {
                 // Pop everything from matchIndex to end (inclusive) - closes the matched scope and all nested ones
                 stack.splice(matchIndex);
@@ -198,7 +198,7 @@ function filterOptionalScopes(unclosedScopes, textUpToCursor, isForced) {
     }
 
     // Filter out scopes where the scope content is optional
-    return unclosedScopes.filter(scope => !isScopeOptional(scope, textUpToCursor));
+    return unclosedScopes.filter((scope) => !isScopeOptional(scope, textUpToCursor));
 }
 
 /**
@@ -217,7 +217,6 @@ export function buildVariableShorthandOptions(context, opts = {}) {
     const isLocal = context.variablePrefix === '.';
     const scope = isLocal ? 'local' : 'global';
 
-
     // Always show the typed variable prefix as a non-completable option (like flags do)
     // This allows the details panel to show information about the prefix
     const prefixDef = VariableShorthandDefinitions.get(context.variablePrefix);
@@ -233,11 +232,11 @@ export function buildVariableShorthandOptions(context, opts = {}) {
     // If typing the variable name, suggest existing variables
     // Get existing variable names from the appropriate scope
     // Filter to only include names that are valid for shorthand syntax
-    const existingVariables = getVariableNames(scope)
-        .filter(name => isValidVariableShorthandName(name));
+    const existingVariables = getVariableNames(scope).filter((name) => isValidVariableShorthandName(name));
 
     // Check if the typed variable name exactly matches an existing variable
-    const variableNameMatchesExisting = context.variableName.length > 0 && existingVariables.includes(context.variableName);
+    const variableNameMatchesExisting =
+        context.variableName.length > 0 && existingVariables.includes(context.variableName);
 
     if (context.isTypingVariableName) {
         // Add existing variables that match the typed name
@@ -404,7 +403,12 @@ export function buildVariableShorthandOptions(context, opts = {}) {
 
     // If typing closing brace on a variable shorthand (without operator), show the current state
     // This handles cases like {{.Lila} or {{.Lila}}| where we want to show what was typed
-    if (context.isTypingClosingBrace && !context.isOperatorComplete && !context.isTypingOperator && !context.isTypingValue) {
+    if (
+        context.isTypingClosingBrace &&
+        !context.isOperatorComplete &&
+        !context.isTypingOperator &&
+        !context.isTypingValue
+    ) {
         // Show the current variable name as context (non-selectable)
         const varNameOption = new VariableNameAutoCompleteOption(context.variableName, scope, false);
         varNameOption.valueProvider = () => ''; // Context only
@@ -576,7 +580,7 @@ export function buildEnhancedMacroOptions(context, textUpToCursor, { isForced = 
     const shouldShowMatchingMacroDetails = isTypingArgs || isTypingClosingBrace;
 
     // Check if we're inside a scoped {{if}} for {{else}} selectability
-    const isInsideScopedIf = unclosedScopes.some(scope => scope.name === 'if');
+    const isInsideScopedIf = unclosedScopes.some((scope) => scope.name === 'if');
 
     // Track if any macro matches the identifier (for "no match" message)
     let hasMatchingMacro = false;
@@ -593,7 +597,7 @@ export function buildEnhancedMacroOptions(context, textUpToCursor, { isForced = 
         // Only pass context to the macro that matches the identifier being typed
         // This ensures argument hints only show for the relevant macro
         /** @type {MacroAutoCompleteContext|EnhancedMacroAutoCompleteOptions|null} */
-        let macroContext = (isExactMatch || isAliasMatch) ? context : null;
+        let macroContext = isExactMatch || isAliasMatch ? context : null;
 
         // If no context, we pass some options for additional details though
         if (!macroContext) {
@@ -696,12 +700,14 @@ export function buildIfConditionOptions(context, allMacros, macroInnerText) {
         name: '!',
         symbol: '🔁',
         description: 'Invert condition (NOT)',
-        detailedDescription: 'Inverts the condition result. If the condition is truthy, it becomes falsy, and vice versa.<br><br>Example: <code>{{if !myVar}}</code> executes when <code>myVar</code> is empty or zero.',
+        detailedDescription:
+            'Inverts the condition result. If the condition is truthy, it becomes falsy, and vice versa.<br><br>Example: <code>{{if !myVar}}</code> executes when <code>myVar</code> is empty or zero.',
         type: 'inverse',
     });
 
     // Check if condition starts with a variable shorthand prefix (with or without !)
-    const isTypingVariableShorthand = conditionAfterInversion.startsWith('.') || conditionAfterInversion.startsWith('$');
+    const isTypingVariableShorthand =
+        conditionAfterInversion.startsWith('.') || conditionAfterInversion.startsWith('$');
 
     if (isTypingVariableShorthand) {
         // User is typing a variable shorthand - reuse #buildVariableShorthandOptions
@@ -910,12 +916,11 @@ export function getVariableNames(scope) {
  * @param {BuildMacroAutoCompleteOptions} [options={}] - Optional pre-computed values.
  * @returns {Promise<AutoCompleteNameResult|null>}
  */
-export async function buildMacroAutoCompleteResult(text, cursorPos, {
-    macro = null,
-    textUpToCursor = null,
-    unclosedScopes = null,
-    isForced = false,
-} = {}) {
+export async function buildMacroAutoCompleteResult(
+    text,
+    cursorPos,
+    { macro = null, textUpToCursor = null, unclosedScopes = null, isForced = false } = {},
+) {
     // Compute textUpToCursor if not provided
     if (textUpToCursor === null) {
         textUpToCursor = text.slice(0, cursorPos);
@@ -1005,12 +1010,7 @@ export async function buildMacroAutoCompleteResult(text, cursorPos, {
                     scopedOption.valueProvider = () => '';
                     scopedOption.makeSelectable = false;
 
-                    return new AutoCompleteNameResult(
-                        scopedMacro.name,
-                        macro.start + 2,
-                        [scopedOption],
-                        false,
-                    );
+                    return new AutoCompleteNameResult(scopedMacro.name, macro.start + 2, [scopedOption], false);
                 }
             }
         }
@@ -1032,12 +1032,7 @@ export async function buildMacroAutoCompleteResult(text, cursorPos, {
                 closingOption.valueProvider = () => '';
                 closingOption.makeSelectable = false;
 
-                return new AutoCompleteNameResult(
-                    macroDef.name,
-                    macro.start + 2,
-                    [closingOption],
-                    false,
-                );
+                return new AutoCompleteNameResult(macroDef.name, macro.start + 2, [closingOption], false);
             }
         }
 
@@ -1112,12 +1107,14 @@ export async function buildMacroAutoCompleteResult(text, cursorPos, {
             resultStart,
             options,
             false,
-            () => isTypingVarShorthand
-                ? 'Enter a variable name for the condition'
-                : 'Use {{macro}} syntax for dynamic conditions',
-            () => isTypingVarShorthand
-                ? 'Enter a variable name or select from the list'
-                : 'Enter a macro name or {{macro}} for the condition',
+            () =>
+                isTypingVarShorthand
+                    ? 'Enter a variable name for the condition'
+                    : 'Use {{macro}} syntax for dynamic conditions',
+            () =>
+                isTypingVarShorthand
+                    ? 'Enter a variable name or select from the list'
+                    : 'Enter a macro name or {{macro}} for the condition',
         );
     }
 
@@ -1171,7 +1168,8 @@ export async function buildMacroAutoCompleteResult(text, cursorPos, {
                 resultStart++;
             }
 
-            makeNoMatchText = () => `Type any value you want to ${context.variableOperator == '+=' ? `add to the variable '${context.variableName}'` : `set the variable '${context.variableName}' to`}.`;
+            makeNoMatchText = () =>
+                `Type any value you want to ${context.variableOperator == '+=' ? `add to the variable '${context.variableName}'` : `set the variable '${context.variableName}' to`}.`;
             makeNoOptionsText = () => 'Enter a variable value';
         } else if (context.isTypingClosingBrace) {
             // Typing closing brace on variable shorthand - show context, no replacement needed
@@ -1186,7 +1184,8 @@ export async function buildMacroAutoCompleteResult(text, cursorPos, {
         }
 
         if (!makeNoMatchText && !makeNoOptionsText) {
-            makeNoMatchText = () => 'Invalid syntax or variable name (must be alphanumeric, not ending in hyphen or underscore). Use a valid macro name or syntax.';
+            makeNoMatchText = () =>
+                'Invalid syntax or variable name (must be alphanumeric, not ending in hyphen or underscore). Use a valid macro name or syntax.';
             makeNoOptionsText = () => 'Enter a variable name to create or use a new variable';
         }
     }

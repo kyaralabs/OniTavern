@@ -17,26 +17,33 @@ function createResponse(data, overrides = {}) {
 
 describe('Google AI Studio model pagination', () => {
     test('fetches every page and returns generateContent models', async () => {
-        const fetchMock = jest.fn()
-            .mockResolvedValueOnce(createResponse({
-                models: [
-                    {
-                        name: 'models/gemini-2.5-flash',
-                        supportedGenerationMethods: ['generateContent', 'countTokens'],
-                    },
-                    {
-                        name: 'models/gemini-embedding-001',
-                        supportedGenerationMethods: ['embedContent'],
-                    },
-                ],
-                nextPageToken: 'second-page',
-            }))
-            .mockResolvedValueOnce(createResponse({
-                models: [{
-                    name: 'models/gemini-2.5-pro',
-                    supportedGenerationMethods: ['generateContent'],
-                }],
-            }));
+        const fetchMock = jest
+            .fn()
+            .mockResolvedValueOnce(
+                createResponse({
+                    models: [
+                        {
+                            name: 'models/gemini-2.5-flash',
+                            supportedGenerationMethods: ['generateContent', 'countTokens'],
+                        },
+                        {
+                            name: 'models/gemini-embedding-001',
+                            supportedGenerationMethods: ['embedContent'],
+                        },
+                    ],
+                    nextPageToken: 'second-page',
+                }),
+            )
+            .mockResolvedValueOnce(
+                createResponse({
+                    models: [
+                        {
+                            name: 'models/gemini-2.5-pro',
+                            supportedGenerationMethods: ['generateContent'],
+                        },
+                    ],
+                }),
+            );
 
         const models = await fetchGoogleModels('https://example.com/v1beta/models?key=secret', fetchMock);
 
@@ -76,48 +83,58 @@ describe('Google AI Studio model pagination', () => {
     });
 
     test('rejects an HTTP failure without returning partial models', async () => {
-        const fetchMock = jest.fn()
-            .mockResolvedValueOnce(createResponse({
-                models: [],
-                nextPageToken: 'second-page',
-            }))
-            .mockResolvedValueOnce(createResponse(null, {
-                ok: false,
-                status: 503,
-                statusText: 'Service Unavailable',
-            }));
+        const fetchMock = jest
+            .fn()
+            .mockResolvedValueOnce(
+                createResponse({
+                    models: [],
+                    nextPageToken: 'second-page',
+                }),
+            )
+            .mockResolvedValueOnce(
+                createResponse(null, {
+                    ok: false,
+                    status: 503,
+                    statusText: 'Service Unavailable',
+                }),
+            );
 
-        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock))
-            .rejects.toEqual(expect.objectContaining({
+        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock)).rejects.toEqual(
+            expect.objectContaining({
                 name: GoogleModelsHttpError.name,
                 status: 503,
                 statusText: 'Service Unavailable',
-            }));
+            }),
+        );
     });
 
     test('rejects a malformed models field', async () => {
         const fetchMock = jest.fn().mockResolvedValue(createResponse({ models: null }));
 
-        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock))
-            .rejects.toThrow('invalid models field');
+        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock)).rejects.toThrow(
+            'invalid models field',
+        );
     });
 
     test('rejects a repeated page token', async () => {
-        const fetchMock = jest.fn()
+        const fetchMock = jest
+            .fn()
             .mockResolvedValueOnce(createResponse({ models: [], nextPageToken: 'repeated' }))
             .mockResolvedValueOnce(createResponse({ models: [], nextPageToken: 'repeated' }));
 
-        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock))
-            .rejects.toBeInstanceOf(GoogleModelsResponseError);
+        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock)).rejects.toBeInstanceOf(
+            GoogleModelsResponseError,
+        );
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     test('rejects a supported model without a valid name', async () => {
-        const fetchMock = jest.fn().mockResolvedValue(createResponse({
-            models: [{ supportedGenerationMethods: ['generateContent'] }],
-        }));
+        const fetchMock = jest.fn().mockResolvedValue(
+            createResponse({
+                models: [{ supportedGenerationMethods: ['generateContent'] }],
+            }),
+        );
 
-        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock))
-            .rejects.toThrow('invalid name');
+        await expect(fetchGoogleModels('https://example.com/v1beta/models', fetchMock)).rejects.toThrow('invalid name');
     });
 });

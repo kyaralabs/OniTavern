@@ -1,7 +1,13 @@
 import { getPresetManager } from './preset-manager.js';
 import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '../script.js';
 import { extractReasoningFromData } from './reasoning.js';
-import { getStreamingReply, tryParseStreamingError, createGenerationParameters, settingsToUpdate, oai_settings } from './openai.js';
+import {
+    getStreamingReply,
+    tryParseStreamingError,
+    createGenerationParameters,
+    settingsToUpdate,
+    oai_settings,
+} from './openai.js';
 import EventSourceStream from './sse-stream.js';
 
 // #region Type Definitions
@@ -56,7 +62,19 @@ export class ChatCompletionService {
      * @param {ChatCompletionPayload} custom
      * @returns {ChatCompletionPayload}
      */
-    static createRequestData({ stream = false, messages, model, chat_completion_source, max_tokens, temperature, custom_url, reverse_proxy, proxy_password, custom_prompt_post_processing, ...props }) {
+    static createRequestData({
+        stream = false,
+        messages,
+        model,
+        chat_completion_source,
+        max_tokens,
+        temperature,
+        custom_url,
+        reverse_proxy,
+        proxy_password,
+        custom_prompt_post_processing,
+        ...props
+    }) {
         const payload = {
             stream,
             messages,
@@ -73,7 +91,7 @@ export class ChatCompletionService {
         };
 
         // Remove undefined values to avoid API errors
-        Object.keys(payload).forEach(key => {
+        Object.keys(payload).forEach((key) => {
             if (payload[key] === undefined) {
                 delete payload[key];
             }
@@ -118,7 +136,9 @@ export class ChatCompletionService {
             };
             // Try parse JSON
             if (data.json_schema) {
-                result.content = JSON.parse(extractJsonFromData(json, { chatCompletionSource: data.chat_completion_source }));
+                result.content = JSON.parse(
+                    extractJsonFromData(json, { chatCompletionSource: data.chat_completion_source }),
+                );
             }
             return result;
         }
@@ -211,7 +231,7 @@ export class ChatCompletionService {
         preset = { ...preset, ...overridePreset };
 
         // Fix any fields before converting to settings
-        preset.bias_preset_selected = preset.bias_presets !== undefined ? preset.bias_preset_selected : undefined;  // presets might have bias_preset_selected but not bias_presets, but settings need both or neither.
+        preset.bias_preset_selected = preset.bias_presets !== undefined ? preset.bias_preset_selected : undefined; // presets might have bias_preset_selected but not bias_presets, but settings need both or neither.
 
         // Convert from preset to ChatCompletionSettings
         const settings = structuredClone(oai_settings);
@@ -222,13 +242,25 @@ export class ChatCompletionService {
         }
 
         // Ensure api-url is properly applied for all sources that accept it
-        ['custom_url', 'vertexai_region', 'zai_endpoint', 'siliconflow_endpoint', 'minimax_endpoint', 'pollinations_endpoint'].forEach(field => {
+        [
+            'custom_url',
+            'vertexai_region',
+            'zai_endpoint',
+            'siliconflow_endpoint',
+            'minimax_endpoint',
+            'pollinations_endpoint',
+        ].forEach((field) => {
             // The order is: connection profile => CC preset => CC settings
             overridePayload[field] = overridePayload[field] || settings[field] || oai_settings[field];
         });
 
         // Convert from settings to generation payload
-        const data = await createGenerationParameters(settings, overridePayload.model, 'quiet', overridePayload.messages);
+        const data = await createGenerationParameters(
+            settings,
+            overridePayload.model,
+            'quiet',
+            overridePayload.messages,
+        );
         const payload = data.generate_data;
 
         // apply overrides

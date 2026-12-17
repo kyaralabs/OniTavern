@@ -42,7 +42,7 @@ export async function getVllmBatchVector(texts, apiUrl, model, directories) {
     // Sort data by x.index to ensure the order is correct
     data.data.sort((a, b) => a.index - b.index);
 
-    const vectors = data.data.map(x => x.embedding);
+    const vectors = data.data.map((x) => x.embedding);
     return vectors;
 }
 

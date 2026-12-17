@@ -79,7 +79,7 @@ util.inspect.defaultOptions.depth = 4;
 const cliArgs = globalThis.COMMAND_LINE_ARGS;
 
 if (!cliArgs.enableIPv6 && !cliArgs.enableIPv4) {
-    console.error('error: You can\'t disable all internet protocols: at least IPv6 or IPv4 must be enabled.');
+    console.error("error: You can't disable all internet protocols: at least IPv6 or IPv4 must be enabled.");
     process.exit(1);
 }
 
@@ -88,9 +88,11 @@ http.globalAgent = new http.Agent({ keepAlive: cliArgs.enableKeepAlive });
 https.globalAgent = new https.Agent({ keepAlive: cliArgs.enableKeepAlive });
 
 const app = express();
-app.use(helmet({
-    contentSecurityPolicy: false,
-}));
+app.use(
+    helmet({
+        contentSecurityPolicy: false,
+    }),
+);
 app.use(compression());
 app.use(responseTime());
 
@@ -140,13 +142,15 @@ if (cliArgs.listen) {
     app.use(accessLoggerMiddleware());
 }
 
-app.use(cookieSession({
-    name: getCookieSessionName(),
-    sameSite: 'lax',
-    httpOnly: true,
-    maxAge: getSessionCookieAge(),
-    secret: getCookieSecret(globalThis.DATA_ROOT),
-}));
+app.use(
+    cookieSession({
+        name: getCookieSessionName(),
+        sameSite: 'lax',
+        httpOnly: true,
+        maxAge: getSessionCookieAge(),
+        secret: getCookieSecret(globalThis.DATA_ROOT),
+    }),
+);
 
 app.use(setUserDataMiddleware);
 
@@ -175,12 +179,14 @@ if (!cliArgs.disableCsrf) {
 
     app.get('/csrf-token', (req, res) => {
         res.json({
-            'token': csrfSyncProtection.generateToken(req),
+            token: csrfSyncProtection.generateToken(req),
         });
     });
 
     // Customize the error message
-    csrfSyncProtection.invalidCsrfTokenError.message = color.red('Invalid CSRF token. Please refresh the page and try again.');
+    csrfSyncProtection.invalidCsrfTokenError.message = color.red(
+        'Invalid CSRF token. Please refresh the page and try again.',
+    );
     csrfSyncProtection.invalidCsrfTokenError.stack = undefined;
 
     app.use(csrfSyncProtection.csrfSynchronisedProtection);
@@ -188,7 +194,7 @@ if (!cliArgs.disableCsrf) {
     console.warn('\nCSRF protection is disabled. This will make your server vulnerable to CSRF attacks.\n');
     app.get('/csrf-token', (req, res) => {
         res.json({
-            'token': 'disabled',
+            token: 'disabled',
         });
     });
 }
@@ -240,17 +246,19 @@ app.post('/api/ping', (request, response) => {
 
 // File uploads
 const uploadsPath = path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY);
-app.use(multer({
-    dest: uploadsPath,
-    // Browsers send file names as UTF-8 without saying so; multer would otherwise read them as Latin-1.
-    defParamCharset: 'utf8',
-    limits: {
-        fieldSize: 500 * 1024 * 1024,
-        // Multer leaves these unlimited. Field names like a[b][c] or a[999999] can exhaust memory.
-        fieldNestingDepth: 10,
-        fieldArrayIndexLimit: 1000,
-    },
-}).single('avatar'));
+app.use(
+    multer({
+        dest: uploadsPath,
+        // Browsers send file names as UTF-8 without saying so; multer would otherwise read them as Latin-1.
+        defParamCharset: 'utf8',
+        limits: {
+            fieldSize: 500 * 1024 * 1024,
+            // Multer leaves these unlimited. Field names like a[b][c] or a[999999] can exhaust memory.
+            fieldNestingDepth: 10,
+            fieldArrayIndexLimit: 1000,
+        },
+    }).single('avatar'),
+);
 
 app.get('/version', async function (_, response) {
     const data = await getVersion();
@@ -275,7 +283,9 @@ async function preSetupTasks() {
         console.log(`Running '${version.gitBranch}' (${version.gitRevision}) - ${localDate}`);
         if (!version.isLatest && ['staging', 'release'].includes(version.gitBranch)) {
             console.log('INFO: Currently not on the latest commit.');
-            console.log('      Run \'git pull\' to update. If you have any merge conflicts, run \'git reset --hard\' and \'git pull\' to reset your branch.');
+            console.log(
+                "      Run 'git pull' to update. If you have any merge conflicts, run 'git reset --hard' and 'git pull' to reset your branch.",
+            );
         }
     }
     console.log();
@@ -326,7 +336,13 @@ async function preSetupTasks() {
     initPrivateRequestFilter(requestFilterOptions);
 
     // Add request proxy.
-    initRequestProxy({ enabled: cliArgs.requestProxyEnabled, url: cliArgs.requestProxyUrl, bypass: cliArgs.requestProxyBypass, enableKeepAlive: cliArgs.enableKeepAlive, privateRequestFilterEnabled: requestFilterOptions.enabled });
+    initRequestProxy({
+        enabled: cliArgs.requestProxyEnabled,
+        url: cliArgs.requestProxyUrl,
+        bypass: cliArgs.requestProxyBypass,
+        enableKeepAlive: cliArgs.enableKeepAlive,
+        privateRequestFilterEnabled: requestFilterOptions.enabled,
+    });
 
     // Wait for frontend libs to compile
     await webpackMiddleware.runWebpackCompiler({ pruneCache: true });
@@ -350,10 +366,10 @@ async function postSetupTasks(result) {
                     return {};
                 }
                 return {
-                    'firefox': apps.firefox,
-                    'chrome': apps.chrome,
-                    'edge': apps.edge,
-                    'brave': apps.brave,
+                    firefox: apps.firefox,
+                    chrome: apps.chrome,
+                    edge: apps.edge,
+                    brave: apps.brave,
                 };
             }
 
@@ -373,7 +389,9 @@ async function postSetupTasks(result) {
         const intervalMs = cliArgs.heartbeatInterval * 1000;
         const heartbeatPath = path.join(globalThis.DATA_ROOT, 'heartbeat.json');
 
-        console.log(`Heartbeat enabled. Updating ${color.green(heartbeatPath)} every ${cliArgs.heartbeatInterval} seconds`);
+        console.log(
+            `Heartbeat enabled. Updating ${color.green(heartbeatPath)} every ${cliArgs.heartbeatInterval} seconds`,
+        );
 
         const writeHeartbeat = () => {
             try {
@@ -395,15 +413,11 @@ async function postSetupTasks(result) {
     let logListen = 'SillyTavern is listening on';
 
     if (result.useIPv6 && !result.v6Failed) {
-        logListen += color.green(
-            ' IPv6: ' + cliArgs.getIPv6ListenUrl().host,
-        );
+        logListen += color.green(' IPv6: ' + cliArgs.getIPv6ListenUrl().host);
     }
 
     if (result.useIPv4 && !result.v4Failed) {
-        logListen += color.green(
-            ' IPv4: ' + cliArgs.getIPv4ListenUrl().host,
-        );
+        logListen += color.green(' IPv4: ' + cliArgs.getIPv4ListenUrl().host);
     }
 
     const goToLog = `Go to: ${color.blue(browserLaunchUrl)} to open SillyTavern`;
@@ -412,8 +426,13 @@ async function postSetupTasks(result) {
     console.log(logListen);
     if (cliArgs.listen) {
         console.log();
-        console.log('To limit connections to internal localhost only ([::1] or 127.0.0.1), change the setting in config.yaml to "listen: false".');
-        console.log('Check the "access.log" file in the data directory to inspect incoming connections:', color.green(getAccessLogPath()));
+        console.log(
+            'To limit connections to internal localhost only ([::1] or 127.0.0.1), change the setting in config.yaml to "listen: false".',
+        );
+        console.log(
+            'Check the "access.log" file in the data directory to inspect incoming connections:',
+            color.green(getAccessLogPath()),
+        );
     }
     console.log('\n' + getSeparator(plainGoToLog.length) + '\n');
     console.log(goToLog);
