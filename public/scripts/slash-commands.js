@@ -2051,14 +2051,14 @@ export function initDefaultSlashCommands() {
                 'lock', t`lock user input during generation`, [ARGUMENT_TYPE.BOOLEAN], false, false, 'off', commonEnumProviders.boolean('onOff')(),
             ),
             new SlashCommandNamedArgument(
-                'instruct', t`use instruct mode`, [ARGUMENT_TYPE.BOOLEAN], false, false, 'on', commonEnumProviders.boolean('onOff')(),
+                'instruct', t`ignored; kept so old scripts still run`, [ARGUMENT_TYPE.BOOLEAN], false, false, 'on', commonEnumProviders.boolean('onOff')(),
             ),
             new SlashCommandNamedArgument(
                 'stop', t`one-time custom stop strings`, [ARGUMENT_TYPE.LIST], false, false, '[]',
             ),
             SlashCommandNamedArgument.fromProps({
                 name: 'as',
-                description: t`role of the output prompt`,
+                description: t`ignored; kept so old scripts still run`,
                 defaultValue: 'system',
                 typeList: [ARGUMENT_TYPE.STRING],
                 enumList: [
@@ -2089,13 +2089,10 @@ export function initDefaultSlashCommands() {
             ${t`Generates text using the provided prompt and passes it to the next command through the pipe, optionally locking user input while generating. Does not include chat history or character card.`}
         </div>
         <div>
-            ${t`Use instruct=off to skip instruct formatting, e.g. <pre><code>/genraw instruct=off Why is the sky blue?</code></pre>`}
-        </div>
-        <div>
             ${t`Use stop=... with a JSON-serialized array to add one-time custom stop strings, e.g. <pre><code>/genraw stop=["\\n"] Say hi</code></pre>`}
         </div>
         <div>
-            ${t`"as" argument controls the role of the output prompt: system (default) or char. "system" argument adds an (optional) system prompt at the start.`}
+            ${t`"system" argument adds an (optional) system prompt at the start.`}
         </div>
         <div>
             ${t`If "length" argument is provided as a number in tokens, allows to temporarily override an API response length.`}
@@ -4203,8 +4200,6 @@ async function generateRawCallback(args, value) {
     // Prevent generate recursion
     $('#send_textarea').val('')[0].dispatchEvent(new Event('input', { bubbles: true }));
     const lock = isTrueBoolean(args?.lock);
-    const as = args?.as || 'system';
-    const quietToLoud = as === 'char';
     const systemPrompt = resolveVariable(args?.system) || '';
     const prefillPrompt = resolveVariable(args?.prefill) || '';
     const length = Number(resolveVariable(args?.length) ?? 0) || 0;
@@ -4219,8 +4214,6 @@ async function generateRawCallback(args, value) {
         /** @type {import('../script.js').GenerateRawParams} */
         const params = {
             prompt: value,
-            instructOverride: isFalseBoolean(args?.instruct),
-            quietToLoud: quietToLoud,
             systemPrompt: systemPrompt,
             responseLength: length,
             trimNames: trimNames,

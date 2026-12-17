@@ -228,6 +228,12 @@ export function migrateRemovedApis(settings) {
 
     const mainApi = settings.main_api;
 
+    // Poe ran through Chat Completion; only the main API name was different.
+    if (mainApi === 'poe') {
+        settings.main_api = 'openai';
+        changed = true;
+    }
+
     if (mainApi === undefined || mainApi === 'koboldhorde' || mainApi === 'novel') {
         settings.main_api = 'openai';
         // Old settings files keep the Chat Completion settings at the top level.

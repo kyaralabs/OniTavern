@@ -107,7 +107,6 @@ function toggleReasoningAutoExpand() {
  * Extracts the reasoning from the response data.
  * @param {object} data Response data
  * @param {object} [options] Extraction options
- * @param {string|null} [options.mainApi] Ignored. Chat Completion is the only API.
  * @param {boolean} [options.ignoreShowThoughts] Whether to extract the reasoning even when "Request model reasoning" is off
  * @param {string|null} [options.chatCompletionSource] Override for chat completion source
  * @returns {string} Extracted reasoning
@@ -161,7 +160,6 @@ export function extractReasoningFromData(data, {
  * These signatures are used to maintain reasoning context across multi-turn conversations.
  * @param {object} data Response data
  * @param {object} [options] Optional parameters
- * @param {string|null} [options.mainApi] Ignored. Chat Completion is the only API.
  * @param {string|null} [options.chatCompletionSource] Override for chat completion source
  * @returns {string?} Encrypted signature of the reasoning text
  */

@@ -153,80 +153,15 @@ async function resetTokenCache() {
 /**
  * @typedef {object} Tokenizer
  * @property {number} tokenizerId - The id of the tokenizer option
- * @property {string} tokenizerKey - Internal name/key of the tokenizer
  * @property {string} tokenizerName - Human-readable detailed name of the tokenizer
  */
 
 /**
- * The tokenizers that the removed tokenizer selector offered, for getAvailableTokenizers().
- * @type {[number, string][]}
- */
-const AVAILABLE_TOKENIZERS = [
-    [tokenizers.BEST_MATCH, 'Best match (recommended)'],
-    [tokenizers.NONE, 'None / Estimated'],
-    [tokenizers.GPT2, 'GPT-2'],
-    [tokenizers.LLAMA, 'Llama 1/2'],
-    [tokenizers.LLAMA3, 'Llama 3'],
-    [tokenizers.GEMMA, 'Gemma / Gemini'],
-    [tokenizers.JAMBA, 'Jamba'],
-    [tokenizers.QWEN2, 'Qwen2'],
-    [tokenizers.COMMAND_R, 'Command-R'],
-    [tokenizers.COMMAND_A, 'Command-A'],
-    [tokenizers.MISTRAL, 'Mistral V1'],
-    [tokenizers.NEMO, 'Mistral Nemo'],
-    [tokenizers.YI, 'Yi'],
-    [tokenizers.CLAUDE, 'Claude 1/2'],
-    [tokenizers.DEEPSEEK, 'DeepSeek V3'],
-];
-
-/**
- * Gets the key of a tokenizer, such as 'llama3' for tokenizers.LLAMA3.
- * @param {number} tokenizerId Tokenizer ID
- * @returns {string} Tokenizer key
- */
-function getTokenizerKey(tokenizerId) {
-    return Object.entries(tokenizers).find(([_, value]) => value === tokenizerId)[0].toLocaleLowerCase();
-}
-
-/**
- * Gets the tokenizers the removed tokenizer selector listed, including Best match and None.
- * Best match and None cannot encode or decode tokens.
- * Chat Completion does not use them to count tokens; it uses the tokenizer of the selected model.
- * @returns {Tokenizer[]} Tokenizer info.
- */
-export function getAvailableTokenizers() {
-    return AVAILABLE_TOKENIZERS.map(([tokenizerId, tokenizerName]) => ({
-        tokenizerId,
-        tokenizerKey: getTokenizerKey(tokenizerId),
-        tokenizerName,
-    }));
-}
-
-/**
- * Does nothing. Chat Completion counts tokens with the tokenizer of the selected model, so there is no tokenizer to select.
- * @param {number} _tokenizerId Ignored.
- * @deprecated
- */
-export function selectTokenizer(_tokenizerId) {
-}
-
-/**
  * Gets the tokenizer that Chat Completion uses for the selected model.
- * @param {string} [_forApi] Ignored. Chat Completion is the only API.
  * @returns {Tokenizer} Tokenizer info: tokenizers.OPENAI, named after the tokenizer model (see getTokenizerModel()).
  */
-export function getFriendlyTokenizerName(_forApi) {
-    return { tokenizerName: getTokenizerModel(), tokenizerKey: getTokenizerKey(tokenizers.OPENAI), tokenizerId: tokenizers.OPENAI };
-}
-
-/**
- * Chat Completion counts tokens with the tokenizer of the selected model, so there is no other match to pick.
- * @param {string} [_forApi] Ignored.
- * @returns {number} Always tokenizers.NONE.
- * @deprecated
- */
-export function getTokenizerBestMatch(_forApi) {
-    return tokenizers.NONE;
+export function getFriendlyTokenizerName() {
+    return { tokenizerName: getTokenizerModel(), tokenizerId: tokenizers.OPENAI };
 }
 
 /**

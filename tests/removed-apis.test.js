@@ -19,6 +19,14 @@ describe('migrateRemovedApis', () => {
         expect(result.notices).toHaveLength(1);
     });
 
+    test('renames the old Poe main API to Chat Completion and keeps its source', () => {
+        const settings = { main_api: 'poe', oai_settings: { chat_completion_source: 'claude' } };
+        const result = migrateRemovedApis(settings);
+        expect(settings.main_api).toBe('openai');
+        expect(settings.oai_settings.chat_completion_source).toBe('claude');
+        expect(result).toEqual({ changed: true, notices: [] });
+    });
+
     test('sets Chat Completion with OpenRouter when no API is saved, without a notice', () => {
         const settings = {};
         const result = migrateRemovedApis(settings);

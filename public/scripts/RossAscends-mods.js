@@ -18,6 +18,7 @@ import {
     sendTextareaMessage,
     doNavbarIconClick,
     isSwipingAllowed,
+    cancelStatusCheck,
 } from '../script.js';
 
 import {
@@ -346,6 +347,16 @@ function RA_checkOnlineStatus() {
         }
     }
 }
+
+/**
+ * Drops the API connection, then reconnects like the Connect button when Auto-connect is on and the
+ * selected source has what it needs. Used when the API key changes.
+ */
+export function reconnectApi() {
+    cancelStatusCheck('Canceled because the API key changed');
+    setTimeout(RA_autoconnect, 100);
+}
+
 //Auto-connect to API (when the API has a URL or key, and auto_connect is true)
 
 function RA_autoconnect() {
@@ -669,10 +680,6 @@ export function initRossMods() {
     if (power_user.auto_connect) {
         RA_autoconnect();
     }
-
-    $('#main_api').on('change', function () {
-        setTimeout(RA_autoconnect, 100);
-    });
 
     //toggle pin class when lock toggle clicked
     $(RPanelPin).on('click', function () {

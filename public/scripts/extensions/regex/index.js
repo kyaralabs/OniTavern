@@ -11,7 +11,6 @@ import { download, equalsIgnoreCaseAndAccents, escapeHtml, getFileText, getSorta
 import { allowPresetScripts, allowScopedScripts, disallowPresetScripts, disallowScopedScripts, getCurrentPresetAPI, getCurrentPresetName, getRegexScripts, getScriptsByType, isPresetScriptsAllowed, isScopedScriptsAllowed, regex_placement, RegexProvider, runRegexScript, saveScriptsByType, SCRIPT_TYPE_UNKNOWN, SCRIPT_TYPES, substitute_find_regex } from './engine.js';
 import { t } from '../../i18n.js';
 import { accountStorage } from '../../util/AccountStorage.js';
-import { getPresetManager } from '../../preset-manager.js';
 
 // Re-exports for legacy extensions
 export { getRegexScripts };
@@ -1676,23 +1675,6 @@ async function checkPresetEmbeddedRegexScripts() {
     await loadRegexScripts();
 }
 
-async function onMainApiChanged({ apiId }) {
-    const presetManager = getPresetManager(apiId);
-    if (!presetManager) {
-        return;
-    }
-    const presetName = presetManager.getSelectedPresetName();
-    const presetScripts = presetManager.readPresetExtensionField({ path: 'regex_scripts' }) ?? [];
-    if (getCurrentChatId() &&
-        isPresetScriptsAllowed(apiId, presetName) &&
-        Array.isArray(presetScripts) &&
-        presetScripts.filter(script => !script.disabled).length > 0) {
-        notifyReloadCurrentChat(presetName);
-    }
-
-    await loadRegexScripts();
-}
-
 function onPresetRenamed({ apiId, oldName, newName }) {
     const oldCheckKey = `AlertRegex_${apiId}_${oldName}`;
     const checkKey = `AlertRegex_${apiId}_${newName}`;
@@ -2145,7 +2127,6 @@ export async function init() {
         `,
     }));
 
-    eventSource.on(event_types.MAIN_API_CHANGED, onMainApiChanged);
     eventSource.on(event_types.CHAT_CHANGED, checkCharEmbeddedRegexScripts);
     eventSource.on(event_types.CHARACTER_DELETED, purgeEmbeddedRegexScripts);
     eventSource.on(event_types.PRESET_RENAMED_BEFORE, onPresetRenamed);
