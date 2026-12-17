@@ -12,6 +12,7 @@ import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommandScope } from './slash-commands/SlashCommandScope.js';
 import { renderTemplateAsync } from './templates.js';
 import { getCurrentUserHandle } from './user.js';
+import { reconnectApi } from './RossAscends-mods.js';
 import { copyText, isTrueBoolean, uuidv4 } from './utils.js';
 import { accountStorage } from './util/AccountStorage.js';
 
@@ -344,7 +345,7 @@ export async function deleteSecret(key, id) {
         if (response.ok) {
             await readSecretState();
             // Force reconnection to the API with the new key
-            $('#main_api').trigger('change');
+            reconnectApi();
             await eventSource.emit(event_types.SECRET_DELETED, key);
         }
     } catch (error) {
@@ -415,7 +416,7 @@ export async function rotateSecret(key, id) {
         if (response.ok) {
             await readSecretState();
             // Force reconnection to the API with the new key
-            $('#main_api').trigger('change');
+            reconnectApi();
             await eventSource.emit(event_types.SECRET_ROTATED, key);
         }
     } catch (error) {

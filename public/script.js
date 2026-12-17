@@ -540,16 +540,6 @@ let this_edit_mes_id = undefined;
 
 //settings
 export let settings;
-/**
- * Maximum response length of the selected Chat Completion settings. Updated when settings load and when they are saved.
- * @deprecated Use getMaxResponseTokens() or oai_settings.openai_max_tokens.
- */
-export let amount_gen = 80;
-/**
- * Context size of the selected Chat Completion settings. Updated when settings load and when they are saved.
- * @deprecated Use getMaxContextTokens() or oai_settings.openai_max_context.
- */
-export let max_context = 2048;
 
 /** User preference for swipeable messages */
 let swipes = true;
@@ -2859,7 +2849,7 @@ export function substituteParamsLegacy(content, _name1, _name2, _original, _grou
         environment.personality = fields.personality || '';
         environment.scenario = fields.scenario || '';
         environment.persona = fields.persona || '';
-        environment.mesExamples = () => parseMesExamples(fields.mesExamples, false).join('');
+        environment.mesExamples = () => parseMesExamples(fields.mesExamples).join('');
         environment.mesExamplesRaw = fields.mesExamples || '';
         environment.charVersion = fields.version || '';
         environment.char_version = fields.version || '';
@@ -2936,17 +2926,6 @@ export function substituteParams(content, options = {}) {
     return result;
 }
 
-
-/**
- * Gets stopping sequences for the prompt. Only custom stop strings apply to Chat Completion.
- * @param {boolean} [_isImpersonate] Ignored.
- * @param {boolean} [_isContinue] Ignored.
- * @param {string} [_api] Ignored.
- * @returns {string[]} Array of stopping strings
- */
-export function getStoppingStrings(_isImpersonate, _isContinue, _api) {
-    return getCustomStoppingStrings();
-}
 
 /**
  * Background generation based on the provided prompt.
@@ -3379,10 +3358,9 @@ export function getCharacterCardFields({ chid = undefined } = {}) {
 /**
  * Parses an examples string.
  * @param {string} examplesStr
- * @param {boolean} [_isInstruct] Ignored.
  * @returns {string[]} Examples array with block heading
  */
-export function parseMesExamples(examplesStr, _isInstruct) {
+export function parseMesExamples(examplesStr) {
     if (!examplesStr || examplesStr.length === 0 || examplesStr === '<START>') {
         return [];
     }
@@ -3740,10 +3718,8 @@ class StreamingProcessor {
         }
 
         // Stopping strings are expensive to calculate, especially with macros enabled. To remove stopping strings
-        // when streaming, we cache the result of getStoppingStrings instead of calling it once per token.
-        const isImpersonate = this.type == 'impersonate';
-        const isContinue = this.type == 'continue';
-        this.stoppingStrings = getStoppingStrings(isImpersonate, isContinue);
+        // when streaming, we cache the result of getCustomStoppingStrings instead of calling it once per token.
+        this.stoppingStrings = getCustomStoppingStrings();
 
         try {
             const sw = new Stopwatch(1000 / power_user.streaming_fps);
@@ -3790,14 +3766,11 @@ class StreamingProcessor {
 /**
  * Builds the Chat Completion messages of a raw generation.
  * @param {string | object[]} prompt Input prompt. Can be a string or an array of chat-style messages, i.e. [{role: '', content: ''}, ...]
- * @param {string} _api Ignored. Chat Completion is the only API.
- * @param {boolean} _instructOverride Ignored. Chat Completion does not use instruct mode.
- * @param {boolean} _quietToLoud Ignored. Only Text Completion used it.
  * @param {string} [systemPrompt] System prompt to use.
  * @param {string} [prefill] Prefill for the prompt, sent as a last assistant message.
  * @returns {object[]} Chat-style messages
  */
-export function createRawPrompt(prompt, _api, _instructOverride, _quietToLoud, systemPrompt, prefill) {
+export function createRawPrompt(prompt, systemPrompt, prefill) {
     // If the prompt was given as a string, convert to a message-style object assuming user role
     if (typeof prompt === 'string') {
         prompt = [{ role: 'user', content: prompt.trim() }];
@@ -3825,9 +3798,6 @@ export function createRawPrompt(prompt, _api, _instructOverride, _quietToLoud, s
 /**
  * @typedef {object} GenerateRawParams
  * @prop {string | object[]} [prompt] Prompt to generate a message from. Can be a string or an array of chat-style messages, i.e. [{role: '', content: ''}, ...]
- * @prop {string} [api] Ignored. Chat Completion is the only API.
- * @prop {boolean} [instructOverride] Ignored. Chat Completion does not use instruct mode.
- * @prop {boolean} [quietToLoud] Ignored. Only Text Completion used it.
  * @prop {string} [systemPrompt] System prompt to use.
  * @prop {number} [responseLength] Maximum response length. If unset, the global default value is used.
  * @prop {boolean} [trimNames] Whether to allow trimming "{{user}}:" and "{{char}}:" from the response.
@@ -3841,13 +3811,13 @@ export function createRawPrompt(prompt, _api, _instructOverride, _quietToLoud, s
  * @param {GenerateRawParams} params Parameters for generating a message
  * @returns {Promise<object | string>} Raw API response data, or a JSON string extracted from the response when `jsonSchema` is provided.
  */
-export async function generateRawData({ prompt = '', api = null, instructOverride = false, quietToLoud = false, systemPrompt = '', responseLength = null, prefill = '', jsonSchema = null } = {}) {
+export async function generateRawData({ prompt = '', systemPrompt = '', responseLength = null, prefill = '', jsonSchema = null } = {}) {
     const abortController = new AbortController();
     const responseLengthCustomized = typeof responseLength === 'number' && responseLength > 0;
     let eventHook = () => { };
 
     // construct final prompt from the input. Can either be a string or an array of chat-style messages.
-    prompt = createRawPrompt(prompt, api, instructOverride, quietToLoud, systemPrompt, prefill);
+    prompt = createRawPrompt(prompt, systemPrompt, prefill);
 
     // Allow extensions to stop generation before it happens
     const eventAbortController = new AbortController();
@@ -3891,13 +3861,8 @@ export async function generateRawData({ prompt = '', api = null, instructOverrid
  * @param {GenerateRawParams} params Parameters for generating a message
  * @returns {Promise<string>} Generated output: a cleaned-up message string when `jsonSchema` is not provided, or an extracted JSON string conforming to `jsonSchema` when it is.
  */
-export async function generateRaw({ prompt = '', api = null, instructOverride = false, quietToLoud = false, systemPrompt = '', responseLength = null, trimNames = true, prefill = '', jsonSchema = null } = {}) {
-    if (arguments.length > 0 && typeof arguments[0] !== 'object') {
-        console.trace('generateRaw called with positional arguments. Please use an object instead.');
-        [prompt, api, instructOverride, quietToLoud, systemPrompt, responseLength, trimNames, prefill, jsonSchema] = arguments;
-    }
-
-    const data = await generateRawData({ prompt, api, instructOverride, quietToLoud, systemPrompt, responseLength, prefill, jsonSchema });
+export async function generateRaw({ prompt = '', systemPrompt = '', responseLength = null, trimNames = true, prefill = '', jsonSchema = null } = {}) {
+    const data = await generateRawData({ prompt, systemPrompt, responseLength, prefill, jsonSchema });
 
     // JSON string (matching the provided schema) will already be extracted.
     if (jsonSchema) {
@@ -4306,7 +4271,7 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
         force_name2 = false;
     }
 
-    let mesExamplesArray = parseMesExamples(mesExamples, false);
+    let mesExamplesArray = parseMesExamples(mesExamples);
 
     // Set non-WI AN
     setFloatingPrompt();
@@ -4337,7 +4302,7 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
         }
 
         const formattedExample = baseChatReplace(exampleMessage);
-        const cleanedExample = parseMesExamples(formattedExample, false);
+        const cleanedExample = parseMesExamples(formattedExample);
 
         // Insert depending on before or after position
         if (example.position === wi_anchor_position.before) {
@@ -4404,11 +4369,6 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
     if (!dryRun) {
         is_send_press = true;
     }
-
-    // Chat Completion has no combined text prompt. The event is still emitted for extensions that listen to it.
-    const eventData = { prompt: '', dryRun: dryRun };
-    await eventSource.emit(event_types.GENERATE_AFTER_COMBINE_PROMPTS, eventData);
-    const finalPrompt = eventData.prompt;
 
     const thisPromptBits = [];
     const [prompt, counts] = await prepareOpenAIMessages({
@@ -4480,7 +4440,6 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
             mesSendString: '',
             generatedPromptCache: generatedPromptCache,
             promptBias: promptBias,
-            finalPrompt: finalPrompt,
             charDescription: description,
             charPersonality: personality,
             scenarioText: scenario,
@@ -5150,10 +5109,9 @@ function extractImagesFromData(data, { chatCompletionSource = null } = {}) {
 /**
  * Extracts the message from the response data.
  * @param {object} data Response data
- * @param {string} [_activeApi] Unused. Kept for callers that still pass it.
  * @returns {string} Extracted message
  */
-export function extractMessageFromData(data, _activeApi = null) {
+export function extractMessageFromData(data) {
     function getResult() {
         if (typeof data === 'string') {
             return data;
@@ -5170,7 +5128,6 @@ export function extractMessageFromData(data, _activeApi = null) {
  * Extracts JSON from the response data.
  * @param {object} data Response data
  * @param {object} [options] Extraction options
- * @param {string} [options.mainApi] Ignored. Chat Completion is the only API.
  * @param {string} [options.chatCompletionSource] Chat completion source
  * @param {boolean} [options.returnInvalidJson=false] Whether to return the raw JSON string even if it fails to parse
  * @returns {string} Extracted JSON string from the response data
@@ -5281,10 +5238,10 @@ export function cleanUpMessage({ getMessage, isImpersonate, isContinue, displayI
         getMessage = substituteParams(power_user.user_prompt_bias) + getMessage;
     }
 
-    // Allow for caching of stopping strings. getStoppingStrings is an expensive function, especially with macros
+    // Allow for caching of stopping strings. getCustomStoppingStrings is an expensive function, especially with macros
     // enabled, so for streaming, we call it once and then pass it into each cleanUpMessage call.
     if (!stoppingStrings) {
-        stoppingStrings = getStoppingStrings(isImpersonate, isContinue);
+        stoppingStrings = getCustomStoppingStrings();
     }
 
     for (const stoppingString of stoppingStrings) {
@@ -5834,7 +5791,7 @@ export function getGeneratingApi() {
     return oai_settings.chat_completion_source || 'openai';
 }
 
-export function getGeneratingModel(_mes) {
+export function getGeneratingModel() {
     return getChatCompletionModel();
 }
 
@@ -6520,21 +6477,10 @@ export async function openCharacterChat(file_name) {
     await createOrEditCharacter(new CustomEvent('newChat'));
 }
 
-////////// OPTIMZED MAIN API CHANGE FUNCTION ////////////
-
 /**
  * Shows the Chat Completion settings and resets the connection status.
- * @param {string} [api] Ignored, except for a warning: Chat Completion ('openai') is the only API.
  */
-export function changeMainAPI(api = null) {
-    const selectedVal = api ?? $('#main_api').val();
-
-    // Chat Completion is the only API. Any other value is from an API that is no longer supported.
-    if (selectedVal !== main_api) {
-        console.warn(`Unknown main API "${selectedVal}", switching to Chat Completion`);
-    }
-
-    $('#main_api').val(main_api);
+function showChatCompletionSettings() {
     $('#openai_settings, #openai_api, #range_block_openai').css('display', 'block');
     $('#openai_api-presets').css('display', 'flex');
 
@@ -6621,7 +6567,6 @@ export async function getSettings(initLoaderHandle = null) {
 
         // OpenAI
         loadOpenAISettings(data, settings.oai_settings ?? settings);
-        syncDeprecatedLengthSettings();
 
         // Load power user settings
         await loadPowerUserSettings(settings, data);
@@ -6641,12 +6586,7 @@ export async function getSettings(initLoaderHandle = null) {
         // Allow subscribers to mutate settings
         await eventSource.emit(event_types.SETTINGS_LOADED_AFTER, settings);
 
-        // Very old settings files named Chat Completion 'poe'.
-        if (settings.main_api == 'poe') {
-            settings.main_api = 'openai';
-        }
-
-        changeMainAPI();
+        showChatCompletionSettings();
 
         if (removedApiMigration.changed) {
             for (const notice of removedApiMigration.notices) {
@@ -6695,14 +6635,6 @@ export async function getSettings(initLoaderHandle = null) {
     await eventSource.emit(event_types.SETTINGS_LOADED);
 }
 
-/**
- * Copies the Chat Completion response length and context size to the deprecated amount_gen and max_context exports.
- */
-function syncDeprecatedLengthSettings() {
-    amount_gen = oai_settings.openai_max_tokens;
-    max_context = oai_settings.openai_max_context;
-}
-
 //MARK: saveSettings()
 export async function saveSettings(loopCounter = 0) {
     if (!settingsReady) {
@@ -6721,8 +6653,6 @@ export async function saveSettings(loopCounter = 0) {
         console.error('Response length is currently being overridden, but the save loop has reached the maximum number of retries');
         TempResponseLength.restore();
     }
-
-    syncDeprecatedLengthSettings();
 
     const payload = {
         firstRun: firstRun,
@@ -10359,13 +10289,6 @@ jQuery(async function () {
         showSwipeButtons();
         this_del_mes = -1;
         is_delete_mode = false;
-    });
-
-    $('#main_api').on('change', async function () {
-        cancelStatusCheck('Canceled because main api changed');
-        changeMainAPI();
-        saveSettingsDebounced();
-        await eventSource.emit(event_types.MAIN_API_CHANGED, { apiId: main_api });
     });
 
     ////////////////// OPTIMIZED RANGE SLIDER LISTENERS////////////////

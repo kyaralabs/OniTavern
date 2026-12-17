@@ -383,8 +383,6 @@ export class ConnectionManagerRequestService {
         signal: null,
         extractData: true,
         includePreset: true,
-        includeInstruct: true,
-        instructSettings: {},
     };
 
     static getAllowedTypes() {
@@ -395,15 +393,13 @@ export class ConnectionManagerRequestService {
 
     /**
      * @param {string} profileId
-     * @param {string | (import('../custom-request.js').ChatCompletionMessage & {ignoreInstruct?: boolean})[]} prompt
+     * @param {string | import('../custom-request.js').ChatCompletionMessage[]} prompt
      * @param {number} maxTokens
      * @param {Object} custom
      * @param {boolean?} [custom.stream=false]
      * @param {AbortSignal?} [custom.signal]
      * @param {boolean?} [custom.extractData=true]
      * @param {boolean?} [custom.includePreset=true]
-     * @param {boolean?} [custom.includeInstruct=true] Ignored. Instruct templates only applied to Text Completion, which was removed.
-     * @param {Partial<InstructSettings>?} [custom.instructSettings] Ignored, like includeInstruct.
      * @param {Record<string, any>} [overridePayload] - Override payload for the request
      * @returns {Promise<import('../custom-request.js').ExtractedData | (() => AsyncGenerator<import('../custom-request.js').StreamResponse>)>} If not streaming, returns extracted data; if streaming, returns a function that creates an AsyncGenerator
      */
@@ -419,61 +415,36 @@ export class ConnectionManagerRequestService {
         const selectedApiMap = this.validateProfile(profile);
 
         try {
-            switch (selectedApiMap.selected) {
-                case 'openai': {
-                    if (!selectedApiMap.source) {
-                        throw new Error(`API type ${selectedApiMap.selected} does not support chat completions`);
-                    }
-
-                    const proxyPreset = proxies.find((p) => p.name === profile.proxy);
-
-                    const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
-                    return await context.ChatCompletionService.processRequest({
-                        stream,
-                        messages,
-                        max_tokens: maxTokens,
-                        model: profile.model,
-                        chat_completion_source: selectedApiMap.source,
-                        secret_id: profile['secret-id'],
-                        custom_url: profile['api-url'],
-                        vertexai_region: profile['api-url'],
-                        zai_endpoint: profile['api-url'],
-                        siliconflow_endpoint: profile['api-url'],
-                        minimax_endpoint: profile['api-url'],
-                        pollinations_endpoint: profile['api-url'],
-                        reverse_proxy: proxyPreset?.url,
-                        proxy_password: proxyPreset?.password,
-                        custom_prompt_post_processing: profile['prompt-post-processing'],
-                        ...overridePayload,
-                    }, {
-                        presetName: includePreset ? profile.preset : undefined,
-                    }, extractData, signal);
-                }
-                default: {
-                    throw new Error(`Unknown API type ${selectedApiMap.selected}`);
-                }
+            if (!selectedApiMap.source) {
+                throw new Error(`API type ${selectedApiMap.selected} does not support chat completions`);
             }
+
+            const proxyPreset = proxies.find((p) => p.name === profile.proxy);
+
+            const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
+            return await context.ChatCompletionService.processRequest({
+                stream,
+                messages,
+                max_tokens: maxTokens,
+                model: profile.model,
+                chat_completion_source: selectedApiMap.source,
+                secret_id: profile['secret-id'],
+                custom_url: profile['api-url'],
+                vertexai_region: profile['api-url'],
+                zai_endpoint: profile['api-url'],
+                siliconflow_endpoint: profile['api-url'],
+                minimax_endpoint: profile['api-url'],
+                pollinations_endpoint: profile['api-url'],
+                reverse_proxy: proxyPreset?.url,
+                proxy_password: proxyPreset?.password,
+                custom_prompt_post_processing: profile['prompt-post-processing'],
+                ...overridePayload,
+            }, {
+                presetName: includePreset ? profile.preset : undefined,
+            }, extractData, signal);
         } catch (error) {
             throw new Error('API request failed', { cause: error });
         }
-    }
-
-    /**
-    * Returns the prompt as-is, after checking the profile. Chat Completion sends the messages
-    * without formatting them into a single string.
-    * @param {ChatCompletionMessage[]} prompt An array of prompt messages.
-    * @param {string} profileId ID of a given connection profile.
-    * @param {InstructSettings} [_instructSettings] Ignored. Instruct templates only applied to Text Completion, which was removed.
-    */
-    static constructPrompt(prompt, profileId, _instructSettings = null) {
-        const profile = this.getProfile(profileId);
-        const selectedApiMap = this.validateProfile(profile);
-
-        if (!selectedApiMap.source) {
-            throw new Error(`API type ${selectedApiMap.selected} does not support chat completions`);
-        }
-
-        return prompt;
     }
 
     /**

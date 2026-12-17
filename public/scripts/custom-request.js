@@ -46,42 +46,6 @@ import EventSourceStream from './sse-stream.js';
 
 // #endregion
 
-const TEXT_COMPLETION_REMOVED = 'Text Completion is no longer supported. Use ChatCompletionService instead.';
-
-/**
- * Text Completion was removed. Kept so extensions that import this class still load;
- * every method throws.
- * @deprecated Use {@link ChatCompletionService}.
- */
-export class TextCompletionService {
-    static TYPE = 'textgenerationwebui';
-
-    /** @returns {never} */
-    static createRequestData() {
-        throw new Error(TEXT_COMPLETION_REMOVED);
-    }
-
-    /** @returns {Promise<never>} */
-    static async sendRequest() {
-        throw new Error(TEXT_COMPLETION_REMOVED);
-    }
-
-    /** @returns {never} */
-    static constructPrompt() {
-        throw new Error(TEXT_COMPLETION_REMOVED);
-    }
-
-    /** @returns {Promise<never>} */
-    static async processRequest() {
-        throw new Error(TEXT_COMPLETION_REMOVED);
-    }
-
-    /** @returns {never} */
-    static presetToGeneratePayload() {
-        throw new Error(TEXT_COMPLETION_REMOVED);
-    }
-}
-
 /**
  * Creates & sends a chat completion request.
  */

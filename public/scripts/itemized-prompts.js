@@ -131,15 +131,12 @@ export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMes
         examplesCount: String(itemizedPrompts[thisPromptSet].examplesCount ?? ''),
     };
 
-    const getFriendlyName = (value) => $(`#rm_api_block select option[value="${value}"]`).first().text() || value;
-
     if (params.apiUsed) {
-        params.apiUsed = getFriendlyName(params.apiUsed);
+        params.apiUsed = $(`#chat_completion_source option[value="${params.apiUsed}"]`).first().text() || params.apiUsed;
     }
 
-    if (params.this_main_api) {
-        params.mainApiFriendlyName = getFriendlyName(params.this_main_api);
-    }
+    // Prompts itemized before the other APIs were removed keep their old main API.
+    params.mainApiFriendlyName = { openai: t`Chat Completion`, textgenerationwebui: t`Text Completion` }[params.this_main_api] ?? params.this_main_api;
 
     if (params.chatInjects) {
         params.ActualChatHistoryTokens = params.ActualChatHistoryTokens - params.chatInjects;

@@ -26,8 +26,6 @@ import {
     entitiesFilter,
     doNewChat,
     messageFormatting,
-    extension_prompt_types,
-    extension_prompt_roles,
     deleteMessage,
     settingsReady,
 } from '../script.js';
@@ -36,7 +34,6 @@ import {
     groups,
     resetSelectedGroup,
 } from './group-chats.js';
-import { names_behavior_types } from './instruct-mode.js';
 
 import { getTagsList, tag_import_setting, tag_map, tag_sort_mode, tags } from './tags.js';
 import { renderTemplateAsync } from './templates.js';
@@ -70,9 +67,6 @@ export const toastPositionClasses = [
 export const MAX_CONTEXT_DEFAULT = 8192;
 export const MAX_RESPONSE_DEFAULT = 2048;
 
-const defaultStoryString = '{{#if system}}{{system}}\n{{/if}}{{#if description}}{{description}}\n{{/if}}{{#if personality}}{{char}}\'s personality: {{personality}}\n{{/if}}{{#if scenario}}Scenario: {{scenario}}\n{{/if}}{{#if persona}}{{persona}}\n{{/if}}';
-const defaultExampleSeparator = '***';
-const defaultChatStart = '***';
 const defaultToastPosition = 'toast-top-center';
 
 const avatar_styles = {
@@ -192,56 +186,6 @@ export const power_user = {
     tag_sort_mode: tag_sort_mode.MANUAL,
     disable_group_trimming: false,
 
-    // The instruct template, context template and system prompt only formatted Text Completion prompts,
-    // which were removed. Their settings stay for extensions that read them, but nothing edits them.
-    instruct: {
-        enabled: false,
-        preset: 'Alpaca',
-        input_sequence: '### Instruction:',
-        input_suffix: '',
-        output_sequence: '### Response:',
-        output_suffix: '',
-        system_sequence: '',
-        system_suffix: '',
-        last_system_sequence: '',
-        first_input_sequence: '',
-        first_output_sequence: '',
-        last_input_sequence: '',
-        last_output_sequence: '',
-        story_string_prefix: '',
-        story_string_suffix: '',
-        stop_sequence: '',
-        wrap: true,
-        macro: true,
-        names_behavior: names_behavior_types.FORCE,
-        activation_regex: '',
-        bind_to_context: false,
-        user_alignment_message: '',
-        system_same_as_user: false,
-        /** @deprecated Use output_suffix instead */
-        separator_sequence: '',
-        sequences_as_stop_strings: true,
-    },
-
-    context: {
-        preset: 'Default',
-        story_string: defaultStoryString,
-        chat_start: defaultChatStart,
-        example_separator: defaultExampleSeparator,
-        use_stop_strings: true,
-        names_as_stop_strings: true,
-        story_string_position: extension_prompt_types.IN_PROMPT,
-        story_string_role: extension_prompt_roles.SYSTEM,
-        story_string_depth: 1,
-    },
-
-    sysprompt: {
-        enabled: false,
-        name: 'Neutral - Chat',
-        content: 'Write {{char}}\'s next reply in a fictional chat between {{char}} and {{user}}.',
-        post_history: '',
-    },
-
     reasoning: {
         name: DEFAULT_REASONING_TEMPLATE,
         auto_parse: false,
@@ -315,12 +259,6 @@ export const power_user = {
 
 let themes = [];
 let movingUIPresets = [];
-/**
- * Always empty: context templates are no longer loaded.
- * @deprecated Context templates only formatted Text Completion prompts, which were removed.
- * @type {ContextSettings[]}
- */
-export const context_presets = [];
 
 let browser_has_focus = true;
 const debug_functions = [];
@@ -1195,10 +1133,6 @@ export async function loadPowerUserSettings(settings, data) {
         delete power_user.import_card_tags;
     }
 
-    // Instruct templates and the Advanced Formatting system prompt are gone, so they can no longer be on
-    power_user.instruct.enabled = false;
-    power_user.sysprompt.enabled = false;
-
     $('#world_import_dialog').prop('checked', power_user.world_import_dialog);
     $('#enable_auto_select_input').prop('checked', power_user.enable_auto_select_input);
     $('#enable_md_hotkeys').prop('checked', power_user.enable_md_hotkeys);
@@ -1401,21 +1335,6 @@ export function loadMovingUIState() {
 }
 
 /**
- * Gets the context template settings, with the three global settings that context templates used to set.
- * `always_force_name2` and `single_line` are no longer used or editable: they are their saved values, or `false`.
- * @deprecated Context templates only formatted Text Completion prompts, which were removed.
- * @returns {object} Context template settings
- */
-export function getContextSettings() {
-    return {
-        ...power_user.context,
-        always_force_name2: !!power_user.always_force_name2,
-        trim_sentences: !!power_user.trim_sentences,
-        single_line: !!power_user.single_line,
-    };
-}
-
-/**
  * Common function to perform fuzzy search with optional caching
  * @template T
  * @param {string} type - Type of search from fuzzySearchCategories
@@ -1547,17 +1466,6 @@ export function fuzzySearchGroups(searchValue, fuzzySearchCaches = null) {
     ];
 
     return performFuzzySearch(fuzzySearchCategories.groups, groups, keys, searchValue, fuzzySearchCaches);
-}
-
-/**
- * Story strings are no longer rendered.
- * @deprecated Context templates only formatted Text Completion prompts, which were removed.
- * @param {object} [_params] Ignored.
- * @param {object} [_options] Ignored.
- * @returns {string} Always an empty string.
- */
-export function renderStoryString(_params, _options = {}) {
-    return '';
 }
 
 const sortFunc = (a, b) => power_user.sort_order == 'asc' ? compareFunc(a, b) : compareFunc(b, a);
