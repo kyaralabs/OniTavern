@@ -24,7 +24,7 @@ That covers:
 - settings and options users can see or have saved;
 - migrations of old data or settings, because removing one stops old files from being upgraded.
 
-SillyTavern extensions and server plugins are not supported. Exports of browser and server modules, `SillyTavern.getContext()`, `window` globals, events, jQuery plugins and the libraries in `public/lib/` can change freely: do not list those changes, and do not keep stubs or aliases for code outside this repository. The built-in extensions in `public/scripts/extensions/` (not `third-party/`) are part of the app, so update them along with the code they use.
+SillyTavern extensions and server plugins are not supported. Exports of browser and server modules, `SillyTavern.getContext()`, `window` globals, events, jQuery plugins and the libraries in `public/lib/` can change freely: do not list those changes, and do not keep stubs or aliases for code outside this repository. The extensions in `public/scripts/extensions/` are built in and part of the app, so update them along with the code they use.
 
 ## Unused in this repository is not the same as unused
 

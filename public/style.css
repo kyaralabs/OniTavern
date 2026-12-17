@@ -2257,10 +2257,6 @@ body[data-stscript-style] .hljs.language-stscript {
             align-items: center;
             gap: 0.5em;
 
-            &.isThirdParty.isExtension {
-                color: #f89406;
-            }
-
             &.isCore {
                 color: transparent;
 

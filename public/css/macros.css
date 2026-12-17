@@ -166,10 +166,6 @@
     opacity: 0.7;
 }
 
-.macroBrowser .macro-source.isExtension.isThirdParty {
-    color: #f0a030;
-}
-
 .macroBrowser .macro-source.isExtension.isCore {
     color: #30a0f0;
 }
@@ -458,11 +454,6 @@
 
 .autoComplete > .item.macro-ac-item > .macro-ac-indicator + .macro-ac-indicator {
     margin-left: 0.25em;
-}
-
-/* Third-party source indicator */
-.autoComplete > .item.macro-ac-item > .macro-source.isThirdParty {
-    color: #f89406;
 }
 
 /* Arity warning banner in details */

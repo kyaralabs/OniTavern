@@ -40,7 +40,6 @@ import {
     getStringHash,
     humanFileSize,
     saveBase64AsFile,
-    extractTextFromOffice,
     download,
     getFileText,
     getFileExtension,
@@ -88,34 +87,12 @@ const converters = {
     'text/html': extractTextFromHTML,
     'text/markdown': extractTextFromMarkdown,
     'application/epub+zip': extractTextFromEpub,
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': extractTextFromOffice,
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': extractTextFromOffice,
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation': extractTextFromOffice,
-    'application/vnd.oasis.opendocument.text': extractTextFromOffice,
-    'application/vnd.oasis.opendocument.presentation': extractTextFromOffice,
-    'application/vnd.oasis.opendocument.spreadsheet': extractTextFromOffice,
 };
 
 /**
- * Finds a matching key in the converters object.
- * @param {string} type MIME type
- * @returns {string} Matching key
+ * Office document extensions. Only the Office server plugin could convert them to text, so they are rejected.
  */
-function findConverterKey(type) {
-    return Object.keys(converters).find((key) => {
-        // Match exact type
-        if (type === key) {
-            return true;
-        }
-
-        // Match wildcards
-        if (key.endsWith('*')) {
-            return type.startsWith(key.substring(0, key.length - 1));
-        }
-
-        return false;
-    });
-}
+const officeDocumentExtensions = ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'];
 
 /**
  * Determines if the file type has a converter function.
@@ -123,17 +100,7 @@ function findConverterKey(type) {
  * @returns {boolean} True if the file type is convertible, false otherwise.
  */
 function isConvertible(type) {
-    return Boolean(findConverterKey(type));
-}
-
-/**
- * Gets the converter function for a file type.
- * @param {string} type MIME type
- * @returns {ConverterFunction} Converter function
- */
-function getConverter(type) {
-    const key = findConverterKey(type);
-    return key && converters[key];
+    return Object.hasOwn(converters, type);
 }
 
 /**
@@ -208,7 +175,7 @@ export async function populateFileAttachment(message, inputId = 'file_form_input
 
                 if (isConvertible(file.type)) {
                     try {
-                        const converter = getConverter(file.type);
+                        const converter = converters[file.type];
                         const fileText = await converter(file);
                         base64Data = convertTextToBase64(fileText);
                     } catch (error) {
@@ -311,6 +278,11 @@ async function validateFile(file) {
 
     if (!isMedia && file.size > fileSizeLimit) {
         toastr.error(t`File is too big. Maximum size is ${humanFileSize(fileSizeLimit)}.`);
+        return false;
+    }
+
+    if (officeDocumentExtensions.includes(getFileExtension(file))) {
+        toastr.error(t`Office documents are not supported. Save the document as PDF or plain text first.`);
         return false;
     }
 
@@ -1440,19 +1412,8 @@ async function openAttachmentManager() {
         const scrapers = ScraperManager.getDataBankScrapers();
 
         for (const scraper of scrapers) {
-            const isAvailable = await ScraperManager.isScraperAvailable(scraper.id);
-            if (!isAvailable) {
-                continue;
-            }
-
             const buttonTemplate = template.find('.actionButtonTemplate .actionButton').clone();
-            if (scraper.iconAvailable) {
-                buttonTemplate.find('.actionButtonIcon').addClass(scraper.iconClass);
-                buttonTemplate.find('.actionButtonImg').remove();
-            } else {
-                buttonTemplate.find('.actionButtonImg').attr('src', scraper.iconClass);
-                buttonTemplate.find('.actionButtonIcon').remove();
-            }
+            buttonTemplate.find('.actionButtonIcon').addClass(scraper.iconClass);
             buttonTemplate.find('.actionButtonText').text(scraper.name);
             buttonTemplate.attr('title', scraper.description);
             buttonTemplate.on('click', () => {
@@ -1750,7 +1711,7 @@ export async function uploadFileAttachmentToServer(file, target) {
 
     if (isConvertible(file.type)) {
         try {
-            const converter = getConverter(file.type);
+            const converter = converters[file.type];
             const fileText = await converter(file);
             base64Data = convertTextToBase64(fileText);
         } catch (error) {
@@ -1927,26 +1888,6 @@ export function restoreNeutralChat() {
     chat.splice(0, chat.length, ...neutralChatData);
     updateChatMetadata(neutralChatMetadata, true);
     sessionStorage.removeItem(NEUTRAL_CHAT_KEY);
-}
-
-/**
- * Registers a file converter function.
- * @param {string} mimeType MIME type
- * @param {ConverterFunction} converter Function to convert file
- * @returns {void}
- */
-export function registerFileConverter(mimeType, converter) {
-    if (typeof mimeType !== 'string' || typeof converter !== 'function') {
-        console.error('Invalid converter registration');
-        return;
-    }
-
-    if (Object.keys(converters).includes(mimeType)) {
-        console.error('Converter already registered');
-        return;
-    }
-
-    converters[mimeType] = converter;
 }
 
 export function addDOMPurifyHooks() {

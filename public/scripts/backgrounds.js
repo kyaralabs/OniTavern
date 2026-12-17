@@ -1528,7 +1528,6 @@ async function onBackgroundUploadSelected(e) {
         const formData = new FormData();
         formData.append('avatar', file);
 
-        await convertFileIfVideo(formData);
         switch (getActiveBackgroundTab()) {
             case BG_SOURCES.GLOBAL:
                 await uploadBackground(formData);
@@ -1547,57 +1546,11 @@ async function onBackgroundUploadSelected(e) {
 }
 
 /**
- * Converts a video file to an animated webp format if the file is a video.
- * @param {FormData} formData
- * @returns {Promise<void>}
- */
-async function convertFileIfVideo(formData) {
-    const file = formData.get('avatar');
-    if (!(file instanceof File)) {
-        return;
-    }
-    if (!file.type.startsWith('video/')) {
-        return;
-    }
-    // Provided by the Video Background Loader extension, which OniTavern does not load
-    if (typeof globalThis.convertVideoToAnimatedWebp !== 'function') {
-        return;
-    }
-
-    let toastMessage = jQuery();
-    try {
-        toastMessage = toastr.info(t`Preparing video for upload. This may take several minutes.`, t`Please wait`, {
-            timeOut: 0,
-            extendedTimeOut: 0,
-        });
-        const sourceBuffer = await file.arrayBuffer();
-        const convertedBuffer = await globalThis.convertVideoToAnimatedWebp({
-            buffer: new Uint8Array(sourceBuffer),
-            name: file.name,
-        });
-        const convertedFileName = file.name.replace(/\.[^/.]+$/, '.webp');
-        const convertedFile = new File([new Uint8Array(convertedBuffer)], convertedFileName, { type: 'image/webp' });
-        formData.set('avatar', convertedFile);
-        toastMessage.remove();
-    } catch (error) {
-        formData.delete('avatar');
-        toastMessage.remove();
-        console.error('Error converting video to animated webp:', error);
-        toastr.error(t`Error converting video to animated webp`);
-    }
-}
-
-/**
  * Uploads a background to the server
  * @param {FormData} formData
  */
 async function uploadBackground(formData) {
     try {
-        if (!formData.has('avatar')) {
-            console.log('No file provided. Background upload cancelled.');
-            return;
-        }
-
         const response = await fetch('/api/backgrounds/upload', {
             method: 'POST',
             headers: getRequestHeaders({ omitContentType: true }),
@@ -1627,10 +1580,6 @@ async function uploadChatBackground(formData) {
     try {
         if (!getCurrentChatId()) {
             toastr.warning(t`Select a chat to upload a background for it`);
-            return;
-        }
-        if (!formData.has('avatar')) {
-            console.log('No file provided. Chat background upload cancelled.');
             return;
         }
 

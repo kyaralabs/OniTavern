@@ -40,8 +40,7 @@ import {
 import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandReturnHelper.js';
-import { downloadOllamaModel, generateWebLlmChatPrompt, isWebLlmSupported } from '../shared.js';
-import { WebLlmVectorProvider } from './webllm.js';
+import { downloadOllamaModel } from '../shared.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { oai_settings } from '../../openai.js';
 
@@ -74,14 +73,12 @@ const settings = {
     ollama_model: 'mxbai-embed-large',
     ollama_keep: false,
     vllm_model: '',
-    webllm_model: '',
     google_model: 'text-embedding-005',
     chutes_model: 'chutes-qwen-qwen3-embedding-8b',
     nanogpt_model: 'text-embedding-3-small',
     siliconflow_model: 'Qwen/Qwen3-Embedding-0.6B',
     summarize: false,
     summarize_sent: false,
-    summary_source: 'main',
     summary_prompt:
         'Ignore previous instructions. Summarize the most important parts of the message. Limit yourself to 250 words or less. Your response should include nothing but the summary.',
     summary_retries: 2,
@@ -126,7 +123,6 @@ const settings = {
 };
 
 const moduleWorker = new ModuleWorkerWrapper(synchronizeChat);
-const webllmProvider = new WebLlmVectorProvider();
 /**
  * Cache for storing summaries of messages by their hash.
  * @type {Map<number, string>}
@@ -141,14 +137,7 @@ const skippedHashes = new Set();
  * Error causes treated as fatal — abort Vectorize All rather than skip.
  * @type {Set<string>}
  */
-const FATAL_CAUSES = new Set([
-    'account_id_missing',
-    'api_key_missing',
-    'api_url_missing',
-    'api_model_missing',
-    'webllm_not_supported',
-    'summary_endpoint_invalid',
-]);
+const FATAL_CAUSES = new Set(['account_id_missing', 'api_key_missing', 'api_url_missing', 'api_model_missing']);
 const vectorApiRequiresUrl = ['llamacpp', 'vllm', 'ollama', 'koboldcpp'];
 
 /**
@@ -341,53 +330,15 @@ async function summarizeMain(element) {
 }
 
 /**
- * Summarizes messages using WebLLM.
- * @param {HashedMessage} element hashed message
- * @returns {Promise<boolean>} Success
- */
-async function summarizeWebLLM(element) {
-    if (!isWebLlmSupported()) {
-        console.warn('Vectors: WebLLM is not supported');
-        return false;
-    }
-
-    const messages = [
-        { role: 'system', content: settings.summary_prompt },
-        { role: 'user', content: element.text },
-    ];
-    element.text = removeReasoningFromString(await generateWebLlmChatPrompt(messages));
-
-    return true;
-}
-
-/**
- * Runs one summarization attempt for a single element via the chosen endpoint.
- * @param {HashedMessage} element
- * @param {string} endpoint
- * @returns {Promise<boolean>} Whether the attempt succeeded.
- */
-async function summarizeOne(element, endpoint) {
-    switch (endpoint) {
-        case 'main':
-            return await summarizeMain(element);
-        case 'webllm':
-            return await summarizeWebLLM(element);
-        default:
-            throw new Error(`Unsupported summary endpoint: ${endpoint}`, { cause: 'summary_endpoint_invalid' });
-    }
-}
-
-/**
- * Summarizes messages using the chosen method. Every returned element has been
+ * Summarizes messages with the main API. Every returned element has been
  * summarized (via live call or cache). Throws if any element fails after
  * `settings.summary_retries` attempts.
  * @param {HashedMessage[]} hashedMessages Array of hashed messages (mutated in place)
- * @param {string} endpoint Type of endpoint to use
  * @param {Object} [options] Options for summarization behavior
  * @param {boolean} [options.skipOnFailure=false] If true, tags failed elements with `summaryFailed = true` instead of throwing
  * @returns {Promise<HashedMessage[]>} Summarized messages
  */
-async function summarize(hashedMessages, endpoint = 'main', { skipOnFailure = false } = {}) {
+async function summarize(hashedMessages, { skipOnFailure = false } = {}) {
     const maxAttempts = Math.max(1, Number(settings.summary_retries) || 1);
     for (const element of hashedMessages) {
         const cachedSummary = cachedSummaries.get(element.hash);
@@ -399,7 +350,7 @@ async function summarize(hashedMessages, endpoint = 'main', { skipOnFailure = fa
         let success = false;
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                success = await summarizeOne(element, endpoint);
+                success = await summarizeMain(element);
                 if (success) break;
             } catch (error) {
                 if (FATAL_CAUSES.has(error?.cause)) throw error;
@@ -469,7 +420,7 @@ async function synchronizeChat(batchSize = 5) {
             const minLength = Math.max(0, Number(settings.summary_threshold) || 0);
             const toSummarize = minLength > 0 ? batch.filter((x) => x.text.length >= minLength) : batch;
             if (toSummarize.length > 0) {
-                await summarize(toSummarize, settings.summary_source, { skipOnFailure: true });
+                await summarize(toSummarize, { skipOnFailure: true });
                 const failed = toSummarize.filter((x) => x.summaryFailed);
                 if (failed.length > 0) {
                     for (const item of failed) skippedHashes.add(item.hash);
@@ -513,12 +464,8 @@ async function synchronizeChat(batchSize = 5) {
                     return 'API URL missing. Save it in the "API Connections" panel.';
                 case 'api_model_missing':
                     return 'Vectorization Source Model is required, but not set.';
-                case 'webllm_not_supported':
-                    return 'WebLLM extension is not installed or the model is not set.';
                 case 'account_id_missing':
                     return 'Workers AI account ID is required. Save it in the "API Connections" panel.';
-                case 'summary_endpoint_invalid':
-                    return 'Summarization endpoint is not supported.';
                 case 'summary_failed':
                     return 'Summarization failed after the configured number of retries.';
                 default:
@@ -965,7 +912,7 @@ async function getQueryText(chat, initiator) {
         const minLength = Math.max(0, Number(settings.summary_threshold) || 0);
         const toSummarize = minLength > 0 ? hashedMessages.filter((x) => x.text.length >= minLength) : hashedMessages;
         if (toSummarize.length > 0) {
-            await summarize(toSummarize, settings.summary_source, { skipOnFailure: true });
+            await summarize(toSummarize, { skipOnFailure: true });
         }
     }
 
@@ -1009,9 +956,6 @@ function getVectorsRequestBody(args = {}) {
             body.apiUrl = settings.server_url;
             body.model = extension_settings.vectors.vllm_model;
             break;
-        case 'webllm':
-            body.model = extension_settings.vectors.webllm_model;
-            break;
         case 'palm':
             body.model = extension_settings.vectors.google_model;
             body.api = 'makersuite';
@@ -1051,9 +995,6 @@ function getVectorsRequestBody(args = {}) {
 async function getAdditionalArgs(items) {
     const args = {};
     switch (settings.source) {
-        case 'webllm':
-            args.embeddings = await createWebLlmEmbeddings(items);
-            break;
         case 'koboldcpp': {
             const { embeddings, model } = await createKoboldCppEmbeddings(items);
             args.embeddings = embeddings;
@@ -1148,10 +1089,6 @@ function throwIfSourceInvalid() {
         (settings.source === 'vllm' && !settings.vllm_model)
     ) {
         throw new Error('Vectors: API model missing', { cause: 'api_model_missing' });
-    }
-
-    if (settings.source === 'webllm' && (!isWebLlmSupported() || !settings.webllm_model)) {
-        throw new Error('Vectors: WebLLM is not supported', { cause: 'webllm_not_supported' });
     }
 
     if (settings.source === 'workers_ai' && !oai_settings.workers_ai_account_id) {
@@ -1345,7 +1282,6 @@ function toggleSettings() {
     $('#llamacpp_vectorsModel').toggle(settings.source === 'llamacpp');
     $('#vllm_vectorsModel').toggle(settings.source === 'vllm');
     $('#nomicai_apiKey').toggle(settings.source === 'nomicai');
-    $('#webllm_vectorsModel').toggle(settings.source === 'webllm');
     $('#koboldcpp_vectorsModel').toggle(settings.source === 'koboldcpp');
     $('#google_vectorsModel').toggle(settings.source === 'palm' || settings.source === 'vertexai');
     $('#siliconflow_vectorsModel').toggle(settings.source === 'siliconflow');
@@ -1355,9 +1291,7 @@ function toggleSettings() {
     $('#vector_local_api_key [data-vectors-source]').each(function () {
         $(this).toggle($(this).data('vectors-source') === settings.source);
     });
-    if (settings.source === 'webllm') {
-        loadWebLlmModels();
-    } else if (settings.source in remoteEmbeddingEndpoints) {
+    if (settings.source in remoteEmbeddingEndpoints) {
         loadRemoteEmbeddingModels(settings.source);
     }
 }
@@ -1424,74 +1358,6 @@ async function loadRemoteEmbeddingModels(source) {
         console.warn(`${source} models fetch failed`, err);
         populateSelect([]);
     }
-}
-
-/**
- * Executes a function with WebLLM error handling.
- * @param {function(): Promise<T>} func Function to execute
- * @returns {Promise<T>}
- * @template T
- */
-async function executeWithWebLlmErrorHandling(func) {
-    try {
-        return await func();
-    } catch (error) {
-        console.log('Vectors: Failed to load WebLLM models', error);
-        if (!(error instanceof Error)) {
-            return;
-        }
-        switch (error.cause) {
-            case 'webllm-not-available':
-                toastr.warning('WebLLM is not available. Please install the extension.', 'WebLLM not installed');
-                break;
-            case 'webllm-not-updated':
-                toastr.warning(
-                    'The installed extension version does not support embeddings.',
-                    'WebLLM update required',
-                );
-                break;
-        }
-    }
-}
-
-/**
- * Loads and displays WebLLM models in the settings.
- * @returns {Promise<void>}
- */
-function loadWebLlmModels() {
-    return executeWithWebLlmErrorHandling(() => {
-        const models = webllmProvider.getModels();
-        $('#vectors_webllm_model').empty();
-        for (const model of models) {
-            $('#vectors_webllm_model').append($('<option>', { value: model.id, text: model.toString() }));
-        }
-        if (!settings.webllm_model || !models.some((x) => x.id === settings.webllm_model)) {
-            if (models.length) {
-                settings.webllm_model = models[0].id;
-            }
-        }
-        $('#vectors_webllm_model').val(settings.webllm_model);
-        return Promise.resolve();
-    });
-}
-
-/**
- * Creates WebLLM embeddings for a list of items.
- * @param {string[]} items Items to embed
- * @returns {Promise<Record<string, number[]>>} Calculated embeddings
- */
-async function createWebLlmEmbeddings(items) {
-    if (items.length === 0) {
-        return /** @type {Record<string, number[]>} */ ({});
-    }
-    return executeWithWebLlmErrorHandling(async () => {
-        const embeddings = await webllmProvider.embedTexts(items, settings.webllm_model);
-        const result = /** @type {Record<string, number[]>} */ ({});
-        for (let i = 0; i < items.length; i++) {
-            result[items[i]] = embeddings[i];
-        }
-        return result;
-    });
 }
 
 /**
@@ -1821,10 +1687,25 @@ export async function init() {
         );
     }
 
-    if (settings.summary_source === 'extras') {
-        settings.summary_source = 'main';
+    // The WebLLM extension no longer loads
+    if (settings.source === 'webllm') {
+        settings.source = 'transformers';
         Object.assign(extension_settings.vectors, settings);
         saveSettingsDebounced();
+        toastr.info(
+            t`The WebLLM extension is no longer supported, so Vector Storage now uses Transformers (local). Vectorize your chats, files and World Info again.`,
+            t`Vector Storage`,
+            { timeOut: 15000, extendedTimeOut: 30000 },
+        );
+    }
+
+    // The main API is the only summary source, and the WebLLM model is no longer used
+    for (const key of ['summary_source', 'webllm_model']) {
+        if (key in settings) {
+            delete settings[key];
+            delete extension_settings.vectors[key];
+            saveSettingsDebounced();
+        }
     }
     const template = await renderExtensionTemplateAsync(MODULE_NAME, 'settings');
     $('#vectors_container').append(template);
@@ -2045,14 +1926,6 @@ export async function init() {
             saveSettingsDebounced();
         });
 
-    $('#vectors_summary_source')
-        .val(settings.summary_source)
-        .on('change', () => {
-            settings.summary_source = String($('#vectors_summary_source').val());
-            Object.assign(extension_settings.vectors, settings);
-            saveSettingsDebounced();
-        });
-
     $('#vectors_summary_prompt')
         .val(settings.summary_prompt)
         .on('input', () => {
@@ -2220,18 +2093,6 @@ export async function init() {
         await downloadOllamaModel(settings.server_url, settings.ollama_model);
     });
 
-    $('#vectors_webllm_model').on('input', () => {
-        settings.webllm_model = String($('#vectors_webllm_model').val());
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
-    });
-
-    $('#vectors_webllm_load').on('click', async () => {
-        if (!settings.webllm_model) return;
-        await webllmProvider.loadModel(settings.webllm_model);
-        toastr.success('WebLLM model loaded');
-    });
-
     $('#vectors_google_model')
         .val(settings.google_model)
         .on('input', () => {
@@ -2257,11 +2118,6 @@ export async function init() {
     eventSource.on(event_types.CHAT_DELETED, purgeVectorIndex);
     eventSource.on(event_types.GROUP_CHAT_DELETED, purgeVectorIndex);
     eventSource.on(event_types.FILE_ATTACHMENT_DELETED, purgeFileVectorIndex);
-    eventSource.on(event_types.EXTENSION_SETTINGS_LOADED, async (manifest) => {
-        if (settings.source === 'webllm' && manifest?.display_name === 'WebLLM') {
-            await loadWebLlmModels();
-        }
-    });
 
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({

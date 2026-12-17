@@ -28,7 +28,6 @@
                     <option value="siliconflow">SiliconFlow</option>
                     <option value="togetherai">TogetherAI</option>
                     <option value="vllm">vLLM</option>
-                    <option value="webllm" data-i18n="WebLLM Extension">WebLLM Extension</option>
                 </select>
             </div>
             <div class="flex-container flexFlowColumn" id="chutes_vectorsModel">
@@ -75,21 +74,6 @@
                         <i class="fa-fw fa-solid fa-key"></i>
                         <span data-i18n="Click to set">Click to set</span>
                     </div>
-                </div>
-            </div>
-            <div class="flex-container flexFlowColumn" id="webllm_vectorsModel">
-                <label for="vectors_webllm_model" data-i18n="Vectorization Model">
-                    Vectorization Model
-                </label>
-                <div class="flex-container">
-                    <select id="vectors_webllm_model" class="text_pole flex1">
-                    </select>
-                    <div id="vectors_webllm_load" class="menu_button menu_button_icon" title="Verify and load the selected model.">
-                        <i class="fa-solid fa-check-to-slot"></i>
-                    </div>
-                </div>
-                <div>
-                    Requires the WebLLM extension, which OniTavern does not support.
                 </div>
             </div>
             <div class="flex-container flexFlowColumn" id="ollama_vectorsModel">
@@ -486,14 +470,7 @@
                         </label>
                         <i class="failure" data-i18n="Warning: This might cause your sent messages to take a bit to process and slow down response time.">Warning: This might cause your sent messages to take a bit to process and slow down response time.</i>
 
-                        <label for="vectors_summary_source" title="Summarize with:">Summarize with:</label>
-                        <select id="vectors_summary_source" class="text_pole">
-                            <option value="main" data-i18n="Main API">Main API</option>
-                            <option value="webllm" data-i18n="WebLLM Extension">WebLLM Extension</option>
-                        </select>
-
                         <label for="vectors_summary_prompt" title="Summary Prompt:">Summary Prompt:</label>
-                        <small data-i18n="Only used when Main API or WebLLM Extension is selected.">Only used when Main API or WebLLM Extension is selected.</small>
                         <textarea id="vectors_summary_prompt" class="text_pole textarea_compact" rows="6" placeholder="This prompt will be sent to AI to request the summary generation."></textarea>
 
                         <label for="vectors_summary_retries" title="Number of attempts per message before aborting vectorization.">

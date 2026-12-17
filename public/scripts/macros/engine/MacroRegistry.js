@@ -166,7 +166,6 @@ export const MacroValueType = Object.freeze({
  * @typedef {Object} MacroSource
  * @property {string} name - Source identifier (extension name or script path)
  * @property {boolean} isExtension - True if registered from an extension
- * @property {boolean} isThirdParty - True if registered from a third-party extension
  */
 
 /**
@@ -207,12 +206,12 @@ class MacroRegistry {
         name = typeof name === 'string' ? name.trim() : String(name);
 
         try {
-            // Detect extension/third-party status from call stack
-            const { isExtension, isThirdParty, source } = detectMacroSource();
+            // Detect extension status from call stack
+            const { isExtension, source } = detectMacroSource();
 
             // Build the definition using the shared helper
             const definition = this.buildMacroDefFromOptions(name, options, {
-                source: { name: source, isExtension, isThirdParty },
+                source: { name: source, isExtension },
             });
 
             // Register the primary macro
@@ -279,13 +278,13 @@ class MacroRegistry {
                 throw new Error(`Could not resolve primary definition for target macro "${targetMacroName}".`);
             }
 
-            // Detect extension/third-party status from call stack
-            const { isExtension, isThirdParty, source } = detectMacroSource();
+            // Detect extension status from call stack
+            const { isExtension, source } = detectMacroSource();
 
             // Create alias definition with source detection
             const aliasDefinition = {
                 ...primaryDefinition,
-                source: { name: source, isExtension, isThirdParty },
+                source: { name: source, isExtension },
             };
 
             // Register the alias using the shared utility
@@ -744,7 +743,7 @@ class MacroRegistry {
             exampleUsage,
             delayArgResolution,
             handler,
-            source: source ?? { name: 'dynamic', isExtension: false, isThirdParty: false },
+            source: source ?? { name: 'dynamic', isExtension: false },
             aliasOf: null,
             aliasVisible: null,
         };
@@ -864,21 +863,15 @@ function isValueOfType(value, type) {
  * Detects the source of a macro registration from the call stack.
  * Similar to how SlashCommandParser detects command sources.
  *
- * @returns {{ isExtension: boolean, isThirdParty: boolean, source: string }}
+ * @returns {{ isExtension: boolean, source: string }}
  */
 function detectMacroSource() {
     const stack = new Error().stack?.split('\n').map((line) => line.trim()) ?? [];
 
     const isExtension = stack.some((line) => line.includes('/scripts/extensions/'));
-    const isThirdParty = stack.some((line) => line.includes('/scripts/extensions/third-party/'));
 
     let source = 'unknown';
-    if (isThirdParty) {
-        const match = stack.find((line) => line.includes('/scripts/extensions/third-party/'));
-        if (match) {
-            source = match.replace(/^.*?\/scripts\/extensions\/third-party\/([^/]+)\/.*$/, '$1');
-        }
-    } else if (isExtension) {
+    if (isExtension) {
         const match = stack.find((line) => line.includes('/scripts/extensions/'));
         if (match) {
             source = match.replace(/^.*?\/scripts\/extensions\/([^/]+)\/.*$/, '$1');
@@ -896,5 +889,5 @@ function detectMacroSource() {
         }
     }
 
-    return { isExtension, isThirdParty, source };
+    return { isExtension, source };
 }

@@ -40,7 +40,6 @@ import {
 import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandReturnHelper.js';
-import { generateWebLlmChatPrompt, isWebLlmSupported } from '../shared.js';
 import { Popup, POPUP_RESULT } from '../../popup.js';
 import { t } from '../../i18n.js';
 import { removeReasoningFromString } from '../../reasoning.js';
@@ -110,7 +109,7 @@ const EXPRESSION_API = {
     local: 0,
     // 1 was the Extras API, which is no longer supported. Do not reuse it.
     llm: 2,
-    webllm: 3,
+    // 3 was the WebLLM extension, which no longer loads. Do not reuse it.
     none: 99,
 };
 
@@ -1150,8 +1149,8 @@ export async function getExpressionLabel(
     text = sampleClassifyText(text);
 
     filterAvailable ??= extension_settings.expressions.filterAvailable;
-    if (filterAvailable && ![EXPRESSION_API.llm, EXPRESSION_API.webllm].includes(expressionsApi)) {
-        console.debug('Filter available is only supported for LLM and WebLLM expressions');
+    if (filterAvailable && expressionsApi !== EXPRESSION_API.llm) {
+        console.debug('Filter available is only supported for LLM expressions');
     }
 
     try {
@@ -1199,22 +1198,6 @@ export async function getExpressionLabel(
                 } finally {
                     inApiCall = false;
                 }
-                return parseLlmResponse(emotionResponse, expressionsList);
-            }
-            // Using WebLLM
-            case EXPRESSION_API.webllm: {
-                if (!isWebLlmSupported()) {
-                    console.warn('WebLLM is not supported. Using fallback expression');
-                    return extension_settings.expressions.fallback_expression;
-                }
-
-                const expressionsList = await getExpressionsList({ filterAvailable: filterAvailable });
-                const prompt =
-                    substituteParamsExtended(customPrompt, { labels: expressionsList }) ||
-                    (await getLlmPrompt(expressionsList));
-                const messages = [{ role: 'user', content: text + '\n\n' + prompt }];
-
-                const emotionResponse = await generateWebLlmChatPrompt(messages);
                 return parseLlmResponse(emotionResponse, expressionsList);
             }
             // None
@@ -1497,8 +1480,8 @@ export async function getExpressionsList({ filterAvailable = false } = {}) {
 
     const expressions = getCachedExpressions();
 
-    // Filtering is only available for llm and webllm APIs
-    if (!filterAvailable || ![EXPRESSION_API.llm, EXPRESSION_API.webllm].includes(extension_settings.expressions.api)) {
+    // Filtering is only available for the LLM API
+    if (!filterAvailable || extension_settings.expressions.api !== EXPRESSION_API.llm) {
         return expressions;
     }
 
@@ -1882,9 +1865,7 @@ function onExpressionApiChanged() {
     const tempApi = this.value;
     if (tempApi) {
         extension_settings.expressions.api = Number(tempApi);
-        $('.expression_llm_prompt_block').toggle(
-            [EXPRESSION_API.llm, EXPRESSION_API.webllm].includes(extension_settings.expressions.api),
-        );
+        $('.expression_llm_prompt_block').toggle(extension_settings.expressions.api === EXPRESSION_API.llm);
         $('.expression_prompt_type_block').toggle(extension_settings.expressions.api === EXPRESSION_API.llm);
         expressionsList = null;
         spriteCache = {};
@@ -2298,6 +2279,12 @@ function migrateSettings() {
         saveSettingsDebounced();
     }
 
+    // The WebLLM extension (3) no longer loads. Local also runs on this machine and, unlike the Main API, costs nothing.
+    if (Number(extension_settings.expressions.api) === 3) {
+        extension_settings.expressions.api = EXPRESSION_API.local;
+        saveSettingsDebounced();
+    }
+
     if (extension_settings.expressions.llmPrompt === undefined) {
         extension_settings.expressions.llmPrompt = DEFAULT_LLM_PROMPT;
         saveSettingsDebounced();
@@ -2381,9 +2368,7 @@ export async function init() {
 
         await renderAdditionalExpressionSettings();
         $('#expression_api').val(extension_settings.expressions.api ?? EXPRESSION_API.none);
-        $('.expression_llm_prompt_block').toggle(
-            [EXPRESSION_API.llm, EXPRESSION_API.webllm].includes(extension_settings.expressions.api),
-        );
+        $('.expression_llm_prompt_block').toggle(extension_settings.expressions.api === EXPRESSION_API.llm);
         $('#expression_llm_prompt').val(extension_settings.expressions.llmPrompt ?? '');
         $('#expression_llm_prompt').on('input', function () {
             extension_settings.expressions.llmPrompt = String($(this).val());

@@ -300,7 +300,7 @@ audioElement.autoplay = true;
 
 /**
  * @type AudioJob[] Audio job queue
- * @typedef {{audioBlob: Blob | string, char: string}} AudioJob Audio job object
+ * @typedef {{audioBlob: Blob | string}} AudioJob Audio job object
  */
 const audioJobQueue = [];
 /**
@@ -316,20 +316,13 @@ let audioQueueProcessorReady = true;
  * @returns {Promise<void>} Promise that resolves when audio playback is started
  */
 async function playAudioData(audioJob) {
-    const { audioBlob, char } = audioJob;
+    const { audioBlob } = audioJob;
     // Since current audio job can be cancelled, don't playback if it is null
     if (currentAudioJob == null) {
         console.log('Cancelled TTS playback because currentAudioJob was null');
     }
     if (audioBlob instanceof Blob) {
-        const srcUrl = await getBase64Async(audioBlob);
-
-        // VRM lip sync
-        if (extension_settings.vrm?.enabled && typeof globalThis.vrmLipSync === 'function') {
-            await globalThis.vrmLipSync(audioBlob, char);
-        }
-
-        audioElement.src = srcUrl;
+        audioElement.src = await getBase64Async(audioBlob);
     } else if (typeof audioBlob === 'string') {
         audioElement.src = audioBlob;
     } else {
@@ -446,10 +439,9 @@ function completeCurrentAudioJob() {
 /**
  * Accepts an HTTP response containing audio/mpeg data, and puts the data as a Blob() on the queue for playback
  * @param {Response} response
- * @param {string} char
  * @returns {Promise<{audioBlob: Blob|string, mimeType: string}>}
  */
-async function addAudioJob(response, char) {
+async function addAudioJob(response) {
     let audioBlob, mimeType;
     if (typeof response === 'string') {
         audioBlob = response;
@@ -461,7 +453,7 @@ async function addAudioJob(response, char) {
         }
         mimeType = audioBlob.type;
     }
-    audioJobQueue.push({ audioBlob, char });
+    audioJobQueue.push({ audioBlob });
     console.debug('Pushed audio job to queue.');
     return { audioBlob, mimeType };
 }
@@ -502,7 +494,7 @@ async function tts(text, voiceId, char, voiceMapKey = null) {
     await eventSource.emit(event_types.TTS_JOB_STARTED, { messageId, characterName: char, text, voiceId });
 
     async function processResponse(response) {
-        const audioResult = await addAudioJob(response, char);
+        const audioResult = await addAudioJob(response);
         const eventData = {
             messageId,
             characterName: char,
