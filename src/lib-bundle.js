@@ -103,11 +103,11 @@ export async function buildLibBundle() {
  */
 export function removeWebpackCache(dataRoot) {
     const cachePath = path.join(dataRoot, '_webpack');
-    // lstat, so that a link is removed too, even one whose target is gone.
-    if (!fs.lstatSync(cachePath, { throwIfNoEntry: false })) {
-        return;
-    }
     try {
+        // lstat, so that a link is removed too, even one whose target is gone.
+        if (!fs.lstatSync(cachePath, { throwIfNoEntry: false })) {
+            return;
+        }
         fs.rmSync(cachePath, { recursive: true, force: true });
         console.log(`Removed the old frontend library cache: ${color.green(cachePath)}`);
     } catch (error) {

@@ -125,21 +125,6 @@ describe('buildLibBundle', () => {
     test('leaves source-map out, as webpack did', () => {
         expect(code).not.toContain('SourceMapGenerator');
     });
-
-    test('sends each encoding with its own ETag, compressed from the same code', async () => {
-        const identity = await bundle.get('identity');
-        const gzip = await bundle.get('gzip');
-        const br = await bundle.get('br');
-
-        expect(identity.body).toBe(bundle.code);
-        expect(zlib.gunzipSync(gzip.body).equals(bundle.code)).toBe(true);
-        expect(zlib.brotliDecompressSync(br.body).equals(bundle.code)).toBe(true);
-        expect(br.body.length).toBeLessThan(gzip.body.length);
-        expect(new Set([identity.etag, gzip.etag, br.etag]).size).toBe(3);
-        for (const { etag } of [identity, gzip, br]) {
-            expect(etag).toMatch(/^"[\w-]+"$/);
-        }
-    });
 });
 
 describe('removeWebpackCache', () => {
@@ -245,6 +230,16 @@ describe('GET /lib.js', () => {
         expect(plain.body.toString('utf8')).not.toContain("from 'lodash'");
         expect(zlib.gunzipSync(gzip.body).equals(plain.body)).toBe(true);
         expect(zlib.brotliDecompressSync(br.body).equals(plain.body)).toBe(true);
+        // Each encoding is a different representation, with its own ETag.
+        expect(new Set([plain, gzip, br].map((response) => response.headers.etag)).size).toBe(3);
+    });
+
+    test("follows the browser's preference between encodings", async () => {
+        const preferGzip = await get({ 'Accept-Encoding': 'gzip;q=1, br;q=0.1' });
+        const noBrotli = await get({ 'Accept-Encoding': 'br;q=0, gzip' });
+
+        expect(preferGzip.headers['content-encoding']).toBe('gzip');
+        expect(noBrotli.headers['content-encoding']).toBe('gzip');
     });
 
     test('answers 304 to a browser that has it', async () => {

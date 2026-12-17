@@ -15,6 +15,7 @@ import cookieSession from 'cookie-session';
 import multer from 'multer';
 import responseTime from 'response-time';
 import helmet from 'helmet';
+import Negotiator from 'negotiator';
 import open, { apps } from 'open';
 
 // local library imports
@@ -235,8 +236,8 @@ app.get('/lib.js', async (request, response, next) => {
     }
     try {
         // Sent already compressed: the compression middleware leaves a response with a Content-Encoding alone.
-        // Brotli is smaller; acceptsEncodings('br', 'gzip') would follow the order of the request header instead.
-        const encoding = request.acceptsEncodings('br') ? 'br' : request.acceptsEncodings('gzip') ? 'gzip' : 'identity';
+        // Chosen as that middleware chooses: by the browser's preference, then Brotli first.
+        const encoding = new Negotiator(request).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
         const { body, etag } = await libBundle.get(encoding);
         response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag, Vary: 'Accept-Encoding' });
         if (encoding !== 'identity') {
