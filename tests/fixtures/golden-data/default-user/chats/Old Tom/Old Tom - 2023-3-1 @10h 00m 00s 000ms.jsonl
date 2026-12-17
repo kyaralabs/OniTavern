@@ -1,0 +1,4 @@
+{"user_name":"You","character_name":"Old Tom","create_date":1677664800000}
+{"name":"Old Tom","is_user":false,"is_name":true,"send_date":1677664800000,"mes":"Sit down, lad. Mind the nets."}
+{"name":"You","is_user":true,"is_name":true,"send_date":1677664860000,"mes":"Tell me about the ferry."}
+{"name":"Old Tom","is_user":false,"is_name":true,"send_date":1677664920000,"mes":"Forty years I ran her.","chid":1,"swipe_id":1,"swipes":["Never lost a passenger.","Forty years I ran her."]}

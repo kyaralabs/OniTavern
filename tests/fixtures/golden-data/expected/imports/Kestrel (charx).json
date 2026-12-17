@@ -1,0 +1,85 @@
+{
+    "file_name": "Kestrel",
+    "card": {
+        "spec": "chara_card_v3",
+        "spec_version": "3.0",
+        "data": {
+            "name": "Kestrel",
+            "description": "{{char}} flies the mail plane to the islands.",
+            "personality": "brisk",
+            "scenario": "",
+            "first_mes": "Mail for Saltmere! Sign here.",
+            "mes_example": "",
+            "creator_notes": "CharX test card.",
+            "system_prompt": "",
+            "post_history_instructions": "",
+            "alternate_greetings": [],
+            "tags": [
+                "pilot"
+            ],
+            "creator": "OniTavern tests",
+            "character_version": "1",
+            "extensions": {
+                "fav": false
+            },
+            "group_only_greetings": [],
+            "assets": [
+                {
+                    "type": "icon",
+                    "uri": "embeded://assets/icon/images/main.png",
+                    "name": "main",
+                    "ext": "png"
+                },
+                {
+                    "type": "emotion",
+                    "uri": "embeded://assets/emotion/joy.png",
+                    "name": "joy",
+                    "ext": "png"
+                },
+                {
+                    "type": "background",
+                    "uri": "embeded://assets/background/runway.png",
+                    "name": "runway",
+                    "ext": "png"
+                }
+            ]
+        },
+        "name": "Kestrel",
+        "description": "{{char}} flies the mail plane to the islands.",
+        "personality": "brisk",
+        "scenario": "",
+        "first_mes": "Mail for Saltmere! Sign here.",
+        "mes_example": "",
+        "fav": false,
+        "tags": [
+            "pilot"
+        ],
+        "create_date": "<now:iso>",
+        "chat": "Kestrel - <now:humanized>",
+        "avatar": "Kestrel.png",
+        "data_size": 185
+    },
+    "created": {
+        "characters/Kestrel.png": {
+            "added": {
+                "kind": "png",
+                "chunks": [
+                    "chara",
+                    "ccv3"
+                ]
+            }
+        },
+        "characters/Kestrel/backgrounds/runway.png": {
+            "added": {
+                "kind": "png",
+                "chunks": []
+            }
+        },
+        "characters/Kestrel/joy.png": {
+            "added": {
+                "kind": "png",
+                "chunks": []
+            }
+        }
+    }
+}

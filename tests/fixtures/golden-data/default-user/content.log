@@ -1,0 +1,48 @@
+settings.json
+themes/Dark Lite.json
+themes/Cappuccino.json
+themes/Celestial Macaron.json
+themes/Dark V 1.0.json
+themes/Azure.json
+backgrounds/__transparent.png
+backgrounds/_black.jpg
+backgrounds/_white.jpg
+backgrounds/bedroom clean.jpg
+backgrounds/bedroom cyberpunk.jpg
+backgrounds/bedroom red.jpg
+backgrounds/bedroom tatami.jpg
+backgrounds/cityscape medieval market.jpg
+backgrounds/cityscape medieval night.jpg
+backgrounds/cityscape postapoc.jpg
+backgrounds/forest treehouse fireworks air baloons (by kallmeflocc).jpg
+backgrounds/japan classroom side.jpg
+backgrounds/japan classroom.jpg
+backgrounds/japan path cherry blossom.jpg
+backgrounds/japan university.jpg
+backgrounds/landscape autumn great tree.jpg
+backgrounds/landscape beach day.png
+backgrounds/landscape beach night.jpg
+backgrounds/landscape mountain lake.jpg
+backgrounds/landscape postapoc.jpg
+backgrounds/landscape winter lake house.jpg
+backgrounds/royal.jpg
+backgrounds/tavern day.jpg
+default_Seraphina.png
+Seraphina
+Eldoria.json
+user-default.png
+Default_Comfy_Workflow.json
+Char_Avatar_Comfy_Workflow.json
+presets/openai/Default.json
+presets/moving-ui/Default.json
+presets/quick-replies/Default.json
+presets/reasoning/DeepSeek.json
+presets/reasoning/Blank.json
+presets/reasoning/OpenAI Harmony.json
+presets/reasoning/Think XML.json
+presets/reasoning/Gemma 4.json
+user.css
+errors/forbidden-by-whitelist.html
+errors/host-not-allowed.html
+errors/unauthorized.html
+errors/url-not-found.html

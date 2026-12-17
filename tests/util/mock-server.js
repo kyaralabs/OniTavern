@@ -8,6 +8,11 @@ export class MockServer {
     port;
     /** @type {import('http').Server} */
     server;
+    /**
+     * Every request received, in order, with its parsed JSON body.
+     * @type {{ method: string, url: string, body: any }[]}
+     */
+    requests = [];
 
     /**
      * Creates an instance of MockServer.
@@ -56,7 +61,11 @@ export class MockServer {
                 try {
                     const body = await readAllChunks(req);
                     const jsonBody = tryParse(body.toString());
-                    if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+                    this.requests.push({ method: String(req.method), url: String(req.url), body: jsonBody });
+                    if (req.method === 'GET' && req.url === '/v1/models') {
+                        res.writeHead(200, { 'Content-Type': 'application/json' });
+                        res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-model', object: 'model' }] }));
+                    } else if (req.method === 'POST' && req.url === '/v1/chat/completions') {
                         const mockResponse = this.handleChatCompletions(jsonBody);
                         res.writeHead(200, { 'Content-Type': 'application/json' });
                         res.end(JSON.stringify(mockResponse));

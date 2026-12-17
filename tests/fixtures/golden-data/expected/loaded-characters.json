@@ -1,0 +1,74 @@
+{
+    "Bram.png": {
+        "name": "Bram",
+        "spec": "chara_card_v3",
+        "first_mes": "Papers, please.",
+        "talkativeness": "0.7",
+        "fav": true,
+        "tags": [
+            "harbour"
+        ],
+        "chat": "Bram - 2025-07-02@10h00m00s",
+        "create_date": "2025-07-02T10:00:00.000Z",
+        "chat_size": 0
+    },
+    "Cora.png": {
+        "name": "Cora",
+        "spec": "chara_card_v3",
+        "first_mes": "*nods*",
+        "talkativeness": "0.3",
+        "fav": false,
+        "tags": [
+            "harbour"
+        ],
+        "chat": "Cora - 2025-07-02@10h00m00s",
+        "create_date": "2025-07-02T10:00:00.000Z",
+        "chat_size": 0
+    },
+    "Mira.png": {
+        "name": "Mira",
+        "spec": "chara_card_v2",
+        "first_mes": "*{{char}} looks up from the logbook.* The ferry is not coming tonight, {{user}}.",
+        "talkativeness": "0.6",
+        "fav": true,
+        "tags": [
+            "lighthouse",
+            "golden"
+        ],
+        "chat": "Mira - 2025-06-01@18h30m00s",
+        "create_date": "2025-06-01T18:29:00.000Z",
+        "chat_size": 11051
+    },
+    "Old Tom.png": {
+        "name": "Old Tom",
+        "spec": "chara_card_v2",
+        "first_mes": "Sit down, lad. Mind the nets.",
+        "talkativeness": "0.5",
+        "fav": false,
+        "tags": [],
+        "chat": "Old Tom - 2023-3-1 @10h 00m 00s 000ms",
+        "create_date": "2023-3-1 @10h 00m 00s 000ms",
+        "chat_size": 484
+    },
+    "Vela.png": {
+        "name": "Vela",
+        "spec": "chara_card_v3",
+        "first_mes": "Hold the lantern still, {{user}}. I am measuring.",
+        "talkativeness": "0.4",
+        "fav": false,
+        "tags": [
+            "cartographer"
+        ],
+        "chat": "Vela - <now:humanized>",
+        "create_date": "<now:iso>",
+        "chat_size": 412
+    },
+    "Zoë.png": {
+        "name": "Zoë",
+        "spec": "chara_card_v2",
+        "first_mes": "Tea? Two coins.",
+        "chat": "Zoë - <now:humanized>",
+        "create_date": "<now:iso>",
+        "chat_size": 0
+    }
+}

@@ -1,0 +1,168 @@
+{
+    "backups/_group_metadata_update/1650000000000.json": {
+        "added": {
+            "kind": "json",
+            "keys": [
+                "id",
+                "name",
+                "members",
+                "avatar_url",
+                "allow_self_responses",
+                "activation_strategy",
+                "generation_mode",
+                "disabled_members",
+                "fav",
+                "chat_id",
+                "chats",
+                "chat_metadata",
+                "past_metadata"
+            ]
+        }
+    },
+    "backups/_group_metadata_update/1650000000001.jsonl": {
+        "added": {
+            "kind": "jsonl",
+            "lines": 2
+        }
+    },
+    "backups/_group_metadata_update/1650000000002.jsonl": {
+        "added": {
+            "kind": "jsonl",
+            "lines": 1
+        }
+    },
+    "backups/secrets_migration_<now:ms>.json": {
+        "added": {
+            "kind": "json",
+            "keys": [
+                "api_key_openai",
+                "api_key_novel",
+                "api_key_koboldcpp"
+            ]
+        }
+    },
+    "backups/settings_default-user_<now:timestamp>.json": {
+        "added": {
+            "kind": "json",
+            "keys": [
+                "firstRun",
+                "accountStorage",
+                "currentVersion",
+                "username",
+                "user_avatar",
+                "amount_gen",
+                "max_context",
+                "main_api",
+                "world_info_settings",
+                "textgenerationwebui_settings",
+                "swipes",
+                "horde_settings",
+                "power_user",
+                "extension_settings",
+                "tags",
+                "tag_map",
+                "nai_settings",
+                "kai_settings",
+                "oai_settings",
+                "background",
+                "proxies",
+                "selected_proxy"
+            ]
+        }
+    },
+    "group chats/1650000000001.jsonl": [
+        {
+            "path": "lines[0]",
+            "addedLine": {
+                "chat_metadata": {
+                    "note_prompt": "Old crew note for the first chat."
+                },
+                "user_name": "unused",
+                "character_name": "unused"
+            }
+        }
+    ],
+    "group chats/1650000000002.jsonl": [
+        {
+            "path": "lines[0]",
+            "addedLine": {
+                "chat_metadata": {
+                    "note_prompt": "Old crew note for the current chat.",
+                    "note_interval": 2
+                },
+                "user_name": "unused",
+                "character_name": "unused"
+            }
+        }
+    ],
+    "groups/1650000000000.json": [
+        {
+            "path": "format",
+            "before": "indent-2",
+            "after": "indent-4"
+        },
+        {
+            "path": "value.chat_metadata",
+            "removed": {
+                "note_prompt": "Old crew note for the current chat.",
+                "note_interval": 2
+            }
+        },
+        {
+            "path": "value.past_metadata",
+            "removed": {
+                "1650000000001": {
+                    "note_prompt": "Old crew note for the first chat."
+                }
+            }
+        }
+    ],
+    "secrets.json": [
+        {
+            "path": "value.api_key_openai",
+            "before": "fixture-placeholder-openai",
+            "after": [
+                {
+                    "id": "<uuid>",
+                    "value": "fixture-placeholder-openai",
+                    "label": "api_key_openai",
+                    "active": true
+                }
+            ]
+        },
+        {
+            "path": "value.api_key_novel",
+            "removed": "fixture-placeholder-novel"
+        },
+        {
+            "path": "value.api_key_koboldcpp",
+            "before": "fixture-placeholder-koboldcpp",
+            "after": [
+                {
+                    "id": "<uuid>",
+                    "value": "fixture-placeholder-koboldcpp",
+                    "label": "api_key_koboldcpp",
+                    "active": true
+                }
+            ]
+        },
+        {
+            "path": "value._migrated",
+            "added": []
+        },
+        {
+            "path": "value.api_key_custom",
+            "added": [
+                {
+                    "id": "<uuid>",
+                    "value": "fixture-placeholder-koboldcpp",
+                    "label": "api_key_koboldcpp",
+                    "active": true
+                }
+            ]
+        }
+    ],
+    "stats.json": {
+        "added": "(not compared)"
+    }
+}

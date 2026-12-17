@@ -1,0 +1,22 @@
+{
+    "id": "1735689600000",
+    "name": "Harbour Watch",
+    "members": [
+        "Bram.png",
+        "Cora.png"
+    ],
+    "avatar_url": "",
+    "allow_self_responses": false,
+    "activation_strategy": 1,
+    "generation_mode": 0,
+    "disabled_members": [],
+    "fav": true,
+    "chat_id": "1735689600001",
+    "chats": [
+        "1735689600001"
+    ],
+    "auto_mode_delay": 5,
+    "generation_mode_join_prefix": "",
+    "generation_mode_join_suffix": "",
+    "hideMutedSprites": false
+}

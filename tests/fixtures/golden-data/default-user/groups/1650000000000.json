@@ -1,0 +1,28 @@
+{
+  "id": "1650000000000",
+  "name": "Old Crew",
+  "members": [
+    "Old Tom.png",
+    "Bram.png"
+  ],
+  "avatar_url": "",
+  "allow_self_responses": false,
+  "activation_strategy": 0,
+  "generation_mode": 0,
+  "disabled_members": [],
+  "fav": false,
+  "chat_id": "1650000000002",
+  "chats": [
+    "1650000000001",
+    "1650000000002"
+  ],
+  "chat_metadata": {
+    "note_prompt": "Old crew note for the current chat.",
+    "note_interval": 2
+  },
+  "past_metadata": {
+    "1650000000001": {
+      "note_prompt": "Old crew note for the first chat."
+    }
+  }
+}
