@@ -49,7 +49,7 @@ export default [
     },
     {
         // Server
-        files: ['*.js', 'src/**/*.js'],
+        files: ['*.js', 'src/**/*.js', 'scripts/**/*.js'],
         languageOptions: { globals: globals.node },
     },
     {

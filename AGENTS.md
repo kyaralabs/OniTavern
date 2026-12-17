@@ -5,6 +5,7 @@ OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/Silly
 - Server: Node and Express, in `server.js` and `src/`.
 - Browser: plain JavaScript and jQuery, in `public/`. `public/lib.js` bundles npm libraries with webpack; `public/lib/` holds vendored ones.
 - Lint with `npm run lint`, which also lints `tests/`. Format with `npm run format` (oxfmt, configured in `.oxfmtrc.json`); CI fails on unformatted files. Run unit tests with `npm ci && npm run test:unit` inside `tests/`.
+- Typecheck with `npm run typecheck`. The server code (`server.js`, `src/` and the root scripts) must have no errors. The browser code in `public/` has known errors: `scripts/typecheck-browser.js` fails if their count goes over its ceiling, so lower the ceiling when you fix some. `tests/` is not typechecked.
 
 ## Simplify the code you touch
 

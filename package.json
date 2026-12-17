@@ -21,6 +21,9 @@
         "lint:fix": "eslint . --fix",
         "format": "oxfmt",
         "format:check": "oxfmt --check",
+        "typecheck": "npm run typecheck:server && npm run typecheck:browser",
+        "typecheck:server": "tsc -p jsconfig.json --noEmit",
+        "typecheck:browser": "node scripts/typecheck-browser.js",
         "worktree:prepare": "npm ci && npm ci --prefix tests"
     },
     "dependencies": {
