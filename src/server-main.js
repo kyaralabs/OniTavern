@@ -324,21 +324,23 @@ async function preSetupTasks() {
     const consoleTitle = process.title;
 
     let isExiting = false;
-    const exitProcess = async () => {
+    /** @param {number} [code] Exit code */
+    const exitProcess = async (code = 0) => {
         if (isExiting) return;
         isExiting = true;
         await statsOnExit();
         diskCache.dispose();
         setWindowTitle(consoleTitle);
-        process.exit();
+        process.exit(code);
     };
 
     // Set up event listeners for a graceful shutdown
-    process.on('SIGINT', exitProcess);
-    process.on('SIGTERM', exitProcess);
+    process.on('SIGINT', () => exitProcess());
+    process.on('SIGTERM', () => exitProcess());
     process.on('uncaughtException', (err) => {
         console.error('Uncaught exception:', err);
-        exitProcess();
+        // Not 0, so that a service manager or Docker sees the failure, such as a start that could not finish.
+        exitProcess(1);
     });
 
     // Add private request filter.

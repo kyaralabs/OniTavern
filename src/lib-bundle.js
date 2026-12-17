@@ -64,7 +64,7 @@ export class LibBundle {
  * esbuild does it in a fraction of a second, so the server builds it in memory at each start: there is no cache
  * and no output file that could fall out of step with the installed packages.
  * @returns {Promise<LibBundle>}
- * @throws {Error} If the bundle cannot be built. esbuild has printed the reasons by then.
+ * @throws {Error} If the bundle cannot be built
  */
 export async function buildLibBundle() {
     try {
@@ -88,9 +88,9 @@ export async function buildLibBundle() {
         });
         return new LibBundle(Buffer.from(result.outputFiles[0].contents));
     } catch (error) {
-        throw new Error('Could not bundle the frontend libraries (public/lib.js). See the errors above.', {
-            cause: error,
-        });
+        // esbuild has printed the errors of a failed build. Other failures, such as a missing esbuild binary, it has not.
+        const reason = Array.isArray(error?.errors) ? 'See the errors above.' : String(error?.message ?? error);
+        throw new Error(`Could not bundle the frontend libraries (public/lib.js). ${reason}`, { cause: error });
     } finally {
         // The esbuild service is a child process; nothing else needs it.
         await esbuild.stop();
