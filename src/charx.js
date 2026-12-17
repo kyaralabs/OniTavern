@@ -16,17 +16,13 @@ const CHARX_BACKGROUND_TYPES = new Set(['background']);
 const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 /**
- * Find ZIP data start in buffer (handles SFX/self-extracting archives).
- * @param {Buffer} buffer
- * @returns {Buffer} Buffer starting at ZIP signature, or original if not found
+ * Find ZIP data start (handles SFX/self-extracting archives).
+ * @param {ArrayBuffer} data
+ * @returns {ArrayBuffer} Data starting at ZIP signature, or original if not found
  */
-function findZipStart(buffer) {
-    const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
-    const index = buf.indexOf(ZIP_SIGNATURE);
-    if (index > 0) {
-        return buf.subarray(index);
-    }
-    return buf;
+function findZipStart(data) {
+    const index = Buffer.from(data).indexOf(ZIP_SIGNATURE);
+    return index > 0 ? data.slice(index) : data;
 }
 
 /**
@@ -52,11 +48,11 @@ export class CharXParser {
     #data;
 
     /**
-     * @param {ArrayBuffer|Buffer} data
+     * @param {ArrayBuffer} data
      */
     constructor(data) {
         // Handle SFX (self-extracting) ZIP archives by finding the actual ZIP start
-        this.#data = findZipStart(Buffer.isBuffer(data) ? data : Buffer.from(data));
+        this.#data = findZipStart(data);
     }
 
     /**

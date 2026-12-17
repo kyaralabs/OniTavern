@@ -59,7 +59,7 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
 
         let data;
         try {
-            data = await response.json();
+            data = /** @type {{ models?: unknown, nextPageToken?: unknown } | null} */ (await response.json());
         } catch (cause) {
             throw new GoogleModelsResponseError(`Failed to parse Google AI Studio models page ${pageNumber}.`, {
                 cause,

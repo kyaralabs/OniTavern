@@ -495,7 +495,7 @@ export async function readAllChunks(readableStream) {
 /**
  * Creates a precisely-sized ArrayBuffer from a Uint8Array view such as a Node Buffer.
  * This avoids leaking unrelated bytes from the underlying backing store.
- * @param {Uint8Array} view Source byte view
+ * @param {Uint8Array<ArrayBuffer>} view Source byte view
  * @returns {ArrayBuffer} Exact ArrayBuffer slice for the provided view
  */
 export function getArrayBufferSlice(view) {
