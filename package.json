@@ -1,4 +1,28 @@
 {
+    "name": "onitavern",
+    "version": "1.19.1",
+    "license": "AGPL-3.0",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/kyaralabs/OniTavern.git"
+    },
+    "bin": {
+        "sillytavern": "./src/server-global.js"
+    },
+    "type": "module",
+    "main": "server.js",
+    "scripts": {
+        "init": "node src/server-init.js",
+        "start": "node server.js",
+        "debug": "node --inspect server.js",
+        "start:global": "node server.js --global",
+        "start:no-csrf": "node server.js --disableCsrf",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check",
+        "worktree:prepare": "npm ci && npm ci --prefix tests"
+    },
     "dependencies": {
         "@adobe/css-tools": "~4.4.4",
         "@agnai/sentencepiece-js": "^1.1.1",
@@ -87,43 +111,9 @@
         "yargs": "^18.2.1",
         "yauzl": "^3.2.1"
     },
-    "engines": {
-        "node": ">= 24.15"
-    },
-    "overrides": {
-        "vectra": {
-            "openai": "^4.17.0"
-        },
-        "node-fetch": {
-            "whatwg-url": "^14.0.0"
-        }
-    },
-    "name": "onitavern",
-    "type": "module",
-    "license": "AGPL-3.0",
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/kyaralabs/OniTavern.git"
-    },
-    "version": "1.19.1",
-    "scripts": {
-        "init": "node src/server-init.js",
-        "start": "node server.js",
-        "debug": "node --inspect server.js",
-        "start:global": "node server.js --global",
-        "start:no-csrf": "node server.js --disableCsrf",
-        "lint": "eslint .",
-        "lint:fix": "eslint . --fix",
-        "worktree:prepare": "npm ci && npm ci --prefix tests"
-    },
-    "bin": {
-        "sillytavern": "./src/server-global.js"
-    },
-    "main": "server.js",
     "devDependencies": {
         "@chevrotain/types": "^13.3.0",
         "@eslint/js": "^10.0.0",
-        "@stylistic/eslint-plugin": "^5.10.0",
         "@types/archiver": "^8.0.0",
         "@types/bytes": "^3.1.5",
         "@types/compression": "^1.8.1",
@@ -152,6 +142,18 @@
         "eslint-plugin-jsdoc": "^65.0.0",
         "eslint-plugin-playwright": "^2.12.0",
         "globals": "^17.0.0",
+        "oxfmt": "^0.82.0",
         "typescript": "^5.9.3"
+    },
+    "overrides": {
+        "node-fetch": {
+            "whatwg-url": "^14.0.0"
+        },
+        "vectra": {
+            "openai": "^4.17.0"
+        }
+    },
+    "engines": {
+        "node": ">= 24.15"
     }
 }

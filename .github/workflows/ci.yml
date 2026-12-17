@@ -26,6 +26,7 @@ jobs:
       # The root ESLint config also lints tests/.
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      - run: npm run format:check
 
   unit:
     name: Unit tests (Node ${{ matrix.node }})

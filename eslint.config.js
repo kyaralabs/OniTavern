@@ -1,5 +1,4 @@
 import js from '@eslint/js';
-import stylistic from '@stylistic/eslint-plugin';
 import jest from 'eslint-plugin-jest';
 import jsdoc from 'eslint-plugin-jsdoc';
 import playwright from 'eslint-plugin-playwright';
@@ -33,7 +32,6 @@ export default [
     },
     js.configs.recommended,
     {
-        plugins: { '@stylistic': stylistic },
         rules: {
             'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
             'no-control-regex': 'off',
@@ -47,37 +45,6 @@ export default [
             // These rules should eventually be enabled.
             'no-async-promise-executor': 'off',
             'no-inner-declarations': 'off',
-
-            '@stylistic/quotes': ['error', 'single'],
-            '@stylistic/semi': ['error', 'always'],
-            '@stylistic/indent': ['error', 4, { SwitchCase: 1, FunctionDeclaration: { parameters: 'first' } }],
-            '@stylistic/comma-dangle': ['error', 'always-multiline'],
-            '@stylistic/eol-last': ['error', 'always'],
-            '@stylistic/no-trailing-spaces': 'error',
-            '@stylistic/object-curly-spacing': ['error', 'always'],
-            '@stylistic/space-infix-ops': 'error',
-            '@stylistic/brace-style': ['error', '1tbs', { allowSingleLine: true }],
-            '@stylistic/array-bracket-spacing': ['error', 'never'],
-            '@stylistic/computed-property-spacing': ['error', 'never'],
-            '@stylistic/block-spacing': ['error', 'always'],
-            '@stylistic/keyword-spacing': ['error', { before: true, after: true }],
-            '@stylistic/space-before-blocks': ['error', 'always'],
-            '@stylistic/space-before-function-paren': ['error', { anonymous: 'always', named: 'never', asyncArrow: 'always' }],
-            '@stylistic/space-in-parens': ['error', 'never'],
-            '@stylistic/comma-spacing': ['error', { before: false, after: true }],
-            '@stylistic/key-spacing': ['error', { beforeColon: false, afterColon: true }],
-            '@stylistic/function-call-spacing': ['error', 'never'],
-            '@stylistic/no-multiple-empty-lines': ['error', { max: 2, maxEOF: 1, maxBOF: 0 }],
-            '@stylistic/padded-blocks': ['error', 'never'],
-            '@stylistic/no-whitespace-before-property': 'error',
-            '@stylistic/space-unary-ops': ['error', { words: true, nonwords: false }],
-            '@stylistic/arrow-spacing': ['error', { before: true, after: true }],
-            '@stylistic/template-curly-spacing': ['error', 'never'],
-            '@stylistic/rest-spread-spacing': ['error', 'never'],
-            '@stylistic/generator-star-spacing': ['error', { before: false, after: true }],
-            '@stylistic/yield-star-spacing': ['error', { before: false, after: true }],
-            '@stylistic/template-tag-spacing': ['error', 'never'],
-            '@stylistic/switch-colon-spacing': ['error', { after: true, before: false }],
         },
     },
     {

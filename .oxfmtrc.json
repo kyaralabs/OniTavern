@@ -1,0 +1,21 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "printWidth": 120,
+    "tabWidth": 4,
+    "singleQuote": true,
+    "overrides": [
+        {
+            "files": ["*.yml", "*.yaml", "*.md"],
+            "options": { "tabWidth": 2 }
+        }
+    ],
+    "ignorePatterns": [
+        "**/*.html",
+        "**/*.min.js",
+        "**/*.min.css",
+        "public/lib/**",
+        "public/scripts/extensions/quick-reply/lib/**",
+        "public/scripts/extensions/tts/lib/**",
+        "src/tokenizers/**"
+    ]
+}
