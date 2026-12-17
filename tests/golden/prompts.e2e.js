@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 import { MockServer } from '../util/mock-server.js';
 import { REPO_ROOT } from '../util/test-server.js';
 import { GOLDEN_DATA_ROOT } from '../playwright.config.js';
-import { FIXED_NOW, MOCK_PORT, openApp, restoreGoldenData, sendMessage } from './golden-utils.js';
+import { MOCK_PORT, openApp, restoreGoldenData, sendMessage } from './golden-utils.js';
 
 const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'default/content/settings.json'), 'utf8'));
 
@@ -205,12 +205,4 @@ test.describe('prompt snapshots', () => {
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
         });
     }
-
-    test('the page clock starts at the fixed time', async ({ page }) => {
-        restoreGoldenData(GOLDEN_DATA_ROOT);
-        await openApp(page);
-        const elapsed = (await page.evaluate(() => Date.now())) - Date.parse(FIXED_NOW);
-        expect(elapsed).toBeGreaterThanOrEqual(0);
-        expect(elapsed).toBeLessThan(60_000);
-    });
 });

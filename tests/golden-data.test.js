@@ -117,6 +117,29 @@ describe('golden data', () => {
         expectJsonSnapshot(changes, path.join(EXPECTED, 'startup-changes.json'));
     });
 
+    test('startup backups hold the files as they were before the migrations', () => {
+        /** @type {[RegExp, (match: RegExpMatchArray) => string][]} */
+        const sources = [
+            [/^backups\/_group_metadata_update\/(\d+)\.json$/, (m) => `groups/${m[1]}.json`],
+            [/^backups\/_group_metadata_update\/(\d+)\.jsonl$/, (m) => `group chats/${m[1]}.jsonl`],
+            [/^backups\/secrets_migration_\d+\.json$/, () => 'secrets.json'],
+            [/^backups\/settings_default-user_\d{8}-\d{6}\.json$/, () => 'settings.json'],
+        ];
+        const backups = Object.keys(startupState).filter((file) => file.startsWith('backups/'));
+        expect(backups).toHaveLength(5);
+        for (const backup of backups) {
+            const [pattern, getSource] = sources.find(([pattern]) => pattern.test(backup)) ?? [];
+            expect({ backup, matched: Boolean(pattern) }).toEqual({ backup, matched: true });
+            const source = getSource(backup.match(pattern));
+            // Parsed content: the formatting of a backup does not matter.
+            const content = (/** @type {any} */ entry) => entry.value ?? entry.lines;
+            expect({ backup, content: content(startupState[backup]) }).toEqual({
+                backup,
+                content: content(fixtureState[source]),
+            });
+        }
+    });
+
     test('everything loads through the API', async () => {
         const settings = await api.postJson('/api/settings/get');
         const parsedSettings = JSON.parse(settings.settings);
@@ -231,7 +254,7 @@ describe('golden data', () => {
         }
 
         for (const preset of settings.quickReplyPresets) {
-            await api.post('/api/quick-replies/save', preset);
+            expect((await api.post('/api/quick-replies/save', preset)).status).toBe(200);
         }
 
         for (const world of await api.postJson('/api/worldinfo/list')) {
@@ -281,8 +304,8 @@ describe('golden data', () => {
         }
 
         const changes = normalize(diffDataStates(startupState, await readDataState(userDir)));
-        // Chat backups keep whole chats: check which were written, not their contents.
-        for (const file of Object.keys(changes).filter((x) => x.startsWith('backups/'))) {
+        // New chat backups keep whole chats: check which were written, not their contents.
+        for (const file of Object.keys(changes).filter((x) => x.startsWith('backups/') && changes[x].added)) {
             changes[file] = { added: '(backup, not compared)' };
         }
         delete changes['stats.json'];
