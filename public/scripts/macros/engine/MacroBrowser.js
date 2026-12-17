@@ -355,7 +355,7 @@ export function formatMacroSignature(macro) {
 }
 
 /**
- * Creates a DOM element for a macro's source indicator (extension/third-party icons).
+ * Creates a DOM element for a macro's source indicator (core or extension icon).
  * @param {MacroDefinition} macro
  * @returns {HTMLElement}
  */
@@ -364,18 +364,12 @@ export function createSourceIndicator(macro) {
     src.classList.add('macro-source', 'fa-solid');
 
     if (macro.source.isExtension) {
-        src.classList.add('isExtension', 'fa-cubes');
-        src.classList.add(macro.source.isThirdParty ? 'isThirdParty' : 'isCore');
+        src.classList.add('isExtension', 'isCore', 'fa-cubes');
     } else {
         src.classList.add('isCore', 'fa-star-of-life');
     }
 
-    const titleParts = [
-        macro.source.isExtension ? 'Extension' : 'Core',
-        macro.source.isThirdParty ? 'Third Party' : macro.source.isExtension ? 'Built-in' : null,
-        macro.source.name,
-    ].filter(Boolean);
-    src.title = titleParts.join('\n');
+    src.title = [macro.source.isExtension ? 'Extension' : 'Core', macro.source.name].join('\n');
 
     return src;
 }

@@ -16,7 +16,7 @@ With Docker you need neither: run `docker compose up` in the `docker` folder.
 
 ## Incompatibilities with SillyTavern
 
-- SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below).
+- SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
 - AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
@@ -26,7 +26,7 @@ With Docker you need neither: run `docker compose up` in the `docker` folder.
 - Node.js 24.15 or newer is required, and the Bun and Deno start scripts are gone.
 - The Electron desktop wrapper is gone.
 - The CORS proxy, the Edge TTS provider and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
-- `UpdateAndStart.bat` and `UpdateForkAndStart.bat` are gone; update with `git pull`.
+- `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.
 
 See [the full list](.github/INCOMPATIBILITIES.md) for every removed slash command, macro, endpoint and setting, and what to use instead.
 

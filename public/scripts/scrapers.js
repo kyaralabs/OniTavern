@@ -1,6 +1,6 @@
 import { getRequestHeaders } from '../script.js';
 import { renderExtensionTemplateAsync } from './extensions.js';
-import { POPUP_RESULT, POPUP_TYPE, callGenericPopup } from './popup.js';
+import { POPUP_TYPE, callGenericPopup } from './popup.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
 import {
     ARGUMENT_TYPE,
@@ -16,9 +16,7 @@ import { isValidUrl } from './utils.js';
  * @property {string} name
  * @property {string} description
  * @property {string} iconClass
- * @property {boolean} iconAvailable
  * @property {() => Promise<void>} [init=null]
- * @property {() => Promise<boolean>} isAvailable
  * @property {() => Promise<File[]>} scrape
  */
 
@@ -28,7 +26,6 @@ import { isValidUrl } from './utils.js';
  * @property {string} name
  * @property {string} description
  * @property {string} iconClass
- * @property {boolean} iconAvailable
  */
 
 export class ScraperManager {
@@ -64,7 +61,6 @@ export class ScraperManager {
             name: s.name,
             description: s.description,
             iconClass: s.iconClass,
-            iconAvailable: s.iconAvailable,
         }));
     }
 
@@ -81,20 +77,6 @@ export class ScraperManager {
         }
         return scraper.scrape();
     }
-
-    /**
-     * Check if a scraper is available.
-     * @param {string} scraperId ID of the scraper to check
-     * @returns {Promise<boolean>} Whether the scraper is available
-     */
-    static isScraperAvailable(scraperId) {
-        const scraper = ScraperManager.#scrapers.find((s) => s.id === scraperId);
-        if (!scraper) {
-            console.warn(`Scraper with ID ${scraperId} not found`);
-            return;
-        }
-        return scraper.isAvailable();
-    }
 }
 
 /**
@@ -107,15 +89,6 @@ class Notepad {
         this.name = 'Notepad';
         this.description = 'Create a text file from scratch.';
         this.iconClass = 'fa-solid fa-note-sticky';
-        this.iconAvailable = true;
-    }
-
-    /**
-     * Check if the scraper is available.
-     * @returns {Promise<boolean>}
-     */
-    async isAvailable() {
-        return true;
     }
 
     /**
@@ -162,15 +135,6 @@ class WebScraper {
         this.name = 'Web';
         this.description = 'Download a page from the web.';
         this.iconClass = 'fa-solid fa-globe';
-        this.iconAvailable = true;
-    }
-
-    /**
-     * Check if the scraper is available.
-     * @returns {Promise<boolean>}
-     */
-    async isAvailable() {
-        return true;
     }
 
     /**
@@ -247,15 +211,6 @@ class FileScraper {
         this.name = 'File';
         this.description = 'Upload a file from your computer.';
         this.iconClass = 'fa-solid fa-upload';
-        this.iconAvailable = true;
-    }
-
-    /**
-     * Check if the scraper is available.
-     * @returns {Promise<boolean>}
-     */
-    async isAvailable() {
-        return true;
     }
 
     /**
@@ -271,216 +226,6 @@ class FileScraper {
             fileInput.onchange = () => resolve(Array.from(fileInput.files));
             fileInput.click();
         });
-    }
-}
-
-class MediaWikiScraper {
-    constructor() {
-        this.id = 'mediawiki';
-        this.name = 'MediaWiki';
-        this.description = 'Download a page from a MediaWiki wiki.';
-        this.iconClass = 'fa-brands fa-wikipedia-w';
-        this.iconAvailable = true;
-    }
-
-    async isAvailable() {
-        try {
-            const result = await fetch('/api/plugins/fandom/probe-mediawiki', {
-                method: 'POST',
-                headers: getRequestHeaders({ omitContentType: true }),
-            });
-
-            return result.ok;
-        } catch (error) {
-            console.debug('Could not probe Fandom/MediaWiki plugin', error);
-            return false;
-        }
-    }
-
-    async scrape() {
-        let url = '';
-        let filter = '';
-        let output = 'single';
-
-        const template = $(await renderExtensionTemplateAsync('attachments', 'mediawiki-scrape', {}));
-        template.find('input[name="scrapeInput"]').on('input', function () {
-            url = String($(this).val()).trim();
-        });
-        template.find('input[name="scrapeFilter"]').on('input', function () {
-            filter = String($(this).val());
-        });
-        template.find('input[name="scrapeOutput"]').on('input', function () {
-            output = String($(this).val());
-        });
-
-        const confirm = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
-            wide: false,
-            large: false,
-            okButton: 'Scrape',
-            cancelButton: 'Cancel',
-        });
-
-        if (confirm !== POPUP_RESULT.AFFIRMATIVE) {
-            return;
-        }
-
-        if (!url) {
-            toastr.error('URL name is required');
-            return;
-        }
-
-        const toast = toastr.info('Working, please wait...');
-
-        const result = await fetch('/api/plugins/fandom/scrape-mediawiki', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify({ url, filter }),
-        });
-
-        if (!result.ok) {
-            const error = await result.text();
-            throw new Error(error);
-        }
-
-        const data = await result.json();
-        toastr.clear(toast);
-
-        if (output === 'multi') {
-            const files = [];
-            for (const attachment of data) {
-                const file = new File([String(attachment.content).trim()], `${String(attachment.title).trim()}.txt`, {
-                    type: 'text/plain',
-                });
-                files.push(file);
-            }
-            return files;
-        }
-
-        if (output === 'single') {
-            const combinedContent = data
-                .map((a) => String(a.title).trim() + '\n\n' + String(a.content).trim())
-                .join('\n\n\n\n');
-            const file = new File([combinedContent], `${url}.txt`, { type: 'text/plain' });
-            return [file];
-        }
-
-        return [];
-    }
-}
-
-/**
- * Scrape data from a Fandom wiki.
- * @implements {Scraper}
- */
-class FandomScraper {
-    constructor() {
-        this.id = 'fandom';
-        this.name = 'Fandom';
-        this.description = 'Download a page from the Fandom wiki.';
-        this.iconClass = 'fa-solid fa-fire';
-        this.iconAvailable = true;
-    }
-
-    /**
-     * Check if the scraper is available.
-     * @returns {Promise<boolean>}
-     */
-    async isAvailable() {
-        try {
-            const result = await fetch('/api/plugins/fandom/probe', {
-                method: 'POST',
-                headers: getRequestHeaders({ omitContentType: true }),
-            });
-
-            return result.ok;
-        } catch (error) {
-            console.debug('Could not probe Fandom plugin', error);
-            return false;
-        }
-    }
-
-    /**
-     * Get the ID of a fandom from a URL or name.
-     * @param {string} fandom URL or name of the fandom
-     * @returns {string} ID of the fandom
-     */
-    getFandomId(fandom) {
-        try {
-            const url = new URL(fandom);
-            return url.hostname.split('.')[0] || fandom;
-        } catch {
-            return fandom;
-        }
-    }
-
-    async scrape() {
-        let fandom = '';
-        let filter = '';
-        let output = 'single';
-
-        const template = $(await renderExtensionTemplateAsync('attachments', 'fandom-scrape', {}));
-        template.find('input[name="fandomScrapeInput"]').on('input', function () {
-            fandom = String($(this).val()).trim();
-        });
-        template.find('input[name="fandomScrapeFilter"]').on('input', function () {
-            filter = String($(this).val());
-        });
-        template.find('input[name="fandomScrapeOutput"]').on('input', function () {
-            output = String($(this).val());
-        });
-
-        const confirm = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
-            wide: false,
-            large: false,
-            okButton: 'Scrape',
-            cancelButton: 'Cancel',
-        });
-
-        if (confirm !== POPUP_RESULT.AFFIRMATIVE) {
-            return;
-        }
-
-        if (!fandom) {
-            toastr.error('Fandom name is required');
-            return;
-        }
-
-        const toast = toastr.info('Working, please wait...');
-
-        const result = await fetch('/api/plugins/fandom/scrape', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify({ fandom, filter }),
-        });
-
-        if (!result.ok) {
-            const error = await result.text();
-            throw new Error(error);
-        }
-
-        const data = await result.json();
-        toastr.clear(toast);
-
-        if (output === 'multi') {
-            const files = [];
-            for (const attachment of data) {
-                const file = new File([String(attachment.content).trim()], `${String(attachment.title).trim()}.txt`, {
-                    type: 'text/plain',
-                });
-                files.push(file);
-            }
-            return files;
-        }
-
-        if (output === 'single') {
-            const combinedContent = data
-                .map((a) => String(a.title).trim() + '\n\n' + String(a.content).trim())
-                .join('\n\n\n\n');
-            const file = new File([combinedContent], `${fandom}.txt`, { type: 'text/plain' });
-            return [file];
-        }
-
-        return [];
     }
 }
 
@@ -681,7 +426,6 @@ class YouTubeScraper {
         this.name = 'YouTube';
         this.description = 'Download a transcript from a YouTube video.';
         this.iconClass = 'fa-brands fa-youtube';
-        this.iconAvailable = true;
     }
 
     async init() {
@@ -720,14 +464,6 @@ class YouTubeScraper {
                 ],
             }),
         );
-    }
-
-    /**
-     * Check if the scraper is available.
-     * @returns {Promise<boolean>}
-     */
-    async isAvailable() {
-        return true;
     }
 
     /**
@@ -806,7 +542,5 @@ export async function initScrapers() {
     await ScraperManager.registerDataBankScraper(new FileScraper());
     await ScraperManager.registerDataBankScraper(new Notepad());
     await ScraperManager.registerDataBankScraper(new WebScraper());
-    await ScraperManager.registerDataBankScraper(new MediaWikiScraper());
-    await ScraperManager.registerDataBankScraper(new FandomScraper());
     await ScraperManager.registerDataBankScraper(new YouTubeScraper());
 }

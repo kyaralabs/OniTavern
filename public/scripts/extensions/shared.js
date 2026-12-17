@@ -4,7 +4,6 @@ import { t } from '../i18n.js';
 import { oai_settings, proxies, ZAI_ENDPOINT, POLLINATIONS_ENDPOINT } from '../openai.js';
 import { SECRET_KEYS, secret_state } from '../secrets.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
-import { getTokenCountAsync } from '../tokenizers.js';
 import { createThumbnail, isValidUrl } from '../utils.js';
 
 /**
@@ -300,94 +299,6 @@ function throwIfInvalidModel(useReverseProxy) {
     ) {
         throw new Error('Workers AI API key or account ID is not set.');
     }
-}
-
-/**
- * Check if the WebLLM extension is installed and supported.
- * @returns {boolean} Whether the extension is installed and supported
- */
-export function isWebLlmSupported() {
-    if (!('gpu' in navigator)) {
-        const warningKey = 'webllm_browser_warning_shown';
-        if (!sessionStorage.getItem(warningKey)) {
-            toastr.error('Your browser does not support the WebGPU API. Please use a different browser.', 'WebLLM', {
-                preventDuplicates: true,
-                timeOut: 0,
-                extendedTimeOut: 0,
-            });
-            sessionStorage.setItem(warningKey, '1');
-        }
-        return false;
-    }
-
-    if (!('llm' in SillyTavern)) {
-        const warningKey = 'webllm_extension_warning_shown';
-        if (!sessionStorage.getItem(warningKey)) {
-            toastr.error('WebLLM needs the WebLLM extension, which OniTavern does not support.', 'WebLLM', {
-                timeOut: 0,
-                extendedTimeOut: 0,
-                preventDuplicates: true,
-            });
-            sessionStorage.setItem(warningKey, '1');
-        }
-        return false;
-    }
-
-    return true;
-}
-
-/**
- * Generates text in response to a chat prompt using WebLLM.
- * @param {any[]} messages Messages to use for generating
- * @param {object} params Additional parameters
- * @returns {Promise<string>} Generated response
- */
-export async function generateWebLlmChatPrompt(messages, params = {}) {
-    if (!isWebLlmSupported()) {
-        throw new Error('WebLLM extension is not installed.');
-    }
-
-    console.debug('WebLLM chat completion request:', messages, params);
-    const engine = SillyTavern.llm;
-    const response = await engine.generateChatPrompt(messages, params);
-    console.debug('WebLLM chat completion response:', response);
-    return response;
-}
-
-/**
- * Counts the number of tokens in the provided text using WebLLM's default model.
- * Fallbacks to the current model's tokenizer if WebLLM token count fails.
- * @param {string} text Text to count tokens in
- * @returns {Promise<number>} Number of tokens in the text
- */
-export async function countWebLlmTokens(text) {
-    if (!isWebLlmSupported()) {
-        throw new Error('WebLLM extension is not installed.');
-    }
-
-    try {
-        const engine = SillyTavern.llm;
-        const response = await engine.countTokens(text);
-        return response;
-    } catch (error) {
-        // Fallback to using current model's tokenizer
-        return await getTokenCountAsync(text);
-    }
-}
-
-/**
- * Gets the size of the context in the WebLLM's default model.
- * @returns {Promise<number>} Size of the context in the WebLLM model
- */
-export async function getWebLlmContextSize() {
-    if (!isWebLlmSupported()) {
-        throw new Error('WebLLM extension is not installed.');
-    }
-
-    const engine = SillyTavern.llm;
-    await engine.loadModel();
-    const model = await engine.getCurrentModelInfo();
-    return model?.context_size;
 }
 
 /**

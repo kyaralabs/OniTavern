@@ -9,12 +9,6 @@
         </div>
         <div class="inline-drawer-content">
             <div id="summaryExtensionDrawerContents">
-                <label for="summary_source" data-i18n="ext_sum_with">Summarize with:</label>
-                <select id="summary_source" class="text_pole">
-                    <option value="main" data-i18n="ext_sum_main_api">Main API</option>
-                    <option value="webllm" data-i18n="ext_sum_webllm">WebLLM Extension</option>
-                </select><br>
-
                 <div class="flex-container justifyspacebetween alignitemscenter">
                     <span data-i18n="ext_sum_current_summary">Current summary:</span>
                     <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="memory_contents" title="Expand the editor" data-i18n="[title]Expand the editor"></i>
@@ -26,12 +20,12 @@
 
                 <textarea id="memory_contents" class="text_pole textarea_compact" rows="6" data-i18n="[placeholder]ext_sum_memory_placeholder" placeholder="Summary will be generated here..."></textarea>
                 <div class="memory_contents_controls">
-                    <div id="memory_force_summarize" data-summary-source="main,webllm" class="menu_button menu_button_icon" title="Trigger a summary update right now." data-i18n="[title]ext_sum_force_tip">
+                    <div id="memory_force_summarize" class="menu_button menu_button_icon" title="Trigger a summary update right now." data-i18n="[title]ext_sum_force_tip">
                         <i class="fa-solid fa-database"></i>
                         <span data-i18n="ext_sum_force_text">Summarize now</span>
                     </div>
                     <label for="memory_frozen" title="Disable automatic summary updates. While paused, the summary remains as-is. You can still force an update by pressing the Summarize now button (which is only available with the Main API)." data-i18n="[title]Disable automatic summary updates. While paused, the summary remains as-is. You can still force an update by pressing the Summarize now button (which is only available with the Main API)."><input id="memory_frozen" type="checkbox" /><span data-i18n="ext_sum_pause">Pause</span></label>
-                    <label data-summary-source="main" for="memory_skipWIAN" title="Omit World Info and Author's Note from text to be summarized. Only has an effect when using the Main API." data-i18n="[title]Omit World Info and Author's Note from text to be summarized. Only has an effect when using the Main API.">
+                    <label for="memory_skipWIAN" title="Omit World Info and Author's Note from text to be summarized. Only has an effect when using the Main API." data-i18n="[title]Omit World Info and Author's Note from text to be summarized. Only has an effect when using the Main API.">
                         <input id="memory_skipWIAN" type="checkbox" />
                         <span data-i18n="ext_sum_no_wi_an">No WI/AN</span>
                     </label>
@@ -43,7 +37,7 @@
                     </div>
                 </div>
                 <div id="summarySettingsBlock" style="display:none;">
-                    <div data-summary-source="main">
+                    <div>
                         <label data-i18n="ext_sum_prompt_builder">
                             Prompt builder
                         </label>
@@ -60,7 +54,7 @@
                             <span data-i18n="ext_sum_prompt_builder_3">Classic, blocking</span>
                         </label>
                     </div>
-                    <div data-summary-source="main,webllm">
+                    <div>
                         <label for="memory_prompt" class="title_restorable">
                             <span data-i18n="Summary Prompt">Summary Prompt</span>
                             <div id="memory_prompt_restore" data-i18n="[title]ext_sum_restore_default_prompt_tip" title="Restore default prompt" class="right_menu_button">
@@ -76,7 +70,7 @@
                         </label>
                         <input id="memory_override_response_length" type="range" value="{{defaultSettings.overrideResponseLength}}" min="{{defaultSettings.overrideResponseLengthMin}}" max="{{defaultSettings.overrideResponseLengthMax}}" step="{{defaultSettings.overrideResponseLengthStep}}" />
                         <label for="memory_max_messages_per_request">
-                            <span data-i18n="ext_sum_raw_max_msg">[Raw/WebLLM] Max messages per request</span> (<span id="memory_max_messages_per_request_value"></span>)
+                            <span data-i18n="ext_sum_raw_max_msg">[Raw] Max messages per request</span> (<span id="memory_max_messages_per_request_value"></span>)
                             <small class="memory_disabled_hint" data-i18n="ext_sum_0_unlimited">0 = unlimited</small>
                         </label>
                         <input id="memory_max_messages_per_request" type="range" value="{{defaultSettings.maxMessagesPerRequest}}" min="{{defaultSettings.maxMessagesPerRequestMin}}" max="{{defaultSettings.maxMessagesPerRequestMax}}" step="{{defaultSettings.maxMessagesPerRequestStep}}" />

@@ -31,7 +31,6 @@ import {
     SlashCommandNamedArgument,
 } from '../../slash-commands/SlashCommandArgument.js';
 import { macros, MacroCategory } from '../../macros/macro-system.js';
-import { countWebLlmTokens, generateWebLlmChatPrompt, getWebLlmContextSize, isWebLlmSupported } from '../shared.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { MacrosParser } from '/scripts/macros.js';
@@ -42,32 +41,6 @@ const MODULE_NAME = '1_memory';
 let lastMessageHash = null;
 let lastMessageId = null;
 let inApiCall = false;
-
-/**
- * Count the number of tokens in the provided text.
- * @param {string} text Text to count tokens for
- * @param {number} padding Number of additional tokens to add to the count
- * @returns {Promise<number>} Number of tokens in the text
- */
-async function countSourceTokens(text, padding = 0) {
-    if (extension_settings.memory.source === summary_sources.webllm) {
-        const count = await countWebLlmTokens(text);
-        return count + padding;
-    }
-
-    return await getTokenCountAsync(text, padding);
-}
-
-async function getSourceContextSize() {
-    const overrideLength = extension_settings.memory.overrideResponseLength;
-
-    if (extension_settings.memory.source === summary_sources.webllm) {
-        const maxContext = await getWebLlmContextSize();
-        return overrideLength > 0 ? maxContext - overrideLength : Math.round(maxContext * 0.75);
-    }
-
-    return getMaxPromptTokens(overrideLength);
-}
 
 const formatMemoryValue = function (value) {
     if (!value) {
@@ -85,11 +58,6 @@ const formatMemoryValue = function (value) {
 
 const saveChatDebounced = debounce(() => getContext().saveChat(), debounce_timeout.relaxed);
 
-const summary_sources = {
-    main: 'main',
-    webllm: 'webllm',
-};
-
 const prompt_builders = {
     DEFAULT: 0,
     RAW_BLOCKING: 1,
@@ -103,7 +71,6 @@ const defaultTemplate = '[Summary: {{summary}}]';
 const defaultSettings = {
     memoryFrozen: false,
     SkipWIAN: false,
-    source: summary_sources.main,
     prompt: defaultPrompt,
     template: defaultTemplate,
     position: extension_prompt_types.IN_PROMPT,
@@ -144,13 +111,12 @@ function loadSettings() {
         }
     }
 
-    // The Extras API is no longer supported
-    if (extension_settings.memory.source === 'extras') {
-        extension_settings.memory.source = summary_sources.main;
+    // The Main API is the only summary source, so the saved source (such as `extras` or `webllm`) is dropped
+    if (extension_settings.memory.source !== undefined) {
+        delete extension_settings.memory.source;
         saveSettingsDebounced();
     }
 
-    $('#summary_source').val(extension_settings.memory.source).trigger('change');
     $('#memory_frozen').prop('checked', extension_settings.memory.memoryFrozen).trigger('input');
     $('#memory_skipWIAN').prop('checked', extension_settings.memory.SkipWIAN).trigger('input');
     $('#memory_prompt').val(extension_settings.memory.prompt).trigger('input');
@@ -169,17 +135,16 @@ function loadSettings() {
     $('#memory_override_response_length').val(extension_settings.memory.overrideResponseLength).trigger('input');
     $('#memory_max_messages_per_request').val(extension_settings.memory.maxMessagesPerRequest).trigger('input');
     $('#memory_include_wi_scan').prop('checked', extension_settings.memory.scan).trigger('input');
-    switchSourceControls(extension_settings.memory.source);
 }
 
 async function onPromptForceWordsAutoClick() {
     const context = getContext();
-    const maxPromptLength = await getSourceContextSize();
+    const maxPromptLength = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     const chat = context.chat;
     const allMessages = chat.filter((m) => !m.is_system && m.mes).map((m) => m.mes);
     const messagesWordCount = allMessages.map((m) => extractAllWords(m)).flat().length;
     const averageMessageWordCount = messagesWordCount / allMessages.length;
-    const tokensPerWord = (await countSourceTokens(allMessages.join('\n'))) / messagesWordCount;
+    const tokensPerWord = (await getTokenCountAsync(allMessages.join('\n'))) / messagesWordCount;
     const wordsPerToken = 1 / tokensPerWord;
     const maxPromptLengthWords = Math.round(maxPromptLength * wordsPerToken);
     // How many words should pass so that messages will start be dropped out of context;
@@ -213,15 +178,15 @@ async function onPromptForceWordsAutoClick() {
 
 async function onPromptIntervalAutoClick() {
     const context = getContext();
-    const maxPromptLength = await getSourceContextSize();
+    const maxPromptLength = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     const chat = context.chat;
     const allMessages = chat.filter((m) => !m.is_system && m.mes).map((m) => m.mes);
     const messagesWordCount = allMessages.map((m) => extractAllWords(m)).flat().length;
-    const messagesTokenCount = await countSourceTokens(allMessages.join('\n'));
+    const messagesTokenCount = await getTokenCountAsync(allMessages.join('\n'));
     const tokensPerWord = messagesTokenCount / messagesWordCount;
     const averageMessageTokenCount = messagesTokenCount / allMessages.length;
     const targetSummaryTokens = Math.round(extension_settings.memory.promptWords * tokensPerWord);
-    const promptTokens = await countSourceTokens(extension_settings.memory.prompt);
+    const promptTokens = await getTokenCountAsync(extension_settings.memory.prompt);
     const promptAllowance = maxPromptLength - promptTokens - targetSummaryTokens;
     const maxMessagesPerSummary = extension_settings.memory.maxMessagesPerRequest || 0;
     const averageMessagesPerPrompt = Math.floor(promptAllowance / averageMessageTokenCount);
@@ -252,22 +217,6 @@ async function onPromptIntervalAutoClick() {
     );
 
     $('#memory_prompt_interval').val(extension_settings.memory.promptInterval).trigger('input');
-}
-
-function onSummarySourceChange(event) {
-    const value = event.target.value;
-    extension_settings.memory.source = value;
-    switchSourceControls(value);
-    saveSettingsDebounced();
-}
-
-function switchSourceControls(value) {
-    $('#summaryExtensionDrawerContents [data-summary-source], #memory_settings [data-summary-source]').each(
-        (_, element) => {
-            const source = element.dataset.summarySource.split(',').map((s) => s.trim());
-            $(element).toggle(source.includes(value));
-        },
-    );
 }
 
 function onMemoryFrozenInput() {
@@ -430,11 +379,6 @@ function onChatChanged() {
 }
 
 async function onChatEvent() {
-    // WebLLM is not supported
-    if (extension_settings.memory.source === summary_sources.webllm && !isWebLlmSupported()) {
-        return;
-    }
-
     // Streaming in-progress
     if (streamingProcessor && !streamingProcessor.isFinished) {
         return;
@@ -494,10 +438,7 @@ async function forceSummarizeChat(quiet) {
     const toast = quiet
         ? jQuery()
         : toastr.info('Summarizing chat...', 'Please wait', { timeOut: 0, extendedTimeOut: 0 });
-    const value =
-        extension_settings.memory.source === summary_sources.main
-            ? await summarizeChatMain(context, true, skipWIAN)
-            : await summarizeChatWebLLM(context, true);
+    const value = await summarizeChatMain(context, true, skipWIAN);
 
     toastr.clear(toast);
 
@@ -523,36 +464,24 @@ async function summarizeCallback(args, text) {
         return await forceSummarizeChat(quiet);
     }
 
-    const source = args.source || extension_settings.memory.source;
+    // The Main API is the only source
+    if (args.source && args.source !== 'main') {
+        toastr.warning('Invalid summarization source specified');
+        return '';
+    }
+
     const prompt = substituteParamsExtended(args.prompt || extension_settings.memory.prompt, {
         words: extension_settings.memory.promptWords,
     });
 
     try {
-        switch (source) {
-            case summary_sources.main:
-                return removeReasoningFromString(
-                    await generateRaw({
-                        prompt: text,
-                        systemPrompt: prompt,
-                        responseLength: extension_settings.memory.overrideResponseLength,
-                    }),
-                );
-            case summary_sources.webllm: {
-                const messages = [
-                    { role: 'system', content: prompt },
-                    { role: 'user', content: text },
-                ].filter((m) => m.content);
-                const params =
-                    extension_settings.memory.overrideResponseLength > 0
-                        ? { max_tokens: extension_settings.memory.overrideResponseLength }
-                        : {};
-                return await generateWebLlmChatPrompt(messages, params);
-            }
-            default:
-                toastr.warning('Invalid summarization source specified');
-                return '';
-        }
+        return removeReasoningFromString(
+            await generateRaw({
+                prompt: text,
+                systemPrompt: prompt,
+                responseLength: extension_settings.memory.overrideResponseLength,
+            }),
+        );
     } catch (error) {
         toastr.error(String(error), 'Failed to summarize text');
         console.log(error);
@@ -561,17 +490,7 @@ async function summarizeCallback(args, text) {
 }
 
 async function summarizeChat(context) {
-    const skipWIAN = extension_settings.memory.SkipWIAN;
-    switch (extension_settings.memory.source) {
-        case summary_sources.main:
-            await summarizeChatMain(context, false, skipWIAN);
-            break;
-        case summary_sources.webllm:
-            await summarizeChatWebLLM(context, false);
-            break;
-        default:
-            break;
-    }
+    await summarizeChatMain(context, false, extension_settings.memory.SkipWIAN);
 }
 
 /**
@@ -654,59 +573,6 @@ async function getSummaryPromptForNow(context, force) {
     }
 
     return prompt;
-}
-
-async function summarizeChatWebLLM(context, force) {
-    if (!isWebLlmSupported()) {
-        return;
-    }
-
-    const prompt = await getSummaryPromptForNow(context, force);
-
-    if (!prompt) {
-        return;
-    }
-
-    const { rawPrompt, lastUsedIndex } = await getRawSummaryPrompt(context, prompt);
-
-    if (lastUsedIndex === null || lastUsedIndex === -1) {
-        if (force) {
-            toastr.info('To try again, remove the latest summary.', 'No messages found to summarize');
-        }
-
-        return null;
-    }
-
-    const messages = [
-        { role: 'system', content: prompt },
-        { role: 'user', content: rawPrompt },
-    ];
-
-    const params = {};
-
-    if (extension_settings.memory.overrideResponseLength > 0) {
-        params.max_tokens = extension_settings.memory.overrideResponseLength;
-    }
-
-    try {
-        inApiCall = true;
-        const summary = await generateWebLlmChatPrompt(messages, params);
-
-        if (!summary) {
-            console.warn('Empty summary received');
-            return;
-        }
-
-        // something changed during summarization request
-        if (isContextChanged(context)) {
-            return;
-        }
-
-        setMemoryContext(summary, true, lastUsedIndex);
-        return summary;
-    } finally {
-        inApiCall = false;
-    }
 }
 
 async function summarizeChatMain(context, force, skipWIAN) {
@@ -823,7 +689,7 @@ async function getRawSummaryPrompt(context, prompt) {
     chat.pop(); // We always exclude the last message from the buffer
     const chatBuffer = [];
     const PADDING = 64;
-    const PROMPT_SIZE = await getSourceContextSize();
+    const PROMPT_SIZE = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     let latestUsedMessage = null;
 
     for (let index = latestSummaryIndex + 1; index < chat.length; index++) {
@@ -840,7 +706,7 @@ async function getRawSummaryPrompt(context, prompt) {
         const entry = `${message.name}:\n${message.mes}`;
         chatBuffer.push(entry);
 
-        const tokens = await countSourceTokens(getMemoryString(true), PADDING);
+        const tokens = await getTokenCountAsync(getMemoryString(true), PADDING);
 
         if (tokens > PROMPT_SIZE) {
             chatBuffer.pop();
@@ -993,7 +859,6 @@ function setupListeners() {
     $('#memory_contents').off('input').on('input', onMemoryContentInput);
     $('#memory_frozen').off('input').on('input', onMemoryFrozenInput);
     $('#memory_skipWIAN').off('input').on('input', onMemorySkipWIANInput);
-    $('#summary_source').off('change').on('change', onSummarySourceChange);
     $('#memory_prompt_words').off('input').on('input', onMemoryPromptWordsInput);
     $('#memory_prompt_interval').off('input').on('input', onMemoryPromptIntervalInput);
     $('#memory_prompt').off('input').on('input', onMemoryPromptInput);
@@ -1053,7 +918,7 @@ export async function init() {
                     false,
                     false,
                     '',
-                    Object.values(summary_sources),
+                    ['main'],
                 ),
                 SlashCommandNamedArgument.fromProps({
                     name: 'prompt',

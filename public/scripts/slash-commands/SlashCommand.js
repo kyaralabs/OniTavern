@@ -60,7 +60,6 @@ export class SlashCommand {
     /**@type {Object.<string, DocumentFragment>}*/ helpDetailsCache = {};
 
     /**@type {boolean}*/ isExtension = false;
-    /**@type {boolean}*/ isThirdParty = false;
     /**@type {string}*/ source;
 
     renderHelpItem(key = null) {
@@ -272,17 +271,12 @@ export class SlashCommand {
                         if (this.isExtension) {
                             src.classList.add('isExtension');
                             src.classList.add('fa-cubes');
-                            if (this.isThirdParty) src.classList.add('isThirdParty');
-                            else src.classList.add('isCore');
+                            src.classList.add('isCore');
                         } else {
                             src.classList.add('isCore');
                             src.classList.add('fa-star-of-life');
                         }
-                        src.title = [
-                            this.isExtension ? 'Extension' : 'Core',
-                            this.isThirdParty ? 'Third Party' : this.isExtension ? 'Core' : null,
-                            this.source,
-                        ]
+                        src.title = [this.isExtension ? 'Extension' : 'Core', this.source]
                             .filter((it) => it)
                             .join('\n');
                         head.append(src);

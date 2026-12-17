@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
-const BROWSER_ERROR_CEILING = 3740;
+const BROWSER_ERROR_CEILING = 3728;
 
 /**
  * Runs tsc on the browser code and compares its error count with the ceiling.

@@ -29,7 +29,6 @@ const SOURCES = [
     'ollama',
     'llamacpp',
     'vllm',
-    'webllm',
     'koboldcpp',
     'vertexai',
     'electronhub',
@@ -42,7 +41,7 @@ const SOURCES = [
 
 // Sources that are no longer supported. Requests that use them are rejected, but /purge and /purge-all
 // still delete their stored vectors.
-const REMOVED_SOURCES = ['extras'];
+const REMOVED_SOURCES = ['extras', 'webllm'];
 
 /**
  * Sends a 400 response if the request uses a vector source that is no longer supported.
@@ -94,8 +93,6 @@ async function getVector(source, sourceSettings, text, isQuery, directories) {
             return getVllmVector(text, sourceSettings.apiUrl, sourceSettings.model, directories);
         case 'ollama':
             return getOllamaVector(text, sourceSettings.apiUrl, sourceSettings.model, sourceSettings.keep, directories);
-        case 'webllm':
-            return sourceSettings.embeddings[text];
         case 'koboldcpp':
             return sourceSettings.embeddings[text];
         case 'chutes':
@@ -173,9 +170,6 @@ async function getBatchVector(source, sourceSettings, texts, isQuery, directorie
                         directories,
                     )),
                 );
-                break;
-            case 'webllm':
-                results.push(...texts.map((x) => sourceSettings.embeddings[x]));
                 break;
             case 'koboldcpp':
                 results.push(...texts.map((x) => sourceSettings.embeddings[x]));
@@ -276,11 +270,6 @@ function getSourceSettings(source, request) {
         case 'nomicai':
             return {
                 model: 'nomic-embed-text-v1.5',
-            };
-        case 'webllm':
-            return {
-                model: String(request.body.model),
-                embeddings: request.body.embeddings ?? {},
             };
         case 'koboldcpp':
             return {
