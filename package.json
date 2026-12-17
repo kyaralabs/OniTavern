@@ -21,10 +21,14 @@
         "lint:fix": "eslint . --fix",
         "format": "oxfmt",
         "format:check": "oxfmt --check",
-        "typecheck": "npm run typecheck:server && npm run typecheck:browser",
+        "typecheck": "npm run typecheck:server && npm run typecheck:browser && npm run typecheck:tests",
         "typecheck:server": "tsc -p jsconfig.json --noEmit",
         "typecheck:browser": "node scripts/typecheck-browser.js",
-        "worktree:prepare": "npm ci && npm ci --prefix tests"
+        "typecheck:tests": "node scripts/typecheck-tests.js",
+        "test": "npm run test:unit && npm run test:e2e",
+        "test:unit": "vitest run",
+        "test:e2e": "playwright install chromium --only-shell && playwright test",
+        "worktree:prepare": "npm ci"
     },
     "dependencies": {
         "@adobe/css-tools": "~4.4.4",
@@ -117,6 +121,7 @@
     "devDependencies": {
         "@chevrotain/types": "^13.3.0",
         "@eslint/js": "^10.0.0",
+        "@playwright/test": "^1.66.0",
         "@types/archiver": "^8.0.0",
         "@types/bytes": "^3.1.5",
         "@types/compression": "^1.8.1",
@@ -140,13 +145,14 @@
         "@types/write-file-atomic": "^4.0.3",
         "@types/yargs": "^17.0.33",
         "@types/yauzl": "^2.10.3",
+        "@vitest/eslint-plugin": "1.6.27",
         "eslint": "^10.0.0",
-        "eslint-plugin-jest": "^29.0.0",
         "eslint-plugin-jsdoc": "^65.0.0",
         "eslint-plugin-playwright": "^2.12.0",
         "globals": "^17.0.0",
         "oxfmt": "^0.82.0",
-        "typescript": "^5.9.3"
+        "typescript": "^5.9.3",
+        "vitest": "^5.1.2"
     },
     "overrides": {
         "node-fetch": {

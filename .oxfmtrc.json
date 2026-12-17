@@ -6,7 +6,9 @@
     "overrides": [
         {
             "files": ["*.yml", "*.yaml", "*.md"],
-            "options": { "tabWidth": 2 }
+            "options": {
+                "tabWidth": 2
+            }
         }
     ],
     "ignorePatterns": [
@@ -19,7 +21,6 @@
         "src/tokenizers/**",
         "tests/.cache/**",
         "tests/fixtures/**/*.json",
-        "tests/golden/__snapshots__/**",
-        "tests/playwright-report/**"
+        "tests/golden/__snapshots__/**"
     ]
 }

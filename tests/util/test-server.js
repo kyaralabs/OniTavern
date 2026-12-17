@@ -13,13 +13,13 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
  * that outlives the data root, so only the first start compiles them (about 30 seconds instead of 1).
  * Servers that may start at the same time must use different folders.
  */
-const CACHE_ROOT = path.join(REPO_ROOT, 'tests', '.cache');
+export const CACHE_ROOT = path.join(REPO_ROOT, 'tests', '.cache');
 
 /**
  * Finds a free TCP port on the loopback interface.
  * @returns {Promise<number>}
  */
-export function getFreePort() {
+function getFreePort() {
     return new Promise((resolve, reject) => {
         const server = net.createServer();
         server.unref();
@@ -38,9 +38,11 @@ export function getFreePort() {
  * @param {string} [options.dataRoot] Where to create it. A new temporary folder if omitted. Emptied first if it exists.
  * @param {string} [options.userTemplate] User data folder to copy into `<dataRoot>/default-user`.
  * @param {string} [options.webpackCache] Name of the webpack cache folder to link, under tests/.cache.
+ * @param {boolean} [options.copyWebpackCache] Copy the webpack cache folder instead of linking it, for a server
+ * that starts at the same time as others. The copy is not kept.
  * @returns {string} Path to the data root
  */
-export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack' } = {}) {
+export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack', copyWebpackCache = false } = {}) {
     if (dataRoot) {
         fs.rmSync(dataRoot, { recursive: true, force: true });
         fs.mkdirSync(dataRoot, { recursive: true });
@@ -50,7 +52,11 @@ export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack
 
     const cache = path.join(CACHE_ROOT, webpackCache);
     fs.mkdirSync(cache, { recursive: true });
-    fs.symlinkSync(cache, path.join(dataRoot, '_webpack'), 'junction');
+    if (copyWebpackCache) {
+        fs.cpSync(cache, path.join(dataRoot, '_webpack'), { recursive: true });
+    } else {
+        fs.symlinkSync(cache, path.join(dataRoot, '_webpack'), 'junction');
+    }
 
     if (userTemplate) {
         fs.cpSync(userTemplate, path.join(dataRoot, 'default-user'), { recursive: true });
@@ -60,16 +66,33 @@ export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack
 }
 
 /**
- * Starts the real server (`server.js`) on a data root, and waits until it answers.
+ * Starts the real server (`server.js`) on a data root and a free port, and waits until it answers.
  * @param {object} options
  * @param {string} options.dataRoot Data root, see {@link createDataRoot}
- * @param {number} [options.port] Port to listen on. A free one if omitted.
- * @param {boolean} [options.inheritOutput] Print the server output instead of keeping it for error messages.
  * @param {number} [options.timeoutMs] How long to wait for the server to answer.
- * @returns {Promise<{ url: string, port: number, process: import('node:child_process').ChildProcess, stop: () => Promise<void>, output: () => string }>}
+ * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
  */
-export async function startServer({ dataRoot, port, inheritOutput = false, timeoutMs = 120_000 }) {
-    port = port ?? (await getFreePort());
+export async function startServer({ dataRoot, timeoutMs = 120_000 }) {
+    // Servers in other workers start at the same time, and one of them can take the free port before this server
+    // binds it. Then try another port.
+    for (let attempt = 1; ; attempt++) {
+        const server = await startServerOnPort(dataRoot, await getFreePort(), timeoutMs);
+        if (server) {
+            return server;
+        }
+        if (attempt === 3) {
+            throw new Error('The server found its port in use three times.');
+        }
+    }
+}
+
+/**
+ * @param {string} dataRoot
+ * @param {number} port
+ * @param {number} timeoutMs
+ * @returns {Promise<{ url: string, stop: () => Promise<void> } | null>} Null if the port is in use.
+ */
+async function startServerOnPort(dataRoot, port, timeoutMs) {
     const url = `http://127.0.0.1:${port}`;
     const configPath = path.join(dataRoot, 'config.yaml');
     const args = [
@@ -90,12 +113,12 @@ export async function startServer({ dataRoot, port, inheritOutput = false, timeo
         cwd: REPO_ROOT,
         // UTC, so dates the server writes from the local time do not depend on the machine.
         env: { ...process.env, FORCE_COLOR: '0', TZ: 'UTC' },
-        stdio: inheritOutput ? 'inherit' : 'pipe',
+        stdio: 'pipe',
     });
 
     let output = '';
-    child.stdout?.on('data', (chunk) => (output += chunk));
-    child.stderr?.on('data', (chunk) => (output += chunk));
+    child.stdout.on('data', (chunk) => (output += chunk));
+    child.stderr.on('data', (chunk) => (output += chunk));
 
     let exited = false;
     const exitPromise = new Promise((resolve) => {
@@ -116,16 +139,23 @@ export async function startServer({ dataRoot, port, inheritOutput = false, timeo
 
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+        if (/is already in use/.test(output)) {
+            await stop();
+            return null;
+        }
         if (exited) {
             throw new Error(`The server exited before it started.\n${output}`);
         }
-        try {
-            const response = await fetch(`${url}/version`);
-            if (response.ok) {
-                return { url, port, process: child, stop, output: () => output };
+        // Until this server says it listens on IPv4, the port may belong to another one.
+        if (/listening on.*IPv4/.test(output)) {
+            try {
+                const response = await fetch(`${url}/version`);
+                if (response.ok) {
+                    return { url, stop };
+                }
+            } catch {
+                // Not answering yet
             }
-        } catch {
-            // Not listening yet
         }
         await new Promise((resolve) => setTimeout(resolve, 200));
     }

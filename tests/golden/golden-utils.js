@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { openApp } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
-
-/** Port of the mock Chat Completion provider. */
-export const MOCK_PORT = 3100;
 
 /**
  * The time at which the page's clock starts, on every load. Macros such as {{isodate}} and the dates of new
@@ -12,13 +10,16 @@ export const MOCK_PORT = 3100;
  */
 export const FIXED_NOW = '2025-03-14T15:09:00.000Z';
 
-/** Chat Completion settings that send requests to the mock provider. */
-const MOCK_CONNECTION = {
+/**
+ * Chat Completion settings that send requests to the mock provider.
+ * @param {string} mockUrl URL of the mock provider's API
+ */
+const mockConnection = (mockUrl) => ({
     chat_completion_source: 'custom',
-    custom_url: `http://127.0.0.1:${MOCK_PORT}/v1`,
+    custom_url: mockUrl,
     custom_model: 'golden-model',
     stream_openai: false,
-};
+});
 
 const GOLDEN_USER = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
@@ -32,9 +33,10 @@ const RESTORED = ['chats', 'group chats', 'groups', 'worlds', 'OpenAI Settings',
  * The copy restored is the one the server started with, after its startup migrations: the first call saves it
  * next to the data root.
  * @param {string} dataRoot Data root of the golden server
+ * @param {string} mockUrl URL of the mock provider's API
  * @param {(settings: any) => void} [changeSettings] Changes to the settings
  */
-export function restoreGoldenData(dataRoot, changeSettings) {
+export function restoreGoldenData(dataRoot, mockUrl, changeSettings) {
     const userDir = path.join(dataRoot, 'default-user');
     const pristine = path.join(dataRoot, 'pristine-user');
 
@@ -54,7 +56,7 @@ export function restoreGoldenData(dataRoot, changeSettings) {
     for (const file of fs.readdirSync(presets)) {
         const preset = JSON.parse(fs.readFileSync(path.join(presets, file), 'utf8'));
         if ('custom_url' in preset) {
-            Object.assign(preset, MOCK_CONNECTION);
+            Object.assign(preset, mockConnection(mockUrl));
             fs.writeFileSync(path.join(presets, file), JSON.stringify(preset, null, 4));
         }
     }
@@ -63,7 +65,7 @@ export function restoreGoldenData(dataRoot, changeSettings) {
     // The golden settings select Text Completion, which OniTavern migrates on load. The prompt tests use the
     // Chat Completion settings directly, connected to the mock provider.
     settings.main_api = 'openai';
-    Object.assign(settings.oai_settings, MOCK_CONNECTION);
+    Object.assign(settings.oai_settings, mockConnection(mockUrl));
     settings.power_user.auto_connect = true;
     // Auto-swipe has no retry limit, and the mock's echoed replies can trip its filter: it would regenerate forever.
     settings.power_user.auto_swipe = false;
@@ -79,7 +81,7 @@ export function restoreGoldenData(dataRoot, changeSettings) {
  * Opens the app with a clock that starts at FIXED_NOW, and a seeded Math.random, and waits until it has loaded.
  * @param {import('@playwright/test').Page} page
  */
-export async function openApp(page) {
+export async function openGoldenApp(page) {
     await page.clock.setSystemTime(new Date(FIXED_NOW));
     await page.addInitScript(() => {
         // mulberry32: the same sequence on every run
@@ -91,8 +93,7 @@ export async function openApp(page) {
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
     });
-    await page.goto('/');
-    await page.waitForFunction(() => document.getElementById('preloader') === null, null, { timeout: 60_000 });
+    await openApp(page);
     await page.waitForFunction(
         () => document.querySelectorAll('#rm_print_characters_block .character_select').length > 0,
     );

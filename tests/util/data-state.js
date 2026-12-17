@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { expect } from '@jest/globals';
+import { expect } from 'vitest';
 import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
 import { Jimp } from '../../src/jimp.js';

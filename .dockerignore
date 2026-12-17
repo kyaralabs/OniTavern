@@ -42,6 +42,8 @@ start.sh
 
 # --- Dev Config ---
 eslint.config.js
+playwright.config.js
+vitest.config.js
 .vscode
 **/jsconfig.json
 .npmignore

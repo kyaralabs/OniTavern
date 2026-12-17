@@ -1,5 +1,14 @@
 {
+    "extends": "../jsconfig.json",
     "compilerOptions": {
-        "baseUrl": "."
-    }
+        "baseUrl": ".",
+        // Code run in the page imports the app's modules by their URL.
+        "paths": {
+            "/*": ["../public/*"]
+        },
+        "types": ["node"],
+        "strictNullChecks": false
+    },
+    "include": ["**/*.js", "../playwright.config.js", "../vitest.config.js"],
+    "exclude": [".cache/**"]
 }
