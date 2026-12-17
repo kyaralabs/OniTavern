@@ -21,7 +21,6 @@ import {
     getMediaIndex,
     getRequestHeaders,
     is_send_press,
-    main_api,
     name1,
     name2,
     resultCheckStatus,
@@ -6175,11 +6174,9 @@ async function testApiConnection() {
 }
 
 function reconnectOpenAi() {
-    if (main_api == 'openai') {
-        setOnlineStatus('no_connection');
-        resultCheckStatus();
-        $('#api_button_openai').trigger('click');
-    }
+    setOnlineStatus('no_connection');
+    resultCheckStatus();
+    $('#api_button_openai').trigger('click');
 }
 
 function onProxyAccessKeyShowClick() {
@@ -6213,10 +6210,6 @@ async function onCustomizeParametersClick() {
  * @returns {boolean} True if the model supports image inlining
  */
 export function isImageInliningSupported() {
-    if (main_api !== 'openai') {
-        return false;
-    }
-
     if (!oai_settings.media_inlining) {
         return false;
     }
@@ -6353,10 +6346,6 @@ export function isImageInliningSupported() {
  * @returns {boolean} True if the model supports video inlining
  */
 export function isVideoInliningSupported() {
-    if (main_api !== 'openai') {
-        return false;
-    }
-
     if (!oai_settings.media_inlining) {
         return false;
     }
@@ -6393,10 +6382,6 @@ export function isVideoInliningSupported() {
  * @returns {boolean} True if the model supports audio inlining
  */
 export function isAudioInliningSupported() {
-    if (main_api !== 'openai') {
-        return false;
-    }
-
     if (!oai_settings.media_inlining) {
         return false;
     }
