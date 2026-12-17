@@ -14,6 +14,8 @@ Then run `./start.sh` on Linux or macOS, or `Start.bat` on Windows.
 
 With Docker you need neither: run `docker compose up` in the `docker` folder.
 
+Hosting on Android, including through Termux, is not supported. Run OniTavern on a computer or server, and reach it from your phone's browser.
+
 ## Incompatibilities with SillyTavern
 
 - SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
@@ -25,6 +27,7 @@ With Docker you need neither: run `docker compose up` in the `docker` folder.
 - The Docker Compose service and container are named `onitavern`, and the image is built from this repository.
 - Node.js 24.15 or newer is required, and the Bun and Deno start scripts are gone.
 - The Electron desktop wrapper is gone.
+- Hosting on Android, including through Termux, is not supported.
 - The CORS proxy, the Edge TTS provider and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
 - `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.
 
