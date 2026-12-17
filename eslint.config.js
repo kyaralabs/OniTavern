@@ -18,6 +18,8 @@ export default [
             'cache/**',
             'docker/**',
             'tests/test-results/**',
+            'tests/playwright-report/**',
+            'tests/.cache/**',
             '**/dist/**',
             '**/*.min.js',
         ],

@@ -1,0 +1,4 @@
+{"chat_metadata":{"integrity":"c3d4e5f6-2222-4222-8222-000000000004","note_prompt":"","variables":{}},"user_name":"unused","character_name":"unused"}
+{"name":"Bram","is_user":false,"send_date":"July 2, 2025 10:00am","mes":"Papers, please.","original_avatar":"Bram.png","force_avatar":"characters/Bram.png","extra":{},"swipe_id":0,"swipes":["Papers, please."],"swipe_info":[{"send_date":"July 2, 2025 10:00am","extra":{}}]}
+{"name":"Ivy","is_user":true,"send_date":"July 2, 2025 10:01am","mes":"Here they are. Cora, is the ferry fixed?","extra":{},"force_avatar":"User Avatars/persona-ivy.png"}
+{"name":"Cora","is_user":false,"send_date":"July 2, 2025 10:01am","mes":"*nods* Tomorrow, if the wind drops.","original_avatar":"Cora.png","force_avatar":"characters/Cora.png","extra":{"api":"openai","model":"gpt-4o-mini"},"swipe_id":0,"swipes":["*nods* Tomorrow, if the wind drops."],"swipe_info":[{"send_date":"July 2, 2025 10:01am","extra":{}}]}

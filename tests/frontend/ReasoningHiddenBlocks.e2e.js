@@ -391,11 +391,9 @@ test.describe('Reasoning hidden blocks', () => {
     }) => {
         const result = await page.evaluate(
             async (messageHtml) => {
-                const [reasoningModule, scriptModule] = await Promise.all([
-                    import('/scripts/reasoning.js'),
-                    import('/script.js'),
-                ]);
-                reasoningModule.initReasoning();
+                // The app registers the reasoning click handlers once at startup. Calling initReasoning()
+                // again would register them twice, so each "Done" click would run twice.
+                const scriptModule = await import('/script.js');
 
                 const context = window.SillyTavern.getContext();
                 const chat = document.getElementById('chat');
@@ -701,8 +699,8 @@ test.describe('Reasoning hidden blocks', () => {
     test('keeps reasoning expanded after changing whitespace-only reasoning to visible content', async ({ page }) => {
         const result = await page.evaluate(
             async (messageHtml) => {
-                const reasoningModule = await import('/scripts/reasoning.js');
-                reasoningModule.initReasoning();
+                // The app registers the reasoning click handlers once at startup. Calling initReasoning()
+                // again would register them twice, so each "Done" click would run twice.
 
                 const context = window.SillyTavern.getContext();
                 const chat = document.getElementById('chat');
@@ -742,8 +740,8 @@ test.describe('Reasoning hidden blocks', () => {
     test('collapses reasoning after changing whitespace-only reasoning to different whitespace', async ({ page }) => {
         const result = await page.evaluate(
             async (messageHtml) => {
-                const reasoningModule = await import('/scripts/reasoning.js');
-                reasoningModule.initReasoning();
+                // The app registers the reasoning click handlers once at startup. Calling initReasoning()
+                // again would register them twice, so each "Done" click would run twice.
 
                 const context = window.SillyTavern.getContext();
                 const chat = document.getElementById('chat');

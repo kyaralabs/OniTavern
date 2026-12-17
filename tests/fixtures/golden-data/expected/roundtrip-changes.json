@@ -1,0 +1,310 @@
+{
+    "OpenAI Settings/Legacy 1.9.json": [
+        {
+            "path": "format",
+            "before": "other",
+            "after": "indent-4"
+        }
+    ],
+    "backups/chat_1650000000001_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "backups/chat_1650000000002_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "backups/chat_1735689600001_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "backups/chat_mira_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "backups/chat_old_tom_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "backups/chat_vela_<now:timestamp>.jsonl": {
+        "added": "(backup, not compared)"
+    },
+    "characters/Bram.png": [
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Bram.png"
+        },
+        {
+            "path": "chunks.chara.spec",
+            "before": "chara_card_v2",
+            "after": "chara_card_v3"
+        },
+        {
+            "path": "chunks.chara.spec_version",
+            "before": "2.0",
+            "after": "3.0"
+        },
+        {
+            "path": "chunks.ccv3.avatar",
+            "before": "none",
+            "after": "Bram.png"
+        }
+    ],
+    "characters/Cora.png": [
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Cora.png"
+        },
+        {
+            "path": "chunks.chara.spec",
+            "before": "chara_card_v2",
+            "after": "chara_card_v3"
+        },
+        {
+            "path": "chunks.chara.spec_version",
+            "before": "2.0",
+            "after": "3.0"
+        },
+        {
+            "path": "chunks.ccv3.avatar",
+            "before": "none",
+            "after": "Cora.png"
+        }
+    ],
+    "characters/Mira.png": [
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Mira.png"
+        },
+        {
+            "path": "chunks.ccv3",
+            "added": {
+                "name": "Mira",
+                "description": "{{char}} keeps the lighthouse of Saltmere. She is patient, dry-humoured and wary of strangers, but warms to {{user}}.",
+                "personality": "patient, dry, observant",
+                "scenario": "{{user}} arrives at the lighthouse on the evening the ferry is cancelled.",
+                "first_mes": "*{{char}} looks up from the logbook.* The ferry is not coming tonight, {{user}}.",
+                "mes_example": "<START>\n{{user}}: Do you ever sleep?\n{{char}}: Between the second and third bell. Never longer.\n<START>\n{{user}}: What is that noise?\n{{char}}: Gulls. They argue about the fish all night.",
+                "creatorcomment": "A small test character for the OniTavern golden data.",
+                "avatar": "Mira.png",
+                "chat": "Mira - 2025-06-01@18h30m00s",
+                "talkativeness": "0.6",
+                "fav": true,
+                "tags": [
+                    "lighthouse",
+                    "golden"
+                ],
+                "spec": "chara_card_v3",
+                "spec_version": "3.0",
+                "data": {
+                    "name": "Mira",
+                    "description": "{{char}} keeps the lighthouse of Saltmere. She is patient, dry-humoured and wary of strangers, but warms to {{user}}.",
+                    "personality": "patient, dry, observant",
+                    "scenario": "{{user}} arrives at the lighthouse on the evening the ferry is cancelled.",
+                    "first_mes": "*{{char}} looks up from the logbook.* The ferry is not coming tonight, {{user}}.",
+                    "mes_example": "<START>\n{{user}}: Do you ever sleep?\n{{char}}: Between the second and third bell. Never longer.\n<START>\n{{user}}: What is that noise?\n{{char}}: Gulls. They argue about the fish all night.",
+                    "creator_notes": "A small test character for the OniTavern golden data.",
+                    "system_prompt": "You are {{char}}, keeper of the Saltmere light. {{original}}",
+                    "post_history_instructions": "Keep replies under eighty words. {{original}}",
+                    "alternate_greetings": [
+                        "*{{char}} lights the lamp without turning around.* You are late, {{user}}."
+                    ],
+                    "character_book": {
+                        "name": "Mira notes",
+                        "description": "Embedded lorebook of the Mira card.",
+                        "scan_depth": 3,
+                        "token_budget": 200,
+                        "recursive_scanning": false,
+                        "extensions": {},
+                        "entries": [
+                            {
+                                "id": 0,
+                                "keys": [
+                                    "wick"
+                                ],
+                                "secondary_keys": [],
+                                "comment": "Wick",
+                                "content": "The lamp wick is trimmed every dusk.",
+                                "constant": false,
+                                "selective": false,
+                                "insertion_order": 100,
+                                "enabled": true,
+                                "position": "after_char",
+                                "use_regex": true,
+                                "extensions": {
+                                    "position": 1,
+                                    "depth": 4,
+                                    "role": 0,
+                                    "probability": 100,
+                                    "useProbability": true
+                                }
+                            }
+                        ]
+                    },
+                    "tags": [
+                        "lighthouse",
+                        "golden"
+                    ],
+                    "creator": "OniTavern tests",
+                    "character_version": "1.2",
+                    "extensions": {
+                        "talkativeness": "0.6",
+                        "fav": true,
+                        "world": "Lumen Atlas",
+                        "depth_prompt": {
+                            "prompt": "{{char}} hums when she is nervous.",
+                            "depth": 2,
+                            "role": "system"
+                        },
+                        "x_unknown_tool": {
+                            "keep": [
+                                "this",
+                                "object"
+                            ],
+                            "nested": {
+                                "flag": true
+                            }
+                        }
+                    }
+                },
+                "create_date": "2025-06-01T18:29:00.000Z"
+            }
+        }
+    ],
+    "characters/Old Tom.png": [
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Old Tom.png"
+        },
+        {
+            "path": "chunks.ccv3",
+            "added": {
+                "name": "Old Tom",
+                "description": "A retired ferryman who tells the same three stories. {{char}} calls everyone \"lad\".",
+                "personality": "gruff, kind",
+                "first_mes": "Sit down, lad. Mind the nets.",
+                "avatar": "Old Tom.png",
+                "chat": "Old Tom - 2023-3-1 @10h 00m 00s 000ms",
+                "mes_example": "<START>\n{{user}}: Tell me about the ferry.\n{{char}}: Forty years I ran her. Never lost a passenger.",
+                "scenario": "The harbour tavern, late.",
+                "create_date": "2023-3-1 @10h 00m 00s 000ms",
+                "talkativeness": "0.5",
+                "fav": false,
+                "creatorcomment": "",
+                "spec": "chara_card_v3",
+                "spec_version": "3.0"
+            }
+        }
+    ],
+    "characters/Vela.png": [
+        {
+            "path": "chunks.ccv3.avatar",
+            "added": "Vela.png"
+        },
+        {
+            "path": "chunks.chara",
+            "added": {
+                "spec": "chara_card_v3",
+                "spec_version": "3.0",
+                "data": {
+                    "name": "Vela",
+                    "description": "{{char}} is a cartographer who maps the coast from a small boat.",
+                    "personality": "curious, precise",
+                    "scenario": "",
+                    "first_mes": "Hold the lantern still, {{user}}. I am measuring.",
+                    "mes_example": "",
+                    "creator_notes": "V3 test card.",
+                    "system_prompt": "",
+                    "post_history_instructions": "",
+                    "alternate_greetings": [],
+                    "tags": [
+                        "cartographer"
+                    ],
+                    "creator": "OniTavern tests",
+                    "character_version": "3.0",
+                    "extensions": {
+                        "talkativeness": "0.4",
+                        "fav": false,
+                        "world": "",
+                        "depth_prompt": {
+                            "prompt": "",
+                            "depth": 4,
+                            "role": "system"
+                        }
+                    },
+                    "nickname": "Vee",
+                    "creator_notes_multilingual": {
+                        "en": "V3 test card.",
+                        "fr": "Carte de test V3."
+                    },
+                    "source": [
+                        "https://example.invalid/vela"
+                    ],
+                    "group_only_greetings": [
+                        "*{{char}} unrolls a chart for everyone.*"
+                    ],
+                    "creation_date": 1735689600,
+                    "modification_date": 1735776000,
+                    "assets": [
+                        {
+                            "type": "icon",
+                            "uri": "ccdefault:",
+                            "name": "main",
+                            "ext": "png"
+                        }
+                    ]
+                },
+                "avatar": "Vela.png"
+            }
+        }
+    ],
+    "chats/Old Tom/Old Tom - 2023-3-1 @10h 00m 00s 000ms.jsonl": [
+        {
+            "path": "trailingNewline",
+            "before": true,
+            "after": false
+        }
+    ],
+    "groups/1650000000000.json": [
+        {
+            "path": "value.date_added",
+            "added": "<now:ms>"
+        },
+        {
+            "path": "value.create_date",
+            "added": "<now:iso>"
+        },
+        {
+            "path": "value.date_last_chat",
+            "added": "<now:ms>"
+        },
+        {
+            "path": "value.chat_size",
+            "added": 536
+        }
+    ],
+    "groups/1735689600000.json": [
+        {
+            "path": "value.date_added",
+            "added": "<now:ms>"
+        },
+        {
+            "path": "value.create_date",
+            "added": "<now:iso>"
+        },
+        {
+            "path": "value.date_last_chat",
+            "added": "<now:ms>"
+        },
+        {
+            "path": "value.chat_size",
+            "added": 942
+        }
+    ],
+    "worlds/Old Atlas.json": [
+        {
+            "path": "format",
+            "before": "minified",
+            "after": "indent-4"
+        }
+    ]
+}

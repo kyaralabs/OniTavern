@@ -1,0 +1,88 @@
+{
+    "file_name": "Pip the Puffin",
+    "card": {
+        "spec": "chara_card_v3",
+        "spec_version": "3.0",
+        "data": {
+            "name": "Pip",
+            "description": "{{char}} is a talking puffin who wants fish from {{user}}.",
+            "personality": "",
+            "scenario": "A rock in the harbour.",
+            "first_mes": "Fish? FISH?",
+            "mes_example": "<START>\n{{user}}: Hello\n{{char}}: Fish?",
+            "creator_notes": "https://example.invalid/pip",
+            "system_prompt": "Write as {{char}}.",
+            "post_history_instructions": "",
+            "alternate_greetings": [
+                "Is that a sprat?"
+            ],
+            "character_book": {
+                "entries": [
+                    {
+                        "keys": [
+                            "fish",
+                            "herring"
+                        ],
+                        "content": "{{char}} prefers herring.",
+                        "extensions": {},
+                        "enabled": true,
+                        "insertion_order": 0
+                    }
+                ],
+                "extensions": {}
+            },
+            "tags": [],
+            "creator": "OniTavern tests",
+            "character_version": "",
+            "extensions": {
+                "display_name": "Pip the Puffin"
+            }
+        },
+        "create_date": "<now:iso>",
+        "name": "Pip",
+        "description": "{{char}} is a talking puffin who wants fish from {{user}}.",
+        "personality": "",
+        "scenario": "A rock in the harbour.",
+        "first_mes": "Fish? FISH?",
+        "mes_example": "<START>\n{{user}}: Hello\n{{char}}: Fish?",
+        "tags": [],
+        "chat": "Harbour rock - <now:humanized> imported",
+        "avatar": "Pip the Puffin.png",
+        "data_size": 239
+    },
+    "created": {
+        "characters/Pip the Puffin.png": {
+            "added": {
+                "kind": "png",
+                "chunks": [
+                    "chara",
+                    "ccv3"
+                ]
+            }
+        },
+        "characters/Pip/happy (1).png": {
+            "added": {
+                "kind": "png",
+                "chunks": []
+            }
+        },
+        "chats/Pip the Puffin/Harbour rock - <now:humanized> imported.jsonl": {
+            "added": {
+                "kind": "jsonl",
+                "lines": 4
+            }
+        },
+        "chats/Pip the Puffin/Second rock - <now:humanized> imported.jsonl": {
+            "added": {
+                "kind": "jsonl",
+                "lines": 2
+            }
+        },
+        "user/images/Pip the Puffin/Pip the Puffin_bg (1).png": {
+            "added": {
+                "kind": "png",
+                "chunks": []
+            }
+        }
+    }
+}

@@ -5,6 +5,7 @@ OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/Silly
 - Server: Node and Express, in `server.js` and `src/`.
 - Browser: plain JavaScript and jQuery, in `public/`. `public/lib.js` bundles npm libraries with webpack; `public/lib/` holds vendored ones.
 - Lint with `npm run lint`, which also lints `tests/`. Format with `npm run format` (oxfmt, configured in `.oxfmtrc.json`); CI fails on unformatted files. Run unit tests with `npm ci && npm run test:unit` inside `tests/`.
+- Run end-to-end tests with `npm run test:e2e` inside `tests/` (install the browser once with `npx playwright install chromium`). Playwright starts its own servers on ports 8010 and 8011. The golden tests check that user data loads and saves unchanged (`tests/fixtures/golden-data/README.md`) and that prompts stay the same (`tests/golden/README.md`): a diff there means behaviour changed. Update their expectations only when the change is on purpose.
 - Typecheck with `npm run typecheck`. The server code (`server.js`, `src/` and the root scripts) must have no errors. The browser code in `public/` has known errors: `scripts/typecheck-browser.js` fails if their count goes over its ceiling, so lower the ceiling when you fix some. `tests/` is not typechecked.
 
 ## Simplify the code you touch

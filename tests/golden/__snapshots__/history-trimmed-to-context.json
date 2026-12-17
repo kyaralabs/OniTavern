@@ -1,0 +1,140 @@
+[
+    {
+        "messages": [
+            {
+                "role": "system",
+                "content": "You are Mira, keeper of the Saltmere light. Write Mira's next reply in a fictional chat between Mira and Ivy. Stay in the lighthouse setting."
+            },
+            {
+                "role": "system",
+                "content": "[Lore: Saltmere is a fishing town built on black cliffs. Its light has not failed in ninety years.]"
+            },
+            {
+                "role": "system",
+                "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+            },
+            {
+                "role": "system",
+                "content": "Mira keeps the lighthouse of Saltmere. She is patient, dry-humoured and wary of strangers, but warms to Ivy."
+            },
+            {
+                "role": "system",
+                "content": "[Mira's personality: patient, dry, observant]"
+            },
+            {
+                "role": "system",
+                "content": "[Scene: Ivy arrives at the lighthouse on the evening the ferry is cancelled.]"
+            },
+            {
+                "role": "system",
+                "content": "[Lore: The lamp burns whale-free oil and must be trimmed at dusk.]"
+            },
+            {
+                "role": "user",
+                "content": "Style: short sentences,  no lists. alpha"
+            },
+            {
+                "role": "system",
+                "content": "[Start a new chat with Mira]"
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 10: what does the logbook say about day 10 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 11: on day 11 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 12: what does the logbook say about day 12 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 13: on day 13 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 14: what does the logbook say about day 14 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 15: on day 15 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 16: what does the logbook say about day 16 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 17: on day 17 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 18: what does the logbook say about day 18 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 19: on day 19 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 20: what does the logbook say about day 20 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 21: on day 21 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "system",
+                "content": "Default note: keep the tone quiet.\nSpring tides flood the causeway twice a month."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 22: what does the logbook say about day 22 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "assistant",
+                "content": "Mira: Answer 23: on day 23 the lamp was lit at dusk, the wind came from the west and two boats came home late."
+            },
+            {
+                "role": "system",
+                "content": "Mira hums when she is nervous."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Question 24: what does the logbook say about day 24 of the season, and was the lamp lit on time?"
+            },
+            {
+                "role": "system",
+                "content": "Scene rules for Mira on 2025-03-14: no magic. Mood: ."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Summarise the last few days for me."
+            },
+            {
+                "role": "user",
+                "content": "[Whisper: the lamp room smells of salt.]"
+            },
+            {
+                "role": "system",
+                "content": "Keep replies under eighty words. [Reply as Mira only. ]"
+            },
+            {
+                "role": "assistant",
+                "content": "*"
+            }
+        ],
+        "model": "golden-model",
+        "temperature": 0.85,
+        "max_tokens": 100,
+        "stream": false,
+        "presence_penalty": 0.1,
+        "frequency_penalty": 0.2,
+        "top_p": 0.95,
+        "stop": [
+            "\nWren:"
+        ]
+    }
+]

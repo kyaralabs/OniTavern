@@ -432,7 +432,8 @@ test.describe('MacroEnvBuilder', () => {
             return env.system?.model;
         });
 
-        expect(typeof model === 'string' || model === undefined).toBe(true);
+        // The default OpenRouter source picks its model on OpenRouter's website, so no model name is known: null.
+        expect(typeof model === 'string' || model === undefined || model === null).toBe(true);
     });
 
     test('applies providers in the expected order buckets', async ({ page }) => {

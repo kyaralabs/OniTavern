@@ -1,0 +1,44 @@
+[
+    {
+        "messages": [
+            {
+                "role": "system",
+                "content": "Write Vela's next reply in a fictional chat between Vela and Ivy."
+            },
+            {
+                "role": "system",
+                "content": "Vela is a cartographer who maps the coast from a small boat."
+            },
+            {
+                "role": "system",
+                "content": "curious, precise"
+            },
+            {
+                "role": "system",
+                "content": "[Start a new Chat]"
+            },
+            {
+                "role": "assistant",
+                "content": "Hold the lantern still, Ivy. I am measuring."
+            },
+            {
+                "role": "user",
+                "content": "What are you measuring?"
+            },
+            {
+                "role": "assistant",
+                "content": "*"
+            }
+        ],
+        "model": "golden-model",
+        "temperature": 1,
+        "max_tokens": 300,
+        "stream": false,
+        "presence_penalty": 0,
+        "frequency_penalty": 0,
+        "top_p": 1,
+        "stop": [
+            "\nWren:"
+        ]
+    }
+]

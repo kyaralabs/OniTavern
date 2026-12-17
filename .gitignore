@@ -56,3 +56,10 @@ public/scripts/extensions/third-party
 yarn.lock
 *.code-workspace
 test-results/
+playwright-report/
+
+# Test data: the golden user data folder holds file types that are ignored above
+!tests/fixtures/**/*.jsonl
+!tests/fixtures/**/secrets.json
+!tests/fixtures/**/content.log
+tests/.cache/
