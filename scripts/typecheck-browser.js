@@ -24,7 +24,7 @@ function check() {
 
     const allErrors = result.stdout.split('\n').filter((line) => /error TS\d+:/.test(line));
     if (result.status !== 0 && allErrors.length === 0) {
-        return result.stdout + result.stderr;
+        return `tsc exited with status ${result.status} without reporting errors.\n${result.stdout}${result.stderr}`;
     }
     // Config and setup errors (no file position, in a .json file, or TS5xxx) make the count meaningless.
     const setupErrors = allErrors.filter(
