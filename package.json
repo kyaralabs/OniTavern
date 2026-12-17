@@ -56,7 +56,6 @@
         "ip-matching": "^2.1.2",
         "ipaddr.js": "^2.2.0",
         "is-docker": "^4.0.0",
-        "isomorphic-git": "^1.45.7",
         "js-sha256": "^0.11.1",
         "localforage": "^1.10.0",
         "lodash": "^4.18.1",
@@ -115,8 +114,6 @@
         "start:no-csrf": "node server.js --disableCsrf",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
-        "plugins:update": "node plugins update",
-        "plugins:install": "node plugins install",
         "worktree:prepare": "npm ci && npm ci --prefix tests"
     },
     "bin": {

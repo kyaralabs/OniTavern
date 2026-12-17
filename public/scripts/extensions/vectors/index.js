@@ -17,7 +17,6 @@ import {
     extension_settings,
     getContext,
     renderExtensionTemplateAsync,
-    openThirdPartyExtensionMenu,
 } from '../../extensions.js';
 import { collapseNewlines, registerDebugFunction } from '../../power-user.js';
 import { SECRET_KEYS, secret_state } from '../../secrets.js';
@@ -1999,18 +1998,6 @@ export async function init() {
     $('#vectors_ollama_pull').on('click', async (e) => {
         e.preventDefault();
         await downloadOllamaModel(settings.server_url, settings.ollama_model);
-    });
-
-    $('#vectors_webllm_install').on('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        if (Object.hasOwn(SillyTavern, 'llm')) {
-            toastr.info('WebLLM is already installed');
-            return;
-        }
-
-        openThirdPartyExtensionMenu('https://github.com/SillyTavern/Extension-WebLLM');
     });
 
     $('#vectors_webllm_model').on('input', () => {

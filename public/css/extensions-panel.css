@@ -55,11 +55,6 @@
     color: gray;
 }
 
-.extensions_info .extension_modules {
-    font-size: 0.8em;
-    font-weight: normal;
-}
-
 .extensions_info .extension_block {
     display: flex;
     flex-wrap: nowrap;
@@ -76,33 +71,15 @@
     font-size: 1.05em;
 }
 
-.extensions_info :is(.extension_version, .extension_author) {
+.extensions_info .extension_version {
     opacity: 0.8;
     font-size: 0.8em;
     font-weight: normal;
     margin-left: 2px;
 }
 
-.extensions_info :is(.extension_version, .extension_author):empty {
+.extensions_info .extension_version:empty {
     display: none;
-}
-
-.extensions_info .extension_author {
-    display: inline-flex;
-    gap: 2px;
-    align-items: baseline;
-}
-
-.extensions_info .extension_block a {
-    color: var(--SmartThemeBodyColor);
-}
-
-.extensions_info .extension_name.update_available {
-    color: limegreen;
-}
-
-.extensions_info .third_party_toolbar {
-    user-select: none;
 }
 
 input.extension_missing[type="checkbox"] {
@@ -134,10 +111,6 @@ input.extension_missing[type="checkbox"] {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.extensions_info .extension_actions {
-    flex-wrap: nowrap;
 }
 
 .extensions_toolbar {

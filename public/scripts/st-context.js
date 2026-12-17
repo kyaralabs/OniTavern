@@ -73,7 +73,6 @@ import {
     extension_settings,
     getExtensionManifest,
     ModuleWorkerWrapper,
-    openThirdPartyExtensionMenu,
     renderExtensionTemplate,
     renderExtensionTemplateAsync,
     saveMetadataDebounced,
@@ -294,7 +293,6 @@ export function getContext() {
         unshallowCharacter,
         unshallowGroupMembers,
         getExtensionManifest,
-        openThirdPartyExtensionMenu,
         symbols: {
             ignore: IGNORE_SYMBOL,
         },

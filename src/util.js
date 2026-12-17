@@ -7,6 +7,7 @@ import { promises as dnsPromise } from 'node:dns';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
+import { spawnSync } from 'node:child_process';
 
 import yaml from 'yaml';
 import _ from 'lodash';
@@ -19,7 +20,6 @@ import { LOG_LEVELS, CHAT_COMPLETION_SOURCES, MEDIA_REQUEST_TYPE } from './const
 import { serverDirectory } from './server-directory.js';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { isFirefox } from './express-common.js';
-import { isSystemGitAvailable } from './git/client.js';
 
 /**
  * Parsed config object.
@@ -114,6 +114,18 @@ export function getConfigValue(key, defaultValue = null, typeConverter = null) {
 export function getBasicAuthHeader(auth) {
     const encoded = Buffer.from(`${auth}`).toString('base64');
     return `Basic ${encoded}`;
+}
+
+/** @type {boolean | undefined} */
+let systemGitAvailable;
+
+/**
+ * Checks once whether a `git` binary can be run, and remembers the answer.
+ * @returns {boolean}
+ */
+function isSystemGitAvailable() {
+    systemGitAvailable ??= spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0;
+    return systemGitAvailable;
 }
 
 /**

@@ -48,11 +48,6 @@ const keyMigrationMap = [
         migrate: (value) => value,
     },
     {
-        oldKey: 'enableExtensionsAutoUpdate',
-        newKey: 'extensions.autoUpdate',
-        migrate: (value) => value,
-    },
-    {
         oldKey: 'extras.disableAutoDownload',
         newKey: 'extensions.models.autoDownload',
         migrate: (value) => !value,

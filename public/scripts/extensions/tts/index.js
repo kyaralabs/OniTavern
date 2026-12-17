@@ -2,7 +2,6 @@ import { cancelTtsPlay, eventSource, event_types, getCurrentChatId, isStreamingE
 import { ModuleWorkerWrapper, extension_settings, getContext, renderExtensionTemplateAsync } from '../../extensions.js';
 import { delay, escapeRegex, getBase64Async, getStringHash, onlyUnique, regexFromString } from '../../utils.js';
 import { accountStorage } from '../../util/AccountStorage.js';
-import { EdgeTtsProvider } from './edge.js';
 import { ElevenLabsTtsProvider } from './elevenlabs.js';
 import { SileroTtsProvider } from './silerotts.js';
 import { GptSovitsV2Provider } from './gpt-sovits-v2.js';
@@ -94,38 +93,12 @@ export function getPreviewString(lang) {
     return previewStrings[lang] ?? fallbackPreview;
 }
 
-/**
- * Registers a TTS provider.
- * @param {string} name Name of the TTS provider to register.
- * @param {function} provider Provider class.
- */
-export function registerTtsProvider(name, provider) {
-    if (!name || typeof name !== 'string') {
-        throw new Error(`TTS provider name ${name} is not a valid string.`);
-    }
-    if (!provider || typeof provider !== 'function') {
-        throw new Error(`TTS provider ${name} is not a valid provider class.`);
-    }
-    if (ttsProviders[name]) {
-        throw new Error(`TTS provider ${name} is already registered.`);
-    }
-    ttsProviders[name] = provider;
-    console.info(`Registered TTS provider: ${name}`);
-    $('#tts_provider').append($('<option />').val(name).text(name));
-
-    // Load if it was previously selected
-    if (extension_settings.tts.currentProvider === name) {
-        loadTtsProvider(name);
-    }
-}
-
 const ttsProviders = {
     AllTalk: AllTalkTtsProvider,
     Azure: AzureTtsProvider,
     Chatterbox: ChatterboxTtsProvider,
     Chutes: ChutesTtsProvider,
     'CosyVoice (Unofficial)': CosyVoiceProvider,
-    Edge: EdgeTtsProvider,
     ElevenLabs: ElevenLabsTtsProvider,
     'Electron Hub': ElectronHubTtsProvider,
     'Google Translate': GoogleTranslateTtsProvider,
@@ -860,7 +833,7 @@ globalThis.playFullConversation = playFullConversation;
  * Moves settings off TTS providers that are no longer supported, to the browser's own voices.
  */
 function migrateRemovedProviders() {
-    const removedProviders = ['Novel', 'Coqui'];
+    const removedProviders = ['Novel', 'Coqui', 'Edge'];
     if (removedProviders.includes(extension_settings.tts.currentProvider)) {
         console.info(`TTS provider ${extension_settings.tts.currentProvider} is no longer supported, switching to System`);
         extension_settings.tts.currentProvider = 'System';
@@ -873,12 +846,6 @@ function migrateRemovedProviders() {
             delete extension_settings.tts[provider];
             saveSettingsDebounced();
         }
-    }
-
-    // Edge TTS no longer runs through the Extras API, only through its server plugin
-    if (extension_settings.tts.Edge?.provider === 'extras') {
-        extension_settings.tts.Edge.provider = 'plugin';
-        saveSettingsDebounced();
     }
 }
 
@@ -1071,9 +1038,8 @@ async function loadTtsProvider(provider) {
         return;
     }
 
-    // A third-party provider may register later; registerTtsProvider loads it then.
     if (!Object.hasOwn(ttsProviders, provider)) {
-        console.warn(`TTS provider ${provider} is not registered yet`);
+        console.warn(`Unknown TTS provider ${provider}`);
         return;
     }
 
@@ -1094,7 +1060,6 @@ async function loadTtsProvider(provider) {
         await ttsProvider.loadSettings(extension_settings.tts[ttsProviderName]);
         await initVoiceMap();
     } catch (error) {
-        // For example, Edge TTS without its server plugin
         console.error(`TTS provider ${provider} failed to load`, error);
         // Ignore failures of a provider the user has already switched away from
         if (ttsProvider === loadingProvider) {
