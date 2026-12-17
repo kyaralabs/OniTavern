@@ -49,7 +49,7 @@ class OpenAICompatibleTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -72,13 +72,19 @@ class OpenAICompatibleTtsProvider {
         }
 
         $('#openai_compatible_tts_endpoint').val(this.settings.provider_endpoint);
-        $('#openai_compatible_tts_endpoint').on('input', () => { this.onSettingsChange(); });
+        $('#openai_compatible_tts_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#openai_compatible_model').val(this.defaultSettings.model);
-        $('#openai_compatible_model').on('input', () => { this.onSettingsChange(); });
+        $('#openai_compatible_model').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#openai_compatible_tts_voices').val(this.settings.available_voices.join());
-        $('#openai_compatible_tts_voices').on('input', () => { this.onSettingsChange(); });
+        $('#openai_compatible_tts_voices').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#openai_compatible_tts_speed').val(this.settings.speed);
         $('#openai_compatible_tts_speed').on('input', () => {
@@ -88,7 +94,7 @@ class OpenAICompatibleTtsProvider {
         $('#openai_compatible_tts_speed_output').text(this.settings.speed);
 
         $('#openai_compatible_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.CUSTOM_OPENAI_TTS]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -119,9 +125,7 @@ class OpenAICompatibleTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            oaicVoice => oaicVoice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((oaicVoice) => oaicVoice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -134,7 +138,7 @@ class OpenAICompatibleTtsProvider {
     }
 
     async fetchTtsVoiceObjects() {
-        return this.settings.available_voices.map(v => {
+        return this.settings.available_voices.map((v) => {
             return { name: v, voice_id: v, lang: 'en-US' };
         });
     }

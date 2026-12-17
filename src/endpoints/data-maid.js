@@ -8,7 +8,7 @@ import { CHAT_BACKUPS_PREFIX } from './chats.js';
 import { isPathUnderParent, tryParse } from '../util.js';
 import { SETTINGS_FILE } from '../constants.js';
 
-const sha256 = str => crypto.createHash('sha256').update(str).digest('hex');
+const sha256 = (str) => crypto.createHash('sha256').update(str).digest('hex');
 
 /**
  * @typedef {object} DataMaidRawReport
@@ -124,7 +124,6 @@ export class DataMaidService {
         return report;
     }
 
-
     /**
      * Sanitizes a record by hashing the file name and removing sensitive information.
      * Additionally, adds metadata like size and modification time.
@@ -150,15 +149,17 @@ export class DataMaidService {
      */
     async sanitizeReport(report) {
         const sanitizedReport = {
-            images: await Promise.all(report.images.map(i => this.#sanitizeRecord(i, true))),
-            files: await Promise.all(report.files.map(i => this.#sanitizeRecord(i, false))),
-            chats: await Promise.all(report.chats.map(i => this.#sanitizeRecord(i, true))),
-            groupChats: await Promise.all(report.groupChats.map(i => this.#sanitizeRecord(i, false))),
-            avatarThumbnails: await Promise.all(report.avatarThumbnails.map(i => this.#sanitizeRecord(i, false))),
-            backgroundThumbnails: await Promise.all(report.backgroundThumbnails.map(i => this.#sanitizeRecord(i, false))),
-            personaThumbnails: await Promise.all(report.personaThumbnails.map(i => this.#sanitizeRecord(i, false))),
-            chatBackups: await Promise.all(report.chatBackups.map(i => this.#sanitizeRecord(i, false))),
-            settingsBackups: await Promise.all(report.settingsBackups.map(i => this.#sanitizeRecord(i, false))),
+            images: await Promise.all(report.images.map((i) => this.#sanitizeRecord(i, true))),
+            files: await Promise.all(report.files.map((i) => this.#sanitizeRecord(i, false))),
+            chats: await Promise.all(report.chats.map((i) => this.#sanitizeRecord(i, true))),
+            groupChats: await Promise.all(report.groupChats.map((i) => this.#sanitizeRecord(i, false))),
+            avatarThumbnails: await Promise.all(report.avatarThumbnails.map((i) => this.#sanitizeRecord(i, false))),
+            backgroundThumbnails: await Promise.all(
+                report.backgroundThumbnails.map((i) => this.#sanitizeRecord(i, false)),
+            ),
+            personaThumbnails: await Promise.all(report.personaThumbnails.map((i) => this.#sanitizeRecord(i, false))),
+            chatBackups: await Promise.all(report.chatBackups.map((i) => this.#sanitizeRecord(i, false))),
+            settingsBackups: await Promise.all(report.settingsBackups.map((i) => this.#sanitizeRecord(i, false))),
         };
 
         return sanitizedReport;
@@ -174,7 +175,13 @@ export class DataMaidService {
         const result = [];
 
         try {
-            const messages = await this.#parseAllChats(x => !!x?.extra?.image || !!x?.extra?.video || Array.isArray(x?.extra?.image_swipes) || Array.isArray(x?.extra?.media));
+            const messages = await this.#parseAllChats(
+                (x) =>
+                    !!x?.extra?.image ||
+                    !!x?.extra?.video ||
+                    Array.isArray(x?.extra?.image_swipes) ||
+                    Array.isArray(x?.extra?.media),
+            );
             const knownImages = new Set();
             for (const message of messages) {
                 if (message?.extra?.image) {
@@ -196,7 +203,9 @@ export class DataMaidService {
                     }
                 }
             }
-            const metadata = await this.#parseAllMetadata(x => Array.isArray(x?.chat_backgrounds) && x.chat_backgrounds.length > 0);
+            const metadata = await this.#parseAllMetadata(
+                (x) => Array.isArray(x?.chat_backgrounds) && x.chat_backgrounds.length > 0,
+            );
             for (const meta of metadata) {
                 if (Array.isArray(meta?.chat_backgrounds)) {
                     for (const background of meta.chat_backgrounds) {
@@ -207,7 +216,7 @@ export class DataMaidService {
                 }
             }
             const knownImageFullPaths = new Set();
-            knownImages.forEach(image => {
+            knownImages.forEach((image) => {
                 if (image.startsWith('http') || image.startsWith('data:')) {
                     return; // Skip URLs and data URIs
                 }
@@ -246,7 +255,9 @@ export class DataMaidService {
         const result = [];
 
         try {
-            const messages = await this.#parseAllChats(x => !!x?.extra?.file?.url || (Array.isArray(x?.extra?.files) && x.extra.files.length > 0));
+            const messages = await this.#parseAllChats(
+                (x) => !!x?.extra?.file?.url || (Array.isArray(x?.extra?.files) && x.extra.files.length > 0),
+            );
             const knownFiles = new Set();
             for (const message of messages) {
                 if (message?.extra?.file?.url) {
@@ -260,7 +271,9 @@ export class DataMaidService {
                     }
                 }
             }
-            const metadata = await this.#parseAllMetadata(x => Array.isArray(x?.attachments) && x.attachments.length > 0);
+            const metadata = await this.#parseAllMetadata(
+                (x) => Array.isArray(x?.attachments) && x.attachments.length > 0,
+            );
             for (const meta of metadata) {
                 if (Array.isArray(meta?.attachments)) {
                     for (const attachment of meta.attachments) {
@@ -299,7 +312,7 @@ export class DataMaidService {
                 }
             }
             const knownFileFullPaths = new Set();
-            knownFiles.forEach(file => {
+            knownFiles.forEach((file) => {
                 knownFileFullPaths.add(path.normalize(path.join(this.directories.root, file)));
             });
             const files = await fs.promises.readdir(this.directories.files, { withFileTypes: true });
@@ -335,7 +348,9 @@ export class DataMaidService {
             const chatFolders = await fs.promises.readdir(this.directories.chats, { withFileTypes: true });
             for (const folder of chatFolders) {
                 if (folder.isDirectory() && !knownChatFolders.has(folder.name)) {
-                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, folder.name), { withFileTypes: true });
+                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, folder.name), {
+                        withFileTypes: true,
+                    });
                     for (const file of chatFiles) {
                         if (file.isFile() && path.parse(file.name).ext === '.jsonl') {
                             result.push(path.join(this.directories.chats, folder.name, file.name));
@@ -410,7 +425,9 @@ export class DataMaidService {
                     knownAvatars.add(file.name);
                 }
             }
-            const avatarThumbnails = await fs.promises.readdir(this.directories.thumbnailsAvatar, { withFileTypes: true });
+            const avatarThumbnails = await fs.promises.readdir(this.directories.thumbnailsAvatar, {
+                withFileTypes: true,
+            });
             for (const file of avatarThumbnails) {
                 if (file.isFile() && !knownAvatars.has(file.name)) {
                     result.push(path.join(this.directories.thumbnailsAvatar, file.name));
@@ -438,7 +455,9 @@ export class DataMaidService {
                     knownBackgrounds.add(file.name);
                 }
             }
-            const backgroundThumbnails = await fs.promises.readdir(this.directories.thumbnailsBg, { withFileTypes: true });
+            const backgroundThumbnails = await fs.promises.readdir(this.directories.thumbnailsBg, {
+                withFileTypes: true,
+            });
             for (const file of backgroundThumbnails) {
                 if (file.isFile() && !knownBackgrounds.has(file.name)) {
                     result.push(path.join(this.directories.thumbnailsBg, file.name));
@@ -466,7 +485,9 @@ export class DataMaidService {
                     knownPersonas.add(file.name);
                 }
             }
-            const personaThumbnails = await fs.promises.readdir(this.directories.thumbnailsPersona, { withFileTypes: true });
+            const personaThumbnails = await fs.promises.readdir(this.directories.thumbnailsPersona, {
+                withFileTypes: true,
+            });
             for (const file of personaThumbnails) {
                 if (file.isFile() && !knownPersonas.has(file.name)) {
                     result.push(path.join(this.directories.thumbnailsPersona, file.name));
@@ -544,10 +565,14 @@ export class DataMaidService {
             const chatDirectories = await fs.promises.readdir(this.directories.chats, { withFileTypes: true });
             for (const directory of chatDirectories) {
                 if (directory.isDirectory()) {
-                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, directory.name), { withFileTypes: true });
+                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, directory.name), {
+                        withFileTypes: true,
+                    });
                     for (const file of chatFiles) {
                         if (file.isFile() && path.parse(file.name).ext === '.jsonl') {
-                            const chatMessages = await this.#parseChatFile(path.join(this.directories.chats, directory.name, file.name));
+                            const chatMessages = await this.#parseChatFile(
+                                path.join(this.directories.chats, directory.name, file.name),
+                            );
                             allChats.push(...chatMessages.filter(filterFn));
                         }
                     }
@@ -579,11 +604,15 @@ export class DataMaidService {
                         const fileContent = await fs.promises.readFile(pathToFile, 'utf-8');
                         const groupData = tryParse(fileContent);
                         if (groupData?.chat_metadata && filterFn(groupData.chat_metadata)) {
-                            console.warn('Found group chat metadata in group definition - this is deprecated behavior.');
+                            console.warn(
+                                'Found group chat metadata in group definition - this is deprecated behavior.',
+                            );
                             allMetadata.push(groupData.chat_metadata);
                         }
                         if (groupData?.past_metadata) {
-                            console.warn('Found group past chat metadata in group definition - this is deprecated behavior.');
+                            console.warn(
+                                'Found group past chat metadata in group definition - this is deprecated behavior.',
+                            );
                             allMetadata.push(...Object.values(groupData.past_metadata).filter(filterFn));
                         }
                     } catch (error) {
@@ -606,10 +635,14 @@ export class DataMaidService {
             const chatDirectories = await fs.promises.readdir(this.directories.chats, { withFileTypes: true });
             for (const directory of chatDirectories) {
                 if (directory.isDirectory()) {
-                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, directory.name), { withFileTypes: true });
+                    const chatFiles = await fs.promises.readdir(path.join(this.directories.chats, directory.name), {
+                        withFileTypes: true,
+                    });
                     for (const file of chatFiles) {
                         if (file.isFile() && path.parse(file.name).ext === '.jsonl') {
-                            const chatMessages = await this.#parseChatFile(path.join(this.directories.chats, directory.name, file.name));
+                            const chatMessages = await this.#parseChatFile(
+                                path.join(this.directories.chats, directory.name, file.name),
+                            );
                             const chatMetadata = chatMessages?.[0]?.chat_metadata;
                             if (chatMetadata && filterFn(chatMetadata)) {
                                 allMetadata.push(chatMetadata);
@@ -661,7 +694,10 @@ export class DataMaidService {
         const token = crypto.randomBytes(32).toString('hex');
         const tokenEntry = {
             handle,
-            paths: Object.values(report).filter(v => Array.isArray(v)).flat().map(x => ({ path: x, hash: sha256(x) })),
+            paths: Object.values(report)
+                .filter((v) => Array.isArray(v))
+                .flat()
+                .map((x) => ({ path: x, hash: sha256(x) })),
         };
         this.TOKENS.set(token, tokenEntry);
         return token;
@@ -740,7 +776,7 @@ router.get('/view', async (req, res) => {
             return res.sendStatus(403);
         }
 
-        const fileEntry = tokenEntry.paths.find(entry => entry.hash === hash);
+        const fileEntry = tokenEntry.paths.find((entry) => entry.hash === hash);
         if (!fileEntry) {
             return res.sendStatus(404);
         }
@@ -788,7 +824,7 @@ router.post('/delete', async (req, res) => {
         }
 
         for (const hash of hashes) {
-            const fileEntry = tokenEntry.paths.find(entry => entry.hash === hash);
+            const fileEntry = tokenEntry.paths.find((entry) => entry.hash === hash);
             if (!fileEntry) {
                 continue;
             }

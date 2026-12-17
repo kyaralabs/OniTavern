@@ -39,9 +39,9 @@ export const METADATA_FILE = 'image-metadata.json';
 
 /** @type {Record<string, number[]>} */
 export const thumbnailDimensions = {
-    'bg': getConfigValue('thumbnails.dimensions.bg', [160, 90]),
-    'avatar': getConfigValue('thumbnails.dimensions.avatar', [96, 144]),
-    'persona': getConfigValue('thumbnails.dimensions.persona', [96, 144]),
+    bg: getConfigValue('thumbnails.dimensions.bg', [160, 90]),
+    avatar: getConfigValue('thumbnails.dimensions.avatar', [96, 144]),
+    persona: getConfigValue('thumbnails.dimensions.persona', [96, 144]),
 };
 
 /**
@@ -367,7 +367,7 @@ export async function createFolder(userDataRoot, name) {
 export async function setFolderThumbnailsBatch(userDataRoot, updates) {
     const index = await readMetadataIndex(userDataRoot);
     for (const { id, thumbnailFile } of updates) {
-        const folder = index.folders.find(f => f.id === id);
+        const folder = index.folders.find((f) => f.id === id);
         if (folder) {
             folder.thumbnailFile = thumbnailFile;
         }
@@ -384,7 +384,7 @@ export async function setFolderThumbnailsBatch(userDataRoot, updates) {
  */
 export async function updateFolder(userDataRoot, folderId, updates) {
     const index = await readMetadataIndex(userDataRoot);
-    const folder = index.folders.find(f => f.id === folderId);
+    const folder = index.folders.find((f) => f.id === folderId);
     if (!folder) throw new Error(`Folder '${folderId}' not found.`);
     if (updates.name !== undefined) folder.name = updates.name;
     if (updates.thumbnailFile !== undefined) folder.thumbnailFile = updates.thumbnailFile;
@@ -400,7 +400,7 @@ export async function updateFolder(userDataRoot, folderId, updates) {
  */
 export async function deleteFolder(userDataRoot, folderId) {
     const index = await readMetadataIndex(userDataRoot);
-    const idx = index.folders.findIndex(f => f.id === folderId);
+    const idx = index.folders.findIndex((f) => f.id === folderId);
     if (idx === -1) throw new Error(`Folder '${folderId}' not found.`);
     index.folders.splice(idx, 1);
     // Remove folderId from all images
@@ -422,7 +422,7 @@ export async function deleteFolder(userDataRoot, folderId) {
  */
 export async function assignImagesToFolder(userDataRoot, folderId, relativePaths) {
     const index = await readMetadataIndex(userDataRoot);
-    if (!index.folders.some(f => f.id === folderId)) {
+    if (!index.folders.some((f) => f.id === folderId)) {
         throw new Error(`Folder '${folderId}' not found.`);
     }
     for (const rp of relativePaths) {
@@ -430,7 +430,7 @@ export async function assignImagesToFolder(userDataRoot, folderId, relativePaths
 
         // Validate: must be a backgrounds/ path, and no path-traversal segments
         const normalized = path.posix.normalize(posixPath);
-        if (!normalized.startsWith('backgrounds/') || normalized.split('/').some(seg => seg === '..')) {
+        if (!normalized.startsWith('backgrounds/') || normalized.split('/').some((seg) => seg === '..')) {
             throw new Error(`Invalid background path: '${posixPath}'`);
         }
 
@@ -517,7 +517,7 @@ router.post('/folders/create', async function (request, response) {
 router.post('/folders/set-thumbnails', async function (request, response) {
     try {
         const { updates } = request.body;
-        if (!Array.isArray(updates) || updates.some(u => !u.id || typeof u.thumbnailFile !== 'string')) {
+        if (!Array.isArray(updates) || updates.some((u) => !u.id || typeof u.thumbnailFile !== 'string')) {
             return response.status(400).json({ error: '"updates" must be an array of {id, thumbnailFile}.' });
         }
         await setFolderThumbnailsBatch(request.user.directories.root, updates);

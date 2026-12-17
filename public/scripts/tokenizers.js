@@ -123,7 +123,7 @@ export function guesstimate(str) {
 async function loadTokenCache() {
     try {
         console.debug('Chat Completions: loading token cache');
-        tokenCache = await objectStore.getItem('tokenCache') || {};
+        tokenCache = (await objectStore.getItem('tokenCache')) || {};
     } catch (e) {
         console.log('Chat Completions: unable to load token cache, using default value', e);
         tokenCache = {};
@@ -142,7 +142,7 @@ export async function saveTokenCache() {
 async function resetTokenCache() {
     try {
         console.debug('Chat Completions: resetting token cache');
-        Object.keys(tokenCache).forEach(key => delete tokenCache[key]);
+        Object.keys(tokenCache).forEach((key) => delete tokenCache[key]);
         await objectStore.removeItem('tokenCache');
         toastr.success('Token cache cleared. Please reload the chat to re-tokenize it.');
     } catch (e) {
@@ -283,7 +283,7 @@ export function getTokenizerModel() {
 
     // And for OpenRouter (if not a site model, then it's impossible to determine the tokenizer)
     if (oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER && oai_settings.openrouter_model) {
-        const model = model_list.find(x => x.id === oai_settings.openrouter_model);
+        const model = model_list.find((x) => x.id === oai_settings.openrouter_model);
 
         if (model?.architecture?.tokenizer === 'Llama2') {
             return llamaTokenizer;
@@ -320,9 +320,16 @@ export function getTokenizerModel() {
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.ELECTRONHUB && oai_settings.electronhub_model) {
-        if (oai_settings.electronhub_model.includes('gpt-4o') || oai_settings.electronhub_model.includes('gpt-5') || oai_settings.electronhub_model.includes('gpt-6-astra')) {
+        if (
+            oai_settings.electronhub_model.includes('gpt-4o') ||
+            oai_settings.electronhub_model.includes('gpt-5') ||
+            oai_settings.electronhub_model.includes('gpt-6-astra')
+        ) {
             return gpt4oTokenizer;
-        } else if (oai_settings.electronhub_model.includes('gpt-4.1') || oai_settings.electronhub_model.includes('gpt-4.5')) {
+        } else if (
+            oai_settings.electronhub_model.includes('gpt-4.1') ||
+            oai_settings.electronhub_model.includes('gpt-4.5')
+        ) {
             return gpt4oTokenizer;
         } else if (oai_settings.electronhub_model.includes('gpt-4')) {
             return gpt4Tokenizer;
@@ -332,7 +339,11 @@ export function getTokenizerModel() {
             return claudeTokenizer;
         } else if (oai_settings.electronhub_model.includes('jamba')) {
             return jambaTokenizer;
-        } else if (oai_settings.electronhub_model.includes('deepseek') || oai_settings.electronhub_model.includes('sonar-reasoning') || oai_settings.electronhub_model.includes('r1')) {
+        } else if (
+            oai_settings.electronhub_model.includes('deepseek') ||
+            oai_settings.electronhub_model.includes('sonar-reasoning') ||
+            oai_settings.electronhub_model.includes('r1')
+        ) {
             return deepseekTokenizer;
         } else if (oai_settings.electronhub_model.includes('qwen')) {
             return qwen2Tokenizer;
@@ -342,7 +353,11 @@ export function getTokenizerModel() {
             return mistralTokenizer;
         } else if (oai_settings.electronhub_model.includes('yi')) {
             return yiTokenizer;
-        } else if (oai_settings.electronhub_model.includes('llama3') || oai_settings.electronhub_model.includes('llama-3') || oai_settings.electronhub_model.startsWith('l3')) {
+        } else if (
+            oai_settings.electronhub_model.includes('llama3') ||
+            oai_settings.electronhub_model.includes('llama-3') ||
+            oai_settings.electronhub_model.startsWith('l3')
+        ) {
             return llama3Tokenizer;
         } else if (oai_settings.electronhub_model.includes('llama')) {
             return llamaTokenizer;
@@ -360,7 +375,12 @@ export function getTokenizerModel() {
 
         if (model.includes('deepseek') || model.includes('mai-ds')) {
             return deepseekTokenizer;
-        } else if (model.includes('qwen') || model.includes('qwq') || model.includes('tongyi') || model.includes('kimi')) {
+        } else if (
+            model.includes('qwen') ||
+            model.includes('qwq') ||
+            model.includes('tongyi') ||
+            model.includes('kimi')
+        ) {
             return qwen2Tokenizer;
         } else if (model.includes('llama') || model.includes('longcat') || model.includes('hermes')) {
             return llama3Tokenizer;
@@ -437,7 +457,10 @@ export function getTokenizerModel() {
     }
 
     if (oai_settings.chat_completion_source === chat_completion_sources.PERPLEXITY) {
-        if (oai_settings.perplexity_model.includes('sonar-reasoning') || oai_settings.perplexity_model.includes('r1-1776')) {
+        if (
+            oai_settings.perplexity_model.includes('sonar-reasoning') ||
+            oai_settings.perplexity_model.includes('r1-1776')
+        ) {
             return deepseekTokenizer;
         }
         if (oai_settings.perplexity_model.includes('llama-3') || oai_settings.perplexity_model.includes('llama3')) {
@@ -576,7 +599,7 @@ function getTokenCacheObject() {
 
     try {
         if (selected_group) {
-            chatId = groups.find(x => x.id == selected_group)?.chat_id;
+            chatId = groups.find((x) => x.id == selected_group)?.chat_id;
         } else if (this_chid !== undefined) {
             chatId = characters[this_chid].chat;
         }
@@ -704,6 +727,10 @@ export function decodeTextTokens(tokenizerType, ids) {
 
 export async function initTokenizers() {
     await loadTokenCache();
-    registerDebugFunction('resetTokenCache', 'Reset token cache', 'Purges the calculated token counts. Use this if you want to force a full re-tokenization of all chats or suspect the token counts are wrong.', resetTokenCache);
+    registerDebugFunction(
+        'resetTokenCache',
+        'Reset token cache',
+        'Purges the calculated token counts. Use this if you want to force a full re-tokenization of all chats or suspect the token counts are wrong.',
+        resetTokenCache,
+    );
 }
-

@@ -17,16 +17,26 @@ let whitelist = getConfigValue('whitelist', []);
 
 if (fs.existsSync(whitelistPath)) {
     console.warn(color.yellow('whitelist.txt is deprecated and will be removed in a future release.'));
-    console.warn(color.yellow('Please migrate its contents to the whitelist field in config.yaml. See the documentation for more details.'));
+    console.warn(
+        color.yellow(
+            'Please migrate its contents to the whitelist field in config.yaml. See the documentation for more details.',
+        ),
+    );
     try {
         let whitelistTxt = fs.readFileSync(whitelistPath, 'utf-8');
-        whitelist = whitelistTxt.split('\n').filter(ip => ip).map(ip => ip.trim());
+        whitelist = whitelistTxt
+            .split('\n')
+            .filter((ip) => ip)
+            .map((ip) => ip.trim());
     } catch (e) {
         // Ignore errors that may occur when reading the whitelist (e.g. permissions)
     }
 }
 
-whitelist = filterValidIpPatterns(whitelist, (entry, message) => `${color.red('Warning')}: Ignoring invalid whitelist entry ${color.yellow(entry)} - ${message}`);
+whitelist = filterValidIpPatterns(
+    whitelist,
+    (entry, message) => `${color.red('Warning')}: Ignoring invalid whitelist entry ${color.yellow(entry)} - ${message}`,
+);
 
 /**
  * Resolves the IP addresses of Docker hostnames and adds them to the whitelist.
@@ -42,7 +52,9 @@ async function addDockerHostsToWhitelist() {
     for (const entry of whitelistHosts) {
         try {
             const result = await dns.promises.lookup(entry);
-            console.info(`Resolved whitelist hostname ${color.green(entry)} to IPv${result.family} address ${color.green(result.address)}`);
+            console.info(
+                `Resolved whitelist hostname ${color.green(entry)} to IPv${result.family} address ${color.green(result.address)}`,
+            );
             whitelist.push(result.address);
         } catch (e) {
             console.warn(`Failed to resolve whitelist hostname ${color.red(entry)}: ${e.message}`);
@@ -59,9 +71,7 @@ export default async function getWhitelistMiddleware() {
         safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'forbidden-by-whitelist.html')) ?? '',
     );
 
-    const noLogPaths = [
-        '/favicon.ico',
-    ];
+    const noLogPaths = ['/favicon.ico'];
 
     await addDockerHostsToWhitelist();
 
@@ -77,17 +87,13 @@ export default async function getWhitelistMiddleware() {
          * @returns {boolean} True if the IP matches any whitelist entry
          */
         function isIPInWhitelist(whitelist, ip) {
-            return whitelist.some(x => ipMatching.matches(ip, ipMatching.getMatch(x)));
+            return whitelist.some((x) => ipMatching.matches(ip, ipMatching.getMatch(x)));
         }
 
         //clientIp = req.connection.remoteAddress.split(':').pop();
-        if (!isIPInWhitelist(whitelist, clientIp)
-            || (forwardedIp && !isIPInWhitelist(whitelist, forwardedIp))
-        ) {
+        if (!isIPInWhitelist(whitelist, clientIp) || (forwardedIp && !isIPInWhitelist(whitelist, forwardedIp))) {
             // Log the connection attempt with real IP address
-            const ipDetails = forwardedIp
-                ? `${clientIp} (forwarded from ${forwardedIp})`
-                : clientIp;
+            const ipDetails = forwardedIp ? `${clientIp} (forwarded from ${forwardedIp})` : clientIp;
 
             if (!noLogPaths.includes(req.path)) {
                 console.warn(

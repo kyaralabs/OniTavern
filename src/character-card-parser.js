@@ -14,7 +14,7 @@ import PNGtext from 'png-chunk-text';
  */
 export const write = (image, data) => {
     const chunks = extract(new Uint8Array(image));
-    const tEXtChunks = chunks.filter(chunk => chunk.name === 'tEXt');
+    const tEXtChunks = chunks.filter((chunk) => chunk.name === 'tEXt');
 
     // Remove existing tEXt chunks
     for (const tEXtChunk of tEXtChunks) {
@@ -95,4 +95,3 @@ export const parse = async (cardUrl, format) => {
 
     throw new Error('Unsupported format');
 };
-

@@ -25,16 +25,15 @@ class GptSovitsV2Provider {
     audioFormats = ['wav', 'ogg', 'silk', 'mp3', 'flac'];
 
     languageLabels = {
-        'Auto': 'auto',
+        Auto: 'auto',
     };
 
     langKey2LangCode = {
-        'zh': 'zh-CN',
-        'en': 'en-US',
-        'ja': 'ja-JP',
-        'ko': 'ko-KR',
+        zh: 'zh-CN',
+        en: 'en-US',
+        ja: 'ja-JP',
+        ko: 'ko-KR',
     };
-
 
     defaultSettings = {
         provider_endpoint: 'http://localhost:9880',
@@ -43,7 +42,6 @@ class GptSovitsV2Provider {
         streaming: false,
         text_lang: 'zh',
         prompt_lang: 'zh',
-
     };
 
     get settingsHtml() {
@@ -68,7 +66,6 @@ class GptSovitsV2Provider {
         this.settings.provider_endpoint = $('#tts_endpoint').val();
         this.settings.text_lang = $('#text_lang').val();
         this.settings.prompt_lang = $('#prompt_lang').val();
-
 
         saveTtsProviderSettings();
         this.changeTTSSettings();
@@ -119,17 +116,13 @@ class GptSovitsV2Provider {
             this.voices = await this.fetchTtsVoiceObjects();
         }
 
-
-        const match = this.voices.filter(
-            v => v.name == voiceName,
-        )[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         console.log(match);
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
         return match;
     }
-
 
     async generateTts(text, voiceId) {
         const response = await this.fetchTtsGeneration(text, voiceId);
@@ -148,15 +141,13 @@ class GptSovitsV2Provider {
         }
         const responseJson = await response.json();
 
-
         this.voices = responseJson;
 
         return responseJson;
     }
 
     // Each time a parameter is changed, we change the configuration
-    async changeTTSSettings() {
-    }
+    async changeTTSSettings() {}
 
     /**
      * Fetch TTS generation from the API.
@@ -164,7 +155,6 @@ class GptSovitsV2Provider {
      * @param {string} voiceId Voice ID to use (model_type&speaker_id))
      * @returns {Promise<Response|string>} Fetch response
      */
-
 
     async fetchTtsGeneration(inputText, voiceId, lang = null, forceNoStreaming = false) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
@@ -187,26 +177,21 @@ class GptSovitsV2Provider {
             streaming_mode: 'true',
         };
 
-
         const url = `${this.settings.provider_endpoint}/`;
 
-        const response = await fetch(
-            url,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(params), // Convert parameter objects to JSON strings
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
             },
-        );
+            body: JSON.stringify(params), // Convert parameter objects to JSON strings
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
         return response;
     }
-
 
     // Interface not used
     async fetchTtsFromHistory(history_item_id) {

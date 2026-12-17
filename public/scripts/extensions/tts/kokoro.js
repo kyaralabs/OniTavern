@@ -122,16 +122,18 @@ export class KokoroTtsProvider {
                 });
 
                 // Resolve the outer promise when initialization completes
-                initPromise.then(success => {
-                    this.ready = success;
-                    this.updateStatusDisplay();
-                    resolve(success);
-                }).catch(error => {
-                    console.error('Worker initialization failed:', error);
-                    this.ready = false;
-                    this.updateStatusDisplay();
-                    reject(error);
-                });
+                initPromise
+                    .then((success) => {
+                        this.ready = success;
+                        this.updateStatusDisplay();
+                        resolve(success);
+                    })
+                    .catch((error) => {
+                        console.error('Worker initialization failed:', error);
+                        this.ready = false;
+                        this.updateStatusDisplay();
+                        reject(error);
+                    });
             } catch (error) {
                 console.error('Failed to create worker:', error);
                 this.ready = false;
@@ -145,39 +147,48 @@ export class KokoroTtsProvider {
         const { action, success, ready, error, requestId, blobUrl } = event.data;
 
         switch (action) {
-            case 'initialized': {
-                const initRequest = this.pendingRequests.get('initialization');
-                if (initRequest) {
-                    if (success) {
-                        initRequest.resolve(true);
-                    } else {
-                        initRequest.reject(new Error(error || 'Initialization failed'));
+            case 'initialized':
+                {
+                    const initRequest = this.pendingRequests.get('initialization');
+                    if (initRequest) {
+                        if (success) {
+                            initRequest.resolve(true);
+                        } else {
+                            initRequest.reject(new Error(error || 'Initialization failed'));
+                        }
+                        this.pendingRequests.delete('initialization');
                     }
-                    this.pendingRequests.delete('initialization');
                 }
-            } break;
-            case 'generatedTts': {
-                const request = this.pendingRequests.get(requestId);
-                if (request) {
-                    if (success) {
-                        fetch(blobUrl).then(response => response.blob()).then(audioBlob => {
-                            // Clean up the blob URL
-                            URL.revokeObjectURL(blobUrl);
+                break;
+            case 'generatedTts':
+                {
+                    const request = this.pendingRequests.get(requestId);
+                    if (request) {
+                        if (success) {
+                            fetch(blobUrl)
+                                .then((response) => response.blob())
+                                .then((audioBlob) => {
+                                    // Clean up the blob URL
+                                    URL.revokeObjectURL(blobUrl);
 
-                            request.resolve(new Response(audioBlob, {
-                                headers: {
-                                    'Content-Type': 'audio/wav',
-                                },
-                            }));
-                        }).catch(error => {
-                            request.reject(new Error('Failed to fetch TTS audio blob: ' + error));
-                        });
-                    } else {
-                        request.reject(new Error(error || 'TTS generation failed'));
+                                    request.resolve(
+                                        new Response(audioBlob, {
+                                            headers: {
+                                                'Content-Type': 'audio/wav',
+                                            },
+                                        }),
+                                    );
+                                })
+                                .catch((error) => {
+                                    request.reject(new Error('Failed to fetch TTS audio blob: ' + error));
+                                });
+                        } else {
+                            request.reject(new Error(error || 'TTS generation failed'));
+                        }
+                        this.pendingRequests.delete(requestId);
                     }
-                    this.pendingRequests.delete(requestId);
                 }
-            } break;
+                break;
             case 'readyStatus':
                 this.ready = ready;
                 this.updateStatusDisplay();
@@ -254,7 +265,7 @@ export class KokoroTtsProvider {
         if (!this.ready) {
             await this.checkReady();
         }
-        return this.voices.map(voice => ({
+        return this.voices.map((voice) => ({
             name: voice,
             voice_id: voice,
             preview_url: null,
@@ -272,7 +283,7 @@ export class KokoroTtsProvider {
         for await (const response of this.generateTts(previewText, voiceId)) {
             const audio = await response.blob();
             const url = URL.createObjectURL(audio);
-            await new Promise(resolve => {
+            await new Promise((resolve) => {
                 const audioElement = new Audio();
                 audioElement.src = url;
                 audioElement.play();
@@ -303,7 +314,7 @@ export class KokoroTtsProvider {
      * @param {string} voiceId Voice ID
      * @returns {AsyncGenerator<Response>} Audio response generator
      */
-    async* generateTts(text, voiceId) {
+    async *generateTts(text, voiceId) {
         if (!this.ready || !this.worker) {
             console.log('TTS not ready, initializing...');
             await this.initializeWorker();

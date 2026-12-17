@@ -20,7 +20,7 @@ export function registerEnvMacros() {
 
     MacroRegistry.registerMacro('char', {
         category: MacroCategory.NAMES,
-        description: 'The character\'s name.',
+        description: "The character's name.",
         returns: 'Character name.',
         handler: ({ env }) => env.names.char,
     });
@@ -28,7 +28,8 @@ export function registerEnvMacros() {
     MacroRegistry.registerMacro('group', {
         aliases: [{ alias: 'charIfNotGroup', visible: false }],
         category: MacroCategory.NAMES,
-        description: 'Comma-separated list of group member names (including muted) or the character name in solo chats.',
+        description:
+            'Comma-separated list of group member names (including muted) or the character name in solo chats.',
         returns: 'List of group member names.',
         handler: ({ env }) => env.names.group ?? '',
     });
@@ -50,14 +51,14 @@ export function registerEnvMacros() {
     // Character card field macros (from MacroEnv.character)
     MacroRegistry.registerMacro('charPrompt', {
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s Main Prompt override.',
+        description: "The character's Main Prompt override.",
         returns: 'Character Main Prompt override.',
         handler: ({ env }) => env.character.charPrompt ?? '',
     });
 
     MacroRegistry.registerMacro('charInstruction', {
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s Post-History Instructions override.',
+        description: "The character's Post-History Instructions override.",
         returns: 'Character Post-History Instructions override.',
         handler: ({ env }) => env.character.charInstruction ?? '',
     });
@@ -65,7 +66,7 @@ export function registerEnvMacros() {
     MacroRegistry.registerMacro('charDescription', {
         aliases: [{ alias: 'description' }],
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s description.',
+        description: "The character's description.",
         returns: 'Character description.',
         handler: ({ env }) => env.character.description ?? '',
     });
@@ -73,7 +74,7 @@ export function registerEnvMacros() {
     MacroRegistry.registerMacro('charPersonality', {
         aliases: [{ alias: 'personality' }],
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s personality.',
+        description: "The character's personality.",
         returns: 'Character personality.',
         handler: ({ env }) => env.character.personality ?? '',
     });
@@ -81,7 +82,7 @@ export function registerEnvMacros() {
     MacroRegistry.registerMacro('charScenario', {
         aliases: [{ alias: 'scenario' }],
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s scenario.',
+        description: "The character's scenario.",
         returns: 'Character scenario.',
         handler: ({ env }) => env.character.scenario ?? '',
     });
@@ -102,14 +103,14 @@ export function registerEnvMacros() {
 
     MacroRegistry.registerMacro('mesExamples', {
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s dialogue examples, each block starting with <START>.',
+        description: "The character's dialogue examples, each block starting with <START>.",
         returns: 'Formatted dialogue examples.',
         handler: ({ env }) => parseMesExamples(env.character.mesExamplesRaw ?? '').join(''),
     });
 
     MacroRegistry.registerMacro('charDepthPrompt', {
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s @ Depth Note.',
+        description: "The character's @ Depth Note.",
         returns: 'Character @ Depth Note.',
         handler: ({ env }) => env.character.charDepthPrompt ?? '',
     });
@@ -131,10 +132,12 @@ export function registerEnvMacros() {
                 optional: true,
                 defaultValue: '0',
                 type: MacroValueType.INTEGER,
-                description: '0-based index. 0 (default) returns the main greeting, 1 and up return alternate greetings.',
+                description:
+                    '0-based index. 0 (default) returns the main greeting, 1 and up return alternate greetings.',
             },
         ],
-        description: 'The character\'s first message / greeting. Optionally specify an index to access alternate greetings.',
+        description:
+            "The character's first message / greeting. Optionally specify an index to access alternate greetings.",
         returns: 'Character greeting at the given index, or empty string if out of bounds.',
         exampleUsage: ['{{greeting}}', '{{greeting::0}}', '{{greeting::1}}'],
         handler: ({ env, unnamedArgs: [index] }) => {
@@ -153,7 +156,7 @@ export function registerEnvMacros() {
             { alias: 'char_version', visible: false }, // Legacy underscore variant
         ],
         category: MacroCategory.CHARACTER,
-        description: 'The character\'s version number.',
+        description: "The character's version number.",
         returns: 'Character version number.',
         handler: ({ env }) => env.character.version ?? '',
     });

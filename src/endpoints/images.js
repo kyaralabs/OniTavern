@@ -64,7 +64,11 @@ router.post('/upload', async (request, response) => {
         // if character is defined, save to a sub folder for that character
         let pathToNewFile = path.join(request.user.directories.userImages, sanitize(filename));
         if (request.body.ch_name) {
-            pathToNewFile = path.join(request.user.directories.userImages, sanitize(request.body.ch_name), sanitize(filename));
+            pathToNewFile = path.join(
+                request.user.directories.userImages,
+                sanitize(request.body.ch_name),
+                sanitize(filename),
+            );
         }
 
         ensureDirectoryExistence(pathToNewFile);
@@ -119,9 +123,10 @@ router.post('/folders', (request, response) => {
             fs.mkdirSync(directoryPath, { recursive: true });
         }
 
-        const folders = fs.readdirSync(directoryPath, { withFileTypes: true })
-            .filter(dirent => dirent.isDirectory())
-            .map(dirent => dirent.name);
+        const folders = fs
+            .readdirSync(directoryPath, { withFileTypes: true })
+            .filter((dirent) => dirent.isDirectory())
+            .map((dirent) => dirent.name);
 
         return response.send(folders);
     } catch (error) {

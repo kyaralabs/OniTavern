@@ -23,22 +23,17 @@ export default function encode(chunks) {
 
     output[0] = 0x89;
     output[1] = 0x50;
-    output[2] = 0x4E;
+    output[2] = 0x4e;
     output[3] = 0x47;
-    output[4] = 0x0D;
-    output[5] = 0x0A;
-    output[6] = 0x1A;
-    output[7] = 0x0A;
+    output[4] = 0x0d;
+    output[5] = 0x0a;
+    output[6] = 0x1a;
+    output[7] = 0x0a;
 
     for (let i = 0; i < chunks.length; i++) {
         const { name, data } = chunks[i];
         const size = data.length;
-        const nameChars = [
-            name.charCodeAt(0),
-            name.charCodeAt(1),
-            name.charCodeAt(2),
-            name.charCodeAt(3),
-        ];
+        const nameChars = [name.charCodeAt(0), name.charCodeAt(1), name.charCodeAt(2), name.charCodeAt(3)];
 
         uint32[0] = size;
         output[idx++] = uint8[3];

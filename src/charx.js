@@ -13,7 +13,7 @@ const CHARX_SPRITE_TYPES = new Set(['emotion', 'expression']);
 const CHARX_BACKGROUND_TYPES = new Set(['background']);
 
 // ZIP local file header signature: PK\x03\x04
-const ZIP_SIGNATURE = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 /**
  * Find ZIP data start in buffer (handles SFX/self-extracting archives).
@@ -175,37 +175,41 @@ export class CharXParser {
             return [];
         }
 
-        return assets.map((asset, index) => {
-            if (!asset) {
-                return null;
-            }
+        return assets
+            .map((asset, index) => {
+                if (!asset) {
+                    return null;
+                }
 
-            const zipPath = this.getEmbeddedZipPathFromUri(asset.uri);
-            if (!zipPath) {
-                return null;
-            }
+                const zipPath = this.getEmbeddedZipPathFromUri(asset.uri);
+                if (!zipPath) {
+                    return null;
+                }
 
-            const ext = this.deriveCharXAssetExtension(asset.ext, zipPath);
-            const type = typeof asset.type === 'string' ? asset.type.toLowerCase() : '';
-            const name = typeof asset.name === 'string' ? asset.name : '';
+                const ext = this.deriveCharXAssetExtension(asset.ext, zipPath);
+                const type = typeof asset.type === 'string' ? asset.type.toLowerCase() : '';
+                const name = typeof asset.name === 'string' ? asset.name : '';
 
-            return {
-                type,
-                name,
-                ext,
-                zipPath,
-                order: index,
-            };
-        }).filter(Boolean);
+                return {
+                    type,
+                    name,
+                    ext,
+                    zipPath,
+                    order: index,
+                };
+            })
+            .filter(Boolean);
     }
 
     pickCharXIconAsset(assets) {
-        const iconAssets = assets.filter(asset => asset.type === 'icon' && CHARX_IMAGE_EXTENSIONS.has(asset.ext) && asset.zipPath);
+        const iconAssets = assets.filter(
+            (asset) => asset.type === 'icon' && CHARX_IMAGE_EXTENSIONS.has(asset.ext) && asset.zipPath,
+        );
         if (iconAssets.length === 0) {
             return null;
         }
 
-        const mainIcon = iconAssets.find(asset => asset.name?.toLowerCase() === 'main');
+        const mainIcon = iconAssets.find((asset) => asset.name?.toLowerCase() === 'main');
         return mainIcon || iconAssets[0];
     }
 
@@ -217,7 +221,7 @@ export class CharXParser {
      * @returns {string} Normalized filename base (without extension)
      */
     getCharXAssetBaseName(name, fallback, useHyphens = false) {
-        const cleaned = (String(name ?? '').trim() || '');
+        const cleaned = String(name ?? '').trim() || '';
         if (!cleaned) {
             return fallback.toLowerCase();
         }
@@ -270,7 +274,11 @@ export class CharXParser {
                 ...asset,
                 ext,
                 storageCategory,
-                baseName: this.getCharXAssetBaseName(nameWithoutExt, `${storageCategory}-${asset.order ?? 0}`, useHyphens),
+                baseName: this.getCharXAssetBaseName(
+                    nameWithoutExt,
+                    `${storageCategory}-${asset.order ?? 0}`,
+                    useHyphens,
+                ),
             });
 
             return acc;
@@ -286,7 +294,10 @@ export class CharXParser {
  */
 function deleteExistingByBaseName(dirPath, baseName) {
     try {
-        const files = fs.readdirSync(dirPath, { withFileTypes: true }).filter(f => f.isFile()).map(f => f.name);
+        const files = fs
+            .readdirSync(dirPath, { withFileTypes: true })
+            .filter((f) => f.isFile())
+            .map((f) => f.name);
         for (const file of files) {
             if (path.parse(file).name === baseName) {
                 fs.unlinkSync(path.join(dirPath, file));

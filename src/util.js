@@ -41,7 +41,9 @@ export const keyToEnv = (key) => 'SILLYTAVERN_' + String(key).toUpperCase().repl
  */
 export function setConfigFilePath(configFilePath) {
     if (CONFIG_PATH !== null) {
-        console.error(color.red('Config file path already set. Please restart the server to change the config file path.'));
+        console.error(
+            color.red('Config file path already set. Please restart the server to change the config file path.'),
+        );
     }
     CONFIG_PATH = path.resolve(configFilePath);
 }
@@ -60,7 +62,11 @@ export function getConfig() {
         return CACHED_CONFIG;
     }
     if (!fs.existsSync(CONFIG_PATH)) {
-        console.error(color.red('No config file found. Please create a config.yaml file. The default config file can be found in the /default folder.'));
+        console.error(
+            color.red(
+                'No config file found. Please create a config.yaml file. The default config file can be found in the /default folder.',
+            ),
+        );
         console.error(color.red('The program will now exit.'));
         process.exit(1);
     }
@@ -171,7 +177,7 @@ export async function getVersion() {
  * @returns {Promise<void>} Promise that resolves after the given amount of milliseconds
  */
 export function delay(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -501,13 +507,13 @@ export function getArrayBufferSlice(view) {
 }
 
 function isObject(item) {
-    return (item && typeof item === 'object' && !Array.isArray(item));
+    return item && typeof item === 'object' && !Array.isArray(item);
 }
 
 export function deepMerge(target, source) {
     let output = Object.assign({}, target);
     if (isObject(target) && isObject(source)) {
-        Object.keys(source).forEach(key => {
+        Object.keys(source).forEach((key) => {
             if (isObject(source[key])) {
                 if (!(key in target)) {
                     Object.assign(output, { [key]: source[key] });
@@ -591,7 +597,7 @@ export function clientRelativePath(root, inputPath) {
  * @returns {string|null} A unique name. Null if no unique name could be found in `maxTries`.
  */
 export function getUniqueName(baseName, exists, { nameBuilder = null, maxTries = 1000, startIndex = 1 } = {}) {
-    nameBuilder ??= (baseName, i) => i === 0 ? baseName : `${baseName} (${i})`;
+    nameBuilder ??= (baseName, i) => (i === 0 ? baseName : `${baseName} (${i})`);
     let i = startIndex;
     let name;
     while (i < maxTries + startIndex) {
@@ -643,9 +649,9 @@ export function generateTimestamp() {
 export function removeOldBackups(directory, prefix, limit = null) {
     const MAX_BACKUPS = limit ?? Number(getConfigValue('backups.common.numberOfBackups', 50, 'number'));
 
-    let files = fs.readdirSync(directory).filter(f => f.startsWith(prefix));
+    let files = fs.readdirSync(directory).filter((f) => f.startsWith(prefix));
     if (files.length > MAX_BACKUPS) {
-        files = files.map(f => path.join(directory, f));
+        files = files.map((f) => path.join(directory, f));
         files.sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs);
 
         while (files.length > MAX_BACKUPS) {
@@ -669,20 +675,20 @@ export function removeOldBackups(directory, prefix, limit = null) {
 export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_TYPE.IMAGE) {
     const files = fs
         .readdirSync(directoryPath, { withFileTypes: true })
-        .filter(dirent => dirent.isFile())
-        .map(dirent => dirent.name)
-        .filter(file => {
+        .filter((dirent) => dirent.isFile())
+        .map((dirent) => dirent.name)
+        .filter((file) => {
             const fileType = mime.lookup(file);
             if (!fileType) {
                 return false;
             }
-            if ((type & MEDIA_REQUEST_TYPE.IMAGE) && fileType.startsWith('image/')) {
+            if (type & MEDIA_REQUEST_TYPE.IMAGE && fileType.startsWith('image/')) {
                 return true;
             }
-            if ((type & MEDIA_REQUEST_TYPE.VIDEO) && fileType.startsWith('video/')) {
+            if (type & MEDIA_REQUEST_TYPE.VIDEO && fileType.startsWith('video/')) {
                 return true;
             }
-            if ((type & MEDIA_REQUEST_TYPE.AUDIO) && fileType.startsWith('audio/')) {
+            if (type & MEDIA_REQUEST_TYPE.AUDIO && fileType.startsWith('audio/')) {
                 return true;
             }
             return false;
@@ -808,11 +814,11 @@ export function excludeKeysByYaml(obj, yamlString) {
         const parsedObject = yaml.parse(yamlString);
 
         if (Array.isArray(parsedObject)) {
-            parsedObject.forEach(key => {
+            parsedObject.forEach((key) => {
                 delete obj[key];
             });
         } else if (typeof parsedObject === 'object') {
-            Object.keys(parsedObject).forEach(key => {
+            Object.keys(parsedObject).forEach((key) => {
                 delete obj[key];
             });
         } else if (typeof parsedObject === 'string') {
@@ -829,7 +835,9 @@ export function excludeKeysByYaml(obj, yamlString) {
  * @returns {string} Trimmed string
  */
 export function trimV1(str) {
-    return String(str ?? '').replace(/\/$/, '').replace(/\/v1$/, '');
+    return String(str ?? '')
+        .replace(/\/$/, '')
+        .replace(/\/v1$/, '');
 }
 
 /**
@@ -1026,7 +1034,6 @@ export async function getHasIP() {
     return { hasIPv6Any, hasIPv4Any, hasIPv6Local, hasIPv4Local };
 }
 
-
 /**
  * Converts various JavaScript primitives to boolean values.
  * Handles special case for "true"/"false" strings (case-insensitive)
@@ -1066,10 +1073,10 @@ export function stringToBool(str) {
 export function setupLogLevel() {
     const logLevel = getConfigValue('logging.minLogLevel', LOG_LEVELS.DEBUG, 'number');
 
-    globalThis.console.debug = logLevel <= LOG_LEVELS.DEBUG ? console.debug : () => { };
-    globalThis.console.info = logLevel <= LOG_LEVELS.INFO ? console.info : () => { };
-    globalThis.console.warn = logLevel <= LOG_LEVELS.WARN ? console.warn : () => { };
-    globalThis.console.error = logLevel <= LOG_LEVELS.ERROR ? console.error : () => { };
+    globalThis.console.debug = logLevel <= LOG_LEVELS.DEBUG ? console.debug : () => {};
+    globalThis.console.info = logLevel <= LOG_LEVELS.INFO ? console.info : () => {};
+    globalThis.console.warn = logLevel <= LOG_LEVELS.WARN ? console.warn : () => {};
+    globalThis.console.error = logLevel <= LOG_LEVELS.ERROR ? console.error : () => {};
 }
 
 /**
@@ -1402,7 +1409,7 @@ export function flattenSchema(schema, api) {
             return obj;
         }
         if (Array.isArray(obj)) {
-            return obj.map(item => resolve(item, parents));
+            return obj.map((item) => resolve(item, parents));
         }
 
         // 1. Resolve $refs first
@@ -1451,10 +1458,10 @@ export function tryWriteFileSync(filePath, data) {
 }
 
 /**
-* Attempts to read a file as utf8.
-* @param {string} filePath
-* @returns {string|null}
-*/
+ * Attempts to read a file as utf8.
+ * @param {string} filePath
+ * @returns {string|null}
+ */
 export function tryReadFileSync(filePath) {
     try {
         if (fs.existsSync(filePath)) {
@@ -1467,10 +1474,10 @@ export function tryReadFileSync(filePath) {
 }
 
 /**
-* Attempts to delete a file.
-* @param {string} filePath Target file.
-* @returns {boolean} Returns true if the file was found and deleted.
-*/
+ * Attempts to delete a file.
+ * @param {string} filePath Target file.
+ * @returns {boolean} Returns true if the file was found and deleted.
+ */
 export function tryDeleteFile(filePath) {
     if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
@@ -1492,14 +1499,14 @@ export function readFirstLine(filePath) {
     const rl = readline.createInterface({ input: stream });
     return new Promise((resolve, reject) => {
         let resolved = false;
-        rl.on('line', line => {
+        rl.on('line', (line) => {
             resolved = true;
             rl.close();
             stream.close();
             resolve(line);
         });
 
-        rl.on('error', error => {
+        rl.on('error', (error) => {
             resolved = true;
             reject(error);
         });

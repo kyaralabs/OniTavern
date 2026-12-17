@@ -10,7 +10,7 @@ test.describe('/addswipe without chat reload', () => {
             const ctx = window.SillyTavern.getContext();
             const commands = ctx.SlashCommandParser.commands;
             const args = { quiet: 'true' };
-            const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+            const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
             async function waitFor(condition, timeoutMs = 5000, intervalMs = 50) {
                 const start = Date.now();
@@ -24,18 +24,24 @@ test.describe('/addswipe without chat reload', () => {
             // A fresh account runs onboarding on load: dismiss its popup and wait for the
             // welcome messages to finish arriving, so they don't land inside the test chat.
             for (let i = 0; i < 10; i++) {
-                const okButton = document.querySelector('.popup:popover-open .popup-button-ok, dialog[open] .popup-button-ok');
+                const okButton = document.querySelector(
+                    '.popup:popover-open .popup-button-ok, dialog[open] .popup-button-ok',
+                );
                 if (!okButton) break;
                 okButton.click();
                 await delay(300);
             }
             const chat = ctx.chat;
             let settledLength = -1;
-            await waitFor(() => {
-                const stable = chat.length === settledLength;
-                settledLength = chat.length;
-                return stable;
-            }, 10000, 700);
+            await waitFor(
+                () => {
+                    const stable = chat.length === settledLength;
+                    settledLength = chat.length;
+                    return stable;
+                },
+                10000,
+                700,
+            );
 
             await newAssistantChat({ temporary: true });
             const message = {
@@ -55,8 +61,11 @@ test.describe('/addswipe without chat reload', () => {
             // and ad-hoc DOM state prove the chat was updated in place.
             mesDiv.dataset.tempUiState = 'alive';
             const domAlive = () => mesDiv.isConnected && mesDiv.dataset.tempUiState === 'alive';
-            const counter = () => document.querySelector(`.mes[mesid="${mesId}"] .swipes-counter`)
-                ?.textContent?.replace(/\u200b/g, '')?.trim();
+            const counter = () =>
+                document
+                    .querySelector(`.mes[mesid="${mesId}"] .swipes-counter`)
+                    ?.textContent?.replace(/\u200b/g, '')
+                    ?.trim();
 
             const noSwitch = { returned: await commands.addswipe.callback({ ...args }, 'Added swipe A') };
             await delay(500);
@@ -70,9 +79,22 @@ test.describe('/addswipe without chat reload', () => {
 
             const warnings = [];
             const origWarning = window.toastr.warning;
-            window.toastr.warning = (msg, ...rest) => { warnings.push(String(msg)); return origWarning.call(window.toastr, msg, ...rest); };
-            const preSwitchState = { len: chat.length, last: { name: chat[chat.length - 1]?.name, is_user: chat[chat.length - 1]?.is_user, is_system: chat[chat.length - 1]?.is_system, mes: chat[chat.length - 1]?.mes?.slice(0, 30) } };
-            const withSwitch = { returned: await commands.addswipe.callback({ ...args, switch: 'true' }, 'Added swipe B') };
+            window.toastr.warning = (msg, ...rest) => {
+                warnings.push(String(msg));
+                return origWarning.call(window.toastr, msg, ...rest);
+            };
+            const preSwitchState = {
+                len: chat.length,
+                last: {
+                    name: chat[chat.length - 1]?.name,
+                    is_user: chat[chat.length - 1]?.is_user,
+                    is_system: chat[chat.length - 1]?.is_system,
+                    mes: chat[chat.length - 1]?.mes?.slice(0, 30),
+                },
+            };
+            const withSwitch = {
+                returned: await commands.addswipe.callback({ ...args, switch: 'true' }, 'Added swipe B'),
+            };
             window.toastr.warning = origWarning;
             withSwitch.debug = { preSwitchState, warnings };
             await delay(1000);

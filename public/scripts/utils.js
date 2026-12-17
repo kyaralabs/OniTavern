@@ -1,13 +1,14 @@
-import {
-    moment,
-    DOMPurify,
-    Readability,
-    isProbablyReaderable,
-    lodash,
-} from '../lib.js';
+import { moment, DOMPurify, Readability, isProbablyReaderable, lodash } from '../lib.js';
 
 import { getContext } from './extensions.js';
-import { animation_duration, characters, getRequestHeaders, processDroppedFiles, this_chid, user_avatar } from '../script.js';
+import {
+    animation_duration,
+    characters,
+    getRequestHeaders,
+    processDroppedFiles,
+    this_chid,
+    user_avatar,
+} from '../script.js';
 import { isMobile } from './RossAscends-mods.js';
 import { collapseNewlines, power_user } from './power-user.js';
 import { debounce_timeout } from './constants.js';
@@ -18,8 +19,8 @@ import { groups, selected_group } from './group-chats.js';
 import { getCurrentLocale, t } from './i18n.js';
 import { importWorldInfo } from './world-info.js';
 
-export const shiftUpByOne = (e, i, a) => a[i] = e + 1;
-export const shiftDownByOne = (e, i, a) => a[i] = e - 1;
+export const shiftUpByOne = (e, i, a) => (a[i] = e + 1);
+export const shiftDownByOne = (e, i, a) => (a[i] = e - 1);
 
 /**
  * Pagination status string template.
@@ -107,7 +108,7 @@ export const navigation_option = {
  * @returns {boolean} True if the item is an object, false otherwise.
  */
 export function isObject(item) {
-    return (item && typeof item === 'object' && !Array.isArray(item));
+    return item && typeof item === 'object' && !Array.isArray(item);
 }
 
 /**
@@ -119,12 +120,10 @@ export function isObject(item) {
 export function deepMerge(target, source) {
     let output = Object.assign({}, target);
     if (isObject(target) && isObject(source)) {
-        Object.keys(source).forEach(key => {
+        Object.keys(source).forEach((key) => {
             if (isObject(source[key])) {
-                if (!(key in target))
-                    Object.assign(output, { [key]: source[key] });
-                else
-                    output[key] = deepMerge(target[key], source[key]);
+                if (!(key in target)) Object.assign(output, { [key]: source[key] });
+                else output[key] = deepMerge(target[key], source[key]);
             } else {
                 Object.assign(output, { [key]: source[key] });
             }
@@ -167,7 +166,7 @@ export function escapeHtml(str) {
  * @returns {string} Sanitized string
  */
 export function sanitizeSelector(str, replacement = '_') {
-    return String(str).replace(/[^a-z0-9_-]/ig, replacement);
+    return String(str).replace(/[^a-z0-9_-]/gi, replacement);
 }
 
 export function isValidUrl(value) {
@@ -317,7 +316,7 @@ export function onlyUnique(value, index, array) {
  * @returns {boolean} True if the value is unique, false otherwise.
  */
 export function onlyUniqueJson(value, index, array) {
-    return array.map(v => JSON.stringify(v)).indexOf(JSON.stringify(value)) === index;
+    return array.map((v) => JSON.stringify(v)).indexOf(JSON.stringify(value)) === index;
 }
 
 /**
@@ -340,7 +339,7 @@ export function removeFromArray(array, item) {
  * @returns {any[]} The normalized array.
  */
 export function normalizeArray(arr) {
-    return [...new Set((arr ?? []).map(s => typeof s === 'string' ? s.trim() : s).filter(Boolean))];
+    return [...new Set((arr ?? []).map((s) => (typeof s === 'string' ? s.trim() : s)).filter(Boolean))];
 }
 
 /**
@@ -365,7 +364,7 @@ export function getSortableDelay() {
 
 export async function bufferToBase64(buffer) {
     // use a FileReader to generate a base64 data URI:
-    const base64url = await new Promise(resolve => {
+    const base64url = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
         reader.readAsDataURL(new Blob([buffer]));
@@ -388,10 +387,7 @@ export function shuffle(array) {
     while (currentIndex != 0) {
         randomIndex = Math.floor(Math.random() * currentIndex);
         currentIndex--;
-        [array[currentIndex], array[randomIndex]] = [
-            array[randomIndex],
-            array[currentIndex],
-        ];
+        [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
     }
     return array;
 }
@@ -504,8 +500,8 @@ export async function parseJsonFile(file) {
     return new Promise((resolve, reject) => {
         const fileReader = new FileReader();
         fileReader.readAsText(file);
-        fileReader.onload = event => resolve(JSON.parse(String(event.target.result)));
-        fileReader.onerror = error => reject(error);
+        fileReader.onload = (event) => resolve(JSON.parse(String(event.target.result)));
+        fileReader.onerror = (error) => reject(error);
     });
 }
 
@@ -575,7 +571,9 @@ export function debounce(func, timeout = debounce_timeout.standard) {
     let timer;
     let fn = (...args) => {
         clearTimeout(timer);
-        timer = setTimeout(() => { func.apply(this, args); }, timeout);
+        timer = setTimeout(() => {
+            func.apply(this, args);
+        }, timeout);
         debounceMap.set(func, timer);
         debounceMap.set(fn, timer);
     };
@@ -598,7 +596,7 @@ export function debounceAsync(func, timeout = debounce_timeout.standard) {
     return (...args) => {
         clearTimeout(timer);
         if (!debouncePromise) {
-            debouncePromise = new Promise(resolve => {
+            debouncePromise = new Promise((resolve) => {
                 debounceResolver = resolve;
             });
         }
@@ -632,7 +630,7 @@ export function throttle(func, limit = 300) {
     let lastCall;
     return (...args) => {
         const now = Date.now();
-        if (!lastCall || (now - lastCall) >= limit) {
+        if (!lastCall || now - lastCall >= limit) {
             lastCall = now;
             func.apply(this, args);
         }
@@ -650,7 +648,8 @@ export function debouncedThrottle(func, limit = 300) {
     let db = debounce(func);
 
     return function () {
-        let now = +new Date, args = arguments;
+        let now = +new Date(),
+            args = arguments;
         if (!last || (last && now < last + limit)) {
             clearTimeout(deferTimer);
             db.apply(this, args);
@@ -681,7 +680,7 @@ export function isElementInViewport(el) {
     return (
         rect.top >= 0 &&
         rect.left >= 0 &&
-        rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) && /* or $(window).height() */
+        rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) /* or $(window).height() */ &&
         rect.right <= (window.innerWidth || document.documentElement.clientWidth) /* or $(window).width() */
     );
 }
@@ -698,7 +697,7 @@ export function isElementInViewport(el) {
  * @returns {string|null} A unique name. Null if no unique name could be found in `maxTries`.
  */
 export function getUniqueName(baseName, exists, { nameBuilder = null, maxTries = 1000, startIndex = 0 } = {}) {
-    nameBuilder ??= (baseName, i) => i === 0 ? baseName : `${baseName} (${i})`;
+    nameBuilder ??= (baseName, i) => (i === 0 ? baseName : `${baseName} (${i})`);
     let i = startIndex;
     let name;
     while (i < maxTries + startIndex) {
@@ -727,7 +726,7 @@ export function delay(ms) {
  * @returns {boolean} True if B is a subset of A, false otherwise.
  */
 export function isSubsetOf(a, b) {
-    return (Array.isArray(a) && Array.isArray(b)) ? b.every(val => a.includes(val)) : false;
+    return Array.isArray(a) && Array.isArray(b) ? b.every((val) => a.includes(val)) : false;
 }
 
 /**
@@ -756,9 +755,7 @@ export function incrementString(str) {
 export function stringFormat(format) {
     const args = Array.prototype.slice.call(arguments, 1);
     return format.replace(/{(\d+)}/g, function (match, number) {
-        return typeof args[number] != 'undefined'
-            ? args[number]
-            : match;
+        return typeof args[number] != 'undefined' ? args[number] : match;
     });
 }
 
@@ -838,7 +835,9 @@ export async function initScrollHeight(element) {
     const curScrollHeight = Number($(element).prop('scrollHeight'));
     const diff = curScrollHeight - curHeight;
 
-    if (diff < 3) { return; } //happens when the div isn't loaded yet
+    if (diff < 3) {
+        return;
+    } //happens when the div isn't loaded yet
 
     const newHeight = curHeight + diff + 3; //the +3 here is to account for padding/line-height on text inputs
     //console.log(`init height to ${newHeight}`);
@@ -884,8 +883,28 @@ export function trimToEndSentence(input) {
         return '';
     }
 
-    const isEmoji = x => /(\p{Emoji_Presentation}|\p{Extended_Pictographic})/gu.test(x);
-    const punctuation = new Set(['.', '!', '?', '*', '"', ')', '}', '`', ']', '$', '。', '！', '？', '”', '）', '】', '’', '」', '_']); // extend this as you see fit
+    const isEmoji = (x) => /(\p{Emoji_Presentation}|\p{Extended_Pictographic})/gu.test(x);
+    const punctuation = new Set([
+        '.',
+        '!',
+        '?',
+        '*',
+        '"',
+        ')',
+        '}',
+        '`',
+        ']',
+        '$',
+        '。',
+        '！',
+        '？',
+        '”',
+        '）',
+        '】',
+        '’',
+        '」',
+        '_',
+    ]); // extend this as you see fit
     let last = -1;
 
     const characters = Array.from(input);
@@ -907,7 +926,10 @@ export function trimToEndSentence(input) {
         return input.trimEnd();
     }
 
-    return characters.slice(0, last + 1).join('').trimEnd();
+    return characters
+        .slice(0, last + 1)
+        .join('')
+        .trimEnd();
 }
 
 export function trimToStartSentence(input) {
@@ -921,9 +943,16 @@ export function trimToStartSentence(input) {
     let p4 = input.indexOf('\n');
     let first = p1;
     let skip1 = false;
-    if (p2 > 0 && p2 < first) { first = p2; }
-    if (p3 > 0 && p3 < first) { first = p3; }
-    if (p4 > 0 && p4 < first) { first = p4; skip1 = true; }
+    if (p2 > 0 && p2 < first) {
+        first = p2;
+    }
+    if (p3 > 0 && p3 < first) {
+        first = p3;
+    }
+    if (p4 > 0 && p4 < first) {
+        first = p4;
+        skip1 = true;
+    }
     if (first > 0) {
         if (skip1) {
             return input.substring(first + 1);
@@ -961,7 +990,6 @@ export function humanFileSize(bytes, si = false, dp = 1) {
         bytes /= thresh;
         ++u;
     } while (Math.round(Math.abs(bytes) * r) / r >= thresh && u < units.length - 1);
-
 
     return bytes.toFixed(dp) + ' ' + units[u];
 }
@@ -1033,9 +1061,12 @@ export function parseStringArray(value) {
         if (!Array.isArray(parsedValue)) {
             throw new Error('Not an array');
         }
-        return parsedValue.map(x => String(x));
+        return parsedValue.map((x) => String(x));
     } catch (e) {
-        return value.split(',').map(x => x.trim()).filter(x => x);
+        return value
+            .split(',')
+            .map((x) => x.trim())
+            .filter((x) => x);
     }
 }
 
@@ -1122,7 +1153,10 @@ function parseTimestamp(timestamp) {
         return `${year}-${monthNum}-${day.padStart(2, '0')}T${hour24.toString().padStart(2, '0')}:${minute.padStart(2, '0')}:00`;
     };
     // June 19, 2023 2:20pm
-    dtFmt.push({ callback: convertFromMeridiemBased, pattern: /(\w+)\s(\d{1,2}),\s(\d{4})\s(\d{1,2}):(\d{1,2})(am|pm)/i });
+    dtFmt.push({
+        callback: convertFromMeridiemBased,
+        pattern: /(\w+)\s(\d{1,2}),\s(\d{4})\s(\d{1,2}):(\d{1,2})(am|pm)/i,
+    });
 
     // ST "humanized" format patterns
     const convertFromHumanized = (_, year, month, day, hour, min, sec, ms) => {
@@ -1130,11 +1164,20 @@ function parseTimestamp(timestamp) {
         return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T${hour.padStart(2, '0')}:${min.padStart(2, '0')}:${sec.padStart(2, '0')}${ms}Z`;
     };
     // 2024-07-12@01h31m37s123ms
-    dtFmt.push({ callback: convertFromHumanized, pattern: /(\d{4})-(\d{1,2})-(\d{1,2})@(\d{1,2})h(\d{1,2})m(\d{1,2})s(\d{1,3})ms/ });
+    dtFmt.push({
+        callback: convertFromHumanized,
+        pattern: /(\d{4})-(\d{1,2})-(\d{1,2})@(\d{1,2})h(\d{1,2})m(\d{1,2})s(\d{1,3})ms/,
+    });
     // 2024-7-12@01h31m37s
-    dtFmt.push({ callback: convertFromHumanized, pattern: /(\d{4})-(\d{1,2})-(\d{1,2})@(\d{1,2})h(\d{1,2})m(\d{1,2})s/ });
+    dtFmt.push({
+        callback: convertFromHumanized,
+        pattern: /(\d{4})-(\d{1,2})-(\d{1,2})@(\d{1,2})h(\d{1,2})m(\d{1,2})s/,
+    });
     // 2024-6-5 @14h 56m 50s 682ms
-    dtFmt.push({ callback: convertFromHumanized, pattern: /(\d{4})-(\d{1,2})-(\d{1,2}) @(\d{1,2})h (\d{1,2})m (\d{1,2})s (\d{1,3})ms/ });
+    dtFmt.push({
+        callback: convertFromHumanized,
+        pattern: /(\d{4})-(\d{1,2})-(\d{1,2}) @(\d{1,2})h (\d{1,2})m (\d{1,2})s (\d{1,3})ms/,
+    });
 
     for (const x of dtFmt) {
         let rgxMatch = timestamp.match(x.pattern);
@@ -1152,7 +1195,7 @@ function parseTimestamp(timestamp) {
  * @returns {string[]} The split string.
  * @example
  * splitRecursive('Hello, world!', 3); // ['Hel', 'lo,', 'wor', 'ld!']
-*/
+ */
 export function splitRecursive(input, length, delimiters = ['\n\n', '\n', ' ', '']) {
     // Invalid length
     if (length <= 0) {
@@ -1162,7 +1205,7 @@ export function splitRecursive(input, length, delimiters = ['\n\n', '\n', ' ', '
     const delim = delimiters[0] ?? '';
     const parts = input.split(delim);
 
-    const flatParts = parts.flatMap(p => {
+    const flatParts = parts.flatMap((p) => {
         if (p.length < length) return p;
         return splitRecursive(p, length, delimiters.slice(1));
     });
@@ -1255,7 +1298,12 @@ export function getVideoThumbnail(videoUrl, maxWidth = null, maxHeight = null, t
             // Create a canvas to draw the thumbnail
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
-            const { thumbnailWidth, thumbnailHeight } = calculateThumbnailSize(video.videoWidth, video.videoHeight, maxWidth, maxHeight);
+            const { thumbnailWidth, thumbnailHeight } = calculateThumbnailSize(
+                video.videoWidth,
+                video.videoHeight,
+                maxWidth,
+                maxHeight,
+            );
 
             canvas.width = thumbnailWidth;
             canvas.height = thumbnailHeight;
@@ -1421,7 +1469,7 @@ export class Stopwatch {
      * @returns Promise<void>
      */
     async tick(action) {
-        const passed = (Date.now() - this.lastAction);
+        const passed = Date.now() - this.lastAction;
 
         if (passed < this.interval) {
             return;
@@ -1504,7 +1552,17 @@ export function extractDataFromPng(data, identifier = 'chara') {
     let uint32 = new Uint32Array(uint8.buffer);
 
     //check if png header is valid
-    if (!data || data[0] !== 0x89 || data[1] !== 0x50 || data[2] !== 0x4E || data[3] !== 0x47 || data[4] !== 0x0D || data[5] !== 0x0A || data[6] !== 0x1A || data[7] !== 0x0A) {
+    if (
+        !data ||
+        data[0] !== 0x89 ||
+        data[1] !== 0x50 ||
+        data[2] !== 0x4e ||
+        data[3] !== 0x47 ||
+        data[4] !== 0x0d ||
+        data[5] !== 0x0a ||
+        data[6] !== 0x1a ||
+        data[7] !== 0x0a
+    ) {
         console.log('PNG header invalid');
         return null;
     }
@@ -1530,12 +1588,11 @@ export function extractDataFromPng(data, identifier = 'chara') {
         chunk[3] = data[idx++];
 
         // Get the name in ASCII for identification.
-        let name = (
+        let name =
             String.fromCharCode(chunk[0]) +
             String.fromCharCode(chunk[1]) +
             String.fromCharCode(chunk[2]) +
-            String.fromCharCode(chunk[3])
-        );
+            String.fromCharCode(chunk[3]);
 
         // The IHDR header MUST come first.
         if (!chunks.length && name !== 'IHDR') {
@@ -1565,7 +1622,6 @@ export function extractDataFromPng(data, identifier = 'chara') {
         uint8[1] = data[idx++];
         uint8[0] = data[idx++];
 
-
         // The chunk data is now copied to remove the 4 preceding
         // bytes used for the chunk name/type.
         let chunkData = new Uint8Array(chunk.buffer.slice(4));
@@ -1581,10 +1637,12 @@ export function extractDataFromPng(data, identifier = 'chara') {
     }
 
     //find the chunk with the chara name, just check first and last letter
-    let found = chunks.filter(x => (
-        x.name == 'tEXt'
-        && x.data.length > identifier.length
-        && x.data.slice(0, identifier.length).every((v, i) => String.fromCharCode(v) == identifier[i])));
+    let found = chunks.filter(
+        (x) =>
+            x.name == 'tEXt' &&
+            x.data.length > identifier.length &&
+            x.data.slice(0, identifier.length).every((v, i) => String.fromCharCode(v) == identifier[i]),
+    );
 
     if (found.length == 0) {
         console.log('PNG Image contains no data');
@@ -1679,7 +1737,10 @@ export async function saveBase64AsFile(base64Data, subFolder, fileName, extensio
  * @returns {string} The file extension of the given file
  */
 export function getFileExtension(file) {
-    return file.name.substring((file.name.lastIndexOf('.') + file.name.length) % file.name.length + 1).toLowerCase().trim();
+    return file.name
+        .substring(((file.name.lastIndexOf('.') + file.name.length) % file.name.length) + 1)
+        .toLowerCase()
+        .trim();
 }
 
 /**
@@ -1733,9 +1794,7 @@ export function loadFileToDocument(url, type) {
         element.onload = resolve;
         element.onerror = reject;
 
-        type === 'css'
-            ? document.head.appendChild(element)
-            : document.body.appendChild(element);
+        type === 'css' ? document.head.appendChild(element) : document.body.appendChild(element);
     });
 }
 
@@ -1744,7 +1803,7 @@ export function loadFileToDocument(url, type) {
  * @returns {Promise<string|null>} Base64 data URL of selected image, or null if cancelled
  */
 export async function promptForAvatarFile() {
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = supportedImageMimeTypes.join(',');
@@ -1796,7 +1855,9 @@ export async function resolveAvatarData(input) {
 
     // External URLs are not supported
     if (isExternalUrl(trimmed)) {
-        toastr.warning(t`External URLs are not supported for avatars. Use a local file path or "prompt" to select a file.`);
+        toastr.warning(
+            t`External URLs are not supported for avatars. Use a local file path or "prompt" to select a file.`,
+        );
         return null;
     }
     // Local path or URL (e.g., characters/name.png) - fetch from ST server or same origin
@@ -1874,7 +1935,7 @@ export async function ensureImageFormatSupported(file) {
 export async function convertImageFile(inputFile, type = 'image/png') {
     const base64 = await getBase64Async(inputFile);
     const thumbnail = await createThumbnail(base64, null, null, type);
-    const blob = await fetch(thumbnail).then(res => res.blob());
+    const blob = await fetch(thumbnail).then((res) => res.blob());
     const outputFile = new File([blob], inputFile.name, { type });
     return outputFile;
 }
@@ -1899,7 +1960,12 @@ export function createThumbnail(dataUrl, maxWidth = null, maxHeight = null, type
         img.onload = () => {
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
-            const { thumbnailWidth, thumbnailHeight } = calculateThumbnailSize(img.width, img.height, maxWidth, maxHeight);
+            const { thumbnailWidth, thumbnailHeight } = calculateThumbnailSize(
+                img.width,
+                img.height,
+                maxWidth,
+                maxHeight,
+            );
 
             // Set the canvas dimensions and draw the resized image
             canvas.width = thumbnailWidth;
@@ -1961,8 +2027,8 @@ export function uuidv4() {
         return crypto.randomUUID();
     }
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        const r = Math.random() * 16 | 0;
-        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
         return v.toString(16);
     });
 }
@@ -1987,12 +2053,19 @@ function postProcessText(text, collapse = true) {
     if (collapse) {
         text = collapseNewlines(text);
         // Trim leading and trailing whitespace, and remove empty lines
-        text = text.split('\n').map(l => l.trim()).filter(Boolean).join('\n');
+        text = text
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .join('\n');
     } else {
         // Replace more than 4 newlines with 4 newlines
         text = text.replace(/\n{4,}/g, '\n\n\n\n');
         // Trim lines that contain nothing but whitespace
-        text = text.split('\n').map(l => /^\s+$/.test(l) ? '' : l).join('\n');
+        text = text
+            .split('\n')
+            .map((l) => (/^\s+$/.test(l) ? '' : l))
+            .join('\n');
     }
     // Collapse multiple spaces into one (except for newlines)
     text = text.replace(/ {2,}/g, ' ');
@@ -2015,7 +2088,9 @@ export async function getReadableText(document, textSelector = 'body') {
     }
 
     const elements = document.querySelectorAll(textSelector);
-    const rawText = Array.from(elements).map(e => e.textContent).join('\n');
+    const rawText = Array.from(elements)
+        .map((e) => e.textContent)
+        .join('\n');
     const text = postProcessText(rawText);
     return text;
 }
@@ -2036,7 +2111,7 @@ export async function extractTextFromPDF(blob) {
     for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const textContent = await page.getTextContent();
-        const text = textContent.items.map(item => item.str).join(' ');
+        const text = textContent.items.map((item) => item.str).join(' ');
         pages.push(text);
     }
     return postProcessText(pages.join('\n'));
@@ -2088,7 +2163,7 @@ export async function extractTextFromEpub(blob) {
     });
 
     const content = await Promise.all(sectionPromises);
-    const text = content.filter(text => text);
+    const text = content.filter((text) => text);
     return postProcessText(text.join('\n'), false);
 }
 
@@ -2114,7 +2189,9 @@ export async function extractTextFromOffice(blob) {
     const isPluginAvailable = await checkPluginAvailability();
 
     if (!isPluginAvailable) {
-        throw new Error('Importing Office documents requires a server plugin. Please refer to the documentation for more information.');
+        throw new Error(
+            'Importing Office documents requires a server plugin. Please refer to the documentation for more information.',
+        );
     }
 
     const base64 = await getBase64Async(blob);
@@ -2199,7 +2276,6 @@ export function flashHighlight(element, timespan = 2000) {
     }, timespan);
 }
 
-
 /**
  * Checks if the given control has an animation applied to it
  *
@@ -2242,8 +2318,14 @@ export function compareIgnoreCaseAndAccents(a, b, comparisonFunction) {
     if (!a || !b) return comparisonFunction(a, b); // Return the comparison result if either string is empty
 
     // Normalize and remove diacritics, then convert to lower case
-    const normalizedA = a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const normalizedB = b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const normalizedA = a
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const normalizedB = b
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
 
     // Check if the normalized strings are equal
     return comparisonFunction(normalizedA, normalizedB);
@@ -2312,14 +2394,14 @@ export function getSelect2OptionId(option) {
 export function select2ModifyOptions(element, items, { select = false, changeEventArgs = null } = {}) {
     if (!items.length) return;
     /** @type {Select2Option[]} */
-    const dataItems = items.map(x => typeof x === 'string' ? { id: getSelect2OptionId(x), text: x } : x);
+    const dataItems = items.map((x) => (typeof x === 'string' ? { id: getSelect2OptionId(x), text: x } : x));
 
     const optionsToSelect = [];
     const newOptions = [];
 
-    dataItems.forEach(item => {
+    dataItems.forEach((item) => {
         // Set the value, creating a new option if necessary
-        if (element.find('option[value=\'' + item.id + '\']').length) {
+        if (element.find("option[value='" + item.id + "']").length) {
             if (select) optionsToSelect.push(item.id);
         } else {
             // Create a DOM Option and optionally pre-select by default
@@ -2369,7 +2451,10 @@ export function dynamicSelect2DataViaAjax(dataProvider) {
  */
 export function isSelect2ChoiceElement(element) {
     const $element = $(element);
-    return ($element.hasClass('select2-selection__choice__display') || $element.parents('.select2-selection__choice__display').length > 0);
+    return (
+        $element.hasClass('select2-selection__choice__display') ||
+        $element.parents('.select2-selection__choice__display').length > 0
+    );
 }
 
 /**
@@ -2382,7 +2467,11 @@ export function isSelect2ChoiceElement(element) {
  * @param {boolean} [options.closeDrawer=false] - Whether the drawer should be closed and focus removed after the choice item was clicked
  * @param {boolean} [options.openDrawer=false] - Whether the drawer should be opened, even if this click would normally close it
  */
-export function select2ChoiceClickSubscribe(control, action, { buttonStyle = false, closeDrawer = false, openDrawer = false } = {}) {
+export function select2ChoiceClickSubscribe(
+    control,
+    action,
+    { buttonStyle = false, closeDrawer = false, openDrawer = false } = {},
+) {
     // Add class for styling (hover color, changed cursor, etc)
     control.addClass('select2_choice_clickable');
     if (buttonStyle) control.addClass('select2_choice_clickable_buttonstyle');
@@ -2417,9 +2506,19 @@ export function select2ChoiceClickSubscribe(control, action, { buttonStyle = fal
  */
 export function highlightRegex(regexStr) {
     // Function to escape special characters for safety or readability
-    const escape = (str) => str.replace(/[&<>"'\x01]/g, match => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;', '\x01': '\\x01',
-    })[match]);
+    const escape = (str) =>
+        str.replace(
+            /[&<>"'\x01]/g,
+            (match) =>
+                ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;',
+                    '\x01': '\\x01',
+                })[match],
+        );
 
     // Replace special characters with their escaped forms
     regexStr = escape(regexStr);
@@ -2428,21 +2527,21 @@ export function highlightRegex(regexStr) {
     function getPatterns() {
         try {
             return {
-                brackets: new RegExp('(?<!\\\\)\\[.*?\\]', 'g'),  // Non-escaped square brackets
-                quantifiers: new RegExp('(?<!\\\\)[*+?{}]', 'g'),  // Non-escaped quantifiers
-                operators: new RegExp('(?<!\\\\)[|.^$()]', 'g'),  // Non-escaped operators like | and ()
+                brackets: new RegExp('(?<!\\\\)\\[.*?\\]', 'g'), // Non-escaped square brackets
+                quantifiers: new RegExp('(?<!\\\\)[*+?{}]', 'g'), // Non-escaped quantifiers
+                operators: new RegExp('(?<!\\\\)[|.^$()]', 'g'), // Non-escaped operators like | and ()
                 specialChars: new RegExp('\\\\.', 'g'),
-                flags: new RegExp('(?<=\\/)([gimsuy]*)$', 'g'),  // Match trailing flags
-                delimiters: new RegExp('^\\/|(?<![\\\\<])\\/', 'g'),  // Match leading or trailing delimiters
+                flags: new RegExp('(?<=\\/)([gimsuy]*)$', 'g'), // Match trailing flags
+                delimiters: new RegExp('^\\/|(?<![\\\\<])\\/', 'g'), // Match leading or trailing delimiters
             };
         } catch (error) {
             return {
-                brackets: new RegExp('(\\\\)?\\[.*?\\]', 'g'),  // Non-escaped square brackets
-                quantifiers: new RegExp('(\\\\)?[*+?{}]', 'g'),  // Non-escaped quantifiers
-                operators: new RegExp('(\\\\)?[|.^$()]', 'g'),  // Non-escaped operators like | and ()
+                brackets: new RegExp('(\\\\)?\\[.*?\\]', 'g'), // Non-escaped square brackets
+                quantifiers: new RegExp('(\\\\)?[*+?{}]', 'g'), // Non-escaped quantifiers
+                operators: new RegExp('(\\\\)?[|.^$()]', 'g'), // Non-escaped operators like | and ()
                 specialChars: new RegExp('\\\\.', 'g'),
-                flags: new RegExp('/([gimsuy]*)$', 'g'),  // Match trailing flags
-                delimiters: new RegExp('^/|[^\\\\](/)', 'g'),  // Match leading or trailing delimiters
+                flags: new RegExp('/([gimsuy]*)$', 'g'), // Match trailing flags
+                delimiters: new RegExp('^/|[^\\\\](/)', 'g'), // Match leading or trailing delimiters
             };
         }
     }
@@ -2451,7 +2550,7 @@ export function highlightRegex(regexStr) {
 
     // Function to replace each pattern with a highlighted HTML span
     const wrapPattern = (pattern, className) => {
-        regexStr = regexStr.replace(pattern, match => `<span class="${className}">${match}</span>`);
+        regexStr = regexStr.replace(pattern, (match) => `<span class="${className}">${match}</span>`);
     };
 
     // Apply highlighting patterns
@@ -2478,19 +2577,35 @@ export function highlightRegex(regexStr) {
  * @param {(existingName:string)=>void} [options.deleteAction=null] - Optional action to execute wen deleting an existing data object on overwrite
  * @returns {Promise<boolean>} True if the user confirmed the overwrite or there is no overwrite needed, false otherwise
  */
-export async function checkOverwriteExistingData(type, existingNames, name, { interactive = false, actionName = 'Overwrite', deleteAction = null } = {}) {
-    const existing = existingNames.find(x => equalsIgnoreCaseAndAccents(x, name));
+export async function checkOverwriteExistingData(
+    type,
+    existingNames,
+    name,
+    { interactive = false, actionName = 'Overwrite', deleteAction = null } = {},
+) {
+    const existing = existingNames.find((x) => equalsIgnoreCaseAndAccents(x, name));
     if (!existing) {
         return true;
     }
 
-    const overwrite = interactive && await Popup.show.confirm(`${type} ${actionName}`, `<p>A ${type.toLowerCase()} with the same name already exists:<br />${escapeHtml(existing)}</p>Do you want to overwrite it?`);
+    const overwrite =
+        interactive &&
+        (await Popup.show.confirm(
+            `${type} ${actionName}`,
+            `<p>A ${type.toLowerCase()} with the same name already exists:<br />${escapeHtml(existing)}</p>Do you want to overwrite it?`,
+        ));
     if (!overwrite) {
-        toastr.warning(`${type} ${actionName.toLowerCase()} cancelled. A ${type.toLowerCase()} with the same name already exists:<br />${escapeHtml(existing)}`, `${type} ${actionName}`, { escapeHtml: false });
+        toastr.warning(
+            `${type} ${actionName.toLowerCase()} cancelled. A ${type.toLowerCase()} with the same name already exists:<br />${escapeHtml(existing)}`,
+            `${type} ${actionName}`,
+            { escapeHtml: false },
+        );
         return false;
     }
 
-    toastr.info(`Overwriting Existing ${type}:<br />${escapeHtml(existing)}`, `${type} ${actionName}`, { escapeHtml: false });
+    toastr.info(`Overwriting Existing ${type}:<br />${escapeHtml(existing)}`, `${type} ${actionName}`, {
+        escapeHtml: false,
+    });
 
     // If there is an action to delete the existing data, do it, as the name might be slightly different so file name would not be the same
     if (deleteAction) {
@@ -2518,7 +2633,6 @@ export function getFreeName(name, list, numberFormatter = (n) => ` #${n}`) {
     }
     return `${name}${numberFormatter(counter)}`;
 }
-
 
 /**
  * Toggles the visibility of a drawer by changing the display style of its content.
@@ -2580,15 +2694,12 @@ export async function fetchFaFile(name) {
     const sheet = style.sheet;
     style.remove();
     return [...sheet.cssRules]
-        .filter(rule => (rule instanceof CSSStyleRule && rule.style?.content))
-        .map(rule => rule['selectorText'].split(/,\s*/).map(selector => selector.split('::').shift().slice(1)))
-    ;
+        .filter((rule) => rule instanceof CSSStyleRule && rule.style?.content)
+        .map((rule) => rule['selectorText'].split(/,\s*/).map((selector) => selector.split('::').shift().slice(1)));
 }
 
 export async function fetchFa() {
-    return [...new Set((await Promise.all([
-        fetchFaFile('fontawesome.min.css'),
-    ])).flat())];
+    return [...new Set((await Promise.all([fetchFaFile('fontawesome.min.css')])).flat())];
 }
 /**
  * Opens a popup with all the available Font Awesome icons and returns the selected icon's name.
@@ -2596,20 +2707,25 @@ export async function fetchFa() {
  * @returns {Promise<string>} The icon name (fa-pencil) or null if cancelled.
  */
 export async function showFontAwesomePicker(customList = null) {
-    const faList = customList ?? await fetchFa();
+    const faList = customList ?? (await fetchFa());
     const fas = {};
-    const dom = document.createElement('div'); {
+    const dom = document.createElement('div');
+    {
         dom.classList.add('faPicker-container');
-        const search = document.createElement('div'); {
+        const search = document.createElement('div');
+        {
             search.classList.add('faQuery-container');
-            const qry = document.createElement('input'); {
+            const qry = document.createElement('input');
+            {
                 qry.classList.add('text_pole');
                 qry.classList.add('faQuery');
                 qry.type = 'search';
                 qry.placeholder = 'Filter icons';
                 qry.autofocus = true;
                 const qryDebounced = debounce(() => {
-                    const result = faList.filter(fa => fa.find(className => className.includes(qry.value.toLowerCase())));
+                    const result = faList.filter((fa) =>
+                        fa.find((className) => className.includes(qry.value.toLowerCase())),
+                    );
                     for (const fa of faList) {
                         if (!result.includes(fa)) {
                             fas[fa].classList.add('hidden');
@@ -2623,17 +2739,19 @@ export async function showFontAwesomePicker(customList = null) {
             }
             dom.append(search);
         }
-        const grid = document.createElement('div'); {
+        const grid = document.createElement('div');
+        {
             grid.classList.add('faPicker');
             for (const fa of faList) {
-                const opt = document.createElement('div'); {
+                const opt = document.createElement('div');
+                {
                     fas[fa] = opt;
                     opt.classList.add('menu_button');
                     opt.classList.add('fa-solid');
                     opt.classList.add(fa[0]);
-                    opt.title = fa.map(it => it.slice(3)).join(', ');
+                    opt.title = fa.map((it) => it.slice(3)).join(', ');
                     opt.dataset.result = POPUP_RESULT.AFFIRMATIVE.toString();
-                    opt.addEventListener('click', () => value = fa[0]);
+                    opt.addEventListener('click', () => (value = fa[0]));
                     grid.append(opt);
                 }
             }
@@ -2641,7 +2759,11 @@ export async function showFontAwesomePicker(customList = null) {
         }
     }
     let value = '';
-    const picker = new Popup(dom, POPUP_TYPE.TEXT, null, { allowVerticalScrolling: true, okButton: 'No Icon', cancelButton: 'Cancel' });
+    const picker = new Popup(dom, POPUP_TYPE.TEXT, null, {
+        allowVerticalScrolling: true,
+        okButton: 'No Icon',
+        cancelButton: 'Cancel',
+    });
     await picker.show();
     if (picker.result == POPUP_RESULT.AFFIRMATIVE) {
         return value;
@@ -2662,27 +2784,36 @@ export async function showFontAwesomePicker(customList = null) {
  * @property {string} avatar - The avatar of the persona
  * @property {string} name - The name of the persona
  */
-export function findPersona({ name = null, allowAvatar = true, insensitive = true, preferCurrentPersona = true, quiet = false } = {}) {
+export function findPersona({
+    name = null,
+    allowAvatar = true,
+    insensitive = true,
+    preferCurrentPersona = true,
+    quiet = false,
+} = {}) {
     /** @type {PersonaViewModel[]} */
     const personas = Object.entries(power_user.personas).map(([avatar, name]) => ({ avatar, name }));
-    const matches = (/** @type {PersonaViewModel} */ persona) => !name || (allowAvatar && persona.avatar === name) || (insensitive ? equalsIgnoreCaseAndAccents(persona.name, name) : persona.name === name);
+    const matches = (/** @type {PersonaViewModel} */ persona) =>
+        !name ||
+        (allowAvatar && persona.avatar === name) ||
+        (insensitive ? equalsIgnoreCaseAndAccents(persona.name, name) : persona.name === name);
 
     // If we have a current persona and prefer it, return that if it matches
-    const currentPersona = personas.find(a => a.avatar === user_avatar);
+    const currentPersona = personas.find((a) => a.avatar === user_avatar);
     if (preferCurrentPersona && currentPersona && matches(currentPersona)) {
         return currentPersona;
     }
 
     // If allowAvatar is true, search by avatar first
     if (allowAvatar && name) {
-        const personaByAvatar = personas.find(a => a.avatar === name);
+        const personaByAvatar = personas.find((a) => a.avatar === name);
         if (personaByAvatar && matches(personaByAvatar)) {
             return personaByAvatar;
         }
     }
 
     // Search for matching personas by name
-    const matchingPersonas = personas.filter(a => matches(a));
+    const matchingPersonas = personas.filter((a) => matches(a));
     if (matchingPersonas.length > 1) {
         if (!quiet) toastr.warning(t`Multiple personas found for given conditions.`);
         else console.warn(t`Multiple personas found for given conditions. Returning the first match.`);
@@ -2702,22 +2833,35 @@ export function findPersona({ name = null, allowAvatar = true, insensitive = tru
  * @param {boolean} [options.quiet=false] - Whether to suppress warnings
  * @returns {Character?} - The found character or null if not found
  */
-export function findChar({ name = null, allowAvatar = true, insensitive = true, filteredByTags = null, preferCurrentChar = true, quiet = false } = {}) {
-    const matches = (char) => !name || (allowAvatar && char.avatar === name) || (insensitive ? equalsIgnoreCaseAndAccents(char.name, name) : char.name === name);
+export function findChar({
+    name = null,
+    allowAvatar = true,
+    insensitive = true,
+    filteredByTags = null,
+    preferCurrentChar = true,
+    quiet = false,
+} = {}) {
+    const matches = (char) =>
+        !name ||
+        (allowAvatar && char.avatar === name) ||
+        (insensitive ? equalsIgnoreCaseAndAccents(char.name, name) : char.name === name);
 
     // Filter characters by tags if provided
     let filteredCharacters = characters;
     if (filteredByTags) {
-        filteredCharacters = characters.filter(char => {
+        filteredCharacters = characters.filter((char) => {
             const charTags = getTagsList(char.avatar, false);
-            return filteredByTags.every(tagName => charTags.some(x => x.name == tagName));
+            return filteredByTags.every((tagName) => charTags.some((x) => x.name == tagName));
         });
     }
 
     // Get the current character(s)
     /** @type {any[]} */
-    const currentChars = selected_group ? groups.find(group => group.id === selected_group)?.members.map(member => filteredCharacters.find(char => char.avatar === member))
-        : filteredCharacters.filter(char => characters[this_chid]?.avatar === char.avatar);
+    const currentChars = selected_group
+        ? groups
+              .find((group) => group.id === selected_group)
+              ?.members.map((member) => filteredCharacters.find((char) => char.avatar === member))
+        : filteredCharacters.filter((char) => characters[this_chid]?.avatar === char.avatar);
 
     // If we have a current char and prefer it, return that if it matches
     if (preferCurrentChar) {
@@ -2733,7 +2877,9 @@ export function findChar({ name = null, allowAvatar = true, insensitive = true, 
 
     // If allowAvatar is true, search by avatar first
     if (allowAvatar && name) {
-        const characterByAvatar = filteredCharacters.find(char => char.avatar === name || (!name.endsWith('.png') && char.avatar === `${name}.png`));
+        const characterByAvatar = filteredCharacters.find(
+            (char) => char.avatar === name || (!name.endsWith('.png') && char.avatar === `${name}.png`),
+        );
         if (characterByAvatar) {
             return characterByAvatar;
         }
@@ -2757,7 +2903,7 @@ export function findChar({ name = null, allowAvatar = true, insensitive = true, 
  */
 export function getCharIndex(char) {
     if (!char) throw new Error('Character is undefined');
-    const index = characters.findIndex(c => c.avatar === char.avatar);
+    const index = characters.findIndex((c) => c.avatar === char.avatar);
     if (index === -1) throw new Error(`Character not found: ${char.avatar}`);
     return index;
 }
@@ -2877,7 +3023,9 @@ export function textValueMatcher(params, data) {
     }
 
     const textMatch = compareIgnoreCaseAndAccents(data.text, params.term, (a, b) => a.indexOf(b) > -1);
-    const valueMatch = data.element instanceof HTMLOptionElement && compareIgnoreCaseAndAccents(data.element.value, params.term, (a, b) => a.indexOf(b) > -1);
+    const valueMatch =
+        data.element instanceof HTMLOptionElement &&
+        compareIgnoreCaseAndAccents(data.element.value, params.term, (a, b) => a.indexOf(b) > -1);
 
     if (textMatch || valueMatch) {
         return data;
@@ -2941,16 +3089,24 @@ export function setupScrollToTop({ scrollContainerId, buttonId, drawerId, visibi
     if (!btn || !drawer) {
         // Not fatal; the drawer or button may not exist in some builds. Use debug level.
         console.debug('Scroll-to-top: button or drawer not found during setup.');
-        return () => { /* noop cleanup */ };
+        return () => {
+            /* noop cleanup */
+        };
     }
 
     if (!scrollContainer) {
         console.debug('Scroll-to-top: scroll container not found during setup.');
-        return () => { /* noop cleanup */ };
+        return () => {
+            /* noop cleanup */
+        };
     }
 
-    const updateButtonVisibility = () => btn.classList.toggle('visible', scrollContainer.scrollTop > visibilityThreshold);
-    const updateButtonVisibilityThrottled = lodash.throttle(updateButtonVisibility, debounce_timeout.standard, { leading: true, trailing: true });
+    const updateButtonVisibility = () =>
+        btn.classList.toggle('visible', scrollContainer.scrollTop > visibilityThreshold);
+    const updateButtonVisibilityThrottled = lodash.throttle(updateButtonVisibility, debounce_timeout.standard, {
+        leading: true,
+        trailing: true,
+    });
     const onScroll = () => updateButtonVisibilityThrottled();
     scrollContainer.addEventListener('scroll', onScroll, { passive: true });
 
@@ -3064,11 +3220,10 @@ export function shakeElement(targetElement, distance = 10, duration = 100, easin
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/animate
     if (targetElement instanceof jQuery) targetElement = targetElement[0];
 
-    return targetElement.animate([
-        { transform: 'translateX(0)' },
-        { transform: `translateX(${distance}px)` },
-        { transform: 'translateX(0)' },
-    ], { duration, easing });
+    return targetElement.animate(
+        [{ transform: 'translateX(0)' }, { transform: `translateX(${distance}px)` }, { transform: 'translateX(0)' }],
+        { duration, easing },
+    );
 }
 
 /**
@@ -3097,31 +3252,39 @@ export function addLongPressEvent(selector, callback, delay = 500) {
     let fired = false;
     let target = null;
 
-    document.addEventListener('touchstart', function (event) {
-        if (!(event.target instanceof Element)) return;
-        const el = event.target.closest(selector);
-        if (!el) return;
-        target = el;
-        fired = false;
-        timer = setTimeout(() => {
-            fired = true;
-            event.preventDefault();
-            callback.call(el, event);
-        }, delay);
-    }, { passive: false });
+    document.addEventListener(
+        'touchstart',
+        function (event) {
+            if (!(event.target instanceof Element)) return;
+            const el = event.target.closest(selector);
+            if (!el) return;
+            target = el;
+            fired = false;
+            timer = setTimeout(() => {
+                fired = true;
+                event.preventDefault();
+                callback.call(el, event);
+            }, delay);
+        },
+        { passive: false },
+    );
 
     document.addEventListener('touchend', cancelTimer);
     document.addEventListener('touchmove', cancelTimer);
     document.addEventListener('touchcancel', cancelTimer);
 
-    document.addEventListener('click', function (event) {
-        if (fired && target && target.contains(event.target)) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            fired = false;
-            target = null;
-        }
-    }, true);
+    document.addEventListener(
+        'click',
+        function (event) {
+            if (fired && target && target.contains(event.target)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                fired = false;
+                target = null;
+            }
+        },
+        true,
+    );
 
     function cancelTimer() {
         clearTimeout(timer);

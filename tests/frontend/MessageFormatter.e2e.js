@@ -48,7 +48,8 @@ test.describe('MessageFormatter', () => {
         test('should expose stage and order constants on the instance', async ({ page }) => {
             const result = await page.evaluate(async () => {
                 /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage, hook_order } = await import('./scripts/message-formatter.js');
+                const { MessageFormatter, formatting_stage, hook_order } =
+                    await import('./scripts/message-formatter.js');
                 return {
                     stageMatches: JSON.stringify(MessageFormatter.stage) === JSON.stringify(formatting_stage),
                     orderMatches: JSON.stringify(MessageFormatter.order) === JSON.stringify(hook_order),
@@ -148,24 +149,30 @@ test.describe('MessageFormatter', () => {
             // Use a unique tag that no registered hook could produce so the result
             // is deterministic regardless of hooks other tests added to the singleton.
             const TAG = `__mf_test_nohooks_${Date.now()}`;
-            const output = await page.evaluate(async ({ base, tag }) => {
-                /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage } = await import('./scripts/message-formatter.js');
-                // No hook is registered that would append/modify `tag`, so it must come back unchanged.
-                return MessageFormatter.runStage(formatting_stage.AFTER_MARKDOWN, tag, base);
-            }, { base: BASE_CTX, tag: TAG });
+            const output = await page.evaluate(
+                async ({ base, tag }) => {
+                    /** @type {import('../../public/scripts/message-formatter.js')} */
+                    const { MessageFormatter, formatting_stage } = await import('./scripts/message-formatter.js');
+                    // No hook is registered that would append/modify `tag`, so it must come back unchanged.
+                    return MessageFormatter.runStage(formatting_stage.AFTER_MARKDOWN, tag, base);
+                },
+                { base: BASE_CTX, tag: TAG },
+            );
 
             expect(output).toBe(TAG);
         });
 
         test('should apply a registered hook and return the transformed text', async ({ page }) => {
             const TAG = `__mf_test_transform_${Date.now()}`;
-            const output = await page.evaluate(async ({ base, tag }) => {
-                /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage } = await import('./scripts/message-formatter.js');
-                MessageFormatter.addHook((mes) => mes + tag, { stage: formatting_stage.BEFORE_REGEX });
-                return MessageFormatter.runStage(formatting_stage.BEFORE_REGEX, 'hello', base);
-            }, { base: BASE_CTX, tag: TAG });
+            const output = await page.evaluate(
+                async ({ base, tag }) => {
+                    /** @type {import('../../public/scripts/message-formatter.js')} */
+                    const { MessageFormatter, formatting_stage } = await import('./scripts/message-formatter.js');
+                    MessageFormatter.addHook((mes) => mes + tag, { stage: formatting_stage.BEFORE_REGEX });
+                    return MessageFormatter.runStage(formatting_stage.BEFORE_REGEX, 'hello', base);
+                },
+                { base: BASE_CTX, tag: TAG },
+            );
 
             expect(output).toBe(`hello${TAG}`);
         });
@@ -178,11 +185,14 @@ test.describe('MessageFormatter', () => {
                 let receivedCtx = null;
                 let isFrozen = false;
 
-                MessageFormatter.addHook((mes, ctx) => {
-                    receivedCtx = { ...ctx };
-                    isFrozen = Object.isFrozen(ctx);
-                    return mes;
-                }, { stage: formatting_stage.AFTER_REGEX });
+                MessageFormatter.addHook(
+                    (mes, ctx) => {
+                        receivedCtx = { ...ctx };
+                        isFrozen = Object.isFrozen(ctx);
+                        return mes;
+                    },
+                    { stage: formatting_stage.AFTER_REGEX },
+                );
 
                 MessageFormatter.runStage(formatting_stage.AFTER_REGEX, 'text', base);
 
@@ -200,7 +210,10 @@ test.describe('MessageFormatter', () => {
                 const { MessageFormatter, formatting_stage } = await import('./scripts/message-formatter.js');
 
                 const seen = [];
-                const hook = (mes, ctx) => { seen.push(ctx.stage); return mes; };
+                const hook = (mes, ctx) => {
+                    seen.push(ctx.stage);
+                    return mes;
+                };
 
                 MessageFormatter.addHook(hook, { stage: formatting_stage.BEFORE_REGEX });
                 MessageFormatter.addHook(hook, { stage: formatting_stage.AFTER_REGEX });
@@ -220,16 +233,29 @@ test.describe('MessageFormatter', () => {
 
         test('should run hooks in ascending order within a stage', async ({ page }) => {
             const TAG = `__mf_test_order_${Date.now()}`;
-            const output = await page.evaluate(async ({ base, tag }) => {
-                /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage, hook_order } = await import('./scripts/message-formatter.js');
+            const output = await page.evaluate(
+                async ({ base, tag }) => {
+                    /** @type {import('../../public/scripts/message-formatter.js')} */
+                    const { MessageFormatter, formatting_stage, hook_order } =
+                        await import('./scripts/message-formatter.js');
 
-                MessageFormatter.addHook((mes) => mes + `[late${tag}]`, { stage: formatting_stage.AFTER_MARKDOWN, order: hook_order.LATE });
-                MessageFormatter.addHook((mes) => mes + `[early${tag}]`, { stage: formatting_stage.AFTER_MARKDOWN, order: hook_order.EARLY });
-                MessageFormatter.addHook((mes) => mes + `[normal${tag}]`, { stage: formatting_stage.AFTER_MARKDOWN, order: hook_order.NORMAL });
+                    MessageFormatter.addHook((mes) => mes + `[late${tag}]`, {
+                        stage: formatting_stage.AFTER_MARKDOWN,
+                        order: hook_order.LATE,
+                    });
+                    MessageFormatter.addHook((mes) => mes + `[early${tag}]`, {
+                        stage: formatting_stage.AFTER_MARKDOWN,
+                        order: hook_order.EARLY,
+                    });
+                    MessageFormatter.addHook((mes) => mes + `[normal${tag}]`, {
+                        stage: formatting_stage.AFTER_MARKDOWN,
+                        order: hook_order.NORMAL,
+                    });
 
-                return MessageFormatter.runStage(formatting_stage.AFTER_MARKDOWN, '', base);
-            }, { base: BASE_CTX, tag: TAG });
+                    return MessageFormatter.runStage(formatting_stage.AFTER_MARKDOWN, '', base);
+                },
+                { base: BASE_CTX, tag: TAG },
+            );
 
             // early → normal → late
             const earlyIdx = output.indexOf(`[early${TAG}]`);
@@ -241,53 +267,69 @@ test.describe('MessageFormatter', () => {
 
         test('should continue pipeline and skip a hook that throws', async ({ page }) => {
             const TAG = `__mf_test_throw_${Date.now()}`;
-            const output = await page.evaluate(async ({ base, tag }) => {
-                /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage, hook_order } = await import('./scripts/message-formatter.js');
+            const output = await page.evaluate(
+                async ({ base, tag }) => {
+                    /** @type {import('../../public/scripts/message-formatter.js')} */
+                    const { MessageFormatter, formatting_stage, hook_order } =
+                        await import('./scripts/message-formatter.js');
 
-                // Hook 1: throws
-                MessageFormatter.addHook(() => { throw new Error('intentional test error'); }, {
-                    stage: formatting_stage.BEFORE_REGEX,
-                    order: hook_order.EARLY,
-                });
-                // Hook 2: appends tag to prove it still ran
-                MessageFormatter.addHook((mes) => mes + tag, {
-                    stage: formatting_stage.BEFORE_REGEX,
-                    order: hook_order.LATE,
-                });
+                    // Hook 1: throws
+                    MessageFormatter.addHook(
+                        () => {
+                            throw new Error('intentional test error');
+                        },
+                        {
+                            stage: formatting_stage.BEFORE_REGEX,
+                            order: hook_order.EARLY,
+                        },
+                    );
+                    // Hook 2: appends tag to prove it still ran
+                    MessageFormatter.addHook((mes) => mes + tag, {
+                        stage: formatting_stage.BEFORE_REGEX,
+                        order: hook_order.LATE,
+                    });
 
-                return MessageFormatter.runStage(formatting_stage.BEFORE_REGEX, 'base', base);
-            }, { base: BASE_CTX, tag: TAG });
+                    return MessageFormatter.runStage(formatting_stage.BEFORE_REGEX, 'base', base);
+                },
+                { base: BASE_CTX, tag: TAG },
+            );
 
             expect(output).toBe(`base${TAG}`);
         });
 
         test('should ignore a hook that returns a non-string and keep the previous text', async ({ page }) => {
             const TAG = `__mf_test_nonstring_${Date.now()}`;
-            const result = await page.evaluate(async ({ base, tag }) => {
-                /** @type {import('../../public/scripts/message-formatter.js')} */
-                const { MessageFormatter, formatting_stage, hook_order } = await import('./scripts/message-formatter.js');
+            const result = await page.evaluate(
+                async ({ base, tag }) => {
+                    /** @type {import('../../public/scripts/message-formatter.js')} */
+                    const { MessageFormatter, formatting_stage, hook_order } =
+                        await import('./scripts/message-formatter.js');
 
-                const warnings = [];
-                const origWarn = console.warn.bind(console);
-                console.warn = (...args) => { warnings.push(args.join(' ')); origWarn(...args); };
+                    const warnings = [];
+                    const origWarn = console.warn.bind(console);
+                    console.warn = (...args) => {
+                        warnings.push(args.join(' '));
+                        origWarn(...args);
+                    };
 
-                // Hook 1: returns undefined (bad hook)
-                MessageFormatter.addHook(() => undefined, {
-                    stage: formatting_stage.AFTER_REGEX,
-                    order: hook_order.EARLY,
-                });
-                // Hook 2: valid, appends tag
-                MessageFormatter.addHook((mes) => mes + tag, {
-                    stage: formatting_stage.AFTER_REGEX,
-                    order: hook_order.LATE,
-                });
+                    // Hook 1: returns undefined (bad hook)
+                    MessageFormatter.addHook(() => undefined, {
+                        stage: formatting_stage.AFTER_REGEX,
+                        order: hook_order.EARLY,
+                    });
+                    // Hook 2: valid, appends tag
+                    MessageFormatter.addHook((mes) => mes + tag, {
+                        stage: formatting_stage.AFTER_REGEX,
+                        order: hook_order.LATE,
+                    });
 
-                const output = MessageFormatter.runStage(formatting_stage.AFTER_REGEX, 'original', base);
+                    const output = MessageFormatter.runStage(formatting_stage.AFTER_REGEX, 'original', base);
 
-                console.warn = origWarn;
-                return { output, hasWarning: warnings.some(w => w.includes('undefined')) };
-            }, { base: BASE_CTX, tag: TAG });
+                    console.warn = origWarn;
+                    return { output, hasWarning: warnings.some((w) => w.includes('undefined')) };
+                },
+                { base: BASE_CTX, tag: TAG },
+            );
 
             expect(result.output).toBe(`original${TAG}`);
             expect(result.hasWarning).toBe(true);
@@ -300,7 +342,10 @@ test.describe('MessageFormatter', () => {
 
                 const warnings = [];
                 const origWarn = console.warn.bind(console);
-                console.warn = (...args) => { warnings.push(args.join(' ')); origWarn(...args); };
+                console.warn = (...args) => {
+                    warnings.push(args.join(' '));
+                    origWarn(...args);
+                };
 
                 // Bypasses registration check by wrapping async call inside a sync function
                 MessageFormatter.addHook(() => Promise.resolve('sneaky async'), {
@@ -312,7 +357,7 @@ test.describe('MessageFormatter', () => {
                 console.warn = origWarn;
                 return {
                     output,
-                    hasPromiseWarning: warnings.some(w => w.toLowerCase().includes('promise')),
+                    hasPromiseWarning: warnings.some((w) => w.toLowerCase().includes('promise')),
                 };
             }, BASE_CTX);
 

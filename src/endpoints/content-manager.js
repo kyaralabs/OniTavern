@@ -65,10 +65,7 @@ export const CONTENT_SCOPE = {
  * @returns {CONTENT_SCOPE} Resolved content scope
  */
 function getScopeByType(type) {
-    const globalTypes = [
-        CONTENT_TYPES.ERROR_PAGE,
-        CONTENT_TYPES.STYLESHEET,
-    ];
+    const globalTypes = [CONTENT_TYPES.ERROR_PAGE, CONTENT_TYPES.STYLESHEET];
     return globalTypes.includes(type) ? CONTENT_SCOPE.GLOBAL : CONTENT_SCOPE.USER;
 }
 
@@ -232,7 +229,9 @@ export async function checkForNewContent(directoriesList, forceCategories = []) 
 
         if (anyContentAdded && !contentCheckSkip && forceCategories?.length === 0) {
             console.info();
-            console.info(`${color.blue('If you don\'t want to receive content updates in the future, set')} ${color.yellow('skipContentCheck')} ${color.blue('to true in the config.yaml file.')}`);
+            console.info(
+                `${color.blue("If you don't want to receive content updates in the future, set")} ${color.yellow('skipContentCheck')} ${color.blue('to true in the config.yaml file.')}`,
+            );
             console.info();
         }
     } catch (err) {
@@ -382,7 +381,7 @@ async function downloadChubLorebook(id) {
     const [lorebooks, creatorName, projectName] = id.split('/');
     const result = await fetch(`https://api.chub.ai/api/${lorebooks}/${creatorName}/${projectName}`, {
         method: 'GET',
-        headers: { 'Accept': 'application/json', 'User-Agent': USER_AGENT },
+        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
     });
 
     if (!result.ok) {
@@ -402,7 +401,7 @@ async function downloadChubLorebook(id) {
     const downloadUrl = `https://api.chub.ai/api/v4/projects/${projectId}/repository/files/raw%252Fsillytavern_raw.json/raw`;
     const downloadResult = await fetch(downloadUrl, {
         method: 'GET',
-        headers: { 'Accept': 'application/json', 'User-Agent': USER_AGENT },
+        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
     });
 
     if (!downloadResult.ok) {
@@ -423,7 +422,7 @@ async function downloadChubCharacter(id) {
     const [creatorName, projectName] = id.split('/');
     const result = await fetch(`https://api.chub.ai/api/characters/${creatorName}/${projectName}?full=true`, {
         method: 'GET',
-        headers: { 'Accept': 'application/json', 'User-Agent': USER_AGENT },
+        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
     });
 
     if (!result.ok) {
@@ -542,7 +541,12 @@ function parseChubUrl(str) {
     let domainIndex = -1;
 
     splitStr.forEach((part, index) => {
-        if (part === 'www.chub.ai' || part === 'chub.ai' || part === 'www.characterhub.org' || part === 'characterhub.org') {
+        if (
+            part === 'www.chub.ai' ||
+            part === 'chub.ai' ||
+            part === 'www.characterhub.org' ||
+            part === 'characterhub.org'
+        ) {
             domainIndex = index;
         }
     });
@@ -582,7 +586,7 @@ async function downloadJannyCharacter(uuid) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            'characterId': uuid,
+            characterId: uuid,
         }),
     });
 
@@ -802,7 +806,7 @@ async function downloadPerchanceCharacter(slug) {
                         slug: slug,
                         char_url: charURL,
                         uuid: perchanceChar.uuid || null,
-                        avatar_url: isAvatarBase64 ? null : (avatarUrl || null),
+                        avatar_url: isAvatarBase64 ? null : avatarUrl || null,
                         folder_path: perchanceChar.folderPath || null,
                         folder_name: perchanceChar.folderName || null,
                         custom_data: perchanceChar.customData || {},
@@ -813,11 +817,14 @@ async function downloadPerchanceCharacter(slug) {
             const avatarBuffer = await fetchPerchanceAvatar(avatarUrl, isAvatarBase64);
 
             // Character card
-            const buffer = write(avatarBuffer, JSON.stringify({
-                'spec': 'chara_card_v2',
-                'spec_version': '2.0',
-                'data': charData,
-            }));
+            const buffer = write(
+                avatarBuffer,
+                JSON.stringify({
+                    spec: 'chara_card_v2',
+                    spec_version: '2.0',
+                    data: charData,
+                }),
+            );
 
             const fileName = `${charData.name}.png`;
             const fileType = 'image/png';
@@ -869,7 +876,9 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
     const defaultAvatarBuffer = fs.readFileSync(defaultAvatarPath);
 
     if (!avatarUrl || (!isAvatarBase64 && !isValidUrl(avatarUrl))) {
-        console.warn('Perchance character does not have an avatar, it is not base64, or it is an invalid url, using default avatar');
+        console.warn(
+            'Perchance character does not have an avatar, it is not base64, or it is an invalid url, using default avatar',
+        );
         return defaultAvatarBuffer;
     }
 
@@ -884,7 +893,7 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
         } else {
             // use jimp to convert the base64 to PNG if it's not PNG
             console.debug('Perchance character avatar is not PNG, converting to PNG...');
-            return await Jimp.read(buffer).then(image => image.getBuffer(JimpMime.png));
+            return await Jimp.read(buffer).then((image) => image.getBuffer(JimpMime.png));
         }
     }
 
@@ -902,8 +911,7 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
             console.debug(`Perchance character avatar is not PNG: ${avatarContentType}. Converting to PNG...`);
 
             // use jimp to convert the image to PNG if it's not PNG
-            return await Jimp.read(avatarBuffer)
-                .then(image => image.getBuffer(JimpMime.png));
+            return await Jimp.read(avatarBuffer).then((image) => image.getBuffer(JimpMime.png));
         }
     }
 
@@ -911,7 +919,9 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
     const isPerchanceOrgFileUploader = avatarUrl.includes('https://user-uploads.perchance.org');
 
     if (isPerchanceOrgFileUploader) {
-        console.warn('Files from https://user-uploads.perchance.org are sometimes blocked by CloudFlare, try reuploading it in https://perchance.org/upload to get the new link from https://user-uploads.dev instead.');
+        console.warn(
+            'Files from https://user-uploads.perchance.org are sometimes blocked by CloudFlare, try reuploading it in https://perchance.org/upload to get the new link from https://user-uploads.dev instead.',
+        );
     }
 
     console.warn('You can also download the avatar manually and assign it to the character:', avatarUrl);
@@ -919,9 +929,9 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
 }
 
 /**
-* @param {String} url
-* @returns {String | null } UUID of the character
-*/
+ * @param {String} url
+ * @returns {String | null } UUID of the character
+ */
 function getUuidFromUrl(url) {
     // Extract UUID from URL
     const uuidRegex = /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/;
@@ -1032,7 +1042,9 @@ router.post('/importURL', async (request, response) => {
             type = 'character';
             result = await downloadGenericPng(url);
         } else {
-            console.error(`Received an import for "${getHostFromUrl(url)}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`);
+            console.error(
+                `Received an import for "${getHostFromUrl(url)}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`,
+            );
             return response.sendStatus(404);
         }
 
@@ -1060,7 +1072,7 @@ router.post('/importUUID', async (request, response) => {
         let result;
 
         const isJannny = uuid.includes('_character');
-        const isPygmalion = (!isJannny && uuid.length == 36);
+        const isPygmalion = !isJannny && uuid.length == 36;
         const isAICC = uuid.startsWith('AICC/');
         const isPerchance = isPerchanceUUID(uuid);
         const uuidType = uuid.includes('lorebook') ? 'lorebook' : 'character';

@@ -1,4 +1,12 @@
-import { chat, chat_metadata, eventSource, event_types, getRequestHeaders, this_chid, characters } from '../../../script.js';
+import {
+    chat,
+    chat_metadata,
+    eventSource,
+    event_types,
+    getRequestHeaders,
+    this_chid,
+    characters,
+} from '../../../script.js';
 import { extension_settings } from '../../extensions.js';
 import { QuickReplyApi } from './api/QuickReplyApi.js';
 import { AutoExecuteHandler } from './src/AutoExecuteHandler.js';
@@ -13,18 +21,18 @@ import { debounceAsync } from '../../utils.js';
 import { selected_group } from '../../group-chats.js';
 export { debounceAsync };
 
-
 const _VERBOSE = true;
-export const debug = (...msg) => _VERBOSE ? console.debug('[QR2]', ...msg) : null;
-export const log = (...msg) => _VERBOSE ? console.log('[QR2]', ...msg) : null;
-export const warn = (...msg) => _VERBOSE ? console.warn('[QR2]', ...msg) : null;
-
+export const debug = (...msg) => (_VERBOSE ? console.debug('[QR2]', ...msg) : null);
+export const log = (...msg) => (_VERBOSE ? console.log('[QR2]', ...msg) : null);
+export const warn = (...msg) => (_VERBOSE ? console.warn('[QR2]', ...msg) : null);
 
 const defaultConfig = {
-    setList: [{
-        set: 'Default',
-        isVisible: true,
-    }],
+    setList: [
+        {
+            set: 'Default',
+            isVisible: true,
+        },
+    ],
 };
 
 const defaultSettings = {
@@ -32,7 +40,6 @@ const defaultSettings = {
     isCombined: false,
     config: defaultConfig,
 };
-
 
 /** @type {Boolean}*/
 let isReady = false;
@@ -50,7 +57,6 @@ let buttons;
 let autoExec;
 /** @type {QuickReplyApi} */
 export let quickReplyApi;
-
 
 const loadSets = async () => {
     const response = await fetch('/api/settings/get', {
@@ -83,7 +89,7 @@ const loadSets = async () => {
                     qr.executeOnNewChat = slot.autoExecute_newChat ?? false;
                     qr.executeBeforeGeneration = slot.autoExecute_beforeGeneration ?? false;
                     qr.automationId = slot.automationId ?? '';
-                    qr.contextList = (slot.contextMenu ?? []).map(it => ({
+                    qr.contextList = (slot.contextMenu ?? []).map((it) => ({
                         set: it.preset,
                         isChained: it.chain,
                     }));
@@ -96,7 +102,7 @@ const loadSets = async () => {
         }
         // need to load QR lists after all sets are loaded to be able to resolve context menu entries
         setList.forEach((set, idx) => {
-            QuickReplySet.list[idx].qrList = set.qrList.map(it => QuickReply.from(it));
+            QuickReplySet.list[idx].qrList = set.qrList.map((it) => QuickReply.from(it));
             QuickReplySet.list[idx].init();
         });
         log('sets: ', QuickReplySet.list);
@@ -113,10 +119,15 @@ const loadSettings = async () => {
                 isCombined: false,
                 isPopout: false,
                 config: {
-                    setList: [{
-                        set: extension_settings.quickReply.selectedPreset ?? extension_settings.quickReply.name ?? 'Default',
-                        isVisible: true,
-                    }],
+                    setList: [
+                        {
+                            set:
+                                extension_settings.quickReply.selectedPreset ??
+                                extension_settings.quickReply.name ??
+                                'Default',
+                            isVisible: true,
+                        },
+                    ],
                 },
             };
         }
@@ -187,16 +198,15 @@ export async function init() {
             ...(settings.chatConfig?.setList ?? []),
             ...(settings.charConfig?.setList ?? []),
         ]
-            .map(it => it.set.qrList)
+            .map((it) => it.set.qrList)
             .flat()
-            .find(it => it.label == name)
-            ;
+            .find((it) => it.label == name);
         if (!qr) {
             let [setName, ...qrName] = name.split('.');
             qrName = qrName.join('.');
             let qrs = QuickReplySet.get(setName);
             if (qrs) {
-                qr = qrs.qrList.find(it => it.label == qrName);
+                qr = qrs.qrList.find((it) => it.label == qrName);
             }
         }
         if (qr && qr.onExecute) {
@@ -230,7 +240,6 @@ const finalizeInit = async () => {
     isReady = true;
     debug('READY');
 };
-
 
 const purgeCharacterQuickReplySets = ({ character }) => {
     // Remove the character's Quick Reply Sets from the settings.

@@ -24,10 +24,10 @@ class GptSoVITSAdapterProvider {
     audioFormats = ['wav', 'ogg', 'silk', 'mp3', 'flac'];
 
     langKey2LangCode = {
-        'zh': 'zh-CN',
-        'en': 'en-US',
-        'ja': 'ja-JP',
-        'ko': 'ko-KR',
+        zh: 'zh-CN',
+        en: 'en-US',
+        ja: 'ja-JP',
+        ko: 'ko-KR',
     };
 
     defaultSettings = {
@@ -56,10 +56,12 @@ class GptSoVITSAdapterProvider {
     ];
 
     _generateOptions(options, currentSetting) {
-        return options.map(opt => {
-            const isSelected = opt.value === currentSetting ? 'selected' : '';
-            return `<option value="${opt.value}" ${isSelected}>${opt.label}</option>`;
-        }).join('');
+        return options
+            .map((opt) => {
+                const isSelected = opt.value === currentSetting ? 'selected' : '';
+                return `<option value="${opt.value}" ${isSelected}>${opt.label}</option>`;
+            })
+            .join('');
     }
     get settingsHtml() {
         const currentSettings = this.settings || this.defaultSettings;
@@ -137,9 +139,7 @@ class GptSoVITSAdapterProvider {
             this.voices = await this.fetchTtsVoiceObjects();
         }
 
-        const match = this.voices.filter(
-            v => v.name == voiceName,
-        )[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -167,13 +167,12 @@ class GptSoVITSAdapterProvider {
     }
 
     // Each time a parameter is changed, we change the configuration
-    async changeTTSSettings() {
-    }
+    async changeTTSSettings() {}
 
     /**
-    * Preview TTS voice by generating a short sample.
-    * @param {string} voiceId Voice ID to preview (model_type&speaker_id))
-    */
+     * Preview TTS voice by generating a short sample.
+     * @param {string} voiceId Voice ID to preview (model_type&speaker_id))
+     */
     async previewTtsVoice(voiceId) {
         const langCode = this.langKey2LangCode[this.settings.text_lang] || 'zh-CN';
         const previewText = getPreviewString(langCode);
@@ -209,16 +208,13 @@ class GptSoVITSAdapterProvider {
 
         const url = `${this.settings.provider_endpoint}/`;
 
-        const response = await fetch(
-            url,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(params),
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
             },
-        );
+            body: JSON.stringify(params),
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);

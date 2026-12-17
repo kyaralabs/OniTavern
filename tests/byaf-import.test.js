@@ -19,25 +19,37 @@ function buildByafArchive() {
     return new Promise((resolve, reject) => {
         const archive = new ZipArchive({ zlib: { level: 9 } });
         const chunks = [];
-        archive.on('data', chunk => chunks.push(chunk));
+        archive.on('data', (chunk) => chunks.push(chunk));
         archive.on('error', reject);
         archive.on('end', () => resolve(Buffer.concat(chunks)));
 
-        archive.append(JSON.stringify({
-            characters: ['characters/character.json'],
-            scenarios: ['scenarios/scenario.json'],
-        }), { name: 'manifest.json' });
-        archive.append(JSON.stringify({
-            name: 'Byaf Test Character',
-            persona: 'A test persona.',
-            images: [{ path: 'images/icon.png', label: '' }],
-        }), { name: 'characters/character.json' });
-        const pngPixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+        archive.append(
+            JSON.stringify({
+                characters: ['characters/character.json'],
+                scenarios: ['scenarios/scenario.json'],
+            }),
+            { name: 'manifest.json' },
+        );
+        archive.append(
+            JSON.stringify({
+                name: 'Byaf Test Character',
+                persona: 'A test persona.',
+                images: [{ path: 'images/icon.png', label: '' }],
+            }),
+            { name: 'characters/character.json' },
+        );
+        const pngPixel = Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            'base64',
+        );
         archive.append(pngPixel, { name: 'characters/images/icon.png' });
-        archive.append(JSON.stringify({
-            name: 'Test Scenario',
-            messages: [],
-        }), { name: 'scenarios/scenario.json' });
+        archive.append(
+            JSON.stringify({
+                name: 'Test Scenario',
+                messages: [],
+            }),
+            { name: 'scenarios/scenario.json' },
+        );
         archive.finalize();
     });
 }
@@ -52,7 +64,7 @@ describe('BYAF import buffer handling', () => {
         zipBuffer = await buildByafArchive();
         // Simulate Node's buffer pooling: the archive bytes sit at an offset inside
         // a larger backing buffer surrounded by unrelated bytes.
-        const backing = Buffer.alloc(zipBuffer.length + 8192, 0xFF);
+        const backing = Buffer.alloc(zipBuffer.length + 8192, 0xff);
         zipBuffer.copy(backing, 4096);
         pooledView = backing.subarray(4096, 4096 + zipBuffer.length);
     });

@@ -300,21 +300,27 @@ export class ServerStartup {
     #handleServerListenFail({ v6Failed, v4Failed, v6Error, v4Error, useIPv6, useIPv4 }) {
         if (v6Failed && !useIPv4) {
             if (this.#isAddressInUseError(v6Error)) {
-                this.#fatal('Error: Startup aborted because IPv6 is the only enabled protocol and its listen port is already in use.');
+                this.#fatal(
+                    'Error: Startup aborted because IPv6 is the only enabled protocol and its listen port is already in use.',
+                );
             }
             this.#fatal('Error: Failed to start server on IPv6 and IPv4 disabled');
         }
 
         if (v4Failed && !useIPv6) {
             if (this.#isAddressInUseError(v4Error)) {
-                this.#fatal('Error: Startup aborted because IPv4 is the only enabled protocol and its listen port is already in use.');
+                this.#fatal(
+                    'Error: Startup aborted because IPv4 is the only enabled protocol and its listen port is already in use.',
+                );
             }
             this.#fatal('Error: Failed to start server on IPv4 and IPv6 disabled');
         }
 
         if (v6Failed && v4Failed) {
             if (this.#isAddressInUseError(v6Error) && this.#isAddressInUseError(v4Error)) {
-                this.#fatal('Error: Failed to start server because the configured IPv6 and IPv4 listen ports are already in use.');
+                this.#fatal(
+                    'Error: Failed to start server because the configured IPv6 and IPv4 listen ports are already in use.',
+                );
             }
             this.#fatal('Error: Failed to start server on both IPv6 and IPv4');
         }
@@ -325,8 +331,8 @@ export class ServerStartup {
      * @returns {Promise<ServerStartupResult>} A promise that resolves with an object containing the results of the server startup
      */
     async start() {
-        let useIPv6 = (this.cliArgs.enableIPv6 === true);
-        let useIPv4 = (this.cliArgs.enableIPv4 === true);
+        let useIPv6 = this.cliArgs.enableIPv6 === true;
+        let useIPv4 = this.cliArgs.enableIPv4 === true;
 
         if (this.cliArgs.enableIPv6 === 'auto' || this.cliArgs.enableIPv4 === 'auto') {
             const ipQuery = await getHasIP();

@@ -29,7 +29,13 @@ export function getOverrideHeaders(urlHost) {
  * @param {string|null} server API server for new request
  */
 export function setAdditionalHeaders(request, args, server) {
-    setAdditionalHeadersByType(args.headers, request.body.api_type, server, request.user.directories, request.body.secret_id);
+    setAdditionalHeadersByType(
+        args.headers,
+        request.body.api_type,
+        server,
+        request.user.directories,
+        request.body.secret_id,
+    );
 }
 
 /**
@@ -43,7 +49,7 @@ export function setAdditionalHeaders(request, args, server) {
 export function setAdditionalHeadersByType(requestHeaders, type, server, directories, secretId = null) {
     const secretKey = SECRET_KEYS_BY_TYPE[type];
     const apiKey = secretKey ? readSecret(directories, secretKey, secretId) : '';
-    const headers = apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {};
+    const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 
     if (typeof server === 'string' && server.length > 0) {
         try {

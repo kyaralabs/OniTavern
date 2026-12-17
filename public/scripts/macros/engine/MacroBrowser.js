@@ -81,8 +81,9 @@ export class MacroBrowser {
      * @returns {string[]}
      */
     #getSortedCategories() {
-        return Array.from(this.macrosByCategory.keys())
-            .sort((a, b) => getCategoryConfig(a).order - getCategoryConfig(b).order);
+        return Array.from(this.macrosByCategory.keys()).sort(
+            (a, b) => getCategoryConfig(a).order - getCategoryConfig(b).order,
+        );
     }
 
     /**
@@ -182,7 +183,7 @@ export class MacroBrowser {
      */
     #showDetails(macro, item) {
         // Clear previous selection
-        this.dom.querySelectorAll('.macro-item.selected').forEach(el => el.classList.remove('selected'));
+        this.dom.querySelectorAll('.macro-item.selected').forEach((el) => el.classList.remove('selected'));
         item.classList.add('selected');
 
         // Render details
@@ -199,14 +200,14 @@ export class MacroBrowser {
 
         // Clear details on search
         this.detailsPanel.innerHTML = '<div class="macro-details-placeholder">Select a macro to view details</div>';
-        this.dom.querySelectorAll('.macro-item.selected').forEach(el => el.classList.remove('selected'));
+        this.dom.querySelectorAll('.macro-item.selected').forEach((el) => el.classList.remove('selected'));
 
         // If empty query, show all
         if (!query) {
             for (const item of this.itemMap.values()) {
                 item.classList.remove('isFiltered');
             }
-            this.dom.querySelectorAll('.macro-category-header').forEach(h => h.classList.remove('isFiltered'));
+            this.dom.querySelectorAll('.macro-category-header').forEach((h) => h.classList.remove('isFiltered'));
             return;
         }
 
@@ -215,13 +216,13 @@ export class MacroBrowser {
 
         // Build searchable data array from all macros
         const allMacros = MacroRegistry.getAllMacros();
-        const searchData = allMacros.map(macro => ({
+        const searchData = allMacros.map((macro) => ({
             name: macro.name,
-            aliases: macro.aliases?.map(a => a.alias).join(' '),
+            aliases: macro.aliases?.map((a) => a.alias).join(' '),
             description: macro.description || '',
             category: getCategoryConfig(macro.category).label,
-            argNames: macro.unnamedArgDefs.map(d => d.name).join(' '),
-            argDescriptions: macro.unnamedArgDefs.map(d => d.description || '').join(' '),
+            argNames: macro.unnamedArgDefs.map((d) => d.name).join(' '),
+            argDescriptions: macro.unnamedArgDefs.map((d) => d.description || '').join(' '),
         }));
 
         // Fuzzy search with weighted keys
@@ -235,7 +236,7 @@ export class MacroBrowser {
         ];
 
         const results = performFuzzySearch('macro-browser', searchData, keys, query);
-        const matchedNames = new Set(results.map(r => r.item.name));
+        const matchedNames = new Set(results.map((r) => r.item.name));
 
         // Filter items based on fuzzy results
         for (const [name, item] of this.itemMap) {
@@ -243,12 +244,12 @@ export class MacroBrowser {
         }
 
         // Hide empty category headers
-        this.dom.querySelectorAll('.macro-category-header').forEach(header => {
+        this.dom.querySelectorAll('.macro-category-header').forEach((header) => {
             if (!(header instanceof HTMLElement)) return;
             const category = header.dataset.category;
             const hasVisible = Array.from(this.itemMap.values())
-                .filter(item => item.dataset.macroName)
-                .some(item => {
+                .filter((item) => item.dataset.macroName)
+                .some((item) => {
                     const macro = MacroRegistry.getMacro(item.dataset.macroName);
                     return macro?.category === category && !item.classList.contains('isFiltered');
                 });
@@ -317,7 +318,10 @@ export function formatMacroSignature(macro) {
         if (macro.aliasOf) {
             // Replace all occurrences of the macro name with the alias for this list
             const escapedMainName = escapeRegex(macro.aliasOf);
-            return macro.displayOverride.replace(new RegExp(`(?<=[\\b{\\s])${escapedMainName}(?=[\\b}:\\s])`, 'g'), `${macro.name}`);
+            return macro.displayOverride.replace(
+                new RegExp(`(?<=[\\b{\\s])${escapedMainName}(?=[\\b}:\\s])`, 'g'),
+                `${macro.name}`,
+            );
         }
         return macro.displayOverride;
     }
@@ -368,7 +372,7 @@ export function createSourceIndicator(macro) {
 
     const titleParts = [
         macro.source.isExtension ? 'Extension' : 'Core',
-        macro.source.isThirdParty ? 'Third Party' : (macro.source.isExtension ? 'Built-in' : null),
+        macro.source.isThirdParty ? 'Third Party' : macro.source.isExtension ? 'Built-in' : null,
         macro.source.name,
     ].filter(Boolean);
     src.title = titleParts.join('\n');

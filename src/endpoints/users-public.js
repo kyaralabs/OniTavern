@@ -32,22 +32,25 @@ router.post('/list', async (_request, response) => {
         }
 
         /** @type {import('../users.js').User[]} */
-        const users = await storage.values(x => x.key.startsWith(KEY_PREFIX));
+        const users = await storage.values((x) => x.key.startsWith(KEY_PREFIX));
 
         /** @type {Promise<import('../users.js').UserViewModel>[]} */
         const viewModelPromises = users
-            .filter(x => x.enabled)
-            .map(user => new Promise(async (resolve) => {
-                getUserAvatar(user.handle).then(avatar =>
-                    resolve({
-                        handle: user.handle,
-                        name: user.name,
-                        created: user.created,
-                        avatar: avatar,
-                        password: !!user.password,
+            .filter((x) => x.enabled)
+            .map(
+                (user) =>
+                    new Promise(async (resolve) => {
+                        getUserAvatar(user.handle).then((avatar) =>
+                            resolve({
+                                handle: user.handle,
+                                name: user.name,
+                                created: user.created,
+                                avatar: avatar,
+                                password: !!user.password,
+                            }),
+                        );
                     }),
-                );
-            }));
+            );
 
         const viewModels = await Promise.all(viewModelPromises);
         viewModels.sort((x, y) => (x.created ?? 0) - (y.created ?? 0));
@@ -99,7 +102,9 @@ router.post('/login', async (request, response) => {
     } catch (error) {
         if (error instanceof RateLimiterRes) {
             console.error('Login failed: Rate limited from', getIpAddress(request, PREFER_REAL_IP_HEADER));
-            return retryAfter(response, error).status(429).send({ error: 'Too many attempts. Try again later or recover your password.' });
+            return retryAfter(response, error)
+                .status(429)
+                .send({ error: 'Too many attempts. Try again later or recover your password.' });
         }
 
         console.error('Login failed:', error);
@@ -139,7 +144,9 @@ router.post('/recover-step1', async (request, response) => {
     } catch (error) {
         if (error instanceof RateLimiterRes) {
             console.error('Recover step 1 failed: Rate limited from', getIpAddress(request, PREFER_REAL_IP_HEADER));
-            return retryAfter(response, error).status(429).send({ error: 'Too many attempts. Try again later or contact your admin.' });
+            return retryAfter(response, error)
+                .status(429)
+                .send({ error: 'Too many attempts. Try again later or contact your admin.' });
         }
 
         console.error('Recover step 1 failed:', error);
@@ -202,7 +209,9 @@ router.post('/recover-step2', async (request, response) => {
     } catch (error) {
         if (error instanceof RateLimiterRes) {
             console.error('Recover step 2 failed: Rate limited from', getIpAddress(request, PREFER_REAL_IP_HEADER));
-            return retryAfter(response, error).status(429).send({ error: 'Too many attempts. Try again later or contact your admin.' });
+            return retryAfter(response, error)
+                .status(429)
+                .send({ error: 'Too many attempts. Try again later or contact your admin.' });
         }
 
         console.error('Recover step 2 failed:', error);

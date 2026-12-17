@@ -24,10 +24,10 @@ class GSVITtsProvider {
     }
 
     languageLabels = {
-        'Multilingual': '多语种混合',
-        'Chinese': '中文',
-        'English': '英文',
-        'Japanese': '日文',
+        Multilingual: '多语种混合',
+        Chinese: '中文',
+        English: '英文',
+        Japanese: '日文',
         'Chinese-English': '中英混合',
         'Japanese-English': '日英混合',
     };
@@ -60,7 +60,6 @@ class GSVITtsProvider {
         this.characterList = characterList;
         this.voices = Object.keys(characterList);
     }
-
 
     get settingsHtml() {
         let html = `
@@ -119,7 +118,6 @@ class GSVITtsProvider {
         this.settings.provider_endpoint = $('#gsvi_tts_endpoint').val();
         this.settings.language = $('#gsvi_api_language').val();
 
-
         // Update the rest of TTS settings based on input fields
         this.settings.speed = parseFloat($('#gsvi_speed').val());
         this.settings.temperature = parseFloat($('#gsvi_temperature').val());
@@ -137,7 +135,6 @@ class GSVITtsProvider {
         $('#gsvi_top_p_output').text(this.settings.top_p);
         $('#gsvi_stream_chunk_size_output').text(this.settings.stream_chunk_size);
         $('#gsvi_batch_size_output').text(this.settings.batch_size);
-
 
         // Persist settings changes
         saveTtsProviderSettings();
@@ -175,21 +172,38 @@ class GSVITtsProvider {
         // Register event listeners to update settings on user interaction
         // (Similar to before, ensure event listeners for character and emotion selection are included)
         // Register input/change event listeners to update settings on user interaction
-        $('#gsvi_tts_endpoint').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_api_language').on('change', () => { this.onSettingsChange(); });
+        $('#gsvi_tts_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_api_language').on('change', () => {
+            this.onSettingsChange();
+        });
 
-        $('#gsvi_speed').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_temperature').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_top_k').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_top_p').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_batch_size').on('input', () => { this.onSettingsChange(); });
-        $('#gsvi_tts_streaming').on('change', () => { this.onSettingsChange(); });
-        $('#gsvi_stream_chunk_size').on('input', () => { this.onSettingsChange(); });
+        $('#gsvi_speed').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_temperature').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_top_k').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_top_p').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_batch_size').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_tts_streaming').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#gsvi_stream_chunk_size').on('input', () => {
+            this.onSettingsChange();
+        });
 
         await this.checkReady();
         console.debug('GSVI: Settings loaded');
     }
-
 
     // Perform a simple readiness check by trying to fetch voiceIds
     async checkReady() {
@@ -227,14 +241,12 @@ class GSVITtsProvider {
             await this.fetchCharacterList();
         }
         console.log(this.voices);
-        const voices = this.voices.map(x => ({ name: x, voice_id: x, preview_url: false, lang: 'zh-CN' }));
+        const voices = this.voices.map((x) => ({ name: x, voice_id: x, preview_url: false, lang: 'zh-CN' }));
         return voices;
     }
 
-
     async fetchTtsGeneration(inputText, voiceId) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
-
 
         const params = new URLSearchParams();
         params.append('text', inputText);
@@ -246,7 +258,6 @@ class GSVITtsProvider {
         params.append('top_p', this.settings.top_p.toString());
         params.append('temperature', this.settings.temperature.toString());
         params.append('stream', this.settings.stream.toString());
-
 
         return `${this.settings.provider_endpoint}/tts?${params.toString()}`;
     }

@@ -12,7 +12,7 @@ class ElevenLabsTtsProvider {
     defaultSettings = {
         stability: 0.75,
         similarity_boost: 0.75,
-        style_exaggeration: 0.00,
+        style_exaggeration: 0.0,
         speaker_boost: true,
         speed: 1.0,
         model: 'eleven_turbo_v2_5',
@@ -84,7 +84,7 @@ class ElevenLabsTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -139,7 +139,7 @@ class ElevenLabsTtsProvider {
         }
 
         $('#elevenlabs_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.ELEVENLABS]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -192,9 +192,15 @@ class ElevenLabsTtsProvider {
         const selectedFilesListElement = document.getElementById('elevenlabs_tts_selected_files_list');
         const cloneVoiceButton = document.getElementById('elevenlabs_tts_clone_voice_button');
         const uploadAudioFileButton = document.getElementById('upload_audio_file');
-        const voiceCloningNameInput = /** @type {HTMLInputElement} */ (document.getElementById('elevenlabs_tts_voice_cloning_name'));
-        const voiceCloningDescriptionInput = /** @type {HTMLInputElement} */ (document.getElementById('elevenlabs_tts_voice_cloning_description'));
-        const voiceCloningLabelsInput = /** @type {HTMLInputElement} */ (document.getElementById('elevenlabs_tts_voice_cloning_labels'));
+        const voiceCloningNameInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('elevenlabs_tts_voice_cloning_name')
+        );
+        const voiceCloningDescriptionInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('elevenlabs_tts_voice_cloning_description')
+        );
+        const voiceCloningLabelsInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('elevenlabs_tts_voice_cloning_labels')
+        );
 
         const updateCloneVoiceButtonVisibility = () => {
             cloneVoiceButton.style.display = audioFilesInput.files.length > 0 ? 'inline-block' : 'none';
@@ -254,9 +260,7 @@ class ElevenLabsTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            elevenVoice => elevenVoice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((elevenVoice) => elevenVoice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found in ElevenLabs account`;
         }

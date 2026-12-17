@@ -106,7 +106,9 @@ export class CommandLineParser {
      */
     parse(args) {
         const cliArguments = yargs(hideBin(args))
-            .usage('Usage: <your-start-script> [options]\nOptions that are not provided will be filled with config values.')
+            .usage(
+                'Usage: <your-start-script> [options]\nOptions that are not provided will be filled with config values.',
+            )
             .option('global', {
                 type: 'boolean',
                 default: null,
@@ -135,7 +137,8 @@ export class CommandLineParser {
             .option('dnsPreferIPv6', {
                 type: 'boolean',
                 default: null,
-                describe: 'Prefers IPv6 for DNS\nYou should probably have the enabled if you\'re on an IPv6 only network',
+                describe:
+                    "Prefers IPv6 for DNS\nYou should probably have the enabled if you're on an IPv6 only network",
             })
             .option('browserLaunchEnabled', {
                 type: 'boolean',
@@ -145,17 +148,20 @@ export class CommandLineParser {
             .option('browserLaunchHostname', {
                 type: 'string',
                 default: null,
-                describe: 'Sets the browser launch hostname, best left on \'auto\'.\nUse values like \'localhost\', \'st.example.com\'',
+                describe:
+                    "Sets the browser launch hostname, best left on 'auto'.\nUse values like 'localhost', 'st.example.com'",
             })
             .option('browserLaunchPort', {
                 type: 'number',
                 default: null,
-                describe: 'Overrides the port for browser launch with open your browser with this port and ignore what port the server is running on. -1 is use server port',
+                describe:
+                    'Overrides the port for browser launch with open your browser with this port and ignore what port the server is running on. -1 is use server port',
             })
             .option('browserLaunchAvoidLocalhost', {
                 type: 'boolean',
                 default: null,
-                describe: 'Avoids using \'localhost\' for browser launch in auto mode.\nUse if you don\'t have \'localhost\' in your hosts file',
+                describe:
+                    "Avoids using 'localhost' for browser launch in auto mode.\nUse if you don't have 'localhost' in your hosts file",
             })
             .option('listen', {
                 type: 'boolean',
@@ -270,9 +276,7 @@ export class CommandLineParser {
             console.warn(color.yellow('Warning: "--dataRoot" argument is ignored in global mode'));
         }
 
-        const configPath = isGlobal
-            ? defaultConfig.configPath
-            : (cliArguments.configPath ?? defaultConfig.configPath);
+        const configPath = isGlobal ? defaultConfig.configPath : (cliArguments.configPath ?? defaultConfig.configPath);
         if (isGlobal && !fs.existsSync(path.dirname(configPath))) {
             fs.mkdirSync(path.dirname(configPath), { recursive: true });
         }
@@ -286,7 +290,12 @@ export class CommandLineParser {
                 fs.mkdirSync(dataRoot, { recursive: true });
             }
         } catch (err) {
-            console.warn(color.yellow(`Warning: Failed to create data root directory at ${dataRoot}. Please make sure the path is correct and writable.`), err);
+            console.warn(
+                color.yellow(
+                    `Warning: Failed to create data root directory at ${dataRoot}. Please make sure the path is correct and writable.`,
+                ),
+                err,
+            );
         }
 
         /** @type {CommandLineArguments} */
@@ -295,41 +304,76 @@ export class CommandLineParser {
             dataRoot: dataRoot,
             port: cliArguments.port ?? getConfigValue('port', defaultConfig.port, 'number'),
             listen: cliArguments.listen ?? getConfigValue('listen', defaultConfig.listen, 'boolean'),
-            listenAddressIPv6: cliArguments.listenAddressIPv6 ?? getConfigValue('listenAddress.ipv6', defaultConfig.listenAddressIPv6),
-            listenAddressIPv4: cliArguments.listenAddressIPv4 ?? getConfigValue('listenAddress.ipv4', defaultConfig.listenAddressIPv4),
-            enableIPv4: stringToBool(cliArguments.enableIPv4) ?? stringToBool(getConfigValue('protocol.ipv4', defaultConfig.enableIPv4)) ?? defaultConfig.enableIPv4,
-            enableIPv6: stringToBool(cliArguments.enableIPv6) ?? stringToBool(getConfigValue('protocol.ipv6', defaultConfig.enableIPv6)) ?? defaultConfig.enableIPv6,
-            dnsPreferIPv6: cliArguments.dnsPreferIPv6 ?? getConfigValue('dnsPreferIPv6', defaultConfig.dnsPreferIPv6, 'boolean'),
-            heartbeatInterval: cliArguments.heartbeatInterval ?? getConfigValue('heartbeatInterval', defaultConfig.heartbeatInterval, 'number'),
-            browserLaunchEnabled: cliArguments.browserLaunchEnabled ?? cliArguments.autorun ?? getConfigValue('browserLaunch.enabled', defaultConfig.browserLaunchEnabled, 'boolean'),
-            browserLaunchHostname: cliArguments.browserLaunchHostname ?? cliArguments.autorunHostname ?? getConfigValue('browserLaunch.hostname', defaultConfig.browserLaunchHostname),
-            browserLaunchPort: cliArguments.browserLaunchPort ?? cliArguments.autorunPortOverride ?? getConfigValue('browserLaunch.port', defaultConfig.browserLaunchPort, 'number'),
-            browserLaunchAvoidLocalhost: cliArguments.browserLaunchAvoidLocalhost ?? cliArguments.avoidLocalhost ?? getConfigValue('browserLaunch.avoidLocalhost', defaultConfig.browserLaunchAvoidLocalhost, 'boolean'),
-            disableCsrf: cliArguments.disableCsrf ?? getConfigValue('disableCsrfProtection', defaultConfig.disableCsrf, 'boolean'),
+            listenAddressIPv6:
+                cliArguments.listenAddressIPv6 ?? getConfigValue('listenAddress.ipv6', defaultConfig.listenAddressIPv6),
+            listenAddressIPv4:
+                cliArguments.listenAddressIPv4 ?? getConfigValue('listenAddress.ipv4', defaultConfig.listenAddressIPv4),
+            enableIPv4:
+                stringToBool(cliArguments.enableIPv4) ??
+                stringToBool(getConfigValue('protocol.ipv4', defaultConfig.enableIPv4)) ??
+                defaultConfig.enableIPv4,
+            enableIPv6:
+                stringToBool(cliArguments.enableIPv6) ??
+                stringToBool(getConfigValue('protocol.ipv6', defaultConfig.enableIPv6)) ??
+                defaultConfig.enableIPv6,
+            dnsPreferIPv6:
+                cliArguments.dnsPreferIPv6 ?? getConfigValue('dnsPreferIPv6', defaultConfig.dnsPreferIPv6, 'boolean'),
+            heartbeatInterval:
+                cliArguments.heartbeatInterval ??
+                getConfigValue('heartbeatInterval', defaultConfig.heartbeatInterval, 'number'),
+            browserLaunchEnabled:
+                cliArguments.browserLaunchEnabled ??
+                cliArguments.autorun ??
+                getConfigValue('browserLaunch.enabled', defaultConfig.browserLaunchEnabled, 'boolean'),
+            browserLaunchHostname:
+                cliArguments.browserLaunchHostname ??
+                cliArguments.autorunHostname ??
+                getConfigValue('browserLaunch.hostname', defaultConfig.browserLaunchHostname),
+            browserLaunchPort:
+                cliArguments.browserLaunchPort ??
+                cliArguments.autorunPortOverride ??
+                getConfigValue('browserLaunch.port', defaultConfig.browserLaunchPort, 'number'),
+            browserLaunchAvoidLocalhost:
+                cliArguments.browserLaunchAvoidLocalhost ??
+                cliArguments.avoidLocalhost ??
+                getConfigValue('browserLaunch.avoidLocalhost', defaultConfig.browserLaunchAvoidLocalhost, 'boolean'),
+            disableCsrf:
+                cliArguments.disableCsrf ??
+                getConfigValue('disableCsrfProtection', defaultConfig.disableCsrf, 'boolean'),
             ssl: cliArguments.ssl ?? getConfigValue('ssl.enabled', defaultConfig.ssl, 'boolean'),
             certPath: cliArguments.certPath ?? getConfigValue('ssl.certPath', defaultConfig.certPath),
             keyPath: cliArguments.keyPath ?? getConfigValue('ssl.keyPath', defaultConfig.keyPath),
-            keyPassphrase: cliArguments.keyPassphrase ?? getConfigValue('ssl.keyPassphrase', defaultConfig.keyPassphrase),
-            whitelistMode: cliArguments.whitelist ?? getConfigValue('whitelistMode', defaultConfig.whitelistMode, 'boolean'),
-            basicAuthMode: cliArguments.basicAuthMode ?? getConfigValue('basicAuthMode', defaultConfig.basicAuthMode, 'boolean'),
-            enableKeepAlive: cliArguments.enableKeepAlive ?? getConfigValue('enableKeepAlive', defaultConfig.enableKeepAlive, 'boolean'),
-            requestProxyEnabled: cliArguments.requestProxyEnabled ?? getConfigValue('requestProxy.enabled', defaultConfig.requestProxyEnabled, 'boolean'),
-            requestProxyUrl: cliArguments.requestProxyUrl ?? getConfigValue('requestProxy.url', defaultConfig.requestProxyUrl),
-            requestProxyBypass: cliArguments.requestProxyBypass ?? getConfigValue('requestProxy.bypass', defaultConfig.requestProxyBypass),
+            keyPassphrase:
+                cliArguments.keyPassphrase ?? getConfigValue('ssl.keyPassphrase', defaultConfig.keyPassphrase),
+            whitelistMode:
+                cliArguments.whitelist ?? getConfigValue('whitelistMode', defaultConfig.whitelistMode, 'boolean'),
+            basicAuthMode:
+                cliArguments.basicAuthMode ?? getConfigValue('basicAuthMode', defaultConfig.basicAuthMode, 'boolean'),
+            enableKeepAlive:
+                cliArguments.enableKeepAlive ??
+                getConfigValue('enableKeepAlive', defaultConfig.enableKeepAlive, 'boolean'),
+            requestProxyEnabled:
+                cliArguments.requestProxyEnabled ??
+                getConfigValue('requestProxy.enabled', defaultConfig.requestProxyEnabled, 'boolean'),
+            requestProxyUrl:
+                cliArguments.requestProxyUrl ?? getConfigValue('requestProxy.url', defaultConfig.requestProxyUrl),
+            requestProxyBypass:
+                cliArguments.requestProxyBypass ??
+                getConfigValue('requestProxy.bypass', defaultConfig.requestProxyBypass),
             getIPv4ListenUrl: function () {
                 const isValid = net.isIPv4(this.listenAddressIPv4);
                 return new URL(
                     (this.ssl ? 'https://' : 'http://') +
-                    (this.listen ? (isValid ? this.listenAddressIPv4 : '0.0.0.0') : '127.0.0.1') +
-                    (':' + this.port),
+                        (this.listen ? (isValid ? this.listenAddressIPv4 : '0.0.0.0') : '127.0.0.1') +
+                        (':' + this.port),
                 );
             },
             getIPv6ListenUrl: function () {
                 const isValid = net.isIPv6(this.listenAddressIPv6);
                 return new URL(
                     (this.ssl ? 'https://' : 'http://') +
-                    (this.listen ? (isValid ? this.listenAddressIPv6 : '[::]') : '[::1]') +
-                    (':' + this.port),
+                        (this.listen ? (isValid ? this.listenAddressIPv6 : '[::]') : '[::1]') +
+                        (':' + this.port),
                 );
             },
             getBrowserLaunchHostname: async function ({ useIPv6, useIPv4 }) {
@@ -350,23 +394,30 @@ export class CommandLineParser {
                 return this.browserLaunchHostname;
             },
             getBrowserLaunchUrl: function (hostname) {
-                const browserLaunchPort = (this.browserLaunchPort >= 0) ? this.browserLaunchPort : this.port;
-                return new URL(
-                    (this.ssl ? 'https://' : 'http://') +
-                    (hostname) +
-                    (':') +
-                    (browserLaunchPort),
-                );
+                const browserLaunchPort = this.browserLaunchPort >= 0 ? this.browserLaunchPort : this.port;
+                return new URL((this.ssl ? 'https://' : 'http://') + hostname + ':' + browserLaunchPort);
             },
         };
 
         if (!this.booleanAutoOptions.includes(result.enableIPv6)) {
-            console.warn(color.red('`protocol: ipv6` option invalid'), '\n use:', this.booleanAutoOptions, '\n setting to:', defaultConfig.enableIPv6);
+            console.warn(
+                color.red('`protocol: ipv6` option invalid'),
+                '\n use:',
+                this.booleanAutoOptions,
+                '\n setting to:',
+                defaultConfig.enableIPv6,
+            );
             result.enableIPv6 = defaultConfig.enableIPv6;
         }
 
         if (!this.booleanAutoOptions.includes(result.enableIPv4)) {
-            console.warn(color.red('`protocol: ipv4` option invalid'), '\n use:', this.booleanAutoOptions, '\n setting to:', defaultConfig.enableIPv4);
+            console.warn(
+                color.red('`protocol: ipv4` option invalid'),
+                '\n use:',
+                this.booleanAutoOptions,
+                '\n setting to:',
+                defaultConfig.enableIPv4,
+            );
             result.enableIPv4 = defaultConfig.enableIPv4;
         }
 

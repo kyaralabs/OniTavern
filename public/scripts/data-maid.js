@@ -208,27 +208,29 @@ class DataMaidDialog {
             description: description,
             totalSize: humanFileSize(items.reduce((sum, item) => sum + item.size, 0)),
             totalItems: items.length,
-            items: items.sort((a, b) => b.mtime - a.mtime).map(item => ({
-                ...item,
-                size: humanFileSize(item.size),
-                date: timestampToMoment(item.mtime).format('L LT'),
-            })),
+            items: items
+                .sort((a, b) => b.mtime - a.mtime)
+                .map((item) => ({
+                    ...item,
+                    size: humanFileSize(item.size),
+                    date: timestampToMoment(item.mtime).format('L LT'),
+                })),
         };
 
         const template = await renderTemplateAsync('dataMaidCategory', viewModel);
         const categoryElement = document.createElement('div');
         categoryElement.innerHTML = template;
-        categoryElement.querySelectorAll('.dataMaidItemView').forEach(button => {
+        categoryElement.querySelectorAll('.dataMaidItemView').forEach((button) => {
             button.addEventListener('click', async () => {
                 const item = button.closest('.dataMaidItem');
                 const hash = item?.getAttribute('data-hash');
-                const itemName = items.find(i => i.hash === hash)?.name;
+                const itemName = items.find((i) => i.hash === hash)?.name;
                 if (hash) {
                     await this.view(prop, hash, itemName);
                 }
             });
         });
-        categoryElement.querySelectorAll('.dataMaidItemDownload').forEach(button => {
+        categoryElement.querySelectorAll('.dataMaidItemDownload').forEach((button) => {
             button.addEventListener('click', async () => {
                 const item = button.closest('.dataMaidItem');
                 const hash = item?.getAttribute('data-hash');
@@ -237,33 +239,42 @@ class DataMaidDialog {
                 }
             });
         });
-        categoryElement.querySelectorAll('.dataMaidDeleteAll').forEach(button => {
+        categoryElement.querySelectorAll('.dataMaidDeleteAll').forEach((button) => {
             button.addEventListener('click', async (event) => {
                 event.stopPropagation();
-                const confirm = await Popup.show.confirm(t`Are you sure?`, t`This will permanently delete all files in this category. THIS CANNOT BE UNDONE!`);
+                const confirm = await Popup.show.confirm(
+                    t`Are you sure?`,
+                    t`This will permanently delete all files in this category. THIS CANNOT BE UNDONE!`,
+                );
                 if (!confirm) {
                     return;
                 }
 
-                const hashes = items.map(item => item.hash).filter(hash => hash);
+                const hashes = items.map((item) => item.hash).filter((hash) => hash);
                 await this.delete(hashes);
 
                 categoryElement.remove();
                 this.displayEmptyPlaceholder();
             });
         });
-        categoryElement.querySelectorAll('.dataMaidItemDelete').forEach(button => {
+        categoryElement.querySelectorAll('.dataMaidItemDelete').forEach((button) => {
             button.addEventListener('click', async () => {
                 const item = button.closest('.dataMaidItem');
                 const hash = item?.getAttribute('data-hash');
                 if (hash) {
-                    const confirm = await Popup.show.confirm(t`Are you sure?`, t`This will permanently delete the file. THIS CANNOT BE UNDONE!`);
+                    const confirm = await Popup.show.confirm(
+                        t`Are you sure?`,
+                        t`This will permanently delete the file. THIS CANNOT BE UNDONE!`,
+                    );
                     if (!confirm) {
                         return;
                     }
                     if (await this.delete([hash])) {
                         item.remove();
-                        items.splice(items.findIndex(i => i.hash === hash), 1);
+                        items.splice(
+                            items.findIndex((i) => i.hash === hash),
+                            1,
+                        );
                         if (items.length === 0) {
                             categoryElement.remove();
                             this.displayEmptyPlaceholder();
@@ -292,7 +303,7 @@ class DataMaidDialog {
      * @private
      */
     async download(items, hash) {
-        const item = items.find(i => i.hash === hash);
+        const item = items.find((i) => i.hash === hash);
         if (!item) {
             return;
         }
@@ -315,9 +326,7 @@ class DataMaidDialog {
     async view(prop, hash, name) {
         const url = this.getViewUrl(hash);
         const isImage = ['images', 'avatarThumbnails', 'backgroundThumbnails'].includes(prop);
-        const element = isImage
-            ? await this.getViewElement(url, name)
-            : await this.getTextViewElement(url);
+        const element = isImage ? await this.getViewElement(url, name) : await this.getTextViewElement(url);
         await callGenericPopup(element, POPUP_TYPE.DISPLAY, '', { large: true, wide: true });
     }
 

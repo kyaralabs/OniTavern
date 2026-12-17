@@ -53,12 +53,12 @@ function triggerAutoSave(handle) {
 function readAndParseFromDirectory(directoryPath, fileExtension = '.json') {
     const files = fs
         .readdirSync(directoryPath)
-        .filter(x => path.parse(x).ext == fileExtension)
+        .filter((x) => path.parse(x).ext == fileExtension)
         .sort();
 
     const parsedFiles = [];
 
-    files.forEach(item => {
+    files.forEach((item) => {
         try {
             const file = fs.readFileSync(path.join(directoryPath, item), 'utf-8');
             parsedFiles.push(fileExtension == '.json' ? JSON.parse(file) : file);
@@ -89,17 +89,16 @@ export function getSettingsBackupFilePrefix(handle) {
 }
 
 function readPresetsFromDirectory(directoryPath, options = {}) {
-    const {
-        sortFunction,
-        removeFileExtension = false,
-        fileExtension = '.json',
-    } = options;
+    const { sortFunction, removeFileExtension = false, fileExtension = '.json' } = options;
 
-    const files = fs.readdirSync(directoryPath).sort(sortFunction).filter(x => path.parse(x).ext == fileExtension);
+    const files = fs
+        .readdirSync(directoryPath)
+        .sort(sortFunction)
+        .filter((x) => path.parse(x).ext == fileExtension);
     const fileContents = [];
     const fileNames = [];
 
-    files.forEach(item => {
+    files.forEach((item) => {
         try {
             const file = fs.readFileSync(path.join(directoryPath, item), 'utf8');
             JSON.parse(file);
@@ -139,7 +138,10 @@ function backupUserSettings(handle, preventDuplicates) {
         return;
     }
 
-    const backupFile = path.join(userDirectories.backups, `${getSettingsBackupFilePrefix(handle)}${generateTimestamp()}.json`);
+    const backupFile = path.join(
+        userDirectories.backups,
+        `${getSettingsBackupFilePrefix(handle)}${generateTimestamp()}.json`,
+    );
     const sourceFile = path.join(userDirectories.root, SETTINGS_FILE);
 
     if (preventDuplicates && isDuplicateBackup(handle, sourceFile)) {
@@ -190,9 +192,10 @@ function areFilesEqual(file1, file2) {
  */
 function getLatestBackup(handle) {
     const userDirectories = getUserDirectories(handle);
-    const backupFiles = fs.readdirSync(userDirectories.backups)
-        .filter(x => x.startsWith(getSettingsBackupFilePrefix(handle)))
-        .map(x => ({ name: x, ctime: fs.statSync(path.join(userDirectories.backups, x)).ctimeMs }));
+    const backupFiles = fs
+        .readdirSync(userDirectories.backups)
+        .filter((x) => x.startsWith(getSettingsBackupFilePrefix(handle)))
+        .map((x) => ({ name: x, ctime: fs.statSync(path.join(userDirectories.backups, x)).ctimeMs }));
     const latestBackup = backupFiles.sort((a, b) => b.ctime - a.ctime)[0]?.name;
     if (!latestBackup) {
         return null;
@@ -225,16 +228,19 @@ router.post('/get', (request, response) => {
     }
 
     // OpenAI Settings
-    const { fileContents: openai_settings, fileNames: openai_setting_names }
-        = readPresetsFromDirectory(request.user.directories.openAI_Settings, {
-            sortFunction: sortByName(request.user.directories.openAI_Settings), removeFileExtension: true,
-        });
+    const { fileContents: openai_settings, fileNames: openai_setting_names } = readPresetsFromDirectory(
+        request.user.directories.openAI_Settings,
+        {
+            sortFunction: sortByName(request.user.directories.openAI_Settings),
+            removeFileExtension: true,
+        },
+    );
 
     const worldFiles = fs
         .readdirSync(request.user.directories.worlds)
-        .filter(file => path.extname(file).toLowerCase() === '.json')
+        .filter((file) => path.extname(file).toLowerCase() === '.json')
         .sort((a, b) => a.localeCompare(b));
-    const world_names = worldFiles.map(item => path.parse(item).name);
+    const world_names = worldFiles.map((item) => path.parse(item).name);
 
     const themes = readAndParseFromDirectory(request.user.directories.themes);
     const movingUIPresets = readAndParseFromDirectory(request.user.directories.movingUI);
@@ -266,9 +272,9 @@ router.post('/get-snapshots', async (request, response) => {
     try {
         const snapshots = fs.readdirSync(request.user.directories.backups);
         const userFilesPattern = getSettingsBackupFilePrefix(request.user.profile.handle);
-        const userSnapshots = snapshots.filter(x => x.startsWith(userFilesPattern));
+        const userSnapshots = snapshots.filter((x) => x.startsWith(userFilesPattern));
 
-        const result = userSnapshots.map(x => {
+        const result = userSnapshots.map((x) => {
             const stat = fs.statSync(path.join(request.user.directories.backups, x));
             return { date: stat.ctimeMs, name: x, size: stat.size };
         });

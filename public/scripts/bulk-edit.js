@@ -43,7 +43,9 @@ function onEditButtonClick() {
  */
 function onSelectAllButtonClick() {
     console.log('Bulk select all button clicked');
-    const characters = Array.from(document.querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.characterClass));
+    const characters = Array.from(
+        document.querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.characterClass),
+    );
     let atLeastOneSelected = false;
     for (const character of characters) {
         const checked = $(character).find('.bulk_select_checkbox:checked').length > 0;
@@ -83,14 +85,15 @@ function enableBulkSelect() {
         if ($(el).find('.bulk_select_checkbox').length > 0) {
             return;
         }
-        const checkbox = $('<input type=\'checkbox\' class=\'bulk_select_checkbox\'>');
+        const checkbox = $("<input type='checkbox' class='bulk_select_checkbox'>");
         checkbox.on('change', () => {
             // Do something when the checkbox is changed
         });
         $(el).prepend(checkbox);
     });
-    $('#rm_print_characters_block.group_overlay_mode_select .bogus_folder_select, #rm_print_characters_block.group_overlay_mode_select .group_select')
-        .addClass('disabled');
+    $(
+        '#rm_print_characters_block.group_overlay_mode_select .bogus_folder_select, #rm_print_characters_block.group_overlay_mode_select .group_select',
+    ).addClass('disabled');
 
     $('#rm_print_characters_block').addClass('bulk_select');
     // We also need to disable the default click event for the character_select divs
@@ -104,8 +107,9 @@ function enableBulkSelect() {
  */
 function disableBulkSelect() {
     $('.bulk_select_checkbox').remove();
-    $('#rm_print_characters_block.group_overlay_mode_select .bogus_folder_select, #rm_print_characters_block.group_overlay_mode_select .group_select')
-        .removeClass('disabled');
+    $(
+        '#rm_print_characters_block.group_overlay_mode_select .bogus_folder_select, #rm_print_characters_block.group_overlay_mode_select .group_select',
+    ).removeClass('disabled');
     $('#rm_print_characters_block').removeClass('bulk_select');
 }
 

@@ -5,15 +5,55 @@ export { OpenAITtsProvider };
 
 class OpenAITtsProvider {
     static voices = [
-        { name: 'Alloy', voice_id: 'alloy', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/alloy.wav' },
+        {
+            name: 'Alloy',
+            voice_id: 'alloy',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/alloy.wav',
+        },
         { name: 'Ash', voice_id: 'ash', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/ash.wav' },
-        { name: 'Coral', voice_id: 'coral', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/coral.wav' },
-        { name: 'Echo', voice_id: 'echo', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/echo.wav' },
-        { name: 'Fable', voice_id: 'fable', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/fable.wav' },
-        { name: 'Onyx', voice_id: 'onyx', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/onyx.wav' },
-        { name: 'Nova', voice_id: 'nova', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/nova.wav' },
-        { name: 'Sage', voice_id: 'sage', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/sage.wav' },
-        { name: 'Shimmer', voice_id: 'shimmer', lang: 'en-US', preview_url: 'https://cdn.openai.com/API/docs/audio/shimmer.wav' },
+        {
+            name: 'Coral',
+            voice_id: 'coral',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/coral.wav',
+        },
+        {
+            name: 'Echo',
+            voice_id: 'echo',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/echo.wav',
+        },
+        {
+            name: 'Fable',
+            voice_id: 'fable',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/fable.wav',
+        },
+        {
+            name: 'Onyx',
+            voice_id: 'onyx',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/onyx.wav',
+        },
+        {
+            name: 'Nova',
+            voice_id: 'nova',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/nova.wav',
+        },
+        {
+            name: 'Sage',
+            voice_id: 'sage',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/sage.wav',
+        },
+        {
+            name: 'Shimmer',
+            voice_id: 'shimmer',
+            lang: 'en-US',
+            preview_url: 'https://cdn.openai.com/API/docs/audio/shimmer.wav',
+        },
     ];
 
     settings;
@@ -146,7 +186,9 @@ class OpenAITtsProvider {
     }
 
     populateCharacterInstructions() {
-        const currentCharacters = $('.tts_voicemap_block_char span').map((i, el) => $(el).text()).get();
+        const currentCharacters = $('.tts_voicemap_block_char span')
+            .map((i, el) => $(el).text())
+            .get();
 
         $('#openai-character-instructions').empty();
 
@@ -197,7 +239,9 @@ class OpenAITtsProvider {
             throw 'TTS Voice name not provided';
         }
 
-        const voice = OpenAITtsProvider.voices.find(voice => voice.voice_id === voiceName || voice.name === voiceName);
+        const voice = OpenAITtsProvider.voices.find(
+            (voice) => voice.voice_id === voiceName || voice.name === voiceName,
+        );
 
         if (!voice) {
             throw `TTS Voice not found: ${voiceName}`;
@@ -223,10 +267,10 @@ class OpenAITtsProvider {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
 
         const requestBody = {
-            'text': inputText,
-            'voice': voiceId,
-            'model': this.settings.model,
-            'speed': this.settings.speed,
+            text: inputText,
+            voice: voiceId,
+            model: this.settings.model,
+            speed: this.settings.speed,
         };
 
         if (this.settings.model === 'gpt-4o-mini-tts' && characterName) {

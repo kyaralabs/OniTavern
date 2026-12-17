@@ -59,7 +59,15 @@ export class SlashCommandEnumValue {
      * @param {(input:string)=>string?} valueProvider - A function returning a value to be used in autocomplete instead of the enum value. "input" is the part of the text that is getting auto completed. By default, values with a valueProvider will not be selectable in the autocomplete (with tab/enter).
      * @param {boolean?} makeSelectable - Set to true to make the value selectable (through tab/enter) even though a valueProvider exists.
      */
-    constructor(value, description = null, type = 'enum', typeIcon = '◊', matchProvider = null, valueProvider = null, makeSelectable = false) {
+    constructor(
+        value,
+        description = null,
+        type = 'enum',
+        typeIcon = '◊',
+        matchProvider = null,
+        valueProvider = null,
+        makeSelectable = false,
+    ) {
         this.value = value;
         this.description = description;
         this.type = type ?? 'enum';

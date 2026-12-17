@@ -7,18 +7,15 @@ export class AutoExecuteHandler {
 
     /** @type {Boolean[]}*/ preventAutoExecuteStack = [];
 
-
-    constructor(/** @type {QuickReplySettings} */settings) {
+    constructor(/** @type {QuickReplySettings} */ settings) {
         this.settings = settings;
     }
-
 
     checkExecute() {
         return this.settings.isEnabled && !this.preventAutoExecuteStack.slice(-1)[0];
     }
 
-
-    async performAutoExecute(/** @type {QuickReply[]} */qrList) {
+    async performAutoExecute(/** @type {QuickReply[]} */ qrList) {
         for (const qr of qrList) {
             this.preventAutoExecuteStack.push(qr.preventAutoExecute);
             try {
@@ -31,11 +28,14 @@ export class AutoExecuteHandler {
         }
     }
 
-
     getCommands(eventName) {
         const getFromConfig = (config) => {
             // This safely handles cases where a link exists but the set hasn't been loaded (link.set is null)
-            return config?.setList?.map(link => link.set ? link.set.qrList.filter(qr => qr[eventName]) : [])?.flat() ?? [];
+            return (
+                config?.setList
+                    ?.map((link) => (link.set ? link.set.qrList.filter((qr) => qr[eventName]) : []))
+                    ?.flat() ?? []
+            );
         };
         return [
             ...getFromConfig(this.settings.config),
@@ -84,13 +84,19 @@ export class AutoExecuteHandler {
      */
     async handleWIActivation(entries) {
         if (!this.checkExecute() || !Array.isArray(entries) || entries.length === 0) return;
-        const automationIds = entries.map(entry => entry.automationId).filter(Boolean);
+        const automationIds = entries.map((entry) => entry.automationId).filter(Boolean);
         if (automationIds.length === 0) return;
 
         const getFromConfig = (config) => {
-            return config?.setList
-                ?.map(link => link.set ? link.set.qrList.filter(qr => qr.automationId && automationIds.includes(qr.automationId)) : [])
-                ?.flat() ?? [];
+            return (
+                config?.setList
+                    ?.map((link) =>
+                        link.set
+                            ? link.set.qrList.filter((qr) => qr.automationId && automationIds.includes(qr.automationId))
+                            : [],
+                    )
+                    ?.flat() ?? []
+            );
         };
 
         const qrList = [

@@ -1,7 +1,17 @@
+import { moment } from '../lib.js';
 import {
-    moment,
-} from '../lib.js';
-import { chat, closeMessageEditor, event_types, eventSource, messageFormatting, saveChatConditional, saveChatDebounced, saveSettingsDebounced, substituteParams, syncMesToSwipe, updateMessageBlock } from '../script.js';
+    chat,
+    closeMessageEditor,
+    event_types,
+    eventSource,
+    messageFormatting,
+    saveChatConditional,
+    saveChatDebounced,
+    saveSettingsDebounced,
+    substituteParams,
+    syncMesToSwipe,
+    updateMessageBlock,
+} from '../script.js';
 import { getRegexedString, regex_placement } from './extensions/regex/engine.js';
 import { getCurrentLocale, t, translate } from './i18n.js';
 import { macros, MacroCategory } from './macros/macro-system.js';
@@ -10,12 +20,24 @@ import { Popup } from './popup.js';
 import { performFuzzySearch, power_user } from './power-user.js';
 import { getPresetManager } from './preset-manager.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { applyStreamFadeIn } from './util/stream-fadein.js';
-import { copyText, escapeRegex, isFalseBoolean, isTrueBoolean, setDatasetProperty, stringToRange, trimSpaces } from './utils.js';
+import {
+    copyText,
+    escapeRegex,
+    isFalseBoolean,
+    isTrueBoolean,
+    setDatasetProperty,
+    stringToRange,
+    trimSpaces,
+} from './utils.js';
 
 /**
  * @typedef {object} ReasoningTemplate
@@ -111,10 +133,7 @@ function toggleReasoningAutoExpand() {
  * @param {string|null} [options.chatCompletionSource] Override for chat completion source
  * @returns {string} Extracted reasoning
  */
-export function extractReasoningFromData(data, {
-    ignoreShowThoughts = false,
-    chatCompletionSource = null,
-} = {}) {
+export function extractReasoningFromData(data, { ignoreShowThoughts = false, chatCompletionSource = null } = {}) {
     if (!ignoreShowThoughts && !oai_settings.show_thoughts) {
         return '';
     }
@@ -124,16 +143,29 @@ export function extractReasoningFromData(data, {
         case chat_completion_sources.XAI:
             return data?.choices?.[0]?.message?.reasoning_content ?? '';
         case chat_completion_sources.OPENROUTER:
-            return data?.choices?.[0]?.message?.reasoning
-                ?? data?.choices?.[0]?.message?.reasoning_content
-                ?? '';
+            return data?.choices?.[0]?.message?.reasoning ?? data?.choices?.[0]?.message?.reasoning_content ?? '';
         case chat_completion_sources.MAKERSUITE:
         case chat_completion_sources.VERTEXAI:
-            return data?.responseContent?.parts?.filter(part => part.thought)?.map(part => part.text)?.join('\n\n') ?? '';
+            return (
+                data?.responseContent?.parts
+                    ?.filter((part) => part.thought)
+                    ?.map((part) => part.text)
+                    ?.join('\n\n') ?? ''
+            );
         case chat_completion_sources.CLAUDE:
-            return data?.content?.filter(part => part.type === 'thinking')?.map(part => part.thinking)?.join('\n\n') ?? '';
+            return (
+                data?.content
+                    ?.filter((part) => part.type === 'thinking')
+                    ?.map((part) => part.thinking)
+                    ?.join('\n\n') ?? ''
+            );
         case chat_completion_sources.MISTRALAI:
-            return data?.choices?.[0]?.message?.content?.[0]?.thinking?.map(part => part.text)?.filter(x => x)?.join('\n\n') ?? '';
+            return (
+                data?.choices?.[0]?.message?.content?.[0]?.thinking
+                    ?.map((part) => part.text)
+                    ?.filter((x) => x)
+                    ?.join('\n\n') ?? ''
+            );
         case chat_completion_sources.AIMLAPI:
         case chat_completion_sources.POLLINATIONS:
         case chat_completion_sources.MOONSHOT:
@@ -146,9 +178,7 @@ export function extractReasoningFromData(data, {
         case chat_completion_sources.WORKERS_AI:
         case chat_completion_sources.FIREWORKS:
         case chat_completion_sources.CUSTOM: {
-            return data?.choices?.[0]?.message?.reasoning_content
-                ?? data?.choices?.[0]?.message?.reasoning
-                ?? '';
+            return data?.choices?.[0]?.message?.reasoning_content ?? data?.choices?.[0]?.message?.reasoning ?? '';
         }
     }
 
@@ -163,9 +193,7 @@ export function extractReasoningFromData(data, {
  * @param {string|null} [options.chatCompletionSource] Override for chat completion source
  * @returns {string?} Encrypted signature of the reasoning text
  */
-export function extractReasoningSignatureFromData(data, {
-    chatCompletionSource = null,
-} = {}) {
+export function extractReasoningSignatureFromData(data, { chatCompletionSource = null } = {}) {
     // Only Gemini models use thought signatures (via MakerSuite/VertexAI or OpenRouter)
     const source = chatCompletionSource ?? oai_settings.chat_completion_source;
     const isGemini = source === chat_completion_sources.MAKERSUITE || source === chat_completion_sources.VERTEXAI;
@@ -234,7 +262,6 @@ export function updateReasoningUI(messageIdOrElement, { reset = false } = {}) {
     handler.initHandleMessage(messageIdOrElement, { reset });
 }
 
-
 /**
  * Enum for representing the state of reasoning
  * @readonly
@@ -300,7 +327,9 @@ export class ReasoningHandler {
         this.reasoning = promptReasoning.prefixReasoning;
         this.state = promptReasoning.prefixIncomplete ? ReasoningState.None : ReasoningState.Done;
         this.startTime = this.initialTime;
-        this.endTime = promptReasoning.prefixDuration ? new Date(this.initialTime.getTime() + promptReasoning.prefixDuration) : null;
+        this.endTime = promptReasoning.prefixDuration
+            ? new Date(this.initialTime.getTime() + promptReasoning.prefixDuration)
+            : null;
     }
 
     /**
@@ -316,11 +345,12 @@ export class ReasoningHandler {
      */
     initHandleMessage(messageIdOrElement, { reset = false } = {}) {
         /** @type {HTMLElement} */
-        const messageElement = typeof messageIdOrElement === 'number'
-            ? document.querySelector(`#chat [mesid="${messageIdOrElement}"]`)
-            : messageIdOrElement instanceof HTMLElement
-                ? messageIdOrElement
-                : $(messageIdOrElement)[0];
+        const messageElement =
+            typeof messageIdOrElement === 'number'
+                ? document.querySelector(`#chat [mesid="${messageIdOrElement}"]`)
+                : messageIdOrElement instanceof HTMLElement
+                  ? messageIdOrElement
+                  : $(messageIdOrElement)[0];
         const messageId = Number(messageElement.getAttribute('mesid'));
 
         if (isNaN(messageId) || !chat[messageId]) return;
@@ -394,7 +424,7 @@ export class ReasoningHandler {
             return false;
         }
 
-        reasoning = allowReset ? reasoning ?? this.reasoning : reasoning || this.reasoning;
+        reasoning = allowReset ? (reasoning ?? this.reasoning) : reasoning || this.reasoning;
         reasoning = trimSpaces(reasoning);
 
         // Ensure the chat extra exists
@@ -406,18 +436,23 @@ export class ReasoningHandler {
         const reasoningChanged = extra.reasoning !== reasoning;
         this.reasoning = getRegexedString(reasoning ?? '', regex_placement.REASONING);
 
-        this.type = (this.#isParsingReasoning || this.#parsingReasoningMesStartIndex) ? ReasoningType.Parsed : ReasoningType.Model;
+        this.type =
+            this.#isParsingReasoning || this.#parsingReasoningMesStartIndex
+                ? ReasoningType.Parsed
+                : ReasoningType.Model;
 
         if (persist) {
             // Build and save the reasoning data to message extras
             extra.reasoning = this.reasoning;
             extra.reasoning_duration = this.getDuration();
-            extra.reasoning_type = (this.#isParsingReasoning || this.#parsingReasoningMesStartIndex) ? ReasoningType.Parsed : ReasoningType.Model;
+            extra.reasoning_type =
+                this.#isParsingReasoning || this.#parsingReasoningMesStartIndex
+                    ? ReasoningType.Parsed
+                    : ReasoningType.Model;
         }
 
         return reasoningChanged;
     }
-
 
     /**
      * Handles processing of reasoning for a message.
@@ -432,8 +467,7 @@ export class ReasoningHandler {
     async process(messageId, mesChanged, promptReasoning) {
         mesChanged = this.#autoParseReasoningFromMessage(messageId, mesChanged, promptReasoning);
 
-        if (!this.reasoning && !this.#isHiddenReasoningModel)
-            return;
+        if (!this.reasoning && !this.#isHiddenReasoningModel) return;
 
         // Ensure reasoning string is updated and regexes are applied correctly
         const reasoningChanged = this.updateReasoning(messageId, null, { persist: true });
@@ -442,7 +476,11 @@ export class ReasoningHandler {
             this.state = ReasoningState.Thinking;
             this.startTime = this.initialTime;
         }
-        if ((this.#isHiddenReasoningModel || !reasoningChanged) && mesChanged && this.state === ReasoningState.Thinking) {
+        if (
+            (this.#isHiddenReasoningModel || !reasoningChanged) &&
+            mesChanged &&
+            this.state === ReasoningState.Thinking
+        ) {
             this.endTime = new Date();
             await this.finish(messageId);
         }
@@ -456,16 +494,16 @@ export class ReasoningHandler {
      * @returns {boolean} Whether the message has changed after reasoning parsing
      */
     #autoParseReasoningFromMessage(messageId, mesChanged, promptReasoning) {
-        if (!power_user.reasoning.auto_parse)
-            return;
-        if (!power_user.reasoning.prefix || !power_user.reasoning.suffix)
-            return mesChanged;
+        if (!power_user.reasoning.auto_parse) return;
+        if (!power_user.reasoning.prefix || !power_user.reasoning.suffix) return mesChanged;
 
         /** @type {ChatMessage} */
         const message = chat[messageId];
         if (!message) return mesChanged;
 
-        const parseTarget = promptReasoning?.prefixIncomplete ? (promptReasoning.prefixReasoningFormatted + message.mes) : message.mes;
+        const parseTarget = promptReasoning?.prefixIncomplete
+            ? promptReasoning.prefixReasoningFormatted + message.mes
+            : message.mes;
 
         // If we are done with reasoning parse, we just split the message correctly so the reasoning doesn't show up inside of it.
         if (this.#parsingReasoningMesStartIndex) {
@@ -475,7 +513,10 @@ export class ReasoningHandler {
 
         if (this.state === ReasoningState.None || this.#isHiddenReasoningModel) {
             // If streamed message starts with the opening, cut it out and put all inside reasoning
-            if (parseTarget.startsWith(power_user.reasoning.prefix) && parseTarget.length > power_user.reasoning.prefix.length) {
+            if (
+                parseTarget.startsWith(power_user.reasoning.prefix) &&
+                parseTarget.length > power_user.reasoning.prefix.length
+            ) {
                 this.#isParsingReasoning = true;
 
                 // Manually set starting state here, as we might already have received the ending suffix
@@ -485,8 +526,7 @@ export class ReasoningHandler {
             }
         }
 
-        if (!this.#isParsingReasoning)
-            return mesChanged;
+        if (!this.#isParsingReasoning) return mesChanged;
 
         // If we are in manual parsing mode, all currently streaming mes tokens will go to the reasoning block
         this.reasoning = parseTarget.slice(power_user.reasoning.prefix.length);
@@ -495,7 +535,8 @@ export class ReasoningHandler {
         // If the reasoning contains the ending suffix, we cut that off and continue as message streaming
         if (this.reasoning.includes(power_user.reasoning.suffix)) {
             this.reasoning = this.reasoning.slice(0, this.reasoning.indexOf(power_user.reasoning.suffix));
-            this.#parsingReasoningMesStartIndex = parseTarget.indexOf(power_user.reasoning.suffix) + power_user.reasoning.suffix.length;
+            this.#parsingReasoningMesStartIndex =
+                parseTarget.indexOf(power_user.reasoning.suffix) + power_user.reasoning.suffix.length;
             message.mes = trimSpaces(parseTarget.slice(this.#parsingReasoningMesStartIndex));
             this.#isParsingReasoning = false;
         }
@@ -524,7 +565,13 @@ export class ReasoningHandler {
         if (this.state === ReasoningState.Thinking) {
             this.state = this.#isHiddenReasoningModel ? ReasoningState.Hidden : ReasoningState.Done;
             this.updateReasoning(messageId, null, { persist: true });
-            await eventSource.emit(event_types.STREAM_REASONING_DONE, this.reasoning, this.getDuration(), messageId, this.state);
+            await eventSource.emit(
+                event_types.STREAM_REASONING_DONE,
+                this.reasoning,
+                this.getDuration(),
+                messageId,
+                this.state,
+            );
         }
 
         this.updateDom(messageId);
@@ -566,7 +613,8 @@ export class ReasoningHandler {
         // Update tooltip for hidden reasoning edit
         /** @type {HTMLElement} */
         const button = this.messageDom.querySelector('.mes_edit_add_reasoning');
-        const isHiddenLikeReasoning = this.state === ReasoningState.Hidden || (hasStoredReasoning && !hasReasoningContent);
+        const isHiddenLikeReasoning =
+            this.state === ReasoningState.Hidden || (hasStoredReasoning && !hasReasoningContent);
         button.title = isHiddenLikeReasoning ? t`Hidden reasoning - Add reasoning block` : t`Add reasoning block`;
 
         // Make sure that hidden reasoning headers are collapsed by default, to not show a useless edit button
@@ -655,7 +703,7 @@ export class PromptReasoning {
     /**
      * @readonly Zero-width space character used as a placeholder for reasoning.
      * @type {string}
-    */
+     */
     static REASONING_PLACEHOLDER = '\u200B';
 
     /**
@@ -831,7 +879,7 @@ function loadReasoningSettings() {
 
     UI.$select.on('change', async function () {
         const name = String($(this).val());
-        const template = reasoning_templates.find(p => p.name === name);
+        const template = reasoning_templates.find((p) => p.name === name);
         if (!template) {
             return;
         }
@@ -855,8 +903,8 @@ function selectReasoningTemplateCallback(args, name) {
     }
 
     const quiet = isTrueBoolean(args?.quiet);
-    const templateNames = reasoning_templates.map(preset => preset.name);
-    let foundName = templateNames.find(x => x.toLowerCase() === name.toLowerCase());
+    const templateNames = reasoning_templates.map((preset) => preset.name);
+    let foundName = templateNames.find((x) => x.toLowerCase() === name.toLowerCase());
 
     if (!foundName) {
         const result = performFuzzySearch('reasoning-templates', templateNames, [], name);
@@ -875,206 +923,231 @@ function selectReasoningTemplateCallback(args, name) {
 }
 
 function registerReasoningSlashCommands() {
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-get',
-        aliases: ['get-reasoning'],
-        returns: ARGUMENT_TYPE.STRING,
-        helpString: t`Get the contents of a reasoning block of a message. Returns an empty string if the message does not have a reasoning block.`,
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Message ID. If not provided, the message ID of the last message is used.',
-                typeList: ARGUMENT_TYPE.NUMBER,
-                enumProvider: commonEnumProviders.messages(),
-            }),
-        ],
-        callback: (_args, value) => {
-            const messageId = !isNaN(parseInt(value.toString())) ? parseInt(value.toString()) : chat.length - 1;
-            const message = chat[messageId];
-            const reasoning = String(message?.extra?.reasoning ?? '');
-            return reasoning;
-        },
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-get',
+            aliases: ['get-reasoning'],
+            returns: ARGUMENT_TYPE.STRING,
+            helpString: t`Get the contents of a reasoning block of a message. Returns an empty string if the message does not have a reasoning block.`,
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Message ID. If not provided, the message ID of the last message is used.',
+                    typeList: ARGUMENT_TYPE.NUMBER,
+                    enumProvider: commonEnumProviders.messages(),
+                }),
+            ],
+            callback: (_args, value) => {
+                const messageId = !isNaN(parseInt(value.toString())) ? parseInt(value.toString()) : chat.length - 1;
+                const message = chat[messageId];
+                const reasoning = String(message?.extra?.reasoning ?? '');
+                return reasoning;
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-set',
-        aliases: ['set-reasoning'],
-        returns: ARGUMENT_TYPE.STRING,
-        helpString: t`Set the reasoning block of a message. Returns the reasoning block content.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'at',
-                description: 'Message ID. If not provided, the message ID of the last message is used.',
-                typeList: ARGUMENT_TYPE.NUMBER,
-                enumProvider: commonEnumProviders.messages(),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'collapse',
-                description: 'Whether to collapse the reasoning block. (If not provided, uses the default expand setting)',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'Reasoning block content.',
-                typeList: ARGUMENT_TYPE.STRING,
-            }),
-        ],
-        callback: async (args, value) => {
-            const messageId = !isNaN(Number(args.at)) ? Number(args.at) : chat.length - 1;
-            const message = chat[messageId];
-            if (!message) {
-                return '';
-            }
-            // Make sure the message has an extra object
-            if (!message.extra || typeof message.extra !== 'object') {
-                message.extra = {};
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-set',
+            aliases: ['set-reasoning'],
+            returns: ARGUMENT_TYPE.STRING,
+            helpString: t`Set the reasoning block of a message. Returns the reasoning block content.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'at',
+                    description: 'Message ID. If not provided, the message ID of the last message is used.',
+                    typeList: ARGUMENT_TYPE.NUMBER,
+                    enumProvider: commonEnumProviders.messages(),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'collapse',
+                    description:
+                        'Whether to collapse the reasoning block. (If not provided, uses the default expand setting)',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'Reasoning block content.',
+                    typeList: ARGUMENT_TYPE.STRING,
+                }),
+            ],
+            callback: async (args, value) => {
+                const messageId = !isNaN(Number(args.at)) ? Number(args.at) : chat.length - 1;
+                const message = chat[messageId];
+                if (!message) {
+                    return '';
+                }
+                // Make sure the message has an extra object
+                if (!message.extra || typeof message.extra !== 'object') {
+                    message.extra = {};
+                }
 
-            message.extra.reasoning = String(value ?? '');
-            message.extra.reasoning_type = ReasoningType.Manual;
-            await saveChatConditional();
+                message.extra.reasoning = String(value ?? '');
+                message.extra.reasoning_type = ReasoningType.Manual;
+                await saveChatConditional();
 
-            closeMessageEditor('reasoning');
-            updateMessageBlock(messageId, message);
+                closeMessageEditor('reasoning');
+                updateMessageBlock(messageId, message);
 
-            const details = $(`#chat [mesid="${messageId}"] .mes_reasoning_details`);
-            if (isTrueBoolean(String(args.collapse))) details.removeAttr('open');
-            if (isFalseBoolean(String(args.collapse))) openReasoningDetailsWithContent(details);
-            return message.extra.reasoning;
-        },
-    }));
+                const details = $(`#chat [mesid="${messageId}"] .mes_reasoning_details`);
+                if (isTrueBoolean(String(args.collapse))) details.removeAttr('open');
+                if (isFalseBoolean(String(args.collapse))) openReasoningDetailsWithContent(details);
+                return message.extra.reasoning;
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-parse',
-        aliases: ['parse-reasoning'],
-        returns: 'reasoning string',
-        helpString: t`Extracts the reasoning block from a string using the Reasoning Formatting settings.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'regex',
-                description: 'Whether to apply regex scripts to the reasoning content.',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'true',
-                isRequired: false,
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'return',
-                description: 'Whether to return the parsed reasoning or the content without reasoning',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'reasoning',
-                isRequired: false,
-                enumList: [
-                    new SlashCommandEnumValue('reasoning', null, enumTypes.enum, enumIcons.reasoning),
-                    new SlashCommandEnumValue('content', null, enumTypes.enum, enumIcons.message),
-                ],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'strict',
-                description: 'Whether to require the reasoning block to be at the beginning of the string (excluding whitespaces).',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'true',
-                isRequired: false,
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'input string',
-                typeList: [ARGUMENT_TYPE.STRING],
-            }),
-        ],
-        callback: (args, value) => {
-            if (!value || typeof value !== 'string') {
-                return '';
-            }
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-parse',
+            aliases: ['parse-reasoning'],
+            returns: 'reasoning string',
+            helpString: t`Extracts the reasoning block from a string using the Reasoning Formatting settings.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'regex',
+                    description: 'Whether to apply regex scripts to the reasoning content.',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'true',
+                    isRequired: false,
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'return',
+                    description: 'Whether to return the parsed reasoning or the content without reasoning',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'reasoning',
+                    isRequired: false,
+                    enumList: [
+                        new SlashCommandEnumValue('reasoning', null, enumTypes.enum, enumIcons.reasoning),
+                        new SlashCommandEnumValue('content', null, enumTypes.enum, enumIcons.message),
+                    ],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'strict',
+                    description:
+                        'Whether to require the reasoning block to be at the beginning of the string (excluding whitespaces).',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'true',
+                    isRequired: false,
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'input string',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+            ],
+            callback: (args, value) => {
+                if (!value || typeof value !== 'string') {
+                    return '';
+                }
 
-            if (!power_user.reasoning.prefix || !power_user.reasoning.suffix) {
-                toastr.warning(t`Both prefix and suffix must be set in the Reasoning Formatting settings.`, t`Reasoning Parse`);
-                return value;
-            }
-            if (typeof args.return !== 'string' || !['reasoning', 'content'].includes(args.return)) {
-                toastr.warning(t`Invalid return type '${args.return}', defaulting to 'reasoning'.`, t`Reasoning Parse`);
-            }
+                if (!power_user.reasoning.prefix || !power_user.reasoning.suffix) {
+                    toastr.warning(
+                        t`Both prefix and suffix must be set in the Reasoning Formatting settings.`,
+                        t`Reasoning Parse`,
+                    );
+                    return value;
+                }
+                if (typeof args.return !== 'string' || !['reasoning', 'content'].includes(args.return)) {
+                    toastr.warning(
+                        t`Invalid return type '${args.return}', defaulting to 'reasoning'.`,
+                        t`Reasoning Parse`,
+                    );
+                }
 
-            const returnMessage = args.return === 'content';
+                const returnMessage = args.return === 'content';
 
-            const parsedReasoning = parseReasoningFromString(value, { strict: !isFalseBoolean(String(args.strict ?? '')) });
-            if (!parsedReasoning) {
-                return returnMessage ? value : '';
-            }
+                const parsedReasoning = parseReasoningFromString(value, {
+                    strict: !isFalseBoolean(String(args.strict ?? '')),
+                });
+                if (!parsedReasoning) {
+                    return returnMessage ? value : '';
+                }
 
-            if (returnMessage) {
-                return parsedReasoning.content;
-            }
+                if (returnMessage) {
+                    return parsedReasoning.content;
+                }
 
-            const applyRegex = !isFalseBoolean(String(args.regex ?? ''));
-            return applyRegex
-                ? getRegexedString(parsedReasoning.reasoning, regex_placement.REASONING)
-                : parsedReasoning.reasoning;
-        },
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-format',
-        aliases: ['format-reasoning'],
-        returns: 'formatted string',
-        helpString: t`Formats reasoning and content into a single string using Reasoning Formatting settings. Useful for preparing text that can be parsed with /reasoning-parse.`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'reasoning',
-                description: 'The reasoning/thinking text to format',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'The main content text',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-            }),
-        ],
-        callback: (args, value) => {
-            const reasoning = String(args?.reasoning ?? '');
-            const content = String(value ?? '');
+                const applyRegex = !isFalseBoolean(String(args.regex ?? ''));
+                return applyRegex
+                    ? getRegexedString(parsedReasoning.reasoning, regex_placement.REASONING)
+                    : parsedReasoning.reasoning;
+            },
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-format',
+            aliases: ['format-reasoning'],
+            returns: 'formatted string',
+            helpString: t`Formats reasoning and content into a single string using Reasoning Formatting settings. Useful for preparing text that can be parsed with /reasoning-parse.`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'reasoning',
+                    description: 'The reasoning/thinking text to format',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'The main content text',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                }),
+            ],
+            callback: (args, value) => {
+                const reasoning = String(args?.reasoning ?? '');
+                const content = String(value ?? '');
 
-            if (!power_user.reasoning.prefix || !power_user.reasoning.suffix) {
-                toastr.warning(t`Both prefix and suffix must be set in the Reasoning Formatting settings.`, t`Reasoning Format`);
-                return '';
-            }
+                if (!power_user.reasoning.prefix || !power_user.reasoning.suffix) {
+                    toastr.warning(
+                        t`Both prefix and suffix must be set in the Reasoning Formatting settings.`,
+                        t`Reasoning Format`,
+                    );
+                    return '';
+                }
 
-            if (!reasoning) {
-                toastr.warning(t`Reasoning argument is required.`, t`Reasoning Format`);
-                return '';
-            }
+                if (!reasoning) {
+                    toastr.warning(t`Reasoning argument is required.`, t`Reasoning Format`);
+                    return '';
+                }
 
-            const { formatted } = formatReasoning(reasoning, content);
-            return formatted;
-        },
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-template',
-        aliases: ['reasoning-formatting', 'reasoning-preset'],
-        callback: selectReasoningTemplateCallback,
-        returns: 'template name',
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: 'Suppress the toast message on template change',
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'reasoning template name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: () => reasoning_templates.map(x => new SlashCommandEnumValue(x.name, null, enumTypes.enum, enumIcons.preset)),
-            }),
-        ],
-        helpString: `
+                const { formatted } = formatReasoning(reasoning, content);
+                return formatted;
+            },
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-template',
+            aliases: ['reasoning-formatting', 'reasoning-preset'],
+            callback: selectReasoningTemplateCallback,
+            returns: 'template name',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: 'Suppress the toast message on template change',
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'reasoning template name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: () =>
+                        reasoning_templates.map(
+                            (x) => new SlashCommandEnumValue(x.name, null, enumTypes.enum, enumIcons.preset),
+                        ),
+                }),
+            ],
+            helpString: `
             <div>
                 Selects a reasoning template by name, using fuzzy search to find the closest match.
                 Gets the current template if no name is provided.
@@ -1088,7 +1161,8 @@ function registerReasoningSlashCommands() {
                 </ul>
             </div>
             `,
-    }));
+        }),
+    );
 
     /**
      * Gets the reasoning details elements for a message range.
@@ -1096,13 +1170,16 @@ function registerReasoningSlashCommands() {
      * @returns {JQuery<HTMLElement>|null} The reasoning details elements, or null if not found
      */
     function getReasoningDetailsElements(value) {
-        const range = value ? stringToRange(String(value), 0, chat.length - 1) : { start: chat.length - 1, end: chat.length - 1 };
+        const range = value
+            ? stringToRange(String(value), 0, chat.length - 1)
+            : { start: chat.length - 1, end: chat.length - 1 };
         if (!range) {
             toastr.warning(t`Invalid message ID or range: ${value}`);
             return null;
         }
-        const selector = Array.from({ length: range.end - range.start + 1 }, (_, i) =>
-            `#chat [mesid="${range.start + i}"] .mes_reasoning_details`,
+        const selector = Array.from(
+            { length: range.end - range.start + 1 },
+            (_, i) => `#chat [mesid="${range.start + i}"] .mes_reasoning_details`,
         ).join(',');
         const details = $(selector);
         if (details.length === 0) {
@@ -1120,49 +1197,55 @@ function registerReasoningSlashCommands() {
         }),
     ];
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-collapse',
-        aliases: ['collapse-reasoning'],
-        helpString: t`Collapse the reasoning block of a message or range of messages.`,
-        unnamedArgumentList: reasoningVisibilityArgs,
-        callback: (_args, value) => {
-            const details = getReasoningDetailsElements(value.toString());
-            if (details) details.removeAttr('open');
-            return '';
-        },
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-collapse',
+            aliases: ['collapse-reasoning'],
+            helpString: t`Collapse the reasoning block of a message or range of messages.`,
+            unnamedArgumentList: reasoningVisibilityArgs,
+            callback: (_args, value) => {
+                const details = getReasoningDetailsElements(value.toString());
+                if (details) details.removeAttr('open');
+                return '';
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-expand',
-        aliases: ['expand-reasoning'],
-        helpString: t`Expand the reasoning block of a message or range of messages.`,
-        unnamedArgumentList: reasoningVisibilityArgs,
-        callback: (_args, value) => {
-            const details = getReasoningDetailsElements(value.toString());
-            if (details) openReasoningDetailsWithContent(details);
-            return '';
-        },
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-expand',
+            aliases: ['expand-reasoning'],
+            helpString: t`Expand the reasoning block of a message or range of messages.`,
+            unnamedArgumentList: reasoningVisibilityArgs,
+            callback: (_args, value) => {
+                const details = getReasoningDetailsElements(value.toString());
+                if (details) openReasoningDetailsWithContent(details);
+                return '';
+            },
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'reasoning-toggle',
-        aliases: ['toggle-reasoning'],
-        helpString: t`Toggle the reasoning block of a message or range of messages. Expanded blocks will be collapsed, and collapsed blocks will be expanded.`,
-        unnamedArgumentList: reasoningVisibilityArgs,
-        callback: (_args, value) => {
-            const details = getReasoningDetailsElements(value.toString());
-            if (!details) return '';
-            details.each(function () {
-                const $el = $(this);
-                if ($el.attr('open') !== undefined) {
-                    $el.removeAttr('open');
-                } else if ($el.attr('data-has-content') === 'true') {
-                    $el.attr('open', '');
-                }
-            });
-            return '';
-        },
-    }));
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'reasoning-toggle',
+            aliases: ['toggle-reasoning'],
+            helpString: t`Toggle the reasoning block of a message or range of messages. Expanded blocks will be collapsed, and collapsed blocks will be expanded.`,
+            unnamedArgumentList: reasoningVisibilityArgs,
+            callback: (_args, value) => {
+                const details = getReasoningDetailsElements(value.toString());
+                if (!details) return '';
+                details.each(function () {
+                    const $el = $(this);
+                    if ($el.attr('open') !== undefined) {
+                        $el.removeAttr('open');
+                    } else if ($el.attr('data-has-content') === 'true') {
+                        $el.attr('open', '');
+                    }
+                });
+                return '';
+            },
+        }),
+    );
 }
 
 function registerReasoningMacros() {
@@ -1351,7 +1434,10 @@ function setReasoningEventHandlers() {
         e.stopPropagation();
         e.preventDefault();
 
-        const confirm = await Popup.show.confirm(t`Remove Reasoning`, t`Are you sure you want to clear the reasoning?<br />Visible message contents will stay intact.`);
+        const confirm = await Popup.show.confirm(
+            t`Remove Reasoning`,
+            t`Are you sure you want to clear the reasoning?<br />Visible message contents will stay intact.`,
+        );
 
         if (!confirm) {
             return;
@@ -1420,7 +1506,7 @@ export function removeReasoningFromString(str) {
  * @throws {Error}
  */
 export function getReasoningTemplateByName(name) {
-    const template = reasoning_templates.find(p => p.name === name);
+    const template = reasoning_templates.find((p) => p.name === name);
     if (!template) throw new Error(`Unknown reasoning template name: "${name}"`);
     return template;
 }
@@ -1437,7 +1523,7 @@ export function getReasoningTemplateByName(name) {
  * @returns {ParsedReasoning|null} Parsed reasoning block and message content
  */
 export function parseReasoningFromString(str, { strict = true } = {}, template = null) {
-    template = template ?? power_user.reasoning;  // if no template given, use the currently selected template
+    template = template ?? power_user.reasoning; // if no template given, use the currently selected template
 
     // Both prefix and suffix must be defined
     if (!template.prefix || !template.suffix) {
@@ -1445,7 +1531,10 @@ export function parseReasoningFromString(str, { strict = true } = {}, template =
     }
 
     try {
-        const regex = new RegExp(`${(strict ? '^\\s*?' : '')}${escapeRegex(template.prefix)}(.*?)${escapeRegex(template.suffix)}`, 's');
+        const regex = new RegExp(
+            `${strict ? '^\\s*?' : ''}${escapeRegex(template.prefix)}(.*?)${escapeRegex(template.suffix)}`,
+            's',
+        );
 
         let didReplace = false;
         let reasoning = '';
@@ -1641,10 +1730,14 @@ export async function loadReasoningTemplates(data) {
 
     // No template name, need to migrate
     if (power_user.reasoning.name === undefined) {
-        const defaultTemplate = reasoning_templates.find(p => p.name === DEFAULT_REASONING_TEMPLATE);
+        const defaultTemplate = reasoning_templates.find((p) => p.name === DEFAULT_REASONING_TEMPLATE);
         if (defaultTemplate) {
             // If the reasoning settings were modified - migrate them to a custom template
-            if (power_user.reasoning.prefix !== defaultTemplate.prefix || power_user.reasoning.suffix !== defaultTemplate.suffix || power_user.reasoning.separator !== defaultTemplate.separator) {
+            if (
+                power_user.reasoning.prefix !== defaultTemplate.prefix ||
+                power_user.reasoning.suffix !== defaultTemplate.suffix ||
+                power_user.reasoning.separator !== defaultTemplate.separator
+            ) {
                 /** @type {ReasoningTemplate} */
                 const data = {
                     name: '[Migrated] Custom',

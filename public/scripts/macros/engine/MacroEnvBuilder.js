@@ -47,7 +47,9 @@ export { instance as MacroEnvBuilder };
 
 class MacroEnvBuilder {
     /** @type {MacroEnvBuilder} */ static #instance;
-    /** @type {MacroEnvBuilder} */ static get instance() { return MacroEnvBuilder.#instance ?? (MacroEnvBuilder.#instance = new MacroEnvBuilder()); }
+    /** @type {MacroEnvBuilder} */ static get instance() {
+        return MacroEnvBuilder.#instance ?? (MacroEnvBuilder.#instance = new MacroEnvBuilder());
+    }
 
     /** @type {{ fn: MacroEnvProvider, order: env_provider_order }[]} */
     #providers;
@@ -134,7 +136,11 @@ class MacroEnvBuilder {
         env.names.char = ctx.name2Override ?? name2 ?? '';
         env.names.group = getGroupValue(ctx, { currentChar: env.names.char, includeMuted: true });
         env.names.groupNotMuted = getGroupValue(ctx, { currentChar: env.names.char, includeMuted: false });
-        env.names.notChar = getGroupValue(ctx, { currentChar: env.names.char, filterOutChar: true, includeUser: env.names.user });
+        env.names.notChar = getGroupValue(ctx, {
+            currentChar: env.names.char,
+            filterOutChar: true,
+            includeUser: env.names.user,
+        });
 
         // System
         env.system.model = getGeneratingModel();
@@ -191,20 +197,20 @@ function getGroupValue(ctx, { currentChar = null, includeMuted = false, filterOu
         return ctx.groupOverride;
     }
 
-    if (!selected_group) return filterOutChar ? (includeUser || '') : (currentChar ?? '');
+    if (!selected_group) return filterOutChar ? includeUser || '' : (currentChar ?? '');
 
-    const groupEntry = Array.isArray(groups) ? groups.find(x => x && x.id === selected_group) : null;
+    const groupEntry = Array.isArray(groups) ? groups.find((x) => x && x.id === selected_group) : null;
     const members = /** @type {string[]} */ (groupEntry?.members ?? []);
     const disabledMembers = /** @type {string[]} */ (groupEntry?.disabled_members ?? []);
 
     const names = Array.isArray(members)
         ? members
-            .filter(((id) => includeMuted ? true : !disabledMembers.includes(id)))
-            .map(m => Array.isArray(characters) ? characters.find(c => c && c.avatar === m) : null)
-            .filter(c => !!c && typeof c.name === 'string')
-            .filter(c => !filterOutChar || c.name !== currentChar)
-            .map(c => c.name)
-            .join(', ')
+              .filter((id) => (includeMuted ? true : !disabledMembers.includes(id)))
+              .map((m) => (Array.isArray(characters) ? characters.find((c) => c && c.avatar === m) : null))
+              .filter((c) => !!c && typeof c.name === 'string')
+              .filter((c) => !filterOutChar || c.name !== currentChar)
+              .map((c) => c.name)
+              .join(', ')
         : '';
 
     return names;

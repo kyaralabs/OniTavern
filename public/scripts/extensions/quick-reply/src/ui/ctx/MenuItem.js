@@ -14,7 +14,6 @@ export class MenuItem {
 
     /**@type {function}*/ onExpand;
 
-
     /**
      *
      * @param {?string} icon
@@ -35,10 +34,10 @@ export class MenuItem {
         this.childList = children;
     }
 
-
     render() {
         if (!this.root) {
-            const item = document.createElement('li'); {
+            const item = document.createElement('li');
+            {
                 this.root = item;
                 item.classList.add('list-group-item');
                 item.classList.add('ctx-item');
@@ -50,14 +49,16 @@ export class MenuItem {
                 if (this.callback) {
                     item.addEventListener('click', (evt) => this.callback(evt, this));
                 }
-                const icon = document.createElement('div'); {
+                const icon = document.createElement('div');
+                {
                     icon.classList.add('qr--button-icon');
                     icon.classList.add('fa-solid');
                     if (!this.icon) icon.classList.add('qr--hidden');
                     else icon.classList.add(this.icon);
                     item.append(icon);
                 }
-                const lbl = document.createElement('div'); {
+                const lbl = document.createElement('div');
+                {
                     lbl.classList.add('qr--button-label');
                     if (this.icon && !this.showLabel) lbl.classList.add('qr--hidden');
                     lbl.textContent = this.label;
@@ -67,7 +68,8 @@ export class MenuItem {
                     item.classList.add('ctx-has-children');
                     const sub = new SubMenu(this.childList);
                     this.subMenu = sub;
-                    const trigger = document.createElement('div'); {
+                    const trigger = document.createElement('div');
+                    {
                         trigger.classList.add('ctx-expander');
                         trigger.textContent = '⋮';
                         trigger.addEventListener('click', (evt) => {
@@ -83,7 +85,6 @@ export class MenuItem {
         }
         return this.root;
     }
-
 
     expand() {
         this.subMenu?.show(this.root);

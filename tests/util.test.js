@@ -16,7 +16,7 @@ function createMockExpressResponse() {
 async function collectResponseBody(response) {
     const chunks = [];
 
-    response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+    response.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
 
     await once(response, 'finish');
 
@@ -138,10 +138,13 @@ describe('forwardFetchResponse', () => {
         const response = createMockExpressResponse();
         const bodyPromise = collectResponseBody(response);
 
-        await forwardFetchResponse(new Response(body, {
-            status: 403,
-            statusText: 'Forbidden',
-        }), response);
+        await forwardFetchResponse(
+            new Response(body, {
+                status: 403,
+                statusText: 'Forbidden',
+            }),
+            response,
+        );
 
         expect(await bodyPromise).toBe(body);
         expect(response.statusCode).toBe(403);
@@ -154,10 +157,13 @@ describe('forwardFetchResponse', () => {
         const response = createMockExpressResponse();
         const bodyPromise = collectResponseBody(response);
 
-        await forwardFetchResponse(new Response(body, {
-            status: 502,
-            statusText: 'Bad Gateway',
-        }), response);
+        await forwardFetchResponse(
+            new Response(body, {
+                status: 502,
+                statusText: 'Bad Gateway',
+            }),
+            response,
+        );
 
         expect(await bodyPromise).toBe(body);
         expect(response.statusCode).toBe(502);

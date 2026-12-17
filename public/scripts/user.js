@@ -269,7 +269,10 @@ async function backupUserData(handle, callback) {
 
         const includesSecrets = await canViewSecrets();
         if (includesSecrets === false) {
-            toastr.warning('The backup will not include secrets due to a server configuration.', 'Secrets Not Included');
+            toastr.warning(
+                'The backup will not include secrets due to a server configuration.',
+                'Secrets Not Included',
+            );
         }
 
         const blob = await response.blob();
@@ -309,7 +312,12 @@ async function changePassword(handle, callback) {
         template.find('input[name="confirm"]').on('input', function () {
             confirmPassword = String($(this).val());
         });
-        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', { okButton: 'Change', cancelButton: 'Cancel', wide: false, large: false });
+        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+            okButton: 'Change',
+            cancelButton: 'Cancel',
+            wide: false,
+            large: false,
+        });
         if (result === POPUP_RESULT.CANCELLED || result === POPUP_RESULT.NEGATIVE) {
             throw new Error('Change password cancelled');
         }
@@ -362,7 +370,12 @@ async function deleteUser(handle, callback) {
             confirmHandle = String($(this).val());
         });
 
-        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', { okButton: 'Delete', cancelButton: 'Cancel', wide: false, large: false });
+        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+            okButton: 'Delete',
+            cancelButton: 'Cancel',
+            wide: false,
+            large: false,
+        });
 
         if (result !== POPUP_RESULT.AFFIRMATIVE) {
             throw new Error('Delete user cancelled');
@@ -404,7 +417,12 @@ async function resetSettings(handle, callback) {
         template.find('input[name="password"]').on('input', function () {
             password = String($(this).val());
         });
-        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', { okButton: 'Reset', cancelButton: 'Cancel', wide: false, large: false });
+        const result = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+            okButton: 'Reset',
+            cancelButton: 'Cancel',
+            wide: false,
+            large: false,
+        });
 
         if (result !== POPUP_RESULT.AFFIRMATIVE) {
             throw new Error('Reset settings cancelled');
@@ -438,7 +456,12 @@ async function resetSettings(handle, callback) {
 async function changeName(handle, name, callback) {
     try {
         const template = $(await renderTemplateAsync('changeName'));
-        const result = await callGenericPopup(template, POPUP_TYPE.INPUT, name, { okButton: 'Change', cancelButton: 'Cancel', wide: false, large: false });
+        const result = await callGenericPopup(template, POPUP_TYPE.INPUT, name, {
+            okButton: 'Change',
+            cancelButton: 'Cancel',
+            wide: false,
+            large: false,
+        });
 
         if (!result) {
             throw new Error('Change name cancelled');
@@ -609,7 +632,12 @@ async function viewSettingsSnapshots() {
         }
     }
 
-    callGenericPopup(template, POPUP_TYPE.TEXT, '', { okButton: 'Close', wide: false, large: false, allowVerticalScrolling: true });
+    callGenericPopup(template, POPUP_TYPE.TEXT, '', {
+        okButton: 'Close',
+        wide: false,
+        large: false,
+        allowVerticalScrolling: true,
+    });
     template.find('.makeSnapshotButton').on('click', () => makeSnapshot(renderSnapshots));
     renderSnapshots();
 }
@@ -641,12 +669,12 @@ async function resetEverything(callback) {
         template.find('input[name="code"]').on('input', function () {
             code = String($(this).val());
         });
-        const confirm = await callGenericPopup(
-            template,
-            POPUP_TYPE.CONFIRM,
-            '',
-            { okButton: 'Reset', cancelButton: 'Cancel', wide: false, large: false },
-        );
+        const confirm = await callGenericPopup(template, POPUP_TYPE.CONFIRM, '', {
+            okButton: 'Reset',
+            cancelButton: 'Cancel',
+            wide: false,
+            large: false,
+        });
 
         if (confirm !== POPUP_RESULT.AFFIRMATIVE) {
             throw new Error('Reset everything cancelled');
@@ -682,22 +710,28 @@ async function openUserProfile() {
     template.find('.hasPassword').toggle(currentUser.password);
     template.find('.noPassword').toggle(!currentUser.password);
     template.find('.userSettingsSnapshotsButton').on('click', () => viewSettingsSnapshots());
-    template.find('.userChangeNameButton').on('click', async () => changeName(currentUser.handle, currentUser.name, async () => {
-        await getCurrentUser();
-        template.find('.userName').text(currentUser.name);
-    }));
-    template.find('.userChangePasswordButton').on('click', () => changePassword(currentUser.handle, async () => {
-        await getCurrentUser();
-        template.find('.hasPassword').toggle(currentUser.password);
-        template.find('.noPassword').toggle(!currentUser.password);
-    }));
+    template.find('.userChangeNameButton').on('click', async () =>
+        changeName(currentUser.handle, currentUser.name, async () => {
+            await getCurrentUser();
+            template.find('.userName').text(currentUser.name);
+        }),
+    );
+    template.find('.userChangePasswordButton').on('click', () =>
+        changePassword(currentUser.handle, async () => {
+            await getCurrentUser();
+            template.find('.hasPassword').toggle(currentUser.password);
+            template.find('.noPassword').toggle(!currentUser.password);
+        }),
+    );
     template.find('.userBackupButton').on('click', function () {
         $(this).addClass('disabled');
         backupUserData(currentUser.handle, () => {
             $(this).removeClass('disabled');
         });
     });
-    template.find('.userResetSettingsButton').on('click', () => resetSettings(currentUser.handle, () => location.reload()));
+    template
+        .find('.userResetSettingsButton')
+        .on('click', () => resetSettings(currentUser.handle, () => location.reload()));
     template.find('.userResetAllButton').on('click', () => resetEverything(() => location.reload()));
     template.find('.userAvatarChange').on('click', () => template.find('.avatarUpload').trigger('click'));
     template.find('.avatarUpload').on('change', async function () {
@@ -743,7 +777,10 @@ async function openUserProfile() {
  */
 async function cropAndUploadAvatar(handle, file) {
     const dataUrl = await getBase64Async(await ensureImageFormatSupported(file));
-    const croppedImage = await callGenericPopup('Set the crop position of the avatar image', POPUP_TYPE.CROP, '', { cropAspect: 1, cropImage: dataUrl });
+    const croppedImage = await callGenericPopup('Set the crop position of the avatar image', POPUP_TYPE.CROP, '', {
+        cropAspect: 1,
+        cropImage: dataUrl,
+    });
     if (!croppedImage) {
         return;
     }
@@ -791,13 +828,27 @@ async function openAdminPanel() {
             userBlock.find('.hasPassword').toggle(user.password);
             userBlock.find('.noPassword').toggle(!user.password);
             userBlock.find('.userCreated').text(new Date(user.created).toLocaleString());
-            userBlock.find('.userEnableButton').toggle(!user.enabled).on('click', () => enableUser(user.handle, renderUsers));
-            userBlock.find('.userDisableButton').toggle(user.enabled).on('click', () => disableUser(user.handle, renderUsers));
-            userBlock.find('.userPromoteButton').toggle(!user.admin).on('click', () => promoteUser(user.handle, renderUsers));
-            userBlock.find('.userDemoteButton').toggle(user.admin).on('click', () => demoteUser(user.handle, renderUsers));
+            userBlock
+                .find('.userEnableButton')
+                .toggle(!user.enabled)
+                .on('click', () => enableUser(user.handle, renderUsers));
+            userBlock
+                .find('.userDisableButton')
+                .toggle(user.enabled)
+                .on('click', () => disableUser(user.handle, renderUsers));
+            userBlock
+                .find('.userPromoteButton')
+                .toggle(!user.admin)
+                .on('click', () => promoteUser(user.handle, renderUsers));
+            userBlock
+                .find('.userDemoteButton')
+                .toggle(user.admin)
+                .on('click', () => demoteUser(user.handle, renderUsers));
             userBlock.find('.userChangePasswordButton').on('click', () => changePassword(user.handle, renderUsers));
             userBlock.find('.userDelete').on('click', () => deleteUser(user.handle, renderUsers));
-            userBlock.find('.userChangeNameButton').on('click', async () => changeName(user.handle, user.name, renderUsers));
+            userBlock
+                .find('.userChangeNameButton')
+                .on('click', async () => changeName(user.handle, user.name, renderUsers));
             userBlock.find('.userBackupButton').on('click', function () {
                 $(this).addClass('disabled').off('click');
                 backupUserData(user.handle, renderUsers);
@@ -850,7 +901,13 @@ async function openAdminPanel() {
         });
     });
 
-    callGenericPopup(template, POPUP_TYPE.TEXT, '', { okButton: 'Close', wide: false, large: false, allowVerticalScrolling: true, allowHorizontalScrolling: false });
+    callGenericPopup(template, POPUP_TYPE.TEXT, '', {
+        okButton: 'Close',
+        wide: false,
+        large: false,
+        allowVerticalScrolling: true,
+        allowHorizontalScrolling: false,
+    });
     renderUsers();
 }
 

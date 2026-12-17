@@ -125,7 +125,9 @@ test.describe('MacroLexer', () => {
         });
 
         // {{ some macro }}
-        test('should only capture the first identifier as macro identifier when there are whitespaces between two valid identifiers', async ({ page }) => {
+        test('should only capture the first identifier as macro identifier when there are whitespaces between two valid identifiers', async ({
+            page,
+        }) => {
             const input = '{{ some macro }}';
             const tokens = await runLexerGetTokens(page, input);
 
@@ -201,9 +203,7 @@ test.describe('MacroLexer', () => {
                 const input = '{{macro!@#%}}';
                 const { tokens, errors } = await runLexerGetTokensAndErrors(page, input);
 
-                const expectedErrors = [
-                    { message: 'unexpected character: ->!<- at offset: 7, skipped 4 characters.' },
-                ];
+                const expectedErrors = [{ message: 'unexpected character: ->!<- at offset: 7, skipped 4 characters.' }];
 
                 expect(errors).toMatchObject(expectedErrors);
 
@@ -218,13 +218,13 @@ test.describe('MacroLexer', () => {
             });
 
             // {{ma!@#%ro}}
-            test('[Error] should not parse invalid chars in macro identifier as valid macro identifier', async ({ page }) => {
+            test('[Error] should not parse invalid chars in macro identifier as valid macro identifier', async ({
+                page,
+            }) => {
                 const input = '{{ma!@#%ro}}';
                 const { tokens, errors } = await runLexerGetTokensAndErrors(page, input);
 
-                const expectedErrors = [
-                    { message: 'unexpected character: ->!<- at offset: 4, skipped 6 characters.' },
-                ];
+                const expectedErrors = [{ message: 'unexpected character: ->!<- at offset: 4, skipped 6 characters.' }];
 
                 expect(errors).toMatchObject(expectedErrors);
 
@@ -1009,7 +1009,7 @@ test.describe('MacroLexer', () => {
     });
 
     test.describe('Macro While Typing..', () => {
-    // {{unclosed_macro word and more. Done.
+        // {{unclosed_macro word and more. Done.
         test('should allow unclosed macros, but tries to parse it as a macro', async ({ page }) => {
             const input = '{{unclosed_macro word and more. Done.';
             const tokens = await runLexerGetTokens(page, input);
@@ -1052,9 +1052,7 @@ test.describe('MacroLexer', () => {
             const input = 'Just some text here.';
             const tokens = await runLexerGetTokens(page, input);
 
-            const expectedTokens = [
-                { type: 'Plaintext', text: 'Just some text here.' },
-            ];
+            const expectedTokens = [{ type: 'Plaintext', text: 'Just some text here.' }];
 
             expect(tokens).toEqual(expectedTokens);
         });
@@ -1066,9 +1064,7 @@ test.describe('MacroLexer', () => {
             const input = 'this is an unopened_macro}} and will be done';
             const tokens = await runLexerGetTokens(page, input);
 
-            const expectedTokens = [
-                { type: 'Plaintext', text: 'this is an unopened_macro}} and will be done' },
-            ];
+            const expectedTokens = [{ type: 'Plaintext', text: 'this is an unopened_macro}} and will be done' }];
 
             expect(tokens).toEqual(expectedTokens);
         });
@@ -1078,9 +1074,7 @@ test.describe('MacroLexer', () => {
             const input = '{ { not a macro } }';
             const tokens = await runLexerGetTokens(page, input);
 
-            const expectedTokens = [
-                { type: 'Plaintext', text: '{ { not a macro } }' },
-            ];
+            const expectedTokens = [{ type: 'Plaintext', text: '{ { not a macro } }' }];
 
             expect(tokens).toEqual(expectedTokens);
         });
@@ -1123,12 +1117,11 @@ async function runLexerGetTokens(page, input) {
     // Make sure that lexer errors get correctly marked as errors during testing, even if the resulting tokens might work.
     // If we don't test for errors, the test should fail.
     if (errors.length > 0) {
-        throw new Error('Lexer errors found\n' + errors.map(x => x.message).join('\n'));
+        throw new Error('Lexer errors found\n' + errors.map((x) => x.message).join('\n'));
     }
 
     return tokens;
 }
-
 
 /**
  * Asynchronously runs the MacroLexer on the given input and returns the tokens and errors.
@@ -1161,7 +1154,7 @@ function simplifyTokens(result) {
     const errors = result.errors;
     const tokens = result.tokens
         // Extract relevant properties from tokens for comparison
-        .map(token => ({
+        .map((token) => ({
             type: token.tokenType.name,
             text: token.image,
         }));

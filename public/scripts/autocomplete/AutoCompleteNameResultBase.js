@@ -1,6 +1,5 @@
 import { AutoCompleteOption } from './AutoCompleteOption.js';
 
-
 export class AutoCompleteNameResultBase {
     /**@type {string} */ name;
     /**@type {number} */ start;
@@ -8,7 +7,6 @@ export class AutoCompleteNameResultBase {
     /**@type {boolean} */ canBeQuoted = false;
     /**@type {()=>string} */ makeNoMatchText = () => `No matches found for "${this.name}"`;
     /**@type {()=>string} */ makeNoOptionsText = () => 'No options';
-
 
     /**
      * @param {string} name Name (potentially partial) of the name at the requested index.

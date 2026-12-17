@@ -61,8 +61,16 @@ import { renderTemplateAsync } from './templates.js';
 import { saveMetadataDebounced } from './extensions.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { SlashCommandNamedArgument, ARGUMENT_TYPE, SlashCommandArgument } from './slash-commands/SlashCommandArgument.js';
-import { commonEnumMatchProviders, commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
+import {
+    SlashCommandNamedArgument,
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+} from './slash-commands/SlashCommandArgument.js';
+import {
+    commonEnumMatchProviders,
+    commonEnumProviders,
+    enumIcons,
+} from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { isFirefox } from './browser-fixes.js';
@@ -114,14 +122,16 @@ export const personasFilter = new FilterHelper(debounce(getUserAvatars, debounce
 let personaLastLoadedChatId = null;
 
 /** @type {function(string): void} */
-let navigateToAvatar = () => { };
+let navigateToAvatar = () => {};
 
 /**
  * Checks if the Persona Management panel is currently open
  * @returns {boolean}
  */
 export function isPersonaPanelOpen() {
-    return document.querySelector('#persona-management-button .drawer-content')?.classList.contains('openDrawer') ?? false;
+    return (
+        document.querySelector('#persona-management-button .drawer-content')?.classList.contains('openDrawer') ?? false
+    );
 }
 
 function switchPersonaGridView() {
@@ -190,7 +200,7 @@ function sortPersonas(personas) {
         personas.sort((a, b) => {
             const aScore = personasFilter.getScore(FILTER_TYPES.PERSONA_SEARCH, a);
             const bScore = personasFilter.getScore(FILTER_TYPES.PERSONA_SEARCH, b);
-            return (aScore - bScore);
+            return aScore - bScore;
         });
     } else {
         personas.sort((a, b) => {
@@ -235,7 +245,10 @@ function getUserAvatarBlock(avatarId) {
     const personaTitle = power_user.persona_descriptions[avatarId]?.title;
 
     template.find('.ch_name').text(personaName || '[Unnamed Persona]');
-    template.find('.ch_description').text(personaDescription || $('#user_avatar_block').attr('no_desc_text')).toggleClass('text_muted', !personaDescription);
+    template
+        .find('.ch_description')
+        .text(personaDescription || $('#user_avatar_block').attr('no_desc_text'))
+        .toggleClass('text_muted', !personaDescription);
     template.find('.ch_additional_info').text(personaTitle || '');
     template.attr('data-avatar-id', avatarId);
     template.find('.avatar').attr('data-avatar-id', avatarId).attr('title', avatarId);
@@ -403,7 +416,9 @@ async function changeUserAvatar(e) {
     let url = '/api/avatars/upload';
 
     if (!power_user.never_resize_avatars) {
-        const dlg = new Popup(t`Set the crop position of the avatar image`, POPUP_TYPE.CROP, '', { cropImage: dataUrl });
+        const dlg = new Popup(t`Set the crop position of the avatar image`, POPUP_TYPE.CROP, '', {
+            cropImage: dataUrl,
+        });
         const result = await dlg.show();
 
         if (!result) {
@@ -460,28 +475,42 @@ async function changeUserAvatar(e) {
  * @returns {Promise} Promise that resolves when the persona is set
  */
 export async function createPersona(avatarId) {
-    const personaName = await Popup.show.input(t`Enter a name for this persona:`, t`Cancel if you're just uploading an avatar.`, '');
+    const personaName = await Popup.show.input(
+        t`Enter a name for this persona:`,
+        t`Cancel if you're just uploading an avatar.`,
+        '',
+    );
 
     if (!personaName) {
         console.debug('User cancelled creating a persona');
         return;
     }
 
-    const personaDescription = await Popup.show.input(t`Enter a description for this persona:`, t`You can always add or change it later.`, '', { rows: 4 });
+    const personaDescription = await Popup.show.input(
+        t`Enter a description for this persona:`,
+        t`You can always add or change it later.`,
+        '',
+        { rows: 4 },
+    );
 
     await initPersona(avatarId, personaName, personaDescription, '');
     if (power_user.persona_show_notifications) {
-        toastr.success(t`You can now pick ${personaName} as a persona in the Persona Management menu.`, t`Persona Created`);
+        toastr.success(
+            t`You can now pick ${personaName} as a persona in the Persona Management menu.`,
+            t`Persona Created`,
+        );
     }
 }
 
 async function createDummyPersona() {
     const popup = new Popup(t`Enter a name for this persona:`, POPUP_TYPE.INPUT, '', {
-        customInputs: [{
-            id: 'persona_title',
-            type: 'text',
-            label: t`Persona Title (optional, display only)`,
-        }],
+        customInputs: [
+            {
+                id: 'persona_title',
+                type: 'text',
+                label: t`Persona Title (optional, display only)`,
+            },
+        ],
     });
 
     const personaName = await popup.show();
@@ -512,13 +541,19 @@ async function createDummyPersona() {
  * @param {string} [options.lorebook=''] Attached lorebook name
  * @returns {Promise<void>}
  */
-export async function initPersona(avatarId, personaName, personaDescription, personaTitle, {
-    silent = false,
-    position = persona_description_positions.IN_PROMPT,
-    depth = DEFAULT_DEPTH,
-    role = DEFAULT_ROLE,
-    lorebook = '',
-} = {}) {
+export async function initPersona(
+    avatarId,
+    personaName,
+    personaDescription,
+    personaTitle,
+    {
+        silent = false,
+        position = persona_description_positions.IN_PROMPT,
+        depth = DEFAULT_DEPTH,
+        role = DEFAULT_ROLE,
+        lorebook = '',
+    } = {},
+) {
     power_user.personas[avatarId] = personaName;
     power_user.persona_descriptions[avatarId] = {
         description: personaDescription || '',
@@ -532,7 +567,12 @@ export async function initPersona(avatarId, personaName, personaDescription, per
     saveSettingsDebounced();
 
     if (!silent) {
-        await eventSource.emit(event_types.PERSONA_CREATED, { avatarId, name: personaName, description: personaDescription || '', title: personaTitle || '' });
+        await eventSource.emit(event_types.PERSONA_CREATED, {
+            avatarId,
+            name: personaName,
+            description: personaDescription || '',
+            title: personaTitle || '',
+        });
     }
 }
 
@@ -562,7 +602,10 @@ export async function convertCharacterToPersona(characterId = null) {
     const overwriteName = `${name} (Persona).png`;
 
     if (overwriteName in power_user.personas) {
-        const confirm = await Popup.show.confirm(t`Overwrite Existing Persona`, t`This character exists as a persona already. Do you want to overwrite it?`);
+        const confirm = await Popup.show.confirm(
+            t`Overwrite Existing Persona`,
+            t`This character exists as a persona already. Do you want to overwrite it?`,
+        );
         if (!confirm) {
             console.log('User cancelled the overwrite of the persona');
             return false;
@@ -570,7 +613,10 @@ export async function convertCharacterToPersona(characterId = null) {
     }
 
     if (description.includes('{{char}}') || description.includes('{{user}}')) {
-        const confirm = await Popup.show.confirm(t`Persona Description Macros`, t`This character has a description that uses <code>{{char}}</code> or <code>{{user}}</code> macros. Do you want to swap them in the persona description?`);
+        const confirm = await Popup.show.confirm(
+            t`Persona Description Macros`,
+            t`This character has a description that uses <code>{{char}}</code> or <code>{{user}}</code> macros. Do you want to swap them in the persona description?`,
+        );
         if (confirm) {
             description = description.replace(/{{char}}/gi, '{{personaChar}}').replace(/{{user}}/gi, '{{personaUser}}');
             description = description.replace(/{{personaUser}}/gi, '{{char}}').replace(/{{personaChar}}/gi, '{{user}}');
@@ -627,7 +673,9 @@ export function setPersonaDescription() {
         power_user.persona_description_position = persona_description_positions.IN_PROMPT;
     }
 
-    $('#persona_depth_position_settings').toggle(power_user.persona_description_position === persona_description_positions.AT_DEPTH);
+    $('#persona_depth_position_settings').toggle(
+        power_user.persona_description_position === persona_description_positions.AT_DEPTH,
+    );
     $('#persona_description').val(power_user.persona_description);
     $('#persona_depth_value').val(power_user.persona_description_depth ?? DEFAULT_DEPTH);
     $('#persona_description_position')
@@ -651,8 +699,9 @@ export function setPersonaDescription() {
  * @returns {string[]} An array of persona identifiers
  */
 function getPersonasOfCurrentChat() {
-    const personas = chat.filter(message => String(message.force_avatar).startsWith(USER_AVATAR_PATH))
-        .map(message => message.force_avatar.replace(USER_AVATAR_PATH, ''))
+    const personas = chat
+        .filter((message) => String(message.force_avatar).startsWith(USER_AVATAR_PATH))
+        .map((message) => message.force_avatar.replace(USER_AVATAR_PATH, ''))
         .filter(onlyUnique);
     return personas;
 }
@@ -667,8 +716,12 @@ function getPersonasOfCurrentChat() {
  * @param {boolean} [options.interactable=false] - Whether the avatars should be interactable
  * @param {boolean} [options.highlightFavs=true] - Whether to highlight favorite avatars
  */
-export function buildPersonaAvatarList(block, personas, { empty = true, interactable = false, highlightFavs = true } = {}) {
-    const personaEntities = personas.map(avatar => ({
+export function buildPersonaAvatarList(
+    block,
+    personas,
+    { empty = true, interactable = false, highlightFavs = true } = {},
+) {
+    const personaEntities = personas.map((avatar) => ({
         type: 'persona',
         id: avatar,
         item: {
@@ -679,7 +732,11 @@ export function buildPersonaAvatarList(block, personas, { empty = true, interact
         },
     }));
 
-    buildAvatarList($(block), personaEntities, { empty: empty, interactable: interactable, highlightFavs: highlightFavs });
+    buildAvatarList($(block), personaEntities, {
+        empty: empty,
+        interactable: interactable,
+        highlightFavs: highlightFavs,
+    });
 }
 
 /**
@@ -689,24 +746,26 @@ export function buildPersonaAvatarList(block, personas, { empty = true, interact
 export function updatePersonaConnectionsAvatarList() {
     /** @type {PersonaConnection[]} */
     const connections = power_user.persona_descriptions[user_avatar]?.connections ?? [];
-    const entities = connections.map(connection => {
-        if (connection.type === 'character') {
-            const character = characters.find(c => c.avatar === connection.id);
-            if (character) return characterToEntity(character, getCharIndex(character));
-        }
-        if (connection.type === 'group') {
-            const group = groups.find(g => g.id === connection.id);
-            if (group) return groupToEntity(group);
-        }
-        return undefined;
-    }).filter(entity => entity?.item !== undefined);
+    const entities = connections
+        .map((connection) => {
+            if (connection.type === 'character') {
+                const character = characters.find((c) => c.avatar === connection.id);
+                if (character) return characterToEntity(character, getCharIndex(character));
+            }
+            if (connection.type === 'group') {
+                const group = groups.find((g) => g.id === connection.id);
+                if (group) return groupToEntity(group);
+            }
+            return undefined;
+        })
+        .filter((entity) => entity?.item !== undefined);
 
-    if (entities.length)
-        buildAvatarList($('#persona_connections_list'), entities, { interactable: true });
+    if (entities.length) buildAvatarList($('#persona_connections_list'), entities, { interactable: true });
     else
-        $('#persona_connections_list').text(t`[No character connections. Click one of the buttons above to connect this persona.]`);
+        $('#persona_connections_list').text(
+            t`[No character connections. Click one of the buttons above to connect this persona.]`,
+        );
 }
-
 
 /**
  * Displays a popup for persona selection and returns the selected persona.
@@ -721,7 +780,12 @@ export function updatePersonaConnectionsAvatarList() {
  * @param {PersonaConnection} [options.targetedChar] - The targeted character or gorup for this persona selection
  * @returns {Promise<string?>} - A promise that resolves to the selected persona id or null if no selection was made
  */
-export async function askForPersonaSelection(title, text, personas, { okButton = 'None', shiftClickHandler = undefined, highlightPersonas = false, targetedChar = undefined } = {}) {
+export async function askForPersonaSelection(
+    title,
+    text,
+    personas,
+    { okButton = 'None', shiftClickHandler = undefined, highlightPersonas = false, targetedChar = undefined } = {},
+) {
     const content = document.createElement('div');
     const titleElement = document.createElement('h3');
     titleElement.textContent = title;
@@ -736,15 +800,14 @@ export async function askForPersonaSelection(title, text, personas, { okButton =
     personaListBlock.classList.add('persona-list', 'avatars_inline', 'avatars_multiline', 'text_muted');
     content.appendChild(personaListBlock);
 
-    if (personas.length > 0)
-        buildPersonaAvatarList(personaListBlock, personas, { interactable: true });
-    else
-        personaListBlock.textContent = t`[Currently no personas connected]`;
+    if (personas.length > 0) buildPersonaAvatarList(personaListBlock, personas, { interactable: true });
+    else personaListBlock.textContent = t`[Currently no personas connected]`;
 
-    const personasToHighlight = highlightPersonas instanceof Array ? highlightPersonas : (highlightPersonas ? getPersonasOfCurrentChat() : []);
+    const personasToHighlight =
+        highlightPersonas instanceof Array ? highlightPersonas : highlightPersonas ? getPersonasOfCurrentChat() : [];
 
     // Make the persona blocks clickable and close the popup
-    personaListBlock.querySelectorAll('.avatar[data-type="persona"]').forEach(block => {
+    personaListBlock.querySelectorAll('.avatar[data-type="persona"]').forEach((block) => {
         if (!(block instanceof HTMLElement)) return;
         block.dataset.result = String(100 + personas.indexOf(block.dataset.pid));
 
@@ -774,7 +837,7 @@ export async function askForPersonaSelection(title, text, personas, { okButton =
                     /** @type {PersonaConnection[]} */
                     const connections = description.connections;
                     if (connections) {
-                        power_user.persona_descriptions[personaId].connections = connections.filter(c => {
+                        power_user.persona_descriptions[personaId].connections = connections.filter((c) => {
                             if (targetedChar.type == c.type && targetedChar.id == c.id) return false;
                             return true;
                         });
@@ -784,7 +847,10 @@ export async function askForPersonaSelection(title, text, personas, { okButton =
                 saveSettingsDebounced();
                 updatePersonaConnectionsAvatarList();
                 if (power_user.persona_show_notifications) {
-                    const name = targetedChar.type == 'character' ? characters[targetedChar.id]?.name : groups[targetedChar.id]?.name;
+                    const name =
+                        targetedChar.type == 'character'
+                            ? characters[targetedChar.id]?.name
+                            : groups[targetedChar.id]?.name;
                     toastr.info(t`All connections to ${name} have been removed.`, t`Personas Unlocked`);
                 }
             },
@@ -859,12 +925,14 @@ async function renamePersona(avatarId) {
     const currentName = power_user.personas[avatarId];
     const currentTitle = power_user.persona_descriptions[avatarId]?.title || '';
     const newName = await Popup.show.input(t`Rename Persona`, t`Enter a new name for this persona:`, currentName, {
-        customInputs: [{
-            id: 'persona_title',
-            type: 'text',
-            label: t`Persona Title (optional, display only)`,
-            defaultState: currentTitle,
-        }],
+        customInputs: [
+            {
+                id: 'persona_title',
+                type: 'text',
+                label: t`Persona Title (optional, display only)`,
+                defaultState: currentTitle,
+            },
+        ],
         onClose: (popup) => editPersonaTitle(popup, avatarId, currentTitle),
     });
 
@@ -949,7 +1017,9 @@ async function selectCurrentPersona({ toastPersonaNameChange = true } = {}) {
                 toastr.info(t`This persona is only temporarily chosen. Click for more info.`, t`Temporary Persona`, {
                     preventDuplicates: true,
                     onclick: () => {
-                        toastr.info(escapeHtml(temporary.info).replaceAll('\n', '<br />'), t`Temporary Persona`, { escapeHtml: false });
+                        toastr.info(escapeHtml(temporary.info).replaceAll('\n', '<br />'), t`Temporary Persona`, {
+                            escapeHtml: false,
+                        });
                     },
                 });
             }
@@ -963,8 +1033,10 @@ async function selectCurrentPersona({ toastPersonaNameChange = true } = {}) {
  * @returns {boolean} Whether the connection is locked
  */
 export function isPersonaConnectionLocked(connection) {
-    return (!selected_group && connection.type === 'character' && connection.id === characters[this_chid]?.avatar)
-        || (selected_group && connection.type === 'group' && connection.id === selected_group);
+    return (
+        (!selected_group && connection.type === 'character' && connection.id === characters[this_chid]?.avatar) ||
+        (selected_group && connection.type === 'group' && connection.id === selected_group)
+    );
 }
 
 /**
@@ -981,7 +1053,8 @@ export function isPersonaLocked(type = 'chat') {
         case 'character': {
             return !!power_user.persona_descriptions[user_avatar]?.connections?.some(isPersonaConnectionLocked);
         }
-        default: throw new Error(`Unknown persona lock type: ${type}`);
+        default:
+            throw new Error(`Unknown persona lock type: ${type}`);
     }
 }
 
@@ -1038,7 +1111,9 @@ async function unlockPersona(type = 'chat') {
             const connections = power_user.persona_descriptions[user_avatar]?.connections;
             if (connections) {
                 console.log(`Unlocking persona ${user_avatar} from this character ${name2}`);
-                power_user.persona_descriptions[user_avatar].connections = connections.filter(c => !isPersonaConnectionLocked(c));
+                power_user.persona_descriptions[user_avatar].connections = connections.filter(
+                    (c) => !isPersonaConnectionLocked(c),
+                );
                 saveSettingsDebounced();
                 updatePersonaConnectionsAvatarList();
                 if (power_user.persona_show_notifications && !isPersonaPanelOpen()) {
@@ -1075,7 +1150,12 @@ async function lockPersona(type = 'chat') {
             connections: [],
             title: '',
         };
-        await eventSource.emit(event_types.PERSONA_CREATED, { avatarId: user_avatar, name: name1, description: '', title: '' });
+        await eventSource.emit(event_types.PERSONA_CREATED, {
+            avatarId: user_avatar,
+            name: name1,
+            description: '',
+            title: '',
+        });
     }
 
     switch (type) {
@@ -1095,7 +1175,10 @@ async function lockPersona(type = 'chat') {
         case 'character': {
             const newConnection = getCurrentConnectionObj();
             /** @type {PersonaConnection[]} */
-            const connections = power_user.persona_descriptions[user_avatar].connections?.filter(c => !isPersonaConnectionLocked(c)) ?? [];
+            const connections =
+                power_user.persona_descriptions[user_avatar].connections?.filter(
+                    (c) => !isPersonaConnectionLocked(c),
+                ) ?? [];
             if (newConnection && newConnection.id) {
                 console.log(`Locking persona ${user_avatar} to this character ${name2}`);
                 power_user.persona_descriptions[user_avatar].connections = [...connections, newConnection];
@@ -1105,7 +1188,10 @@ async function lockPersona(type = 'chat') {
                     for (const [avatarId, description] of Object.entries(power_user.persona_descriptions)) {
                         if (avatarId === user_avatar) continue;
 
-                        const filteredConnections = description.connections?.filter(c => !(c.type === newConnection.type && c.id === newConnection.id)) ?? [];
+                        const filteredConnections =
+                            description.connections?.filter(
+                                (c) => !(c.type === newConnection.type && c.id === newConnection.id),
+                            ) ?? [];
                         if (filteredConnections.length !== description.connections?.length) {
                             description.connections = filteredConnections;
                             unlinkedCharacters.push(power_user.personas[avatarId]);
@@ -1120,7 +1206,11 @@ async function lockPersona(type = 'chat') {
                     if (unlinkedCharacters.length)
                         additional += `<br /><br />${t`Unlinked existing persona${unlinkedCharacters.length > 1 ? 's' : ''}: ${unlinkedCharacters.map(escapeHtml).join(', ')}`}`;
                     if (additional || !isPersonaPanelOpen()) {
-                        toastr.success(t`User persona ${escapeHtml(name1)} is locked to character ${escapeHtml(name2)}${additional}`, t`Persona Locked`, { escapeHtml: false });
+                        toastr.success(
+                            t`User persona ${escapeHtml(name1)} is locked to character ${escapeHtml(name2)}${additional}`,
+                            t`Persona Locked`,
+                            { escapeHtml: false },
+                        );
                     }
                 }
             }
@@ -1132,7 +1222,6 @@ async function lockPersona(type = 'chat') {
 
     updatePersonaUIStates();
 }
-
 
 /**
  * Click handler for the delete persona button. Delegates to deletePersona with the current user avatar.
@@ -1159,7 +1248,10 @@ async function deletePersona(avatarId, { silent = false } = {}) {
     if (!silent) {
         const confirm = await Popup.show.confirm(
             t`Delete Persona` + `: ${name}`,
-            t`Are you sure you want to delete this avatar?` + '<br />' + t`All information associated with its linked persona will be lost.`);
+            t`Are you sure you want to delete this avatar?` +
+                '<br />' +
+                t`All information associated with its linked persona will be lost.`,
+        );
 
         if (!confirm) {
             console.debug('User cancelled deleting avatar');
@@ -1171,7 +1263,7 @@ async function deletePersona(avatarId, { silent = false } = {}) {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({
-            'avatar': avatarId,
+            avatar: avatarId,
         }),
     });
 
@@ -1181,12 +1273,20 @@ async function deletePersona(avatarId, { silent = false } = {}) {
         delete power_user.persona_descriptions[avatarId];
 
         if (avatarId === power_user.default_persona) {
-            if (!silent) toastr.warning(t`The default persona was deleted. You will need to set a new default persona.`, t`Default Persona Deleted`);
+            if (!silent)
+                toastr.warning(
+                    t`The default persona was deleted. You will need to set a new default persona.`,
+                    t`Default Persona Deleted`,
+                );
             power_user.default_persona = null;
         }
 
         if (avatarId === chat_metadata.persona) {
-            if (!silent) toastr.warning(t`The locked persona was deleted. You will need to set a new persona for this chat.`, t`Persona Deleted`);
+            if (!silent)
+                toastr.warning(
+                    t`The locked persona was deleted. You will need to set a new persona for this chat.`,
+                    t`Persona Deleted`,
+                );
             delete chat_metadata.persona;
             await saveMetadata();
         }
@@ -1314,21 +1414,23 @@ async function onPersonaLoreButtonClick({ shiftKey, altKey }) {
 }
 
 async function onPersonaDescriptionPositionInput() {
-    power_user.persona_description_position = Number(
-        $('#persona_description_position').find(':selected').val(),
-    );
+    power_user.persona_description_position = Number($('#persona_description_position').find(':selected').val());
 
     if (power_user.personas[user_avatar]) {
         const object = getOrCreatePersonaDescriptor();
         object.position = power_user.persona_description_position;
         saveSettingsDebounced();
         await eventSource.emit(event_types.PERSONA_UPDATED, user_avatar);
-        $('#persona_depth_position_settings').toggle(power_user.persona_description_position === persona_description_positions.AT_DEPTH);
+        $('#persona_depth_position_settings').toggle(
+            power_user.persona_description_position === persona_description_positions.AT_DEPTH,
+        );
         return;
     }
 
     saveSettingsDebounced();
-    $('#persona_depth_position_settings').toggle(power_user.persona_description_position === persona_description_positions.AT_DEPTH);
+    $('#persona_depth_position_settings').toggle(
+        power_user.persona_description_position === persona_description_positions.AT_DEPTH,
+    );
 }
 
 export function getOrCreatePersonaDescriptor() {
@@ -1366,14 +1468,19 @@ async function toggleDefaultPersona(avatarId, { quiet = false } = {}) {
 
     if (power_user.personas[avatarId] === undefined) {
         console.warn(`No persona name found for avatar ${avatarId}`);
-        toastr.warning(t`You must bind a name to this persona before you can set it as the default.`, t`Persona Name Not Set`);
+        toastr.warning(
+            t`You must bind a name to this persona before you can set it as the default.`,
+            t`Persona Name Not Set`,
+        );
         return;
     }
 
-
     if (avatarId === currentDefault) {
         if (!quiet) {
-            const confirm = await Popup.show.confirm(t`Are you sure you want to remove the default persona?`, power_user.personas[avatarId]);
+            const confirm = await Popup.show.confirm(
+                t`Are you sure you want to remove the default persona?`,
+                power_user.personas[avatarId],
+            );
             if (!confirm) {
                 console.debug('User cancelled removing default persona');
                 return;
@@ -1382,15 +1489,20 @@ async function toggleDefaultPersona(avatarId, { quiet = false } = {}) {
 
         console.log(`Removing default persona ${avatarId}`);
         if (power_user.persona_show_notifications && !isPersonaPanelOpen()) {
-            toastr.info(t`This persona will no longer be used by default when you open a new chat.`, t`Default Persona Removed`);
+            toastr.info(
+                t`This persona will no longer be used by default when you open a new chat.`,
+                t`Default Persona Removed`,
+            );
         }
         delete power_user.default_persona;
     } else {
         if (!quiet) {
-            const confirm = await Popup.show.confirm(t`Set Default Persona`,
-                t`Are you sure you want to set \"${power_user.personas[avatarId]}\" as the default persona?`
-                + '<br /><br />'
-                + t`This name and avatar will be used for all new chats, as well as existing chats where the user persona is not locked.`);
+            const confirm = await Popup.show.confirm(
+                t`Set Default Persona`,
+                t`Are you sure you want to set \"${power_user.personas[avatarId]}\" as the default persona?` +
+                    '<br /><br />' +
+                    t`This name and avatar will be used for all new chats, as well as existing chats where the user persona is not locked.`,
+            );
             if (!confirm) {
                 console.debug('User cancelled setting default persona');
                 return;
@@ -1399,7 +1511,10 @@ async function toggleDefaultPersona(avatarId, { quiet = false } = {}) {
 
         power_user.default_persona = avatarId;
         if (power_user.persona_show_notifications && !isPersonaPanelOpen()) {
-            toastr.success(t`Set to ${power_user.personas[avatarId]}.This persona will be used by default when you open a new chat.`, t`Default Persona`);
+            toastr.success(
+                t`Set to ${power_user.personas[avatarId]}.This persona will be used by default when you open a new chat.`,
+                t`Default Persona`,
+            );
         }
     }
 
@@ -1424,9 +1539,11 @@ function getPersonaStates(avatarId) {
 
     /** @type {PersonaConnection[]} */
     const connections = power_user.persona_descriptions[avatarId]?.connections;
-    const hasCharLock = !!connections?.some(c =>
-        (!selected_group && c.type === 'character' && c.id === characters[Number(this_chid)]?.avatar)
-        || (selected_group && c.type === 'group' && c.id === selected_group));
+    const hasCharLock = !!connections?.some(
+        (c) =>
+            (!selected_group && c.type === 'character' && c.id === characters[Number(this_chid)]?.avatar) ||
+            (selected_group && c.type === 'group' && c.id === selected_group),
+    );
 
     return {
         avatarId: avatarId,
@@ -1519,11 +1636,13 @@ function getPersonaTemporaryLockInfo() {
     const hasDifferentChatLock = !!chat_metadata.persona && chat_metadata.persona !== user_avatar;
     const hasDifferentDefaultLock = power_user.default_persona && power_user.default_persona !== user_avatar;
     const isTemporary = hasDifferentChatLock || (!chat_metadata.persona && hasDifferentDefaultLock);
-    const info = isTemporary ? t`A different persona is locked to this chat, or you have a different default persona set. The currently selected persona will only be temporary, and resets on reload. Consider locking this persona to the chat if you want to permanently use it.`
-        + '\n\n'
-        + t`Current Persona: ${power_user.personas[user_avatar]}`
-        + (hasDifferentChatLock ? '\n' + t`Chat persona: ${power_user.personas[chat_metadata.persona]}` : '')
-        + (hasDifferentDefaultLock ? '\n' + t`Default persona: ${power_user.personas[power_user.default_persona]}` : '') : '';
+    const info = isTemporary
+        ? t`A different persona is locked to this chat, or you have a different default persona set. The currently selected persona will only be temporary, and resets on reload. Consider locking this persona to the chat if you want to permanently use it.` +
+          '\n\n' +
+          t`Current Persona: ${power_user.personas[user_avatar]}` +
+          (hasDifferentChatLock ? '\n' + t`Chat persona: ${power_user.personas[chat_metadata.persona]}` : '') +
+          (hasDifferentDefaultLock ? '\n' + t`Default persona: ${power_user.personas[power_user.default_persona]}` : '')
+        : '';
 
     return {
         isTemporary: isTemporary,
@@ -1610,12 +1729,17 @@ async function loadPersonaForCurrentChat({ doRender = false } = {}) {
             if (connectedPersonas.length === 1) {
                 chatPersona = connectedPersonas[0];
             } else if (!power_user.persona_allow_multi_connections) {
-                console.warn('More than one persona is connected to this character.Using the first available persona for this chat.');
+                console.warn(
+                    'More than one persona is connected to this character.Using the first available persona for this chat.',
+                );
                 chatPersona = connectedPersonas[0];
             } else {
-                chatPersona = await askForPersonaSelection(t`Select Persona`,
+                chatPersona = await askForPersonaSelection(
+                    t`Select Persona`,
                     t`Multiple personas are connected to this character.\nSelect a persona to use for this chat.`,
-                    connectedPersonas, { highlightPersonas: true, targetedChar: getCurrentConnectionObj() });
+                    connectedPersonas,
+                    { highlightPersonas: true, targetedChar: getCurrentConnectionObj() },
+                );
             }
         }
 
@@ -1674,11 +1798,10 @@ async function loadPersonaForCurrentChat({ doRender = false } = {}) {
 export function getConnectedPersonas(characterKey = undefined) {
     characterKey ??= selected_group || characters[Number(this_chid)]?.avatar;
     const connectedPersonas = Object.entries(power_user.persona_descriptions)
-        .filter(([_, { connections }]) => connections?.some(conn => conn.id === characterKey))
+        .filter(([_, { connections }]) => connections?.some((conn) => conn.id === characterKey))
         .map(([key, _]) => key);
     return connectedPersonas;
 }
-
 
 /**
  * Shows a popup with all personas connected to the currently selected character or group.
@@ -1701,7 +1824,7 @@ export async function showCharConnections() {
             const connections = power_user.persona_descriptions[personaId]?.connections;
             if (connections) {
                 console.log(`Unlocking persona ${personaId} from current character ${name2}`);
-                power_user.persona_descriptions[personaId].connections = connections.filter(c => {
+                power_user.persona_descriptions[personaId].connections = connections.filter((c) => {
                     if (menu_type == 'group_edit' && c.type == 'group' && c.id == selected_group) return false;
                     else if (c.type == 'character' && c.id == characters[Number(this_chid)]?.avatar) return false;
                     return true;
@@ -1709,7 +1832,10 @@ export async function showCharConnections() {
                 saveSettingsDebounced();
                 updatePersonaConnectionsAvatarList();
                 if (power_user.persona_show_notifications) {
-                    toastr.info(t`User persona ${power_user.personas[personaId]} is now unlocked from the current character ${name2}.`, t`Persona unlocked`);
+                    toastr.info(
+                        t`User persona ${power_user.personas[personaId]} is now unlocked from the current character ${name2}.`,
+                        t`Persona unlocked`,
+                    );
                 }
 
                 isRemoving = true;
@@ -1722,7 +1848,10 @@ export async function showCharConnections() {
     if (!isRemoving && selectedPersona) {
         await setUserAvatar(selectedPersona, { toastPersonaNameChange: false });
         if (power_user.persona_show_notifications) {
-            toastr.success(t`Selected persona ${power_user.personas[selectedPersona]} for current chat.`, t`Connected Persona Selected`);
+            toastr.success(
+                t`Selected persona ${power_user.personas[selectedPersona]} for current chat.`,
+                t`Connected Persona Selected`,
+            );
         }
     }
 }
@@ -1733,21 +1862,23 @@ export async function showCharConnections() {
  * @returns {PersonaConnection} An object representing the current connection
  */
 export function getCurrentConnectionObj() {
-    if (selected_group)
-        return { type: 'group', id: selected_group };
-    if (characters[Number(this_chid)]?.avatar)
-        return { type: 'character', id: characters[Number(this_chid)]?.avatar };
+    if (selected_group) return { type: 'group', id: selected_group };
+    if (characters[Number(this_chid)]?.avatar) return { type: 'character', id: characters[Number(this_chid)]?.avatar };
     return null;
 }
 
 function onBackupPersonas() {
     const timestamp = new Date().toISOString().split('T')[0].replace(/-/g, '');
     const filename = `personas_${timestamp}.json`;
-    const data = JSON.stringify({
-        'personas': power_user.personas,
-        'persona_descriptions': power_user.persona_descriptions,
-        'default_persona': power_user.default_persona,
-    }, null, 2);
+    const data = JSON.stringify(
+        {
+            personas: power_user.personas,
+            persona_descriptions: power_user.persona_descriptions,
+            default_persona: power_user.default_persona,
+        },
+        null,
+        2,
+    );
 
     const blob = new Blob([data], { type: 'application/json' });
     download(blob, filename, 'application/json');
@@ -1769,7 +1900,12 @@ async function onPersonasRestoreInput(e) {
         return;
     }
 
-    if (!data.personas || !data.persona_descriptions || typeof data.personas !== 'object' || typeof data.persona_descriptions !== 'object') {
+    if (
+        !data.personas ||
+        !data.persona_descriptions ||
+        typeof data.personas !== 'object' ||
+        typeof data.persona_descriptions !== 'object'
+    ) {
         toastr.warning(t`Invalid file format`, t`Persona Management`);
         console.debug('Invalid file selected');
         return;
@@ -1842,11 +1978,12 @@ async function onPersonasRestoreInput(e) {
 async function syncUserNameToPersona({ start = 0, end = chat.length - 1, quiet = false, nameFilter = '' } = {}) {
     const isRangeAll = start === 0 && end === chat.length - 1;
     const hasNameFilter = nameFilter?.trim();
-    const confirmMessage = isRangeAll && !hasNameFilter
-        ? t`All user-sent messages in this chat will be attributed to ${name1}.`
-        : isRangeAll && hasNameFilter
-            ? t`User-sent messages with name "${nameFilter}" will be attributed to ${name1}.`
-            : !isRangeAll && !hasNameFilter
+    const confirmMessage =
+        isRangeAll && !hasNameFilter
+            ? t`All user-sent messages in this chat will be attributed to ${name1}.`
+            : isRangeAll && hasNameFilter
+              ? t`User-sent messages with name "${nameFilter}" will be attributed to ${name1}.`
+              : !isRangeAll && !hasNameFilter
                 ? t`User-sent messages in the specified range will be attributed to ${name1}.`
                 : t`User-sent messages with name "${nameFilter}" in the specified range will be attributed to ${name1}.`;
 
@@ -1956,7 +2093,6 @@ async function migrateNonPersonaUser() {
     await getUserAvatars(true, user_avatar);
 }
 
-
 // #region Persona CRUD Slash Command Utilities
 
 /**
@@ -1964,11 +2100,11 @@ async function migrateNonPersonaUser() {
  * @type {Record<string, number>}
  */
 const POSITION_NAME_MAP = Object.freeze({
-    'inprompt': persona_description_positions.IN_PROMPT,
-    'topan': persona_description_positions.TOP_AN,
-    'bottoman': persona_description_positions.BOTTOM_AN,
-    'atdepth': persona_description_positions.AT_DEPTH,
-    'none': persona_description_positions.NONE,
+    inprompt: persona_description_positions.IN_PROMPT,
+    topan: persona_description_positions.TOP_AN,
+    bottoman: persona_description_positions.BOTTOM_AN,
+    atdepth: persona_description_positions.AT_DEPTH,
+    none: persona_description_positions.NONE,
 });
 
 /**
@@ -1976,9 +2112,9 @@ const POSITION_NAME_MAP = Object.freeze({
  * @type {Record<string, number>}
  */
 const ROLE_NAME_MAP = Object.freeze({
-    'system': 0,
-    'user': 1,
-    'assistant': 2,
+    system: 0,
+    user: 1,
+    assistant: 2,
 });
 
 /**
@@ -2023,7 +2159,9 @@ async function uploadPersonaAvatar(avatarId, base64Data, { resizePrompt = false 
     let finalImageData = base64Data;
 
     if (resizePrompt && !power_user.never_resize_avatars) {
-        const dlg = new Popup(t`Set the crop position of the avatar image`, POPUP_TYPE.CROP, '', { cropImage: base64Data });
+        const dlg = new Popup(t`Set the crop position of the avatar image`, POPUP_TYPE.CROP, '', {
+            cropImage: base64Data,
+        });
         const croppedImage = await dlg.show();
         if (!croppedImage) return false;
         finalImageData = String(croppedImage);
@@ -2117,7 +2255,10 @@ async function createPersonaCallback(args) {
 
     // Initialize persona data with all fields
     await initPersona(avatarId, trimmedName, description, title, {
-        position, depth, role, lorebook,
+        position,
+        depth,
+        role,
+        lorebook,
     });
 
     // Handle avatar upload
@@ -2300,10 +2441,9 @@ async function getPersonaDataCallback(args) {
             return '';
         }
 
-        return await slashCommandReturnHelper.doReturn(
-            args.return ?? 'pipe', value,
-            { objectToStringFunc: x => typeof x === 'object' ? JSON.stringify(x) : String(x) },
-        );
+        return await slashCommandReturnHelper.doReturn(args.return ?? 'pipe', value, {
+            objectToStringFunc: (x) => (typeof x === 'object' ? JSON.stringify(x) : String(x)),
+        });
     }
 
     // Return full persona data
@@ -2320,10 +2460,9 @@ async function getPersonaDataCallback(args) {
         connections: descriptor.connections ?? [],
     };
 
-    return await slashCommandReturnHelper.doReturn(
-        args.return ?? 'pipe', personaData,
-        { objectToStringFunc: x => JSON.stringify(x, null, 2) },
-    );
+    return await slashCommandReturnHelper.doReturn(args.return ?? 'pipe', personaData, {
+        objectToStringFunc: (x) => JSON.stringify(x, null, 2),
+    });
 }
 
 /**
@@ -2462,11 +2601,11 @@ async function syncCallback(args, value) {
  */
 function userMessageNamesEnumProvider() {
     return chat
-        .filter(mes => mes.is_user)
-        .map(mes => mes.name)
+        .filter((mes) => mes.is_user)
+        .map((mes) => mes.name)
         .filter(onlyUnique)
         .sort(sortIgnoreCaseAndAccents)
-        .map(name => new SlashCommandEnumValue(name, null, enumTypes.name, enumIcons.persona));
+        .map((name) => new SlashCommandEnumValue(name, null, enumTypes.name, enumIcons.persona));
 }
 
 function registerPersonaSlashCommands() {
@@ -2497,11 +2636,46 @@ function registerPersonaSlashCommands() {
             isRequired: requiredFields.includes('avatar'),
             enumList: [
                 new SlashCommandEnumValue('prompt', 'Open file picker to select an image', enumTypes.enum, '📁'),
-                new SlashCommandEnumValue('characters/...', 'Character avatars path (e.g., characters/Name.png)', enumTypes.enum, '📄', (input) => commonEnumMatchProviders.folderEnum(input, 'characters/'), () => 'characters/'),
-                new SlashCommandEnumValue('backgrounds/...', 'Background image path', enumTypes.enum, '📄', (input) => commonEnumMatchProviders.folderEnum(input, 'backgrounds/'), () => 'backgrounds/'),
-                new SlashCommandEnumValue('User Avatars/...', 'User avatar path', enumTypes.enum, '📄', (input) => commonEnumMatchProviders.folderEnum(input, 'User Avatars/'), () => 'User Avatars/'),
-                new SlashCommandEnumValue('assets/...', 'Asset file path', enumTypes.enum, '📄', (input) => commonEnumMatchProviders.folderEnum(input, 'assets/'), () => 'assets/'),
-                new SlashCommandEnumValue('user/images/...', 'User image path', enumTypes.enum, '📄', (input) => commonEnumMatchProviders.folderEnum(input, 'user/images/'), () => 'user/images/'),
+                new SlashCommandEnumValue(
+                    'characters/...',
+                    'Character avatars path (e.g., characters/Name.png)',
+                    enumTypes.enum,
+                    '📄',
+                    (input) => commonEnumMatchProviders.folderEnum(input, 'characters/'),
+                    () => 'characters/',
+                ),
+                new SlashCommandEnumValue(
+                    'backgrounds/...',
+                    'Background image path',
+                    enumTypes.enum,
+                    '📄',
+                    (input) => commonEnumMatchProviders.folderEnum(input, 'backgrounds/'),
+                    () => 'backgrounds/',
+                ),
+                new SlashCommandEnumValue(
+                    'User Avatars/...',
+                    'User avatar path',
+                    enumTypes.enum,
+                    '📄',
+                    (input) => commonEnumMatchProviders.folderEnum(input, 'User Avatars/'),
+                    () => 'User Avatars/',
+                ),
+                new SlashCommandEnumValue(
+                    'assets/...',
+                    'Asset file path',
+                    enumTypes.enum,
+                    '📄',
+                    (input) => commonEnumMatchProviders.folderEnum(input, 'assets/'),
+                    () => 'assets/',
+                ),
+                new SlashCommandEnumValue(
+                    'user/images/...',
+                    'User image path',
+                    enumTypes.enum,
+                    '📄',
+                    (input) => commonEnumMatchProviders.folderEnum(input, 'user/images/'),
+                    () => 'user/images/',
+                ),
             ],
         }),
         SlashCommandNamedArgument.fromProps({
@@ -2519,7 +2693,11 @@ function registerPersonaSlashCommands() {
                 new SlashCommandEnumValue('inPrompt', t`In Prompt (default)`, enumTypes.enum),
                 new SlashCommandEnumValue('topAN', t`Top of Author's Note`, enumTypes.enum),
                 new SlashCommandEnumValue('bottomAN', t`Bottom of Author's Note`, enumTypes.enum),
-                new SlashCommandEnumValue('atDepth', t`At a specific depth (uses descriptionDepth and descriptionRole)`, enumTypes.enum),
+                new SlashCommandEnumValue(
+                    'atDepth',
+                    t`At a specific depth (uses descriptionDepth and descriptionRole)`,
+                    enumTypes.enum,
+                ),
                 new SlashCommandEnumValue('none', t`None (don't inject)`, enumTypes.enum),
             ],
         }),
@@ -2554,21 +2732,22 @@ function registerPersonaSlashCommands() {
     // New CRUD commands
     // ========================
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-create',
-        callback: createPersonaCallback,
-        returns: t`the avatar key (unique identifier) of the created persona`,
-        namedArgumentList: [
-            ...getPersonaFieldArgs({ requiredFields: ['name'] }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'select',
-                description: t`Whether to select/activate the persona after creation`,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'true',
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-create',
+            callback: createPersonaCallback,
+            returns: t`the avatar key (unique identifier) of the created persona`,
+            namedArgumentList: [
+                ...getPersonaFieldArgs({ requiredFields: ['name'] }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'select',
+                    description: t`Whether to select/activate the persona after creation`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'true',
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Creates a new persona with the specified attributes. Returns the avatar key of the created persona.`}
         </div>
@@ -2597,17 +2776,16 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-update',
-        callback: updatePersonaCallback,
-        returns: t`the avatar key of the updated persona`,
-        namedArgumentList: [
-            personaTargetArg,
-            ...getPersonaFieldArgs(),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-update',
+            callback: updatePersonaCallback,
+            returns: t`the avatar key of the updated persona`,
+            namedArgumentList: [personaTargetArg, ...getPersonaFieldArgs()],
+            helpString: `
         <div>
             ${t`Updates an existing persona's attributes. Only the provided fields are changed; others are left untouched.`}
         </div>
@@ -2632,41 +2810,83 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-get',
-        aliases: ['persona-data'],
-        callback: getPersonaDataCallback,
-        returns: t`persona data as JSON or a specific field value`,
-        namedArgumentList: [
-            personaTargetArg,
-            SlashCommandNamedArgument.fromProps({
-                name: 'field',
-                description: t`Specific field to retrieve. If not provided, returns the entire persona data as JSON.`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumList: [
-                    new SlashCommandEnumValue('name', t`Persona name`, enumTypes.enum, enumIcons.persona),
-                    new SlashCommandEnumValue('description', t`Persona description`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('title', t`Display title`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('position', t`Description position (numeric)`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('depth', t`Description depth`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('role', t`Description role (numeric)`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('lorebook', t`Attached lorebook name`, enumTypes.enum, enumIcons.world),
-                    new SlashCommandEnumValue('avatar', t`Avatar filename (unique key)`, enumTypes.enum, enumIcons.persona),
-                    new SlashCommandEnumValue('default', t`Whether this is the default persona`, enumTypes.enum, enumIcons.default),
-                    new SlashCommandEnumValue('connections', t`Character/group connections (array)`, enumTypes.enum, enumIcons.character),
-                ],
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'return',
-                description: t`The way to return the result`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'pipe',
-                enumList: slashCommandReturnHelper.enumList({ allowPipe: true, allowObject: true, allowPopup: true, allowTextVersion: false }),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-get',
+            aliases: ['persona-data'],
+            callback: getPersonaDataCallback,
+            returns: t`persona data as JSON or a specific field value`,
+            namedArgumentList: [
+                personaTargetArg,
+                SlashCommandNamedArgument.fromProps({
+                    name: 'field',
+                    description: t`Specific field to retrieve. If not provided, returns the entire persona data as JSON.`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: [
+                        new SlashCommandEnumValue('name', t`Persona name`, enumTypes.enum, enumIcons.persona),
+                        new SlashCommandEnumValue(
+                            'description',
+                            t`Persona description`,
+                            enumTypes.enum,
+                            enumIcons.default,
+                        ),
+                        new SlashCommandEnumValue('title', t`Display title`, enumTypes.enum, enumIcons.default),
+                        new SlashCommandEnumValue(
+                            'position',
+                            t`Description position (numeric)`,
+                            enumTypes.enum,
+                            enumIcons.default,
+                        ),
+                        new SlashCommandEnumValue('depth', t`Description depth`, enumTypes.enum, enumIcons.default),
+                        new SlashCommandEnumValue(
+                            'role',
+                            t`Description role (numeric)`,
+                            enumTypes.enum,
+                            enumIcons.default,
+                        ),
+                        new SlashCommandEnumValue(
+                            'lorebook',
+                            t`Attached lorebook name`,
+                            enumTypes.enum,
+                            enumIcons.world,
+                        ),
+                        new SlashCommandEnumValue(
+                            'avatar',
+                            t`Avatar filename (unique key)`,
+                            enumTypes.enum,
+                            enumIcons.persona,
+                        ),
+                        new SlashCommandEnumValue(
+                            'default',
+                            t`Whether this is the default persona`,
+                            enumTypes.enum,
+                            enumIcons.default,
+                        ),
+                        new SlashCommandEnumValue(
+                            'connections',
+                            t`Character/group connections (array)`,
+                            enumTypes.enum,
+                            enumIcons.character,
+                        ),
+                    ],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'return',
+                    description: t`The way to return the result`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'pipe',
+                    enumList: slashCommandReturnHelper.enumList({
+                        allowPipe: true,
+                        allowObject: true,
+                        allowPopup: true,
+                        allowTextVersion: false,
+                    }),
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Retrieves persona data. Can return all data as JSON or a specific field value.`}
         </div>
@@ -2691,23 +2911,25 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-delete',
-        callback: deletePersonaCallback,
-        returns: t`true if the persona was deleted, false otherwise`,
-        namedArgumentList: [
-            personaTargetArg,
-            SlashCommandNamedArgument.fromProps({
-                name: 'silent',
-                description: t`Skip the confirmation popup`,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-delete',
+            callback: deletePersonaCallback,
+            returns: t`true if the persona was deleted, false otherwise`,
+            namedArgumentList: [
+                personaTargetArg,
+                SlashCommandNamedArgument.fromProps({
+                    name: 'silent',
+                    description: t`Skip the confirmation popup`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Deletes a persona and its avatar from the system.`}
         </div>
@@ -2731,23 +2953,25 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-duplicate',
-        callback: duplicatePersonaCallback,
-        returns: t`the avatar key (unique identifier) of the duplicated persona`,
-        namedArgumentList: [
-            personaTargetArg,
-            SlashCommandNamedArgument.fromProps({
-                name: 'select',
-                description: t`Whether to select/activate the duplicated persona after creation`,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                defaultValue: 'false',
-                enumProvider: commonEnumProviders.boolean('trueFalse'),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-duplicate',
+            callback: duplicatePersonaCallback,
+            returns: t`the avatar key (unique identifier) of the duplicated persona`,
+            namedArgumentList: [
+                personaTargetArg,
+                SlashCommandNamedArgument.fromProps({
+                    name: 'select',
+                    description: t`Whether to select/activate the duplicated persona after creation`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                    enumProvider: commonEnumProviders.boolean('trueFalse'),
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Duplicates a persona including all its data and avatar. Returns the avatar key of the new persona.`}
         </div>
@@ -2772,18 +2996,20 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
     // ========================
     // Existing commands (enhanced help strings)
     // ========================
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-lock',
-        aliases: ['lock', 'bind'],
-        callback: lockPersonaCallback,
-        returns: t`The current lock state for the given type`,
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-lock',
+            aliases: ['lock', 'bind'],
+            callback: lockPersonaCallback,
+            returns: t`The current lock state for the given type`,
+            helpString: `
         <div>
             ${t`Locks/unlocks the current persona to a chat, character, or as the default. Returns the lock state if no value is provided.`}
         </div>
@@ -2797,54 +3023,62 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'type',
-                description: t`The type of the lock, where it should apply to`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'chat',
-                enumList: [
-                    new SlashCommandEnumValue('chat', t`Lock the persona to the current chat.`),
-                    new SlashCommandEnumValue('character', t`Lock this persona to the currently selected character. If the setting is enabled, multiple personas can be locked to the same character.`),
-                    new SlashCommandEnumValue('default', t`Lock this persona as the default persona for all new chats.`),
-                ],
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'state',
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: commonEnumProviders.boolean('onOffToggle'),
-            }),
-        ],
-    }));
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'type',
+                    description: t`The type of the lock, where it should apply to`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'chat',
+                    enumList: [
+                        new SlashCommandEnumValue('chat', t`Lock the persona to the current chat.`),
+                        new SlashCommandEnumValue(
+                            'character',
+                            t`Lock this persona to the currently selected character. If the setting is enabled, multiple personas can be locked to the same character.`,
+                        ),
+                        new SlashCommandEnumValue(
+                            'default',
+                            t`Lock this persona as the default persona for all new chats.`,
+                        ),
+                    ],
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'state',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: commonEnumProviders.boolean('onOffToggle'),
+                }),
+            ],
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-set',
-        callback: setNameCallback,
-        aliases: ['persona', 'name'],
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'mode',
-                description: t`The mode for persona selection`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: 'all',
-                enumList: [
-                    new SlashCommandEnumValue('lookup', t`Search for an existing persona only`),
-                    new SlashCommandEnumValue('temp', t`Set a temporary name only (no persona lookup)`),
-                    new SlashCommandEnumValue('all', t`Try persona lookup first, fall back to temporary name`),
-                ],
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'persona name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.personas({ allowPersonaKey: true }),
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-set',
+            callback: setNameCallback,
+            aliases: ['persona', 'name'],
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'mode',
+                    description: t`The mode for persona selection`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: 'all',
+                    enumList: [
+                        new SlashCommandEnumValue('lookup', t`Search for an existing persona only`),
+                        new SlashCommandEnumValue('temp', t`Set a temporary name only (no persona lookup)`),
+                        new SlashCommandEnumValue('all', t`Try persona lookup first, fall back to temporary name`),
+                    ],
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'persona name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.personas({ allowPersonaKey: true }),
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Selects an existing persona by name or avatar key, or sets a temporary user name.`}
         </div>
@@ -2859,35 +3093,37 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'persona-sync',
-        aliases: ['sync'],
-        callback: syncCallback,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'from',
-                description: t`only sync messages from a certain persona name`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumProvider: userMessageNamesEnumProvider,
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'quiet',
-                description: t`suppress the confirmation popup`,
-                typeList: [ARGUMENT_TYPE.BOOLEAN],
-                enumList: commonEnumProviders.boolean('trueFalse')(),
-                defaultValue: 'true',
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: t`message index (starts with 0) or range, syncs all user messages if not provided`,
-                typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.RANGE],
-                defaultValue: '0-{{lastMessageId}}',
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'persona-sync',
+            aliases: ['sync'],
+            callback: syncCallback,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'from',
+                    description: t`only sync messages from a certain persona name`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: userMessageNamesEnumProvider,
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'quiet',
+                    description: t`suppress the confirmation popup`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    enumList: commonEnumProviders.boolean('trueFalse')(),
+                    defaultValue: 'true',
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`message index (starts with 0) or range, syncs all user messages if not provided`,
+                    typeList: [ARGUMENT_TYPE.NUMBER, ARGUMENT_TYPE.RANGE],
+                    defaultValue: '0-{{lastMessageId}}',
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Syncs the user persona (name and avatar) in user-attributed messages in the current chat.`}
         </div>
@@ -2909,7 +3145,8 @@ function registerPersonaSlashCommands() {
             </ul>
         </div>
     `,
-    }));
+        }),
+    );
 }
 
 /**
@@ -2944,13 +3181,15 @@ export async function initPersonas() {
     $('#personas_backup').on('click', onBackupPersonas);
     $('#personas_restore').on('click', () => $('#personas_restore_input').trigger('click'));
     $('#personas_restore_input').on('change', onPersonasRestoreInput);
-    $('#persona_sort_order').val(power_user.persona_sort_order).on('input', function () {
-        const value = String($(this).val());
-        // Save sort order, but do not save search sorting, as this is a temporary sorting option
-        if (value !== 'search') power_user.persona_sort_order = value;
-        getUserAvatars(true, user_avatar);
-        saveSettingsDebounced();
-    });
+    $('#persona_sort_order')
+        .val(power_user.persona_sort_order)
+        .on('input', function () {
+            const value = String($(this).val());
+            // Save sort order, but do not save search sorting, as this is a temporary sorting option
+            if (value !== 'search') power_user.persona_sort_order = value;
+            getUserAvatars(true, user_avatar);
+            saveSettingsDebounced();
+        });
     $('#persona_grid_toggle').on('click', () => {
         const state = accountStorage.getItem(GRID_STORAGE_KEY) === 'true';
         accountStorage.setItem(GRID_STORAGE_KEY, String(!state));

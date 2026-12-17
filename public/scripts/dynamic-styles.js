@@ -7,11 +7,11 @@ let dynamicExtensionStyleSheet = null;
  * An observer that will check if any new stylesheets are added to the head
  * @type {MutationObserver}
  */
-const observer = new MutationObserver(mutations => {
-    mutations.forEach(mutation => {
+const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
         if (mutation.type !== 'childList') return;
 
-        mutation.addedNodes.forEach(node => {
+        mutation.addedNodes.forEach((node) => {
             if (node instanceof HTMLLinkElement && node.tagName === 'LINK' && node.rel === 'stylesheet') {
                 node.addEventListener('load', () => {
                     try {
@@ -48,7 +48,7 @@ function applyDynamicFocusStyles(styleSheet, { fromExtension = false } = {}) {
      * @returns {string}
      */
     function wrapperSignature(wrappers) {
-        return wrappers.map(w => `${w.type}:${w.conditionText}`).join(';');
+        return wrappers.map((w) => `${w.type}:${w.conditionText}`).join(';');
     }
 
     /**
@@ -57,20 +57,22 @@ function applyDynamicFocusStyles(styleSheet, { fromExtension = false } = {}) {
      * @param {WrapperCond[]} wrappers - Current chain of wrapper conditions (@media/@supports/etc.)
      */
     function processRules(rules, wrappers = []) {
-        Array.from(rules).forEach(rule => {
+        Array.from(rules).forEach((rule) => {
             if (rule instanceof CSSImportRule) {
                 // Make sure that @import rules are processed recursively
                 // If the @import has media conditions, treat them as wrappers as well
                 /** @type {WrapperCond[]} */
-                const extra = (rule.media && rule.media.mediaText) ? [{ type: 'media', conditionText: rule.media.mediaText }] : [];
+                const extra =
+                    rule.media && rule.media.mediaText ? [{ type: 'media', conditionText: rule.media.mediaText }] : [];
                 processImportedStylesheet(rule.styleSheet, [...wrappers, ...extra]);
             } else if (rule instanceof CSSStyleRule) {
                 // Separate multiple selectors on a rule
-                const selectors = rule.selectorText.split(',').map(s => s.trim());
+                const selectors = rule.selectorText.split(',').map((s) => s.trim());
 
                 // We collect all hover and focus rules to be able to later decide which hover rules don't have a matching focus rule
-                selectors.forEach(selector => {
-                    const isHover = selector.includes(':hover'), isFocus = selector.includes(':focus');
+                selectors.forEach((selector) => {
+                    const isHover = selector.includes(':hover'),
+                        isFocus = selector.includes(':focus');
                     if (isHover && isFocus) {
                         // We currently do nothing here. Rules containing both hover and focus are very specific and should never be automatically touched
                     } else if (isHover) {
@@ -193,9 +195,11 @@ export function initDynamicStyles() {
     });
 
     // Process all stylesheets on initial load
-    Array.from(document.styleSheets).forEach(sheet => {
+    Array.from(document.styleSheets).forEach((sheet) => {
         try {
-            applyDynamicFocusStyles(sheet, { fromExtension: sheet.href?.toLowerCase().includes('scripts/extensions') == true });
+            applyDynamicFocusStyles(sheet, {
+                fromExtension: sheet.href?.toLowerCase().includes('scripts/extensions') == true,
+            });
         } catch (e) {
             console.warn('Failed to process stylesheet on initial load:', e);
         }

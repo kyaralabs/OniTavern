@@ -18,7 +18,7 @@ export class AbstractEventTarget {
         if (!this.listeners[event.type] || this.listeners[event.type].length === 0) {
             return true;
         }
-        this.listeners[event.type].forEach(listener => {
+        this.listeners[event.type].forEach((listener) => {
             listener(event);
         });
         return true;

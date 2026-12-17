@@ -43,23 +43,23 @@ class AllTalkTtsProvider {
     audioElement = document.createElement('audio');
 
     languageLabels = {
-        'Arabic': 'ar',
+        Arabic: 'ar',
         'Brazilian Portuguese': 'pt',
-        'Chinese': 'zh-cn',
-        'Czech': 'cs',
-        'Dutch': 'nl',
-        'English': 'en',
-        'French': 'fr',
-        'German': 'de',
-        'Italian': 'it',
-        'Polish': 'pl',
-        'Russian': 'ru',
-        'Spanish': 'es',
-        'Turkish': 'tr',
-        'Japanese': 'ja',
-        'Korean': 'ko',
-        'Hungarian': 'hu',
-        'Hindi': 'hi',
+        Chinese: 'zh-cn',
+        Czech: 'cs',
+        Dutch: 'nl',
+        English: 'en',
+        French: 'fr',
+        German: 'de',
+        Italian: 'it',
+        Polish: 'pl',
+        Russian: 'ru',
+        Spanish: 'es',
+        Turkish: 'tr',
+        Japanese: 'ja',
+        Korean: 'ko',
+        Hungarian: 'hu',
+        Hindi: 'hi',
     };
 
     get settingsHtml() {
@@ -222,7 +222,6 @@ class AllTalkTtsProvider {
         return html;
     }
 
-
     //#################//
     // Startup ST & AT //
     //#################//
@@ -273,7 +272,6 @@ class AllTalkTtsProvider {
             updateStatus('Offline');
         }
     }
-
 
     applySettingsToHTML() {
         const narratorVoiceSelect = document.getElementById('narrator_voice');
@@ -334,7 +332,6 @@ class AllTalkTtsProvider {
         }
     }
 
-
     //##############################//
     // Check AT Server is Available //
     //##############################//
@@ -372,7 +369,7 @@ class AllTalkTtsProvider {
             throw new Error(`HTTP ${response.status}: ${errorText}`);
         }
         const data = await response.json();
-        const voices = data.voices.map(filename => {
+        const voices = data.voices.map((filename) => {
             return {
                 name: filename,
                 voice_id: filename,
@@ -405,7 +402,7 @@ class AllTalkTtsProvider {
                 throw new Error('Invalid data format received from /api/rvcvoices');
             }
 
-            const voices = data.rvcvoices.map(filename => {
+            const voices = data.rvcvoices.map((filename) => {
                 return {
                     name: filename,
                     voice_id: filename,
@@ -464,7 +461,7 @@ class AllTalkTtsProvider {
         const rvcElements = document.querySelectorAll('.rvc-setting');
         const isV2 = this.settings.server_version === 'v2';
 
-        rvcElements.forEach(element => {
+        rvcElements.forEach((element) => {
             element.style.display = isV2 ? 'block' : 'none';
         });
 
@@ -524,7 +521,7 @@ class AllTalkTtsProvider {
         const modelSelect = document.getElementById('switch_model');
         if (modelSelect) {
             modelSelect.innerHTML = ''; // Clear existing options
-            this.settings.modelsAvailable.forEach(model => {
+            this.settings.modelsAvailable.forEach((model) => {
                 const option = document.createElement('option');
                 option.value = model.name;
                 option.textContent = model.name; // Use model name directly
@@ -569,7 +566,6 @@ class AllTalkTtsProvider {
             lowVramCheckbox.checked = this.settings.lowvram_enabled;
         }
     }
-
 
     //###############################################################//
     // Get Current AT Server Config & Update ST (AT Narrator Voices) //
@@ -625,9 +621,12 @@ class AllTalkTtsProvider {
             console.log(`Selected model: ${selectedModel}`);
             updateStatus('Processing');
             try {
-                const response = await fetch(`${this.settings.provider_endpoint}/api/reload?tts_method=${encodeURIComponent(selectedModel)}`, {
-                    method: 'POST',
-                });
+                const response = await fetch(
+                    `${this.settings.provider_endpoint}/api/reload?tts_method=${encodeURIComponent(selectedModel)}`,
+                    {
+                        method: 'POST',
+                    },
+                );
                 if (!response.ok) {
                     throw new Error(`HTTP Error: ${response.status}`);
                 }
@@ -700,9 +699,12 @@ class AllTalkTtsProvider {
                 const deepSpeedValue = event.target.checked ? 'True' : 'False';
                 updateStatus('Processing');
                 try {
-                    const response = await fetch(`${this.settings.provider_endpoint}/api/deepspeed?new_deepspeed_value=${deepSpeedValue}`, {
-                        method: 'POST',
-                    });
+                    const response = await fetch(
+                        `${this.settings.provider_endpoint}/api/deepspeed?new_deepspeed_value=${deepSpeedValue}`,
+                        {
+                            method: 'POST',
+                        },
+                    );
                     if (!response.ok) {
                         throw new Error(`HTTP Error: ${response.status}`);
                     }
@@ -726,9 +728,12 @@ class AllTalkTtsProvider {
                 const lowVramValue = event.target.checked ? 'True' : 'False';
                 updateStatus('Processing');
                 try {
-                    const response = await fetch(`${this.settings.provider_endpoint}/api/lowvramsetting?new_low_vram_value=${lowVramValue}`, {
-                        method: 'POST',
-                    });
+                    const response = await fetch(
+                        `${this.settings.provider_endpoint}/api/lowvramsetting?new_low_vram_value=${lowVramValue}`,
+                        {
+                            method: 'POST',
+                        },
+                    );
                     if (!response.ok) {
                         throw new Error(`HTTP Error: ${response.status}`);
                     }
@@ -913,12 +918,13 @@ class AllTalkTtsProvider {
             const data = await response.json();
             if (data.output_file_url) {
                 // Handle V1/V2 URL differences
-                const fullUrl = this.settings.server_version === 'v1'
-                    ? data.output_file_url
-                    : `${this.settings.provider_endpoint}${data.output_file_url}`;
+                const fullUrl =
+                    this.settings.server_version === 'v1'
+                        ? data.output_file_url
+                        : `${this.settings.provider_endpoint}${data.output_file_url}`;
 
                 const audioElement = new Audio(fullUrl);
-                audioElement.play().catch(e => console.error('Error playing audio:', e));
+                audioElement.play().catch((e) => console.error('Error playing audio:', e));
             } else {
                 console.warn('previewTtsVoice No output file URL received in the response');
                 throw new Error('No output file URL received in the response');
@@ -939,7 +945,7 @@ class AllTalkTtsProvider {
             // Fetch voice objects logic
         }
         // Find the object where the name matches voiceName
-        const match = this.voices.find(voice => voice.name === voiceName);
+        const match = this.voices.find((voice) => voice.name === voiceName);
         if (!match) {
             // Error handling
         }
@@ -978,24 +984,23 @@ class AllTalkTtsProvider {
         }
     }
 
-
     //####################//
     //  Generate Standard //
     //####################//
 
     async fetchTtsGeneration(inputText, voiceId) {
         const requestBody = new URLSearchParams({
-            'text_input': inputText,
-            'text_filtering': 'standard',
-            'character_voice_gen': voiceId,
-            'narrator_enabled': this.settings.narrator_enabled,
-            'narrator_voice_gen': this.settings.narrator_voice_gen,
-            'text_not_inside': this.settings.at_narrator_text_not_inside,
-            'language': this.settings.language,
-            'output_file_name': 'st_output',
-            'output_file_timestamp': 'true',
-            'autoplay': 'false',
-            'autoplay_volume': '0.8',
+            text_input: inputText,
+            text_filtering: 'standard',
+            character_voice_gen: voiceId,
+            narrator_enabled: this.settings.narrator_enabled,
+            narrator_voice_gen: this.settings.narrator_voice_gen,
+            text_not_inside: this.settings.at_narrator_text_not_inside,
+            language: this.settings.language,
+            output_file_name: 'st_output',
+            output_file_timestamp: 'true',
+            autoplay: 'false',
+            autoplay_volume: '0.8',
         });
 
         // Add RVC parameters only for V2
@@ -1011,17 +1016,14 @@ class AllTalkTtsProvider {
         }
 
         try {
-            const response = await fetch(
-                `${this.settings.provider_endpoint}/api/tts-generate`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'Cache-Control': 'no-cache',
-                    },
-                    body: requestBody,
+            const response = await fetch(`${this.settings.provider_endpoint}/api/tts-generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Cache-Control': 'no-cache',
                 },
-            );
+                body: requestBody,
+            });
 
             if (!response.ok) {
                 const errorText = await response.text();

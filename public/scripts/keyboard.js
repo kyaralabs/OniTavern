@@ -43,8 +43,8 @@ export const DISABLED_CONTROL_CLASS = 'disabled';
  * An observer that will check if any new interactables or scroll reset containers are added to the body
  * @type {MutationObserver}
  */
-const observer = new MutationObserver(mutations => {
-    mutations.forEach(mutation => {
+const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
         if (mutation.type === 'childList') {
             mutation.addedNodes.forEach(handleNodeChange);
         }
@@ -86,13 +86,16 @@ function handleNodeChange(node) {
  * @param {boolean} [options.disabledByDefault=false] - Whether interactables of this class should be disabled by default
  * @param {boolean} [options.notFocusableByDefault=false] - Whether interactables of this class should not be focusable by default
  */
-export function registerInteractableType(interactableSelector, { disabledByDefault = false, notFocusableByDefault = false } = {}) {
+export function registerInteractableType(
+    interactableSelector,
+    { disabledByDefault = false, notFocusableByDefault = false } = {},
+) {
     interactableSelectors.push(interactableSelector);
 
     const interactables = document.querySelectorAll(interactableSelector);
 
     if (disabledByDefault || notFocusableByDefault) {
-        interactables.forEach(interactable => {
+        interactables.forEach((interactable) => {
             if (disabledByDefault) interactable.classList.add(DISABLED_CONTROL_CLASS);
             if (notFocusableByDefault) interactable.classList.add(NOT_FOCUSABLE_CONTROL_CLASS);
         });
@@ -109,7 +112,7 @@ export function registerInteractableType(interactableSelector, { disabledByDefau
  */
 export function isKeyboardInteractable(control) {
     // Check if this control matches any of the selectors
-    return interactableSelectors.some(selector => control.matches(selector));
+    return interactableSelectors.some((selector) => control.matches(selector));
 }
 
 /**
@@ -119,7 +122,7 @@ export function isKeyboardInteractable(control) {
  * @param {Element[]} interactables - The controls to make interactable and set their state
  */
 export function makeKeyboardInteractable(...interactables) {
-    interactables.forEach(interactable => {
+    interactables.forEach((interactable) => {
         // If this control doesn't have any of the classes, lets say the caller knows this and wants this to be a custom-enabled keyboard control.
         if (!isKeyboardInteractable(interactable)) {
             interactable.classList.add(CUSTOM_INTERACTABLE_CONTROL_CLASS);
@@ -137,7 +140,10 @@ export function makeKeyboardInteractable(...interactables) {
          */
         const hasDisabledOrNotFocusableAncestor = (el) => {
             while (el) {
-                if (el.classList.contains(NOT_FOCUSABLE_CONTROL_CLASS) || el.classList.contains(DISABLED_CONTROL_CLASS)) {
+                if (
+                    el.classList.contains(NOT_FOCUSABLE_CONTROL_CLASS) ||
+                    el.classList.contains(DISABLED_CONTROL_CLASS)
+                ) {
                     return true;
                 }
                 el = el.parentElement;
@@ -176,7 +182,7 @@ function initializeInteractables(element = document) {
  */
 function getAllInteractables(element) {
     // Query each selector individually and combine all to a big array to return
-    return [].concat(...interactableSelectors.map(selector => Array.from(element.querySelectorAll(`${selector}`))));
+    return [].concat(...interactableSelectors.map((selector) => Array.from(element.querySelectorAll(`${selector}`))));
 }
 
 /**
@@ -202,7 +208,7 @@ const applyScrollResetBehavior = (container) => {
  */
 function initializeScrollResetBehaviors(element = document) {
     const scrollResetContainers = element.querySelectorAll('.scroll-reset-container');
-    scrollResetContainers.forEach(container => applyScrollResetBehavior(container));
+    scrollResetContainers.forEach((container) => applyScrollResetBehavior(container));
 }
 
 /**
@@ -212,12 +218,10 @@ function initializeScrollResetBehaviors(element = document) {
  */
 function handleGlobalKeyDown(event) {
     if (event.key === 'Enter') {
-        if (!(event.target instanceof HTMLElement))
-            return;
+        if (!(event.target instanceof HTMLElement)) return;
 
         // Only count enter on this interactable if no modifier key is pressed
-        if (event.altKey || event.ctrlKey || event.shiftKey)
-            return;
+        if (event.altKey || event.ctrlKey || event.shiftKey) return;
 
         // Traverse up the DOM tree to find the actual interactable element
         let target = event.target;

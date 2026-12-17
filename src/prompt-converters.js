@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { getConfigValue, tryParse } from './util.js';
 
-const PROMPT_PLACEHOLDER = getConfigValue('promptPlaceholder', 'Let\'s get started.');
+const PROMPT_PLACEHOLDER = getConfigValue('promptPlaceholder', "Let's get started.");
 
 const REASONING_EFFORT = {
     auto: 'auto',
@@ -52,7 +52,7 @@ export function getPromptNames(request) {
         userName: String(request.body.user_name || ''),
         groupNames: Array.isArray(request.body.group_names) ? request.body.group_names.map(String) : [],
         startsWithGroupName: function (message) {
-            return this.groupNames.some(name => message.startsWith(`${name}: `));
+            return this.groupNames.some((name) => message.startsWith(`${name}: `));
         },
     };
 }
@@ -68,7 +68,7 @@ export function addAssistantPrefix(prompt, tools, property) {
     if (!prompt.length) {
         return prompt;
     }
-    const hasAnyTools = (Array.isArray(tools) && tools.length > 0) || prompt.some(x => x.role === 'tool');
+    const hasAnyTools = (Array.isArray(tools) && tools.length > 0) || prompt.some((x) => x.role === 'tool');
     if (!hasAnyTools && prompt[prompt.length - 1].role === 'assistant') {
         prompt[prompt.length - 1][property] = true;
     }
@@ -129,7 +129,10 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
                 }
             }
             if (names.charName && messages[i].name === 'example_assistant') {
-                if (!messages[i].content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(messages[i].content)) {
+                if (
+                    !messages[i].content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(messages[i].content)
+                ) {
                     messages[i].content = `${names.charName}: ${messages[i].content}`;
                 }
             }
@@ -149,7 +152,7 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
     }
 
     // Now replace all further messages that have the role 'system' with the role 'user'. (or all if we're not using one)
-    const parse = (str) => typeof str === 'string' ? JSON.parse(str) : str;
+    const parse = (str) => (typeof str === 'string' ? JSON.parse(str) : str);
     messages.forEach((message) => {
         if (message.role === 'assistant' && message.tool_calls) {
             message.content = message.tool_calls.map((tc) => ({
@@ -162,11 +165,13 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
 
         if (message.role === 'tool') {
             message.role = 'user';
-            message.content = [{
-                type: 'tool_result',
-                tool_use_id: message.tool_call_id,
-                content: message.content,
-            }];
+            message.content = [
+                {
+                    type: 'tool_result',
+                    tool_use_id: message.tool_call_id,
+                    content: message.content,
+                },
+            ];
         }
 
         if (message.role === 'system') {
@@ -233,7 +238,7 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
 
     // Images in assistant messages should be moved to the next user message
     for (let i = 0; i < messages.length; i++) {
-        if (messages[i].role === 'assistant' && messages[i].content.some(c => c.type === 'image')) {
+        if (messages[i].role === 'assistant' && messages[i].content.some((c) => c.type === 'image')) {
             // Find the next user message
             let j = i + 1;
             while (j < messages.length && messages[j].role !== 'user') {
@@ -246,8 +251,8 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
                 messages.splice(i + 1, 0, { role: 'user', content: [] });
             }
 
-            messages[j].content.push(...messages[i].content.filter(c => c.type === 'image'));
-            messages[i].content = messages[i].content.filter(c => c.type !== 'image');
+            messages[j].content.push(...messages[i].content.filter((c) => c.type === 'image'));
+            messages[i].content = messages[i].content.filter((c) => c.type !== 'image');
         }
     }
 
@@ -315,13 +320,17 @@ export function convertCohereMessages(messages, names) {
                 msg.content = messages[index - 1].content;
                 messages.splice(index - 1, 1);
             } else {
-                msg.content = `I'm going to call a tool for that: ${msg.tool_calls.map(tc => tc?.function?.name).join(', ')}`;
+                msg.content = `I'm going to call a tool for that: ${msg.tool_calls.map((tc) => tc?.function?.name).join(', ')}`;
             }
         }
         // No names support (who would've thought)
         if (msg.name) {
             if (msg.role == 'system' && msg.name == 'example_assistant') {
-                if (names.charName && !msg.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(msg.content)) {
+                if (
+                    names.charName &&
+                    !msg.content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(msg.content)
+                ) {
                     msg.content = `${names.charName}: ${msg.content}`;
                 }
             }
@@ -360,7 +369,10 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
                 }
             }
             if (names.charName && messages[0].name === 'example_assistant') {
-                if (!messages[0].content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(messages[0].content)) {
+                if (
+                    !messages[0].content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(messages[0].content)
+                ) {
                     messages[0].content = `${names.charName}: ${messages[0].content}`;
                 }
             }
@@ -369,7 +381,7 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
         }
     }
 
-    const system_instruction = { parts: sysPrompt.map(text => ({ text })) };
+    const system_instruction = { parts: sysPrompt.map((text) => ({ text })) };
     const toolNameMap = {};
 
     // https://ai.google.dev/gemini-api/docs/latest-model#prefilled-model-turn-validation
@@ -396,7 +408,11 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
                 }
 
                 if (hasToolCallId) {
-                    return { type: 'tool_call_id', tool_call_id: message.tool_call_id, content: String(message.content ?? '') };
+                    return {
+                        type: 'tool_call_id',
+                        tool_call_id: message.tool_call_id,
+                        content: String(message.content ?? ''),
+                    };
                 }
 
                 return { type: 'text', text: String(message.content ?? '') };
@@ -415,7 +431,11 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
                         part.text = `${names.userName}: ${part.text}`;
                     }
                 } else if (message.name === 'example_assistant') {
-                    if (names.charName && !part.text.startsWith(`${names.charName}: `) && !names.startsWithGroupName(part.text)) {
+                    if (
+                        names.charName &&
+                        !part.text.startsWith(`${names.charName}: `) &&
+                        !names.startsWithGroupName(part.text)
+                    ) {
                         part.text = `${names.charName}: ${part.text}`;
                     }
                 } else {
@@ -431,7 +451,11 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
         //create the prompt parts
         const parts = [];
         message.content.forEach((part) => {
-            const addDataUrlPart = (/** @type {string} */ url, /** @type {string} */ defaultMimeType, /** @type {string?} */ detail = null) => {
+            const addDataUrlPart = (
+                /** @type {string} */ url,
+                /** @type {string} */ defaultMimeType,
+                /** @type {string?} */ detail = null,
+            ) => {
                 if (url && url.startsWith('data:')) {
                     const [header, base64Data] = url.split(',');
                     const mimeType = header.match(/data:([^;]+)/)?.[1] || defaultMimeType;
@@ -519,14 +543,20 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
         if (index > 0 && message.role === contents[contents.length - 1].role) {
             parts.forEach((part) => {
                 if (part.text) {
-                    const textPart = contents[contents.length - 1].parts.find(p => typeof p.text === 'string');
+                    const textPart = contents[contents.length - 1].parts.find((p) => typeof p.text === 'string');
                     if (textPart) {
                         textPart.text += '\n\n' + part.text;
                     } else {
                         contents[contents.length - 1].parts.push(part);
                     }
                 }
-                if (part.inlineData || part.functionCall || part.functionResponse || part.thoughtSignature || part.mediaResolution) {
+                if (
+                    part.inlineData ||
+                    part.functionCall ||
+                    part.functionResponse ||
+                    part.thoughtSignature ||
+                    part.mediaResolution
+                ) {
                     contents[contents.length - 1].parts.push(part);
                 }
             });
@@ -553,7 +583,8 @@ export function convertAI21Messages(messages, names) {
     }
 
     // Collect all the system messages up until the first instance of a non-system message, and then remove them from the messages array.
-    let i, systemPrompt = '';
+    let i,
+        systemPrompt = '';
 
     for (i = 0; i < messages.length; i++) {
         if (messages[i].role !== 'system') {
@@ -566,7 +597,10 @@ export function convertAI21Messages(messages, names) {
             }
         }
         if (names.charName && messages[i].name === 'example_assistant') {
-            if (!messages[i].content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(messages[i].content)) {
+            if (
+                !messages[i].content.startsWith(`${names.charName}: `) &&
+                !names.startsWithGroupName(messages[i].content)
+            ) {
                 messages[i].content = `${names.charName}: ${messages[i].content}`;
             }
         }
@@ -591,7 +625,7 @@ export function convertAI21Messages(messages, names) {
     }
 
     // Doesn't support completion names, so prepend if not already done by the frontend (e.g. for group chats).
-    messages.forEach(msg => {
+    messages.forEach((msg) => {
         if ('name' in msg) {
             if (msg.role !== 'system' && !msg.content.startsWith(`${msg.name}: `)) {
                 msg.content = `${msg.name}: ${msg.content}`;
@@ -634,9 +668,9 @@ export function convertMistralMessages(messages, names) {
     const sanitizeToolId = (id) => crypto.createHash('sha512').update(id).digest('hex').slice(0, 9);
 
     // Doesn't support completion names, so prepend if not already done by the frontend (e.g. for group chats).
-    messages.forEach(msg => {
+    messages.forEach((msg) => {
         if ('tool_calls' in msg && Array.isArray(msg.tool_calls)) {
-            msg.tool_calls.forEach(tool => {
+            msg.tool_calls.forEach((tool) => {
                 tool.id = sanitizeToolId(tool.id);
             });
         }
@@ -644,7 +678,11 @@ export function convertMistralMessages(messages, names) {
             msg.tool_call_id = sanitizeToolId(msg.tool_call_id);
         }
         if (msg.role === 'system' && msg.name === 'example_assistant') {
-            if (names.charName && !msg.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(msg.content)) {
+            if (
+                names.charName &&
+                !msg.content.startsWith(`${names.charName}: `) &&
+                !names.startsWithGroupName(msg.content)
+            ) {
                 msg.content = `${names.charName}: ${msg.content}`;
             }
             delete msg.name;
@@ -673,7 +711,7 @@ export function convertMistralMessages(messages, names) {
                     return;
                 }
                 if (message.role === 'tool' && messages[i + 1].role === 'user') {
-                    const lastUserMessage = messages.slice(0, i).findLastIndex(m => m.role === 'user' && m.content);
+                    const lastUserMessage = messages.slice(0, i).findLastIndex((m) => m.role === 'user' && m.content);
                     if (lastUserMessage !== -1) {
                         messages[lastUserMessage].content += '\n\n' + messages[i + 1].content;
                         messages.splice(i + 1, 1);
@@ -706,19 +744,36 @@ export function convertXAIMessages(messages, names) {
         return [];
     }
 
-    messages.forEach(msg => {
+    messages.forEach((msg) => {
         if (!msg.name || msg.role === 'user') {
             return;
         }
 
         const needsCharNamePrefix = [
-            { role: 'assistant', condition: names.charName && !msg.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(msg.content) },
-            { role: 'system', name: 'example_assistant', condition: names.charName && !msg.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(msg.content) },
-            { role: 'system', name: 'example_user', condition: names.userName && !msg.content.startsWith(`${names.userName}: `) },
+            {
+                role: 'assistant',
+                condition:
+                    names.charName &&
+                    !msg.content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(msg.content),
+            },
+            {
+                role: 'system',
+                name: 'example_assistant',
+                condition:
+                    names.charName &&
+                    !msg.content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(msg.content),
+            },
+            {
+                role: 'system',
+                name: 'example_user',
+                condition: names.userName && !msg.content.startsWith(`${names.userName}: `),
+            },
         ];
 
-        const matchingRule = needsCharNamePrefix.find(rule =>
-            msg.role === rule.role && (!rule.name || msg.name === rule.name) && rule.condition,
+        const matchingRule = needsCharNamePrefix.find(
+            (rule) => msg.role === rule.role && (!rule.name || msg.name === rule.name) && rule.condition,
         );
 
         if (matchingRule) {
@@ -743,7 +798,11 @@ export function convertXAIMessages(messages, names) {
  * @param {boolean} [options.tools] Allow tool calls in the prompt. If false, tool call messages are removed.
  * @returns {any[]} Merged messages
  */
-export function mergeMessages(messages, names, { strict = false, placeholders = false, single = false, tools = false } = {}) {
+export function mergeMessages(
+    messages,
+    names,
+    { strict = false, placeholders = false, single = false, tools = false } = {},
+) {
     let mergedMessages = [];
 
     /** @type {Map<string,object>} */
@@ -756,22 +815,28 @@ export function mergeMessages(messages, names, { strict = false, placeholders = 
         }
         // Flatten contents and replace image URLs with random tokens
         if (Array.isArray(message.content)) {
-            const text = message.content.map((content) => {
-                if (content.type === 'text') {
-                    return content.text;
-                }
-                // Could be extended with other non-text types
-                if (['image_url', 'video_url', 'audio_url'].includes(content.type)) {
-                    const token = crypto.randomBytes(32).toString('base64');
-                    contentTokens.set(token, content);
-                    return token;
-                }
-                return '';
-            }).join('\n\n');
+            const text = message.content
+                .map((content) => {
+                    if (content.type === 'text') {
+                        return content.text;
+                    }
+                    // Could be extended with other non-text types
+                    if (['image_url', 'video_url', 'audio_url'].includes(content.type)) {
+                        const token = crypto.randomBytes(32).toString('base64');
+                        contentTokens.set(token, content);
+                        return token;
+                    }
+                    return '';
+                })
+                .join('\n\n');
             message.content = text;
         }
         if (message.role === 'system' && message.name === 'example_assistant') {
-            if (names.charName && !message.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(message.content)) {
+            if (
+                names.charName &&
+                !message.content.startsWith(`${names.charName}: `) &&
+                !names.startsWithGroupName(message.content)
+            ) {
                 message.content = `${names.charName}: ${message.content}`;
             }
         }
@@ -790,7 +855,11 @@ export function mergeMessages(messages, names, { strict = false, placeholders = 
         }
         if (single) {
             if (message.role === 'assistant') {
-                if (names.charName && !message.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(message.content)) {
+                if (
+                    names.charName &&
+                    !message.content.startsWith(`${names.charName}: `) &&
+                    !names.startsWithGroupName(message.content)
+                ) {
                     message.content = `${names.charName}: ${message.content}`;
                 }
             }
@@ -811,7 +880,12 @@ export function mergeMessages(messages, names, { strict = false, placeholders = 
 
     // Squash consecutive messages with the same role
     messages.forEach((message) => {
-        if (mergedMessages.length > 0 && mergedMessages[mergedMessages.length - 1].role === message.role && message.content && message.role !== 'tool') {
+        if (
+            mergedMessages.length > 0 &&
+            mergedMessages[mergedMessages.length - 1].role === message.role &&
+            message.content &&
+            message.role !== 'tool'
+        ) {
             mergedMessages[mergedMessages.length - 1].content += '\n\n' + message.content;
         } else {
             mergedMessages.push(message);
@@ -829,7 +903,7 @@ export function mergeMessages(messages, names, { strict = false, placeholders = 
     // Check for content tokens and replace them with the actual content objects
     if (contentTokens.size > 0) {
         mergedMessages.forEach((message) => {
-            const hasValidToken = Array.from(contentTokens.keys()).some(token => message.content.includes(token));
+            const hasValidToken = Array.from(contentTokens.keys()).some((token) => message.content.includes(token));
 
             if (hasValidToken) {
                 const splitContent = message.content.split('\n\n');
@@ -860,7 +934,10 @@ export function mergeMessages(messages, names, { strict = false, placeholders = 
             }
         }
         if (mergedMessages.length && placeholders) {
-            if (mergedMessages[0].role === 'system' && (mergedMessages.length === 1 || mergedMessages[1].role !== 'user')) {
+            if (
+                mergedMessages[0].role === 'system' &&
+                (mergedMessages.length === 1 || mergedMessages[1].role !== 'user')
+            ) {
                 mergedMessages.splice(1, 0, { role: 'user', content: PROMPT_PLACEHOLDER });
             } else if (mergedMessages[0].role !== 'system' && mergedMessages[0].role !== 'user') {
                 mergedMessages.unshift({ role: 'user', content: PROMPT_PLACEHOLDER });
@@ -883,7 +960,7 @@ export function convertTextCompletionPrompt(messages) {
     }
 
     const messageStrings = [];
-    messages.forEach(m => {
+    messages.forEach((m) => {
         if (m.role === 'system' && m.name === undefined) {
             messageStrings.push('System: ' + m.content);
         } else if (m.role === 'system' && m.name !== undefined) {
@@ -958,11 +1035,13 @@ export function cachingAtDepthForOpenRouterClaude(messages, cachingAtDepth, ttl)
             if (depth === cachingAtDepth || depth === cachingAtDepth + 2) {
                 const content = messages[i].content;
                 if (typeof content === 'string') {
-                    messages[i].content = [{
-                        type: 'text',
-                        text: content,
-                        cache_control: { type: 'ephemeral', ttl: ttl },
-                    }];
+                    messages[i].content = [
+                        {
+                            type: 'text',
+                            text: content,
+                            cache_control: { type: 'ephemeral', ttl: ttl },
+                        },
+                    ];
                 } else if (content?.length > 0) {
                     const contentPartCount = content.length;
                     content[contentPartCount - 1].cache_control = {
@@ -994,7 +1073,7 @@ export function cachingSystemPromptForOpenRouter(messages, ttl = undefined) {
     }
 
     // Find the first system message
-    const systemMessage = messages.find(msg => msg.role === 'system');
+    const systemMessage = messages.find((msg) => msg.role === 'system');
     if (!systemMessage) {
         return;
     }
@@ -1004,12 +1083,10 @@ export function cachingSystemPromptForOpenRouter(messages, ttl = undefined) {
         return;
     }
 
-    const cacheControl = ttl
-        ? { type: 'ephemeral', ttl }
-        : { type: 'ephemeral' };
+    const cacheControl = ttl ? { type: 'ephemeral', ttl } : { type: 'ephemeral' };
 
     if (Array.isArray(systemMessage.content)) {
-        const hasExistingCacheControl = systemMessage.content.some(part => part?.cache_control);
+        const hasExistingCacheControl = systemMessage.content.some((part) => part?.cache_control);
         if (hasExistingCacheControl) {
             return;
         }

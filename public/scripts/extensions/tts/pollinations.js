@@ -65,9 +65,7 @@ export class PollinationsTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            voice => voice.name == voiceName || voice.voice_id == voiceName,
-        )[0];
+        const match = this.voices.filter((voice) => voice.name == voiceName || voice.voice_id == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -98,9 +96,7 @@ export class PollinationsTtsProvider {
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
         const responseJson = await response.json();
-        return responseJson
-            .sort()
-            .map(x => ({ name: x, voice_id: x, preview_url: false, lang: 'en-US' }));
+        return responseJson.sort().map((x) => ({ name: x, voice_id: x, preview_url: false, lang: 'en-US' }));
     }
 
     /**
@@ -115,7 +111,7 @@ export class PollinationsTtsProvider {
         for await (const response of this.generateTts(text, id)) {
             const audio = await response.blob();
             const url = URL.createObjectURL(audio);
-            await new Promise(resolve => {
+            await new Promise((resolve) => {
                 const audioElement = new Audio();
                 audioElement.src = url;
                 audioElement.play();
@@ -125,7 +121,7 @@ export class PollinationsTtsProvider {
         }
     }
 
-    async* fetchTtsGeneration(text, voiceId) {
+    async *fetchTtsGeneration(text, voiceId) {
         const MAX_LENGTH = 1000;
         console.info(`Generating new TTS for voice_id ${voiceId}`);
         const chunks = splitRecursive(text, MAX_LENGTH);

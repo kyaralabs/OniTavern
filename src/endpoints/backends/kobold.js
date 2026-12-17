@@ -92,7 +92,10 @@ router.post('/embed', async function (request, response) {
         }
 
         const model = data.model || 'unknown';
-        const embeddings = data.data.map(x => Array.isArray(x) ? x[0] : x).sort((a, b) => a.index - b.index).map(x => x.embedding);
+        const embeddings = data.data
+            .map((x) => (Array.isArray(x) ? x[0] : x))
+            .sort((a, b) => a.index - b.index)
+            .map((x) => x.embedding);
         return response.json({ model, embeddings });
     } catch (error) {
         console.error('KoboldCpp embedding failed', error);

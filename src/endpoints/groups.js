@@ -19,7 +19,7 @@ function warnOnGroupMetadata(groupData) {
     if (typeof groupData !== 'object' || groupData === null) {
         return;
     }
-    ['chat_metadata', 'past_metadata'].forEach(key => {
+    ['chat_metadata', 'past_metadata'].forEach((key) => {
         if (Object.hasOwn(groupData, key)) {
             console.warn(color.yellow(`Group JSON data for "${groupData.id}" contains deprecated key "${key}".`));
             delete groupData[key];
@@ -47,7 +47,9 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     const groupFilePath = path.join(userDirs.groups, groupFile.name);
                     const groupDataRaw = await fsPromises.readFile(groupFilePath, 'utf8');
                     const groupData = tryParse(groupDataRaw) || {};
-                    const needsMigration = ['chat_metadata', 'past_metadata'].some(key => Object.hasOwn(groupData, key));
+                    const needsMigration = ['chat_metadata', 'past_metadata'].some((key) =>
+                        Object.hasOwn(groupData, key),
+                    );
                     if (!needsMigration) {
                         continue;
                     }
@@ -57,7 +59,7 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     await fsPromises.copyFile(groupFilePath, path.join(backupPath, groupFile.name));
                     const allMetadata = {
                         ...(groupData.past_metadata || {}),
-                        [groupData.chat_id]: (groupData.chat_metadata || {}),
+                        [groupData.chat_id]: groupData.chat_metadata || {},
                     };
                     if (!Array.isArray(groupData.chats)) {
                         console.warn(color.yellow(`Group ${groupFile.name} has no chats array, skipping migration.`));
@@ -66,7 +68,7 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     for (const chatId of groupData.chats) {
                         try {
                             const chatFileName = sanitize(`${chatId}.jsonl`);
-                            const chatFileDirent = groupChatFiles.find(f => f.isFile() && f.name === chatFileName);
+                            const chatFileDirent = groupChatFiles.find((f) => f.isFile() && f.name === chatFileName);
                             if (!chatFileDirent) {
                                 console.warn(color.yellow(`Group chat file ${chatId} not found, skipping migration.`));
                                 continue;
@@ -74,16 +76,27 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                             const chatFilePath = path.join(userDirs.groupChats, chatFileName);
                             const chatMetadata = allMetadata[chatId] || {};
                             const chatDataRaw = await fsPromises.readFile(chatFilePath, 'utf8');
-                            const chatData = chatDataRaw.split('\n').filter(line => line.trim()).map(line => tryParse(line)).filter(Boolean);
-                            const alreadyHasMetadata = chatData.length > 0 && Object.hasOwn(chatData[0], 'chat_metadata');
+                            const chatData = chatDataRaw
+                                .split('\n')
+                                .filter((line) => line.trim())
+                                .map((line) => tryParse(line))
+                                .filter(Boolean);
+                            const alreadyHasMetadata =
+                                chatData.length > 0 && Object.hasOwn(chatData[0], 'chat_metadata');
                             if (alreadyHasMetadata) {
-                                console.log(color.yellow(`Group chat ${chatId} already has chat metadata, skipping update.`));
+                                console.log(
+                                    color.yellow(`Group chat ${chatId} already has chat metadata, skipping update.`),
+                                );
                                 continue;
                             }
                             await fsPromises.copyFile(chatFilePath, path.join(backupPath, chatFileName));
-                            const chatHeader = { chat_metadata: chatMetadata, user_name: 'unused', character_name: 'unused' };
+                            const chatHeader = {
+                                chat_metadata: chatMetadata,
+                                user_name: 'unused',
+                                character_name: 'unused',
+                            };
                             const newChatData = [chatHeader, ...chatData];
-                            const newChatDataRaw = newChatData.map(entry => JSON.stringify(entry)).join('\n');
+                            const newChatDataRaw = newChatData.map((entry) => JSON.stringify(entry)).join('\n');
                             await writeFileAtomic(chatFilePath, newChatDataRaw, 'utf8');
                             console.log(`Updated group chat data format for ${chatId}`);
                             anyDataMigrated = true;
@@ -105,7 +118,10 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                 console.log(color.cyan(`Backups of modified files are located at ${backupPath}`));
             }
         } catch (directoryError) {
-            console.error(color.red(`Error migrating group chats metadata for user at ${userDirs.root}`), directoryError);
+            console.error(
+                color.red(`Error migrating group chats metadata for user at ${userDirs.root}`),
+                directoryError,
+            );
         }
     }
 }
@@ -117,8 +133,8 @@ router.post('/all', (request, response) => {
         fs.mkdirSync(request.user.directories.groups);
     }
 
-    const files = fs.readdirSync(request.user.directories.groups).filter(x => path.extname(x) === '.json');
-    const chats = fs.readdirSync(request.user.directories.groupChats).filter(x => path.extname(x) === '.jsonl');
+    const files = fs.readdirSync(request.user.directories.groups).filter((x) => path.extname(x) === '.json');
+    const chats = fs.readdirSync(request.user.directories.groupChats).filter((x) => path.extname(x) === '.jsonl');
 
     files.forEach(function (file) {
         try {

@@ -28,7 +28,6 @@ import { SimpleMutex } from '/scripts/util/SimpleMutex.js';
  * @typedef {MacroErrorContext & { message: string, error?: any }} MacroLogOptions
  */
 
-
 // Use mutex here so even on parallel usage without awaiting the popup, this will only show up once.
 export const onboardingExperimentalMacroEngineMutex = new SimpleMutex(onboardingExperimentalMacroEngineUnsafe);
 
@@ -39,7 +38,9 @@ export const onboardingExperimentalMacroEngineMutex = new SimpleMutex(onboarding
  * @param {string|null} feature - The feature that requires the experimental macro engine, or null if not applicable or unknown.
  * @returns {Promise<void>} - A promise that resolves when the user has been onboarded.
  */
-export const onboardingExperimentalMacroEngine = onboardingExperimentalMacroEngineMutex.update.bind(onboardingExperimentalMacroEngineMutex);
+export const onboardingExperimentalMacroEngine = onboardingExperimentalMacroEngineMutex.update.bind(
+    onboardingExperimentalMacroEngineMutex,
+);
 
 async function onboardingExperimentalMacroEngineUnsafe(feature = null) {
     // Show a popup once telling a user that they are using experimental features that only work with the new engine.
@@ -50,14 +51,21 @@ async function onboardingExperimentalMacroEngineUnsafe(feature = null) {
     const shown = accountStorage.getItem('slash_command_experimental_engine_warning_shown');
     if (shown === 'true') return;
 
-    const result = await Popup.show.confirm(t`Experimental Macro Engine`, `
+    const result = await Popup.show.confirm(
+        t`Experimental Macro Engine`,
+        `
         <p>${t`You are using experimental macro features that require the new macro engine.`}</p>
-        ${feature ? `<div class="info-block hint">
+        ${
+            feature
+                ? `<div class="info-block hint">
                 <span>${t`Recognized Feature: `}<strong>${feature}</strong></span>
-            </div>` : ''}
+            </div>`
+                : ''
+        }
         <p>${t`For more information on the new macro engine, visit the <br />${`<a href="https://docs.sillytavern.app/usage/core-concepts/macros/">${t`Macro Documentation`}</a>`}.`}</p>
         <p>${t`You can enable the engine any time under:<br />${t`User Settings`} → ${t`Experimental Macro Engine`}`}</p>
-        <p>${t`Would you like to enable it now?`}</p>`);
+        <p>${t`Would you like to enable it now?`}</p>`,
+    );
     if (result == POPUP_RESULT.AFFIRMATIVE) {
         power_user.experimental_macro_engine = true;
         $('#experimental_macro_engine').prop('checked', power_user.experimental_macro_engine).trigger('input');
@@ -161,9 +169,12 @@ export function logMacroSyntaxWarning({ phase, input, errors }) {
 
     /** @type {{ message: string, line: number|null, column: number|null, length: number|null }[]} */
     const issues = errors.map((err) => {
-        const token = /** @type {{ startLine?: number, startColumn?: number, startOffset?: number, endOffset?: number }|undefined} */ (err.token);
+        const token =
+            /** @type {{ startLine?: number, startColumn?: number, startOffset?: number, endOffset?: number }|undefined} */ (
+                err.token
+            );
         // Chevrotain uses -1 when a token has no location, such as the end of the input.
-        const known = (/** @type {number|undefined} */ value) => value >= 0 ? value : null;
+        const known = (/** @type {number|undefined} */ value) => (value >= 0 ? value : null);
         const startOffset = known(token?.startOffset);
         const endOffset = known(token?.endOffset);
 
@@ -171,7 +182,8 @@ export function logMacroSyntaxWarning({ phase, input, errors }) {
             message: err.message,
             line: known(err.line) ?? known(token?.startLine),
             column: known(err.column) ?? known(token?.startColumn),
-            length: known(err.length) ?? (startOffset !== null && endOffset !== null ? endOffset - startOffset + 1 : null),
+            length:
+                known(err.length) ?? (startOffset !== null && endOffset !== null ? endOffset - startOffset + 1 : null),
         };
     });
 

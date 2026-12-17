@@ -25,15 +25,15 @@ class SBVits2TtsProvider {
     }
 
     languageLabels = {
-        'Chinese': 'ZH',
-        'English': 'EN',
-        'Japanese': 'JP',
+        Chinese: 'ZH',
+        English: 'EN',
+        Japanese: 'JP',
     };
 
     langKey2LangCode = {
-        'ZH': 'zh-CN',
-        'EN': 'en-US',
-        'JP': 'ja-JP',
+        ZH: 'zh-CN',
+        EN: 'en-US',
+        JP: 'ja-JP',
     };
 
     defaultSettings = {
@@ -180,18 +180,42 @@ class SBVits2TtsProvider {
         $('#sbvits_style_weight_output').text(this.settings.style_weight);
 
         // Register input/change event listeners to update settings on user interaction
-        $('#sbvits_tts_endpoint').on('input', () => { this.onSettingsChange(); });
-        $('#sbvits_api_language').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_assist_text').on('input', () => { this.onSettingsChange(); });
-        $('#sbvits_reference_audio_path').on('input', () => { this.onSettingsChange(); });
-        $('#sbvits_sdp_ratio').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_noise').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_noisew').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_length').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_auto_split').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_split_interval').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_assist_text_weight').on('change', () => { this.onSettingsChange(); });
-        $('#sbvits_style_weight').on('change', () => { this.onSettingsChange(); });
+        $('#sbvits_tts_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_api_language').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_assist_text').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_reference_audio_path').on('input', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_sdp_ratio').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_noise').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_noisew').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_length').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_auto_split').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_split_interval').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_assist_text_weight').on('change', () => {
+            this.onSettingsChange();
+        });
+        $('#sbvits_style_weight').on('change', () => {
+            this.onSettingsChange();
+        });
 
         await this.checkReady();
 
@@ -220,9 +244,7 @@ class SBVits2TtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            v => v.name == voiceName,
-        )[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -243,7 +265,7 @@ class SBVits2TtsProvider {
             throw new Error(`HTTP ${response.status}: ${await response.json()}`);
         }
         const data = await response.json();
-        const voices = Object.keys(data).flatMap(key => {
+        const voices = Object.keys(data).flatMap((key) => {
             const config = data[key];
             const spk2id = config.spk2id;
             const style2id = config.style2id;
@@ -264,8 +286,7 @@ class SBVits2TtsProvider {
     }
 
     // Each time a parameter is changed, we change the configuration
-    async changeTTSSettings() {
-    }
+    async changeTTSSettings() {}
 
     /**
      * Fetch TTS generation from the API.
@@ -302,14 +323,10 @@ class SBVits2TtsProvider {
         }
         const url = `${this.settings.provider_endpoint}/voice?${params.toString()}`;
 
-        const response = await fetch(
-            url,
-            {
-                method: 'POST',
-                headers: {
-                },
-            },
-        );
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {},
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);

@@ -22,12 +22,12 @@ describe('extensions discover', () => {
         const app = express();
         app.use(router);
         server = app.listen(0, '127.0.0.1');
-        await new Promise(resolve => server.once('listening', resolve));
+        await new Promise((resolve) => server.once('listening', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
     });
 
     afterAll(async () => {
-        await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+        await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     });
 
     test('lists every built-in extension folder with a manifest', async () => {
@@ -35,12 +35,16 @@ describe('extensions discover', () => {
         expect(response.status).toBe(200);
         const extensions = await response.json();
 
-        const builtIn = fs.readdirSync('public/scripts/extensions', { withFileTypes: true })
-            .filter(f => f.isDirectory() && fs.existsSync(path.join('public/scripts/extensions', f.name, 'manifest.json')))
-            .map(f => f.name);
+        const builtIn = fs
+            .readdirSync('public/scripts/extensions', { withFileTypes: true })
+            .filter(
+                (f) =>
+                    f.isDirectory() && fs.existsSync(path.join('public/scripts/extensions', f.name, 'manifest.json')),
+            )
+            .map((f) => f.name);
 
         expect(builtIn.length).toBeGreaterThan(0);
-        expect(extensions).toEqual(builtIn.map(name => ({ type: 'system', name })));
+        expect(extensions).toEqual(builtIn.map((name) => ({ type: 'system', name })));
     });
 
     test('no longer serves the extension installer', async () => {

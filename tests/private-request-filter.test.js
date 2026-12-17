@@ -19,15 +19,15 @@ jest.unstable_mockModule('node:dns', () => ({
 
 jest.unstable_mockModule('../src/util.js', () => ({
     color: {
-        red: text => text,
-        green: text => text,
-        blue: text => text,
-        yellow: text => text,
+        red: (text) => text,
+        green: (text) => text,
+        blue: (text) => text,
+        yellow: (text) => text,
     },
 }));
 
 jest.unstable_mockModule('../src/express-common.js', () => ({
-    filterValidIpPatterns: patterns => patterns,
+    filterValidIpPatterns: (patterns) => patterns,
 }));
 
 /** @type {import('../src/private-request-filter.js').default} */
@@ -42,7 +42,8 @@ let originalHttpGlobalAgent;
 let originalHttpsGlobalAgent;
 
 beforeAll(async () => {
-    ({ default: initPrivateRequestFilter, getUntrustedRequestAgent } = await import('../src/private-request-filter.js'));
+    ({ default: initPrivateRequestFilter, getUntrustedRequestAgent } =
+        await import('../src/private-request-filter.js'));
     ({ default: http } = await import('node:http'));
     ({ default: https } = await import('node:https'));
     originalHttpGlobalAgent = http.globalAgent;
@@ -62,7 +63,12 @@ afterAll(() => {
     https.globalAgent = originalHttpsGlobalAgent;
 });
 
-function initAgent({ privateAddressWhitelist = [], allowUnresolvedHosts = false, enabled = true, requestProxyEnabled = false } = {}) {
+function initAgent({
+    privateAddressWhitelist = [],
+    allowUnresolvedHosts = false,
+    enabled = true,
+    requestProxyEnabled = false,
+} = {}) {
     initPrivateRequestFilter({
         listen: false,
         enabled,
@@ -84,18 +90,18 @@ describe('private request filter', () => {
         expect(mockNetConnect).toHaveBeenCalledWith(expect.objectContaining({ host: '127.0.0.1' }));
 
         const blockedAgent = initAgent({ privateAddressWhitelist: [] });
-        await expect(blockedAgent.connect({}, { host: '127.0.0.1', secureEndpoint: false }))
-            .rejects
-            .toThrow('Blocked request to private IP address: 127.0.0.1');
+        await expect(blockedAgent.connect({}, { host: '127.0.0.1', secureEndpoint: false })).rejects.toThrow(
+            'Blocked request to private IP address: 127.0.0.1',
+        );
     });
 
     test('resolves hostnames and blocks when DNS returns private IP', async () => {
         mockLookup.mockResolvedValue({ address: '192.168.1.8' });
         const agent = initAgent();
 
-        await expect(agent.connect({}, { host: 'example.com', secureEndpoint: false }))
-            .rejects
-            .toThrow('Blocked request to private IP address: 192.168.1.8');
+        await expect(agent.connect({}, { host: 'example.com', secureEndpoint: false })).rejects.toThrow(
+            'Blocked request to private IP address: 192.168.1.8',
+        );
         expect(mockNetConnect).not.toHaveBeenCalled();
     });
 
@@ -113,9 +119,9 @@ describe('private request filter', () => {
         mockLookup.mockRejectedValue(new Error('lookup failed'));
         const blockedAgent = initAgent({ allowUnresolvedHosts: false });
 
-        await expect(blockedAgent.connect({}, { host: 'missing-host.local', secureEndpoint: false }))
-            .rejects
-            .toThrow('Unable to resolve host: missing-host.local. Set privateAddressWhitelist.allowUnresolvedHosts to true to bypass this check.');
+        await expect(blockedAgent.connect({}, { host: 'missing-host.local', secureEndpoint: false })).rejects.toThrow(
+            'Unable to resolve host: missing-host.local. Set privateAddressWhitelist.allowUnresolvedHosts to true to bypass this check.',
+        );
         expect(mockNetConnect).not.toHaveBeenCalled();
 
         const allowedAgent = initAgent({ allowUnresolvedHosts: true });
@@ -155,12 +161,12 @@ describe('untrusted request agent', () => {
         initAgent({ enabled: false, privateAddressWhitelist: ['127.0.0.0/8', '::1/128'] });
         const agent = getUntrustedRequestAgent();
 
-        await expect(agent.connect({}, { host: '127.0.0.1', secureEndpoint: false }))
-            .rejects
-            .toThrow('Blocked request to private IP address: 127.0.0.1');
-        await expect(agent.connect({}, { host: '::1', secureEndpoint: false }))
-            .rejects
-            .toThrow('Blocked request to private IP address: ::1');
+        await expect(agent.connect({}, { host: '127.0.0.1', secureEndpoint: false })).rejects.toThrow(
+            'Blocked request to private IP address: 127.0.0.1',
+        );
+        await expect(agent.connect({}, { host: '::1', secureEndpoint: false })).rejects.toThrow(
+            'Blocked request to private IP address: ::1',
+        );
         expect(mockNetConnect).not.toHaveBeenCalled();
     });
 
@@ -169,9 +175,9 @@ describe('untrusted request agent', () => {
         mockLookup.mockResolvedValue({ address: '192.168.1.8' });
         const agent = getUntrustedRequestAgent();
 
-        await expect(agent.connect({}, { host: 'internal.example.com', secureEndpoint: false }))
-            .rejects
-            .toThrow('Blocked request to private IP address: 192.168.1.8');
+        await expect(agent.connect({}, { host: 'internal.example.com', secureEndpoint: false })).rejects.toThrow(
+            'Blocked request to private IP address: 192.168.1.8',
+        );
         expect(mockNetConnect).not.toHaveBeenCalled();
     });
 
@@ -180,9 +186,9 @@ describe('untrusted request agent', () => {
         mockLookup.mockRejectedValue(new Error('lookup failed'));
         const agent = getUntrustedRequestAgent();
 
-        await expect(agent.connect({}, { host: 'missing-host.local', secureEndpoint: false }))
-            .rejects
-            .toThrow('Unable to resolve host: missing-host.local');
+        await expect(agent.connect({}, { host: 'missing-host.local', secureEndpoint: false })).rejects.toThrow(
+            'Unable to resolve host: missing-host.local',
+        );
         expect(mockNetConnect).not.toHaveBeenCalled();
     });
 

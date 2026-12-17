@@ -104,7 +104,7 @@ class ElectronHubTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -120,37 +120,59 @@ class ElectronHubTtsProvider {
         this.populateModelSelect();
 
         $('#electronhub_tts_model').val(this.settings.model);
-        $('#electronhub_tts_model').on('change', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_model').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_speed').val(this.settings.speed);
         $('#electronhub_tts_speed_output').text(this.settings.speed);
-        $('#electronhub_tts_speed').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_speed').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_temperature').val(this.settings.temperature);
-        $('#electronhub_tts_temperature').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_temperature').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_top_p').val(this.settings.top_p);
-        $('#electronhub_tts_top_p').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_top_p').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_instructions').val(this.settings.instructions);
-        $('#electronhub_tts_instructions').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_instructions').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_speaker_transcript').val(this.settings.speaker_transcript);
-        $('#electronhub_tts_speaker_transcript').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_speaker_transcript').on('input', () => {
+            this.onSettingsChange();
+        });
         $('#electronhub_tts_cfg_scale').val(this.settings.cfg_scale);
-        $('#electronhub_tts_cfg_scale').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_cfg_scale').on('input', () => {
+            this.onSettingsChange();
+        });
         $('#electronhub_tts_cfg_topk').val(this.settings.cfg_filter_top_k);
-        $('#electronhub_tts_cfg_topk').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_cfg_topk').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_speech_rate').val(this.settings.speech_rate);
-        $('#electronhub_tts_speech_rate').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_speech_rate').on('input', () => {
+            this.onSettingsChange();
+        });
         $('#electronhub_tts_pitch_adjustment').val(this.settings.pitch_adjustment);
-        $('#electronhub_tts_pitch_adjustment').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_pitch_adjustment').on('input', () => {
+            this.onSettingsChange();
+        });
         $('#electronhub_tts_emotional_style').val(this.settings.emotional_style);
-        $('#electronhub_tts_emotional_style').on('input', () => { this.onSettingsChange(); });
+        $('#electronhub_tts_emotional_style').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#electronhub_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.ELECTRONHUB]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -195,9 +217,9 @@ class ElectronHubTtsProvider {
             /** @type {Array<any>} */
             const data = await response.json();
             const allModels = Array.isArray(data) ? data : [];
-            const ttsModels = allModels.filter(m => {
+            const ttsModels = allModels.filter((m) => {
                 const eps = Array.isArray(m?.endpoints) ? m.endpoints : [];
-                return eps.some(ep => {
+                return eps.some((ep) => {
                     if (typeof ep !== 'string') return false;
                     return ep === '/v1/audio/speech' || ep.endsWith('/audio/speech') || ep === 'audio/speech';
                 });
@@ -205,7 +227,7 @@ class ElectronHubTtsProvider {
 
             this.models = ttsModels;
 
-            if (this.models.length > 0 && !this.models.find(m => m.id === this.settings.model)) {
+            if (this.models.length > 0 && !this.models.find((m) => m.id === this.settings.model)) {
                 this.settings.model = this.models[0].id;
                 saveTtsProviderSettings();
             }
@@ -231,7 +253,7 @@ class ElectronHubTtsProvider {
             select.append(optgroup);
         }
 
-        if (this.models.find(x => x.id === this.settings.model)) {
+        if (this.models.find((x) => x.id === this.settings.model)) {
             select.val(this.settings.model);
         }
     }
@@ -253,14 +275,26 @@ class ElectronHubTtsProvider {
 
     updateConditionalBlocks() {
         const modelId = this.settings.model;
-        const model = this.models.find(m => m.id === modelId);
+        const model = this.models.find((m) => m.id === modelId);
         const params = model?.parameters || {};
-        const vendorName = String(model?.name || '').split(':')[0].trim().toLowerCase();
+        const vendorName = String(model?.name || '')
+            .split(':')[0]
+            .trim()
+            .toLowerCase();
 
         const hasInstructions = 'instructions' in params || modelId === 'gpt-4o-mini-tts';
-        const hasDia = 'speaker_transcript' in params || 'cfg_scale' in params || 'cfg_filter_top_k' in params || modelId.includes('dia');
+        const hasDia =
+            'speaker_transcript' in params ||
+            'cfg_scale' in params ||
+            'cfg_filter_top_k' in params ||
+            modelId.includes('dia');
 
-        const hasMsft = 'speech_rate' in params || 'pitch_adjustment' in params || 'emotional_style' in params || vendorName === 'microsoft' || modelId === 'microsoft-tts';
+        const hasMsft =
+            'speech_rate' in params ||
+            'pitch_adjustment' in params ||
+            'emotional_style' in params ||
+            vendorName === 'microsoft' ||
+            modelId === 'microsoft-tts';
         const hasTopP = 'top_p' in params;
 
         $('#electronhub_block_instructions').toggle(!!hasInstructions);
@@ -275,10 +309,24 @@ class ElectronHubTtsProvider {
     renderDynamicParams() {
         const container = $('#electronhub_dynamic_params');
         container.empty();
-        const model = this.models.find(m => m.id === this.settings.model);
+        const model = this.models.find((m) => m.id === this.settings.model);
         const params = model?.parameters || {};
         const modelHasVoices = Array.isArray(model?.voices) && model.voices.length > 0;
-        const exclude = new Set(['input', 'response_format', 'model', 'speed', 'temperature', 'top_p', 'instructions', 'speaker_transcript', 'cfg_scale', 'cfg_filter_top_k', 'speech_rate', 'pitch_adjustment', 'emotional_style']);
+        const exclude = new Set([
+            'input',
+            'response_format',
+            'model',
+            'speed',
+            'temperature',
+            'top_p',
+            'instructions',
+            'speaker_transcript',
+            'cfg_scale',
+            'cfg_filter_top_k',
+            'speech_rate',
+            'pitch_adjustment',
+            'emotional_style',
+        ]);
         if (modelHasVoices) exclude.add('voice');
 
         const entries = Object.entries(params).filter(([k]) => !exclude.has(k));
@@ -286,27 +334,37 @@ class ElectronHubTtsProvider {
         if (entries.length === 0) return;
 
         for (const [key, spec] of entries) {
-            const nice = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const nice = key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
             const type = String(spec?.type || 'string');
             const id = `electronhub_dyn_${key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
             if (Array.isArray(spec?.enum) && spec.enum.length) {
-                const select = $(`<div><label for="${id}">${nice}</label><select id="${id}" class="text_pole"></select></div>`);
+                const select = $(
+                    `<div><label for="${id}">${nice}</label><select id="${id}" class="text_pole"></select></div>`,
+                );
                 container.append(select);
                 const el = select.find('select');
                 for (const opt of spec.enum) el.append(new Option(String(opt), String(opt)));
                 const val = this.settings[key] ?? spec.default ?? spec.enum[0];
                 el.val(String(val));
-                el.on('change', () => { this.settings[key] = String(el.val() || ''); saveTtsProviderSettings(); });
+                el.on('change', () => {
+                    this.settings[key] = String(el.val() || '');
+                    saveTtsProviderSettings();
+                });
                 continue;
             }
 
             if (type === 'boolean') {
-                const block = $(`<label class="checkbox_label" for="${id}"><input type="checkbox" id="${id}"> <small>${nice}</small></label>`);
+                const block = $(
+                    `<label class="checkbox_label" for="${id}"><input type="checkbox" id="${id}"> <small>${nice}</small></label>`,
+                );
                 container.append(block);
                 const el = block.find('input');
                 el.prop('checked', !!(this.settings[key] ?? spec.default ?? false));
-                el.on('change', () => { this.settings[key] = !!el.is(':checked'); saveTtsProviderSettings(); });
+                el.on('change', () => {
+                    this.settings[key] = !!el.is(':checked');
+                    saveTtsProviderSettings();
+                });
                 continue;
             }
 
@@ -314,14 +372,16 @@ class ElectronHubTtsProvider {
                 const min = spec.minimum ?? undefined;
                 const max = spec.maximum ?? undefined;
                 const step = type === 'integer' ? 1 : (spec.step ?? 0.01);
-                const block = $(`<div><label for="${id}">${nice}${(min != null || max != null) ? ` (${min ?? ''}..${max ?? ''})` : ''}:</label><input id="${id}" type="number" class="text_pole" ${min != null ? `min="${min}"` : ''} ${max != null ? `max="${max}"` : ''} step="${step}"></div>`);
+                const block = $(
+                    `<div><label for="${id}">${nice}${min != null || max != null ? ` (${min ?? ''}..${max ?? ''})` : ''}:</label><input id="${id}" type="number" class="text_pole" ${min != null ? `min="${min}"` : ''} ${max != null ? `max="${max}"` : ''} step="${step}"></div>`,
+                );
                 container.append(block);
                 const el = block.find('input');
                 const val = this.settings[key] ?? spec.default ?? '';
                 if (val !== '') el.val(val);
                 el.on('input', () => {
                     const raw = el.val();
-                    this.settings[key] = (raw === '') ? '' : Number(raw);
+                    this.settings[key] = raw === '' ? '' : Number(raw);
                     saveTtsProviderSettings();
                 });
                 continue;
@@ -329,17 +389,27 @@ class ElectronHubTtsProvider {
 
             const isLong = /instructions|transcript|style|prompt|description/i.test(key);
             if (isLong) {
-                const block = $(`<div><label for="${id}">${nice}</label><textarea id="${id}" class="textarea_compact autoSetHeight"></textarea></div>`);
+                const block = $(
+                    `<div><label for="${id}">${nice}</label><textarea id="${id}" class="textarea_compact autoSetHeight"></textarea></div>`,
+                );
                 container.append(block);
                 const el = block.find('textarea');
                 el.val(String(this.settings[key] ?? spec.default ?? ''));
-                el.on('input', () => { this.settings[key] = String(el.val() || ''); saveTtsProviderSettings(); });
+                el.on('input', () => {
+                    this.settings[key] = String(el.val() || '');
+                    saveTtsProviderSettings();
+                });
             } else {
-                const block = $(`<div><label for="${id}">${nice}</label><input id="${id}" type="text" class="text_pole" /></div>`);
+                const block = $(
+                    `<div><label for="${id}">${nice}</label><input id="${id}" type="text" class="text_pole" /></div>`,
+                );
                 container.append(block);
                 const el = block.find('input');
                 el.val(String(this.settings[key] ?? spec.default ?? ''));
-                el.on('input', () => { this.settings[key] = String(el.val() || ''); saveTtsProviderSettings(); });
+                el.on('input', () => {
+                    this.settings[key] = String(el.val() || '');
+                    saveTtsProviderSettings();
+                });
             }
         }
     }
@@ -361,7 +431,7 @@ class ElectronHubTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(v => v.name == voiceName)[0];
+        const match = this.voices.filter((v) => v.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -375,13 +445,25 @@ class ElectronHubTtsProvider {
 
     async fetchTtsVoiceObjects() {
         const modelId = this.settings.model;
-        const model = this.models.find(m => m.id === modelId);
+        const model = this.models.find((m) => m.id === modelId);
         if (model && Array.isArray(model.voices) && model.voices.length) {
-            return model.voices.map(name => ({ name, voice_id: name, lang: 'en-US' }));
+            return model.voices.map((name) => ({ name, voice_id: name, lang: 'en-US' }));
         }
         // Fallback to common OpenAI voices
-        const fallback = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'verse'];
-        return fallback.map(name => ({ name, voice_id: name, lang: 'en-US' }));
+        const fallback = [
+            'alloy',
+            'ash',
+            'ballad',
+            'coral',
+            'echo',
+            'fable',
+            'onyx',
+            'nova',
+            'sage',
+            'shimmer',
+            'verse',
+        ];
+        return fallback.map((name) => ({ name, voice_id: name, lang: 'en-US' }));
     }
 
     async previewTtsVoice(voiceId) {
@@ -414,24 +496,42 @@ class ElectronHubTtsProvider {
             if (this.settings.instructions?.trim()) body.instructions = this.settings.instructions.trim();
         }
         if (model.includes('dia')) {
-            if (this.settings.speaker_transcript?.trim()) body.speaker_transcript = this.settings.speaker_transcript.trim();
+            if (this.settings.speaker_transcript?.trim())
+                body.speaker_transcript = this.settings.speaker_transcript.trim();
             if (Number.isFinite(this.settings.cfg_scale)) body.cfg_scale = Number(this.settings.cfg_scale);
-            if (Number.isFinite(this.settings.cfg_filter_top_k)) body.cfg_filter_top_k = Number(this.settings.cfg_filter_top_k);
+            if (Number.isFinite(this.settings.cfg_filter_top_k))
+                body.cfg_filter_top_k = Number(this.settings.cfg_filter_top_k);
         }
         if (model.includes('microsoft-tts')) {
             if (Number.isFinite(this.settings.speech_rate)) body.speech_rate = Number(this.settings.speech_rate);
-            if (Number.isFinite(this.settings.pitch_adjustment)) body.pitch_adjustment = Number(this.settings.pitch_adjustment);
-            if ((this.settings.emotional_style || '').trim()) body.emotional_style = String(this.settings.emotional_style).trim();
+            if (Number.isFinite(this.settings.pitch_adjustment))
+                body.pitch_adjustment = Number(this.settings.pitch_adjustment);
+            if ((this.settings.emotional_style || '').trim())
+                body.emotional_style = String(this.settings.emotional_style).trim();
         }
         if (Number.isFinite(this.settings.top_p)) {
             body.top_p = Number(this.settings.top_p);
         }
 
         // add dynamic params based on schema
-        const modelObj = this.models.find(m => m.id === this.settings.model);
+        const modelObj = this.models.find((m) => m.id === this.settings.model);
         const params = modelObj?.parameters || {};
         const modelHasVoices = Array.isArray(modelObj?.voices) && modelObj.voices.length > 0;
-        const exclude = new Set(['input', 'response_format', 'model', 'speed', 'temperature', 'top_p', 'instructions', 'speaker_transcript', 'cfg_scale', 'cfg_filter_top_k', 'speech_rate', 'pitch_adjustment', 'emotional_style']);
+        const exclude = new Set([
+            'input',
+            'response_format',
+            'model',
+            'speed',
+            'temperature',
+            'top_p',
+            'instructions',
+            'speaker_transcript',
+            'cfg_scale',
+            'cfg_filter_top_k',
+            'speech_rate',
+            'pitch_adjustment',
+            'emotional_style',
+        ]);
         if (modelHasVoices) exclude.add('voice');
         for (const key of Object.keys(params)) {
             if (exclude.has(key)) continue;

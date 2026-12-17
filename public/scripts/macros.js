@@ -1,5 +1,16 @@
 import { Handlebars, moment, seedrandom, droll } from '../lib.js';
-import { chat, chat_metadata, getMaxPromptTokens, getMaxContextTokens, getMaxResponseTokens, getCurrentChatId, substituteParams, eventSource, event_types, extension_prompts } from '../script.js';
+import {
+    chat,
+    chat_metadata,
+    getMaxPromptTokens,
+    getMaxContextTokens,
+    getMaxResponseTokens,
+    getCurrentChatId,
+    substituteParams,
+    eventSource,
+    event_types,
+    extension_prompts,
+} from '../script.js';
 import { timestampToMoment, isDigitsOnly, getStringHash, escapeRegex, uuidv4 } from './utils.js';
 import { REMOVED_INSTRUCT_MACROS } from './macros/definitions/instruct-macros.js';
 import { getVariableMacros } from './variables.js';
@@ -61,7 +72,10 @@ export class MacrosParser {
      * @returns {void}
      */
     static #logDeprecated(method, replacement, methodArgs = null) {
-        console.warn(`[DEPRECATED] MacrosParser.${method} is deprecated and will be removed in a future version. Use ${replacement} instead. Arguments:`, (methodArgs ?? 'none'));
+        console.warn(
+            `[DEPRECATED] MacrosParser.${method} is deprecated and will be removed in a future version. Use ${replacement} instead. Arguments:`,
+            methodArgs ?? 'none',
+        );
     }
 
     /**
@@ -93,7 +107,8 @@ export class MacrosParser {
             // Legacy MacrosParser macros never took arguments; keep the
             // contract that only {{key}} without arguments is valid.
             category: 'legacy',
-            description: typeof description === 'string' ? description : 'Automatically registered macro from MacrosParser',
+            description:
+                typeof description === 'string' ? description : 'Automatically registered macro from MacrosParser',
             handler: () => {
                 /** @type {string|MacroFunction|undefined} */
                 let stored = legacyValue;
@@ -180,7 +195,11 @@ export class MacrosParser {
      * @param {string} [description] Optional description of the macro
      */
     static registerMacro(key, value, description = '') {
-        MacrosParser.#logDeprecated('registerMacro', 'macros.registry.registerMacro (from scripts/macros/macro-system.js) or substituteParams({ dynamicMacros })', arguments);
+        MacrosParser.#logDeprecated(
+            'registerMacro',
+            'macros.registry.registerMacro (from scripts/macros/macro-system.js) or substituteParams({ dynamicMacros })',
+            arguments,
+        );
         if (typeof key !== 'string') {
             throw new Error('Macro key must be a string');
         }
@@ -223,7 +242,11 @@ export class MacrosParser {
      * @param {string} key Macro name (key)
      */
     static unregisterMacro(key) {
-        MacrosParser.#logDeprecated('unregisterMacro', 'macros.registry.unregisterMacro (from scripts/macros/macro-system.js)', arguments);
+        MacrosParser.#logDeprecated(
+            'unregisterMacro',
+            'macros.registry.unregisterMacro (from scripts/macros/macro-system.js)',
+            arguments,
+        );
         if (typeof key !== 'string') {
             throw new Error('Macro key must be a string');
         }
@@ -395,7 +418,7 @@ function getLastMessage() {
  * @returns {string} The last message from the user
  */
 function getLastUserMessage() {
-    const mid = getLastMessageId({ filter: m => m.is_user && !m.is_system });
+    const mid = getLastMessageId({ filter: (m) => m.is_user && !m.is_system });
     return chat[mid]?.mes ?? '';
 }
 
@@ -405,7 +428,7 @@ function getLastUserMessage() {
  * @returns {string} The last message from the bot
  */
 function getLastCharMessage() {
-    const mid = getLastMessageId({ filter: m => !m.is_user && !m.is_system });
+    const mid = getLastMessageId({ filter: (m) => !m.is_user && !m.is_system });
     return chat[mid]?.mes ?? '';
 }
 
@@ -484,8 +507,11 @@ function getRandomReplaceMacro() {
         // Split on either double colons or comma. If comma is the separator, we are also trimming all items.
         const list = listString.includes('::')
             ? listString.split('::')
-            // Replaced escaped commas with a placeholder to avoid splitting on them
-            : listString.replace(/\\,/g, '##�COMMA�##').split(',').map(item => item.trim().replace(/##�COMMA�##/g, ','));
+            : // Replaced escaped commas with a placeholder to avoid splitting on them
+              listString
+                  .replace(/\\,/g, '##�COMMA�##')
+                  .split(',')
+                  .map((item) => item.trim().replace(/##�COMMA�##/g, ','));
 
         if (list.length === 0) {
             return '';
@@ -514,8 +540,11 @@ function getPickReplaceMacro(rawContent) {
         // Split on either double colons or comma. If comma is the separator, we are also trimming all items.
         const list = listString.includes('::')
             ? listString.split('::')
-            // Replaced escaped commas with a placeholder to avoid splitting on them
-            : listString.replace(/\\,/g, '##�COMMA�##').split(',').map(item => item.trim().replace(/##�COMMA�##/g, ','));
+            : // Replaced escaped commas with a placeholder to avoid splitting on them
+              listString
+                  .replace(/\\,/g, '##�COMMA�##')
+                  .split(',')
+                  .map((item) => item.trim().replace(/##�COMMA�##/g, ','));
 
         if (list.length === 0) {
             return '';
@@ -612,7 +641,7 @@ export function evaluateMacros(content, env, postProcessFn) {
         return '';
     }
 
-    postProcessFn = typeof postProcessFn === 'function' ? postProcessFn : (x => x);
+    postProcessFn = typeof postProcessFn === 'function' ? postProcessFn : (x) => x;
     const rawContent = content;
 
     /**
@@ -621,11 +650,11 @@ export function evaluateMacros(content, env, postProcessFn) {
      * */
     const preEnvMacros = [
         // Legacy non-curly macros
-        { regex: /<USER>/gi, replace: () => typeof env.user === 'function' ? env.user() : env.user },
-        { regex: /<BOT>/gi, replace: () => typeof env.char === 'function' ? env.char() : env.char },
-        { regex: /<CHAR>/gi, replace: () => typeof env.char === 'function' ? env.char() : env.char },
-        { regex: /<CHARIFNOTGROUP>/gi, replace: () => typeof env.group === 'function' ? env.group() : env.group },
-        { regex: /<GROUP>/gi, replace: () => typeof env.group === 'function' ? env.group() : env.group },
+        { regex: /<USER>/gi, replace: () => (typeof env.user === 'function' ? env.user() : env.user) },
+        { regex: /<BOT>/gi, replace: () => (typeof env.char === 'function' ? env.char() : env.char) },
+        { regex: /<CHAR>/gi, replace: () => (typeof env.char === 'function' ? env.char() : env.char) },
+        { regex: /<CHARIFNOTGROUP>/gi, replace: () => (typeof env.group === 'function' ? env.group() : env.group) },
+        { regex: /<GROUP>/gi, replace: () => (typeof env.group === 'function' ? env.group() : env.group) },
         getDiceRollMacro(),
         ...getRemovedInstructMacros(),
         ...getVariableMacros(),
@@ -638,7 +667,7 @@ export function evaluateMacros(content, env, postProcessFn) {
     /**
      * Built-ins running after the env variables
      * @type {Macro[]}
-    */
+     */
     const postEnvMacros = [
         { regex: /{{maxPrompt}}/gi, replace: () => String(getMaxPromptTokens()) },
         { regex: /{{maxPromptTokens}}/gi, replace: () => String(getMaxPromptTokens()) },
@@ -654,7 +683,7 @@ export function evaluateMacros(content, env, postProcessFn) {
         { regex: /{{firstDisplayedMessageId}}/gi, replace: () => String(getFirstDisplayedMessageId() ?? '') },
         { regex: /{{lastSwipeId}}/gi, replace: () => String(getLastSwipeId() ?? '') },
         { regex: /{{currentSwipeId}}/gi, replace: () => String(getCurrentSwipeId() ?? '') },
-        { regex: /{{allChatRange}}/gi, replace: () => chat.length === 0 ? '' : `0-${chat.length - 1}` },
+        { regex: /{{allChatRange}}/gi, replace: () => (chat.length === 0 ? '' : `0-${chat.length - 1}`) },
         { regex: /{{reverse:(.+?)}}/gi, replace: (_, str) => Array.from(str).reverse().join('') },
         { regex: /\{\{\/\/([\s\S]*?)\}\}/gm, replace: () => '' },
         { regex: /{{time}}/gi, replace: () => moment().format('LT') },
@@ -664,7 +693,10 @@ export function evaluateMacros(content, env, postProcessFn) {
         { regex: /{{isodate}}/gi, replace: () => moment().format('YYYY-MM-DD') },
         { regex: /{{datetimeformat +([^}]*)}}/gi, replace: (_, format) => moment().format(format) },
         { regex: /{{idle_duration}}/gi, replace: () => getTimeSinceLastMessage() },
-        { regex: /{{time_UTC([-+]\d+)}}/gi, replace: (_, offset) => moment().utc().utcOffset(parseInt(offset, 10)).format('LT') },
+        {
+            regex: /{{time_UTC([-+]\d+)}}/gi,
+            replace: (_, offset) => moment().utc().utcOffset(parseInt(offset, 10)).format('LT'),
+        },
         { regex: /{{outlet::(.+?)}}/gi, replace: (_, key) => getOutletPrompt(key.trim()) || '' },
         getTimeDiffMacro(),
         getBannedWordsMacro(),
@@ -720,7 +752,8 @@ export function initMacros() {
         function initLastGenerationType() {
             let lastGenerationType = '';
 
-            MacrosParser.registerMacro('lastGenerationType',
+            MacrosParser.registerMacro(
+                'lastGenerationType',
                 () => lastGenerationType,
                 'Returns the type of the last generation (e.g., "normal", "swipe", "continue", "impersonate", "quiet").',
             );
@@ -735,7 +768,8 @@ export function initMacros() {
             });
         }
 
-        MacrosParser.registerMacro('isMobile',
+        MacrosParser.registerMacro(
+            'isMobile',
             () => String(isMobile()),
             'Returns "true" if the user is on a mobile device, "false" otherwise.',
         );

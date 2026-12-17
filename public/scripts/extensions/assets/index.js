@@ -18,7 +18,6 @@ const DEBUG_PREFIX = '<Assets module> ';
 let previewAudio = null;
 let ASSETS_JSON_URL = 'https://raw.githubusercontent.com/SillyTavern/SillyTavern-Content/main/index.json';
 
-
 // DBG
 //if (DEBUG_TONY_SAMA_FORK_MODE)
 //    ASSETS_JSON_URL = "https://raw.githubusercontent.com/Tony-sama/SillyTavern-Content/main/index.json"
@@ -46,17 +45,19 @@ function filterAssets() {
         $('#assets_menu .asset-block').show();
     } else {
         $('#assets_menu .asset-block').hide();
-        $('#assets_menu .asset-block').filter(function () {
-            return $(this).text().toLowerCase().includes(searchValue);
-        }).show();
+        $('#assets_menu .asset-block')
+            .filter(function () {
+                return $(this).text().toLowerCase().includes(searchValue);
+            })
+            .show();
     }
 }
 
 const KNOWN_TYPES = {
-    'character': t`Characters`,
-    'ambient': t`Ambient sounds`,
-    'bgm': t`Background music`,
-    'blip': t`Blip sounds`,
+    character: t`Characters`,
+    ambient: t`Ambient sounds`,
+    bgm: t`Background music`,
+    blip: t`Blip sounds`,
 };
 
 /**
@@ -90,15 +91,17 @@ function createAssetButton(asset, assetType, index) {
         label.addClass('fa-check');
         this.classList.remove('asset-download-button-loading');
         element.on('click', assetDelete);
-        element.on('mouseenter', function () {
-            label.removeClass('fa-check');
-            label.addClass('fa-trash');
-            label.addClass('redOverlayGlow');
-        }).on('mouseleave', function () {
-            label.addClass('fa-check');
-            label.removeClass('fa-trash');
-            label.removeClass('redOverlayGlow');
-        });
+        element
+            .on('mouseenter', function () {
+                label.removeClass('fa-check');
+                label.addClass('fa-trash');
+                label.addClass('redOverlayGlow');
+            })
+            .on('mouseleave', function () {
+                label.addClass('fa-check');
+                label.removeClass('fa-trash');
+                label.removeClass('redOverlayGlow');
+            });
     };
 
     const assetDelete = async function () {
@@ -122,15 +125,17 @@ function createAssetButton(asset, assetType, index) {
         label.toggleClass('fa-download');
         label.toggleClass('fa-check');
         element.on('click', assetDelete);
-        element.on('mouseenter', function () {
-            label.removeClass('fa-check');
-            label.addClass('fa-trash');
-            label.addClass('redOverlayGlow');
-        }).on('mouseleave', function () {
-            label.addClass('fa-check');
-            label.removeClass('fa-trash');
-            label.removeClass('redOverlayGlow');
-        });
+        element
+            .on('mouseenter', function () {
+                label.removeClass('fa-check');
+                label.addClass('fa-trash');
+                label.addClass('redOverlayGlow');
+            })
+            .on('mouseleave', function () {
+                label.addClass('fa-check');
+                label.removeClass('fa-trash');
+                label.removeClass('redOverlayGlow');
+            });
     } else {
         console.debug(DEBUG_PREFIX, 'not installed, unchecked');
         element.prop('checked', false);
@@ -158,8 +163,11 @@ function createAssetBlock(asset, assetType, element) {
 
     const nameSpan = $('<span>', { class: 'asset-name flex-container alignitemscenter' })
         .append($('<b>').text(displayName))
-        .append($('<a>', { class: 'asset_preview', href: url, target: '_blank', title: title })
-            .append($('<i>', { class: `fa-solid fa-sm ${previewIcon}` })));
+        .append(
+            $('<a>', { class: 'asset_preview', href: url, target: '_blank', title: title }).append(
+                $('<i>', { class: `fa-solid fa-sm ${previewIcon}` }),
+            ),
+        );
 
     nameSpan.append($('<span>', { class: 'expander' }));
 
@@ -212,10 +220,8 @@ async function populateAssetsMenu(json) {
 
     for (const i of json) {
         // Extensions cannot be installed
-        if (i.type === 'extension')
-            continue;
-        if (availableAssets[i.type] === undefined)
-            availableAssets[i.type] = [];
+        if (i.type === 'extension') continue;
+        if (availableAssets[i.type] === undefined) availableAssets[i.type] = [];
         availableAssets[i.type].push(i);
     }
 
@@ -276,7 +282,7 @@ function previewAsset(e) {
     const href = $(this).attr('href');
     const audioExtensions = ['.mp3', '.ogg', '.wav'];
 
-    if (audioExtensions.some(ext => href.endsWith(ext))) {
+    if (audioExtensions.some((ext) => href.endsWith(ext))) {
         e.preventDefault();
 
         if (previewAudio) {
@@ -306,13 +312,12 @@ function isAssetInstalled(assetType, filename) {
     let assetList = currentAssets[assetType];
 
     if (assetType == 'character') {
-        assetList = getContext().characters.map(x => x.avatar);
+        assetList = getContext().characters.map((x) => x.avatar);
     }
 
     for (const i of assetList) {
         //console.debug(DEBUG_PREFIX,i,filename)
-        if (i.includes(filename))
-            return true;
+        if (i.includes(filename)) return true;
     }
 
     return false;
@@ -404,7 +409,7 @@ async function openCharacterBrowser(forceDefault) {
         toastr.error('Assets list is not an array');
         return;
     }
-    const characters = json.filter(x => x && x.type === 'character');
+    const characters = json.filter((x) => x && x.type === 'character');
     if (!characters.length) {
         toastr.error('No characters found in the assets list', 'Character browser');
         return;
@@ -438,7 +443,13 @@ async function openCharacterBrowser(forceDefault) {
         listElement.append(characterElement);
     }
 
-    callGenericPopup(template, POPUP_TYPE.TEXT, '', { okButton: 'Close', wide: true, large: true, allowVerticalScrolling: true, allowHorizontalScrolling: false });
+    callGenericPopup(template, POPUP_TYPE.TEXT, '', {
+        okButton: 'Close',
+        wide: true,
+        large: true,
+        allowVerticalScrolling: true,
+        allowHorizontalScrolling: false,
+    });
 }
 
 //#############################//
@@ -452,13 +463,12 @@ async function updateCurrentAssets() {
             method: 'POST',
             headers: getRequestHeaders({ omitContentType: true }),
         });
-        currentAssets = result.ok ? (await result.json()) : {};
+        currentAssets = result.ok ? await result.json() : {};
     } catch (err) {
         console.log(err);
     }
     console.debug(DEBUG_PREFIX, 'Current assets found:', currentAssets);
 }
-
 
 //#############################//
 //  Extension load             //
@@ -489,15 +499,23 @@ export async function init() {
         const rememberKey = `Assets_SkipConfirm_${getStringHash(url.href)}`;
         const skipConfirm = accountStorage.getItem(rememberKey) === 'true';
 
-        const confirmation = skipConfirm || await Popup.show.confirm(t`Loading Asset List`, '<span>' + t`Are you sure you want to connect to the following url?` + `</span><var>${escapeHtml(url.href)}</var>`, {
-            customInputs: [{ id: 'assets-remember', label: 'Don\'t ask again for this URL' }],
-            onClose: popup => {
-                if (popup.result) {
-                    const rememberValue = popup.inputResults.get('assets-remember');
-                    accountStorage.setItem(rememberKey, String(rememberValue));
-                }
-            },
-        });
+        const confirmation =
+            skipConfirm ||
+            (await Popup.show.confirm(
+                t`Loading Asset List`,
+                '<span>' +
+                    t`Are you sure you want to connect to the following url?` +
+                    `</span><var>${escapeHtml(url.href)}</var>`,
+                {
+                    customInputs: [{ id: 'assets-remember', label: "Don't ask again for this URL" }],
+                    onClose: (popup) => {
+                        if (popup.result) {
+                            const rememberValue = popup.inputResults.get('assets-remember');
+                            accountStorage.setItem(rememberKey, String(rememberValue));
+                        }
+                    },
+                },
+            ));
 
         if (confirmation) {
             try {

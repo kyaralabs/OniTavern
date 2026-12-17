@@ -54,7 +54,9 @@
 }
 
 .asset-download-button-text {
-    font: bold 20px "Quicksand", san-serif;
+    font:
+        bold 20px 'Quicksand',
+        san-serif;
     color: #ffffff;
     transition: all var(--animation-duration-2x);
 }
@@ -65,7 +67,7 @@
 }
 
 .asset-download-button-loading::after {
-    content: "";
+    content: '';
     position: absolute;
     width: 16px;
     height: 16px;
@@ -156,6 +158,6 @@
     align-items: center;
 }
 
-.asset-name>b {
+.asset-name > b {
     font-weight: 600;
 }

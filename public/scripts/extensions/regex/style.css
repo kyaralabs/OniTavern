@@ -1,4 +1,4 @@
-@import "debugger.css";
+@import 'debugger.css';
 
 .regex_settings .menu_button {
     width: fit-content;
@@ -41,13 +41,13 @@
     opacity: 0.5;
 }
 
-.enable_scoped:checked~.regex-toggle-on,
-.enable_scoped:not(:checked)~.regex-toggle-off {
+.enable_scoped:checked ~ .regex-toggle-on,
+.enable_scoped:not(:checked) ~ .regex-toggle-off {
     display: block;
 }
 
-.enable_scoped:checked~.regex-toggle-off,
-.enable_scoped:not(:checked)~.regex-toggle-on {
+.enable_scoped:checked ~ .regex-toggle-off,
+.enable_scoped:not(:checked) ~ .regex-toggle-on {
     display: none;
 }
 
@@ -86,13 +86,13 @@ input.enable_scoped {
     cursor: pointer;
 }
 
-.disable_regex:checked~.regex-toggle-on,
-.disable_regex:not(:checked)~.regex-toggle-off {
+.disable_regex:checked ~ .regex-toggle-on,
+.disable_regex:not(:checked) ~ .regex-toggle-off {
     display: none;
 }
 
-.disable_regex:not(:checked)~.regex-toggle-on,
-.disable_regex:checked~.regex-toggle-off {
+.disable_regex:not(:checked) ~ .regex-toggle-on,
+.disable_regex:checked ~ .regex-toggle-off {
     display: block;
 }
 
@@ -117,7 +117,7 @@ input.enable_scoped {
     transform: translateY(-50%);
 }
 
-.regex_settings label[for="regex_bulk_edit"]:has(#regex_bulk_edit:checked) {
+.regex_settings label[for='regex_bulk_edit']:has(#regex_bulk_edit:checked) {
     color: var(--golden);
 }
 
@@ -154,8 +154,8 @@ input.enable_scoped {
     }
 }
 
-.regex-script-label label.regex_script_expand input[name="regex_expand"],
-.regex-script-label:has(input[name="regex_expand"]:checked) label.regex_script_expand,
-.regex-script-label:not(:has(input[name="regex_expand"]:checked)) .regex_script_buttons {
+.regex-script-label label.regex_script_expand input[name='regex_expand'],
+.regex-script-label:has(input[name='regex_expand']:checked) label.regex_script_expand,
+.regex-script-label:not(:has(input[name='regex_expand']:checked)) .regex_script_buttons {
     display: none;
 }

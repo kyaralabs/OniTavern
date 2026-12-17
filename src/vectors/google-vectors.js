@@ -12,7 +12,7 @@ export async function getMakerSuiteBatchVector(texts, model, request) {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'batchEmbedContents');
 
     const body = {
-        requests: texts.map(text => ({
+        requests: texts.map((text) => ({
             model: `models/${model}`,
             content: { parts: [{ text }] },
         })),
@@ -36,7 +36,7 @@ export async function getMakerSuiteBatchVector(texts, model, request) {
         throw new Error(`${apiName} did not return an array`);
     }
 
-    const embeddings = data.embeddings.map(embedding => embedding.values);
+    const embeddings = data.embeddings.map((embedding) => embedding.values);
     return embeddings;
 }
 
@@ -51,7 +51,7 @@ export async function getVertexBatchVector(texts, model, request) {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'predict');
 
     const body = {
-        instances: texts.map(text => ({ content: text })),
+        instances: texts.map((text) => ({ content: text })),
     };
 
     const response = await fetch(url, {
@@ -72,7 +72,7 @@ export async function getVertexBatchVector(texts, model, request) {
         throw new Error(`${apiName} did not return an array`);
     }
 
-    const embeddings = data.predictions.map(p => p.embeddings.values);
+    const embeddings = data.predictions.map((p) => p.embeddings.values);
     return embeddings;
 }
 

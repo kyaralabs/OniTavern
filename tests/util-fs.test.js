@@ -46,7 +46,16 @@ describe('getImages', () => {
         const spy = jest.spyOn(fs, 'statSync');
         try {
             const result = getImages(tmpDir, 'date');
-            expect(result).toEqual(['img7.png', 'img6.png', 'img5.png', 'img4.png', 'img3.png', 'img2.png', 'img1.png', 'img0.png']);
+            expect(result).toEqual([
+                'img7.png',
+                'img6.png',
+                'img5.png',
+                'img4.png',
+                'img3.png',
+                'img2.png',
+                'img1.png',
+                'img0.png',
+            ]);
             expect(spy).toHaveBeenCalledTimes(8);
         } finally {
             spy.mockRestore();

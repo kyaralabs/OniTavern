@@ -12,14 +12,14 @@
     width: max-content;
 }
 
-label[for="memory_frozen"],
-label[for="memory_skipWIAN"] {
+label[for='memory_frozen'],
+label[for='memory_skipWIAN'] {
     display: flex;
     align-items: center;
     margin: 0 !important;
 }
 
-label[for="memory_frozen"] input {
+label[for='memory_frozen'] input {
     margin-right: 10px;
 }
 

@@ -19,7 +19,13 @@ import {
     waitUntilCondition,
     uuidv4,
 } from './utils.js';
-import { RA_CountCharTokens, humanizedDateTime, dragElement, favsToHotswap, getMessageTimeStamp } from './RossAscends-mods.js';
+import {
+    RA_CountCharTokens,
+    humanizedDateTime,
+    dragElement,
+    favsToHotswap,
+    getMessageTimeStamp,
+} from './RossAscends-mods.js';
 import { power_user, loadMovingUIState, sortEntitiesList } from './power-user.js';
 import { debounce_timeout } from './constants.js';
 
@@ -80,7 +86,15 @@ import {
     chatElement,
     ensureMessageMediaIsArray,
 } from '../script.js';
-import { printTagList, createTagMapFromList, applyTagsOnCharacterSelect, tag_map, applyTagsOnGroupSelect, printTagFilters, tag_filter_type } from './tags.js';
+import {
+    printTagList,
+    createTagMapFromList,
+    applyTagsOnCharacterSelect,
+    tag_map,
+    applyTagsOnGroupSelect,
+    printTagFilters,
+    tag_filter_type,
+} from './tags.js';
 import { FILTER_TYPES, FilterHelper } from './filters.js';
 import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
@@ -143,7 +157,7 @@ let groupChatQueueOrder = new Map();
 
 function setAutoModeWorker() {
     clearInterval(autoModeWorker);
-    const autoModeDelay = groups.find(x => x.id === selected_group)?.auto_mode_delay ?? DEFAULT_AUTO_MODE_DELAY;
+    const autoModeDelay = groups.find((x) => x.id === selected_group)?.auto_mode_delay ?? DEFAULT_AUTO_MODE_DELAY;
     autoModeWorker = setInterval(groupChatAutoModeWorker, autoModeDelay * 1000);
 }
 
@@ -172,7 +186,7 @@ async function regenerateGroup() {
         const this_generationId = lastMes.extra?.gen_id;
 
         // for new generations after the update
-        if ((generationId && this_generationId) && generationId !== this_generationId) {
+        if (generationId && this_generationId && generationId !== this_generationId) {
             break;
         } else if (lastMes.is_user || lastMes.is_system) {
             // legacy for generations before the update
@@ -220,8 +234,8 @@ async function validateGroup(group) {
 
     // Validate that all members exist as characters
     let dirty = false;
-    group.members = group.members.filter(member => {
-        const character = characters.find(x => x.avatar === member || x.name === member);
+    group.members = group.members.filter((member) => {
+        const character = characters.find((x) => x.avatar === member || x.name === member);
         if (!character) {
             const msg = t`Warning: Listed member ${member} does not exist as a character. It will be removed from the group.`;
             toastr.warning(msg, t`Group Validation`);
@@ -284,7 +298,7 @@ export async function getGroupChat(groupId, reload = false) {
         chat.splice(0, chat.length);
         chatElement.find('.mes').remove();
         for (let member of group.members) {
-            const character = characters.find(x => x.avatar === member || x.name === member);
+            const character = characters.find((x) => x.avatar === member || x.name === member);
             if (!character) {
                 continue;
             }
@@ -292,14 +306,14 @@ export async function getGroupChat(groupId, reload = false) {
             const mes = await getFirstCharacterMessage(character);
 
             // No first message
-            if (!(mes?.mes)) {
+            if (!mes?.mes) {
                 continue;
             }
 
             chat.push(mes);
-            await eventSource.emit(event_types.MESSAGE_RECEIVED, (chat.length - 1), 'first_message');
+            await eventSource.emit(event_types.MESSAGE_RECEIVED, chat.length - 1, 'first_message');
             addOneMessage(mes);
-            await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, (chat.length - 1), 'first_message');
+            await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, chat.length - 1, 'first_message');
         }
         await saveGroupChat(groupId, false);
     } else if (Array.isArray(data) && data.length) {
@@ -327,7 +341,7 @@ export async function getGroupChat(groupId, reload = false) {
  */
 export function getGroupMembers(groupId = selected_group) {
     const group = groups.find((x) => x.id === groupId);
-    return group?.members.map(member => characters.find(x => x.avatar === member)) ?? [];
+    return group?.members.map((member) => characters.find((x) => x.avatar === member)) ?? [];
 }
 
 /**
@@ -338,9 +352,9 @@ export function getGroupNames() {
     if (!selected_group) {
         return [];
     }
-    const groupMembers = groups.find(x => x.id == selected_group)?.members;
+    const groupMembers = groups.find((x) => x.id == selected_group)?.members;
     return Array.isArray(groupMembers)
-        ? groupMembers.map(x => characters.find(y => y.avatar === x)?.name).filter(x => x)
+        ? groupMembers.map((x) => characters.find((y) => y.avatar === x)?.name).filter((x) => x)
         : [];
 }
 
@@ -358,7 +372,7 @@ export function findGroupMemberId(arg, full = false) {
         return;
     }
 
-    const group = groups.find(x => x.id == selected_group);
+    const group = groups.find((x) => x.id == selected_group);
 
     if (!group || !Array.isArray(group.members)) {
         console.warn('WARN: No group found for selected group ID');
@@ -369,10 +383,10 @@ export function findGroupMemberId(arg, full = false) {
     const searchByString = isNaN(index);
 
     if (searchByString) {
-        const memberNames = group.members.map(x => ({
+        const memberNames = group.members.map((x) => ({
             avatar: x,
-            name: characters.find(y => y.avatar === x)?.name,
-            index: characters.findIndex(y => y.avatar === x),
+            name: characters.find((y) => y.avatar === x)?.name,
+            index: characters.findIndex((y) => y.avatar === x),
         }));
         const fuse = new Fuse(memberNames, { keys: ['avatar', 'name'] });
         const result = fuse.search(arg);
@@ -400,7 +414,7 @@ export function findGroupMemberId(arg, full = false) {
             return;
         }
 
-        const chid = characters.findIndex(x => x.avatar === memberAvatar);
+        const chid = characters.findIndex((x) => x.avatar === memberAvatar);
 
         if (chid === -1) {
             console.warn(`WARN: No character found for group member ${memberAvatar} at index ${index}`);
@@ -409,12 +423,14 @@ export function findGroupMemberId(arg, full = false) {
 
         console.log(`Targeting group member ${memberAvatar} at index ${index}`);
 
-        return !full ? chid : {
-            id: chid,
-            avatar: memberAvatar,
-            name: characters.find(y => y.avatar === memberAvatar)?.name,
-            index: index,
-        };
+        return !full
+            ? chid
+            : {
+                  id: chid,
+                  avatar: memberAvatar,
+                  name: characters.find((y) => y.avatar === memberAvatar)?.name,
+                  index: index,
+              };
     }
 }
 
@@ -430,7 +446,7 @@ export function getGroupDepthPrompts(groupId, characterId) {
     }
 
     console.debug('getGroupDepthPrompts entered for group: ', groupId);
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group || !Array.isArray(group.members) || !group.members.length) {
         return [];
@@ -443,7 +459,7 @@ export function getGroupDepthPrompts(groupId, characterId) {
     const depthPrompts = [];
 
     for (const member of group.members) {
-        const index = characters.findIndex(x => x.avatar === member);
+        const index = characters.findIndex((x) => x.avatar === member);
         const character = characters[index];
 
         if (index === -1 || !character) {
@@ -456,7 +472,8 @@ export function getGroupDepthPrompts(groupId, characterId) {
             continue;
         }
 
-        const depthPromptText = baseChatReplace(character.data?.extensions?.depth_prompt?.prompt?.trim(), null, character.name) || '';
+        const depthPromptText =
+            baseChatReplace(character.data?.extensions?.depth_prompt?.prompt?.trim(), null, character.name) || '';
         const depthPromptDepth = character.data?.extensions?.depth_prompt?.depth ?? depth_prompt_depth_default;
         const depthPromptRole = character.data?.extensions?.depth_prompt?.role ?? depth_prompt_role_default;
 
@@ -495,7 +512,7 @@ export function getGroupCharacterCards(groupId, characterId) {
  * @returns {{description: string, personality: string, scenario: string, mesExamples: string}} Group character cards with lazy getters
  */
 export function getGroupCharacterCardsLazy(groupId, characterId) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     // If no group cards should be generated, return null so caller knows to fall back
     if (!group || !group?.generation_mode || !Array.isArray(group.members) || !group.members.length) {
@@ -547,26 +564,35 @@ export function getGroupCharacterCardsLazy(groupId, characterId) {
     function collectField(fieldName, getter, preprocess = null) {
         const values = [];
         for (const member of group.members) {
-            const index = characters.findIndex(x => x.avatar === member);
+            const index = characters.findIndex((x) => x.avatar === member);
             const character = characters[index];
             if (index === -1 || !character) continue;
-            if (group.disabled_members.includes(member) && characterId !== index && group.generation_mode !== group_generation_mode.APPEND_DISABLED) {
+            if (
+                group.disabled_members.includes(member) &&
+                characterId !== index &&
+                group.generation_mode !== group_generation_mode.APPEND_DISABLED
+            ) {
                 continue;
             }
             values.push(replaceAndPrepareForJoin(getter(character), character.name, fieldName, preprocess));
         }
-        return values.filter(x => x.length).join('\n');
+        return values.filter((x) => x.length).join('\n');
     }
 
     const scenarioOverride = String(chat_metadata.scenario || '');
     const mesExamplesOverride = String(chat_metadata.mes_example || '');
 
     return createLazyFields({
-        description: () => collectField('Description', c => c.description),
-        personality: () => collectField('Personality', c => c.personality),
-        scenario: () => baseChatReplace(scenarioOverride?.trim()) || collectField('Scenario', c => c.scenario),
-        mesExamples: () => baseChatReplace(mesExamplesOverride?.trim()) ||
-            collectField('Example Messages', c => c.mes_example, x => !x.startsWith('<START>') ? `<START>\n${x}` : x),
+        description: () => collectField('Description', (c) => c.description),
+        personality: () => collectField('Personality', (c) => c.personality),
+        scenario: () => baseChatReplace(scenarioOverride?.trim()) || collectField('Scenario', (c) => c.scenario),
+        mesExamples: () =>
+            baseChatReplace(mesExamplesOverride?.trim()) ||
+            collectField(
+                'Example Messages',
+                (c) => c.mes_example,
+                (x) => (!x.startsWith('<START>') ? `<START>\n${x}` : x),
+            ),
     });
 }
 
@@ -580,7 +606,7 @@ async function getFirstCharacterMessage(character) {
 
     // if there are alternate greetings, pick one at random
     if (Array.isArray(character.data?.alternate_greetings)) {
-        const messageTexts = [character.first_mes, ...character.data.alternate_greetings].filter(x => x);
+        const messageTexts = [character.first_mes, ...character.data.alternate_greetings].filter((x) => x);
         messageText = messageTexts[Math.floor(Math.random() * messageTexts.length)];
     }
 
@@ -597,14 +623,9 @@ async function getFirstCharacterMessage(character) {
     mes.name = character.name;
     mes.send_date = getMessageTimeStamp();
     mes.original_avatar = character.avatar;
-    mes.extra = { 'gen_id': Date.now() * Math.random() * 1000000 };
-    mes.mes = messageText
-        ? substituteParams(messageText.trim(), { name2Override: character.name })
-        : '';
-    mes.force_avatar =
-        character.avatar != 'none'
-            ? getThumbnailUrl('avatar', character.avatar)
-            : default_avatar;
+    mes.extra = { gen_id: Date.now() * Math.random() * 1000000 };
+    mes.mes = messageText ? substituteParams(messageText.trim(), { name2Override: character.name }) : '';
+    mes.force_avatar = character.avatar != 'none' ? getThumbnailUrl('avatar', character.avatar) : default_avatar;
     return mes;
 }
 
@@ -621,7 +642,7 @@ function resetSelectedGroup() {
  * @returns {Promise<void>} A promise that resolves when the group chat has been saved.
  */
 async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
-    const group = groups.find(x => x.id == groupId);
+    const group = groups.find((x) => x.id == groupId);
     if (!group) {
         console.warn('Group not found', groupId);
         return;
@@ -645,7 +666,10 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         const errorData = await response.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
         if (!isIntegrityError) {
-            toastr.error(t`Check the server connection and reload the page to prevent data loss.`, t`Group Chat could not be saved`);
+            toastr.error(
+                t`Check the server connection and reload the page to prevent data loss.`,
+                t`Group Chat could not be saved`,
+            );
             console.error('Group chat could not be saved', response);
             return;
         }
@@ -685,7 +709,7 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
     for (const group of groups) {
         try {
             // Try finding the member by old avatar link
-            const memberIndex = group.members.findIndex(x => x == oldAvatar);
+            const memberIndex = group.members.findIndex((x) => x == oldAvatar);
 
             // Character was not present in the group...
             if (memberIndex == -1) {
@@ -719,16 +743,27 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
 
                         // Message belonged to the old-named character:
                         // Update name, avatar thumbnail URL and original avatar link
-                        if (message.force_avatar && message.force_avatar.indexOf(encodeURIComponent(oldAvatar)) !== -1) {
+                        if (
+                            message.force_avatar &&
+                            message.force_avatar.indexOf(encodeURIComponent(oldAvatar)) !== -1
+                        ) {
                             message.name = newName;
-                            message.force_avatar = message.force_avatar.replace(encodeURIComponent(oldAvatar), encodeURIComponent(newAvatar));
+                            message.force_avatar = message.force_avatar.replace(
+                                encodeURIComponent(oldAvatar),
+                                encodeURIComponent(newAvatar),
+                            );
                             message.original_avatar = newAvatar;
                             hadChanges = true;
                         }
                     }
 
                     if (hadChanges) {
-                        await eventSource.emit(event_types.CHARACTER_RENAMED_IN_PAST_CHAT, messages, oldAvatar, newAvatar);
+                        await eventSource.emit(
+                            event_types.CHARACTER_RENAMED_IN_PAST_CHAT,
+                            messages,
+                            oldAvatar,
+                            newAvatar,
+                        );
 
                         const saveChatRequest = await compressRequest({
                             method: 'POST',
@@ -778,15 +813,15 @@ async function getGroups() {
                 group.chat_id = group.id;
                 group.chats = [group.id];
                 group.members = group.members
-                    .map(x => characters.find(y => y.name == x)?.avatar)
-                    .filter(x => x)
+                    .map((x) => characters.find((y) => y.name == x)?.avatar)
+                    .filter((x) => x)
                     .filter(onlyUnique);
             }
             if (typeof group.chat_id === 'number') {
                 group.chat_id = String(group.chat_id);
             }
-            if (Array.isArray(group.chats) && group.chats.some(x => typeof x === 'number')) {
-                group.chats = group.chats.map(x => String(x));
+            if (Array.isArray(group.chats) && group.chats.some((x) => typeof x === 'number')) {
+                group.chats = group.chats.map((x) => String(x));
             }
         }
     }
@@ -804,7 +839,7 @@ export function getGroupBlock(group) {
     // Build inline name list
     if (Array.isArray(group.members) && group.members.length) {
         for (const member of group.members) {
-            const character = characters.find(x => x.avatar === member || x.name === member);
+            const character = characters.find((x) => x.avatar === member || x.name === member);
             if (character) {
                 namesList.push(character.name);
                 count++;
@@ -880,7 +915,7 @@ function getGroupAvatar(group) {
     const memberAvatars = [];
     if (group && Array.isArray(group.members) && group.members.length) {
         for (const member of group.members) {
-            const charIndex = characters.findIndex(x => x.avatar === member);
+            const charIndex = characters.findIndex((x) => x.avatar === member);
             if (charIndex !== -1 && characters[charIndex].avatar !== 'none') {
                 const avatar = getThumbnailUrl('avatar', characters[charIndex].avatar);
                 memberAvatars.push(avatar);
@@ -922,7 +957,7 @@ function getGroupAvatar(group) {
  * @returns {string[]} Array of chat IDs
  */
 function getGroupChatNames(groupId) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group) {
         return [];
@@ -1000,7 +1035,7 @@ async function generateGroupWrapper(byAutoMode, type = null, params = {}) {
         }
 
         const activationStrategy = Number(group.activation_strategy ?? group_activation_strategy.NATURAL);
-        const enabledMembers = group.members.filter(x => !group.disabled_members.includes(x));
+        const enabledMembers = group.members.filter((x) => !group.disabled_members.includes(x));
         let activatedMembers = [];
 
         if (params && typeof params.force_chid == 'number') {
@@ -1021,13 +1056,22 @@ async function generateGroupWrapper(byAutoMode, type = null, params = {}) {
         } else if (type === 'impersonate') {
             activatedMembers = activateImpersonate(group.members);
         } else if (activationStrategy === group_activation_strategy.NATURAL) {
-            activatedMembers = activateNaturalOrder(enabledMembers, activationText, lastMessage, group.allow_self_responses, isUserInput);
+            activatedMembers = activateNaturalOrder(
+                enabledMembers,
+                activationText,
+                lastMessage,
+                group.allow_self_responses,
+                isUserInput,
+            );
         } else if (activationStrategy === group_activation_strategy.LIST) {
             activatedMembers = activateListOrder(enabledMembers);
         } else if (activationStrategy === group_activation_strategy.POOLED) {
             activatedMembers = activatePooledOrder(enabledMembers, lastMessage, isUserInput);
         } else if (activationStrategy === group_activation_strategy.MANUAL && !isUserInput) {
-            activatedMembers = shuffle(enabledMembers).slice(0, 1).map(x => characters.findIndex(y => y.avatar === x)).filter(x => x !== -1);
+            activatedMembers = shuffle(enabledMembers)
+                .slice(0, 1)
+                .map((x) => characters.findIndex((y) => y.avatar === x))
+                .filter((x) => x !== -1);
         }
 
         if (activatedMembers.length === 0) {
@@ -1037,7 +1081,9 @@ async function generateGroupWrapper(byAutoMode, type = null, params = {}) {
             const bias = getBiasStrings(userInput, type);
             await sendMessageAsUser(userInput, bias.messageBias);
             await saveChatConditional();
-            $('#send_textarea').val('')[0].dispatchEvent(new Event('input', { bubbles: true }));
+            $('#send_textarea')
+                .val('')[0]
+                .dispatchEvent(new Event('input', { bubbles: true }));
         }
         groupChatQueueOrder = new Map();
 
@@ -1114,9 +1160,7 @@ function getLastMessageGenerationId() {
 function activateImpersonate(members) {
     const randomIndex = Math.floor(Math.random() * members.length);
     const activatedMembers = [members[randomIndex]];
-    const memberIds = activatedMembers
-        .map((x) => characters.findIndex((y) => y.avatar === x))
-        .filter((x) => x !== -1);
+    const memberIds = activatedMembers.map((x) => characters.findIndex((y) => y.avatar === x)).filter((x) => x !== -1);
     return memberIds;
 }
 
@@ -1135,9 +1179,17 @@ function activateSwipe(members, { allowSystem = false } = {}) {
         return [];
     }
 
-    if (lastMessage.is_user || (!allowSystem && lastMessage.is_system) || lastMessage.extra?.type === system_message_types.NARRATOR) {
+    if (
+        lastMessage.is_user ||
+        (!allowSystem && lastMessage.is_system) ||
+        lastMessage.extra?.type === system_message_types.NARRATOR
+    ) {
         for (const message of chat.slice().reverse()) {
-            if (message.is_user || (!allowSystem && message.is_system) || message.extra?.type === system_message_types.NARRATOR) {
+            if (
+                message.is_user ||
+                (!allowSystem && message.is_system) ||
+                message.extra?.type === system_message_types.NARRATOR
+            ) {
                 continue;
             }
 
@@ -1154,7 +1206,7 @@ function activateSwipe(members, { allowSystem = false } = {}) {
 
     // pre-update group chat swipe
     if (!lastMessage.original_avatar) {
-        const matches = characters.filter(x => x.name == lastMessage.name);
+        const matches = characters.filter((x) => x.name == lastMessage.name);
 
         for (const match of matches) {
             if (members.includes(match.avatar)) {
@@ -1166,9 +1218,7 @@ function activateSwipe(members, { allowSystem = false } = {}) {
         activatedNames.push(lastMessage.original_avatar);
     }
 
-    const memberIds = activatedNames
-        .map((x) => characters.findIndex((y) => y.avatar === x))
-        .filter((x) => x !== -1);
+    const memberIds = activatedNames.map((x) => characters.findIndex((y) => y.avatar === x)).filter((x) => x !== -1);
     return memberIds;
 }
 
@@ -1181,9 +1231,7 @@ function activateListOrder(members) {
     let activatedMembers = members.filter(onlyUnique);
 
     // map to character ids
-    const memberIds = activatedMembers
-        .map((x) => characters.findIndex((y) => y.avatar === x))
-        .filter((x) => x !== -1);
+    const memberIds = activatedMembers.map((x) => characters.findIndex((y) => y.avatar === x)).filter((x) => x !== -1);
     return memberIds;
 }
 
@@ -1214,19 +1262,20 @@ function activatePooledOrder(members, lastMessage, isUserInput) {
         }
     }
 
-    const haveNotSpoken = members.filter(x => !spokenSinceUser.includes(x));
+    const haveNotSpoken = members.filter((x) => !spokenSinceUser.includes(x));
 
     if (haveNotSpoken.length) {
         activatedMember = haveNotSpoken[Math.floor(Math.random() * haveNotSpoken.length)];
     }
 
     if (activatedMember === null) {
-        const lastMessageAvatar = members.length > 1 && lastMessage && !lastMessage.is_user && lastMessage.original_avatar;
-        const randomPool = lastMessageAvatar ? members.filter(x => x !== lastMessage.original_avatar) : members;
+        const lastMessageAvatar =
+            members.length > 1 && lastMessage && !lastMessage.is_user && lastMessage.original_avatar;
+        const randomPool = lastMessageAvatar ? members.filter((x) => x !== lastMessage.original_avatar) : members;
         activatedMember = randomPool[Math.floor(Math.random() * randomPool.length)];
     }
 
-    const memberId = characters.findIndex(y => y.avatar === activatedMember);
+    const memberId = characters.findIndex((y) => y.avatar === activatedMember);
     return memberId !== -1 ? [memberId] : [];
 }
 
@@ -1254,7 +1303,7 @@ function activateNaturalOrder(members, input, lastMessage, allowSelfResponses, i
     if (input && input.length) {
         for (let inputWord of extractAllWords(input)) {
             for (let member of members) {
-                const character = characters.find(x => x.avatar === member);
+                const character = characters.find((x) => x.avatar === member);
 
                 if (!character || character.name === bannedUser) {
                     continue;
@@ -1279,9 +1328,7 @@ function activateNaturalOrder(members, input, lastMessage, allowSelfResponses, i
         }
 
         const rollValue = Math.random();
-        const talkativeness = isNaN(character.talkativeness)
-            ? talkativeness_default
-            : Number(character.talkativeness);
+        const talkativeness = isNaN(character.talkativeness) ? talkativeness_default : Number(character.talkativeness);
         if (talkativeness >= rollValue) {
             activatedMembers.push(member);
         }
@@ -1309,9 +1356,7 @@ function activateNaturalOrder(members, input, lastMessage, allowSelfResponses, i
     activatedMembers = activatedMembers.filter(onlyUnique);
 
     // map to character ids
-    const memberIds = activatedMembers
-        .map((x) => characters.findIndex((y) => y.avatar === x))
-        .filter((x) => x !== -1);
+    const memberIds = activatedMembers.map((x) => characters.findIndex((y) => y.avatar === x)).filter((x) => x !== -1);
     return memberIds;
 }
 
@@ -1376,7 +1421,7 @@ export async function editGroup(id, immediately, reload = true) {
  * @returns {Promise<void>} Promise that resolves when all group members are unshallowed
  */
 export async function unshallowGroupMembers(groupId) {
-    const group = groups.find(x => x.id == groupId);
+    const group = groups.find((x) => x.id == groupId);
     if (!group) {
         return;
     }
@@ -1385,7 +1430,7 @@ export async function unshallowGroupMembers(groupId) {
         return;
     }
     for (const member of members) {
-        const index = characters.findIndex(x => x.avatar === member);
+        const index = characters.findIndex((x) => x.avatar === member);
         if (index === -1) {
             continue;
         }
@@ -1687,7 +1732,7 @@ function getGroupCharacterBlock(character) {
     const template = $('#group_member_template .group_member').clone();
     const isFav = !!character.fav || character.fav == 'true';
     template.data('id', character.avatar);
-    template.find('.avatar img').attr({ 'src': avatar, 'title': character.avatar });
+    template.find('.avatar img').attr({ src: avatar, title: character.avatar });
     template.find('.ch_name').text(character.name);
     template.attr('data-chid', characters.indexOf(character));
     template.find('.ch_fav').val(String(isFav));
@@ -1743,7 +1788,12 @@ async function onDeleteGroupClick() {
         return;
     }
 
-    const confirm = await Popup.show.confirm(t`Delete the group?`, '<p>' + t`This will also delete all your chats with that group. If you want to delete a single conversation, select a "View past chats" option in the lower left menu.` + '</p>');
+    const confirm = await Popup.show.confirm(
+        t`Delete the group?`,
+        '<p>' +
+            t`This will also delete all your chats with that group. If you want to delete a single conversation, select a "View past chats" option in the lower left menu.` +
+            '</p>',
+    );
     if (confirm) {
         deleteGroup(openGroupId);
     }
@@ -1784,7 +1834,9 @@ async function onHideMutedSpritesClick(value) {
  * @param {number|null} generationMode Generation mode, or null to use the group's current generation mode
  */
 function toggleHiddenControls(group, generationMode = null) {
-    const isJoin = [group_generation_mode.APPEND, group_generation_mode.APPEND_DISABLED].includes(generationMode ?? group?.generation_mode);
+    const isJoin = [group_generation_mode.APPEND, group_generation_mode.APPEND_DISABLED].includes(
+        generationMode ?? group?.generation_mode,
+    );
     $('#rm_group_generation_mode_join_prefix').parent().toggle(isJoin);
     $('#rm_group_generation_mode_join_suffix').parent().toggle(isJoin);
 
@@ -1835,8 +1887,12 @@ function select_group_chats(groupId, skipAnimation) {
     $('#rm_group_hidemutedsprites').prop('checked', group && group.hideMutedSprites);
     $('#rm_group_automode_delay').val(group?.auto_mode_delay ?? DEFAULT_AUTO_MODE_DELAY);
 
-    $('#rm_group_generation_mode_join_prefix').val(group?.generation_mode_join_prefix ?? '').attr('setting', 'generation_mode_join_prefix');
-    $('#rm_group_generation_mode_join_suffix').val(group?.generation_mode_join_suffix ?? '').attr('setting', 'generation_mode_join_suffix');
+    $('#rm_group_generation_mode_join_prefix')
+        .val(group?.generation_mode_join_prefix ?? '')
+        .attr('setting', 'generation_mode_join_prefix');
+    $('#rm_group_generation_mode_join_suffix')
+        .val(group?.generation_mode_join_suffix ?? '')
+        .attr('setting', 'generation_mode_join_suffix');
     toggleHiddenControls(group, generationMode);
 
     // bottom buttons
@@ -1873,7 +1929,7 @@ function select_group_chats(groupId, skipAnimation) {
 
     // Toggle textbox sizes, as input events have not fired here
     if (!CSS.supports('field-sizing', 'content')) {
-        $('#rm_group_chats_block .autoSetHeight').each(element => {
+        $('#rm_group_chats_block .autoSetHeight').each((element) => {
             resetScrollHeight(element);
         });
     }
@@ -1908,8 +1964,11 @@ async function uploadGroupAvatar(event) {
 
     $('#dialogue_popup').addClass('large_dialogue_popup wide_dialogue_popup');
 
-    const croppedImage = power_user.never_resize_avatars ? result :
-        await callGenericPopup('Set the crop position of the avatar image', POPUP_TYPE.CROP, '', { cropImage: result });
+    const croppedImage = power_user.never_resize_avatars
+        ? result
+        : await callGenericPopup('Set the crop position of the avatar image', POPUP_TYPE.CROP, '', {
+              cropImage: result,
+          });
 
     if (!croppedImage) {
         return;
@@ -1935,7 +1994,10 @@ async function uploadGroupAvatar(event) {
 }
 
 async function restoreGroupAvatar() {
-    const confirm = await Popup.show.confirm('Are you sure you want to restore the group avatar?', 'Your custom image will be deleted, and a collage will be used instead.');
+    const confirm = await Popup.show.confirm(
+        'Are you sure you want to restore the group avatar?',
+        'Your custom image will be deleted, and a collage will be used instead.',
+    );
     if (!confirm) {
         return;
     }
@@ -1968,7 +2030,7 @@ async function onGroupActionClick(event) {
 
     if (action === 'enable') {
         member.removeClass('disabled');
-        const _thisGroup = groups.find(x => x.id === openGroupId);
+        const _thisGroup = groups.find((x) => x.id === openGroupId);
         const index = _thisGroup.disabled_members.indexOf(member.data('id'));
         if (index !== -1) {
             _thisGroup.disabled_members.splice(index, 1);
@@ -1978,7 +2040,7 @@ async function onGroupActionClick(event) {
 
     if (action === 'disable') {
         member.addClass('disabled');
-        const _thisGroup = groups.find(x => x.id === openGroupId);
+        const _thisGroup = groups.find((x) => x.id === openGroupId);
         if (!_thisGroup.disabled_members.includes(member.data('id'))) {
             _thisGroup.disabled_members.push(member.data('id'));
             await editGroup(openGroupId, false, false);
@@ -2017,11 +2079,14 @@ function updateFavButtonState(state) {
  */
 export async function openGroupById(groupId) {
     if (isChatSaving) {
-        toastr.info(t`Please wait until the chat is saved before switching characters.`, t`Your chat is still saving...`);
+        toastr.info(
+            t`Please wait until the chat is saved before switching characters.`,
+            t`Your chat is still saving...`,
+        );
         return false;
     }
 
-    if (!groups.find(x => x.id === groupId)) {
+    if (!groups.find((x) => x.id === groupId)) {
         console.log('Group not found', groupId);
         return false;
     }
@@ -2055,7 +2120,7 @@ export async function openGroupById(groupId) {
 async function openCharacterDefinition(characterSelect) {
     if (is_group_generating) {
         toastr.warning(t`Can't peek a character while group reply is being generated`);
-        console.warn('Can\'t peek a character def while group reply is being generated');
+        console.warn("Can't peek a character def while group reply is being generated");
         return;
     }
 
@@ -2091,7 +2156,10 @@ async function createGroup() {
     let generationMode = Number($('#rm_group_generation_mode').find(':selected').val());
     let autoModeDelay = Number($('#rm_group_automode_delay').val());
     const members = newGroupMembers;
-    const memberNames = characters.filter(x => members.includes(x.avatar)).map(x => x.name).join(', ');
+    const memberNames = characters
+        .filter((x) => members.includes(x.avatar))
+        .map((x) => x.name)
+        .join(', ');
 
     if (!name) {
         name = t`Group: ${memberNames}`;
@@ -2138,7 +2206,7 @@ async function createGroup() {
  * @returns {Promise<void>} Promise that resolves when the new group chat is created
  */
 export async function createNewGroupChat(groupId) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group) {
         return;
@@ -2160,7 +2228,7 @@ export async function createNewGroupChat(groupId) {
  * @returns {Promise<Array<import('../../src/endpoints/chats.js').ChatInfo>>} Array of past chats
  */
 export async function getGroupPastChats(groupId) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group) {
         return [];
@@ -2194,7 +2262,7 @@ export async function getGroupPastChats(groupId) {
  */
 export async function openGroupChat(groupId, chatId) {
     await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group || !group.chats.includes(chatId)) {
         return;
@@ -2217,7 +2285,7 @@ export async function openGroupChat(groupId, chatId) {
  * @returns {Promise<void>} Promise that resolves when the group chat is renamed
  */
 export async function renameGroupChat(groupId, oldChatId, newChatId) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group || !group.chats.includes(oldChatId)) {
         return;
@@ -2240,7 +2308,7 @@ export async function renameGroupChat(groupId, oldChatId, newChatId) {
  * @returns {Promise<void>}
  */
 export async function deleteGroupChatByName(groupId, chatName) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
     if (!group || !group.chats.includes(chatName)) {
         return;
     }
@@ -2254,7 +2322,10 @@ export async function deleteGroupChatByName(groupId, chatName) {
     });
 
     if (!response.ok) {
-        toastr.error(t`Check the server connection and reload the page to prevent data loss.`, t`Group chat could not be deleted`);
+        toastr.error(
+            t`Check the server connection and reload the page to prevent data loss.`,
+            t`Group chat could not be deleted`,
+        );
         console.error('Group chat could not be deleted');
         return;
     }
@@ -2277,7 +2348,7 @@ export async function deleteGroupChatByName(groupId, chatName) {
  * @param {boolean} [options.jumpToNewChat=true] Whether to jump to a new chat after deletion (existing one, or create a new one if none exists)
  */
 export async function deleteGroupChat(groupId, chatId, { jumpToNewChat = true } = {}) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group || !group.chats.includes(chatId)) {
         return;
@@ -2328,7 +2399,7 @@ export async function importGroupChat(formData, { refresh = true } = {}) {
         const data = await fetchResult.json();
         if (data.res) {
             const chatId = data.res;
-            const group = groups.find(x => x.id == selected_group);
+            const group = groups.find((x) => x.id == selected_group);
 
             if (group) {
                 group.chats.push(chatId);
@@ -2357,7 +2428,7 @@ export async function importGroupChat(formData, { refresh = true } = {}) {
  * @returns {Promise<void>} Promise that resolves when the group chat is saved
  */
 export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chatData = undefined) {
-    const group = groups.find(x => x.id === groupId);
+    const group = groups.find((x) => x.id === groupId);
 
     if (!group) {
         return;
@@ -2375,9 +2446,9 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
     /** @type {ChatMessage[]} */
     const trimmedChat = Array.isArray(chatData)
         ? chatData
-        : (mesId !== undefined && mesId >= 0 && mesId < chat.length)
-            ? chat.slice(0, Number(mesId) + 1)
-            : chat;
+        : mesId !== undefined && mesId >= 0 && mesId < chat.length
+          ? chat.slice(0, Number(mesId) + 1)
+          : chat;
 
     await editGroup(groupId, true, false);
 
@@ -2389,7 +2460,10 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
     const response = await fetch('/api/chats/group/save', saveChatRequest);
 
     if (!response.ok) {
-        toastr.error(t`Check the server connection and reload the page to prevent data loss.`, t`Group chat could not be saved`);
+        toastr.error(
+            t`Check the server connection and reload the page to prevent data loss.`,
+            t`Group chat could not be saved`,
+        );
         console.error('Group chat could not be saved', response);
     }
 }
@@ -2423,7 +2497,8 @@ function doCurMemberListPopout() {
     </div>`;
         const newElement = $(template);
 
-        newElement.attr('id', 'groupMemberListPopout')
+        newElement
+            .attr('id', 'groupMemberListPopout')
             .removeClass('zoomed_avatar')
             .addClass('draggable')
             .empty()
@@ -2437,15 +2512,21 @@ function doCurMemberListPopout() {
         loadMovingUIState();
         $('#groupMemberListPopout').fadeIn(animation_duration);
         dragElement(newElement);
-        $('#groupMemberListPopoutClose').off('click').on('click', function () {
-            $('#groupMemberListPopout').fadeOut(animation_duration, () => { $('#groupMemberListPopout').remove(); });
-        });
+        $('#groupMemberListPopoutClose')
+            .off('click')
+            .on('click', function () {
+                $('#groupMemberListPopout').fadeOut(animation_duration, () => {
+                    $('#groupMemberListPopout').remove();
+                });
+            });
 
         // Re-add pagination not working in popout
         printGroupMembers();
     } else {
         console.debug('saw existing popout, removing');
-        $('#groupMemberListPopout').fadeOut(animation_duration, () => { $('#groupMemberListPopout').remove(); });
+        $('#groupMemberListPopout').fadeOut(animation_duration, () => {
+            $('#groupMemberListPopout').remove();
+        });
     }
 }
 

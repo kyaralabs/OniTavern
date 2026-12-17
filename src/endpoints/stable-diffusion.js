@@ -22,7 +22,7 @@ import { AIMLAPI_HEADERS } from '../constants.js';
 function getComfyWorkflows(directories) {
     return fs
         .readdirSync(directories.comfyWorkflows)
-        .filter(file => file[0] !== '.' && file.toLowerCase().endsWith('.json'))
+        .filter((file) => file[0] !== '.' && file.toLowerCase().endsWith('.json'))
         .sort(Intl.Collator().compare);
 }
 
@@ -36,7 +36,7 @@ router.post('/ping', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -60,7 +60,7 @@ router.post('/upscalers', async (request, response) => {
             const result = await fetch(url, {
                 method: 'GET',
                 headers: {
-                    'Authorization': getBasicAuthHeader(request.body.auth),
+                    Authorization: getBasicAuthHeader(request.body.auth),
                 },
             });
 
@@ -70,7 +70,7 @@ router.post('/upscalers', async (request, response) => {
 
             /** @type {any} */
             const data = await result.json();
-            return data.map(x => x.name);
+            return data.map((x) => x.name);
         }
 
         async function getLatentUpscalers() {
@@ -80,7 +80,7 @@ router.post('/upscalers', async (request, response) => {
             const result = await fetch(url, {
                 method: 'GET',
                 headers: {
-                    'Authorization': getBasicAuthHeader(request.body.auth),
+                    Authorization: getBasicAuthHeader(request.body.auth),
                 },
             });
 
@@ -90,7 +90,7 @@ router.post('/upscalers', async (request, response) => {
 
             /** @type {any} */
             const data = await result.json();
-            return data.map(x => x.name);
+            return data.map((x) => x.name);
         }
 
         const [upscalers, latentUpscalers] = await Promise.all([getUpscalerModels(), getLatentUpscalers()]);
@@ -115,21 +115,21 @@ router.post('/vaes', async (request, response) => {
         const requestInit = {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         };
         const results = await Promise.allSettled([
-            fetch(autoUrl, requestInit).then(r => r.ok ? r.json() : Promise.reject(r.statusText)),
-            fetch(forgeUrl, requestInit).then(r => r.ok ? r.json() : Promise.reject(r.statusText)),
+            fetch(autoUrl, requestInit).then((r) => (r.ok ? r.json() : Promise.reject(r.statusText))),
+            fetch(forgeUrl, requestInit).then((r) => (r.ok ? r.json() : Promise.reject(r.statusText))),
         ]);
 
-        const data = results.find(r => r.status === 'fulfilled')?.value;
+        const data = results.find((r) => r.status === 'fulfilled')?.value;
 
         if (!Array.isArray(data)) {
             throw new Error('SD WebUI returned an error.');
         }
 
-        const names = data.map(x => x.model_name);
+        const names = data.map((x) => x.model_name);
         return response.send(names);
     } catch (error) {
         console.error(error);
@@ -145,7 +145,7 @@ router.post('/samplers', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -155,7 +155,7 @@ router.post('/samplers', async (request, response) => {
 
         /** @type {any} */
         const data = await result.json();
-        const names = data.map(x => x.name);
+        const names = data.map((x) => x.name);
         return response.send(names);
     } catch (error) {
         console.error(error);
@@ -171,7 +171,7 @@ router.post('/schedulers', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -181,7 +181,7 @@ router.post('/schedulers', async (request, response) => {
 
         /** @type {any} */
         const data = await result.json();
-        const names = data.map(x => x.name);
+        const names = data.map((x) => x.name);
         return response.send(names);
     } catch (error) {
         console.error(error);
@@ -197,7 +197,7 @@ router.post('/models', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -207,7 +207,7 @@ router.post('/models', async (request, response) => {
 
         /** @type {any} */
         const data = await result.json();
-        const models = data.map(x => ({ value: x.title, text: x.title }));
+        const models = data.map((x) => ({ value: x.title, text: x.title }));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -223,7 +223,7 @@ router.post('/get-model', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
         /** @type {any} */
@@ -244,7 +244,7 @@ router.post('/set-model', async (request, response) => {
             const result = await fetch(url, {
                 method: 'GET',
                 headers: {
-                    'Authorization': getBasicAuthHeader(request.body.auth),
+                    Authorization: getBasicAuthHeader(request.body.auth),
                 },
             });
             return await result.json();
@@ -262,7 +262,7 @@ router.post('/set-model', async (request, response) => {
             body: JSON.stringify(options),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -283,7 +283,9 @@ router.post('/set-model', async (request, response) => {
                 break;
             }
 
-            console.info(`Waiting for SD WebUI to finish model loading... Progress: ${progress}; Job count: ${jobCount}`);
+            console.info(
+                `Waiting for SD WebUI to finish model loading... Progress: ${progress}; Job count: ${jobCount}`,
+            );
             await delay(CHECK_INTERVAL);
         }
 
@@ -299,7 +301,9 @@ router.post('/generate', async (request, response) => {
         try {
             const optionsUrl = new URL(request.body.url);
             optionsUrl.pathname = '/sdapi/v1/options';
-            const optionsResult = await fetch(optionsUrl, { headers: { 'Authorization': getBasicAuthHeader(request.body.auth) } });
+            const optionsResult = await fetch(optionsUrl, {
+                headers: { Authorization: getBasicAuthHeader(request.body.auth) },
+            });
             if (optionsResult.ok) {
                 const optionsData = /** @type {any} */ (await optionsResult.json());
                 const isForge = 'forge_preset' in optionsData;
@@ -318,7 +322,10 @@ router.post('/generate', async (request, response) => {
             if (!response.writableEnded) {
                 const interruptUrl = new URL(request.body.url);
                 interruptUrl.pathname = '/sdapi/v1/interrupt';
-                fetch(interruptUrl, { method: 'POST', headers: { 'Authorization': getBasicAuthHeader(request.body.auth) } });
+                fetch(interruptUrl, {
+                    method: 'POST',
+                    headers: { Authorization: getBasicAuthHeader(request.body.auth) },
+                });
             }
             controller.abort();
         });
@@ -331,7 +338,7 @@ router.post('/generate', async (request, response) => {
             body: JSON.stringify(request.body),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
             signal: controller.signal,
         });
@@ -357,7 +364,7 @@ router.post('/sd-next/upscalers', async (request, response) => {
         const result = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': getBasicAuthHeader(request.body.auth),
+                Authorization: getBasicAuthHeader(request.body.auth),
             },
         });
 
@@ -366,11 +373,18 @@ router.post('/sd-next/upscalers', async (request, response) => {
         }
 
         // Vlad doesn't provide Latent Upscalers in the API, so we have to hardcode them here
-        const latentUpscalers = ['Latent', 'Latent (antialiased)', 'Latent (bicubic)', 'Latent (bicubic antialiased)', 'Latent (nearest)', 'Latent (nearest-exact)'];
+        const latentUpscalers = [
+            'Latent',
+            'Latent (antialiased)',
+            'Latent (bicubic)',
+            'Latent (bicubic antialiased)',
+            'Latent (nearest)',
+            'Latent (nearest-exact)',
+        ];
 
         /** @type {any} */
         const data = await result.json();
-        const names = data.map(x => x.name);
+        const names = data.map((x) => x.name);
 
         // 0 = None, then Latent Upscalers, then Upscalers
         names.splice(1, 0, ...latentUpscalers);
@@ -429,15 +443,18 @@ comfy.post('/models', async (request, response) => {
         /** @type {any} */
         const data = await result.json();
 
-        const ckpts = data.CheckpointLoaderSimple.input.required.ckpt_name[0].map(it => ({ value: it, text: it })) || [];
-        const unets = data.UNETLoader.input.required.unet_name[0].map(it => ({ value: it, text: `UNet: ${it}` })) || [];
+        const ckpts =
+            data.CheckpointLoaderSimple.input.required.ckpt_name[0].map((it) => ({ value: it, text: it })) || [];
+        const unets =
+            data.UNETLoader.input.required.unet_name[0].map((it) => ({ value: it, text: `UNet: ${it}` })) || [];
 
         // load list of GGUF unets from diffusion_models if the loader node is available
-        const ggufs = data.UnetLoaderGGUF?.input.required.unet_name[0].map(it => ({ value: it, text: `GGUF: ${it}` })) || [];
+        const ggufs =
+            data.UnetLoaderGGUF?.input.required.unet_name[0].map((it) => ({ value: it, text: `GGUF: ${it}` })) || [];
         const models = [...ckpts, ...unets, ...ggufs];
 
         // make the display names of the models somewhat presentable
-        models.forEach(it => it.text = it.text.replace(/\.[^.]*$/, '').replace(/_/g, ' '));
+        models.forEach((it) => (it.text = it.text.replace(/\.[^.]*$/, '').replace(/_/g, ' ')));
 
         return response.send(models);
     } catch (error) {
@@ -531,33 +548,38 @@ comfy.post('/delete-workflow', async (request, response) => {
     }
 });
 
-comfy.post('/rename-workflow', getFileNameValidationFunction('old_name'), getFileNameValidationFunction('new_name'), async (request, response) => {
-    try {
-        const oldName = sanitize(String(request.body.old_name));
-        const newName = sanitize(String(request.body.new_name));
+comfy.post(
+    '/rename-workflow',
+    getFileNameValidationFunction('old_name'),
+    getFileNameValidationFunction('new_name'),
+    async (request, response) => {
+        try {
+            const oldName = sanitize(String(request.body.old_name));
+            const newName = sanitize(String(request.body.new_name));
 
-        if (path.extname(oldName).toLowerCase() !== '.json' || path.extname(newName).toLowerCase() !== '.json') {
-            return response.status(400).send('Only JSON workflow files are allowed');
+            if (path.extname(oldName).toLowerCase() !== '.json' || path.extname(newName).toLowerCase() !== '.json') {
+                return response.status(400).send('Only JSON workflow files are allowed');
+            }
+
+            const oldPath = path.join(request.user.directories.comfyWorkflows, oldName);
+            const newPath = path.join(request.user.directories.comfyWorkflows, newName);
+
+            if (!fs.existsSync(oldPath)) {
+                return response.status(404).send('Workflow not found');
+            }
+
+            if (fs.existsSync(newPath)) {
+                return response.status(409).send('A workflow with that name already exists');
+            }
+
+            fs.renameSync(oldPath, newPath);
+            return response.sendStatus(204);
+        } catch (error) {
+            console.error('ComfyUI workflow rename failed', error);
+            return response.sendStatus(500);
         }
-
-        const oldPath = path.join(request.user.directories.comfyWorkflows, oldName);
-        const newPath = path.join(request.user.directories.comfyWorkflows, newName);
-
-        if (!fs.existsSync(oldPath)) {
-            return response.status(404).send('Workflow not found');
-        }
-
-        if (fs.existsSync(newPath)) {
-            return response.status(409).send('A workflow with that name already exists');
-        }
-
-        fs.renameSync(oldPath, newPath);
-        return response.sendStatus(204);
-    } catch (error) {
-        console.error('ComfyUI workflow rename failed', error);
-        return response.sendStatus(500);
-    }
-});
+    },
+);
 
 comfy.post('/generate', async (request, response) => {
     try {
@@ -569,7 +591,10 @@ comfy.post('/generate', async (request, response) => {
         request.socket.on('close', function () {
             if (!response.writableEnded && !item) {
                 const interruptUrl = new URL(urlJoin(request.body.url, '/interrupt'));
-                fetch(interruptUrl, { method: 'POST', headers: { 'Authorization': getBasicAuthHeader(request.body.auth) } });
+                fetch(interruptUrl, {
+                    method: 'POST',
+                    headers: { Authorization: getBasicAuthHeader(request.body.auth) },
+                });
             }
             controller.abort();
         });
@@ -602,17 +627,25 @@ comfy.post('/generate', async (request, response) => {
         }
         if (item.status.status_str === 'error') {
             // Report node tracebacks if available
-            const errorMessages = item.status?.messages
-                ?.filter(it => it[0] === 'execution_error')
-                .map(it => it[1])
-                .map(it => `${it.node_type} [${it.node_id}] ${it.exception_type}: ${it.exception_message}`)
-                .join('\n') || '';
+            const errorMessages =
+                item.status?.messages
+                    ?.filter((it) => it[0] === 'execution_error')
+                    .map((it) => it[1])
+                    .map((it) => `${it.node_type} [${it.node_id}] ${it.exception_type}: ${it.exception_message}`)
+                    .join('\n') || '';
             throw new Error(`ComfyUI generation did not succeed.\n\n${errorMessages}`.trim());
         }
-        const outputs = Object.keys(item.outputs).map(it => item.outputs[it]);
+        const outputs = Object.keys(item.outputs).map((it) => item.outputs[it]);
         console.debug('ComfyUI outputs:', outputs);
-        const imgInfo = outputs.map(it => it.images).filter(Array.isArray).flat()[0]
-            ?? outputs.map(it => it.gifs).filter(Array.isArray).flat()[0];
+        const imgInfo =
+            outputs
+                .map((it) => it.images)
+                .filter(Array.isArray)
+                .flat()[0] ??
+            outputs
+                .map((it) => it.gifs)
+                .filter(Array.isArray)
+                .flat()[0];
         if (!imgInfo) {
             throw new Error('ComfyUI did not return any recognizable outputs.');
         }
@@ -647,7 +680,7 @@ comfyRunPod.post('/ping', async (request, response) => {
 
         const result = await fetch(url, {
             method: 'GET',
-            headers: { 'Authorization': `Bearer ${key}` },
+            headers: { Authorization: `Bearer ${key}` },
         });
         if (!result.ok) {
             throw new Error('ComfyUI returned an error.');
@@ -683,19 +716,19 @@ comfyRunPod.post('/generate', async (request, response) => {
         request.socket.on('close', function () {
             if (!response.writableEnded && !item) {
                 const interruptUrl = new URL(urlJoin(request.body.url, `/cancel/${jobId}`));
-                fetch(interruptUrl, { method: 'POST', headers: { 'Authorization': `Bearer ${key}` } });
+                fetch(interruptUrl, { method: 'POST', headers: { Authorization: `Bearer ${key}` } });
             }
             controller.abort();
         });
         const workflow = JSON.parse(request.body.prompt).prompt;
-        const wrappedWorkflow = workflow?.input?.workflow ? workflow : ({ input: { workflow: workflow } });
+        const wrappedWorkflow = workflow?.input?.workflow ? workflow : { input: { workflow: workflow } };
         const runpodPrompt = JSON.stringify(wrappedWorkflow);
 
         console.debug('ComfyUI RunPod request:', wrappedWorkflow);
 
         const promptResult = await fetch(url, {
             method: 'POST',
-            headers: { 'Authorization': `Bearer ${key}` },
+            headers: { Authorization: `Bearer ${key}` },
             body: runpodPrompt,
         });
         if (!promptResult.ok) {
@@ -710,7 +743,7 @@ comfyRunPod.post('/generate', async (request, response) => {
         while (true) {
             const result = await fetch(statusUrl, {
                 method: 'GET',
-                headers: { 'Authorization': `Bearer ${key}` },
+                headers: { Authorization: `Bearer ${key}` },
             });
             if (!result.ok) {
                 throw new Error('ComfyUI returned an error.');
@@ -748,7 +781,7 @@ together.post('/models', async (request, response) => {
         const modelsResponse = await fetch('https://api.together.xyz/api/models', {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -764,9 +797,7 @@ together.post('/models', async (request, response) => {
             return response.sendStatus(500);
         }
 
-        const models = data
-            .filter(x => x.type === 'image')
-            .map(x => ({ value: x.id, text: x.display_name }));
+        const models = data.filter((x) => x.type === 'image').map((x) => ({ value: x.id, text: x.display_name }));
 
         return response.send(models);
     } catch (error) {
@@ -801,7 +832,7 @@ together.post('/generate', async (request, response) => {
             }),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -991,7 +1022,7 @@ drawthings.post('/generate', async (request, response) => {
             body: JSON.stringify(body),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': auth,
+                Authorization: auth,
             },
         });
 
@@ -1027,7 +1058,7 @@ pollinations.post('/models', async (_request, response) => {
             throw new Error('Pollinations request failed.');
         }
 
-        const models = data.map(x => ({ value: x.name, text: x.name }));
+        const models = data.map((x) => ({ value: x.name, text: x.name }));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -1061,7 +1092,7 @@ pollinations.post('/generate', async (request, response) => {
         const result = await fetch(promptUrl, {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -1073,7 +1104,10 @@ pollinations.post('/generate', async (request, response) => {
 
         const format = result.headers.get('Content-Type')?.toString() || 'image/jpeg';
         const buffer = await result.arrayBuffer();
-        return response.send({ image: Buffer.from(buffer).toString('base64'), format: mime.extension(format) || 'jpg' });
+        return response.send({
+            image: Buffer.from(buffer).toString('base64'),
+            format: mime.extension(format) || 'jpg',
+        });
     } catch (error) {
         console.error(error);
         return response.sendStatus(500);
@@ -1120,8 +1154,8 @@ stability.post('/generate', async (request, response) => {
         const result = await fetch(apiUrl, {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
-                'Accept': 'image/*',
+                Authorization: `Bearer ${key}`,
+                Accept: 'image/*',
             },
             body: formData,
         });
@@ -1160,7 +1194,7 @@ huggingface.post('/generate', async (request, response) => {
             }),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -1193,7 +1227,7 @@ electronhub.post('/models', async (request, response) => {
         const modelsResponse = await fetch('https://api.electronhub.ai/v1/models', {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Content-Type': 'application/json',
             },
         });
@@ -1212,8 +1246,8 @@ electronhub.post('/models', async (request, response) => {
         }
 
         const models = data.data
-            .filter(x => x && Array.isArray(x.endpoints) && x.endpoints.includes('/v1/images/generations'))
-            .map(x => ({ ...x, value: x.id, text: x.name }));
+            .filter((x) => x && Array.isArray(x.endpoints) && x.endpoints.includes('/v1/images/generations'))
+            .map((x) => ({ ...x, value: x.id, text: x.name }));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -1249,7 +1283,7 @@ electronhub.post('/generate', async (request, response) => {
         const result = await fetch('https://api.electronhub.ai/v1/images/generations', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
@@ -1316,13 +1350,16 @@ chutes.post('/models', async (request, response) => {
             return response.sendStatus(400);
         }
 
-        const modelsResponse = await fetch('https://api.chutes.ai/chutes/?template=diffusion&include_public=true&limit=999', {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${key}`,
-                'Content-Type': 'application/json',
+        const modelsResponse = await fetch(
+            'https://api.chutes.ai/chutes/?template=diffusion&include_public=true&limit=999',
+            {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bearer ${key}`,
+                    'Content-Type': 'application/json',
+                },
             },
-        });
+        );
 
         if (!modelsResponse.ok) {
             console.warn('Chutes returned an error.');
@@ -1332,7 +1369,9 @@ chutes.post('/models', async (request, response) => {
         const data = await modelsResponse.json();
 
         const chutesData = /** @type {{items: Array<{name: string}>}} */ (data);
-        const models = chutesData.items.map(x => ({ value: x.name, text: x.name })).sort((a, b) => a?.text?.localeCompare(b?.text));
+        const models = chutesData.items
+            .map((x) => ({ value: x.name, text: x.name }))
+            .sort((a, b) => a?.text?.localeCompare(b?.text));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -1364,7 +1403,7 @@ chutes.post('/generate', async (request, response) => {
         const result = await fetch('https://image.chutes.ai/generate', {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify(bodyParams),
@@ -1419,7 +1458,7 @@ nanogpt.post('/models', async (request, response) => {
             return response.sendStatus(500);
         }
 
-        const models = Object.values(imageModels).map(x => ({ value: x.model, text: x.name }));
+        const models = Object.values(imageModels).map((x) => ({ value: x.model, text: x.name }));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -1496,7 +1535,7 @@ bfl.post('/generate', async (request, response) => {
             const maxAspect = 21 / 9;
             const currentAspect = width / height;
 
-            const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+            const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
             const simplifyRatio = (w, h) => {
                 const divisor = gcd(w, h);
                 return `${w / divisor}:${h / divisor}`;
@@ -1615,12 +1654,11 @@ falai.post('/models', async (_request, response) => {
 
             models = models.concat(
                 modelsResponse.items.filter(
-                    x => (
+                    (x) =>
                         !x.title.toLowerCase().includes('inpainting') &&
                         !x.title.toLowerCase().includes('control') &&
                         !x.title.toLowerCase().includes('upscale') &&
-                        !x.title.toLowerCase().includes('lora')
-                    ),
+                        !x.title.toLowerCase().includes('lora'),
                 ),
             );
 
@@ -1629,8 +1667,8 @@ falai.post('/models', async (_request, response) => {
 
         const modelOptions = models
             .sort((a, b) => a.title.localeCompare(b.title))
-            .map(x => ({ value: x.modelUrl.split('fal-ai/')[1], text: x.title }))
-            .map(x => ({ ...x, text: `${x.text} (${x.value})` }));
+            .map((x) => ({ value: x.modelUrl.split('fal-ai/')[1], text: x.title }))
+            .map((x) => ({ ...x, text: `${x.text} (${x.value})` }));
         return response.send(modelOptions);
     } catch (error) {
         console.error(error);
@@ -1649,7 +1687,7 @@ falai.post('/generate', async (request, response) => {
 
         const requestBody = {
             prompt: request.body.prompt,
-            image_size: { 'width': request.body.width, 'height': request.body.height },
+            image_size: { width: request.body.width, height: request.body.height },
             num_inference_steps: request.body.steps,
             seed: request.body.seed ?? null,
             guidance_scale: request.body.guidance,
@@ -1664,7 +1702,7 @@ falai.post('/generate', async (request, response) => {
             body: JSON.stringify(requestBody),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Key ${key}`,
+                Authorization: `Key ${key}`,
             },
         });
 
@@ -1683,7 +1721,7 @@ falai.post('/generate', async (request, response) => {
 
             const statusResult = await fetch(status_url, {
                 headers: {
-                    'Authorization': `Key ${key}`,
+                    Authorization: `Key ${key}`,
                 },
             });
 
@@ -1704,19 +1742,21 @@ falai.post('/generate', async (request, response) => {
                 const resultFetch = await fetch(statusData?.response_url, {
                     method: 'GET',
                     headers: {
-                        'Authorization': `Key ${key}`,
+                        Authorization: `Key ${key}`,
                     },
                 });
                 /** @type {any} */
                 const resultData = await resultFetch.json();
 
                 if (resultData.detail !== null && resultData.detail !== undefined) {
-                    throw new Error('FAL.AI failed to generate image.', { cause: `${resultData.detail[0].loc[1]}: ${resultData.detail[0].msg}` });
+                    throw new Error('FAL.AI failed to generate image.', {
+                        cause: `${resultData.detail[0].loc[1]}: ${resultData.detail[0].msg}`,
+                    });
                 }
 
                 const imageFetch = await fetch(resultData?.images[0].url, {
                     headers: {
-                        'Authorization': `Key ${key}`,
+                        Authorization: `Key ${key}`,
                     },
                 });
 
@@ -1759,7 +1799,7 @@ xai.post('/generate', async (request, response) => {
             body: JSON.stringify(requestBody),
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -1817,12 +1857,10 @@ aimlapi.post('/models', async (request, response) => {
         /** @type {any} */
         const data = await modelsResponse.json();
         const models = (data.data || [])
-            .filter(model =>
-                model.type === 'image' &&
-                model.id !== 'triposr' &&
-                model.id !== 'flux/dev/image-to-image',
+            .filter(
+                (model) => model.type === 'image' && model.id !== 'triposr' && model.id !== 'flux/dev/image-to-image',
             )
-            .map(model => ({
+            .map((model) => ({
                 value: model.id,
                 text: model.info?.name || model.id,
             }));
@@ -1893,7 +1931,7 @@ zai.post('/generate', async (request, response) => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
                 prompt: request.body.prompt,
@@ -1935,7 +1973,11 @@ zai.post('/generate', async (request, response) => {
                     continue;
                 }
 
-                console.warn('Z.AI image fetch returned an error. Status:', imageResponse.status, imageResponse.statusText);
+                console.warn(
+                    'Z.AI image fetch returned an error. Status:',
+                    imageResponse.status,
+                    imageResponse.statusText,
+                );
                 return response.sendStatus(500);
             }
 
@@ -1975,7 +2017,7 @@ zai.post('/generate-video', async (request, response) => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
                 prompt: request.body.prompt,
@@ -2010,7 +2052,7 @@ zai.post('/generate-video', async (request, response) => {
             const pollResponse = await fetch(`https://api.z.ai/api/paas/v4/async-result/${data.id}`, {
                 method: 'GET',
                 headers: {
-                    'Authorization': `Bearer ${key}`,
+                    Authorization: `Bearer ${key}`,
                 },
             });
 
@@ -2074,13 +2116,15 @@ workersai.post('/models', async (request, response) => {
             return response.sendStatus(400);
         }
 
-        const apiUrl = new URL(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search`);
+        const apiUrl = new URL(
+            `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search`,
+        );
         apiUrl.searchParams.set('task', 'Text-to-Image');
         apiUrl.searchParams.set('per_page', '1000');
         const result = await fetch(apiUrl, {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -2097,7 +2141,7 @@ workersai.post('/models', async (request, response) => {
             return response.sendStatus(500);
         }
 
-        const models = data.result.map(x => ({ value: x.name, text: x.name }));
+        const models = data.result.map((x) => ({ value: x.name, text: x.name }));
         return response.send(models);
     } catch (error) {
         console.error(error);
@@ -2151,7 +2195,7 @@ workersai.post('/generate', async (request, response) => {
         const apiRequest = {
             method: 'POST',
             headers: {
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
         };
 

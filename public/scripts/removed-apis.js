@@ -59,7 +59,17 @@ export const FALLBACK_CHAT_COMPLETION_SOURCE = 'openrouter';
  * Text Completion types whose server URL the user typed in. Each of them serves an
  * OpenAI-compatible API under /v1, which the Custom Chat Completion source can use.
  */
-const LOCAL_TEXT_COMPLETION_TYPES = ['ooba', 'vllm', 'aphrodite', 'tabby', 'koboldcpp', 'llamacpp', 'ollama', 'huggingface', 'generic'];
+const LOCAL_TEXT_COMPLETION_TYPES = [
+    'ooba',
+    'vllm',
+    'aphrodite',
+    'tabby',
+    'koboldcpp',
+    'llamacpp',
+    'ollama',
+    'huggingface',
+    'generic',
+];
 
 /** OpenAI-compatible base URLs of the hosted Text Completion services. */
 const HOSTED_TEXT_COMPLETION_URLS = {
@@ -74,7 +84,15 @@ const HOSTED_TEXT_COMPLETION_URLS = {
  * Keys of a Text Completion connection profile that have no Chat Completion equivalent.
  * `secret-id` stays: the server copies the key it names to the Custom source, with the same ID.
  */
-const TEXT_COMPLETION_PROFILE_KEYS = ['preset', 'sysprompt', 'sysprompt-state', 'instruct', 'instruct-state', 'context', 'tokenizer'];
+const TEXT_COMPLETION_PROFILE_KEYS = [
+    'preset',
+    'sysprompt',
+    'sysprompt-state',
+    'instruct',
+    'instruct-state',
+    'context',
+    'tokenizer',
+];
 
 /**
  * Turns a Text Completion server URL into the base URL of its OpenAI-compatible API.
@@ -122,7 +140,11 @@ function getChatCompletionReplacement(type, textgenSettings, legacyServerUrl) {
     }
 
     if (LOCAL_TEXT_COMPLETION_TYPES.includes(type)) {
-        return { source: 'custom', url: toOpenAiBaseUrl(textgenSettings.server_urls?.[type] || legacyServerUrl), model };
+        return {
+            source: 'custom',
+            url: toOpenAiBaseUrl(textgenSettings.server_urls?.[type] || legacyServerUrl),
+            model,
+        };
     }
 
     return null;
@@ -207,7 +229,7 @@ function migrateTextCompletionProfiles(profiles) {
         } else if (LOCAL_TEXT_COMPLETION_TYPES.includes(type)) {
             profile.api = 'custom';
             const url = toOpenAiBaseUrl(profile['api-url']);
-            url ? profile['api-url'] = url : delete profile['api-url'];
+            url ? (profile['api-url'] = url) : delete profile['api-url'];
         }
 
         changed = true;
@@ -242,11 +264,15 @@ export function migrateRemovedApis(settings) {
         changed = true;
 
         if (mainApi === 'koboldhorde') {
-            notices.push('AI Horde is no longer supported. Switched to Chat Completion with OpenRouter. Add an OpenRouter API key, or pick another source, in the API Connections panel.');
+            notices.push(
+                'AI Horde is no longer supported. Switched to Chat Completion with OpenRouter. Add an OpenRouter API key, or pick another source, in the API Connections panel.',
+            );
         }
 
         if (mainApi === 'novel') {
-            notices.push('NovelAI is no longer supported. Switched to Chat Completion with OpenRouter. Add an OpenRouter API key, or pick another source, in the API Connections panel.');
+            notices.push(
+                'NovelAI is no longer supported. Switched to Chat Completion with OpenRouter. Add an OpenRouter API key, or pick another source, in the API Connections panel.',
+            );
         }
     }
 
@@ -260,10 +286,23 @@ export function migrateRemovedApis(settings) {
         const koboldCppUrl = settings.textgenerationwebui_settings?.server_urls?.koboldcpp;
         const classicUrl = settings.kai_settings?.api_server ?? settings.api_server;
         // With neither, the URL is cleared, so the KoboldCpp key is not sent to the previous Custom server.
-        setCustomUrl(chatCompletionSettings, toOpenAiBaseUrl(koboldCppUrl) || toOpenAiBaseUrl(typeof classicUrl === 'string' ? classicUrl.trim().replace(/\/+$/, '').replace(/\/api$/i, '') : ''));
+        setCustomUrl(
+            chatCompletionSettings,
+            toOpenAiBaseUrl(koboldCppUrl) ||
+                toOpenAiBaseUrl(
+                    typeof classicUrl === 'string'
+                        ? classicUrl
+                              .trim()
+                              .replace(/\/+$/, '')
+                              .replace(/\/api$/i, '')
+                        : '',
+                ),
+        );
 
         changed = true;
-        notices.push('KoboldAI Classic is no longer supported. Switched to Chat Completion with the Custom (OpenAI-compatible) source. KoboldCpp serves the same models; check the server URL in the API Connections panel.');
+        notices.push(
+            'KoboldAI Classic is no longer supported. Switched to Chat Completion with the Custom (OpenAI-compatible) source. KoboldCpp serves the same models; check the server URL in the API Connections panel.',
+        );
     }
 
     if (mainApi === 'textgenerationwebui') {
@@ -291,7 +330,8 @@ export function migrateRemovedApis(settings) {
         const caption = extensionSettings.caption;
         if (caption && typeof caption === 'object') {
             const api = LOCAL_CAPTION_APIS.includes(caption.multimodal_api) ? caption.multimodal_api : null;
-            changed = migrateLocalServerUrl(caption, 'alt_endpoint_enabled', api ? serverUrls[api] : undefined) || changed;
+            changed =
+                migrateLocalServerUrl(caption, 'alt_endpoint_enabled', api ? serverUrls[api] : undefined) || changed;
 
             // "Currently selected" used the model chosen in the Text Completion settings.
             if (caption.multimodal_model === 'ollama_current') {
@@ -310,7 +350,8 @@ export function migrateRemovedApis(settings) {
         const vectors = extensionSettings.vectors;
         if (vectors && typeof vectors === 'object') {
             const source = LOCAL_VECTOR_SOURCES.includes(vectors.source) ? vectors.source : null;
-            changed = migrateLocalServerUrl(vectors, 'use_alt_endpoint', source ? serverUrls[source] : undefined) || changed;
+            changed =
+                migrateLocalServerUrl(vectors, 'use_alt_endpoint', source ? serverUrls[source] : undefined) || changed;
         }
 
         changed = migrateTextCompletionProfiles(extensionSettings.connectionManager?.profiles) || changed;

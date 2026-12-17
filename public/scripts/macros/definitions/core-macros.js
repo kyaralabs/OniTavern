@@ -1,5 +1,12 @@
 import { seedrandom, droll } from '../../../lib.js';
-import { chat_metadata, getMaxPromptTokens, getMaxContextTokens, getMaxResponseTokens, extension_prompts, getCurrentChatId } from '../../../script.js';
+import {
+    chat_metadata,
+    getMaxPromptTokens,
+    getMaxContextTokens,
+    getMaxResponseTokens,
+    extension_prompts,
+    getCurrentChatId,
+} from '../../../script.js';
 import { getStringHash, isFalseBoolean } from '../../utils.js';
 import { inject_ids } from '../../constants.js';
 import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
@@ -75,7 +82,8 @@ export function registerCoreMacros() {
     // Scoped: {{trim}}content{{/trim}} -> trims whitespace from content (handled by engine auto-trim)
     MacroRegistry.registerMacro('trim', {
         category: MacroCategory.UTILITY,
-        description: 'Trims whitespace. Non-scoped: trims newlines around the macro (post-processing). Scoped: returns the content (auto-trimmed by the engine).',
+        description:
+            'Trims whitespace. Non-scoped: trims newlines around the macro (post-processing). Scoped: returns the content (auto-trimmed by the engine).',
         unnamedArgs: [
             {
                 name: 'content',
@@ -132,15 +140,18 @@ export function registerCoreMacros() {
     // Condition can be a macro name (resolved automatically), variable shorthand (.var or $var), or any value
     MacroRegistry.registerMacro('if', {
         category: MacroCategory.UTILITY,
-        description: 'Conditional macro. Returns the content if the condition is truthy, otherwise returns nothing (or the else branch if present). Prefix the condition with ! to invert. If the condition is a registered macro name (without braces), it will be resolved first. Variable shorthands (.varname for local, $varname for global) are also supported.',
+        description:
+            'Conditional macro. Returns the content if the condition is truthy, otherwise returns nothing (or the else branch if present). Prefix the condition with ! to invert. If the condition is a registered macro name (without braces), it will be resolved first. Variable shorthands (.varname for local, $varname for global) are also supported.',
         unnamedArgs: [
             {
                 name: 'condition',
-                description: 'The condition to evaluate. Prefix with ! to invert. Can be a macro name (auto-resolved), variable shorthand (.var or $var), or a value. Falsy: empty string, "false", "off", "0".',
+                description:
+                    'The condition to evaluate. Prefix with ! to invert. Can be a macro name (auto-resolved), variable shorthand (.var or $var), or a value. Falsy: empty string, "false", "off", "0".',
             },
             {
                 name: 'content',
-                description: 'The content to return if condition is truthy (typically provided as scoped content). May contain {{else}} to define an else branch.',
+                description:
+                    'The content to return if condition is truthy (typically provided as scoped content). May contain {{else}} to define an else branch.',
             },
         ],
         displayOverride: '{{if condition}}then{{else}}other{{/if}}',
@@ -215,10 +226,9 @@ export function registerCoreMacros() {
     // Only meaningful inside a scoped {{if}} macro
     MacroRegistry.registerMacro('else', {
         category: MacroCategory.UTILITY,
-        description: 'Marks the else branch inside a scoped {{if}} block. Only works inside {{if}}...{{/if}}. If used outside, returns an invisible marker.',
-        exampleUsage: [
-            '{{if condition}}true branch{{else}}false branch{{/if}}',
-        ],
+        description:
+            'Marks the else branch inside a scoped {{if}} block. Only works inside {{if}}...{{/if}}. If used outside, returns an invisible marker.',
+        exampleUsage: ['{{if condition}}true branch{{else}}false branch{{/if}}'],
         returns: 'Invisible marker (consumed by the enclosing {{if}} macro).',
         handler: () => ELSE_MARKER,
     });
@@ -228,7 +238,7 @@ export function registerCoreMacros() {
         category: MacroCategory.UTILITY,
         description: 'Current text from the send textarea.',
         returns: 'Current text from the send textarea.',
-        handler: () => (/** @type {HTMLTextAreaElement} */(document.querySelector('#send_textarea')))?.value ?? '',
+        handler: () => /** @type {HTMLTextAreaElement} */ (document.querySelector('#send_textarea'))?.value ?? '',
     });
 
     // {{maxPrompt}} -> max context size (context minus response)
@@ -285,12 +295,14 @@ export function registerCoreMacros() {
             {
                 name: 'comment',
                 type: MacroValueType.STRING,
-                description: 'Any kind of text as comment. If you want multiline comments, consider using a scoped macro like {{//}}First\nSecond{{///}}.',
+                description:
+                    'Any kind of text as comment. If you want multiline comments, consider using a scoped macro like {{//}}First\nSecond{{///}}.',
             },
         ],
         // list: true,         // We consume any arguments as if this is a list, but we'll ignore them in the handler anyway
         // strictArgs: false,  // and we also always remove it, even if the parsing might say it's invalid
-        description: 'Comment macro that produces an empty string. Can be used for writing into prompt definitions, without being passed to the context.',
+        description:
+            'Comment macro that produces an empty string. Can be used for writing into prompt definitions, without being passed to the context.',
         returns: '',
         displayOverride: '{{// ...}}',
         exampleUsage: ['{{// This is a comment}}'],
@@ -312,11 +324,7 @@ export function registerCoreMacros() {
         description: 'Rolls dice using droll syntax (e.g. {{roll 1d20}}).',
         returns: 'Dice roll result.',
         returnType: MacroValueType.INTEGER,
-        exampleUsage: [
-            '{{roll::1d20}}',
-            '{{roll::6}}',
-            '{{roll::3d6+4}}',
-        ],
+        exampleUsage: ['{{roll::1d20}}', '{{roll::6}}', '{{roll::3d6+4}}'],
         handler: ({ unnamedArgs: [formula], warn }) => {
             // If only digits were provided, treat it as `1dX`.
             if (/^\d+$/.test(formula)) {
@@ -362,7 +370,8 @@ export function registerCoreMacros() {
     MacroRegistry.registerMacro('pick', {
         category: MacroCategory.RANDOM,
         list: true,
-        description: 'Picks a random item from a list, but keeps the choice stable for a given chat and macro position. Can be rerolled via /reroll-pick slash command.',
+        description:
+            'Picks a random item from a list, but keeps the choice stable for a given chat and macro position. Can be rerolled via /reroll-pick slash command.',
         // TODO: add expanded documentation once HTML details are supported
         // descriptionDetails: `
         //     <p>Picks a random item from a list, but keeps the choice stable for a given chat and macro position.</p>
@@ -397,7 +406,9 @@ export function registerCoreMacros() {
             // Reroll seed allows users to reset all picks in the chat via /reroll-pick command
             const rerollSeed = chat_metadata.pick_reroll_seed || null;
 
-            const combinedSeedString = [chatIdHash, rawContentHash, offset, rerollSeed].filter(it => it !== null).join('-');
+            const combinedSeedString = [chatIdHash, rawContentHash, offset, rerollSeed]
+                .filter((it) => it !== null)
+                .join('-');
             const finalSeed = getStringHash(combinedSeedString);
             const rng = seedrandom(String(finalSeed));
             const randomIndex = Math.floor(rng() * list.length);
@@ -431,7 +442,8 @@ export function registerCoreMacros() {
                 type: 'string',
             },
         ],
-        description: 'Does nothing and returns an empty string. Banned words only worked with Text Completion, which was removed.',
+        description:
+            'Does nothing and returns an empty string. Banned words only worked with Text Completion, which was removed.',
         returns: '',
         exampleUsage: ['{{banned::delve}}'],
         handler: () => '',

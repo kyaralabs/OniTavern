@@ -13,7 +13,7 @@ router.post('/models/providers', async (req, res) => {
         const response = await fetch(`${API_OPENROUTER}/models/${model}/endpoints`, {
             method: 'GET',
             headers: {
-                'Accept': 'application/json',
+                Accept: 'application/json',
             },
         });
 
@@ -24,7 +24,7 @@ router.post('/models/providers', async (req, res) => {
         /** @type {any} */
         const data = await response.json();
         const endpoints = data?.data?.endpoints || [];
-        const providerNames = endpoints.map(e => e.provider_name);
+        const providerNames = endpoints.map((e) => e.provider_name);
 
         return res.json(providerNames);
     } catch (error) {
@@ -42,10 +42,13 @@ router.post('/models/providers', async (req, res) => {
  * @returns {Promise<any[]>} Filtered and/or mapped models
  */
 async function fetchModelsByModality(endpoint, inputModality, outputModality, mapFn = null) {
-    const response = await fetch(`${API_OPENROUTER}${endpoint}?output_modalities=${encodeURIComponent(outputModality)}`, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' },
-    });
+    const response = await fetch(
+        `${API_OPENROUTER}${endpoint}?output_modalities=${encodeURIComponent(outputModality)}`,
+        {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+        },
+    );
 
     if (!response.ok) {
         console.warn('OpenRouter API request failed', response.statusText);
@@ -61,18 +64,18 @@ async function fetchModelsByModality(endpoint, inputModality, outputModality, ma
     }
 
     const filtered = data.data
-        .filter(m => Array.isArray(m?.architecture?.input_modalities))
-        .filter(m => m.architecture.input_modalities.includes(inputModality))
-        .filter(m => Array.isArray(m?.architecture?.output_modalities))
-        .filter(m => m.architecture.output_modalities.includes(outputModality))
-        .sort((a, b) => a?.id && b?.id ? a.id.localeCompare(b.id) : 0);
+        .filter((m) => Array.isArray(m?.architecture?.input_modalities))
+        .filter((m) => m.architecture.input_modalities.includes(inputModality))
+        .filter((m) => Array.isArray(m?.architecture?.output_modalities))
+        .filter((m) => m.architecture.output_modalities.includes(outputModality))
+        .sort((a, b) => (a?.id && b?.id ? a.id.localeCompare(b.id) : 0));
 
     return typeof mapFn === 'function' ? filtered.map(mapFn) : filtered;
 }
 
 router.post('/models/multimodal', async (_req, res) => {
     try {
-        const models = await fetchModelsByModality('/models', 'image', 'text', m => m.id);
+        const models = await fetchModelsByModality('/models', 'image', 'text', (m) => m.id);
         return res.json(models);
     } catch (error) {
         console.error(error);
@@ -82,7 +85,10 @@ router.post('/models/multimodal', async (_req, res) => {
 
 router.post('/models/embedding', async (_req, res) => {
     try {
-        const models = await fetchModelsByModality('/models', 'text', 'embeddings', m => ({ id: m.id, name: m.name }));
+        const models = await fetchModelsByModality('/models', 'text', 'embeddings', (m) => ({
+            id: m.id,
+            name: m.name,
+        }));
         return res.json(models);
     } catch (error) {
         console.error(error);
@@ -92,7 +98,10 @@ router.post('/models/embedding', async (_req, res) => {
 
 router.post('/models/image', async (_req, res) => {
     try {
-        const models = await fetchModelsByModality('/models', 'text', 'image', m => ({ value: m.id, text: m.name || m.id }));
+        const models = await fetchModelsByModality('/models', 'text', 'image', (m) => ({
+            value: m.id,
+            text: m.name || m.id,
+        }));
         return res.json(models);
     } catch (error) {
         console.error(error);
@@ -112,8 +121,8 @@ router.post('/credits', async (req, res) => {
         const response = await fetch(`${API_OPENROUTER}/credits`, {
             method: 'GET',
             headers: {
-                'Accept': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Accept: 'application/json',
+                Authorization: `Bearer ${key}`,
             },
         });
 
@@ -157,7 +166,7 @@ router.post('/image/generate', async (req, res) => {
             headers: {
                 ...OPENROUTER_HEADERS,
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`,
+                Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
                 model: model,

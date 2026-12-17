@@ -45,7 +45,12 @@ export default function getWebpackServeMiddleware() {
                     console.log();
                 }
                 compiler.close((closeError) => {
-                    const error = runError ?? closeError ?? (stats?.hasErrors() ? new Error('Compiling the frontend libraries failed. See the webpack output above.') : null);
+                    const error =
+                        runError ??
+                        closeError ??
+                        (stats?.hasErrors()
+                            ? new Error('Compiling the frontend libraries failed. See the webpack output above.')
+                            : null);
                     if (error) {
                         reject(error);
                     } else {

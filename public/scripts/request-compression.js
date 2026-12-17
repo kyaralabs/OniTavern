@@ -21,7 +21,7 @@ const requestCompressionConfig = {
  * @param {RequestCompressionConfig} config Configuration object for request compression
  */
 export function setRequestCompressionConfig(config) {
-    Object.assign(requestCompressionConfig, (config ?? {}));
+    Object.assign(requestCompressionConfig, config ?? {});
 }
 
 /**
@@ -105,11 +105,7 @@ export async function compressRequest(request) {
     const { promise, terminate } = gzipBuffer(encodedBody);
 
     try {
-        const compressedBody = await withTimeout(
-            promise,
-            requestCompressionConfig.timeout,
-            'compress_fflate_gzip',
-        );
+        const compressedBody = await withTimeout(promise, requestCompressionConfig.timeout, 'compress_fflate_gzip');
 
         if (!compressedBody || compressedBody.byteLength >= bodySize) {
             return plainRequest;

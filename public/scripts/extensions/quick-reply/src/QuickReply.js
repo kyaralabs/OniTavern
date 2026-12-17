@@ -26,7 +26,6 @@ export class QuickReply {
         return Object.assign(new this(), props);
     }
 
-
     /**@type {number}*/ id;
     /**@type {string}*/ icon;
     /**@type {string}*/ label = '';
@@ -54,7 +53,6 @@ export class QuickReply {
     /**@type {function}*/ onInsertBefore;
     /**@type {function}*/ onTransfer;
 
-
     /**@type {HTMLElement}*/ dom;
     /**@type {HTMLElement}*/ domIcon;
     /**@type {HTMLElement}*/ domLabel;
@@ -81,11 +79,9 @@ export class QuickReply {
     /**@type {SlashCommandAbortController}*/ abortController;
     /**@type {SlashCommandDebugController}*/ debugController;
 
-
     get hasContext() {
-        return this.contextList && this.contextList.filter(it => it.set).length > 0;
+        return this.contextList && this.contextList.filter((it) => it.set).length > 0;
     }
-
 
     unrender() {
         this.dom?.remove();
@@ -108,7 +104,8 @@ export class QuickReply {
     render() {
         this.unrender();
         if (!this.dom) {
-            const root = document.createElement('div'); {
+            const root = document.createElement('div');
+            {
                 this.dom = root;
                 root.classList.add('qr--button');
                 root.classList.add('menu_button');
@@ -132,7 +129,8 @@ export class QuickReply {
                     }
                     this.execute();
                 });
-                const icon = document.createElement('div'); {
+                const icon = document.createElement('div');
+                {
                     this.domIcon = icon;
                     icon.classList.add('qr--button-icon');
                     icon.classList.add('fa-solid');
@@ -140,14 +138,16 @@ export class QuickReply {
                     else icon.classList.add(this.icon);
                     root.append(icon);
                 }
-                const lbl = document.createElement('div'); {
+                const lbl = document.createElement('div');
+                {
                     this.domLabel = lbl;
                     lbl.classList.add('qr--button-label');
                     if (this.icon && !this.showLabel) lbl.classList.add('qr--hidden');
                     lbl.textContent = this.label;
                     root.append(lbl);
                 }
-                const expander = document.createElement('div'); {
+                const expander = document.createElement('div');
+                {
                     expander.classList.add('qr--button-expander');
                     expander.textContent = '⋮';
                     expander.title = 'Open context menu';
@@ -164,19 +164,22 @@ export class QuickReply {
         return this.dom;
     }
 
-
     renderSettings(idx) {
         if (!this.settingsDom) {
-            const item = document.createElement('div'); {
+            const item = document.createElement('div');
+            {
                 this.settingsDom = item;
                 item.classList.add('qr--set-item');
                 item.setAttribute('data-order', String(idx));
                 item.setAttribute('data-id', String(this.id));
-                const adder = document.createElement('div'); {
+                const adder = document.createElement('div');
+                {
                     adder.classList.add('qr--set-itemAdder');
-                    const actions = document.createElement('div'); {
+                    const actions = document.createElement('div');
+                    {
                         actions.classList.add('qr--actions');
-                        const addNew = document.createElement('div'); {
+                        const addNew = document.createElement('div');
+                        {
                             addNew.classList.add('qr--action');
                             addNew.classList.add('qr--add');
                             addNew.classList.add('menu_button');
@@ -187,7 +190,8 @@ export class QuickReply {
                             addNew.addEventListener('click', () => this.onInsertBefore());
                             actions.append(addNew);
                         }
-                        const paste = document.createElement('div'); {
+                        const paste = document.createElement('div');
+                        {
                             paste.classList.add('qr--action');
                             paste.classList.add('qr--paste');
                             paste.classList.add('menu_button');
@@ -201,7 +205,8 @@ export class QuickReply {
                             });
                             actions.append(paste);
                         }
-                        const importFile = document.createElement('div'); {
+                        const importFile = document.createElement('div');
+                        {
                             importFile.classList.add('qr--action');
                             importFile.classList.add('qr--importFile');
                             importFile.classList.add('menu_button');
@@ -210,7 +215,8 @@ export class QuickReply {
                             importFile.classList.add('fa-file-import');
                             importFile.title = 'Add quick reply from JSON file';
                             importFile.addEventListener('click', async () => {
-                                const inp = document.createElement('input'); {
+                                const inp = document.createElement('input');
+                                {
                                     inp.type = 'file';
                                     inp.accept = '.json';
                                     inp.addEventListener('change', async () => {
@@ -230,17 +236,21 @@ export class QuickReply {
                     }
                     item.append(adder);
                 }
-                const itemContent = document.createElement('div'); {
+                const itemContent = document.createElement('div');
+                {
                     itemContent.classList.add('qr--content');
-                    const drag = document.createElement('div'); {
+                    const drag = document.createElement('div');
+                    {
                         drag.classList.add('drag-handle');
                         drag.classList.add('ui-sortable-handle');
                         drag.textContent = '☰';
                         itemContent.append(drag);
                     }
-                    const lblContainer = document.createElement('div'); {
+                    const lblContainer = document.createElement('div');
+                    {
                         lblContainer.classList.add('qr--set-itemLabelContainer');
-                        const icon = document.createElement('div'); {
+                        const icon = document.createElement('div');
+                        {
                             this.settingsDomIcon = icon;
                             icon.title = 'Click to change icon';
                             icon.classList.add('qr--set-itemIcon');
@@ -256,7 +266,8 @@ export class QuickReply {
                             });
                             lblContainer.append(icon);
                         }
-                        const lbl = document.createElement('input'); {
+                        const lbl = document.createElement('input');
+                        {
                             this.settingsDomLabel = lbl;
                             lbl.classList.add('qr--set-itemLabel');
                             lbl.classList.add('text_pole');
@@ -268,21 +279,25 @@ export class QuickReply {
                     }
                     item.append(itemContent);
                 }
-                const optContainer = document.createElement('div'); {
+                const optContainer = document.createElement('div');
+                {
                     optContainer.classList.add('qr--set-optionsContainer');
-                    const opt = document.createElement('div'); {
+                    const opt = document.createElement('div');
+                    {
                         opt.classList.add('qr--action');
                         opt.classList.add('menu_button');
                         opt.classList.add('fa-fw');
                         opt.classList.add('fa-solid');
                         opt.textContent = '⁝';
-                        opt.title = 'Additional options:\n - large editor\n - context menu\n - auto-execution\n - tooltip';
+                        opt.title =
+                            'Additional options:\n - large editor\n - context menu\n - auto-execution\n - tooltip';
                         opt.addEventListener('click', () => this.showEditor());
                         optContainer.append(opt);
                     }
                     itemContent.append(optContainer);
                 }
-                const mes = document.createElement('textarea'); {
+                const mes = document.createElement('textarea');
+                {
                     this.settingsDomMessage = mes;
                     mes.id = `qr--set--item${this.id}`;
                     mes.classList.add('qr--set-itemMessage');
@@ -291,9 +306,11 @@ export class QuickReply {
                     $(mes).on('input', () => this.updateMessage(mes.value));
                     itemContent.append(mes);
                 }
-                const actions = document.createElement('div'); {
+                const actions = document.createElement('div');
+                {
                     actions.classList.add('qr--actions');
-                    const move = document.createElement('div'); {
+                    const move = document.createElement('div');
+                    {
                         move.classList.add('qr--action');
                         move.classList.add('menu_button');
                         move.classList.add('fa-fw');
@@ -303,7 +320,8 @@ export class QuickReply {
                         move.addEventListener('click', () => this.onTransfer(this));
                         actions.append(move);
                     }
-                    const copy = document.createElement('div'); {
+                    const copy = document.createElement('div');
+                    {
                         copy.classList.add('qr--action');
                         copy.classList.add('menu_button');
                         copy.classList.add('fa-fw');
@@ -318,7 +336,8 @@ export class QuickReply {
                         });
                         actions.append(copy);
                     }
-                    const cut = document.createElement('div'); {
+                    const cut = document.createElement('div');
+                    {
                         cut.classList.add('qr--action');
                         cut.classList.add('menu_button');
                         cut.classList.add('fa-fw');
@@ -331,7 +350,8 @@ export class QuickReply {
                         });
                         actions.append(cut);
                     }
-                    const exp = document.createElement('div'); {
+                    const exp = document.createElement('div');
+                    {
                         exp.classList.add('qr--action');
                         exp.classList.add('menu_button');
                         exp.classList.add('fa-fw');
@@ -341,7 +361,8 @@ export class QuickReply {
                         exp.addEventListener('click', () => {
                             const blob = new Blob([JSON.stringify(this)], { type: 'text' });
                             const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a'); {
+                            const a = document.createElement('a');
+                            {
                                 a.href = url;
                                 a.download = `${this.label}.qr.json`;
                                 a.click();
@@ -349,7 +370,8 @@ export class QuickReply {
                         });
                         actions.append(exp);
                     }
-                    const del = document.createElement('div'); {
+                    const del = document.createElement('div');
+                    {
                         del.classList.add('qr--action');
                         del.classList.add('menu_button');
                         del.classList.add('fa-fw');
@@ -384,12 +406,20 @@ export class QuickReply {
     async showEditor() {
         const response = await fetch('/scripts/extensions/quick-reply/html/qrEditor.html', { cache: 'no-store' });
         if (response.ok) {
-            this.template = document.createRange().createContextualFragment(await response.text()).querySelector('#qr--modalEditor');
+            this.template = document
+                .createRange()
+                .createContextualFragment(await response.text())
+                .querySelector('#qr--modalEditor');
             /**@type {HTMLElement} */
             // @ts-ignore
             const dom = this.template.cloneNode(true);
             this.editorDom = dom;
-            this.editorPopup = new Popup(dom, POPUP_TYPE.TEXT, undefined, { okButton: 'OK', wide: true, large: true, rows: 1 });
+            this.editorPopup = new Popup(dom, POPUP_TYPE.TEXT, undefined, {
+                okButton: 'OK',
+                wide: true,
+                large: true,
+                rows: 1,
+            });
             const popupResult = this.editorPopup.show();
 
             // basics
@@ -435,22 +465,26 @@ export class QuickReply {
                     switcherList = null;
                     return;
                 }
-                const list = document.createElement('ul'); {
+                const list = document.createElement('ul');
+                {
                     switcherList = list;
                     list.classList.add('qr--modal-switcherList');
                     const makeList = (qrs) => {
-                        const setItem = document.createElement('li'); {
+                        const setItem = document.createElement('li');
+                        {
                             setItem.classList.add('qr--modal-switcherItem');
                             setItem.addEventListener('click', () => {
                                 list.innerHTML = '';
                                 for (const qrs of quickReplyApi.listSets()) {
-                                    const item = document.createElement('li'); {
+                                    const item = document.createElement('li');
+                                    {
                                         item.classList.add('qr--modal-switcherItem');
                                         item.addEventListener('click', () => {
                                             list.innerHTML = '';
                                             makeList(quickReplyApi.getSetByName(qrs));
                                         });
-                                        const lbl = document.createElement('div'); {
+                                        const lbl = document.createElement('div');
+                                        {
                                             lbl.classList.add('qr--label');
                                             lbl.textContent = qrs;
                                             item.append(lbl);
@@ -459,15 +493,18 @@ export class QuickReply {
                                     }
                                 }
                             });
-                            const lbl = document.createElement('div'); {
+                            const lbl = document.createElement('div');
+                            {
                                 lbl.classList.add('qr--label');
-                                const icon = document.createElement('i'); {
+                                const icon = document.createElement('i');
+                                {
                                     icon.classList.add('fa-solid');
                                     icon.classList.add('fa-arrow-alt-circle-right');
                                     icon.classList.add('menu_button');
                                     lbl.append(icon);
                                 }
-                                const text = document.createElement('span'); {
+                                const text = document.createElement('span');
+                                {
                                     text.textContent = 'Switch QR Sets...';
                                     lbl.append(text);
                                 }
@@ -475,22 +512,26 @@ export class QuickReply {
                             }
                             list.append(setItem);
                         }
-                        const addItem = document.createElement('li'); {
+                        const addItem = document.createElement('li');
+                        {
                             addItem.classList.add('qr--modal-switcherItem');
                             addItem.addEventListener('click', () => {
                                 const qr = quickReplyApi.getSetByQr(this).addQuickReply();
                                 this.editorPopup.completeAffirmative();
                                 qr.showEditor();
                             });
-                            const lbl = document.createElement('div'); {
+                            const lbl = document.createElement('div');
+                            {
                                 lbl.classList.add('qr--label');
-                                const icon = document.createElement('i'); {
+                                const icon = document.createElement('i');
+                                {
                                     icon.classList.add('fa-solid');
                                     icon.classList.add('fa-plus');
                                     icon.classList.add('menu_button');
                                     lbl.append(icon);
                                 }
-                                const text = document.createElement('span'); {
+                                const text = document.createElement('span');
+                                {
                                     text.textContent = 'Add QR';
                                     lbl.append(text);
                                 }
@@ -498,25 +539,32 @@ export class QuickReply {
                             }
                             list.append(addItem);
                         }
-                        for (const qr of qrs.qrList.toSorted((a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase()))) {
-                            const item = document.createElement('li'); {
+                        for (const qr of qrs.qrList.toSorted((a, b) =>
+                            a.label.toLowerCase().localeCompare(b.label.toLowerCase()),
+                        )) {
+                            const item = document.createElement('li');
+                            {
                                 item.classList.add('qr--modal-switcherItem');
                                 if (qr == this) item.classList.add('qr--current');
-                                else item.addEventListener('click', () => {
-                                    this.editorPopup.completeAffirmative();
-                                    qr.showEditor();
-                                });
-                                const lbl = document.createElement('div'); {
+                                else
+                                    item.addEventListener('click', () => {
+                                        this.editorPopup.completeAffirmative();
+                                        qr.showEditor();
+                                    });
+                                const lbl = document.createElement('div');
+                                {
                                     lbl.classList.add('qr--label');
                                     lbl.textContent = qr.label;
                                     item.append(lbl);
                                 }
-                                const id = document.createElement('div'); {
+                                const id = document.createElement('div');
+                                {
                                     id.classList.add('qr--id');
                                     id.textContent = qr.id.toString();
                                     item.append(id);
                                 }
-                                const mes = document.createElement('div'); {
+                                const mes = document.createElement('div');
+                                {
                                     mes.classList.add('qr--message');
                                     mes.textContent = qr.message;
                                     item.append(mes);
@@ -616,7 +664,9 @@ export class QuickReply {
             // @ts-ignore
             if (navigator.keyboard) {
                 // @ts-ignore
-                navigator.keyboard.getLayoutMap().then(it => dom.querySelector('#qr--modal-commentKey').textContent = it.get('Backslash'));
+                navigator.keyboard
+                    .getLayoutMap()
+                    .then((it) => (dom.querySelector('#qr--modal-commentKey').textContent = it.get('Backslash')));
             } else {
                 dom.querySelector('#qr--modal-commentKey').closest('small').remove();
             }
@@ -626,10 +676,14 @@ export class QuickReply {
             this.editorMessage = message;
             message.value = this.message;
             const updateMessageDebounced = debounce((value) => this.updateMessage(value), 10);
-            message.addEventListener('input', () => {
-                updateMessageDebounced(message.value);
-                updateScrollDebounced();
-            }, { passive: true });
+            message.addEventListener(
+                'input',
+                () => {
+                    updateMessageDebounced(message.value);
+                    updateScrollDebounced();
+                },
+                { passive: true },
+            );
             const getLineStart = () => {
                 const start = message.selectionStart;
                 let lineStart;
@@ -679,7 +733,7 @@ export class QuickReply {
                     const lineStart = getLineStart();
                     message.selectionStart = lineStart;
                     const affectedLines = message.value.substring(lineStart, end).split('\n');
-                    const newText = affectedLines.map(it => it.replace(/^\t/, '')).join('\n');
+                    const newText = affectedLines.map((it) => it.replace(/^\t/, '')).join('\n');
                     const delta = affectedLines.join('\n').length - newText.length;
                     // document.execCommand is deprecated (and potentially buggy in some browsers) but the only way to retain undo-history
                     if (delta > 0) {
@@ -694,7 +748,13 @@ export class QuickReply {
                     } else {
                         message.selectionStart = start;
                     }
-                } else if (evt.key == 'Enter' && !evt.ctrlKey && !evt.shiftKey && !evt.altKey && !(ac.isReplaceable && ac.isActive)) {
+                } else if (
+                    evt.key == 'Enter' &&
+                    !evt.ctrlKey &&
+                    !evt.shiftKey &&
+                    !evt.altKey &&
+                    !(ac.isReplaceable && ac.isActive)
+                ) {
                     // new line, keep indent
                     const start = message.selectionStart;
                     let lineStart = getLineStart();
@@ -706,7 +766,7 @@ export class QuickReply {
                         // document.execCommand is deprecated (and potentially buggy in some browsers) but the only way to retain undo-history
                         document.execCommand('insertText', false, `\n${indent}`);
                         message.selectionStart = start + 1 + indent.length;
-                        message.selectionEnd  = message.selectionStart;
+                        message.selectionEnd = message.selectionStart;
                         message.dispatchEvent(new Event('input', { bubbles: true }));
                     }
                 } else if (evt.key == 'Enter' && evt.ctrlKey && !evt.shiftKey && !evt.altKey) {
@@ -744,7 +804,11 @@ export class QuickReply {
                     parser.parse(message.value, false);
                     const start = message.selectionStart;
                     const end = message.selectionEnd;
-                    const comment = parser.commandIndex.findLast(it => it.name == '*' && (it.start <= start && it.end >= start || it.start <= end && it.end >= end));
+                    const comment = parser.commandIndex.findLast(
+                        (it) =>
+                            it.name == '*' &&
+                            ((it.start <= start && it.end >= start) || (it.start <= end && it.end >= end)),
+                    );
                     if (comment) {
                         // uncomment
                         let content = message.value.slice(comment.start + 1, comment.end - 1);
@@ -862,7 +926,7 @@ export class QuickReply {
                 let postEnd = preBreakPointEnd;
                 const parser = new SlashCommandParser();
                 parser.parse(message.value, false);
-                const cmdIdx = parser.commandIndex.findLastIndex(it => it.start <= idx);
+                const cmdIdx = parser.commandIndex.findLastIndex((it) => it.start <= idx);
                 if (cmdIdx > -1) {
                     const cmd = parser.commandIndex[cmdIdx];
                     if (cmd instanceof SlashCommandBreakPoint) {
@@ -922,7 +986,7 @@ export class QuickReply {
                 // fps limit
                 if (now - lastSyntaxUpdate < fpsTime) return requestAnimationFrame(updateSyntaxLoop);
                 // elements don't exist (yet?)
-                if (!messageSyntaxInner || !message)  return requestAnimationFrame(updateSyntaxLoop);
+                if (!messageSyntaxInner || !message) return requestAnimationFrame(updateSyntaxLoop);
                 // elements no longer part of the document
                 if (!messageSyntaxInner.closest('body')) return;
                 // debugger is running
@@ -931,7 +995,8 @@ export class QuickReply {
                     return requestAnimationFrame(updateSyntaxLoop);
                 }
                 // value hasn't changed
-                if (wasSyntax == syntax.checked && lastMessageValue == message.value) return requestAnimationFrame(updateSyntaxLoop);
+                if (wasSyntax == syntax.checked && lastMessageValue == message.value)
+                    return requestAnimationFrame(updateSyntaxLoop);
                 wasSyntax = syntax.checked;
                 lastSyntaxUpdate = now;
                 lastMessageValue = message.value;
@@ -947,9 +1012,16 @@ export class QuickReply {
             /**@type {HTMLTemplateElement}*/
             const tpl = dom.querySelector('#qr--ctxItem');
             const linkList = dom.querySelector('#qr--ctxEditor');
-            const fillQrSetSelect = (/**@type {HTMLSelectElement}*/select, /**@type {QuickReplyContextLink}*/ link) => {
-                [{ name: 'Select a QR set' }, ...QuickReplySet.list.toSorted((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))].forEach(qrs => {
-                    const opt = document.createElement('option'); {
+            const fillQrSetSelect = (
+                /**@type {HTMLSelectElement}*/ select,
+                /**@type {QuickReplyContextLink}*/ link,
+            ) => {
+                [
+                    { name: 'Select a QR set' },
+                    ...QuickReplySet.list.toSorted((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
+                ].forEach((qrs) => {
+                    const opt = document.createElement('option');
+                    {
                         opt.value = qrs.name;
                         opt.textContent = qrs.name;
                         opt.selected = qrs.name == link.set?.name;
@@ -957,10 +1029,11 @@ export class QuickReply {
                     }
                 });
             };
-            const addCtxItem = (/**@type {QuickReplyContextLink}*/link, /**@type {number}*/idx) => {
+            const addCtxItem = (/**@type {QuickReplyContextLink}*/ link, /**@type {number}*/ idx) => {
                 /**@type {HTMLElement} */
                 // @ts-ignore
-                const itemDom = tpl.content.querySelector('.qr--ctxItem').cloneNode(true); {
+                const itemDom = tpl.content.querySelector('.qr--ctxItem').cloneNode(true);
+                {
                     itemDom.setAttribute('data-order', String(idx));
 
                     /**@type {HTMLSelectElement} */
@@ -1124,8 +1197,14 @@ export class QuickReply {
             const inputMirror = dom.querySelector('#qr--modal-send_textarea');
             // @ts-ignore
             inputMirror.value = inputOg.value;
-            const inputOgMo = new MutationObserver(muts => {
-                if (muts.find(it => [...it.removedNodes].includes(inputMirror) || [...it.removedNodes].find(n => n.contains(inputMirror)))) {
+            const inputOgMo = new MutationObserver((muts) => {
+                if (
+                    muts.find(
+                        (it) =>
+                            [...it.removedNodes].includes(inputMirror) ||
+                            [...it.removedNodes].find((n) => n.contains(inputMirror)),
+                    )
+                ) {
                     inputOg.removeEventListener('input', inputOgListener);
                 }
             });
@@ -1187,11 +1266,15 @@ export class QuickReply {
                     // @ts-ignore
                     dom.querySelector('#qr--qrOptions').style.setProperty('--width', `${w}px`);
                 }, 5);
-                window.addEventListener('pointerup', () => {
-                    // @ts-ignore
-                    window.removeEventListener('pointermove', dragListener);
-                    isResizing = false;
-                }, { once: true });
+                window.addEventListener(
+                    'pointerup',
+                    () => {
+                        // @ts-ignore
+                        window.removeEventListener('pointermove', dragListener);
+                        isResizing = false;
+                    },
+                    { once: true },
+                );
                 // @ts-ignore
                 window.addEventListener('pointermove', dragListener);
             });
@@ -1214,8 +1297,14 @@ export class QuickReply {
             }
             this.clone.style.position = 'fixed';
             this.clone.style.visibility = 'hidden';
-            const mo = new MutationObserver(muts => {
-                if (muts.find(it => [...it.removedNodes].includes(this.editorMessage) || [...it.removedNodes].find(n => n.contains(this.editorMessage)))) {
+            const mo = new MutationObserver((muts) => {
+                if (
+                    muts.find(
+                        (it) =>
+                            [...it.removedNodes].includes(this.editorMessage) ||
+                            [...it.removedNodes].find((n) => n.contains(this.editorMessage)),
+                    )
+                ) {
                     this.clone?.remove();
                     this.clone = null;
                 }
@@ -1303,22 +1392,29 @@ export class QuickReply {
             this.debugController = new SlashCommandDebugController();
             this.debugController.onBreakPoint = async (closure, executor) => {
                 this.editorDom.classList.add('qr--isPaused');
-                syntax.innerHTML = hljs.highlight(`${closure.fullText}${closure.fullText.slice(-1) == '\n' ? ' ' : ''}`, { language: 'stscript', ignoreIllegals: true })?.value;
+                syntax.innerHTML = hljs.highlight(
+                    `${closure.fullText}${closure.fullText.slice(-1) == '\n' ? ' ' : ''}`,
+                    { language: 'stscript', ignoreIllegals: true },
+                )?.value;
                 this.editorMessageLabel.innerHTML = '';
                 if (uuidCheck.test(closure.source)) {
-                    const p0 = document.createElement('span'); {
+                    const p0 = document.createElement('span');
+                    {
                         p0.textContent = 'anonymous: ';
                         this.editorMessageLabel.append(p0);
                     }
-                    const p1 = document.createElement('strong'); {
+                    const p1 = document.createElement('strong');
+                    {
                         p1.textContent = executor.source.slice(0, 5);
                         this.editorMessageLabel.append(p1);
                     }
-                    const p2 = document.createElement('span'); {
+                    const p2 = document.createElement('span');
+                    {
                         p2.textContent = executor.source.slice(5, -5);
                         this.editorMessageLabel.append(p2);
                     }
-                    const p3 = document.createElement('strong'); {
+                    const p3 = document.createElement('strong');
+                    {
                         p3.textContent = executor.source.slice(-5);
                         this.editorMessageLabel.append(p3);
                     }
@@ -1338,33 +1434,42 @@ export class QuickReply {
                         ci--;
                     }
                     const c = this.debugController.stack.slice(ci)[0];
-                    const wrap = document.createElement('div'); {
+                    const wrap = document.createElement('div');
+                    {
                         wrap.classList.add('qr--scope');
                         if (isCurrent) {
                             const executor = this.debugController.cmdStack.slice(-1)[0];
-                            { // named args
-                                const namedTitle = document.createElement('div'); {
+                            {
+                                // named args
+                                const namedTitle = document.createElement('div');
+                                {
                                     namedTitle.classList.add('qr--title');
                                     namedTitle.textContent = `Named Args - /${executor.name}`;
                                     if (executor.command.name == 'run') {
-                                        namedTitle.textContent += `${(executor.name == ':' ? '' : ' ')}${executor.unnamedArgumentList[0]?.value}`;
+                                        namedTitle.textContent += `${executor.name == ':' ? '' : ' '}${executor.unnamedArgumentList[0]?.value}`;
                                     }
                                     wrap.append(namedTitle);
                                 }
-                                const keys = new Set([...Object.keys(this.debugController.namedArguments ?? {}), ...(executor.namedArgumentList ?? []).map(it => it.name)]);
+                                const keys = new Set([
+                                    ...Object.keys(this.debugController.namedArguments ?? {}),
+                                    ...(executor.namedArgumentList ?? []).map((it) => it.name),
+                                ]);
                                 for (const key of keys) {
                                     if (key[0] == '_') continue;
-                                    const item = document.createElement('div'); {
+                                    const item = document.createElement('div');
+                                    {
                                         item.classList.add('qr--var');
-                                        const k = document.createElement('div'); {
+                                        const k = document.createElement('div');
+                                        {
                                             k.classList.add('qr--key');
                                             k.textContent = key;
                                             item.append(k);
                                         }
-                                        const vUnresolved = document.createElement('div'); {
+                                        const vUnresolved = document.createElement('div');
+                                        {
                                             vUnresolved.classList.add('qr--val');
                                             vUnresolved.classList.add('qr--singleCol');
-                                            const val = executor.namedArgumentList.find(it => it.name == key)?.value;
+                                            const val = executor.namedArgumentList.find((it) => it.name == key)?.value;
                                             if (val instanceof SlashCommandClosure) {
                                                 vUnresolved.classList.add('qr--closure');
                                                 vUnresolved.title = val.rawText;
@@ -1374,7 +1479,11 @@ export class QuickReply {
                                                 vUnresolved.textContent = 'undefined';
                                             } else {
                                                 let jsonVal;
-                                                try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                                try {
+                                                    jsonVal = JSON.parse(val);
+                                                } catch {
+                                                    /* empty */
+                                                }
                                                 if (jsonVal && typeof jsonVal == 'object') {
                                                     vUnresolved.textContent = JSON.stringify(jsonVal, null, 2);
                                                 } else {
@@ -1384,7 +1493,8 @@ export class QuickReply {
                                             }
                                             item.append(vUnresolved);
                                         }
-                                        const vResolved = document.createElement('div'); {
+                                        const vResolved = document.createElement('div');
+                                        {
                                             vResolved.classList.add('qr--val');
                                             vResolved.classList.add('qr--singleCol');
                                             if (this.debugController.namedArguments === undefined) {
@@ -1400,7 +1510,11 @@ export class QuickReply {
                                                     vResolved.textContent = 'undefined';
                                                 } else {
                                                     let jsonVal;
-                                                    try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                                    try {
+                                                        jsonVal = JSON.parse(val);
+                                                    } catch {
+                                                        /* empty */
+                                                    }
                                                     if (jsonVal && typeof jsonVal == 'object') {
                                                         vResolved.textContent = JSON.stringify(jsonVal, null, 2);
                                                     } else {
@@ -1415,12 +1529,14 @@ export class QuickReply {
                                     }
                                 }
                             }
-                            { // unnamed args
-                                const unnamedTitle = document.createElement('div'); {
+                            {
+                                // unnamed args
+                                const unnamedTitle = document.createElement('div');
+                                {
                                     unnamedTitle.classList.add('qr--title');
                                     unnamedTitle.textContent = `Unnamed Args - /${executor.name}`;
                                     if (executor.command.name == 'run') {
-                                        unnamedTitle.textContent += `${(executor.name == ':' ? '' : ' ')}${executor.unnamedArgumentList[0]?.value}`;
+                                        unnamedTitle.textContent += `${executor.name == ':' ? '' : ' '}${executor.unnamedArgumentList[0]?.value}`;
                                     }
                                     wrap.append(unnamedTitle);
                                 }
@@ -1428,20 +1544,24 @@ export class QuickReply {
                                 let unnamed = this.debugController.unnamedArguments ?? [];
                                 if (!Array.isArray(unnamed)) unnamed = [unnamed];
                                 // @ts-ignore
-                                while (unnamed.length < (executor.unnamedArgumentList?.length ?? 0)) unnamed.push(undefined);
+                                while (unnamed.length < (executor.unnamedArgumentList?.length ?? 0))
+                                    unnamed.push(undefined);
                                 // @ts-ignore
                                 unnamed = unnamed.map((it, idx) => [executor.unnamedArgumentList?.[idx], it]);
                                 // @ts-ignore
                                 for (const arg of unnamed) {
                                     i++;
-                                    const item = document.createElement('div'); {
+                                    const item = document.createElement('div');
+                                    {
                                         item.classList.add('qr--var');
-                                        const k = document.createElement('div'); {
+                                        const k = document.createElement('div');
+                                        {
                                             k.classList.add('qr--key');
                                             k.textContent = i.toString();
                                             item.append(k);
                                         }
-                                        const vUnresolved = document.createElement('div'); {
+                                        const vUnresolved = document.createElement('div');
+                                        {
                                             vUnresolved.classList.add('qr--val');
                                             vUnresolved.classList.add('qr--singleCol');
                                             const val = arg[0]?.value;
@@ -1454,7 +1574,11 @@ export class QuickReply {
                                                 vUnresolved.textContent = 'undefined';
                                             } else {
                                                 let jsonVal;
-                                                try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                                try {
+                                                    jsonVal = JSON.parse(val);
+                                                } catch {
+                                                    /* empty */
+                                                }
                                                 if (jsonVal && typeof jsonVal == 'object') {
                                                     vUnresolved.textContent = JSON.stringify(jsonVal, null, 2);
                                                 } else {
@@ -1464,12 +1588,18 @@ export class QuickReply {
                                             }
                                             item.append(vUnresolved);
                                         }
-                                        const vResolved = document.createElement('div'); {
+                                        const vResolved = document.createElement('div');
+                                        {
                                             vResolved.classList.add('qr--val');
                                             vResolved.classList.add('qr--singleCol');
                                             if (this.debugController.unnamedArguments === undefined) {
                                                 vResolved.classList.add('qr--unresolved');
-                                            } else if ((Array.isArray(this.debugController.unnamedArguments) ? this.debugController.unnamedArguments : [this.debugController.unnamedArguments]).length < i) {
+                                            } else if (
+                                                (Array.isArray(this.debugController.unnamedArguments)
+                                                    ? this.debugController.unnamedArguments
+                                                    : [this.debugController.unnamedArguments]
+                                                ).length < i
+                                            ) {
                                                 // do nothing
                                             } else {
                                                 const val = arg[1];
@@ -1482,7 +1612,11 @@ export class QuickReply {
                                                     vResolved.textContent = 'undefined';
                                                 } else {
                                                     let jsonVal;
-                                                    try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                                    try {
+                                                        jsonVal = JSON.parse(val);
+                                                    } catch {
+                                                        /* empty */
+                                                    }
                                                     if (jsonVal && typeof jsonVal == 'object') {
                                                         vResolved.textContent = JSON.stringify(jsonVal, null, 2);
                                                     } else {
@@ -1499,13 +1633,18 @@ export class QuickReply {
                             }
                         }
                         // current scope
-                        const title = document.createElement('div'); {
+                        const title = document.createElement('div');
+                        {
                             title.classList.add('qr--title');
                             title.textContent = isCurrent ? 'Current Scope' : 'Parent Scope';
                             if (c.source == source) {
                                 let hi;
                                 title.addEventListener('pointerenter', () => {
-                                    const loc = this.getEditorPosition(Math.max(0, c.executorList[0].start - 1), c.executorList.slice(-1)[0].end, c.fullText);
+                                    const loc = this.getEditorPosition(
+                                        Math.max(0, c.executorList[0].start - 1),
+                                        c.executorList.slice(-1)[0].end,
+                                        c.fullText,
+                                    );
                                     const layer = syntax.getBoundingClientRect();
                                     hi = document.createElement('div');
                                     hi.classList.add('qr--highlight-secondary');
@@ -1522,15 +1661,18 @@ export class QuickReply {
                         for (const key of Object.keys(scope.variables)) {
                             const isHidden = varNames.includes(key);
                             if (!isHidden) varNames.push(key);
-                            const item = document.createElement('div'); {
+                            const item = document.createElement('div');
+                            {
                                 item.classList.add('qr--var');
                                 if (isHidden) item.classList.add('qr--isHidden');
-                                const k = document.createElement('div'); {
+                                const k = document.createElement('div');
+                                {
                                     k.classList.add('qr--key');
                                     k.textContent = key;
                                     item.append(k);
                                 }
-                                const v = document.createElement('div'); {
+                                const v = document.createElement('div');
+                                {
                                     v.classList.add('qr--val');
                                     const val = scope.variables[key];
                                     if (val instanceof SlashCommandClosure) {
@@ -1542,7 +1684,11 @@ export class QuickReply {
                                         v.textContent = 'undefined';
                                     } else {
                                         let jsonVal;
-                                        try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                        try {
+                                            jsonVal = JSON.parse(val);
+                                        } catch {
+                                            /* empty */
+                                        }
                                         if (jsonVal && typeof jsonVal == 'object') {
                                             v.textContent = JSON.stringify(jsonVal, null, 2);
                                         } else {
@@ -1558,15 +1704,18 @@ export class QuickReply {
                         for (const key of Object.keys(scope.macros)) {
                             const isHidden = macroNames.includes(key);
                             if (!isHidden) macroNames.push(key);
-                            const item = document.createElement('div'); {
+                            const item = document.createElement('div');
+                            {
                                 item.classList.add('qr--macro');
                                 if (isHidden) item.classList.add('qr--isHidden');
-                                const k = document.createElement('div'); {
+                                const k = document.createElement('div');
+                                {
                                     k.classList.add('qr--key');
                                     k.textContent = key;
                                     item.append(k);
                                 }
-                                const v = document.createElement('div'); {
+                                const v = document.createElement('div');
+                                {
                                     v.classList.add('qr--val');
                                     const val = scope.macros[key];
                                     if (val instanceof SlashCommandClosure) {
@@ -1578,7 +1727,11 @@ export class QuickReply {
                                         v.textContent = 'undefined';
                                     } else {
                                         let jsonVal;
-                                        try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                        try {
+                                            jsonVal = JSON.parse(val);
+                                        } catch {
+                                            /* empty */
+                                        }
                                         if (jsonVal && typeof jsonVal == 'object') {
                                             v.textContent = JSON.stringify(jsonVal, null, 2);
                                         } else {
@@ -1591,14 +1744,17 @@ export class QuickReply {
                                 wrap.append(item);
                             }
                         }
-                        const pipeItem = document.createElement('div'); {
+                        const pipeItem = document.createElement('div');
+                        {
                             pipeItem.classList.add('qr--pipe');
-                            const k = document.createElement('div'); {
+                            const k = document.createElement('div');
+                            {
                                 k.classList.add('qr--key');
                                 k.textContent = 'pipe';
                                 pipeItem.append(k);
                             }
-                            const v = document.createElement('div'); {
+                            const v = document.createElement('div');
+                            {
                                 v.classList.add('qr--val');
                                 const val = scope.pipe;
                                 if (val instanceof SlashCommandClosure) {
@@ -1610,7 +1766,11 @@ export class QuickReply {
                                     v.textContent = 'undefined';
                                 } else {
                                     let jsonVal;
-                                    try { jsonVal = JSON.parse(val); } catch { /* empty */ }
+                                    try {
+                                        jsonVal = JSON.parse(val);
+                                    } catch {
+                                        /* empty */
+                                    }
                                     if (jsonVal && typeof jsonVal == 'object') {
                                         v.textContent = JSON.stringify(jsonVal, null, 2);
                                     } else {
@@ -1629,9 +1789,11 @@ export class QuickReply {
                     return wrap;
                 };
                 const buildStack = () => {
-                    const wrap = document.createElement('div'); {
+                    const wrap = document.createElement('div');
+                    {
                         wrap.classList.add('qr--stack');
-                        const title = document.createElement('div'); {
+                        const title = document.createElement('div');
+                        {
                             title.classList.add('qr--title');
                             title.textContent = 'Call Stack';
                             wrap.append(title);
@@ -1640,12 +1802,17 @@ export class QuickReply {
                         for (const executor of this.debugController.cmdStack.toReversed()) {
                             ei++;
                             const c = this.debugController.stack.toReversed()[ei];
-                            const item = document.createElement('div'); {
+                            const item = document.createElement('div');
+                            {
                                 item.classList.add('qr--item');
                                 if (executor.source == source) {
                                     let hi;
                                     item.addEventListener('pointerenter', () => {
-                                        const loc = this.getEditorPosition(Math.max(0, executor.start - 1), executor.end, c.fullText);
+                                        const loc = this.getEditorPosition(
+                                            Math.max(0, executor.start - 1),
+                                            executor.end,
+                                            c.fullText,
+                                        );
                                         const layer = syntax.getBoundingClientRect();
                                         hi = document.createElement('div');
                                         hi.classList.add('qr--highlight-secondary');
@@ -1657,29 +1824,34 @@ export class QuickReply {
                                     });
                                     item.addEventListener('pointerleave', () => hi?.remove());
                                 }
-                                const cmd = document.createElement('div'); {
+                                const cmd = document.createElement('div');
+                                {
                                     cmd.classList.add('qr--cmd');
                                     cmd.textContent = `/${executor.name}`;
                                     if (executor.command.name == 'run') {
-                                        cmd.textContent += `${(executor.name == ':' ? '' : ' ')}${executor.unnamedArgumentList[0]?.value}`;
+                                        cmd.textContent += `${executor.name == ':' ? '' : ' '}${executor.unnamedArgumentList[0]?.value}`;
                                     }
                                     item.append(cmd);
                                 }
-                                const src = document.createElement('div'); {
+                                const src = document.createElement('div');
+                                {
                                     src.classList.add('qr--source');
                                     const line = closure.fullText.slice(0, executor.start).split('\n').length;
                                     if (uuidCheck.test(executor.source)) {
-                                        const p1 = document.createElement('span'); {
+                                        const p1 = document.createElement('span');
+                                        {
                                             p1.classList.add('qr--fixed');
                                             p1.textContent = executor.source.slice(0, 5);
                                             src.append(p1);
                                         }
-                                        const p2 = document.createElement('span'); {
+                                        const p2 = document.createElement('span');
+                                        {
                                             p2.classList.add('qr--truncated');
                                             p2.textContent = '…';
                                             src.append(p2);
                                         }
-                                        const p3 = document.createElement('span'); {
+                                        const p3 = document.createElement('span');
+                                        {
                                             p3.classList.add('qr--fixed');
                                             p3.textContent = `${executor.source.slice(-5)}:${line}`;
                                             src.append(p3);
@@ -1758,9 +1930,8 @@ export class QuickReply {
     }
 
     updateEditorProgress(done, total) {
-        this.editorExecuteProgress.style.setProperty('--prog', `${done / total * 100}`);
+        this.editorExecuteProgress.style.setProperty('--prog', `${(done / total) * 100}`);
     }
-
 
     delete() {
         if (this.onDelete) {
@@ -1861,7 +2032,7 @@ export class QuickReply {
         this.updateContext();
     }
     removeContextLink(setName) {
-        const idx = this.contextList.findIndex(it => it.set.name == setName);
+        const idx = this.contextList.findIndex((it) => it.set.name == setName);
         if (idx > -1) {
             this.contextList.splice(idx, 1);
             this.updateContext();
@@ -1873,7 +2044,6 @@ export class QuickReply {
             this.updateContext();
         }
     }
-
 
     async execute(args = {}, isEditor = false, isRun = false, options = {}) {
         if (this.message?.length > 0 && this.onExecute) {
@@ -1897,7 +2067,6 @@ export class QuickReply {
             });
         }
     }
-
 
     toJSON() {
         return {

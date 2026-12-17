@@ -123,14 +123,19 @@ router.get('/get', function (request, response) {
 
     try {
         if (spritesPath && fs.existsSync(spritesPath) && fs.statSync(spritesPath).isDirectory()) {
-            sprites = fs.readdirSync(spritesPath)
-                .filter(file => {
+            sprites = fs
+                .readdirSync(spritesPath)
+                .filter((file) => {
                     const mimeType = mime.lookup(file);
                     return mimeType && mimeType.startsWith('image/');
                 })
                 .map((file) => {
                     const pathToSprite = path.join(spritesPath, file);
-                    const mtime = fs.statSync(pathToSprite).mtime?.toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+                    const mtime = fs
+                        .statSync(pathToSprite)
+                        .mtime?.toISOString()
+                        .replace(/[^0-9]/g, '')
+                        .slice(0, 14);
 
                     const fileName = path.parse(pathToSprite).name.toLowerCase();
                     // Extract the label from the filename via regex, which can be suffixed with a sub-name, either connected with a dash or a dot.
@@ -216,7 +221,7 @@ router.post('/upload-zip', async (request, response) => {
 
         for (const [filename, buffer] of sprites) {
             // Remove existing sprite with the same label
-            const existingFile = files.find(file => path.parse(file).name === path.parse(filename).name);
+            const existingFile = files.find((file) => path.parse(file).name === path.parse(filename).name);
 
             if (existingFile) {
                 fs.unlinkSync(path.join(spritesPath, existingFile));

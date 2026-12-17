@@ -80,9 +80,11 @@ export { instance as MacroCstWalker };
 
 class MacroCstWalker {
     /** @type {MacroCstWalker} */ static #instance;
-    /** @type {MacroCstWalker} */ static get instance() { return MacroCstWalker.#instance ?? (MacroCstWalker.#instance = new MacroCstWalker()); }
+    /** @type {MacroCstWalker} */ static get instance() {
+        return MacroCstWalker.#instance ?? (MacroCstWalker.#instance = new MacroCstWalker());
+    }
 
-    constructor() { }
+    constructor() {}
 
     /**
      * Evaluates a full document CST into a resolved string.
@@ -189,7 +191,7 @@ class MacroCstWalker {
 
         // Check for closing block flag
         const flagTokens = /** @type {IToken[]} */ (children.flags || []);
-        let isClosing = flagTokens.some(token => token.image === MacroFlagType.CLOSING_BLOCK);
+        let isClosing = flagTokens.some((token) => token.image === MacroFlagType.CLOSING_BLOCK);
 
         // Special case for the comment macro (//):
         // The lexer always greedily tokenizes '//' before a single '/', so {{///}} is parsed as
@@ -247,7 +249,7 @@ class MacroCstWalker {
             if (info.isClosing) {
                 // Find matching opener in stack (case-insensitive)
                 // When closing an outer scope, all inner unclosed scopes are implicitly closed
-                const matchIndex = unclosedStack.findLastIndex(s => s.name.toLowerCase() === info.name.toLowerCase());
+                const matchIndex = unclosedStack.findLastIndex((s) => s.name.toLowerCase() === info.name.toLowerCase());
                 if (matchIndex !== -1) {
                     // Pop everything from matchIndex to end (inclusive) - closes the matched scope and all nested ones
                     unclosedStack.splice(matchIndex);
@@ -393,7 +395,7 @@ class MacroCstWalker {
 
         // Extract flag tokens and parse them into a MacroFlags object (now inside macroBody)
         const flagTokens = /** @type {IToken[]} */ (children.flags || []);
-        const flagSymbols = flagTokens.map(token => token.image);
+        const flagSymbols = flagTokens.map((token) => token.image);
         const flags = flagSymbols.length > 0 ? parseFlags(flagSymbols) : createEmptyFlags();
 
         const range = this.#getMacroRange(macroNode);
@@ -527,7 +529,11 @@ class MacroCstWalker {
         const varChildren = variableExprNode.children || {};
 
         // Extract scope (. for local, $ for global)
-        const localPrefixToken = /** @type {IToken?} */ ((varChildren['Var.scope'] || []).find(t => /** @type {IToken} */(t).tokenType?.name === 'Var.LocalPrefix'));
+        const localPrefixToken = /** @type {IToken?} */ (
+            (varChildren['Var.scope'] || []).find(
+                (t) => /** @type {IToken} */ (t).tokenType?.name === 'Var.LocalPrefix',
+            )
+        );
         const isGlobal = !localPrefixToken;
 
         // Extract variable name
@@ -608,7 +614,9 @@ class MacroCstWalker {
                         hasValueExpr = true;
                         break;
                     default:
-                        logMacroInternalError({ message: `Lexer found macro operator that is not implemented for variable shorthand expressions in macro node '${macroNode.name}'.` });
+                        logMacroInternalError({
+                            message: `Lexer found macro operator that is not implemented for variable shorthand expressions in macro node '${macroNode.name}'.`,
+                        });
                         break;
                 }
             }
@@ -658,10 +666,10 @@ class MacroCstWalker {
         const vars = isGlobal ? ctx.variables.global : ctx.variables.local;
 
         /**
-        * Normalizes macro results into a string.
-        * @param {any} value
-        * @returns {string}
-        */
+         * Normalizes macro results into a string.
+         * @param {any} value
+         * @returns {string}
+         */
         const normalize = MacroEngine.normalizeMacroResult.bind(MacroEngine);
 
         /**
@@ -693,7 +701,10 @@ class MacroCstWalker {
                 // Subtract by adding the negative value
                 const numValue = Number(lazyValue());
                 if (!isNaN(numValue)) vars.add(varName, -numValue);
-                else logMacroRuntimeWarning({ message: `Variable shorthand "-=" operator requires a numeric value, got: "${lazyValue()}"` });
+                else
+                    logMacroRuntimeWarning({
+                        message: `Variable shorthand "-=" operator requires a numeric value, got: "${lazyValue()}"`,
+                    });
                 return '';
             }
 
@@ -752,7 +763,9 @@ class MacroCstWalker {
                 const currentNum = Number(vars.get(varName));
                 const compareNum = Number(lazyValue());
                 if (isNaN(currentNum) || isNaN(compareNum)) {
-                    logMacroRuntimeWarning({ message: `Variable shorthand ">" operator requires numeric values. Got: "${vars.get(varName)}" > "${lazyValue()}"` });
+                    logMacroRuntimeWarning({
+                        message: `Variable shorthand ">" operator requires numeric values. Got: "${vars.get(varName)}" > "${lazyValue()}"`,
+                    });
                     return 'false';
                 }
                 return currentNum > compareNum ? 'true' : 'false';
@@ -763,7 +776,9 @@ class MacroCstWalker {
                 const currentNum = Number(vars.get(varName));
                 const compareNum = Number(lazyValue());
                 if (isNaN(currentNum) || isNaN(compareNum)) {
-                    logMacroRuntimeWarning({ message: `Variable shorthand ">=" operator requires numeric values. Got: "${vars.get(varName)}" >= "${lazyValue()}"` });
+                    logMacroRuntimeWarning({
+                        message: `Variable shorthand ">=" operator requires numeric values. Got: "${vars.get(varName)}" >= "${lazyValue()}"`,
+                    });
                     return 'false';
                 }
                 return currentNum >= compareNum ? 'true' : 'false';
@@ -774,7 +789,9 @@ class MacroCstWalker {
                 const currentNum = Number(vars.get(varName));
                 const compareNum = Number(lazyValue());
                 if (isNaN(currentNum) || isNaN(compareNum)) {
-                    logMacroRuntimeWarning({ message: `Variable shorthand "<" operator requires numeric values. Got: "${vars.get(varName)}" < "${lazyValue()}"` });
+                    logMacroRuntimeWarning({
+                        message: `Variable shorthand "<" operator requires numeric values. Got: "${vars.get(varName)}" < "${lazyValue()}"`,
+                    });
                     return 'false';
                 }
                 return currentNum < compareNum ? 'true' : 'false';
@@ -785,7 +802,9 @@ class MacroCstWalker {
                 const currentNum = Number(vars.get(varName));
                 const compareNum = Number(lazyValue());
                 if (isNaN(currentNum) || isNaN(compareNum)) {
-                    logMacroRuntimeWarning({ message: `Variable shorthand "<=" operator requires numeric values. Got: "${vars.get(varName)}" <= "${lazyValue()}"` });
+                    logMacroRuntimeWarning({
+                        message: `Variable shorthand "<=" operator requires numeric values. Got: "${vars.get(varName)}" <= "${lazyValue()}"`,
+                    });
                     return 'false';
                 }
                 return currentNum <= compareNum ? 'true' : 'false';
@@ -825,16 +844,16 @@ class MacroCstWalker {
         // Get the range of the value
         const allTokens = [...identifierTokens, ...unknownTokens];
         const allRanges = [
-            ...allTokens.map(t => ({ startOffset: t.startOffset, endOffset: t.endOffset })),
-            ...nestedMacros.map(m => this.#getMacroRange(m)),
+            ...allTokens.map((t) => ({ startOffset: t.startOffset, endOffset: t.endOffset })),
+            ...nestedMacros.map((m) => this.#getMacroRange(m)),
         ];
 
         if (allRanges.length === 0) {
             return '';
         }
 
-        const startOffset = Math.min(...allRanges.map(r => r.startOffset));
-        const endOffset = Math.max(...allRanges.map(r => r.endOffset));
+        const startOffset = Math.min(...allRanges.map((r) => r.startOffset));
+        const endOffset = Math.max(...allRanges.map((r) => r.endOffset));
 
         // If no nested macros, return the raw text (trimmed)
         if (nestedMacros.length === 0) {
@@ -842,7 +861,7 @@ class MacroCstWalker {
         }
 
         // Evaluate nested macros
-        const nestedWithRange = nestedMacros.map(node => ({
+        const nestedWithRange = nestedMacros.map((node) => ({
             node,
             range: this.#getMacroRange(node),
         }));
@@ -1293,7 +1312,6 @@ class MacroCstWalker {
         // Filter out removed items
         return items.filter((_, index) => !itemsToRemove.has(index));
     }
-
 
     /**
      * Checks if a macro can accept scoped content as an additional argument.

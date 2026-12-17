@@ -126,7 +126,8 @@ const showPopupHelper = {
         const content = PopupUtils.BuildTextWithHeader(header, text);
         const popup = new Popup(content, POPUP_TYPE.CONFIRM, null, popupOptions);
         const result = await popup.show();
-        if (typeof result === 'string' || typeof result === 'boolean') throw new Error(`Invalid popup result. CONFIRM popups only support numbers, or null. Result: ${result}`);
+        if (typeof result === 'string' || typeof result === 'boolean')
+            throw new Error(`Invalid popup result. CONFIRM popups only support numbers, or null. Result: ${result}`);
         return result;
     },
     /**
@@ -141,7 +142,8 @@ const showPopupHelper = {
         const content = PopupUtils.BuildTextWithHeader(header, text);
         const popup = new Popup(content, POPUP_TYPE.TEXT, null, popupOptions);
         const result = await popup.show();
-        if (typeof result === 'string' || typeof result === 'boolean') throw new Error(`Invalid popup result. TEXT popups only support numbers, or null. Result: ${result}`);
+        if (typeof result === 'string' || typeof result === 'boolean')
+            throw new Error(`Invalid popup result. TEXT popups only support numbers, or null. Result: ${result}`);
         return result;
     },
 };
@@ -193,30 +195,35 @@ export class Popup {
      * @param {string} [inputValue=''] - The initial value of the input field
      * @param {PopupOptions} [options={}] - Additional options for the popup
      */
-    constructor(content, type, inputValue = '', {
-        okButton = null,
-        cancelButton = null,
-        rows = 1,
-        placeholder = null,
-        tooltip = null,
-        wide = false,
-        wider = false,
-        large = false,
-        transparent = false,
-        allowHorizontalScrolling = false,
-        allowVerticalScrolling = false,
-        leftAlign = false,
-        animation = 'fast',
-        defaultResult = POPUP_RESULT.AFFIRMATIVE,
-        customButtons = null,
-        customInputs = null,
-        allowEscapeClose = true,
-        onClosing = null,
-        onClose = null,
-        onOpen = null,
-        cropAspect = null,
-        cropImage = null,
-    } = {}) {
+    constructor(
+        content,
+        type,
+        inputValue = '',
+        {
+            okButton = null,
+            cancelButton = null,
+            rows = 1,
+            placeholder = null,
+            tooltip = null,
+            wide = false,
+            wider = false,
+            large = false,
+            transparent = false,
+            allowHorizontalScrolling = false,
+            allowVerticalScrolling = false,
+            leftAlign = false,
+            animation = 'fast',
+            defaultResult = POPUP_RESULT.AFFIRMATIVE,
+            customButtons = null,
+            customInputs = null,
+            allowEscapeClose = true,
+            onClosing = null,
+            onClose = null,
+            onOpen = null,
+            cropAspect = null,
+            cropImage = null,
+        } = {},
+    ) {
         Popup.util.popups.push(this);
 
         // Make this popup uniquely identifiable
@@ -271,7 +278,8 @@ export class Popup {
         // If custom button captions are provided, we set them beforehand
         this.okButton.textContent = typeof okButton === 'string' ? okButton : 'OK';
         this.okButton.dataset.i18n = this.okButton.textContent;
-        this.cancelButton.textContent = typeof cancelButton === 'string' ? cancelButton : template.getAttribute('popup-button-cancel');
+        this.cancelButton.textContent =
+            typeof cancelButton === 'string' ? cancelButton : template.getAttribute('popup-button-cancel');
         this.cancelButton.dataset.i18n = this.cancelButton.textContent;
 
         /** @param {HTMLElement} control @param {string} text Sets the title attribute and translation, if text is provided  */
@@ -322,7 +330,7 @@ export class Popup {
         });
 
         this.customInputs = customInputs;
-        this.customInputs?.forEach(input => {
+        this.customInputs?.forEach((input) => {
             if (!input.id || !(typeof input.id === 'string')) {
                 console.warn('Given custom input does not have a valid id set');
                 return;
@@ -337,7 +345,10 @@ export class Popup {
                 inputElement.id = input.id;
                 inputElement.checked = Boolean(input.defaultState ?? false);
                 inputElement.disabled = Boolean(input.disabled ?? false);
-                if (input.autoFocus) { inputElement.setAttribute('autofocus', ''); inputElement.tabIndex = 0; }
+                if (input.autoFocus) {
+                    inputElement.setAttribute('autofocus', '');
+                    inputElement.tabIndex = 0;
+                }
                 label.appendChild(inputElement);
                 const labelText = document.createElement('span');
                 labelText.innerText = input.label;
@@ -364,7 +375,10 @@ export class Popup {
                 inputElement.value = String(input.defaultState ?? '');
                 inputElement.placeholder = input.tooltip ?? '';
                 inputElement.disabled = Boolean(input.disabled ?? false);
-                if (input.autoFocus) { inputElement.setAttribute('autofocus', ''); inputElement.tabIndex = 0; }
+                if (input.autoFocus) {
+                    inputElement.setAttribute('autofocus', '');
+                    inputElement.tabIndex = 0;
+                }
                 setTitleFromTooltip(inputElement, input.tooltip);
 
                 const labelText = document.createElement('span');
@@ -387,7 +401,10 @@ export class Popup {
                 inputElement.rows = input.rows ?? 1;
                 inputElement.placeholder = input.tooltip ?? '';
                 inputElement.disabled = Boolean(input.disabled ?? false);
-                if (input.autoFocus) { inputElement.setAttribute('autofocus', ''); inputElement.tabIndex = 0; }
+                if (input.autoFocus) {
+                    inputElement.setAttribute('autofocus', '');
+                    inputElement.tabIndex = 0;
+                }
                 setTitleFromTooltip(inputElement, input.tooltip);
 
                 const labelText = document.createElement('span');
@@ -413,7 +430,10 @@ export class Popup {
                 inputElement.max = String(input.max ?? '');
                 inputElement.step = String(input.step ?? '');
                 inputElement.disabled = Boolean(input.disabled ?? false);
-                if (input.autoFocus) { inputElement.setAttribute('autofocus', ''); inputElement.tabIndex = 0; }
+                if (input.autoFocus) {
+                    inputElement.setAttribute('autofocus', '');
+                    inputElement.tabIndex = 0;
+                }
                 setTitleFromTooltip(inputElement, input.tooltip);
 
                 inputElement.addEventListener('change', () => {
@@ -439,7 +459,10 @@ export class Popup {
 
                 this.inputControls.appendChild(label);
             } else {
-                console.warn('Unknown custom input type. Only checkbox, text, number and textarea are supported.', input);
+                console.warn(
+                    'Unknown custom input type. Only checkbox, text, number and textarea are supported.',
+                    input,
+                );
                 return;
             }
         });
@@ -540,19 +563,22 @@ export class Popup {
         this.setAutoFocus({ applyAutoFocus: true });
 
         // Set focus event that remembers the focused element
-        this.dlg.addEventListener('focusin', (evt) => { if (evt.target instanceof HTMLElement && evt.target != this.dlg) this.lastFocus = evt.target; });
+        this.dlg.addEventListener('focusin', (evt) => {
+            if (evt.target instanceof HTMLElement && evt.target != this.dlg) this.lastFocus = evt.target;
+        });
 
         // Bind event listeners for all result controls to their defined event type
-        this.dlg.querySelectorAll('[data-result]').forEach(resultControl => {
+        this.dlg.querySelectorAll('[data-result]').forEach((resultControl) => {
             if (!(resultControl instanceof HTMLElement)) return;
             // If no value was set, we exit out and don't bind an action
             if (String(resultControl.dataset.result) === String(undefined)) return;
 
             // Make sure that both `POPUP_RESULT` numbers and also `null` as 'cancelled' are supported
-            const result = String(resultControl.dataset.result) === String(null) ? null
-                : Number(resultControl.dataset.result);
+            const result =
+                String(resultControl.dataset.result) === String(null) ? null : Number(resultControl.dataset.result);
 
-            if (result !== null && isNaN(result)) throw new Error('Invalid result control. Result must be a number. ' + resultControl.dataset.result);
+            if (result !== null && isNaN(result))
+                throw new Error('Invalid result control. Result must be a number. ' + resultControl.dataset.result);
             const type = resultControl.dataset.resultEvent || 'click';
             resultControl.addEventListener(type, async () => await this.complete(result));
         });
@@ -578,13 +604,16 @@ export class Popup {
                     requestAnimationFrame(async () => {
                         const confirmPopup = new Popup(
                             PopupUtils.BuildTextWithHeader(
-                                t`Force-close Blocking Popup`, `
+                                t`Force-close Blocking Popup`,
+                                `
                                 <p>${t`This action is blocking and not meant to be closed manually.`}</p>
                                 <p>${t`Force-closing may leave the application in an inconsistent state.`}</p>
-                                <p><strong>${t`Are you sure you want to force-close?`}</strong></p>`),
+                                <p><strong>${t`Are you sure you want to force-close?`}</strong></p>`,
+                            ),
                             POPUP_TYPE.CONFIRM,
                             '',
-                            { okButton: t`Force Close`, cancelButton: t`Cancel` });
+                            { okButton: t`Force Close`, cancelButton: t`Cancel` },
+                        );
 
                         // If the the main popup closes while the force-close popup is still being displayed, we gracefully cancel that.
                         const originalOnClose = this.onClose;
@@ -592,7 +621,6 @@ export class Popup {
                             if (originalOnClose) await originalOnClose;
                             await confirmPopup.completeCancelled();
                         };
-
 
                         const result = await confirmPopup.show();
                         this.#isShowingForceCloseConfirm = false;
@@ -629,30 +657,28 @@ export class Popup {
             switch (evt.key) {
                 case 'Enter': {
                     // CTRL+Enter counts as a closing action, but all other modifiers (ALT, SHIFT) should not trigger this
-                    if (evt.altKey || evt.shiftKey)
-                        return;
+                    if (evt.altKey || evt.shiftKey) return;
 
                     // Check if we are the currently active popup
-                    if (this.dlg != document.activeElement?.closest('.popup'))
-                        return;
+                    if (this.dlg != document.activeElement?.closest('.popup')) return;
 
                     // Check if the current focus is a result control. Only should we apply the complete action
                     const resultControl = document.activeElement?.closest('.result-control');
-                    if (!resultControl)
-                        return;
+                    if (!resultControl) return;
 
                     // Check if we are inside an input type text or a textarea field and send on enter is disabled
                     const textarea = document.activeElement?.closest('textarea');
-                    if (textarea instanceof HTMLTextAreaElement && !shouldSendOnEnter())
-                        return;
+                    if (textarea instanceof HTMLTextAreaElement && !shouldSendOnEnter()) return;
                     const input = document.activeElement?.closest('input[type="text"]');
-                    if (input instanceof HTMLInputElement && !shouldSendOnEnter())
-                        return;
+                    if (input instanceof HTMLInputElement && !shouldSendOnEnter()) return;
 
                     // If this is a multiline input popup, we should still not simply send on enter, that'd be weird.
                     // Let's still make it possible if CTRL is toggled though
-                    if ((textarea instanceof HTMLTextAreaElement || input instanceof HTMLInputElement)
-                        && !evt.ctrlKey && this.mainInput.rows > 1) {
+                    if (
+                        (textarea instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) &&
+                        !evt.ctrlKey &&
+                        this.mainInput.rows > 1
+                    ) {
                         return;
                     }
 
@@ -766,18 +792,23 @@ export class Popup {
 
         // Cropped image should be returned as a data URL
         if (this.type === POPUP_TYPE.CROP) {
-            value = result >= POPUP_RESULT.AFFIRMATIVE
-                ? $(this.cropImage).data('cropper').getCroppedCanvas().toDataURL('image/jpeg')
-                : null;
+            value =
+                result >= POPUP_RESULT.AFFIRMATIVE
+                    ? $(this.cropImage).data('cropper').getCroppedCanvas().toDataURL('image/jpeg')
+                    : null;
         }
 
         if (this.customInputs?.length) {
-            this.inputResults = new Map(this.customInputs.map(input => {
-                /** @type {HTMLInputElement} */
-                const inputControl = this.dlg.querySelector(`#${input.id}`);
-                const value = ['text', 'textarea', 'number'].includes(input.type) ? inputControl.value : inputControl.checked;
-                return [inputControl.id, value];
-            }));
+            this.inputResults = new Map(
+                this.customInputs.map((input) => {
+                    /** @type {HTMLInputElement} */
+                    const inputControl = this.dlg.querySelector(`#${input.id}`);
+                    const value = ['text', 'textarea', 'number'].includes(input.type)
+                        ? inputControl.value
+                        : inputControl.checked;
+                    return [inputControl.id, value];
+                }),
+            );
         }
 
         this.value = value;
@@ -841,7 +872,7 @@ export class Popup {
             if (Popup.util.popups.length > 0) {
                 const activeDialog = document.activeElement?.closest('.popup');
                 const id = activeDialog?.getAttribute('data-id');
-                const popup = Popup.util.popups.find(x => x.id == id);
+                const popup = Popup.util.popups.find((x) => x.id == id);
                 if (popup) {
                     if (popup.lastFocus) popup.lastFocus.focus();
                     else popup.setAutoFocus();
@@ -871,7 +902,7 @@ export class Popup {
 
         /** @returns {boolean} Checks if any modal popup dialog is open */
         isPopupOpen() {
-            return Popup.util.popups.filter(x => x.dlg.hasAttribute('open')).length > 0;
+            return Popup.util.popups.filter((x) => x.dlg.hasAttribute('open')).length > 0;
         },
 
         /**
@@ -912,12 +943,7 @@ export class PopupUtils {
  * @returns {Promise<POPUP_RESULT|string|boolean?>} The value for this popup, which can either be the popup retult or the input value if chosen
  */
 export function callGenericPopup(content, type, inputValue = '', popupOptions = {}) {
-    const popup = new Popup(
-        content,
-        type,
-        inputValue,
-        popupOptions,
-    );
+    const popup = new Popup(content, type, inputValue, popupOptions);
     return popup.show();
 }
 

@@ -1,4 +1,13 @@
-import { cancelTtsPlay, eventSource, event_types, getCurrentChatId, isStreamingEnabled, name2, saveSettingsDebounced, substituteParams } from '../../../script.js';
+import {
+    cancelTtsPlay,
+    eventSource,
+    event_types,
+    getCurrentChatId,
+    isStreamingEnabled,
+    name2,
+    saveSettingsDebounced,
+    substituteParams,
+} from '../../../script.js';
 import { ModuleWorkerWrapper, extension_settings, getContext, renderExtensionTemplateAsync } from '../../extensions.js';
 import { delay, escapeRegex, getBase64Async, getStringHash, onlyUnique, regexFromString } from '../../utils.js';
 import { accountStorage } from '../../util/AccountStorage.js';
@@ -20,7 +29,11 @@ import { SpeechT5TtsProvider } from './speecht5.js';
 import { AzureTtsProvider } from './azure.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from '../../slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from '../../slash-commands/SlashCommandArgument.js';
 import { debounce_timeout } from '../../constants.js';
 import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashCommandEnumValue.js';
 import { enumIcons } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
@@ -58,13 +71,13 @@ export function getPreviewString(lang) {
         'en-GB': 'Sphinx of black quartz, judge my vow',
         'fr-FR': 'Portez ce vieux whisky au juge blond qui fume',
         'de-DE': 'Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich',
-        'it-IT': 'Pranzo d\'acqua fa volti sghembi',
+        'it-IT': "Pranzo d'acqua fa volti sghembi",
         'es-ES': 'Quiere la boca exhausta vid, kiwi, piña y fugaz jamón',
         'es-MX': 'Fabio me exige, sin tapujos, que añada cerveza al whisky',
         'ru-RU': 'В чащах юга жил бы цитрус? Да, но фальшивый экземпляр!',
         'pt-BR': 'Vejo xá gritando que fez show sem playback.',
         'pt-PR': 'Todo pajé vulgar faz boquinha sexy com kiwi.',
-        'uk-UA': 'Фабрикуймо гідність, лящім їжею, ґав хапаймо, з\'єднавці чаш!',
+        'uk-UA': "Фабрикуймо гідність, лящім їжею, ґав хапаймо, з'єднавці чаш!",
         'pl-PL': 'Pchnąć w tę łódź jeża lub ośm skrzyń fig',
         'cs-CZ': 'Příliš žluťoučký kůň úpěl ďábelské ódy',
         'sk-SK': 'Vyhŕňme si rukávy a vyprážajme čínske ryžové cestoviny',
@@ -73,7 +86,8 @@ export function getPreviewString(lang) {
         'nl-NL': 'De waard heeft een kalfje en een pinkje opgegeten',
         'sv-SE': 'Yxskaftbud, ge vårbygd, zinkqvarn',
         'da-DK': 'Quizdeltagerne spiste jordbær med fløde, mens cirkusklovnen Walther spillede på xylofon',
-        'ja-JP': 'いろはにほへと　ちりぬるを　わかよたれそ　つねならむ　うゐのおくやま　けふこえて　あさきゆめみし　ゑひもせす',
+        'ja-JP':
+            'いろはにほへと　ちりぬるを　わかよたれそ　つねならむ　うゐのおくやま　けふこえて　あさきゆめみし　ゑひもせす',
         'ko-KR': '가나다라마바사아자차카타파하',
         'zh-CN': '我能吞下玻璃而不伤身体',
         'ro-RO': 'Muzicologă în bej vând whisky și tequila, preț fix',
@@ -123,7 +137,6 @@ const ttsProviders = {
 let ttsProvider;
 let ttsProviderName;
 
-
 async function onNarrateOneMessage() {
     audioElement.src = '/sounds/silence.mp3';
     const context = getContext();
@@ -152,9 +165,7 @@ async function onNarrateText(args, text) {
     const baseName = args?.voice || name2;
     const name = (baseName === 'SillyTavern System' ? DEFAULT_VOICE_MARKER : baseName) || DEFAULT_VOICE_MARKER;
 
-    const voiceMapEntry = voiceMap[name] === DEFAULT_VOICE_MARKER
-        ? voiceMap[DEFAULT_VOICE_MARKER]
-        : voiceMap[name];
+    const voiceMapEntry = voiceMap[name] === DEFAULT_VOICE_MARKER ? voiceMap[DEFAULT_VOICE_MARKER] : voiceMap[name];
 
     if (voiceMapEntry === DISABLED_VOICE_MARKER) {
         toastr.info(`TTS voice for ${name} is disabled.`);
@@ -263,19 +274,19 @@ function processAndQueueTtsMessage(message, messageId = null, { manual = false }
 }
 
 function debugTtsPlayback() {
-    console.log(JSON.stringify(
-        {
-            'ttsProviderName': ttsProviderName,
-            'voiceMap': voiceMap,
-            'audioPaused': audioPaused,
-            'audioJobQueue': audioJobQueue,
-            'currentAudioJob': currentAudioJob,
-            'audioQueueProcessorReady': audioQueueProcessorReady,
-            'ttsJobQueue': ttsJobQueue,
-            'currentTtsJob': currentTtsJob,
-            'ttsConfig': extension_settings.tts,
-        },
-    ));
+    console.log(
+        JSON.stringify({
+            ttsProviderName: ttsProviderName,
+            voiceMap: voiceMap,
+            audioPaused: audioPaused,
+            audioJobQueue: audioJobQueue,
+            currentAudioJob: currentAudioJob,
+            audioQueueProcessorReady: audioQueueProcessorReady,
+            ttsJobQueue: ttsJobQueue,
+            currentTtsJob: currentTtsJob,
+            ttsConfig: extension_settings.tts,
+        }),
+    );
 }
 globalThis.debugTtsPlayback = debugTtsPlayback;
 
@@ -397,18 +408,31 @@ function onAudioControlClicked() {
 }
 
 function addAudioControl() {
-    $('#tts_wand_container').append(applyLocale(`
+    $('#tts_wand_container').append(
+        applyLocale(`
         <div id="ttsExtensionMenuItem" class="list-group-item flex-container flexGap5">
             <div id="tts_media_control" class="extensionsMenuExtensionButton "/></div>
             <span data-i18n="TTS Playback">TTS Playback</span>
-        </div>`));
-    $('#tts_wand_container').append(applyLocale(`
+        </div>`),
+    );
+    $('#tts_wand_container').append(
+        applyLocale(`
         <div id="ttsExtensionNarrateAll" class="list-group-item flex-container flexGap5">
             <div class="extensionsMenuExtensionButton fa-solid fa-radio"></div>
             <span data-i18n="Narrate All Chat">Narrate All Chat</span>
-        </div>`));
-    $('#ttsExtensionMenuItem').attr('title', t`TTS play/pause`).attr('data-i18n', '[title]TTS play/pause').on('click', onAudioControlClicked);
-    $('#ttsExtensionNarrateAll').attr('title', t`Narrate all messages in the current chat. Includes user messages, excludes hidden comments.`).attr('data-i18n', '[title]Narrate all messages in the current chat. Includes user messages, excludes hidden comments.').on('click', playFullConversation);
+        </div>`),
+    );
+    $('#ttsExtensionMenuItem')
+        .attr('title', t`TTS play/pause`)
+        .attr('data-i18n', '[title]TTS play/pause')
+        .on('click', onAudioControlClicked);
+    $('#ttsExtensionNarrateAll')
+        .attr('title', t`Narrate all messages in the current chat. Includes user messages, excludes hidden comments.`)
+        .attr(
+            'data-i18n',
+            '[title]Narrate all messages in the current chat. Includes user messages, excludes hidden comments.',
+        )
+        .on('click', playFullConversation);
     updateUiAudioPlayState();
 }
 
@@ -479,7 +503,13 @@ async function tts(text, voiceId, char, voiceMapKey = null) {
 
     async function processResponse(response) {
         const audioResult = await addAudioJob(response, char);
-        const eventData = { messageId, characterName: char, text, audio: audioResult.audioBlob, mimeType: audioResult.mimeType };
+        const eventData = {
+            messageId,
+            characterName: char,
+            text,
+            audio: audioResult.audioBlob,
+            mimeType: audioResult.mimeType,
+        };
         await eventSource.emit(event_types.TTS_AUDIO_READY, eventData);
     }
 
@@ -505,7 +535,8 @@ function parseMessageSegments(text) {
     }
 
     const segments = [];
-    const segmentRegex = /(\*[^*]*?\*)|(".*?")|(\u201C.*?\u201D)|(\u00AB.*?\u00BB)|(\u300C.*?\u300D)|(\u300E.*?\u300F)|(\uFF02.*?\uFF02)/gim;
+    const segmentRegex =
+        /(\*[^*]*?\*)|(".*?")|(\u201C.*?\u201D)|(\u00AB.*?\u00BB)|(\u300C.*?\u300D)|(\u300E.*?\u300F)|(\uFF02.*?\uFF02)/gim;
     let lastIndex = 0;
     let match;
 
@@ -598,7 +629,8 @@ async function processTtsQueue() {
                 }
             }
 
-            const voiceMapEntry = voiceMap[voiceMapKey] === DEFAULT_VOICE_MARKER ? voiceMap[DEFAULT_VOICE_MARKER] : voiceMap[voiceMapKey];
+            const voiceMapEntry =
+                voiceMap[voiceMapKey] === DEFAULT_VOICE_MARKER ? voiceMap[DEFAULT_VOICE_MARKER] : voiceMap[voiceMapKey];
 
             if (voiceMapEntry === DISABLED_VOICE_MARKER) {
                 const storageKey = `tts_disabled_warned_${char}`;
@@ -633,7 +665,9 @@ async function processTtsQueue() {
     }
 
     // Process unsegmented job (first time processing)
-    let text = extension_settings.tts.narrate_translated_only ? (currentTtsJob?.extra?.display_text || currentTtsJob.mes) : currentTtsJob.mes;
+    let text = extension_settings.tts.narrate_translated_only
+        ? currentTtsJob?.extra?.display_text || currentTtsJob.mes
+        : currentTtsJob.mes;
 
     // Substitute macros
     text = substituteParams(text);
@@ -664,7 +698,7 @@ async function processTtsQueue() {
     }
 
     if (extension_settings.tts.narrate_quoted_only) {
-        const partJoiner = (ttsProvider?.separator || ' ... ');
+        const partJoiner = ttsProvider?.separator || ' ... ';
         text = joinQuotedBlocks(text, { separator: partJoiner, includeQuotes: true });
     }
 
@@ -749,10 +783,10 @@ function joinQuotedBlocks(text, opts = {}) {
         returnEmptyOnNoQuotes = false,
         pairs = [
             // typographic doubles
-            ['„', '“'],          // DE low-high
-            ['“', '”'],          // EN
-            ['«', '»'],          // FR open « close »
-            ['»', '«'],          // Some locales open »
+            ['„', '“'], // DE low-high
+            ['“', '”'], // EN
+            ['«', '»'], // FR open « close »
+            ['»', '«'], // Some locales open »
             // typographic singles
             ['‘', '’'],
             ['‚', '‘'],
@@ -796,9 +830,7 @@ function joinQuotedBlocks(text, opts = {}) {
 
     if (!segments.length) return returnEmptyOnNoQuotes ? '' : text;
 
-    const cleaned = includeQuotes
-        ? segments
-        : segments.map(s => s.slice(1, -1)); // all defined pairs are single-char quotes
+    const cleaned = includeQuotes ? segments : segments.map((s) => s.slice(1, -1)); // all defined pairs are single-char quotes
 
     return cleaned.join(separator);
 }
@@ -835,7 +867,9 @@ globalThis.playFullConversation = playFullConversation;
 function migrateRemovedProviders() {
     const removedProviders = ['Novel', 'Coqui', 'Edge'];
     if (removedProviders.includes(extension_settings.tts.currentProvider)) {
-        console.info(`TTS provider ${extension_settings.tts.currentProvider} is no longer supported, switching to System`);
+        console.info(
+            `TTS provider ${extension_settings.tts.currentProvider} is no longer supported, switching to System`,
+        );
         extension_settings.tts.currentProvider = 'System';
         saveSettingsDebounced();
     }
@@ -860,10 +894,7 @@ function loadSettings() {
     }
     migrateRemovedProviders();
     $('#tts_provider').val(extension_settings.tts.currentProvider);
-    $('#tts_enabled').prop(
-        'checked',
-        extension_settings.tts.enabled,
-    );
+    $('#tts_enabled').prop('checked', extension_settings.tts.enabled);
     $('#tts_narrate_dialogues').prop('checked', extension_settings.tts.narrate_dialogues_only);
     $('#tts_narrate_quoted').prop('checked', extension_settings.tts.narrate_quoted_only);
     $('#tts_auto_generation').prop('checked', extension_settings.tts.auto_generation);
@@ -911,35 +942,33 @@ function onRefreshClick() {
     Promise.all([
         ttsProvider.onRefreshClick(),
         // updateVoiceMap()
-    ]).then(() => {
-        extension_settings.tts[ttsProviderName] = ttsProvider.settings;
-        saveSettingsDebounced();
-        setTtsStatus('Successfully applied settings', true);
-        console.info(`Saved settings ${ttsProviderName} ${JSON.stringify(ttsProvider.settings)}`);
-        initVoiceMap();
-        updateVoiceMap();
-    }).catch(error => {
-        toastr.error(error.toString());
-        console.error(error);
-        setTtsStatus(error, false);
-    });
+    ])
+        .then(() => {
+            extension_settings.tts[ttsProviderName] = ttsProvider.settings;
+            saveSettingsDebounced();
+            setTtsStatus('Successfully applied settings', true);
+            console.info(`Saved settings ${ttsProviderName} ${JSON.stringify(ttsProvider.settings)}`);
+            initVoiceMap();
+            updateVoiceMap();
+        })
+        .catch((error) => {
+            toastr.error(error.toString());
+            console.error(error);
+            setTtsStatus(error, false);
+        });
 }
 
 function onEnableClick() {
-    extension_settings.tts.enabled = $('#tts_enabled').is(
-        ':checked',
-    );
+    extension_settings.tts.enabled = $('#tts_enabled').is(':checked');
     updateUiAudioPlayState();
     saveSettingsDebounced();
     $('body').toggleClass('tts', extension_settings.tts.enabled);
 }
 
-
 function onAutoGenerationClick() {
     extension_settings.tts.auto_generation = !!$('#tts_auto_generation').prop('checked');
     saveSettingsDebounced();
 }
-
 
 function onPeriodicAutoGenerationClick() {
     extension_settings.tts.periodic_auto_generation = !!$('#tts_periodic_auto_generation').prop('checked');
@@ -950,7 +979,6 @@ function onNarrateByParagraphsClick() {
     extension_settings.tts.narrate_by_paragraphs = !!$('#tts_narrate_by_paragraphs').prop('checked');
     saveSettingsDebounced();
 }
-
 
 function onNarrateDialoguesClick() {
     extension_settings.tts.narrate_dialogues_only = !!$('#tts_narrate_dialogues').prop('checked');
@@ -966,7 +994,6 @@ function onNarrateQuotedClick() {
     extension_settings.tts.narrate_quoted_only = !!$('#tts_narrate_quoted').prop('checked');
     saveSettingsDebounced();
 }
-
 
 function onNarrateTranslatedOnlyClick() {
     extension_settings.tts.narrate_translated_only = !!$('#tts_narrate_translated_only').prop('checked');
@@ -1046,7 +1073,7 @@ async function loadTtsProvider(provider) {
     // Init provider references
     extension_settings.tts.currentProvider = provider;
     ttsProviderName = provider;
-    ttsProvider = new ttsProviders[provider];
+    ttsProvider = new ttsProviders[provider]();
     const loadingProvider = ttsProvider;
     setTtsStatus('', true);
 
@@ -1085,7 +1112,6 @@ export function saveTtsProviderSettings() {
     saveSettingsDebounced();
     console.info(`Saved settings ${ttsProviderName} ${JSON.stringify(ttsProvider.settings)}`);
 }
-
 
 //###################//
 // voiceMap Handling //
@@ -1171,7 +1197,7 @@ async function onMessageEvent(messageId, lastCharIndex) {
     }
 
     // Don't generate if message doesn't have a display text
-    if (extension_settings.tts.narrate_translated_only && !(message?.extra?.display_text)) {
+    if (extension_settings.tts.narrate_translated_only && !message?.extra?.display_text) {
         return;
     }
 
@@ -1271,12 +1297,10 @@ async function onPeriodicMessageGenerationTick() {
     const lastMessageText = lastMessage?.mes ?? '';
 
     // look for double ending lines which should indicate the end of a paragraph
-    let newLastPositionOfParagraphEnd = lastMessageText
-        .indexOf('\n\n', lastPositionOfParagraphEnd + 1);
+    let newLastPositionOfParagraphEnd = lastMessageText.indexOf('\n\n', lastPositionOfParagraphEnd + 1);
     // if not found, look for a single ending line which should indicate the end of a paragraph
     if (newLastPositionOfParagraphEnd === -1) {
-        newLastPositionOfParagraphEnd = lastMessageText
-            .indexOf('\n', lastPositionOfParagraphEnd + 1);
+        newLastPositionOfParagraphEnd = lastMessageText.indexOf('\n', lastPositionOfParagraphEnd + 1);
     }
 
     // send the message to the tts module if we found the new end of a paragraph
@@ -1298,7 +1322,7 @@ export function getCharacters(unrestricted) {
     const context = getContext();
 
     if (unrestricted) {
-        const names = context.characters.map(char => char.name);
+        const names = context.characters.map((char) => char.name);
         names.unshift(DEFAULT_VOICE_MARKER);
         return names.filter(onlyUnique);
     }
@@ -1313,9 +1337,9 @@ export function getCharacters(unrestricted) {
         // Group chat
         characters.push(DEFAULT_VOICE_MARKER);
         characters.push(context.name1);
-        const group = context.groups.find(group => context.groupId == group.id);
+        const group = context.groups.find((group) => context.groupId == group.id);
         for (let member of group.members) {
-            const character = context.characters.find(char => char.avatar == member);
+            const character = context.characters.find((char) => char.avatar == member);
             if (character) {
                 characters.push(character.name);
             }
@@ -1355,16 +1379,13 @@ export function sanitizeId(input) {
 
 function parseVoiceMap(voiceMapString) {
     let parsedVoiceMap = {};
-    for (const [charName, voiceId] of voiceMapString
-        .split(',')
-        .map(s => s.split(':'))) {
+    for (const [charName, voiceId] of voiceMapString.split(',').map((s) => s.split(':'))) {
         if (charName && voiceId) {
             parsedVoiceMap[charName.trim()] = voiceId.trim();
         }
     }
     return parsedVoiceMap;
 }
-
 
 /**
  * Apply voiceMap based on current voiceMapEntries
@@ -1400,9 +1421,10 @@ class VoiceMapEntry {
 
     addUI(voiceIds) {
         let sanitizedName = sanitizeId(this.name);
-        let defaultOption = this.name === DEFAULT_VOICE_MARKER ?
-            `<option>${DISABLED_VOICE_MARKER}</option>` :
-            `<option>${DEFAULT_VOICE_MARKER}</option><option>${DISABLED_VOICE_MARKER}</option>`;
+        let defaultOption =
+            this.name === DEFAULT_VOICE_MARKER
+                ? `<option>${DISABLED_VOICE_MARKER}</option>`
+                : `<option>${DEFAULT_VOICE_MARKER}</option><option>${DISABLED_VOICE_MARKER}</option>`;
         let template = `
             <div class='tts_voicemap_block_char flex-container flexGap5'>
                 <span id='tts_voicemap_char_${sanitizedName}'>${this.name}</span>
@@ -1422,7 +1444,7 @@ class VoiceMapEntry {
         }
 
         this.selectElement = $(`#tts_voicemap_char_${sanitizedName}_voice`);
-        this.selectElement.on('change', args => this.onSelectChange(args));
+        this.selectElement.on('change', (args) => this.onSelectChange(args));
         this.selectElement.val(this.voiceId);
     }
 
@@ -1580,28 +1602,28 @@ export async function init() {
     eventSource.on(event_types.GENERATION_ENDED, onGenerationEnded);
     eventSource.makeLast(event_types.CHARACTER_MESSAGE_RENDERED, (messageId) => onMessageEvent(messageId));
     eventSource.makeLast(event_types.USER_MESSAGE_RENDERED, (messageId) => onMessageEvent(messageId));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'speak',
-        callback: async (args, value) => {
-            await onNarrateText(args, value);
-            return '';
-        },
-        aliases: ['narrate', 'tts'],
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'voice',
-                description: 'character voice name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: false,
-                enumProvider: () => Object.keys(voiceMap).map(voiceName => new SlashCommandEnumValue(voiceName, null, enumTypes.enum, enumIcons.voice)),
-            }),
-        ],
-        unnamedArgumentList: [
-            new SlashCommandArgument(
-                'text', [ARGUMENT_TYPE.STRING], true,
-            ),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'speak',
+            callback: async (args, value) => {
+                await onNarrateText(args, value);
+                return '';
+            },
+            aliases: ['narrate', 'tts'],
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'voice',
+                    description: 'character voice name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: false,
+                    enumProvider: () =>
+                        Object.keys(voiceMap).map(
+                            (voiceName) => new SlashCommandEnumValue(voiceName, null, enumTypes.enum, enumIcons.voice),
+                        ),
+                }),
+            ],
+            unnamedArgumentList: [new SlashCommandArgument('text', [ARGUMENT_TYPE.STRING], true)],
+            helpString: `
             <div>
                 Narrate any text using currently selected character's voice.
             </div>
@@ -1617,7 +1639,8 @@ export async function init() {
                 </ul>
             </div>
         `,
-    }));
+        }),
+    );
 
     document.body.appendChild(audioElement);
 }

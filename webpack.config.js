@@ -12,7 +12,8 @@ import { getVersion, color } from './src/util.js';
  * @returns {string} The cache version string.
  */
 function getWebpackCacheVersion() {
-    return crypto.createHash('shake256', { outputLength: 8 })
+    return crypto
+        .createHash('shake256', { outputLength: 8 })
         .update(JSON.stringify([appVersion.pkgVersion, appVersion.gitRevision, webpack.version]))
         .digest('hex');
 }
@@ -28,9 +29,10 @@ function pruneWebpackCache(webpackRoot, currentCacheVersion) {
             return;
         }
 
-        const cacheDirectories = fs.readdirSync(webpackRoot, { withFileTypes: true })
-            .filter(dirent => dirent.isDirectory())
-            .map(dirent => dirent.name);
+        const cacheDirectories = fs
+            .readdirSync(webpackRoot, { withFileTypes: true })
+            .filter((dirent) => dirent.isDirectory())
+            .map((dirent) => dirent.name);
 
         for (const dir of cacheDirectories) {
             const dirPath = path.join(webpackRoot, dir);

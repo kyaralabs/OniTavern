@@ -33,7 +33,12 @@ class MiniMaxTtsProvider {
     // MiniMax API doesn't provide a method to list user's cloned voices
     // so users need to manually input their custom cloned voice IDs
     static defaultVoices = [
-        { name: 'Unrestrained Young Man', voice_id: 'Chinese (Mandarin)_Unrestrained_Young_Man', lang: 'zh-CN', preview_url: null },
+        {
+            name: 'Unrestrained Young Man',
+            voice_id: 'Chinese (Mandarin)_Unrestrained_Young_Man',
+            lang: 'zh-CN',
+            preview_url: null,
+        },
     ];
 
     // default models (by MiniMax doc)
@@ -176,7 +181,7 @@ class MiniMaxTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -207,19 +212,19 @@ class MiniMaxTtsProvider {
         }
 
         // Check if already exists in custom models
-        if (this.settings.customModels.find(m => m.id === modelId)) {
+        if (this.settings.customModels.find((m) => m.id === modelId)) {
             toastr.error('Model ID already exists in custom models');
             return;
         }
 
         // Check if conflicts with default models
-        if (MiniMaxTtsProvider.defaultModels.find(m => m.id === modelId)) {
+        if (MiniMaxTtsProvider.defaultModels.find((m) => m.id === modelId)) {
             toastr.error('Model ID conflicts with default model. Please use a different model ID.');
             return;
         }
 
         // Check if conflicts with default model names
-        if (MiniMaxTtsProvider.defaultModels.find(m => m.name === modelName)) {
+        if (MiniMaxTtsProvider.defaultModels.find((m) => m.name === modelName)) {
             toastr.error('Model name conflicts with default model. Please use a different model name.');
             return;
         }
@@ -235,7 +240,7 @@ class MiniMaxTtsProvider {
     }
 
     removeCustomModel(modelId) {
-        this.settings.customModels = this.settings.customModels.filter(m => m.id !== modelId);
+        this.settings.customModels = this.settings.customModels.filter((m) => m.id !== modelId);
         this.updateCustomModelsDisplay();
         this.updateModelSelect(this.getAllModels());
         saveTtsProviderSettings();
@@ -254,19 +259,19 @@ class MiniMaxTtsProvider {
         }
 
         // Check if already exists in custom voices
-        if (this.settings.customVoices.find(v => v.voice_id === voiceId)) {
+        if (this.settings.customVoices.find((v) => v.voice_id === voiceId)) {
             toastr.error('Voice ID already exists in custom voices');
             return;
         }
 
         // Check if conflicts with default voices
-        if (MiniMaxTtsProvider.defaultVoices.find(v => v.voice_id === voiceId)) {
+        if (MiniMaxTtsProvider.defaultVoices.find((v) => v.voice_id === voiceId)) {
             toastr.error('Voice ID conflicts with default voice. Please use a different voice ID.');
             return;
         }
 
         // Check if conflicts with default voice names
-        if (MiniMaxTtsProvider.defaultVoices.find(v => v.name === voiceName)) {
+        if (MiniMaxTtsProvider.defaultVoices.find((v) => v.name === voiceName)) {
             toastr.error('Voice name conflicts with default voice. Please use a different voice name.');
             return;
         }
@@ -293,7 +298,7 @@ class MiniMaxTtsProvider {
 
     // Remove custom voice
     removeCustomVoice(voiceId) {
-        this.settings.customVoices = this.settings.customVoices.filter(v => v.voice_id !== voiceId);
+        this.settings.customVoices = this.settings.customVoices.filter((v) => v.voice_id !== voiceId);
         this.updateCustomVoicesDisplay();
         initVoiceMap(); // Update TTS extension voiceMap
         saveTtsProviderSettings();
@@ -317,7 +322,7 @@ class MiniMaxTtsProvider {
             return;
         }
 
-        this.settings.customModels.forEach(model => {
+        this.settings.customModels.forEach((model) => {
             const modelDiv = $('<div></div>').addClass('minimax-custom-item');
 
             const modelInfo = $('<div></div>').addClass('minimax-custom-item-info');
@@ -352,12 +357,14 @@ class MiniMaxTtsProvider {
             return;
         }
 
-        this.settings.customVoices.forEach(voice => {
+        this.settings.customVoices.forEach((voice) => {
             const voiceDiv = $('<div></div>').addClass('minimax-custom-item');
 
             const voiceInfo = $('<div></div>').addClass('minimax-custom-item-info');
             const voiceName = $('<div></div>').addClass('minimax-custom-item-name').text(voice.name);
-            const voiceDetails = $('<div></div>').addClass('minimax-custom-item-details').text(`(${voice.voice_id}) - ${voice.lang}`);
+            const voiceDetails = $('<div></div>')
+                .addClass('minimax-custom-item-details')
+                .text(`(${voice.voice_id}) - ${voice.lang}`);
             voiceInfo.append(voiceName).append(voiceDetails);
 
             const removeBtn = $('<button></button>')
@@ -394,30 +401,30 @@ class MiniMaxTtsProvider {
      */
     convertDisplayNameToLanguageCode(displayName) {
         const displayNameToCode = {
-            'Chinese': 'zh-CN',
+            Chinese: 'zh-CN',
             'Chinese,Yue': 'zh-TW',
-            'English': 'en-US',
-            'Japanese': 'ja-JP',
-            'Korean': 'ko-KR',
-            'French': 'fr-FR',
-            'German': 'de-DE',
-            'Spanish': 'es-ES',
-            'Portuguese': 'pt-BR',
-            'Italian': 'it-IT',
-            'Arabic': 'ar-SA',
-            'Russian': 'ru-RU',
-            'Turkish': 'tr-TR',
-            'Dutch': 'nl-NL',
-            'Ukrainian': 'uk-UA',
-            'Vietnamese': 'vi-VN',
-            'Indonesian': 'id-ID',
-            'Thai': 'th-TH',
-            'Polish': 'pl-PL',
-            'Romanian': 'ro-RO',
-            'Greek': 'el-GR',
-            'Czech': 'cs-CZ',
-            'Finnish': 'fi-FI',
-            'Hindi': 'hi-IN',
+            English: 'en-US',
+            Japanese: 'ja-JP',
+            Korean: 'ko-KR',
+            French: 'fr-FR',
+            German: 'de-DE',
+            Spanish: 'es-ES',
+            Portuguese: 'pt-BR',
+            Italian: 'it-IT',
+            Arabic: 'ar-SA',
+            Russian: 'ru-RU',
+            Turkish: 'tr-TR',
+            Dutch: 'nl-NL',
+            Ukrainian: 'uk-UA',
+            Vietnamese: 'vi-VN',
+            Indonesian: 'id-ID',
+            Thai: 'th-TH',
+            Polish: 'pl-PL',
+            Romanian: 'ro-RO',
+            Greek: 'el-GR',
+            Czech: 'cs-CZ',
+            Finnish: 'fi-FI',
+            Hindi: 'hi-IN',
         };
 
         return displayNameToCode[displayName] || displayName;
@@ -431,7 +438,7 @@ class MiniMaxTtsProvider {
         modelSelect.empty();
 
         // Add all models
-        models.forEach(model => {
+        models.forEach((model) => {
             const option = $('<option></option>');
             option.val(model.id);
             option.text(model.name);
@@ -439,7 +446,7 @@ class MiniMaxTtsProvider {
         });
 
         // Restore previous selection if it still exists
-        if (currentValue && models.find(m => m.id === currentValue)) {
+        if (currentValue && models.find((m) => m.id === currentValue)) {
             modelSelect.val(currentValue);
         }
     }
@@ -481,7 +488,7 @@ class MiniMaxTtsProvider {
             const oldPitch = parseFloat(this.settings.pitch);
             if (!isNaN(oldPitch)) {
                 // map old [0.5..1.0] to [-12..0], and [1.0..2.0] to [0..12] (old default was 1.0, new default is 0)
-                const newPitch = (oldPitch < 1.0) ? (oldPitch - 1.0) * 24 : (oldPitch - 1.0) * 12;
+                const newPitch = oldPitch < 1.0 ? (oldPitch - 1.0) * 24 : (oldPitch - 1.0) * 12;
                 this.settings.pitch = Math.max(-12, Math.min(12, Math.round(newPitch)));
                 console.info(`MiniMax TTS: Migrated pitch from ${oldPitch} to ${this.settings.pitch}`);
             } else {
@@ -583,7 +590,7 @@ class MiniMaxTtsProvider {
         }
 
         $('#api_key_minimax').toggleClass('success', !!secret_state[SECRET_KEYS.MINIMAX]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -611,7 +618,10 @@ class MiniMaxTtsProvider {
         try {
             await this.updateModelsAndVoices();
         } catch (error) {
-            console.warn('MiniMax TTS: Failed to fetch models/voices during ready check, will use all available:', error);
+            console.warn(
+                'MiniMax TTS: Failed to fetch models/voices during ready check, will use all available:',
+                error,
+            );
             // Even if API call fails, set all available values to ensure basic functionality
             this.availableModels = this.getAllModels();
             this.availableVoices = this.getAllVoices();
@@ -661,9 +671,7 @@ class MiniMaxTtsProvider {
             this.availableVoices = this.getAllVoices();
         }
 
-        const voice = this.availableVoices.find(voice =>
-            voice.voice_id === voiceName || voice.name === voiceName,
-        );
+        const voice = this.availableVoices.find((voice) => voice.voice_id === voiceName || voice.name === voiceName);
 
         if (!voice) {
             const error = new Error(`TTS Voice not found: ${voiceName}`);
@@ -757,11 +765,11 @@ class MiniMaxTtsProvider {
     // Get correct MIME type
     getAudioMimeType(format) {
         const mimeTypes = {
-            'mp3': 'audio/mpeg',
-            'wav': 'audio/wav',
-            'pcm': 'audio/pcm',
-            'flac': 'audio/flac',
-            'aac': 'audio/aac',
+            mp3: 'audio/mpeg',
+            wav: 'audio/wav',
+            pcm: 'audio/pcm',
+            flac: 'audio/flac',
+            aac: 'audio/aac',
         };
         return mimeTypes[format] || 'audio/mpeg';
     }
@@ -783,9 +791,21 @@ class MiniMaxTtsProvider {
             voiceId: voiceId,
             apiHost: this.settings.apiHost,
             model: this.settings.model || this.defaultSettings.model,
-            speed: clamp(Number(this.settings.speed) || this.defaultSettings.speed.default, this.defaultSettings.speed.min, this.defaultSettings.speed.max),
-            volume: clamp(Number(this.settings.volume) || this.defaultSettings.volume.default, this.defaultSettings.volume.min, this.defaultSettings.volume.max),
-            pitch: clamp(Math.round(Number(this.settings.pitch)) || this.defaultSettings.pitch.default, this.defaultSettings.pitch.min, this.defaultSettings.pitch.max),
+            speed: clamp(
+                Number(this.settings.speed) || this.defaultSettings.speed.default,
+                this.defaultSettings.speed.min,
+                this.defaultSettings.speed.max,
+            ),
+            volume: clamp(
+                Number(this.settings.volume) || this.defaultSettings.volume.default,
+                this.defaultSettings.volume.min,
+                this.defaultSettings.volume.max,
+            ),
+            pitch: clamp(
+                Math.round(Number(this.settings.pitch)) || this.defaultSettings.pitch.default,
+                this.defaultSettings.pitch.min,
+                this.defaultSettings.pitch.max,
+            ),
             audioSampleRate: Number(this.settings.audioSampleRate) || this.defaultSettings.audioSampleRate,
             bitrate: Number(this.settings.bitrate) || this.defaultSettings.bitrate,
             format: this.settings.format || this.defaultSettings.format,

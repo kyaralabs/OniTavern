@@ -17,7 +17,17 @@ import { favsToHotswap } from './RossAscends-mods.js';
 import { loader } from './action-loader.js';
 import { convertCharacterToPersona } from './personas.js';
 import { callGenericPopup, POPUP_TYPE } from './popup.js';
-import { createTagInput, getTagKeyForEntity, getTagsList, printTagList, tag_map, compareTagsForSort, removeTagFromMap, importTags, tag_import_setting } from './tags.js';
+import {
+    createTagInput,
+    getTagKeyForEntity,
+    getTagsList,
+    printTagList,
+    tag_map,
+    compareTagsForSort,
+    removeTagFromMap,
+    importTags,
+    tag_import_setting,
+} from './tags.js';
 import { t } from './i18n.js';
 
 /**
@@ -88,7 +98,9 @@ class CharacterContextMenu {
         });
 
         if (!mergeResponse.ok) {
-            mergeResponse.json().then(json => toastr.error(`Character not saved. Error: ${json.message}. Field: ${json.error}`));
+            mergeResponse
+                .json()
+                .then((json) => toastr.error(`Character not saved. Error: ${json.message}. Field: ${json.error}`));
         }
 
         const element = document.getElementById(`CharID${characterId}`);
@@ -160,7 +172,9 @@ class CharacterContextMenu {
             { id: 'character_context_menu_tag', callback: characterGroupOverlay.handleContextMenuTag },
         ];
 
-        contextMenuItems.forEach(contextMenuItem => document.getElementById(contextMenuItem.id).addEventListener('click', contextMenuItem.callback));
+        contextMenuItems.forEach((contextMenuItem) =>
+            document.getElementById(contextMenuItem.id).addEventListener('click', contextMenuItem.callback),
+        );
     }
 }
 
@@ -185,7 +199,7 @@ class BulkTagPopupHandler {
      *
      * Characters can be passed in with the show() call.
      */
-    constructor() { }
+    constructor() {}
 
     /**
      * Gets the HTML as a string that is going to be the popup for the bulk tag edit
@@ -246,20 +260,29 @@ class BulkTagPopupHandler {
 
         document.body.insertAdjacentHTML('beforeend', this.#getHtml());
 
-        const entities = this.characterIds.map(id => characterToEntity(characters[id], id)).filter(entity => entity.item !== undefined);
+        const entities = this.characterIds
+            .map((id) => characterToEntity(characters[id], id))
+            .filter((entity) => entity.item !== undefined);
         buildAvatarList($('#bulk_tags_avatars_block'), entities);
 
         // Print the tag list with all mutuable tags, marking them as removable. That is the initial fill
         printTagList($('#bulkTagList'), { tags: () => this.getMutualTags(), tagOptions: { removable: true } });
 
         // Tag input with resolvable list for the mutual tags to get redrawn, so that newly added tags get sorted correctly
-        createTagInput('#bulkTagInput', '#bulkTagList', { tags: () => this.getMutualTags(), tagOptions: { removable: true } });
+        createTagInput('#bulkTagInput', '#bulkTagList', {
+            tags: () => this.getMutualTags(),
+            tagOptions: { removable: true },
+        });
 
         document.querySelector('#bulk_tag_popup_reset').addEventListener('click', this.resetTags.bind(this));
         document.querySelector('#bulk_tag_popup_remove_mutual').addEventListener('click', this.removeMutual.bind(this));
         document.querySelector('#bulk_tag_popup_cancel').addEventListener('click', this.hide.bind(this));
-        document.querySelector('#bulk_tag_popup_import_all_tags').addEventListener('click', this.importAllTags.bind(this));
-        document.querySelector('#bulk_tag_popup_import_existing_tags').addEventListener('click', this.importExistingTags.bind(this));
+        document
+            .querySelector('#bulk_tag_popup_import_all_tags')
+            .addEventListener('click', this.importAllTags.bind(this));
+        document
+            .querySelector('#bulk_tag_popup_import_existing_tags')
+            .addEventListener('click', this.importExistingTags.bind(this));
     }
 
     /**
@@ -300,9 +323,9 @@ class BulkTagPopupHandler {
         }
 
         // Find mutual tags for multiple characters
-        const allTags = this.characterIds.map(cid => getTagsList(getTagKeyForEntity(cid)));
+        const allTags = this.characterIds.map((cid) => getTagsList(getTagKeyForEntity(cid)));
         const mutualTags = allTags.reduce((mutual, characterTags) =>
-            mutual.filter(tag => characterTags.some(cTag => cTag.id === tag.id)),
+            mutual.filter((tag) => characterTags.some((cTag) => cTag.id === tag.id)),
         );
 
         this.currentMutualTags = mutualTags.sort(compareTagsForSort);
@@ -431,11 +454,10 @@ class BulkEditOverlay {
     set state(newState) {
         if (this.#state === newState) return;
 
-        eventSource.emit(event_types.CHARACTER_GROUP_OVERLAY_STATE_CHANGE_BEFORE, newState)
-            .then(() => {
-                this.#state = newState;
-                eventSource.emit(event_types.CHARACTER_GROUP_OVERLAY_STATE_CHANGE_AFTER, this.state);
-            });
+        eventSource.emit(event_types.CHARACTER_GROUP_OVERLAY_STATE_CHANGE_BEFORE, newState).then(() => {
+            this.#state = newState;
+            eventSource.emit(event_types.CHARACTER_GROUP_OVERLAY_STATE_CHANGE_AFTER, this.state);
+        });
     }
 
     get isLongPress() {
@@ -468,8 +490,7 @@ class BulkEditOverlay {
     }
 
     constructor() {
-        if (bulkEditOverlayInstance instanceof BulkEditOverlay)
-            return bulkEditOverlayInstance;
+        if (bulkEditOverlayInstance instanceof BulkEditOverlay) return bulkEditOverlayInstance;
 
         this.container = document.getElementById(BulkEditOverlay.containerId);
 
@@ -480,12 +501,12 @@ class BulkEditOverlay {
     /**
      * Set the overlay to browse mode
      */
-    browseState = () => this.state = BulkEditOverlayState.browse;
+    browseState = () => (this.state = BulkEditOverlayState.browse);
 
     /**
      * Set the overlay to select mode
      */
-    selectState = () => this.state = BulkEditOverlayState.select;
+    selectState = () => (this.state = BulkEditOverlayState.select);
 
     /**
      * Set up a Sortable grid for the loaded page
@@ -494,14 +515,14 @@ class BulkEditOverlay {
         this.browseState();
 
         const elements = this.#getEnabledElements();
-        elements.forEach(element => element.addEventListener('touchstart', this.handleHold));
-        elements.forEach(element => element.addEventListener('mousedown', this.handleHold));
-        elements.forEach(element => element.addEventListener('contextmenu', this.handleDefaultContextMenu));
+        elements.forEach((element) => element.addEventListener('touchstart', this.handleHold));
+        elements.forEach((element) => element.addEventListener('mousedown', this.handleHold));
+        elements.forEach((element) => element.addEventListener('contextmenu', this.handleDefaultContextMenu));
 
-        elements.forEach(element => element.addEventListener('touchend', this.handleLongPressEnd));
-        elements.forEach(element => element.addEventListener('mouseup', this.handleLongPressEnd));
-        elements.forEach(element => element.addEventListener('dragend', this.handleLongPressEnd));
-        elements.forEach(element => element.addEventListener('touchmove', this.handleLongPressEnd));
+        elements.forEach((element) => element.addEventListener('touchend', this.handleLongPressEnd));
+        elements.forEach((element) => element.addEventListener('mouseup', this.handleLongPressEnd));
+        elements.forEach((element) => element.addEventListener('dragend', this.handleLongPressEnd));
+        elements.forEach((element) => element.addEventListener('touchmove', this.handleLongPressEnd));
 
         // Cohee: It only triggers when clicking on a margin between the elements?
         // Feel free to fix or remove this, I'm not sure how to.
@@ -534,7 +555,7 @@ class BulkEditOverlay {
                 break;
         }
 
-        this.stateChangeCallbacks.forEach(callback => callback(this.state));
+        this.stateChangeCallbacks.forEach((callback) => callback(this.state));
     };
 
     /**
@@ -579,7 +600,7 @@ class BulkEditOverlay {
 
         let cancel = false;
 
-        const cancelHold = (event) => cancel = true;
+        const cancelHold = (event) => (cancel = true);
         this.container.addEventListener('mouseup', cancelHold);
         this.container.addEventListener('touchend', cancelHold);
 
@@ -629,23 +650,38 @@ class BulkEditOverlay {
         event.stopPropagation();
     };
 
-    #enableClickEventsForGroups = () => this.#getDisabledElements().forEach((element) => element.removeEventListener('click', this.#stopEventPropagation));
+    #enableClickEventsForGroups = () =>
+        this.#getDisabledElements().forEach((element) =>
+            element.removeEventListener('click', this.#stopEventPropagation),
+        );
 
-    #disableClickEventsForGroups = () => this.#getDisabledElements().forEach((element) => element.addEventListener('click', this.#stopEventPropagation));
+    #disableClickEventsForGroups = () =>
+        this.#getDisabledElements().forEach((element) => element.addEventListener('click', this.#stopEventPropagation));
 
-    #enableClickEventsForCharacters = () => this.#getEnabledElements().forEach(element => element.removeEventListener('click', this.toggleCharacterSelected));
+    #enableClickEventsForCharacters = () =>
+        this.#getEnabledElements().forEach((element) =>
+            element.removeEventListener('click', this.toggleCharacterSelected),
+        );
 
-    #disableClickEventsForCharacters = () => this.#getEnabledElements().forEach(element => element.addEventListener('click', this.toggleCharacterSelected));
+    #disableClickEventsForCharacters = () =>
+        this.#getEnabledElements().forEach((element) =>
+            element.addEventListener('click', this.toggleCharacterSelected),
+        );
 
-    #enableBulkEditButtonHighlight = () => document.getElementById('bulkEditButton').classList.add('bulk_edit_overlay_active');
+    #enableBulkEditButtonHighlight = () =>
+        document.getElementById('bulkEditButton').classList.add('bulk_edit_overlay_active');
 
-    #disableBulkEditButtonHighlight = () => document.getElementById('bulkEditButton').classList.remove('bulk_edit_overlay_active');
+    #disableBulkEditButtonHighlight = () =>
+        document.getElementById('bulkEditButton').classList.remove('bulk_edit_overlay_active');
 
     #getEnabledElements = () => [...this.container.getElementsByClassName(BulkEditOverlay.characterClass)];
 
-    #getDisabledElements = () => [...this.container.getElementsByClassName(BulkEditOverlay.groupClass), ...this.container.getElementsByClassName(BulkEditOverlay.bogusFolderClass)];
+    #getDisabledElements = () => [
+        ...this.container.getElementsByClassName(BulkEditOverlay.groupClass),
+        ...this.container.getElementsByClassName(BulkEditOverlay.bogusFolderClass),
+    ];
 
-    toggleCharacterSelected = event => {
+    toggleCharacterSelected = (event) => {
         event.stopPropagation();
 
         const character = event.currentTarget;
@@ -696,7 +732,9 @@ class BulkEditOverlay {
         const characterId = Number(character.getAttribute('data-chid'));
 
         const select = !this.selectedCharacters.includes(characterId);
-        const legacyBulkEditCheckbox = /** @type {HTMLInputElement} */ (character.querySelector('.' + BulkEditOverlay.legacySelectedClass));
+        const legacyBulkEditCheckbox = /** @type {HTMLInputElement} */ (
+            character.querySelector('.' + BulkEditOverlay.legacySelectedClass)
+        );
 
         if (select) {
             character.classList.add(BulkEditOverlay.selectedClass);
@@ -705,7 +743,7 @@ class BulkEditOverlay {
         } else {
             character.classList.remove(BulkEditOverlay.selectedClass);
             if (legacyBulkEditCheckbox) legacyBulkEditCheckbox.checked = false;
-            this.#selectedCharacters = this.#selectedCharacters.filter(item => characterId !== item);
+            this.#selectedCharacters = this.#selectedCharacters.filter((item) => characterId !== item);
         }
 
         this.updateSelectedCount();
@@ -735,10 +773,14 @@ class BulkEditOverlay {
      */
     toggleCharactersInRange = (currentCharacter, select) => {
         const currentCharacterId = Number(currentCharacter.getAttribute('data-chid'));
-        const characters = Array.from(document.querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.characterClass));
+        const characters = Array.from(
+            document.querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.characterClass),
+        );
 
-        const startIndex = characters.findIndex(c => Number(c.getAttribute('data-chid')) === Number(this.lastSelected.characterId));
-        const endIndex = characters.findIndex(c => Number(c.getAttribute('data-chid')) === currentCharacterId);
+        const startIndex = characters.findIndex(
+            (c) => Number(c.getAttribute('data-chid')) === Number(this.lastSelected.characterId),
+        );
+        const endIndex = characters.findIndex((c) => Number(c.getAttribute('data-chid')) === currentCharacterId);
 
         for (let i = Math.min(startIndex, endIndex); i <= Math.max(startIndex, endIndex); i++) {
             const character = characters[i];
@@ -747,7 +789,10 @@ class BulkEditOverlay {
 
             // Only toggle the character if it wasn't on the state we have are toggling towards.
             // Also doing a weird type check, because typescript checker doesn't like the return of 'querySelectorAll'.
-            if ((select && !isCharacterSelected || !select && isCharacterSelected) && character instanceof HTMLElement) {
+            if (
+                ((select && !isCharacterSelected) || (!select && isCharacterSelected)) &&
+                character instanceof HTMLElement
+            ) {
                 this.toggleSingleCharacter(character, { markState: currentCharacterId == characterId });
             }
         }
@@ -791,9 +836,10 @@ class BulkEditOverlay {
      *
      * @returns {Promise<number>}
      */
-    handleContextMenuDuplicate = () => Promise.all(this.selectedCharacters.map(async characterId => CharacterContextMenu.duplicate(characterId)))
-        .then(() => getCharacters())
-        .then(() => this.browseState());
+    handleContextMenuDuplicate = () =>
+        Promise.all(this.selectedCharacters.map(async (characterId) => CharacterContextMenu.duplicate(characterId)))
+            .then(() => getCharacters())
+            .then(() => this.browseState());
 
     /**
      * Sequentially handle all character-to-persona conversions.
@@ -841,26 +887,27 @@ class BulkEditOverlay {
         const characterIds = this.selectedCharacters;
         const popupContent = $(BulkEditOverlay.#getDeletePopupContentHtml(characterIds));
         const checkbox = popupContent.find('#del_char_checkbox');
-        const promise = callGenericPopup(popupContent, POPUP_TYPE.CONFIRM)
-            .then((accept) => {
-                if (!accept) return;
+        const promise = callGenericPopup(popupContent, POPUP_TYPE.CONFIRM).then((accept) => {
+            if (!accept) return;
 
-                const deleteChats = checkbox.prop('checked') ?? false;
+            const deleteChats = checkbox.prop('checked') ?? false;
 
-                const loaderHandle = loader.show({
-                    slug: 'bulk-delete',
-                    title: t`Bulk Delete`,
-                    message: t`Deleting ${characterIds.length} character(s)…`,
-                    toastMode: loader.ToastMode.STATIC,
-                });
-                const avatarList = characterIds.map(id => characters[id]?.avatar).filter(a => a);
-                return CharacterContextMenu.delete(avatarList, deleteChats)
-                    .then(() => this.browseState())
-                    .finally(() => loaderHandle.hide());
+            const loaderHandle = loader.show({
+                slug: 'bulk-delete',
+                title: t`Bulk Delete`,
+                message: t`Deleting ${characterIds.length} character(s)…`,
+                toastMode: loader.ToastMode.STATIC,
             });
+            const avatarList = characterIds.map((id) => characters[id]?.avatar).filter((a) => a);
+            return CharacterContextMenu.delete(avatarList, deleteChats)
+                .then(() => this.browseState())
+                .finally(() => loaderHandle.hide());
+        });
 
         // At this moment the popup is already changed in the dom, but not yet closed/resolved. We build the avatar list here
-        const entities = characterIds.map(id => characterToEntity(characters[id], id)).filter(entity => entity.item !== undefined);
+        const entities = characterIds
+            .map((id) => characterToEntity(characters[id], id))
+            .filter((entity) => entity.item !== undefined);
         buildAvatarList($('#bulk_delete_avatars_block'), entities);
 
         return promise;
@@ -874,15 +921,16 @@ class BulkEditOverlay {
         this.browseState();
     };
 
-    addStateChangeCallback = callback => this.stateChangeCallbacks.push(callback);
+    addStateChangeCallback = (callback) => this.stateChangeCallbacks.push(callback);
 
     /**
      * Clears internal character storage and
      * removes visual highlight.
      */
     clearSelectedCharacters = () => {
-        document.querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.selectedClass)
-            .forEach(element => element.classList.remove(BulkEditOverlay.selectedClass));
+        document
+            .querySelectorAll('#' + BulkEditOverlay.containerId + ' .' + BulkEditOverlay.selectedClass)
+            .forEach((element) => element.classList.remove(BulkEditOverlay.selectedClass));
         this.selectedCharacters.length = 0;
     };
 }

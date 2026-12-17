@@ -19,13 +19,13 @@ describe('ComfyUI generation', () => {
         app.use(express.json());
         app.use(router);
         server = app.listen(0, '127.0.0.1');
-        await new Promise(resolve => server.once('listening', resolve));
+        await new Promise((resolve) => server.once('listening', resolve));
         const address = server.address();
         baseUrl = `http://127.0.0.1:${address.port}`;
     });
 
     afterAll(async () => {
-        await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+        await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     });
 
     beforeEach(() => {

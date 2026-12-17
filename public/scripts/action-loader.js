@@ -143,7 +143,9 @@ export class ActionLoaderHandle {
 
         // Warn if non-blocking loader has no toast - it won't be visible to the user
         if (!blocking && toastMode === ActionLoaderToastMode.NONE && !overlayContent) {
-            console.warn('[ActionLoader] Non-blocking loader created without a toast. This loader will not be visible to the user.');
+            console.warn(
+                '[ActionLoader] Non-blocking loader created without a toast. This loader will not be visible to the user.',
+            );
         }
 
         // Show the blocking loader overlay if this is the first blocking handle
@@ -568,13 +570,16 @@ async function hideOverlay() {
         }
 
         // Check if transitions are enabled on spinner (which has the transition property)
-        const transitionDuration = spinner.length && spinner[0] ? getComputedStyle(spinner[0]).transitionDuration : '0s';
+        const transitionDuration =
+            spinner.length && spinner[0] ? getComputedStyle(spinner[0]).transitionDuration : '0s';
         const hasTransitions = parseFloat(transitionDuration) > 0;
 
         if (hasTransitions) {
             Promise.race([
                 new Promise((r) => setTimeout(r, 500)), // Fallback timeout
-                new Promise((r) => loaderElement.one('transitionend webkitTransitionEnd oTransitionEnd MSTransitionEnd', r)),
+                new Promise((r) =>
+                    loaderElement.one('transitionend webkitTransitionEnd oTransitionEnd MSTransitionEnd', r),
+                ),
             ]).finally(cleanup);
         } else {
             cleanup();
@@ -586,7 +591,8 @@ async function hideOverlay() {
             // If it's present, we remove it once and then it's gone.
             yoinkPreloader();
 
-            loaderPopup.complete(POPUP_RESULT.AFFIRMATIVE)
+            loaderPopup
+                .complete(POPUP_RESULT.AFFIRMATIVE)
                 .catch((err) => console.error('Error completing loaderPopup:', err))
                 .finally(() => {
                     loaderPopup = null;
@@ -596,8 +602,8 @@ async function hideOverlay() {
 
         // Apply the blur styles to the entire loader element
         loaderElement.css({
-            'filter': 'blur(15px)',
-            'opacity': '0',
+            filter: 'blur(15px)',
+            opacity: '0',
         });
     });
 }

@@ -44,7 +44,12 @@ describe('startup clean-up of Text Completion secrets', () => {
             { api_key_tabby: key('tabby'), api_key_mancer: key('mancer'), api_key_openai: key('openai') },
         );
         // The Text Completion keys stay until the browser saves the migrated settings.
-        expect(result).toEqual({ api_key_custom: key('tabby'), api_key_tabby: key('tabby'), api_key_mancer: key('mancer'), api_key_openai: key('openai') });
+        expect(result).toEqual({
+            api_key_custom: key('tabby'),
+            api_key_tabby: key('tabby'),
+            api_key_mancer: key('mancer'),
+            api_key_openai: key('openai'),
+        });
     });
 
     test('gives the same result at a second startup, then deletes the keys once the settings are migrated', () => {
@@ -56,14 +61,25 @@ describe('startup clean-up of Text Completion secrets', () => {
         };
         write('settings.json', { main_api: 'textgenerationwebui', textgenerationwebui_settings: { type: 'tabby' } });
         write('secrets.json', { api_key_tabby: key('tabby'), api_key_mancer: key('mancer') });
-        expect(run()).toEqual({ api_key_custom: key('tabby'), api_key_tabby: key('tabby'), api_key_mancer: key('mancer') });
-        expect(run()).toEqual({ api_key_custom: key('tabby'), api_key_tabby: key('tabby'), api_key_mancer: key('mancer') });
+        expect(run()).toEqual({
+            api_key_custom: key('tabby'),
+            api_key_tabby: key('tabby'),
+            api_key_mancer: key('mancer'),
+        });
+        expect(run()).toEqual({
+            api_key_custom: key('tabby'),
+            api_key_tabby: key('tabby'),
+            api_key_mancer: key('mancer'),
+        });
         write('settings.json', { main_api: 'openai' });
         expect(run()).toEqual({ api_key_custom: key('tabby') });
     });
 
     test('gives KoboldAI Classic users the KoboldCpp key', () => {
-        const result = runCleanUp({ main_api: 'kobold' }, { api_key_koboldcpp: key('kobold'), api_key_custom: key('custom') });
+        const result = runCleanUp(
+            { main_api: 'kobold' },
+            { api_key_koboldcpp: key('kobold'), api_key_custom: key('custom') },
+        );
         expect(result.api_key_custom).toEqual([{ ...key('custom')[0], active: false }, ...key('kobold')]);
     });
 
@@ -87,17 +103,24 @@ describe('startup clean-up of Text Completion secrets', () => {
         const tabbyKeys = [...key('tabby'), { id: 'id-tabby-2', value: 'tabby-2', label: 'tabby-2', active: false }];
         const settings = {
             main_api: 'openai',
-            extension_settings: { connectionManager: { profiles: [
-                { id: 'p1', mode: 'tc', api: 'tabby', 'secret-id': 'id-tabby-2' },
-                { id: 'p2', mode: 'tc', api: 'kcpp' },
-            ] } },
+            extension_settings: {
+                connectionManager: {
+                    profiles: [
+                        { id: 'p1', mode: 'tc', api: 'tabby', 'secret-id': 'id-tabby-2' },
+                        { id: 'p2', mode: 'tc', api: 'kcpp' },
+                    ],
+                },
+            },
         };
         const result = runCleanUp(settings, { api_key_tabby: tabbyKeys, api_key_koboldcpp: key('kobold') });
         expect(result.api_key_custom).toEqual([
             { ...tabbyKeys[1], active: false },
             { ...key('kobold')[0], active: false },
         ]);
-        expect(settings.extension_settings.connectionManager.profiles.map(p => p['secret-id'])).toEqual(['id-tabby-2', 'id-kobold']);
+        expect(settings.extension_settings.connectionManager.profiles.map((p) => p['secret-id'])).toEqual([
+            'id-tabby-2',
+            'id-kobold',
+        ]);
     });
 
     test('copies nothing when Chat Completion was already selected', () => {

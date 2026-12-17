@@ -71,7 +71,7 @@ class VolcengineTtsProvider {
     }
 
     dispose() {
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.removeListener(event, this.handler);
         });
     }
@@ -80,7 +80,7 @@ class VolcengineTtsProvider {
         const text = 'Hello! Nice to meet you!';
         const audio = await this.generateTts(text, voice);
         const audioElement = new Audio(URL.createObjectURL(await audio.blob()));
-        audioElement.play().catch(e => console.error('Error playing audio:', e));
+        audioElement.play().catch((e) => console.error('Error playing audio:', e));
     }
 
     async fetchTtsVoiceObjects() {
@@ -134,7 +134,7 @@ class VolcengineTtsProvider {
 
     async getVoice(voiceName) {
         const allVoices = this.getAllVoices();
-        return allVoices.find(voice => voice.name == voiceName);
+        return allVoices.find((voice) => voice.name == voiceName);
     }
 
     getAllVoices() {
@@ -208,7 +208,6 @@ class VolcengineTtsProvider {
         // Ensure custom configuration arrays exist
         if (!this.settings.customVoices) this.settings.customVoices = [];
 
-
         this.populateVoices();
 
         // Speed control - range and number inputs
@@ -231,12 +230,14 @@ class VolcengineTtsProvider {
             this.changeTTSSettings();
         });
 
-        $('#volcengine-tts-provider-endpoint').val(this.settings.provider_endpoint).on('change', this.onSettingsChange.bind(this));
+        $('#volcengine-tts-provider-endpoint')
+            .val(this.settings.provider_endpoint)
+            .on('change', this.onSettingsChange.bind(this));
 
         // Initialize secret keys UI
         $('#volcengine-tts-app-id').toggleClass('success', !!secret_state[SECRET_KEYS.VOLCENGINE_APP_ID]);
         $('#volcengine-tts-access-key').toggleClass('success', !!secret_state[SECRET_KEYS.VOLCENGINE_ACCESS_KEY]);
-        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach(event => {
+        [event_types.SECRET_WRITTEN, event_types.SECRET_DELETED, event_types.SECRET_ROTATED].forEach((event) => {
             eventSource.on(event, this.handler);
         });
 
@@ -268,11 +269,12 @@ class VolcengineTtsProvider {
             return;
         }
 
-        const confirm = await Popup.show.confirm(`Are you sure you want to delete the selected voice ${selectedVoiceName}?`);
+        const confirm = await Popup.show.confirm(
+            `Are you sure you want to delete the selected voice ${selectedVoiceName}?`,
+        );
         if (!confirm) {
             return;
         }
-
 
         const voiceIndex = this.settings.customVoices.indexOf(selectedVoiceName);
         if (voiceIndex !== -1) {
@@ -298,11 +300,11 @@ class VolcengineTtsProvider {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify({
-                'provider_endpoint': this.settings.provider_endpoint,
-                'resource_id': this.settings.resource_id,
-                'text': text,
-                'voice_speaker': voice_speaker,
-                'speed': this.settings.speed,
+                provider_endpoint: this.settings.provider_endpoint,
+                resource_id: this.settings.resource_id,
+                text: text,
+                voice_speaker: voice_speaker,
+                speed: this.settings.speed,
             }),
         });
         if (!response.ok) {

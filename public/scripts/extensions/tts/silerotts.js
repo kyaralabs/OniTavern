@@ -51,7 +51,9 @@ class SileroTtsProvider {
         }
 
         $('#silero_tts_endpoint').val(this.settings.provider_endpoint);
-        $('#silero_tts_endpoint').on('input', () => { this.onSettingsChange(); });
+        $('#silero_tts_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
         this.refreshSession();
 
         await this.checkReady();
@@ -80,9 +82,7 @@ class SileroTtsProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            sileroVoice => sileroVoice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((sileroVoice) => sileroVoice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -108,21 +108,18 @@ class SileroTtsProvider {
 
     async fetchTtsGeneration(inputText, voiceId) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
-        const response = await fetch(
-            `${this.settings.provider_endpoint}/generate`,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Cache-Control': 'no-cache',  // Added this line to disable caching of file so new files are always played - Rolyat 7/7/23
-                },
-                body: JSON.stringify({
-                    'text': inputText,
-                    'speaker': voiceId,
-                    'session': 'sillytavern',
-                }),
+        const response = await fetch(`${this.settings.provider_endpoint}/generate`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-cache', // Added this line to disable caching of file so new files are always played - Rolyat 7/7/23
             },
-        );
+            body: JSON.stringify({
+                text: inputText,
+                speaker: voiceId,
+                session: 'sillytavern',
+            }),
+        });
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
@@ -133,19 +130,16 @@ class SileroTtsProvider {
     async initSession() {
         console.info('Silero TTS: requesting new session');
         try {
-            const response = await fetch(
-                `${this.settings.provider_endpoint}/session`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Cache-Control': 'no-cache',
-                    },
-                    body: JSON.stringify({
-                        'path': 'sillytavern',
-                    }),
+            const response = await fetch(`${this.settings.provider_endpoint}/session`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Cache-Control': 'no-cache',
                 },
-            );
+                body: JSON.stringify({
+                    path: 'sillytavern',
+                }),
+            });
 
             if (!response.ok && response.status !== 404) {
                 throw new Error(`HTTP ${response.status}: ${await response.text()}`);

@@ -16,11 +16,29 @@ import {
 import { FILTER_TYPES, FILTER_STATES, DEFAULT_FILTER_STATE, isFilterState, FilterHelper } from './filters.js';
 
 import { groupCandidatesFilter, groupMembersFilter, groups, selected_group } from './group-chats.js';
-import { download, onlyUnique, parseJsonFile, uuidv4, getSortableDelay, flashHighlight, equalsIgnoreCaseAndAccents, includesIgnoreCaseAndAccents, removeFromArray, getFreeName, debounce, findChar, escapeHtml } from './utils.js';
+import {
+    download,
+    onlyUnique,
+    parseJsonFile,
+    uuidv4,
+    getSortableDelay,
+    flashHighlight,
+    equalsIgnoreCaseAndAccents,
+    includesIgnoreCaseAndAccents,
+    removeFromArray,
+    getFreeName,
+    debounce,
+    findChar,
+    escapeHtml,
+} from './utils.js';
 import { power_user } from './power-user.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from './slash-commands/SlashCommandArgument.js';
+import {
+    ARGUMENT_TYPE,
+    SlashCommandArgument,
+    SlashCommandNamedArgument,
+} from './slash-commands/SlashCommandArgument.js';
 import { isMobile } from './RossAscends-mods.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { debounce_timeout } from './constants.js';
@@ -133,9 +151,7 @@ function getVisibleAvatarsForGroupContext(type, currentGroup) {
         case tag_filter_type.group_members_list:
             return currentGroup.members;
         case tag_filter_type.group_candidates_list:
-            return characters
-                .filter(c => !currentGroup.members.includes(c.avatar))
-                .map(c => c.avatar);
+            return characters.filter((c) => !currentGroup.members.includes(c.avatar)).map((c) => c.avatar);
         default:
             console.warn('getVisibleAvatarsForGroupContext got invalid type, expected 1 or 2, got ', type);
             return [];
@@ -149,7 +165,7 @@ function getVisibleAvatarsForGroupContext(type, currentGroup) {
  * @returns {object[]} Filtered array of actionable tags
  */
 function filterActionableTagsForGroupContext(actionTags) {
-    return actionTags.filter(tag => {
+    return actionTags.filter((tag) => {
         // Always show Favorites
         if (tag.id === ACTIONABLE_TAGS.FAV.id) {
             return true;
@@ -265,12 +281,62 @@ export const tag_sort_mode = {
  * Tags without `filter_state` (VIEW, HINT, UNFILTER) are action buttons only.
  */
 const ACTIONABLE_TAGS = {
-    FAV: { id: '1', sort_order: 1, name: 'Show only favorites', color: 'rgba(255, 255, 0, 0.5)', filter_state: undefined, action: filterByFav, icon: 'fa-solid fa-star', class: 'filterByFavorites' },
-    GROUP: { id: '0', sort_order: 2, name: 'Show only groups', color: 'rgba(100, 100, 100, 0.5)', filter_state: undefined, action: filterByGroups, icon: 'fa-solid fa-users', class: 'filterByGroups' },
-    FOLDER: { id: '4', sort_order: 3, name: 'Show only folders', color: 'rgba(120, 120, 120, 0.5)', filter_state: undefined, action: filterByFolder, icon: 'fa-solid fa-folder-plus', class: 'filterByFolder' },
-    VIEW: { id: '2', sort_order: 4, name: 'Manage tags', color: 'rgba(150, 100, 100, 0.5)', action: onViewTagsListClick, icon: 'fa-solid fa-gear', class: 'manageTags' },
-    HINT: { id: '3', sort_order: 5, name: 'Show Tag List', color: 'rgba(150, 100, 100, 0.5)', action: onTagListHintClick, icon: 'fa-solid fa-tags', class: 'showTagList' },
-    UNFILTER: { id: '5', sort_order: 6, name: 'Clear all filters', action: onClearAllFiltersClick, icon: 'fa-solid fa-filter-circle-xmark', class: 'clearAllFilters' },
+    FAV: {
+        id: '1',
+        sort_order: 1,
+        name: 'Show only favorites',
+        color: 'rgba(255, 255, 0, 0.5)',
+        filter_state: undefined,
+        action: filterByFav,
+        icon: 'fa-solid fa-star',
+        class: 'filterByFavorites',
+    },
+    GROUP: {
+        id: '0',
+        sort_order: 2,
+        name: 'Show only groups',
+        color: 'rgba(100, 100, 100, 0.5)',
+        filter_state: undefined,
+        action: filterByGroups,
+        icon: 'fa-solid fa-users',
+        class: 'filterByGroups',
+    },
+    FOLDER: {
+        id: '4',
+        sort_order: 3,
+        name: 'Show only folders',
+        color: 'rgba(120, 120, 120, 0.5)',
+        filter_state: undefined,
+        action: filterByFolder,
+        icon: 'fa-solid fa-folder-plus',
+        class: 'filterByFolder',
+    },
+    VIEW: {
+        id: '2',
+        sort_order: 4,
+        name: 'Manage tags',
+        color: 'rgba(150, 100, 100, 0.5)',
+        action: onViewTagsListClick,
+        icon: 'fa-solid fa-gear',
+        class: 'manageTags',
+    },
+    HINT: {
+        id: '3',
+        sort_order: 5,
+        name: 'Show Tag List',
+        color: 'rgba(150, 100, 100, 0.5)',
+        action: onTagListHintClick,
+        icon: 'fa-solid fa-tags',
+        class: 'showTagList',
+    },
+    UNFILTER: {
+        id: '5',
+        sort_order: 6,
+        name: 'Clear all filters',
+        action: onClearAllFiltersClick,
+        icon: 'fa-solid fa-filter-circle-xmark',
+        class: 'clearAllFilters',
+    },
 };
 
 /**
@@ -284,8 +350,7 @@ const TAG_ID_TO_FILTER_TYPE = new Map([
 ]);
 
 /** @type {{[key: string]: Tag}} An optional list of actionables that can be utilized by extensions */
-const InListActionable = {
-};
+const InListActionable = {};
 
 /** @type {Tag[]} A list of default tags */
 const DEFAULT_TAGS = [
@@ -312,8 +377,22 @@ const DEFAULT_TAGS = [
  * The list of all possible tag folder types
  */
 const TAG_FOLDER_TYPES = {
-    OPEN: { icon: '✔', class: 'folder_open', fa_icon: 'fa-folder-open', tooltip: 'Open Folder (Show all characters even if not selected)', color: 'green', size: '1' },
-    CLOSED: { icon: '👁', class: 'folder_closed', fa_icon: 'fa-eye-slash', tooltip: 'Closed Folder (Hide all characters unless selected)', color: 'lightgoldenrodyellow', size: '0.7' },
+    OPEN: {
+        icon: '✔',
+        class: 'folder_open',
+        fa_icon: 'fa-folder-open',
+        tooltip: 'Open Folder (Show all characters even if not selected)',
+        color: 'green',
+        size: '1',
+    },
+    CLOSED: {
+        icon: '👁',
+        class: 'folder_closed',
+        fa_icon: 'fa-eye-slash',
+        tooltip: 'Closed Folder (Hide all characters unless selected)',
+        color: 'lightgoldenrodyellow',
+        size: '0.7',
+    },
     NONE: { icon: '✕', class: 'no_folder', tooltip: 'No Folder', color: 'red', size: '1' },
 };
 const TAG_FOLDER_DEFAULT_TYPE = 'NONE';
@@ -364,10 +443,13 @@ let expanded_tags_cache = [];
  * @param {Boolean} [param1.filterHidden] Optional switch with which filtering out hidden items (from closed folders) can be disabled.
  * @returns The filtered list of entities
  */
-function filterByTagState(entities, { globalDisplayFilters = false, subForEntity = undefined, filterHidden = true } = {}) {
+function filterByTagState(
+    entities,
+    { globalDisplayFilters = false, subForEntity = undefined, filterHidden = true } = {},
+) {
     const filterData = structuredClone(entitiesFilter.getFilterData(FILTER_TYPES.TAG));
 
-    entities = entities.filter(entity => {
+    entities = entities.filter((entity) => {
         if (entity.type === 'tag') {
             // Remove folders that are already filtered on
             if (filterData.selected.includes(entity.id) || filterData.excluded.includes(entity.id)) {
@@ -380,11 +462,19 @@ function filterByTagState(entities, { globalDisplayFilters = false, subForEntity
 
     if (globalDisplayFilters) {
         // Prepare some data for caching and performance
-        const closedFolders = entities.filter(x => x.type === 'tag' && TAG_FOLDER_TYPES[x.item.folder_type] === TAG_FOLDER_TYPES.CLOSED);
+        const closedFolders = entities.filter(
+            (x) => x.type === 'tag' && TAG_FOLDER_TYPES[x.item.folder_type] === TAG_FOLDER_TYPES.CLOSED,
+        );
 
-        entities = entities.filter(entity => {
+        entities = entities.filter((entity) => {
             // Hide entities that are in a closed folder, unless that one is opened
-            if (filterHidden && entity.type !== 'tag' && closedFolders.some(f => entitiesFilter.isElementTagged(entity, f.id) && !filterData.selected.includes(f.id))) {
+            if (
+                filterHidden &&
+                entity.type !== 'tag' &&
+                closedFolders.some(
+                    (f) => entitiesFilter.isElementTagged(entity, f.id) && !filterData.selected.includes(f.id),
+                )
+            ) {
                 return false;
             }
 
@@ -417,16 +507,23 @@ function filterByTagState(entities, { globalDisplayFilters = false, subForEntity
 function filterTagSubEntities(tag, entities, { filterHidden = true } = {}) {
     const filterData = structuredClone(entitiesFilter.getFilterData(FILTER_TYPES.TAG));
 
-    const closedFolders = entities.filter(x => x.type === 'tag' && TAG_FOLDER_TYPES[x.item.folder_type] === TAG_FOLDER_TYPES.CLOSED);
+    const closedFolders = entities.filter(
+        (x) => x.type === 'tag' && TAG_FOLDER_TYPES[x.item.folder_type] === TAG_FOLDER_TYPES.CLOSED,
+    );
 
-    entities = entities.filter(sub => {
+    entities = entities.filter((sub) => {
         // Filter out all tags and and all who isn't tagged for this item
         if (sub.type === 'tag' || !entitiesFilter.isElementTagged(sub, tag.id)) {
             return false;
         }
 
         // Hide entities that are in a closed folder, unless the closed folder is opened or we display a closed folder
-        if (filterHidden && sub.type !== 'tag' && TAG_FOLDER_TYPES[tag.folder_type] !== TAG_FOLDER_TYPES.CLOSED && closedFolders.some(f => entitiesFilter.isElementTagged(sub, f.id) && !filterData.selected.includes(f.id))) {
+        if (
+            filterHidden &&
+            sub.type !== 'tag' &&
+            TAG_FOLDER_TYPES[tag.folder_type] !== TAG_FOLDER_TYPES.CLOSED &&
+            closedFolders.some((f) => entitiesFilter.isElementTagged(sub, f.id) && !filterData.selected.includes(f.id))
+        ) {
             return false;
         }
 
@@ -452,9 +549,12 @@ function isBogusFolder(tag) {
  * @return {Tag[]} An array of open bogus folders
  */
 function getOpenBogusFolders() {
-    return entitiesFilter.getFilterData(FILTER_TYPES.TAG)?.selected
-        .map(tagId => tags.find(x => x.id === tagId))
-        .filter(isBogusFolder) ?? [];
+    return (
+        entitiesFilter
+            .getFilterData(FILTER_TYPES.TAG)
+            ?.selected.map((tagId) => tags.find((x) => x.id === tagId))
+            .filter(isBogusFolder) ?? []
+    );
 }
 
 /**
@@ -485,10 +585,15 @@ function chooseBogusFolder(source, tagId, remove = false) {
 
     // Instead of manually updating the filter conditions, we just "click" on the filter tag
     // We search inside which filter block we are located in and use that one
-    const FILTER_SELECTOR = ($(source).closest('#rm_characters_block') ?? $(source).closest('#rm_group_chats_block')).find('.rm_tag_filter');
+    const FILTER_SELECTOR = (
+        $(source).closest('#rm_characters_block') ?? $(source).closest('#rm_group_chats_block')
+    ).find('.rm_tag_filter');
     const tagElement = $(FILTER_SELECTOR).find(`.tag[id=${tagId}]`);
 
-    toggleTagThreeState(tagElement, { stateOverride: !remove ? FILTER_STATES.SELECTED : DEFAULT_FILTER_STATE, simulateClick: true });
+    toggleTagThreeState(tagElement, {
+        stateOverride: !remove ? FILTER_STATES.SELECTED : DEFAULT_FILTER_STATE,
+        simulateClick: true,
+    });
 }
 
 /**
@@ -507,8 +612,11 @@ function getTagBlock(tag, entities, hidden = 0, isUseless = false) {
 
     const template = FOLDER_TEMPLATE.clone();
     template.addClass(tagFolder.class);
-    template.attr({ 'tagid': tag.id, 'id': `BogusFolder${tag.id}` });
-    template.find('.avatar').css({ 'background-color': tag.color, 'color': tag.color2 }).attr('title', `[Folder] ${tag.name}`);
+    template.attr({ tagid: tag.id, id: `BogusFolder${tag.id}` });
+    template
+        .find('.avatar')
+        .css({ 'background-color': tag.color, color: tag.color2 })
+        .attr('title', `[Folder] ${tag.name}`);
     template.find('.ch_name').text(tag.name).attr('title', `[Folder] ${tag.name}`);
     template.find('.bogus_folder_hidden_counter').text(hidden > 0 ? `${hidden} hidden` : '');
     template.find('.bogus_folder_counter').text(`${count} ` + (count != 1 ? t`characters` : t`character`));
@@ -583,7 +691,13 @@ function determineTagFilterState(filterHelper, tag, isFilterActionable) {
  * @param {FilterHelper} filterHelper Instance of FilterHelper class.
  */
 function filterByFav(filterHelper) {
-    applyActionableTagFilter.call(this, filterHelper, ACTIONABLE_TAGS.FAV, FILTER_TYPES.FAV, ACTIONABLE_FILTER_STORAGE_KEYS.FAV);
+    applyActionableTagFilter.call(
+        this,
+        filterHelper,
+        ACTIONABLE_TAGS.FAV,
+        FILTER_TYPES.FAV,
+        ACTIONABLE_FILTER_STORAGE_KEYS.FAV,
+    );
 }
 
 /**
@@ -591,7 +705,13 @@ function filterByFav(filterHelper) {
  * @param {FilterHelper} filterHelper Instance of FilterHelper class.
  */
 function filterByGroups(filterHelper) {
-    applyActionableTagFilter.call(this, filterHelper, ACTIONABLE_TAGS.GROUP, FILTER_TYPES.GROUP, ACTIONABLE_FILTER_STORAGE_KEYS.GROUP);
+    applyActionableTagFilter.call(
+        this,
+        filterHelper,
+        ACTIONABLE_TAGS.GROUP,
+        FILTER_TYPES.GROUP,
+        ACTIONABLE_FILTER_STORAGE_KEYS.GROUP,
+    );
 }
 
 /**
@@ -606,7 +726,13 @@ function filterByFolder(filterHelper) {
         return;
     }
 
-    applyActionableTagFilter.call(this, filterHelper, ACTIONABLE_TAGS.FOLDER, FILTER_TYPES.FOLDER, ACTIONABLE_FILTER_STORAGE_KEYS.FOLDER);
+    applyActionableTagFilter.call(
+        this,
+        filterHelper,
+        ACTIONABLE_TAGS.FOLDER,
+        FILTER_TYPES.FOLDER,
+        ACTIONABLE_FILTER_STORAGE_KEYS.FOLDER,
+    );
 }
 
 function loadTagsSettings(settings) {
@@ -622,7 +748,11 @@ function renameTagKey(oldKey, newKey) {
 }
 
 function createTagMapFromList(listElement, key) {
-    const tagIds = [...($(listElement).find('.tag').map((_, el) => $(el).attr('id')))];
+    const tagIds = [
+        ...$(listElement)
+            .find('.tag')
+            .map((_, el) => $(el).attr('id')),
+    ];
     tag_map[key] = tagIds;
     saveSettingsDebounced();
 }
@@ -645,9 +775,7 @@ function getTagsList(key, sort = true) {
         return [];
     }
 
-    const list = tag_map[key]
-        .map(x => tags.find(y => y.id === x))
-        .filter(x => x);
+    const list = tag_map[key].map((x) => tags.find((y) => y.id === x)).filter((x) => x);
     if (sort) list.sort(compareTagsForSort);
     return list;
 }
@@ -698,7 +826,7 @@ export function getTagKeyForEntity(entityOrKey) {
     let character;
     if (!character && characters.indexOf(x) >= 0) character = x; // Check for char object
     if (!character && !isNaN(parseInt(entityOrKey))) character = characters[x]; // check if its a char id
-    if (!character) character = characters.find(y => y.avatar === x); // check if its a char key
+    if (!character) character = characters.find((y) => y.avatar === x); // check if its a char key
 
     if (character) {
         x = character.avatar;
@@ -757,8 +885,10 @@ export function getTagKeyForEntityElement(element) {
  */
 export function searchCharByName(charName, { suppressLogging = false } = {}) {
     const entity = charName
-        ? (findChar({ name: charName }) || groups.find(x => equalsIgnoreCaseAndAccents(x.name, charName)))
-        : (selected_group ? groups.find(x => x.id == selected_group) : characters[this_chid]);
+        ? findChar({ name: charName }) || groups.find((x) => equalsIgnoreCaseAndAccents(x.name, charName))
+        : selected_group
+          ? groups.find((x) => x.id == selected_group)
+          : characters[this_chid];
     const key = getTagKeyForEntity(entity);
     if (!key) {
         if (!suppressLogging) toastr.warning(`Character ${charName} not found.`);
@@ -820,7 +950,7 @@ export function removeTagFromEntity(tag, entityId, { tagListSelector = null, tag
     let result = false;
     // Remove tag from the map
     if (Array.isArray(entityId)) {
-        entityId.forEach((id) => result = removeTagFromMap(tag.id, id) || result);
+        entityId.forEach((id) => (result = removeTagFromMap(tag.id, id) || result));
     } else {
         result = removeTagFromMap(tag.id, entityId);
     }
@@ -831,7 +961,7 @@ export function removeTagFromEntity(tag, entityId, { tagListSelector = null, tag
 
     // We don't reprint the lists, we can just remove the html elements from them.
     if (tagListSelector) {
-        const $selector = (typeof tagListSelector === 'string') ? $(tagListSelector) : tagListSelector;
+        const $selector = typeof tagListSelector === 'string' ? $(tagListSelector) : tagListSelector;
         $selector.find(`.tag[id="${tag.id}"]`).remove();
     }
     if (tagElement) tagElement.remove();
@@ -857,8 +987,7 @@ function addTagToMap(tagId, characterId = null) {
         tag_map[key] = [tagId];
         return true;
     } else {
-        if (tag_map[key].includes(tagId))
-            return false;
+        if (tag_map[key].includes(tagId)) return false;
 
         tag_map[key].push(tagId);
         tag_map[key] = tag_map[key].filter(onlyUnique);
@@ -890,11 +1019,18 @@ function removeTagFromMap(tagId, characterId = null) {
 }
 
 function findTag(request, resolve, listSelector) {
-    const skipIds = [...($(listSelector).find('.tag').map((_, el) => $(el).attr('id')))];
-    const haystack = tags.filter(t => !skipIds.includes(t.id)).sort(compareTagsForSort).map(t => t.name);
+    const skipIds = [
+        ...$(listSelector)
+            .find('.tag')
+            .map((_, el) => $(el).attr('id')),
+    ];
+    const haystack = tags
+        .filter((t) => !skipIds.includes(t.id))
+        .sort(compareTagsForSort)
+        .map((t) => t.name);
     const needle = request.term;
-    const hasExactMatch = haystack.findIndex(x => equalsIgnoreCaseAndAccents(x, needle)) !== -1;
-    const result = haystack.filter(x => includesIgnoreCaseAndAccents(x, needle));
+    const hasExactMatch = haystack.findIndex((x) => equalsIgnoreCaseAndAccents(x, needle)) !== -1;
+    const result = haystack.filter((x) => includesIgnoreCaseAndAccents(x, needle));
 
     if (request.term && !hasExactMatch) {
         result.unshift(request.term);
@@ -973,9 +1109,9 @@ async function importTags(character, { importSetting = null } = {}) {
         return;
     }
 
-    const tagsToImport = tagNamesToImport.map(tag => getTag(tag, { createNew: true }));
+    const tagsToImport = tagNamesToImport.map((tag) => getTag(tag, { createNew: true }));
     const added = addTagsToEntity(tagsToImport, character.avatar);
-    const tagNames = tagsToImport.map(x => escapeHtml(x.name)).join(', ');
+    const tagNames = tagsToImport.map((x) => escapeHtml(x.name)).join(', ');
 
     if (added) {
         toastr.success(t`Imported tags:` + `<br />${tagNames}`, t`Importing Tags`, { escapeHtml: false });
@@ -997,27 +1133,32 @@ async function importTags(character, { importSetting = null } = {}) {
 async function handleTagImport(character, { importSetting = null } = {}) {
     /** @type {string[]} */
     const alreadyAssignedTags = tag_map[character.avatar] ?? [];
-    const importTags = character.tags.map(t => t.trim()).filter(t => t)
-        .filter(t => !IMPORT_EXLCUDED_TAGS.includes(t))
-        .filter(t => {
+    const importTags = character.tags
+        .map((t) => t.trim())
+        .filter((t) => t)
+        .filter((t) => !IMPORT_EXLCUDED_TAGS.includes(t))
+        .filter((t) => {
             const existingTag = getTag(t);
             return !existingTag || !alreadyAssignedTags.includes(existingTag.id);
         })
         .slice(0, ANTI_TROLL_MAX_TAGS);
     const existingTags = getExistingTags(importTags);
-    const newTags = importTags.filter(t => !existingTags.some(existingTag => existingTag.name.toLowerCase() === t.toLowerCase()))
+    const newTags = importTags
+        .filter((t) => !existingTags.some((existingTag) => existingTag.name.toLowerCase() === t.toLowerCase()))
         .map(newTag);
     const folderTags = getOpenBogusFolders();
 
     // Choose the setting for this dialog. First check override, then saved setting or finally use "ASK".
-    const setting = importSetting ? importSetting :
-        Object.values(tag_import_setting).find(setting => setting === power_user.tag_import_setting) ?? tag_import_setting.ASK;
+    const setting = importSetting
+        ? importSetting
+        : (Object.values(tag_import_setting).find((setting) => setting === power_user.tag_import_setting) ??
+          tag_import_setting.ASK);
 
     switch (setting) {
         case tag_import_setting.ALL:
-            return [...existingTags, ...newTags, ...folderTags].map(t => t.name);
+            return [...existingTags, ...newTags, ...folderTags].map((t) => t.name);
         case tag_import_setting.ONLY_EXISTING:
-            return [...existingTags, ...folderTags].map(t => t.name);
+            return [...existingTags, ...folderTags].map((t) => t.name);
         case tag_import_setting.ASK: {
             if (!existingTags.length && !newTags.length && !folderTags.length) {
                 return [];
@@ -1026,7 +1167,8 @@ async function handleTagImport(character, { importSetting = null } = {}) {
         }
         case tag_import_setting.NONE:
             return [];
-        default: throw new Error(`Invalid tag import setting: ${setting}`);
+        default:
+            throw new Error(`Invalid tag import setting: ${setting}`);
     }
 }
 
@@ -1056,9 +1198,18 @@ async function showTagImportPopup(character, existingTags, newTags, folderTags) 
     const popupContent = $(await renderTemplateAsync('charTagImport', { charName: character.name }));
 
     // Print tags after popup is shown, so that events can be added
-    printTagList(popupContent.find('#import_existing_tags_list'), { tags: existingTags, tagOptions: { removable: true, removeAction: tag => removeFromArray(existingTags, tag) } });
-    printTagList(popupContent.find('#import_new_tags_list'), { tags: newTags, tagOptions: { removable: true, removeAction: tag => removeFromArray(newTags, tag) } });
-    printTagList(popupContent.find('#import_folder_tags_list'), { tags: folderTags, tagOptions: { removable: true, removeAction: tag => removeFromArray(folderTags, tag) } });
+    printTagList(popupContent.find('#import_existing_tags_list'), {
+        tags: existingTags,
+        tagOptions: { removable: true, removeAction: (tag) => removeFromArray(existingTags, tag) },
+    });
+    printTagList(popupContent.find('#import_new_tags_list'), {
+        tags: newTags,
+        tagOptions: { removable: true, removeAction: (tag) => removeFromArray(newTags, tag) },
+    });
+    printTagList(popupContent.find('#import_folder_tags_list'), {
+        tags: folderTags,
+        tagOptions: { removable: true, removeAction: (tag) => removeFromArray(folderTags, tag) },
+    });
 
     if (folderTags.length === 0) popupContent.find('#folder_tags_block').hide();
 
@@ -1069,14 +1220,27 @@ async function showTagImportPopup(character, existingTags, newTags, folderTags) 
             power_user.tag_import_setting = setting;
             $('#tag_import_setting').val(power_user.tag_import_setting);
             saveSettingsDebounced();
-            console.log('Remembered tag import setting:', Object.entries(tag_import_setting).find(x => x[1] === setting)[0], setting);
+            console.log(
+                'Remembered tag import setting:',
+                Object.entries(tag_import_setting).find((x) => x[1] === setting)[0],
+                setting,
+            );
         }
     }
 
     const result = await callGenericPopup(popupContent, POPUP_TYPE.TEXT, null, {
-        wider: true, okButton: 'Import', cancelButton: true,
+        wider: true,
+        okButton: 'Import',
+        cancelButton: true,
         customButtons: Object.values(importButtons),
-        customInputs: [{ id: 'import_remember_option', label: 'Remember my choice', tooltip: 'Remember the chosen import option\nIf anything besides \'Cancel\' is selected, this dialog will not show up anymore.\nTo change this, go to the settings and modify "Tag Import Option".\n\nIf the "Import" option is chosen, the global setting will stay on "Ask".' }],
+        customInputs: [
+            {
+                id: 'import_remember_option',
+                label: 'Remember my choice',
+                tooltip:
+                    'Remember the chosen import option\nIf anything besides \'Cancel\' is selected, this dialog will not show up anymore.\nTo change this, go to the settings and modify "Tag Import Option".\n\nIf the "Import" option is chosen, the global setting will stay on "Ask".',
+            },
+        ],
         onClose: onCloseRemember,
     });
     if (!result) {
@@ -1086,9 +1250,9 @@ async function showTagImportPopup(character, existingTags, newTags, folderTags) 
     switch (result) {
         case POPUP_RESULT.AFFIRMATIVE: // Default 'Import' option where it imports all selected
         case importButtons.ALL.result:
-            return [...existingTags, ...newTags, ...folderTags].map(t => t.name);
+            return [...existingTags, ...newTags, ...folderTags].map((t) => t.name);
         case importButtons.EXISTING.result:
-            return [...existingTags, ...folderTags].map(t => t.name);
+            return [...existingTags, ...folderTags].map((t) => t.name);
         case importButtons.NONE.result:
         default:
             return [];
@@ -1105,7 +1269,7 @@ async function showTagImportPopup(character, existingTags, newTags, folderTags) 
  * @returns {Tag?} The tag object that matches the provided tag name, or undefined if no match is found
  */
 function getTag(tagName, { createNew = false } = {}) {
-    let tag = tags.find(t => equalsIgnoreCaseAndAccents(t.name, tagName));
+    let tag = tags.find((t) => equalsIgnoreCaseAndAccents(t.name, tagName));
     if (!tag && createNew) {
         tag = createNewTag(tagName);
     }
@@ -1123,7 +1287,11 @@ function getTag(tagName, { createNew = false } = {}) {
 function createNewTag(tagName) {
     const existing = getTag(tagName);
     if (existing) {
-        toastr.warning(`Cannot create new tag. A tag with the name already exists:<br />${escapeHtml(existing.name)}`, 'Creating Tag', { escapeHtml: false });
+        toastr.warning(
+            `Cannot create new tag. A tag with the name already exists:<br />${escapeHtml(existing.name)}`,
+            'Creating Tag',
+            { escapeHtml: false },
+        );
         return existing;
     }
 
@@ -1148,7 +1316,7 @@ function newTag(tagName) {
         name: tagName,
         folder_type: TAG_FOLDER_DEFAULT_TYPE,
         filter_state: DEFAULT_FILTER_STATE,
-        sort_order: Math.max(0, ...tags.map(t => t.sort_order)) + 1,
+        sort_order: Math.max(0, ...tags.map((t) => t.sort_order)) + 1,
         is_hidden_on_character_card: false,
         color: '',
         color2: '',
@@ -1187,13 +1355,25 @@ function newTag(tagName) {
  * @param {JQuery<HTMLElement>|string} element - The container element where the tags are to be printed. (Optionally can also be a string selector for the element, which will then be resolved)
  * @param {PrintTagListOptions} [options] - Optional parameters for printing the tag list.
  */
-function printTagList(element, { tags = undefined, addTag = undefined, forEntityOrKey = undefined, empty = true, sort = true, tagActionSelector = undefined, tagOptions = {}, inactiveTags = [] } = {}) {
-    const $element = (typeof element === 'string') ? $(element) : element;
+function printTagList(
+    element,
+    {
+        tags = undefined,
+        addTag = undefined,
+        forEntityOrKey = undefined,
+        empty = true,
+        sort = true,
+        tagActionSelector = undefined,
+        tagOptions = {},
+        inactiveTags = [],
+    } = {},
+) {
+    const $element = typeof element === 'string' ? $(element) : element;
     const key = forEntityOrKey !== undefined ? getTagKeyForEntity(forEntityOrKey) : getTagKey();
     let printableTags = tags ? (typeof tags === 'function' ? tags() : tags) : getTagsList(key, sort);
 
     if (tagOptions.isCharacterList) {
-        printableTags = printableTags.filter(tag => !tag.is_hidden_on_character_card);
+        printableTags = printableTags.filter((tag) => !tag.is_hidden_on_character_card);
     }
 
     if (empty === 'always' || (empty && (printableTags?.length > 0 || key))) {
@@ -1202,7 +1382,9 @@ function printTagList(element, { tags = undefined, addTag = undefined, forEntity
 
     if (addTag) {
         const addTags = Array.isArray(addTag) ? addTag : [addTag];
-        printableTags = printableTags.concat(addTags.filter(tag => tagOptions.skipExistsCheck || !printableTags.some(t => t.id === tag.id)));
+        printableTags = printableTags.concat(
+            addTags.filter((tag) => tagOptions.skipExistsCheck || !printableTags.some((t) => t.id === tag.id)),
+        );
     }
 
     // one last sort, because we might have modified the tag list or manually retrieved it from a function
@@ -1211,7 +1393,9 @@ function printTagList(element, { tags = undefined, addTag = undefined, forEntity
     const customAction = typeof tagActionSelector === 'function' ? tagActionSelector : null;
 
     // Well, lets check if the tag list was expanded. Based on either a css class, or when any expand was clicked yet, then we search whether this element id matches
-    const expanded = $element.hasClass('tags-expanded') || (expanded_tags_cache.length && expanded_tags_cache.indexOf(key ?? getTagKeyForEntityElement(element)) >= 0);
+    const expanded =
+        $element.hasClass('tags-expanded') ||
+        (expanded_tags_cache.length && expanded_tags_cache.indexOf(key ?? getTagKeyForEntityElement(element)) >= 0);
 
     // We prepare some stuff. No matter which list we have, there is a maximum value of tags we are going to display
     // Constants to define tag printing limits
@@ -1219,7 +1403,8 @@ function printTagList(element, { tags = undefined, addTag = undefined, forEntity
     const tagsDisplayLimit = expanded ? Number.MAX_SAFE_INTEGER : DEFAULT_TAGS_LIMIT;
 
     // Functions to determine tag properties
-    const isFilterActive = (/** @type {Tag} */ tag) => tag.filter_state && !isFilterState(tag.filter_state, FILTER_STATES.UNDEFINED);
+    const isFilterActive = (/** @type {Tag} */ tag) =>
+        tag.filter_state && !isFilterState(tag.filter_state, FILTER_STATES.UNDEFINED);
     const shouldPrintTag = (/** @type {Tag} */ tag) => isBogusFolder(tag) || isFilterActive(tag);
 
     // Calculating the number of tags to print
@@ -1267,12 +1452,27 @@ function printTagList(element, { tags = undefined, addTag = undefined, forEntity
 
             // Do not bubble further, we are just expanding
             event.stopPropagation();
-            printTagList($element, { tags: tags, addTag: addTag, forEntityOrKey: forEntityOrKey, empty: empty, tagActionSelector: tagActionSelector, tagOptions: tagOptions, inactiveTags: inactiveTags });
+            printTagList($element, {
+                tags: tags,
+                addTag: addTag,
+                forEntityOrKey: forEntityOrKey,
+                empty: empty,
+                tagActionSelector: tagActionSelector,
+                tagOptions: tagOptions,
+                inactiveTags: inactiveTags,
+            });
         };
 
         // Print the placeholder object with its styling and action to show the remaining tags
         /** @type {Tag} */
-        const placeholderTag = { id: id, name: '...', title: `${tagsSkipped} tags not displayed.\n\nClick to expand remaining tags.`, color: 'transparent', action: showHiddenTags, class: 'placeholder-expander' };
+        const placeholderTag = {
+            id: id,
+            name: '...',
+            title: `${tagsSkipped} tags not displayed.\n\nClick to expand remaining tags.`,
+            color: 'transparent',
+            action: showHiddenTags,
+            class: 'placeholder-expander',
+        };
         // It should never be marked as a removable tag, because it's just an expander action
         /** @type {TagOptions} */
         const placeholderTagOptions = { ...tagOptions, removable: false };
@@ -1288,7 +1488,19 @@ function printTagList(element, { tags = undefined, addTag = undefined, forEntity
  * @param {TagOptions} [options={}] - Options for tag behavior
  * @returns {void}
  */
-function appendTagToList(listElement, tag, { removable = false, isFilter = false, action = undefined, removeAction = undefined, isGeneralList = false, skipExistsCheck = false, isInactive = false } = {}) {
+function appendTagToList(
+    listElement,
+    tag,
+    {
+        removable = false,
+        isFilter = false,
+        action = undefined,
+        removeAction = undefined,
+        isGeneralList = false,
+        skipExistsCheck = false,
+        isInactive = false,
+    } = {},
+) {
     if (!listElement) {
         return;
     }
@@ -1321,7 +1533,11 @@ function appendTagToList(listElement, tag, { removable = false, isFilter = false
         tagElement.attr('title', tag.title);
     }
     if (tag.icon) {
-        tagElement.find('.tag_name').text('').attr('title', `${translate(tag.name)} ${tag.title || ''}`.trim()).addClass(tag.icon);
+        tagElement
+            .find('.tag_name')
+            .text('')
+            .attr('title', `${translate(tag.name)} ${tag.title || ''}`.trim())
+            .addClass(tag.icon);
         tagElement.addClass('actionable');
     }
     if (isInactive) {
@@ -1454,10 +1670,16 @@ function toggleTagThreeState(element, { stateOverride = undefined, simulateClick
         return index !== -1 ? index : states.indexOf(fallback);
     }
 
-    const overrideKey = typeof stateOverride == 'string' && states.includes(stateOverride) ? stateOverride : Object.keys(FILTER_STATES).find(key => FILTER_STATES[key] === stateOverride);
+    const overrideKey =
+        typeof stateOverride == 'string' && states.includes(stateOverride)
+            ? stateOverride
+            : Object.keys(FILTER_STATES).find((key) => FILTER_STATES[key] === stateOverride);
 
     const currentStateIndex = getStateIndex(element.attr('data-toggle-state'), DEFAULT_FILTER_STATE);
-    const targetStateIndex = overrideKey !== undefined ? getStateIndex(overrideKey, DEFAULT_FILTER_STATE) : (currentStateIndex + 1) % states.length;
+    const targetStateIndex =
+        overrideKey !== undefined
+            ? getStateIndex(overrideKey, DEFAULT_FILTER_STATE)
+            : (currentStateIndex + 1) % states.length;
 
     if (simulateClick) {
         // Calculate how many clicks are needed to go from the current state to the target state
@@ -1465,34 +1687,55 @@ function toggleTagThreeState(element, { stateOverride = undefined, simulateClick
         if (targetStateIndex >= currentStateIndex) {
             clickCount = targetStateIndex - currentStateIndex;
         } else {
-            clickCount = (states.length - currentStateIndex) + targetStateIndex;
+            clickCount = states.length - currentStateIndex + targetStateIndex;
         }
 
         for (let i = 0; i < clickCount; i++) {
             $(element).trigger('click');
         }
 
-        console.debug('manually click-toggle three-way filter from', states[currentStateIndex], 'to', states[targetStateIndex], 'on', element);
+        console.debug(
+            'manually click-toggle three-way filter from',
+            states[currentStateIndex],
+            'to',
+            states[targetStateIndex],
+            'on',
+            element,
+        );
     } else {
         element.attr('data-toggle-state', states[targetStateIndex]);
 
         // Update css class and remove all others
-        states.forEach(state => {
+        states.forEach((state) => {
             element.toggleClass(FILTER_STATES[state].class, state === states[targetStateIndex]);
         });
 
         if (states[currentStateIndex] !== states[targetStateIndex]) {
-            console.debug('toggle three-way filter from', states[currentStateIndex], 'to', states[targetStateIndex], 'on', element);
+            console.debug(
+                'toggle three-way filter from',
+                states[currentStateIndex],
+                'to',
+                states[targetStateIndex],
+                'on',
+                element,
+            );
         }
     }
-
 
     return states[targetStateIndex];
 }
 
 function runTagFilters(listElement) {
-    const tagIds = [...($(listElement).find('.tag.selected:not(.actionable)').map((_, el) => $(el).attr('id')))];
-    const excludedTagIds = [...($(listElement).find('.tag.excluded:not(.actionable)').map((_, el) => $(el).attr('id')))];
+    const tagIds = [
+        ...$(listElement)
+            .find('.tag.selected:not(.actionable)')
+            .map((_, el) => $(el).attr('id')),
+    ];
+    const excludedTagIds = [
+        ...$(listElement)
+            .find('.tag.excluded:not(.actionable)')
+            .map((_, el) => $(el).attr('id')),
+    ];
     const filterHelper = getFilterHelper($(listElement));
     filterHelper.setFilterData(FILTER_TYPES.TAG, { excluded: excludedTagIds, selected: tagIds });
 }
@@ -1520,17 +1763,31 @@ function printTagFilters(type = tag_filter_type.character) {
 
     // Print all action tags. (Rework 'Folder' button to some kind of onboarding if no folders are enabled yet)
     let actionTags = Object.values(ACTIONABLE_TAGS);
-    actionTags.find(x => x == ACTIONABLE_TAGS.FOLDER).name = power_user.bogus_folders ? 'Show only folders' : 'Enable \'Tags as Folder\'\n\nAllows characters to be grouped in folders by their assigned tags.\nTags have to be explicitly chosen as folder to show up.\n\nClick here to start';
+    actionTags.find((x) => x == ACTIONABLE_TAGS.FOLDER).name = power_user.bogus_folders
+        ? 'Show only folders'
+        : "Enable 'Tags as Folder'\n\nAllows characters to be grouped in folders by their assigned tags.\nTags have to be explicitly chosen as folder to show up.\n\nClick here to start";
 
     // For group contexts, filter actionable tags to only show relevant ones
     if (isGroupContext(type)) {
         actionTags = filterActionableTagsForGroupContext(actionTags);
     }
 
-    printTagList($(FILTER_SELECTOR), { empty: false, sort: false, tags: actionTags, tagActionSelector: tag => tag.action, tagOptions: { isGeneralList: true } });
+    printTagList($(FILTER_SELECTOR), {
+        empty: false,
+        sort: false,
+        tags: actionTags,
+        tagActionSelector: (tag) => tag.action,
+        tagOptions: { isGeneralList: true },
+    });
 
     const inListActionTags = Object.values(InListActionable);
-    printTagList($(FILTER_SELECTOR), { empty: false, sort: false, tags: inListActionTags, tagActionSelector: tag => tag.action, tagOptions: { isGeneralList: true } });
+    printTagList($(FILTER_SELECTOR), {
+        empty: false,
+        sort: false,
+        tags: inListActionTags,
+        tagActionSelector: (tag) => tag.action,
+        tagOptions: { isGeneralList: true },
+    });
 
     // Determine which character tags to display based on context
     let tagsToDisplay;
@@ -1539,24 +1796,22 @@ function printTagFilters(type = tag_filter_type.character) {
     if (isGroupContext(type)) {
         // For group contexts, show all tags but mark ones without presence in current context as inactive
         // CAUTION: when called by openGroupById, the selected_group variable might not yet be updated
-        const currentGroup = selected_group ? groups.find(x => x.id == selected_group) : null;
+        const currentGroup = selected_group ? groups.find((x) => x.id == selected_group) : null;
         const visibleAvatars = getVisibleAvatarsForGroupContext(type, currentGroup);
 
         if (visibleAvatars.length > 0) {
             // Get tags that are assigned to at least one visible character
             const activeCharacterTagIds = visibleAvatars
-                .map(avatar => tag_map[avatar] || [])
+                .map((avatar) => tag_map[avatar] || [])
                 .flat()
                 .filter(onlyUnique);
 
             // Show all tags that exist in the tag_map
             const allCharacterTagIds = Object.values(tag_map).flat().filter(onlyUnique);
-            tagsToDisplay = tags.filter(x => allCharacterTagIds.includes(x.id)).sort(compareTagsForSort);
+            tagsToDisplay = tags.filter((x) => allCharacterTagIds.includes(x.id)).sort(compareTagsForSort);
 
             // Mark tags that are not in the active set as inactive
-            inactiveTags = tagsToDisplay
-                .filter(x => !activeCharacterTagIds.includes(x.id))
-                .map(x => x.id);
+            inactiveTags = tagsToDisplay.filter((x) => !activeCharacterTagIds.includes(x.id)).map((x) => x.id);
         } else {
             // No group selected, show no tags
             tagsToDisplay = [];
@@ -1564,11 +1819,15 @@ function printTagFilters(type = tag_filter_type.character) {
     } else {
         // For main character list, show all tags as before
         const characterTagIds = Object.values(tag_map).flat();
-        tagsToDisplay = tags.filter(x => characterTagIds.includes(x.id)).sort(compareTagsForSort);
+        tagsToDisplay = tags.filter((x) => characterTagIds.includes(x.id)).sort(compareTagsForSort);
     }
 
-    printTagList($(FILTER_SELECTOR), { empty: false, tags: tagsToDisplay, tagOptions: { isFilter: true, isGeneralList: true }, inactiveTags: inactiveTags });
-
+    printTagList($(FILTER_SELECTOR), {
+        empty: false,
+        tags: tagsToDisplay,
+        tagOptions: { isFilter: true, isGeneralList: true },
+        inactiveTags: inactiveTags,
+    });
 
     // Print bogus folder navigation
     const bogusDrilldown = $(FILTER_SELECTOR).siblings('.rm_tag_bogus_drilldown');
@@ -1628,7 +1887,7 @@ function onTagRemoveClick(event) {
         return;
     }
 
-    const tag = tags.find(t => t.id === tagId);
+    const tag = tags.find((t) => t.id === tagId);
 
     // Optional, check for multiple character ids being present.
     const characterData = event.target.closest('#bulk_tags_div')?.dataset.characters;
@@ -1663,8 +1922,11 @@ function onGroupCreateClick() {
 export function applyTagsOnCharacterSelect(chid = null) {
     // If we are in create window, we cannot simply redraw, as there are no real persisted tags. Grab them, and pass them in
     if (menu_type === 'create') {
-        const currentTagIds = $('#tagList').find('.tag').map((_, el) => $(el).attr('id')).get();
-        const currentTags = tags.filter(x => currentTagIds.includes(x.id));
+        const currentTagIds = $('#tagList')
+            .find('.tag')
+            .map((_, el) => $(el).attr('id'))
+            .get();
+        const currentTags = tags.filter((x) => currentTagIds.includes(x.id));
         printTagList($('#tagList'), { forEntityOrKey: undefined, tags: currentTags, tagOptions: { removable: true } });
         return;
     }
@@ -1676,9 +1938,16 @@ export function applyTagsOnCharacterSelect(chid = null) {
 export function applyTagsOnGroupSelect(groupId = null) {
     // If we are in create window, we explicitly have to tell the system to print for the new group, not the one selected in the background
     if (menu_type === 'group_create') {
-        const currentTagIds = $('#groupTagList').find('.tag').map((_, el) => $(el).attr('id')).get();
-        const currentTags = tags.filter(x => currentTagIds.includes(x.id));
-        printTagList($('#groupTagList'), { forEntityOrKey: undefined, tags: currentTags, tagOptions: { removable: true } });
+        const currentTagIds = $('#groupTagList')
+            .find('.tag')
+            .map((_, el) => $(el).attr('id'))
+            .get();
+        const currentTags = tags.filter((x) => currentTagIds.includes(x.id));
+        printTagList($('#groupTagList'), {
+            forEntityOrKey: undefined,
+            tags: currentTags,
+            tagOptions: { removable: true },
+        });
         return;
     }
 
@@ -1733,7 +2002,7 @@ function makeTagListDraggable(tagContainer) {
     const onTagsSort = () => {
         tagContainer.find('.tag_view_item').each(function (i, tagElement) {
             const id = $(tagElement).attr('id');
-            const tag = tags.find(x => x.id === id);
+            const tag = tags.find((x) => x.id === id);
 
             // Update the sort order
             tag.sort_order = i;
@@ -1784,9 +2053,9 @@ function compareTagsForSort(a, b, counts = null) {
 
     // sort on number of entries
     if (power_user.tag_sort_mode === tag_sort_mode.BY_ENTRIES) {
-        const aCount = counts instanceof Map ? (counts.get(a.id) || 0) : 0;
-        const bCount = counts instanceof Map ? (counts.get(b.id) || 0) : 0;
-        return (bCount - aCount) || defaultSort;
+        const aCount = counts instanceof Map ? counts.get(a.id) || 0 : 0;
+        const bCount = counts instanceof Map ? counts.get(b.id) || 0 : 0;
+        return bCount - aCount || defaultSort;
     }
 
     // alphabetical sort
@@ -1831,8 +2100,11 @@ async function onTagRestoreFileSelect(e) {
     // Prompt user if they want to overwrite existing tags
     let overwrite = false;
     if (tags.length > 0) {
-        const result = await Popup.show.confirm('Tag Restore', 'You have existing tags. If the backup contains any of those tags, do you want the backup to overwrite their settings (Name, color, folder state, etc)?',
-            { okButton: 'Overwrite', cancelButton: 'Keep Existing' });
+        const result = await Popup.show.confirm(
+            'Tag Restore',
+            'You have existing tags. If the backup contains any of those tags, do you want the backup to overwrite their settings (Name, color, folder state, etc)?',
+            { okButton: 'Overwrite', cancelButton: 'Keep Existing' },
+        );
         overwrite = result === POPUP_RESULT.AFFIRMATIVE;
     }
 
@@ -1848,7 +2120,7 @@ async function onTagRestoreFileSelect(e) {
         }
 
         // Check against both existing id (direct match) and tag with the same name, which is not allowed.
-        let existingTag = tags.find(x => x.id === tag.id);
+        let existingTag = tags.find((x) => x.id === tag.id);
         if (existingTag && !overwrite) {
             warnings.push(`Tag '${tag.name}' with id ${tag.id} already exists.`);
             continue;
@@ -1883,8 +2155,8 @@ async function onTagRestoreFileSelect(e) {
         }
 
         // Verify that the key points to a valid character or group.
-        const characterExists = characters.some(x => String(x.avatar) === String(key));
-        const groupExists = groups.some(x => String(x.id) === String(key));
+        const characterExists = characters.some((x) => String(x.avatar) === String(key));
+        const groupExists = groups.some((x) => String(x.id) === String(key));
 
         if (!characterExists && !groupExists) {
             warnings.push(`Tag map key ${key} does not exist as character or group.`);
@@ -1895,19 +2167,29 @@ async function onTagRestoreFileSelect(e) {
         const existingTagIds = tag_map[key] || [];
 
         // Merge existing and new tag ids. Replace the ones mapped to a new id. Remove duplicates.
-        const combinedTags = existingTagIds.concat(tagIds)
-            .map(tagId => (idToActualTagIdMap.has(tagId)) ? idToActualTagIdMap.get(tagId) : tagId)
+        const combinedTags = existingTagIds
+            .concat(tagIds)
+            .map((tagId) => (idToActualTagIdMap.has(tagId) ? idToActualTagIdMap.get(tagId) : tagId))
             .filter(onlyUnique);
 
         // Verify that all tags exist. Remove tags that don't exist.
-        tag_map[key] = combinedTags.filter(tagId => tags.some(y => String(y.id) === String(tagId)));
+        tag_map[key] = combinedTags.filter((tagId) => tags.some((y) => String(y.id) === String(tagId)));
     }
 
     if (warnings.length) {
-        toastr.warning('Tags restored with warnings. Check console or click on this message for details.', 'Tag Restore', {
-            timeOut: toastr.options.timeOut * 2, // Display double the time
-            onclick: () => Popup.show.text('Tag Restore Warnings', `<samp class="justifyLeft">${DOMPurify.sanitize(warnings.join('\n'))}<samp>`, { allowVerticalScrolling: true }),
-        });
+        toastr.warning(
+            'Tags restored with warnings. Check console or click on this message for details.',
+            'Tag Restore',
+            {
+                timeOut: toastr.options.timeOut * 2, // Display double the time
+                onclick: () =>
+                    Popup.show.text(
+                        'Tag Restore Warnings',
+                        `<samp class="justifyLeft">${DOMPurify.sanitize(warnings.join('\n'))}<samp>`,
+                        { allowVerticalScrolling: true },
+                    ),
+            },
+        );
         console.warn(`TAG RESTORE REPORT\n====================\n${warnings.join('\n')}`);
     } else {
         toastr.success('Tags restored successfully.', 'Tag Restore');
@@ -1923,10 +2205,7 @@ async function onTagRestoreFileSelect(e) {
 }
 
 function onBackupRestoreClick() {
-    $('#tag_view_restore_input')
-        .off('change')
-        .on('change', onTagRestoreFileSelect)
-        .trigger('click');
+    $('#tag_view_restore_input').off('change').on('change', onTagRestoreFileSelect).trigger('click');
 }
 
 function onTagsBackupClick() {
@@ -1943,18 +2222,21 @@ function onTagsBackupClick() {
 async function onTagsPruneClick() {
     // Get tags which have zero tag map entries
     const allTagsInTagMaps = new Set(Object.values(tag_map).flat());
-    const tagsToPrune = tags.filter(tag => !allTagsInTagMaps.has(tag.id));
+    const tagsToPrune = tags.filter((tag) => !allTagsInTagMaps.has(tag.id));
 
     // Get tag maps referring to deleted entities
-    const allEntityKeys = new Set([...characters.map(c => String(c.avatar)), ...groups.map(g => String(g.id))]);
-    const tagMapsToPrune = Object.keys(tag_map).filter(key => !allEntityKeys.has(key));
+    const allEntityKeys = new Set([...characters.map((c) => String(c.avatar)), ...groups.map((g) => String(g.id))]);
+    const tagMapsToPrune = Object.keys(tag_map).filter((key) => !allEntityKeys.has(key));
 
     if (!tagsToPrune.length && !tagMapsToPrune.length) {
         toastr.info(t`No unused tags or references found.`);
         return;
     }
 
-    const confirm = await Popup.show.confirm(t`Prune ${tagsToPrune.length} tags and ${tagMapsToPrune.length} references`, t`Are you sure you want to remove all unused tags and references to missing or deleted characters and groups?`);
+    const confirm = await Popup.show.confirm(
+        t`Prune ${tagsToPrune.length} tags and ${tagMapsToPrune.length} references`,
+        t`Are you sure you want to remove all unused tags and references to missing or deleted characters and groups?`,
+    );
 
     if (!confirm) {
         return;
@@ -1979,11 +2261,14 @@ async function onTagsPruneClick() {
 }
 
 function onTagCreateClick() {
-    const tagName = getFreeName('New Tag', tags.map(x => x.name));
+    const tagName = getFreeName(
+        'New Tag',
+        tags.map((x) => x.name),
+    );
     const tag = createNewTag(tagName);
     printViewTagList($('#tag_view_list .tag_view_list_tags'));
 
-    const tagElement = ($('#tag_view_list .tag_view_list_tags')).find(`.tag_view_item[id="${tag.id}"]`);
+    const tagElement = $('#tag_view_list .tag_view_list_tags').find(`.tag_view_item[id="${tag.id}"]`);
     tagElement[0]?.scrollIntoView();
     flashHighlight(tagElement);
 
@@ -2019,21 +2304,35 @@ function appendViewTagToList(list, tag, count) {
 
     const primaryColorPicker = $('<toolcool-color-picker></toolcool-color-picker>')
         .addClass('tag-color')
-        .attr({ id: colorPickerId, color: tag.color || 'rgba(0, 0, 0, 0.5)', 'data-default-color': 'rgba(0, 0, 0, 0.5)' });
+        .attr({
+            id: colorPickerId,
+            color: tag.color || 'rgba(0, 0, 0, 0.5)',
+            'data-default-color': 'rgba(0, 0, 0, 0.5)',
+        });
 
     const secondaryColorPicker = $('<toolcool-color-picker></toolcool-color-picker>')
         .addClass('tag-color2')
-        .attr({ id: colorPicker2Id, color: tag.color2 || power_user.main_text_color, 'data-default-color': power_user.main_text_color });
+        .attr({
+            id: colorPicker2Id,
+            color: tag.color2 || power_user.main_text_color,
+            'data-default-color': power_user.main_text_color,
+        });
 
-    template.find('.tag_view_color_picker[data-value="color"]').append(primaryColorPicker)
+    template
+        .find('.tag_view_color_picker[data-value="color"]')
+        .append(primaryColorPicker)
         .append($('<div class="fas fa-link fa-xs link_icon right_menu_button" title="Link to theme color"></div>'));
-    template.find('.tag_view_color_picker[data-value="color2"]').append(secondaryColorPicker)
+    template
+        .find('.tag_view_color_picker[data-value="color2"]')
+        .append(secondaryColorPicker)
         .append($('<div class="fas fa-link fa-xs link_icon right_menu_button" title="Link to theme color"></div>'));
 
     template.find('.tag_as_folder').attr('id', tagAsFolderId);
 
-    primaryColorPicker.on('change', (evt) => onTagColorize(evt, (tag, color) => tag.color = color, 'background-color'));
-    secondaryColorPicker.on('change', (evt) => onTagColorize(evt, (tag, color) => tag.color2 = color, 'color'));
+    primaryColorPicker.on('change', (evt) =>
+        onTagColorize(evt, (tag, color) => (tag.color = color), 'background-color'),
+    );
+    secondaryColorPicker.on('change', (evt) => onTagColorize(evt, (tag, color) => (tag.color2 = color), 'color'));
     template.find('.tag_view_color_picker .link_icon').on('click', (evt) => {
         const colorPicker = $(evt.target).closest('.tag_view_color_picker').find('toolcool-color-picker');
         const defaultColor = colorPicker.attr('data-default-color');
@@ -2041,7 +2340,8 @@ function appendViewTagToList(list, tag, count) {
         colorPicker[0].color = defaultColor;
     });
 
-    const getHideTooltip = () => tag.is_hidden_on_character_card ? t`Hide on character card` : t`Show on character card`;
+    const getHideTooltip = () =>
+        tag.is_hidden_on_character_card ? t`Hide on character card` : t`Show on character card`;
     const hideToggle = template.find('.eye-toggle');
     hideToggle.toggleClass('fa-eye-slash', tag.is_hidden_on_character_card);
     hideToggle.toggleClass('fa-eye', !tag.is_hidden_on_character_card);
@@ -2065,7 +2365,8 @@ function appendViewTagToList(list, tag, count) {
     template.on('keydown', (evt) => {
         if (evt.key === 'Escape') {
             if (evt.target === primaryColorPicker[0] || evt.target === secondaryColorPicker[0]) {
-                if (Date.now() - lastHit < 5000) // If user hits it twice in five seconds
+                if (Date.now() - lastHit < 5000)
+                    // If user hits it twice in five seconds
                     return;
                 lastHit = Date.now();
                 evt.stopPropagation();
@@ -2080,7 +2381,7 @@ function appendViewTagToList(list, tag, count) {
 function onTagAsFolderClick() {
     const element = $(this).closest('.tag_view_item');
     const id = element.attr('id');
-    const tag = tags.find(x => x.id === id);
+    const tag = tags.find((x) => x.id === id);
 
     // Cycle through folder types
     const types = Object.keys(TAG_FOLDER_TYPES);
@@ -2099,7 +2400,7 @@ function updateDrawTagFolder(element, tag) {
     const folderElement = element.find('.tag_as_folder');
 
     // Update css class and remove all others
-    Object.keys(TAG_FOLDER_TYPES).forEach(x => {
+    Object.keys(TAG_FOLDER_TYPES).forEach((x) => {
         folderElement.toggleClass(TAG_FOLDER_TYPES[x].class, TAG_FOLDER_TYPES[x] === tagFolder);
     });
 
@@ -2114,8 +2415,8 @@ function updateDrawTagFolder(element, tag) {
 
 async function onTagDeleteClick() {
     const id = $(this).closest('.tag_view_item').attr('id');
-    const tag = tags.find(x => x.id === id);
-    const otherTags = sortTags(tags.filter(x => x.id !== id).map(x => ({ id: x.id, name: x.name })));
+    const tag = tags.find((x) => x.id === id);
+    const otherTags = sortTags(tags.filter((x) => x.id !== id).map((x) => ({ id: x.id, name: x.name })));
 
     const popupContent = $(await renderTemplateAsync('deleteTag', { otherTags }));
 
@@ -2125,11 +2426,15 @@ async function onTagDeleteClick() {
     if (!isMobile()) {
         // Delete the empty option in the dropdown, and make the select2 be empty by default
         popupContent.find('#merge_tag_select option[value=""]').remove();
-        popupContent.find('#merge_tag_select').select2({
-            width: '50%',
-            placeholder: 'Select tag to merge into',
-            allowClear: true,
-        }).val(null).trigger('change');
+        popupContent
+            .find('#merge_tag_select')
+            .select2({
+                width: '50%',
+                placeholder: 'Select tag to merge into',
+                allowClear: true,
+            })
+            .val(null)
+            .trigger('change');
     }
 
     const result = await callGenericPopup(popupContent, POPUP_TYPE.CONFIRM);
@@ -2143,17 +2448,20 @@ async function onTagDeleteClick() {
     // If we have a replacement tag, add that one instead
     for (const key of Object.keys(tag_map)) {
         if (tag_map[key].includes(id)) {
-            tag_map[key] = tag_map[key].filter(x => x !== id);
+            tag_map[key] = tag_map[key].filter((x) => x !== id);
             if (mergeTagId) tag_map[key].push(mergeTagId);
         }
     }
 
-    const index = tags.findIndex(x => x.id === id);
+    const index = tags.findIndex((x) => x.id === id);
     tags.splice(index, 1);
     $(`.tag[id="${id}"]`).remove();
     $(`.tag_view_item[id="${id}"]`).remove();
 
-    toastr.success(`'${tag.name}' deleted${mergeTagId ? ` and merged into '${tags.find(x => x.id === mergeTagId).name}'` : ''}`, 'Delete Tag');
+    toastr.success(
+        `'${tag.name}' deleted${mergeTagId ? ` and merged into '${tags.find((x) => x.id === mergeTagId).name}'` : ''}`,
+        'Delete Tag',
+    );
 
     printCharactersDebounced();
     saveSettingsDebounced();
@@ -2164,7 +2472,7 @@ async function onTagDeleteClick() {
 function onTagRenameInput() {
     const id = $(this).closest('.tag_view_item').attr('id');
     const newName = $(this).text();
-    const tag = tags.find(x => x.id === id);
+    const tag = tags.find((x) => x.id === id);
     tag.name = newName;
     $(this).attr('dirty', '');
     $(`.tag[id="${id}"] .tag_name`).text(newName);
@@ -2189,7 +2497,7 @@ function onTagColorize(evt, setColor, cssProperty) {
     if (isDefaultColor) newColor = '';
 
     $(evt.target).closest('.tag_view_item').find('.tag_view_name').css(cssProperty, newColor);
-    const tag = tags.find(x => x.id === id);
+    const tag = tags.find((x) => x.id === id);
     setColor(tag, newColor);
     saveSettingsDebounced();
 
@@ -2249,7 +2557,10 @@ function onClearAllFiltersClick(filterHelper) {
     const filterTags = $(context.selector).find('.tag');
     for (const tag of filterTags) {
         const toggleState = $(tag).attr('data-toggle-state');
-        if (toggleState !== undefined && !isFilterState(toggleState ?? FILTER_STATES.UNDEFINED, FILTER_STATES.UNDEFINED)) {
+        if (
+            toggleState !== undefined &&
+            !isFilterState(toggleState ?? FILTER_STATES.UNDEFINED, FILTER_STATES.UNDEFINED)
+        ) {
             toggleTagThreeState($(tag), { stateOverride: FILTER_STATES.UNDEFINED, simulateClick: true });
         }
     }
@@ -2276,7 +2587,7 @@ function copyTags(data) {
 function printViewTagList(tagContainer, empty = true) {
     if (empty) tagContainer.empty();
     const everything = Object.values(tag_map).flat();
-    const counts = new Map(tags.map(tag => [tag.id, everything.filter(x => x === tag.id).length]));
+    const counts = new Map(tags.map((tag) => [tag.id, everything.filter((x) => x === tag.id).length]));
     const sortedTags = sortTags(tags, counts);
     for (const tag of sortedTags) {
         const count = counts.get(tag.id) || 0;
@@ -2285,7 +2596,7 @@ function printViewTagList(tagContainer, empty = true) {
 }
 
 function removeMissingTagFilters() {
-    const tagIds = new Set(tags.map(tag => tag.id));
+    const tagIds = new Set(tags.map((tag) => tag.id));
     const assignedTagIds = new Set(Object.values(tag_map).flat());
     // Filter lists only print tags that are assigned to at least one entity. A filter on an unassigned
     // tag therefore has no element to toggle, and "Clear all filters" can't reset it either, because it
@@ -2346,38 +2657,39 @@ function registerTagsSlashCommands() {
         return tag;
     }
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'tag-add',
-        returns: 'true/false - Whether the tag was added or was assigned already',
-        /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
-        callback: ({ name }, tagName) => {
-            const key = searchCharByName(name);
-            if (!key) return 'false';
-            const tag = paraGetTag(tagName, { allowCreate: true });
-            if (!tag) return 'false';
-            const result = addTagsToEntity(tag, key);
-            printCharacters();
-            return String(result);
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'Character name - or unique character identifier (avatar key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: '{{char}}',
-                enumProvider: commonEnumProviders.characters(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'tag name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                enumProvider: commonEnumProviders.tagsForChar('not-existing'),
-                forceEnum: false,
-            }),
-        ],
-        helpString: `
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'tag-add',
+            returns: 'true/false - Whether the tag was added or was assigned already',
+            /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
+            callback: ({ name }, tagName) => {
+                const key = searchCharByName(name);
+                if (!key) return 'false';
+                const tag = paraGetTag(tagName, { allowCreate: true });
+                if (!tag) return 'false';
+                const result = addTagsToEntity(tag, key);
+                printCharacters();
+                return String(result);
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'Character name - or unique character identifier (avatar key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: '{{char}}',
+                    enumProvider: commonEnumProviders.characters(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'tag name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    enumProvider: commonEnumProviders.tagsForChar('not-existing'),
+                    forceEnum: false,
+                }),
+            ],
+            helpString: `
         <div>
             Adds a tag to the character. If no character is provided, it adds it to the current character (<code>{{char}}</code>).
             If the tag doesn't exist, it is created.
@@ -2392,39 +2704,41 @@ function registerTagsSlashCommands() {
             </ul>
         </div>
     `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'tag-remove',
-        returns: 'true/false - Whether the tag was removed or wasn\'t assigned already',
-        /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
-        callback: ({ name }, tagName) => {
-            const key = searchCharByName(name);
-            if (!key) return 'false';
-            const tag = paraGetTag(tagName);
-            if (!tag) return 'false';
-            const result = removeTagFromEntity(tag, key);
-            printCharacters();
-            return String(result);
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'Character name - or unique character identifier (avatar key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: '{{char}}',
-                enumProvider: commonEnumProviders.characters(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'tag name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                /**@param {SlashCommandExecutor} executor */
-                enumProvider: commonEnumProviders.tagsForChar('existing'),
-            }),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'tag-remove',
+            returns: "true/false - Whether the tag was removed or wasn't assigned already",
+            /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
+            callback: ({ name }, tagName) => {
+                const key = searchCharByName(name);
+                if (!key) return 'false';
+                const tag = paraGetTag(tagName);
+                if (!tag) return 'false';
+                const result = removeTagFromEntity(tag, key);
+                printCharacters();
+                return String(result);
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'Character name - or unique character identifier (avatar key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: '{{char}}',
+                    enumProvider: commonEnumProviders.characters(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'tag name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    /**@param {SlashCommandExecutor} executor */
+                    enumProvider: commonEnumProviders.tagsForChar('existing'),
+                }),
+            ],
+            helpString: `
         <div>
             Removes a tag from the character. If no character is provided, it removes it from the current character (<code>{{char}}</code>).
         </div>
@@ -2438,37 +2752,39 @@ function registerTagsSlashCommands() {
             </ul>
         </div>
     `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'tag-exists',
-        returns: 'true/false - Whether the given tag name is assigned to the character',
-        /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
-        callback: ({ name }, tagName) => {
-            const key = searchCharByName(name);
-            if (!key) return 'false';
-            const tag = paraGetTag(tagName);
-            if (!tag) return 'false';
-            return String(tag_map[key].includes(tag.id));
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'Character name - or unique character identifier (avatar key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: '{{char}}',
-                enumProvider: commonEnumProviders.characters(),
-            }),
-        ],
-        unnamedArgumentList: [
-            SlashCommandArgument.fromProps({
-                description: 'tag name',
-                typeList: [ARGUMENT_TYPE.STRING],
-                isRequired: true,
-                /**@param {SlashCommandExecutor} executor */
-                enumProvider: commonEnumProviders.tagsForChar('all'),
-            }),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'tag-exists',
+            returns: 'true/false - Whether the given tag name is assigned to the character',
+            /** @param {{name: string}} namedArgs @param {string} tagName @returns {string} */
+            callback: ({ name }, tagName) => {
+                const key = searchCharByName(name);
+                if (!key) return 'false';
+                const tag = paraGetTag(tagName);
+                if (!tag) return 'false';
+                return String(tag_map[key].includes(tag.id));
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'Character name - or unique character identifier (avatar key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: '{{char}}',
+                    enumProvider: commonEnumProviders.characters(),
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'tag name',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    isRequired: true,
+                    /**@param {SlashCommandExecutor} executor */
+                    enumProvider: commonEnumProviders.tagsForChar('all'),
+                }),
+            ],
+            helpString: `
         <div>
             Checks whether the given tag is assigned to the character. If no character is provided, it checks the current character (<code>{{char}}</code>).
         </div>
@@ -2482,27 +2798,29 @@ function registerTagsSlashCommands() {
             </ul>
         </div>
     `,
-    }));
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'tag-list',
-        returns: 'Comma-separated list of all assigned tags',
-        /** @param {{name: string}} namedArgs @returns {string} */
-        callback: ({ name }) => {
-            const key = searchCharByName(name);
-            if (!key) return '';
-            const tags = getTagsList(key);
-            return tags.map(x => x.name).join(', ');
-        },
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'Character name - or unique character identifier (avatar key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: '{{char}}',
-                enumProvider: commonEnumProviders.characters(),
-            }),
-        ],
-        helpString: `
+        }),
+    );
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'tag-list',
+            returns: 'Comma-separated list of all assigned tags',
+            /** @param {{name: string}} namedArgs @returns {string} */
+            callback: ({ name }) => {
+                const key = searchCharByName(name);
+                if (!key) return '';
+                const tags = getTagsList(key);
+                return tags.map((x) => x.name).join(', ');
+            },
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'Character name - or unique character identifier (avatar key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: '{{char}}',
+                    enumProvider: commonEnumProviders.characters(),
+                }),
+            ],
+            helpString: `
         <div>
             Lists all assigned tags of the character. If no character is provided, it uses the current character (<code>{{char}}</code>).
             <br />
@@ -2518,59 +2836,67 @@ function registerTagsSlashCommands() {
             </ul>
         </div>
     `,
-    }));
+        }),
+    );
 
-    SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'tag-import',
-        /** @param {{name: string, mode: 'all'|'existing'|'none'|'ask'}} namedArgs @returns {Promise<string>} */
-        callback: async ({ name, mode }) => {
-            if (selected_group !== null) {
-                toastr.warning(t`Tag import does not support group chats.`);
-                return 'false';
-            }
-            const key = searchCharByName(name);
-            if (!key) return 'false';
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'tag-import',
+            /** @param {{name: string, mode: 'all'|'existing'|'none'|'ask'}} namedArgs @returns {Promise<string>} */
+            callback: async ({ name, mode }) => {
+                if (selected_group !== null) {
+                    toastr.warning(t`Tag import does not support group chats.`);
+                    return 'false';
+                }
+                const key = searchCharByName(name);
+                if (!key) return 'false';
 
-            // Map mode argument to tag_import_setting
-            const modeMap = {
-                'all': tag_import_setting.ALL,
-                'existing': tag_import_setting.ONLY_EXISTING,
-                'none': tag_import_setting.NONE,
-                'ask': tag_import_setting.ASK,
-            };
-            if (mode && !modeMap[mode]) {
-                toastr.warning(`Invalid tag import mode: ${mode}. Valid modes are: ${Object.keys(modeMap).join(', ')}`);
-                return 'false';
-            }
+                // Map mode argument to tag_import_setting
+                const modeMap = {
+                    all: tag_import_setting.ALL,
+                    existing: tag_import_setting.ONLY_EXISTING,
+                    none: tag_import_setting.NONE,
+                    ask: tag_import_setting.ASK,
+                };
+                if (mode && !modeMap[mode]) {
+                    toastr.warning(
+                        `Invalid tag import mode: ${mode}. Valid modes are: ${Object.keys(modeMap).join(', ')}`,
+                    );
+                    return 'false';
+                }
 
-            const importSetting = mode ? modeMap[mode] : null;
-            const character = findChar({ name: key });
+                const importSetting = mode ? modeMap[mode] : null;
+                const character = findChar({ name: key });
 
-            const result = await importTags(character, { importSetting });
-            return result ? 'true' : 'false';
-        },
-        returns: t`true if any tags were imported, false otherwise`,
-        namedArgumentList: [
-            SlashCommandNamedArgument.fromProps({
-                name: 'name',
-                description: 'Character name - or unique character identifier (avatar key)',
-                typeList: [ARGUMENT_TYPE.STRING],
-                defaultValue: '{{char}}',
-                enumProvider: commonEnumProviders.characters(),
-            }),
-            SlashCommandNamedArgument.fromProps({
-                name: 'mode',
-                description: t`Import mode: "all" imports all tags, "existing" imports only existing ST tags, "none" skips import, "ask" shows the import popup (default: uses your saved setting)`,
-                typeList: [ARGUMENT_TYPE.STRING],
-                enumList: [
-                    new SlashCommandEnumValue('all', t`Import all tags (create new ones if needed)`, enumTypes.enum),
-                    new SlashCommandEnumValue('existing', t`Import only existing ST tags`, enumTypes.enum),
-                    new SlashCommandEnumValue('none', t`Skip import`, enumTypes.enum),
-                    new SlashCommandEnumValue('ask', t`Show the import popup`, enumTypes.enum),
-                ],
-            }),
-        ],
-        helpString: `
+                const result = await importTags(character, { importSetting });
+                return result ? 'true' : 'false';
+            },
+            returns: t`true if any tags were imported, false otherwise`,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'name',
+                    description: 'Character name - or unique character identifier (avatar key)',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    defaultValue: '{{char}}',
+                    enumProvider: commonEnumProviders.characters(),
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'mode',
+                    description: t`Import mode: "all" imports all tags, "existing" imports only existing ST tags, "none" skips import, "ask" shows the import popup (default: uses your saved setting)`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: [
+                        new SlashCommandEnumValue(
+                            'all',
+                            t`Import all tags (create new ones if needed)`,
+                            enumTypes.enum,
+                        ),
+                        new SlashCommandEnumValue('existing', t`Import only existing ST tags`, enumTypes.enum),
+                        new SlashCommandEnumValue('none', t`Skip import`, enumTypes.enum),
+                        new SlashCommandEnumValue('ask', t`Show the import popup`, enumTypes.enum),
+                    ],
+                }),
+            ],
+            helpString: `
         <div>
             ${t`Imports character card tags as SillyTavern tags for folder/filter use.`}
         </div>
@@ -2594,7 +2920,8 @@ function registerTagsSlashCommands() {
             </ul>
         </div>
         `,
-    }));
+        }),
+    );
 }
 
 /**
@@ -2621,7 +2948,8 @@ export function applyCharacterTagsToMessageDivs({ mesIds = [] } = {}) {
             }
         });
 
-        const tagsList = tags, characterTagData = tag_map;
+        const tagsList = tags,
+            characterTagData = tag_map;
 
         if (!tagsList?.length || !characterTagData) {
             return;
@@ -2649,15 +2977,13 @@ export function applyCharacterTagsToMessageDivs({ mesIds = [] } = {}) {
             if (!tagsForCharacter) {
                 const tagIds = characterTagData[avatarFileName];
                 if (tagIds?.length) {
-                    const tagNames = tagIds
-                        .map(id => tagNamesById[id])
-                        .filter(Boolean);
+                    const tagNames = tagIds.map((id) => tagNamesById[id]).filter(Boolean);
 
                     if (tagNames.length) {
                         tagsForCharacter = {
                             tagNames,
                             joinedTagNames: tagNames
-                                .map(name => name?.replace(/,/g, ' ')) // replace commas with spaces to avoid issues with tag names containing commas
+                                .map((name) => name?.replace(/,/g, ' ')) // replace commas with spaces to avoid issues with tag names containing commas
                                 .join(','),
                         };
                         // Add the newly computed tags to the cache
@@ -2697,7 +3023,7 @@ function buildMessagesFilter(mesIds) {
     if (mesIdsArray?.length) {
         // Create a valid jQuery selector for multiple attribute values.
         // Example output: '.mes[mesid="1"],.mes[mesid="5"]'
-        return mesIdsArray.map(id => `.mes[mesid="${id}"]`).join(',');
+        return mesIdsArray.map((id) => `.mes[mesid="${id}"]`).join(',');
     }
 
     // If mesIds is empty, select all messages.
@@ -2713,7 +3039,7 @@ function buildMessagesFilter(mesIds) {
  */
 function applyTags($element, tagData) {
     $element.attr('data-char-tags', tagData.joinedTagNames);
-    tagData.tagNames.forEach(tagName => {
+    tagData.tagNames.forEach((tagName) => {
         const normalizedTagName = normalizeTagName(tagName);
 
         if (!normalizedTagName) {
@@ -2736,7 +3062,8 @@ function normalizeTagName(name) {
     }
 
     // Normalize the tag name by trimming, converting spaces to hyphens, replacing accented characters, removing special characters, and converting to lowercase
-    return name.trim()
+    return name
+        .trim()
         .normalize('NFD') // Normalize accented characters
         .replace(/[\u0300-\u036f]/g, '') // Remove diacritical marks
         .replace(/[^a-zA-Z0-9\s_-]/g, '') // Remove special characters except spaces, underscores, and hyphens
@@ -2796,15 +3123,19 @@ export function initTags() {
     $(document).on('click', '.tag_view_restore', onBackupRestoreClick);
     $(document).on('click', '.tag_view_prune', onTagsPruneClick);
     eventSource.on(event_types.CHARACTER_DUPLICATED, copyTags);
-    eventSource.makeFirst(event_types.CHAT_CHANGED, () => selected_group ? applyTagsOnGroupSelect() : applyTagsOnCharacterSelect());
+    eventSource.makeFirst(event_types.CHAT_CHANGED, () =>
+        selected_group ? applyTagsOnGroupSelect() : applyTagsOnCharacterSelect(),
+    );
 
     $(document).on('focusout', '#tag_view_list .tag_view_name', (evt) => {
         // Reorder/reprint tags, but only if the name actually has changed
         if (!$(evt.target).is('[dirty]')) return;
 
         // Remember the order, so we can flash highlight if it changed after reprinting
-        const tagId = ($(evt.target).closest('.tag_view_item')).attr('id');
-        const oldOrder = $('#tag_view_list .tag_view_item').map((_, el) => el.id).get();
+        const tagId = $(evt.target).closest('.tag_view_item').attr('id');
+        const oldOrder = $('#tag_view_list .tag_view_item')
+            .map((_, el) => el.id)
+            .get();
 
         printViewTagList($('#tag_view_list .tag_view_list_tags'));
 
@@ -2814,7 +3145,9 @@ export function initTags() {
             $(`#tag_view_list .tag_view_item[id="${tagId}"] .tag_view_name`)[0]?.focus();
         }
 
-        const newOrder = $('#tag_view_list .tag_view_item').map((_, el) => el.id).get();
+        const newOrder = $('#tag_view_list .tag_view_item')
+            .map((_, el) => el.id)
+            .get();
         const orderChanged = !oldOrder.every((id, index) => id === newOrder[index]);
         if (orderChanged) {
             flashHighlight($(`#tag_view_list .tag_view_item[id="${tagId}"]`));

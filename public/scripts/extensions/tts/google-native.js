@@ -3,7 +3,6 @@ import { oai_settings } from '../../openai.js';
 import { isValidUrl } from '../../utils.js';
 import { getPreviewString, saveTtsProviderSettings } from './index.js';
 
-
 export class GoogleNativeTtsProvider {
     settings;
     voices = [];
@@ -79,7 +78,7 @@ export class GoogleNativeTtsProvider {
             this.voices = await this.fetchTtsVoiceObjects();
         }
 
-        const match = this.voices.find(voice => voice.name === voiceName || voice.voice_id === voiceName);
+        const match = this.voices.find((voice) => voice.name === voiceName || voice.voice_id === voiceName);
 
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;

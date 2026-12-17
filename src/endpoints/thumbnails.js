@@ -8,14 +8,29 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { imageSize as sizeOf } from 'image-size';
 
 import { getConfigValue, invalidateFirefoxCache } from '../util.js';
-import { getThumbnailResolution, isAnimatedWebP, isAnimatedApng, thumbnailDimensions as dimensions } from './image-metadata.js';
+import {
+    getThumbnailResolution,
+    isAnimatedWebP,
+    isAnimatedApng,
+    thumbnailDimensions as dimensions,
+} from './image-metadata.js';
 import { ResizeStrategy } from '@jimp/plugin-resize';
 
 export const publicRouter = express.Router();
 export const apiRouter = express.Router();
 
 export const SKIPPED_EXTENSIONS = new Set(['.apng', '.mp4', '.webm', '.avi', '.mkv', '.flv', '.gif']);
-export const ALLOWED_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.apng']);
+export const ALLOWED_IMAGE_EXTENSIONS = new Set([
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.bmp',
+    '.tif',
+    '.tiff',
+    '.apng',
+]);
 
 const thumbnailsEnabled = !!getConfigValue('thumbnails.enabled', true, 'boolean');
 const quality = Math.min(100, Math.max(1, parseInt(getConfigValue('thumbnails.quality', 95, 'number'))));
@@ -24,7 +39,6 @@ const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase
 /**
  * @typedef {'bg' | 'avatar' | 'persona'} ThumbnailType
  */
-
 
 /**
  * Gets a path to thumbnail folder based on the type.
@@ -132,7 +146,7 @@ export async function generateThumbnail(directories, type, file, forceGenerate =
                 if (!forceGenerate) {
                     const buffer = fs.readFileSync(pathToCachedFile);
                     const fileDimensions = sizeOf(buffer);
-                    const ratio = (fileDimensions.height > 0) ? (fileDimensions.width / fileDimensions.height) : 1.0;
+                    const ratio = fileDimensions.height > 0 ? fileDimensions.width / fileDimensions.height : 1.0;
                     // When a thumbnail exists, return the current resolution from config so the JSON can be updated.
                     const resolution = getThumbnailResolution(type);
                     return { path: pathToCachedFile, aspectRatio: ratio, resolution };
@@ -142,7 +156,9 @@ export async function generateThumbnail(directories, type, file, forceGenerate =
             }
         }
         if (!fs.existsSync(pathToOriginalFile)) {
-            console.error(`[generateThumbnail] Cannot generate thumbnail, original file not found: ${pathToOriginalFile}`);
+            console.error(
+                `[generateThumbnail] Cannot generate thumbnail, original file not found: ${pathToOriginalFile}`,
+            );
             return { path: null, aspectRatio: null, resolution: null };
         }
 
@@ -176,7 +192,11 @@ export async function generateThumbnail(directories, type, file, forceGenerate =
         // Process the image to generate thumbnail
         const result = await processSingleImage(file, originalFolder, thumbnailFolder, type);
         if (result.success) {
-            return { path: pathToCachedFile, aspectRatio: result.aspectRatio ?? null, resolution: result.resolution ?? null };
+            return {
+                path: pathToCachedFile,
+                aspectRatio: result.aspectRatio ?? null,
+                resolution: result.resolution ?? null,
+            };
         } else {
             console.error(`[generateThumbnail] Failed to process image ${file}:`, result.error);
             return { path: null, aspectRatio: null, resolution: null };
@@ -206,7 +226,7 @@ async function processSingleImage(file, originalFolder, thumbnailFolder, type) {
         // Calculate aspect ratio from original image dimensions
         const originalWidth = image.bitmap.width;
         const originalHeight = image.bitmap.height;
-        const aspectRatio = (originalHeight > 0) ? (originalWidth / originalHeight) : 1.0;
+        const aspectRatio = originalHeight > 0 ? originalWidth / originalHeight : 1.0;
 
         const thumbImage = image.clone();
         const thumbnailResolution = getThumbnailResolution(type);

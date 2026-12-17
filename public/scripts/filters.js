@@ -1,7 +1,13 @@
-import { fuzzySearchCharacters, fuzzySearchGroups, fuzzySearchPersonas, fuzzySearchTags, fuzzySearchWorldInfo, power_user } from './power-user.js';
+import {
+    fuzzySearchCharacters,
+    fuzzySearchGroups,
+    fuzzySearchPersonas,
+    fuzzySearchTags,
+    fuzzySearchWorldInfo,
+    power_user,
+} from './power-user.js';
 import { tag_map } from './tags.js';
 import { includesIgnoreCaseAndAccents } from './utils.js';
-
 
 /**
  * @typedef FilterType The filter type possible for this filter helper
@@ -49,8 +55,8 @@ export const DEFAULT_FILTER_STATE = FILTER_STATES.UNDEFINED.key;
 export function isFilterState(a, b) {
     const states = Object.keys(FILTER_STATES);
 
-    const aKey = typeof a == 'string' && states.includes(a) ? a : states.find(key => FILTER_STATES[key] === a);
-    const bKey = typeof b == 'string' && states.includes(b) ? b : states.find(key => FILTER_STATES[key] === b);
+    const aKey = typeof a == 'string' && states.includes(a) ? a : states.find((key) => FILTER_STATES[key] === a);
+    const bKey = typeof b == 'string' && states.includes(b) ? b : states.find((key) => FILTER_STATES[key] === b);
 
     return aKey === bKey;
 }
@@ -66,7 +72,6 @@ export const fuzzySearchCategories = Object.freeze({
     tags: 'tags',
     groups: 'groups',
 });
-
 
 /**
  * Helper class for filtering data.
@@ -177,9 +182,12 @@ export class FilterHelper {
         }
 
         const fuzzySearchResults = fuzzySearchWorldInfo(data, term, this.fuzzySearchCaches);
-        this.cacheScores(FILTER_TYPES.WORLD_INFO_SEARCH, new Map(fuzzySearchResults.map(i => [i.item?.uid, i.score])));
+        this.cacheScores(
+            FILTER_TYPES.WORLD_INFO_SEARCH,
+            new Map(fuzzySearchResults.map((i) => [i.item?.uid, i.score])),
+        );
 
-        const filteredData = data.filter(entity => fuzzySearchResults.find(x => x.item === entity));
+        const filteredData = data.filter((entity) => fuzzySearchResults.find((x) => x.item === entity));
         return filteredData;
     }
 
@@ -196,9 +204,9 @@ export class FilterHelper {
         }
 
         const fuzzySearchResults = fuzzySearchPersonas(data, term, this.fuzzySearchCaches);
-        this.cacheScores(FILTER_TYPES.PERSONA_SEARCH, new Map(fuzzySearchResults.map(i => [i.item.key, i.score])));
+        this.cacheScores(FILTER_TYPES.PERSONA_SEARCH, new Map(fuzzySearchResults.map((i) => [i.item.key, i.score])));
 
-        const filteredData = data.filter(name => fuzzySearchResults.find(x => x.item.key === name));
+        const filteredData = data.filter((name) => fuzzySearchResults.find((x) => x.item.key === name));
         return filteredData;
     }
 
@@ -231,11 +239,11 @@ export class FilterHelper {
 
         const getIsTagged = (entity) => {
             const isTag = entity.type === 'tag';
-            const tagFlags = selected.map(tagId => this.isElementTagged(entity, tagId));
-            const trueFlags = tagFlags.filter(x => x);
+            const tagFlags = selected.map((tagId) => this.isElementTagged(entity, tagId));
+            const trueFlags = tagFlags.filter((x) => x);
             const isTagged = TAG_LOGIC_AND ? tagFlags.length === trueFlags.length : trueFlags.length > 0;
 
-            const excludedTagFlags = excluded.map(tagId => this.isElementTagged(entity, tagId));
+            const excludedTagFlags = excluded.map((tagId) => this.isElementTagged(entity, tagId));
             const isExcluded = excludedTagFlags.includes(true);
 
             if (isTag) {
@@ -249,7 +257,7 @@ export class FilterHelper {
             }
         };
 
-        return data.filter(entity => getIsTagged(entity));
+        return data.filter((entity) => getIsTagged(entity));
     }
 
     /**
@@ -259,7 +267,7 @@ export class FilterHelper {
      */
     favFilter(data) {
         const state = this.filterData[FILTER_TYPES.FAV];
-        const isFav = entity => entity.item.fav || entity.item.fav == 'true';
+        const isFav = (entity) => entity.item.fav || entity.item.fav == 'true';
 
         return this.filterDataByState(data, state, isFav, { includeFolders: true });
     }
@@ -271,7 +279,7 @@ export class FilterHelper {
      */
     groupFilter(data) {
         const state = this.filterData[FILTER_TYPES.GROUP];
-        const isGroup = entity => entity.type === 'group';
+        const isGroup = (entity) => entity.type === 'group';
 
         return this.filterDataByState(data, state, isGroup, { includeFolders: true });
     }
@@ -284,7 +292,7 @@ export class FilterHelper {
     folderFilter(data) {
         const state = this.filterData[FILTER_TYPES.FOLDER];
         // Filter directly on folder. Special rules on still displaying characters with active folder filter are implemented in 'getEntitiesList' directly.
-        const isFolder = entity => entity.type === 'tag';
+        const isFolder = (entity) => entity.type === 'tag';
 
         return this.filterDataByState(data, state, isFolder);
     }
@@ -301,10 +309,10 @@ export class FilterHelper {
      */
     filterDataByState(data, state, filterFunc, { includeFolders = false } = {}) {
         if (isFilterState(state, FILTER_STATES.SELECTED)) {
-            return data.filter(entity => filterFunc(entity) || (includeFolders && entity.type == 'tag'));
+            return data.filter((entity) => filterFunc(entity) || (includeFolders && entity.type == 'tag'));
         }
         if (isFilterState(state, FILTER_STATES.EXCLUDED)) {
-            return data.filter(entity => !filterFunc(entity) || (includeFolders && entity.type == 'tag'));
+            return data.filter((entity) => !filterFunc(entity) || (includeFolders && entity.type == 'tag'));
         }
 
         return data;
@@ -327,9 +335,18 @@ export class FilterHelper {
             const fuzzySearchCharactersResults = fuzzySearchCharacters(searchValue, this.fuzzySearchCaches);
             const fuzzySearchGroupsResults = fuzzySearchGroups(searchValue, this.fuzzySearchCaches);
             const fuzzySearchTagsResult = fuzzySearchTags(searchValue, this.fuzzySearchCaches);
-            this.cacheScores(FILTER_TYPES.SEARCH, new Map(fuzzySearchCharactersResults.map(i => [`character.${i.refIndex}`, i.score])));
-            this.cacheScores(FILTER_TYPES.SEARCH, new Map(fuzzySearchGroupsResults.map(i => [`group.${i.item.id}`, i.score])));
-            this.cacheScores(FILTER_TYPES.SEARCH, new Map(fuzzySearchTagsResult.map(i => [`tag.${i.item.id}`, i.score])));
+            this.cacheScores(
+                FILTER_TYPES.SEARCH,
+                new Map(fuzzySearchCharactersResults.map((i) => [`character.${i.refIndex}`, i.score])),
+            );
+            this.cacheScores(
+                FILTER_TYPES.SEARCH,
+                new Map(fuzzySearchGroupsResults.map((i) => [`group.${i.item.id}`, i.score])),
+            );
+            this.cacheScores(
+                FILTER_TYPES.SEARCH,
+                new Map(fuzzySearchTagsResult.map((i) => [`tag.${i.item.id}`, i.score])),
+            );
         }
 
         const _this = this;
@@ -344,7 +361,7 @@ export class FilterHelper {
             }
         }
 
-        return data.filter(entity => getIsValidSearch(entity));
+        return data.filter((entity) => getIsValidSearch(entity));
     }
 
     /**
@@ -393,8 +410,7 @@ export class FilterHelper {
         }
 
         try {
-            const result = Object.values(this.filterFunctions)
-                .reduce((data, fn) => fn(data), data);
+            const result = Object.values(this.filterFunctions).reduce((data, fn) => fn(data), data);
 
             // Restore original filter states
             for (const key in originalStates) {
@@ -410,7 +426,6 @@ export class FilterHelper {
             throw error;
         }
     }
-
 
     /**
      * Cache scores for a specific filter type

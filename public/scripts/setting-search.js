@@ -25,28 +25,30 @@ function isParentHeader(element) {
  * @param {string} searchString Search string
  */
 function highlightMatchingElements(element, searchString) {
-    $(element).contents().each(function () {
-        const isTextNode = this.nodeType === Node.TEXT_NODE;
-        const isElementNode = this.nodeType === Node.ELEMENT_NODE;
+    $(element)
+        .contents()
+        .each(function () {
+            const isTextNode = this.nodeType === Node.TEXT_NODE;
+            const isElementNode = this.nodeType === Node.ELEMENT_NODE;
 
-        if (isTextNode && this.nodeValue.trim() !== '' && !isParentHeader(this)) {
-            const parentElement = $(this).parent();
-            const elementText = this.nodeValue;
+            if (isTextNode && this.nodeValue.trim() !== '' && !isParentHeader(this)) {
+                const parentElement = $(this).parent();
+                const elementText = this.nodeValue;
 
-            if (elementText.toLowerCase().includes(searchString.toLowerCase())) {
-                parentElement.addClass('highlighted'); // Add CSS class to highlight matched elements
+                if (elementText.toLowerCase().includes(searchString.toLowerCase())) {
+                    parentElement.addClass('highlighted'); // Add CSS class to highlight matched elements
+                }
+            } else if (isElementNode && !$(this).is('h4')) {
+                highlightMatchingElements(this, searchString);
             }
-        } else if (isElementNode && !$(this).is('h4')) {
-            highlightMatchingElements(this, searchString);
-        }
-    });
+        });
 }
 
 /**
  * Remove highlighting from previously highlighted elements.
  */
 function removeHighlighting() {
-    $('.highlighted').removeClass('highlighted');  // Remove CSS class from previously highlighted elements
+    $('.highlighted').removeClass('highlighted'); // Remove CSS class from previously highlighted elements
 }
 
 export function initSettingsSearch() {

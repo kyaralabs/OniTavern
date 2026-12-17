@@ -47,17 +47,11 @@ const listItemSelectors = [
     '.bg_list .bg_example',
 ].join(', ');
 
-const toolbarSelectors = [
-    '.jg-menu',
-].join(', ');
+const toolbarSelectors = ['.jg-menu'].join(', ');
 
-const tabListSelectors = [
-    '#bg_tabs .bg_tabs_list',
-].join(', ');
+const tabListSelectors = ['#bg_tabs .bg_tabs_list'].join(', ');
 
-const tabItemSelectors = [
-    '#bg_tabs .bg_tabs_list .bg_tab_button',
-].join(', ');
+const tabItemSelectors = ['#bg_tabs .bg_tabs_list .bg_tab_button'].join(', ');
 
 /** @type {Record<string, (element: Element) => void>} */
 const a11yRules = {

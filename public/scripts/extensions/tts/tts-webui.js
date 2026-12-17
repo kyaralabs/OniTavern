@@ -211,16 +211,24 @@ class TtsWebuiProvider {
         }
 
         $('#tts_webui_endpoint').val(this.settings.provider_endpoint);
-        $('#tts_webui_endpoint').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_endpoint').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_model').val(this.settings.model);
-        $('#tts_webui_model').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_model').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_voices').val(this.settings.available_voices.join());
-        $('#tts_webui_voices').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_voices').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_streaming').prop('checked', this.settings.streaming);
-        $('#tts_webui_streaming').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_streaming').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_volume').val(this.settings.volume);
         $('#tts_webui_volume').on('input', () => {
@@ -228,52 +236,84 @@ class TtsWebuiProvider {
         });
 
         $('#tts_webui_stream_chunk_size').val(this.settings.stream_chunk_size);
-        $('#tts_webui_stream_chunk_size').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_stream_chunk_size').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_desired_length').val(this.settings.desired_length);
-        $('#tts_webui_desired_length').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_desired_length').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_max_length').val(this.settings.max_length);
-        $('#tts_webui_max_length').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_max_length').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_halve_first_chunk').prop('checked', this.settings.halve_first_chunk);
-        $('#tts_webui_halve_first_chunk').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_halve_first_chunk').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_exaggeration').val(this.settings.exaggeration);
-        $('#tts_webui_exaggeration').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_exaggeration').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_cfg_weight').val(this.settings.cfg_weight);
-        $('#tts_webui_cfg_weight').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_cfg_weight').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_temperature').val(this.settings.temperature);
-        $('#tts_webui_temperature').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_temperature').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_device').val(this.settings.device);
-        $('#tts_webui_device').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_device').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_dtype').val(this.settings.dtype);
-        $('#tts_webui_dtype').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_dtype').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_cpu_offload').prop('checked', this.settings.cpu_offload);
-        $('#tts_webui_cpu_offload').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_cpu_offload').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_chunked').prop('checked', this.settings.chunked);
-        $('#tts_webui_chunked').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_chunked').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_tokens_per_slice').val(this.settings.tokens_per_slice);
-        $('#tts_webui_tokens_per_slice').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_tokens_per_slice').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_remove_milliseconds').val(this.settings.remove_milliseconds);
-        $('#tts_webui_remove_milliseconds').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_remove_milliseconds').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_remove_milliseconds_start').val(this.settings.remove_milliseconds_start);
-        $('#tts_webui_remove_milliseconds_start').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_remove_milliseconds_start').on('input', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_chunk_overlap_method').val(this.settings.chunk_overlap_method);
-        $('#tts_webui_chunk_overlap_method').on('change', () => { this.onSettingsChange(); });
+        $('#tts_webui_chunk_overlap_method').on('change', () => {
+            this.onSettingsChange();
+        });
 
         $('#tts_webui_seed').val(this.settings.seed);
-        $('#tts_webui_seed').on('input', () => { this.onSettingsChange(); });
+        $('#tts_webui_seed').on('input', () => {
+            this.onSettingsChange();
+        });
 
         // Update output labels
         $('#tts_webui_volume_output').text(this.settings.volume);
@@ -345,9 +385,7 @@ class TtsWebuiProvider {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter(
-            oaicVoice => oaicVoice.name == voiceName,
-        )[0];
+        const match = this.voices.filter((oaicVoice) => oaicVoice.name == voiceName)[0];
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }
@@ -392,8 +430,10 @@ class TtsWebuiProvider {
         }
 
         // Fallback to configured voices
-        this.voices = this.settings.available_voices.map(name => ({
-            name, voice_id: name, lang: 'en-US',
+        this.voices = this.settings.available_voices.map((name) => ({
+            name,
+            voice_id: name,
+            lang: 'en-US',
         }));
 
         return this.voices;
@@ -510,11 +550,8 @@ class TtsWebuiProvider {
             'chunk_overlap_method',
             'seed',
         ];
-        const getParams = settings => Object.fromEntries(
-            Object.entries(settings).filter(([key]) =>
-                chatterboxParams.includes(key),
-            ),
-        );
+        const getParams = (settings) =>
+            Object.fromEntries(Object.entries(settings).filter(([key]) => chatterboxParams.includes(key)));
 
         const requestBody = {
             model: settings.model,
@@ -543,9 +580,7 @@ class TtsWebuiProvider {
 
         if (!response.ok) {
             toastr.error(response.statusText, 'TTS Generation Failed');
-            throw new Error(
-                `HTTP ${response.status}: ${await response.text()}`,
-            );
+            throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
 
         return response;

@@ -8,7 +8,6 @@ export class SlashCommandVariableAutoCompleteOption extends AutoCompleteOption {
         super(name);
     }
 
-
     renderItem() {
         let li;
         li = this.makeItem(this.name, '[𝑥]', true);
@@ -17,12 +16,13 @@ export class SlashCommandVariableAutoCompleteOption extends AutoCompleteOption {
         return li;
     }
 
-
     renderDetails() {
         const frag = document.createDocumentFragment();
-        const specs = document.createElement('div'); {
+        const specs = document.createElement('div');
+        {
             specs.classList.add('specs');
-            const name = document.createElement('div'); {
+            const name = document.createElement('div');
+            {
                 name.classList.add('name');
                 name.classList.add('monospace');
                 name.textContent = this.name;
@@ -30,7 +30,8 @@ export class SlashCommandVariableAutoCompleteOption extends AutoCompleteOption {
             }
             frag.append(specs);
         }
-        const help = document.createElement('span'); {
+        const help = document.createElement('span');
+        {
             help.classList.add('help');
             help.textContent = 'scoped variable';
             frag.append(help);
