@@ -1,7 +1,7 @@
 import js from '@eslint/js';
-import jest from 'eslint-plugin-jest';
 import jsdoc from 'eslint-plugin-jsdoc';
 import playwright from 'eslint-plugin-playwright';
+import vitest from '@vitest/eslint-plugin';
 import globals from 'globals';
 
 export default [
@@ -17,8 +17,6 @@ export default [
             'data/**',
             'cache/**',
             'docker/**',
-            'tests/test-results/**',
-            'tests/playwright-report/**',
             'tests/.cache/**',
             '**/dist/**',
             '**/*.min.js',
@@ -80,12 +78,11 @@ export default [
         },
     },
     {
-        files: ['tests/**/*.test.js', 'tests/util/**/*.js'],
-        ...jest.configs['flat/recommended'],
-        settings: { jest: { version: 30 } },
+        files: ['tests/unit/**/*.js'],
+        ...vitest.configs.recommended,
     },
     {
-        files: ['tests/**/*.e2e.js', 'tests/frontend/**/*.js'],
+        files: ['tests/**/*.e2e.js'],
         ...playwright.configs['flat/recommended'],
     },
 ];

@@ -2924,7 +2924,13 @@ router.post('/generate', async function (request, response) {
             const responseText = await fetchResponse.text();
             const errorData = tryParse(responseText);
 
-            const message = fetchResponse.statusText || 'Unknown error occurred';
+            // Tell the user what the provider said, as a streamed request does, rather than only the HTTP status.
+            const providerError = errorData?.error ?? errorData?.detail?.error;
+            const message =
+                (typeof providerError === 'string' ? providerError : providerError?.message) ||
+                errorData?.message ||
+                fetchResponse.statusText ||
+                'Unknown error occurred';
             const quota_error = fetchResponse.status === 429 && errorData?.error?.type === 'insufficient_quota';
             console.error('Chat completion request error: ', message, responseText);
 

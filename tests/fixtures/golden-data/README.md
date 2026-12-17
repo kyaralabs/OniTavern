@@ -42,7 +42,7 @@ The prompt snapshot tests in `tests/golden/` use the same folder. See `tests/gol
 - Multiple users and accounts, and the migration of the very old `public/` data layout.
 - Themes, MovingUI layouts, backgrounds, vector storage, and sprites beyond one.
 - YAML and Gradio imports.
-- Most migrations that run in the browser, such as the move from Text Completion: the Jest tests use only the HTTP API, and the prompt tests replace the connection settings with the mock provider. The prompt tests do load the rest of `settings.json` in the browser, and the `Legacy 1.9` preset.
+- Most migrations that run in the browser, such as the move from Text Completion: the Vitest test uses only the HTTP API, and the prompt tests replace the connection settings with the mock provider. The prompt tests do load the rest of `settings.json` in the browser, and the `Legacy 1.9` preset.
 
 ## Where the files come from
 
@@ -56,9 +56,8 @@ All characters, chats, worlds and images were written for these tests. No card c
 Change a fixture only to cover something new; never to make a failing test pass. Then refresh what the tests expect, and review every change in `expected/` before committing:
 
 ```sh
-cd tests
-UPDATE_GOLDEN=1 npm run test:unit -- golden-data
+UPDATE_GOLDEN=1 npx vitest run golden-data
 npx playwright test --project golden --update-snapshots
 ```
 
-Set `KEEP_GOLDEN_DATA=1` to keep the temporary copy of the data after the Jest test, to look at what the server wrote.
+Set `KEEP_GOLDEN_DATA=1` to keep the temporary copy of the data after the Vitest test, to look at what the server wrote.

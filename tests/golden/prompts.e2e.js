@@ -8,11 +8,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '@playwright/test';
-import { MockServer } from '../util/mock-server.js';
+import { test, expect } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
-import { GOLDEN_DATA_ROOT } from '../playwright.config.js';
-import { MOCK_PORT, openApp, restoreGoldenData, sendMessage } from './golden-utils.js';
+import { openGoldenApp, restoreGoldenData, sendMessage } from './golden-utils.js';
 
 const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'default/content/settings.json'), 'utf8'));
 
@@ -170,37 +168,21 @@ const scenarios = [
     },
 ];
 
-/** Whether a request received by the mock provider asks for a generation. */
-const isGeneration = (r) => r.method === 'POST' && r.url === '/v1/chat/completions';
-
 test.describe('prompt snapshots', () => {
-    // One at a time, since the scenarios share a server and its data, but a failure does not stop the next ones.
-    test.describe.configure({ mode: 'default' });
-
-    const mock = new MockServer({ port: MOCK_PORT });
-
-    test.beforeAll(async () => {
-        await mock.start();
-    });
-
-    test.afterAll(async () => {
-        await mock.stop();
-    });
-
     for (const scenario of scenarios) {
-        test(scenario.name, async ({ page }) => {
-            restoreGoldenData(GOLDEN_DATA_ROOT, scenario.settings);
-            await openApp(page);
+        test(scenario.name, async ({ page, server, mock }) => {
+            restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
+            await openGoldenApp(page);
             await scenario.setup(page);
 
             mock.requests.length = 0;
             await sendMessage(page, scenario.message);
 
             const { requests: expected = 1 } = scenario;
-            await expect.poll(() => mock.requests.filter(isGeneration).length, { timeout: 20_000 }).toBe(expected);
+            await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(expected);
             await page.waitForFunction(() => document.body.dataset.generating === undefined);
 
-            const bodies = mock.requests.filter(isGeneration).map((r) => r.body);
+            const bodies = mock.generations.map((r) => r.body);
             expect(bodies).toHaveLength(expected);
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
         });
