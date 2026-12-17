@@ -116,7 +116,8 @@
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "plugins:update": "node plugins update",
-        "plugins:install": "node plugins install"
+        "plugins:install": "node plugins install",
+        "worktree:prepare": "npm ci && npm ci --prefix tests"
     },
     "bin": {
         "sillytavern": "./src/server-global.js"
