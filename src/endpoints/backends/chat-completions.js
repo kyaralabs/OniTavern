@@ -559,6 +559,7 @@ async function sendMakerSuiteRequest(request, response) {
     const responseSchema =
         request.body.responseSchema ?? (request.body.json_schema ? request.body.json_schema.value : undefined);
 
+    /** @type {Record<string, any>} */
     const generationConfig = {
         stopSequences: request.body.stop,
         candidateCount: 1,
