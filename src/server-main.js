@@ -15,6 +15,7 @@ import cookieSession from 'cookie-session';
 import multer from 'multer';
 import responseTime from 'response-time';
 import helmet from 'helmet';
+import Negotiator from 'negotiator';
 import open, { apps } from 'open';
 
 // local library imports
@@ -39,7 +40,7 @@ import {
     migratePublicOverrides,
 } from './users.js';
 
-import getWebpackServeMiddleware from './middleware/webpack-serve.js';
+import { buildLibBundle, removeWebpackCache } from './lib-bundle.js';
 import basicAuthMiddleware from './middleware/basicAuth.js';
 import getWhitelistMiddleware from './middleware/whitelist.js';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.js';
@@ -226,8 +227,27 @@ app.get('/callback/:source?', (request, response) => {
 app.get('/login', loginPageMiddleware);
 
 // Host frontend assets
-const webpackMiddleware = getWebpackServeMiddleware();
-app.use(webpackMiddleware);
+/** @type {import('./lib-bundle.js').LibBundle | null} Built before the server listens, see preSetupTasks. */
+let libBundle = null;
+// Before the static files, which hold the source of lib.js under the same name.
+app.get('/lib.js', async (request, response, next) => {
+    if (!libBundle) {
+        return response.sendStatus(503);
+    }
+    try {
+        // Sent already compressed: the compression middleware leaves a response with a Content-Encoding alone.
+        // Chosen as that middleware chooses: by the browser's preference, then Brotli first.
+        const encoding = new Negotiator(request).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
+        const { body, etag } = await libBundle.get(encoding);
+        response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag, Vary: 'Accept-Encoding' });
+        if (encoding !== 'identity') {
+            response.set('Content-Encoding', encoding);
+        }
+        response.send(body);
+    } catch (error) {
+        next(error);
+    }
+});
 app.use(userCssMiddleware);
 app.use(express.static(path.join(serverDirectory, 'public'), {}));
 
@@ -305,21 +325,23 @@ async function preSetupTasks() {
     const consoleTitle = process.title;
 
     let isExiting = false;
-    const exitProcess = async () => {
+    /** @param {number} [code] Exit code */
+    const exitProcess = async (code = 0) => {
         if (isExiting) return;
         isExiting = true;
         await statsOnExit();
         diskCache.dispose();
         setWindowTitle(consoleTitle);
-        process.exit();
+        process.exit(code);
     };
 
     // Set up event listeners for a graceful shutdown
-    process.on('SIGINT', exitProcess);
-    process.on('SIGTERM', exitProcess);
+    process.on('SIGINT', () => exitProcess());
+    process.on('SIGTERM', () => exitProcess());
     process.on('uncaughtException', (err) => {
         console.error('Uncaught exception:', err);
-        exitProcess();
+        // Not 0, so that a service manager or Docker sees the failure, such as a start that could not finish.
+        exitProcess(1);
     });
 
     // Add private request filter.
@@ -344,8 +366,8 @@ async function preSetupTasks() {
         privateRequestFilterEnabled: requestFilterOptions.enabled,
     });
 
-    // Wait for frontend libs to compile
-    await webpackMiddleware.runWebpackCompiler({ pruneCache: true });
+    removeWebpackCache(globalThis.DATA_ROOT);
+    libBundle = await buildLibBundle();
 }
 
 /**

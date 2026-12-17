@@ -41,13 +41,13 @@ A failed Playwright test keeps a trace, a screenshot and a video in `tests/.cach
 
 ## How the browser tests stay independent
 
-- **A server per worker.** Each Playwright worker starts its own server, on its own data root, and its own mock Chat Completion provider (`util/e2e-fixtures.js`). Workers share nothing, so tests in different workers cannot see each other's chats, lorebooks or settings. A server starts in under two seconds, because the frontend libraries are compiled once, before the workers start (`util/e2e-global-setup.js`), and each worker copies the compiled cache.
+- **A server per worker.** Each Playwright worker starts its own server, on its own data root, and its own mock Chat Completion provider (`util/e2e-fixtures.js`). Workers share nothing, so tests in different workers cannot see each other's chats, lorebooks or settings. A server starts in about a second: it bundles the frontend libraries (`/lib.js`) in memory as it starts, with nothing to cache or share between workers.
 - **The same data before each test.** In the `app` project, the user data folder is put back before each test as it was when the worker's server started: a new install, onboarding done. The golden tests restore their own data (`golden/golden-utils.js`).
 - **No retries.** A test that fails once fails the run, so a flaky test shows up instead of hiding.
 - **No fixed waits.** Wait for a condition (`expect(locator).toHaveText()`, `expect.poll()`, `page.waitForFunction()`), never for a duration.
 - **No dependence on the clock or on randomness.** The browser runs in UTC with the `en-US` locale, and the server with `TZ=UTC`. Tests that depend on dates set the page clock (`page.clock.setSystemTime`), and the mock's replies depend only on the request or on what the test tells it to send.
 
-Why a server per worker rather than a user account per worker on one server: the server keeps state in memory (caches, settings, the webpack build), and some tests change server-wide data. Separate processes cannot leak into each other; a server costs under two seconds to start and about 150 MB of memory.
+Why a server per worker rather than a user account per worker on one server: the server keeps state in memory (caches, settings, the frontend library bundle), and some tests change server-wide data. Separate processes cannot leak into each other; a server costs under two seconds to start and about 150 MB of memory.
 
 ## Writing a browser test
 

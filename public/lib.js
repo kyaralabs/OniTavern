@@ -1,6 +1,6 @@
 /**
  * Add all the libraries that you want to expose to the client here.
- * They are bundled and exposed by Webpack in the /lib.js file.
+ * The server bundles them with esbuild and serves the bundle as /lib.js (src/lib-bundle.js).
  */
 import lodash from 'lodash';
 import Fuse from 'fuse.js';
@@ -15,6 +15,9 @@ import { isProbablyReaderable, Readability } from '@mozilla/readability';
 import SVGInject from '@iconfu/svg-inject';
 import showdown from 'showdown';
 import moment from 'moment';
+// Every moment locale, for dates in the user's language. moment loads them with a dynamic require that esbuild
+// cannot follow, so they are imported here.
+import 'moment/min/locales.js';
 import seedrandom from 'seedrandom';
 import * as Popper from '@popperjs/core';
 import droll from 'droll';

@@ -8,11 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/**
- * Webpack caches the compiled frontend libraries in `<dataRoot>/_webpack`. Test servers link that folder to one
- * that outlives the data root, so only the first start compiles them (about 30 seconds instead of 1).
- * Servers that may start at the same time must use different folders.
- */
+/** Where the tests keep what they write, ignored by Git. */
 export const CACHE_ROOT = path.join(REPO_ROOT, 'tests', '.cache');
 
 /**
@@ -37,25 +33,14 @@ function getFreePort() {
  * @param {object} options
  * @param {string} [options.dataRoot] Where to create it. A new temporary folder if omitted. Emptied first if it exists.
  * @param {string} [options.userTemplate] User data folder to copy into `<dataRoot>/default-user`.
- * @param {string} [options.webpackCache] Name of the webpack cache folder to link, under tests/.cache.
- * @param {boolean} [options.copyWebpackCache] Copy the webpack cache folder instead of linking it, for a server
- * that starts at the same time as others. The copy is not kept.
  * @returns {string} Path to the data root
  */
-export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack', copyWebpackCache = false } = {}) {
+export function createDataRoot({ dataRoot, userTemplate } = {}) {
     if (dataRoot) {
         fs.rmSync(dataRoot, { recursive: true, force: true });
         fs.mkdirSync(dataRoot, { recursive: true });
     } else {
         dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'onitavern-test-'));
-    }
-
-    const cache = path.join(CACHE_ROOT, webpackCache);
-    fs.mkdirSync(cache, { recursive: true });
-    if (copyWebpackCache) {
-        fs.cpSync(cache, path.join(dataRoot, '_webpack'), { recursive: true });
-    } else {
-        fs.symlinkSync(cache, path.join(dataRoot, '_webpack'), 'junction');
     }
 
     if (userTemplate) {
@@ -72,7 +57,7 @@ export function createDataRoot({ dataRoot, userTemplate, webpackCache = 'webpack
  * @param {number} [options.timeoutMs] How long to wait for the server to answer.
  * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
  */
-export async function startServer({ dataRoot, timeoutMs = 120_000 }) {
+export async function startServer({ dataRoot, timeoutMs = 30_000 }) {
     // Servers in other workers start at the same time, and one of them can take the free port before this server
     // binds it. Then try another port.
     for (let attempt = 1; ; attempt++) {

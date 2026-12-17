@@ -31,11 +31,6 @@ RUN \
   chown -R node:node config data backups && \
   ln -s "./config/config.yaml" "config.yaml"
 
-# Pre-compile public libraries
-RUN \
-  echo "*** Run Webpack ***" && \
-  node "./docker/build-lib.js"
-
 # Set the entrypoint script and cleanup
 RUN \
   echo "*** Cleanup ***" && \
