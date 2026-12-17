@@ -56,7 +56,10 @@ async function openCharacter(page, avatar, chat) {
 async function selectPreset(page, name) {
     await page.evaluate(async (name) => {
         const select = $('#settings_preset_openai');
-        const value = select.find('option').filter((_, x) => x.textContent === name).val();
+        const value = select
+            .find('option')
+            .filter((_, x) => x.textContent === name)
+            .val();
         if (value === undefined) throw new Error(`Preset ${name} is not loaded`);
         select.val(value).trigger('change');
         const { oai_settings } = await import('/scripts/openai.js');
@@ -103,7 +106,8 @@ const scenarios = [
     {
         name: 'world-info-positions-and-depths',
         setup: (page) => openCharacter(page, 'Mira.png', null),
-        message: 'The ferry was cancelled because of the storm. Is the lamp lit? The Gulls are loud. Can I trim the wick?',
+        message:
+            'The ferry was cancelled because of the storm. Is the lamp lit? The Gulls are loud. Can I trim the wick?',
     },
     {
         name: 'authors-note-and-chat-history',
@@ -115,11 +119,12 @@ const scenarios = [
     {
         name: 'persona-description-at-depth',
         setup: async (page) => {
+            // Opening a chat selects the default persona (Ivy), so switch to Wren after it.
+            await openCharacter(page, 'Vela.png', 'Vela - 2025-07-01@09h00m00s');
             await page.evaluate(async () => {
                 const { setUserAvatar } = await import('/scripts/personas.js');
                 await setUserAvatar('persona-wren.png', { toastPersonaNameChange: false });
             });
-            await openCharacter(page, 'Vela.png', 'Vela - 2025-07-01@09h00m00s');
         },
         message: 'Inspection. Is the barometer of the lighthouse accurate?',
     },
@@ -165,8 +170,12 @@ const scenarios = [
     },
 ];
 
+/** Whether a request received by the mock provider asks for a generation. */
+const isGeneration = (r) => r.method === 'POST' && r.url === '/v1/chat/completions';
+
 test.describe('prompt snapshots', () => {
-    test.describe.configure({ mode: 'serial' });
+    // One at a time, since the scenarios share a server and its data, but a failure does not stop the next ones.
+    test.describe.configure({ mode: 'default' });
 
     const mock = new MockServer({ port: MOCK_PORT });
 
@@ -187,8 +196,7 @@ test.describe('prompt snapshots', () => {
             mock.requests.length = 0;
             await sendMessage(page, scenario.message);
 
-            const isGeneration = (r) => r.method === 'POST' && r.url === '/v1/chat/completions';
-            const expected = scenario.requests ?? 1;
+            const { requests: expected = 1 } = scenario;
             await expect.poll(() => mock.requests.filter(isGeneration).length, { timeout: 20_000 }).toBe(expected);
             await page.waitForFunction(() => document.body.dataset.generating === undefined);
 

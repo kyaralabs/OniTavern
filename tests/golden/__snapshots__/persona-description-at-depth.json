@@ -3,11 +3,11 @@
         "messages": [
             {
                 "role": "system",
-                "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                "content": "Write Vela's next reply in a fictional chat between Vela and Wren. Stay in the lighthouse setting."
             },
             {
                 "role": "system",
-                "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                "content": "[Lore: The brass barometer was a gift from the harbour master.]"
             },
             {
                 "role": "system",
@@ -31,7 +31,11 @@
             },
             {
                 "role": "assistant",
-                "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                "content": "Vela: Hold the lantern still, Wren. I am measuring."
+            },
+            {
+                "role": "user",
+                "content": "Wren is a lighthouse inspector. Strict, fair, always early."
             },
             {
                 "role": "system",
@@ -39,7 +43,7 @@
             },
             {
                 "role": "user",
-                "content": "Ivy: Inspection. Is the barometer of the lighthouse accurate?"
+                "content": "Wren: Inspection. Is the barometer of the lighthouse accurate?"
             },
             {
                 "role": "system",

@@ -1,4 +1,4 @@
-const baseURL = process.env.ST_BASE_URL || process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:8000';
+import { APP_URL as baseURL } from '../playwright.config.js';
 
 export const testSetup = {
     /**

@@ -69,6 +69,8 @@ export function restoreGoldenData(dataRoot, changeSettings) {
     settings.power_user.auto_swipe = false;
     // The summarize extension would send its own request once a chat is long enough, racing the one under test.
     settings.extension_settings.memory.promptInterval = 0;
+    // Image generation would poll a Stable Diffusion server that is not there, and fill the log with errors.
+    settings.extension_settings.disabledExtensions = ['stable-diffusion'];
     changeSettings?.(settings);
     fs.writeFileSync(path.join(userDir, 'settings.json'), JSON.stringify(settings, null, 4));
 }
@@ -91,7 +93,9 @@ export async function openApp(page) {
     });
     await page.goto('/');
     await page.waitForFunction(() => document.getElementById('preloader') === null, null, { timeout: 60_000 });
-    await page.waitForFunction(() => document.querySelectorAll('#rm_print_characters_block .character_select').length > 0);
+    await page.waitForFunction(
+        () => document.querySelectorAll('#rm_print_characters_block .character_select').length > 0,
+    );
     await page.waitForFunction(() => window['SillyTavern'].getContext().onlineStatus !== 'no_connection');
 }
 

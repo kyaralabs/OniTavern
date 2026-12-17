@@ -158,7 +158,10 @@ function summarize(entry) {
         case 'jsonl':
             return { kind: 'jsonl', lines: entry.lines.length };
         case 'json':
-            return { kind: 'json', keys: entry.value && typeof entry.value === 'object' ? Object.keys(entry.value) : [] };
+            return {
+                kind: 'json',
+                keys: entry.value && typeof entry.value === 'object' ? Object.keys(entry.value) : [],
+            };
         case 'png':
             return { kind: 'png', chunks: Object.keys(entry.chunks) };
         default:
@@ -258,7 +261,9 @@ export function normalizeVolatile(value, { since }) {
     const normalizeString = (text) =>
         text
             .replace(uuid, '<uuid>')
-            .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, (m) => (isRecent(Date.parse(m)) ? '<now:iso>' : m))
+            .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, (m) =>
+                isRecent(Date.parse(m)) ? '<now:iso>' : m,
+            )
             .replace(/(\d{4})-(\d{1,2})-(\d{1,2})@(\d{2})h(\d{2})m(\d{2})s(\d{3}ms)?/g, (m, y, mo, d, h, mi, s) =>
                 isRecent(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)) ? '<now:humanized>' : m,
             )

@@ -49,8 +49,10 @@ const ROUNDTRIP_CHANGES = {
     'characters/Mira.png': 'avatar field set to the file name; a ccv3 chunk is added',
     'characters/Old Tom.png': 'avatar field set; a ccv3 chunk is added; the card keeps its V1 shape',
     'characters/Vela.png': 'avatar field set; a chara chunk is added, holding the V3 data and labelled chara_card_v3',
-    'characters/Bram.png': 'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
-    'characters/Cora.png': 'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
+    'characters/Bram.png':
+        'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
+    'characters/Cora.png':
+        'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
     'chats/Old Tom/Old Tom - 2023-3-1 @10h 00m 00s 000ms.jsonl': 'chat files are saved without a trailing newline',
     'groups/1650000000000.json':
         'groups are saved with the date_added, create_date, chat_size and date_last_chat fields that /api/groups/all adds',
@@ -247,7 +249,10 @@ describe('golden data', () => {
             const list = await api.postJson('/api/characters/chats', { avatar_url: character.avatar, simple: true });
             for (const item of Array.isArray(list) ? list : []) {
                 const fileName = item.file_name.replace(/\.jsonl$/, '');
-                const chat = await api.postJson('/api/chats/get', { avatar_url: character.avatar, file_name: fileName });
+                const chat = await api.postJson('/api/chats/get', {
+                    avatar_url: character.avatar,
+                    file_name: fileName,
+                });
                 await api.postJson('/api/chats/save', {
                     avatar_url: character.avatar,
                     file_name: fileName,
@@ -298,27 +303,31 @@ describe('golden data', () => {
             ['../default-user/characters/Vela.png', 'png'],
         ];
 
-        test.each(imports)('imports %s', async (file, type) => {
-            const before = await readDataState(userDir);
+        test.each(imports)(
+            'imports %s',
+            async (file, type) => {
+                const before = await readDataState(userDir);
 
-            const form = new FormData();
-            const bytes = fs.readFileSync(path.join(IMPORTS, file));
-            form.append('avatar', new Blob([bytes]), path.basename(file));
-            form.append('file_type', type);
-            form.append('user_name', 'Ivy');
-            const result = await api.postJson('/api/characters/import', form);
-            expect(result.error).toBeUndefined();
+                const form = new FormData();
+                const bytes = fs.readFileSync(path.join(IMPORTS, file));
+                form.append('avatar', new Blob([bytes]), path.basename(file));
+                form.append('file_type', type);
+                form.append('user_name', 'Ivy');
+                const result = await api.postJson('/api/characters/import', form);
+                expect(result.error).toBeUndefined();
 
-            const card = await api.postJson('/api/characters/get', { avatar_url: `${result.file_name}.png` });
-            delete card.json_data;
-            delete card.date_added;
-            delete card.date_last_chat;
-            delete card.chat_size;
+                const card = await api.postJson('/api/characters/get', { avatar_url: `${result.file_name}.png` });
+                delete card.json_data;
+                delete card.date_added;
+                delete card.date_last_chat;
+                delete card.chat_size;
 
-            const created = diffDataStates(before, await readDataState(userDir));
-            const snapshot = normalize({ file_name: result.file_name, card, created });
-            const snapshotName = path.basename(file).replace(/\.\w+$/, '') + ` (${type}).json`;
-            expectJsonSnapshot(snapshot, path.join(EXPECTED, 'imports', snapshotName));
-        }, 30_000);
+                const created = diffDataStates(before, await readDataState(userDir));
+                const snapshot = normalize({ file_name: result.file_name, card, created });
+                const snapshotName = path.basename(file).replace(/\.\w+$/, '') + ` (${type}).json`;
+                expectJsonSnapshot(snapshot, path.join(EXPECTED, 'imports', snapshotName));
+            },
+            30_000,
+        );
     });
 });

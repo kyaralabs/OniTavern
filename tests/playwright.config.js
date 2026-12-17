@@ -4,22 +4,23 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * The `app` tests run against ST_BASE_URL (or PLAYWRIGHT_BASE_URL) when it is set. Otherwise Playwright starts a
- * server on a new, empty data root, or reuses one already listening on port 8000 outside CI.
+ * server on a new, empty data root, on a port of its own, so the tests never write to a server you use.
  */
 const externalURL = process.env.ST_BASE_URL || process.env.PLAYWRIGHT_BASE_URL;
-const baseURL = externalURL || 'http://127.0.0.1:8000';
+const APP_PORT = 8010;
+export const APP_URL = externalURL || `http://127.0.0.1:${APP_PORT}`;
 
 /**
  * The `golden` tests always get their own server, on a copy of the golden user data folder, because they
  * replace its files between tests. See golden/README.md.
  */
-export const GOLDEN_PORT = 8001;
+export const GOLDEN_PORT = 8011;
 export const GOLDEN_DATA_ROOT = path.join(import.meta.dirname, '.cache', 'golden-e2e-data');
 
 export default defineConfig({
     testMatch: '*.e2e.js',
     use: {
-        baseURL,
+        baseURL: APP_URL,
         video: 'only-on-failure',
         screenshot: 'only-on-failure',
     },
@@ -49,9 +50,9 @@ export default defineConfig({
             ? []
             : [
                   {
-                      command: 'node util/e2e-server.js --port 8000 --data-root .cache/app-e2e-data',
-                      url: `${baseURL}/version`,
-                      reuseExistingServer: !process.env.CI,
+                      command: `node util/e2e-server.js --port ${APP_PORT} --data-root .cache/app-e2e-data`,
+                      url: `${APP_URL}/version`,
+                      reuseExistingServer: false,
                       timeout: 180_000,
                       stdout: /** @type {const} */ ('ignore'),
                   },
