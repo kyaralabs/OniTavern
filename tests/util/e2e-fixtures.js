@@ -63,12 +63,7 @@ const fixtures = {
             /** @type {Awaited<ReturnType<typeof startServer>> | undefined} */
             let server;
             try {
-                createDataRoot({
-                    dataRoot,
-                    userTemplate,
-                    // Servers in other workers start at the same time: each one gets a copy of the compiled libraries.
-                    copyWebpackCache: true,
-                });
+                createDataRoot({ dataRoot, userTemplate });
                 server = await startServer({ dataRoot });
 
                 /** @param {(settings: any) => void} change */
@@ -113,7 +108,7 @@ const fixtures = {
                 fs.rmSync(dataRoot, { recursive: true, force: true });
             }
         },
-        { scope: 'worker', timeout: 180_000 },
+        { scope: 'worker', timeout: 60_000 },
     ],
 
     mock: [

@@ -39,7 +39,7 @@ import {
     migratePublicOverrides,
 } from './users.js';
 
-import getWebpackServeMiddleware from './middleware/webpack-serve.js';
+import { buildLibBundle, removeWebpackCache } from './lib-bundle.js';
 import basicAuthMiddleware from './middleware/basicAuth.js';
 import getWhitelistMiddleware from './middleware/whitelist.js';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.js';
@@ -226,8 +226,27 @@ app.get('/callback/:source?', (request, response) => {
 app.get('/login', loginPageMiddleware);
 
 // Host frontend assets
-const webpackMiddleware = getWebpackServeMiddleware();
-app.use(webpackMiddleware);
+/** @type {import('./lib-bundle.js').LibBundle | null} Built before the server listens, see preSetupTasks. */
+let libBundle = null;
+// Before the static files, which hold the source of lib.js under the same name.
+app.get('/lib.js', async (request, response, next) => {
+    if (!libBundle) {
+        return response.sendStatus(503);
+    }
+    try {
+        // Sent already compressed: the compression middleware leaves a response with a Content-Encoding alone.
+        // Brotli is smaller; acceptsEncodings('br', 'gzip') would follow the order of the request header instead.
+        const encoding = request.acceptsEncodings('br') ? 'br' : request.acceptsEncodings('gzip') ? 'gzip' : 'identity';
+        const { body, etag } = await libBundle.get(encoding);
+        response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag, Vary: 'Accept-Encoding' });
+        if (encoding !== 'identity') {
+            response.set('Content-Encoding', encoding);
+        }
+        response.send(body);
+    } catch (error) {
+        next(error);
+    }
+});
 app.use(userCssMiddleware);
 app.use(express.static(path.join(serverDirectory, 'public'), {}));
 
@@ -344,8 +363,8 @@ async function preSetupTasks() {
         privateRequestFilterEnabled: requestFilterOptions.enabled,
     });
 
-    // Wait for frontend libs to compile
-    await webpackMiddleware.runWebpackCompiler({ pruneCache: true });
+    removeWebpackCache(globalThis.DATA_ROOT);
+    libBundle = await buildLibBundle();
 }
 
 /**

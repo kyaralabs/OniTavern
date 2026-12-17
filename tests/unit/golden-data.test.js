@@ -101,7 +101,7 @@ describe('golden data', { shuffle: false }, () => {
         server = await startServer({ dataRoot });
         api = await new ApiClient(server.url).init();
         startupState = await readDataState(userDir);
-    }, 180_000);
+    }, 60_000);
 
     afterAll(async () => {
         await server?.stop();

@@ -3,7 +3,7 @@
 OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/SillyTavern>). The goal is a streamlined, modernised SillyTavern with a cleaner UI and less legacy, built to be easy to host.
 
 - Server: Node and Express, in `server.js` and `src/`.
-- Browser: plain JavaScript and jQuery, in `public/`. `public/lib.js` bundles npm libraries with webpack; `public/lib/` holds vendored ones.
+- Browser: plain JavaScript and jQuery, in `public/`. `public/lib.js` lists the npm libraries the browser code uses; the server bundles them with esbuild at start and serves them as `/lib.js` (`src/lib-bundle.js`). `public/lib/` holds vendored ones.
 - Lint with `npm run lint`, which also lints `tests/`. Format with `npm run format` (oxfmt, configured in `.oxfmtrc.json`); CI fails on unformatted files.
 - Test from the repository root: `npm test` runs everything (`npm run test:unit` for Vitest, a few seconds; `npm run test:e2e` for Playwright, which installs Chromium the first time and starts a server per worker by itself). `tests/README.md` says what each kind of test is for and how to run some of them. The golden tests check that user data loads and saves unchanged (`tests/fixtures/golden-data/README.md`) and that prompts stay the same (`tests/golden/README.md`): a diff there means behaviour changed. Update their expectations only when the change is on purpose.
 - Typecheck with `npm run typecheck`. The server code (`server.js`, `src/` and the root scripts) and the tests (`tests/`, checked by `scripts/typecheck-tests.js`) must have no errors. The browser code in `public/` has known errors: `scripts/typecheck-browser.js` fails if their count goes over its ceiling, so lower the ceiling when you fix some.

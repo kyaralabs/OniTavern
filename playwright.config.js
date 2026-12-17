@@ -11,7 +11,6 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
     testDir: 'tests',
     testMatch: '*.e2e.js',
-    globalSetup: './tests/util/e2e-global-setup.js',
     outputDir: 'tests/.cache/test-results',
     use: {
         video: 'retain-on-failure',
