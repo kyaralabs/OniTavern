@@ -7,7 +7,7 @@ ARG APP_HOME=/home/node/app
 
 # Install system dependencies
 # "Don't rely on the base image for tools; if you call it, you install it." ;)
-RUN apk add --no-cache gcompat tini git git-lfs su-exec shadow dos2unix
+RUN apk add --no-cache gcompat tini su-exec shadow dos2unix
 
 # Create app directory and set ownership
 WORKDIR ${APP_HOME}
@@ -27,8 +27,8 @@ RUN \
 # that must be present for Non-Root Mode and volumeless docker runs.
 RUN \
   rm -f "config.yaml" || true && \
-  mkdir -p config data plugins public/scripts/extensions/third-party backups && \
-  chown -R node:node config data plugins public/scripts/extensions/third-party backups && \
+  mkdir -p config data backups && \
+  chown -R node:node config data backups && \
   ln -s "./config/config.yaml" "config.yaml"
 
 # Pre-compile public libraries
@@ -45,9 +45,6 @@ RUN \
   echo "*** Convert line endings to Unix format ***" && \
   dos2unix "./docker-entrypoint.sh" && \
   rm -rf "./docker"
-
-# Fix extension repos permissions
-RUN git config --global --add safe.directory "*"
 
 EXPOSE 8000
 

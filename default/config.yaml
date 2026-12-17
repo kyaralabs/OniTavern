@@ -72,8 +72,6 @@ basicAuthMode: false
 basicAuthUser:
   username: "user"
   password: "password"
-# Enables CORS proxy middleware
-enableCorsProxy: false
 # CORS settings (applied to all routes)
 cors:
   # Enable or disable CORS middleware
@@ -297,8 +295,6 @@ requestOverrides: []
 extensions:
   # Enable UI extensions
   enabled: true
-  # Automatically update extensions when a release version changes
-  autoUpdate: true
   models:
     # Enables automatic model download from HuggingFace
     autoDownload: true
@@ -308,13 +304,6 @@ extensions:
     embedding: Cohee/jina-embeddings-v2-base-en
     speechToText: Xenova/whisper-small
     textToSpeech: Xenova/speecht5_tts
-
-# Git backend for plugin/extension repository operations.
-# - Use "auto" to prefer system git, falling back to the integrated backend
-# - Use "system" to force system backend
-# - Use "builtin" to force integrated backend
-git:
-  backend: auto
 
 # Additional model tokenizers can be downloaded on demand.
 # Disabling will fallback to another locally available tokenizer.
@@ -379,7 +368,3 @@ gemini:
   image:
     # Leave empty to use the API-default value.
     personGeneration: 'allow_adult'
-# -- SERVER PLUGIN CONFIGURATION --
-enableServerPlugins: false
-# Attempt to automatically update server plugins on startup
-enableServerPluginsAutoUpdate: true

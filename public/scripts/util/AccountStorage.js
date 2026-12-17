@@ -8,7 +8,6 @@ const MIGRATABLE_KEYS = [
     /^Characters_PerPage$/,
     /^DataBank_sortField$/,
     /^DataBank_sortOrder$/,
-    /^extension_update_nag$/,
     /^extensions_sortByName$/,
     /^FeatherlessModels_PerPage$/,
     /^GroupMembers_PerPage$/,

@@ -23,7 +23,6 @@ import { initConfig } from './config-init.js';
  * @property {string} browserLaunchHostname Browser launch hostname
  * @property {number} browserLaunchPort Browser launch port override (-1 is use server port)
  * @property {boolean} browserLaunchAvoidLocalhost If avoid using 'localhost' for browser launch in auto mode
- * @property {boolean} enableCorsProxy If enable CORS proxy
  * @property {boolean} disableCsrf If disable CSRF protection
  * @property {boolean} ssl If enable SSL
  * @property {string} certPath Path to certificate
@@ -69,7 +68,6 @@ export class CommandLineParser {
             browserLaunchHostname: 'auto',
             browserLaunchPort: -1,
             browserLaunchAvoidLocalhost: false,
-            enableCorsProxy: false,
             disableCsrf: false,
             ssl: false,
             certPath: 'certs/cert.pem',
@@ -173,11 +171,6 @@ export class CommandLineParser {
                 type: 'string',
                 default: null,
                 describe: 'Specific IPv4 address to listen to',
-            })
-            .option('corsProxy', {
-                type: 'boolean',
-                default: null,
-                describe: 'Enables CORS proxy',
             })
             .option('disableCsrf', {
                 type: 'boolean',
@@ -312,7 +305,6 @@ export class CommandLineParser {
             browserLaunchHostname: cliArguments.browserLaunchHostname ?? cliArguments.autorunHostname ?? getConfigValue('browserLaunch.hostname', defaultConfig.browserLaunchHostname),
             browserLaunchPort: cliArguments.browserLaunchPort ?? cliArguments.autorunPortOverride ?? getConfigValue('browserLaunch.port', defaultConfig.browserLaunchPort, 'number'),
             browserLaunchAvoidLocalhost: cliArguments.browserLaunchAvoidLocalhost ?? cliArguments.avoidLocalhost ?? getConfigValue('browserLaunch.avoidLocalhost', defaultConfig.browserLaunchAvoidLocalhost, 'boolean'),
-            enableCorsProxy: cliArguments.corsProxy ?? getConfigValue('enableCorsProxy', defaultConfig.enableCorsProxy, 'boolean'),
             disableCsrf: cliArguments.disableCsrf ?? getConfigValue('disableCsrfProtection', defaultConfig.disableCsrf, 'boolean'),
             ssl: cliArguments.ssl ?? getConfigValue('ssl.enabled', defaultConfig.ssl, 'boolean'),
             certPath: cliArguments.certPath ?? getConfigValue('ssl.certPath', defaultConfig.certPath),
