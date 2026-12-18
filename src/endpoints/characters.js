@@ -331,7 +331,7 @@ async function writeStoredImage(imagePath, data) {
  * @param {Crop|undefined} [crop] Crop parameters
  * @returns {Promise<Buffer>} Processed image buffer
  */
-export async function applyAvatarCropResize(jimp, crop) {
+async function applyAvatarCropResize(jimp, crop) {
     if (!(jimp instanceof Jimp)) {
         throw new TypeError('Expected a Jimp instance');
     }
