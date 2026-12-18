@@ -57,6 +57,7 @@ let lastMessageHash = null;
 let periodicMessageGenerationTimer = null;
 let lastPositionOfParagraphEnd = -1;
 let currentInitVoiceMapPromise = null;
+let currentInitVoiceMapProvider = null;
 
 const DEFAULT_VOICE_MARKER = '[Default Voice]';
 const DISABLED_VOICE_MARKER = 'disabled';
@@ -1140,14 +1141,17 @@ async function loadTtsProvider(provider) {
     //Clear the current config and add new config
     $('#tts_provider_settings').html('');
 
+    // Queued lines and the voice map belong to the provider being replaced: none of them goes to the new one.
+    resetTtsPlayback();
+    $('#tts_voicemap_block').empty();
+    voiceMapEntries = [];
+    voiceMap = {};
+
     if (!provider) {
         extension_settings.tts.currentProvider = '';
         ttsProvider = null;
         ttsProviderName = '';
         setTtsStatus('', true);
-        resetTtsPlayback();
-        $('#tts_voicemap_block').empty();
-        voiceMapEntries = [];
         return;
     }
 
@@ -1295,6 +1299,12 @@ async function onMessageEvent(messageId, lastCharIndex) {
     // New messages, add new chat to history
     lastMessageHash = hashNew;
     lastChatId = context.chatId;
+
+    // Without a provider, nothing is spoken. The message still counts as seen, so that a provider chosen later does
+    // not read it.
+    if (!ttsProvider) {
+        return;
+    }
 
     console.debug(`Adding message from ${message.name} for TTS processing: "${message.mes}"`);
 
@@ -1542,22 +1552,25 @@ class VoiceMapEntry {
 
 /**
  * Init voiceMapEntries for character select list.
- * If an initialization is already in progress, it returns the existing Promise instead of starting a new one.
+ * If an initialization for the same provider is already in progress, it returns the existing Promise instead of
+ * starting a new one. Another provider's does not wait for it: that one drops its results when it ends.
  * @param {boolean} unrestricted - If true, will include all characters in voiceMapEntries, even if they are not in the current chat.
  * @returns {Promise} A promise that resolves when the initialization is complete.
  */
 export async function initVoiceMap(unrestricted = false) {
     // Preventing parallel execution
-    if (currentInitVoiceMapPromise) {
+    if (currentInitVoiceMapPromise && currentInitVoiceMapProvider === ttsProvider) {
         return currentInitVoiceMapPromise;
     }
 
-    currentInitVoiceMapPromise = (async () => {
+    const promise = (async () => {
         const initialChatId = getCurrentChatId();
         try {
             await initVoiceMapInternal(unrestricted);
         } finally {
-            currentInitVoiceMapPromise = null;
+            if (currentInitVoiceMapPromise === promise) {
+                currentInitVoiceMapPromise = null;
+            }
         }
         const currentChatId = getCurrentChatId();
 
@@ -1566,8 +1579,10 @@ export async function initVoiceMap(unrestricted = false) {
             await initVoiceMap(unrestricted);
         }
     })();
+    currentInitVoiceMapPromise = promise;
+    currentInitVoiceMapProvider = ttsProvider;
 
-    return currentInitVoiceMapPromise;
+    return promise;
 }
 
 /**
