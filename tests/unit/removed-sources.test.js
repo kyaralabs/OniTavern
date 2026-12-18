@@ -8,20 +8,24 @@ import {
 
 describe('migrateExpressionsApi', () => {
     test.each([
-        ['no saved API', {}, { api: 99 }, true],
-        ['the Main API', { api: 2 }, { api: 2 }, false],
-        ['the Extras API', { api: 1 }, { api: 0 }, true],
-        ['the Extras API saved as a string', { api: '1' }, { api: 0 }, true],
-        ['the WebLLM extension', { api: 3 }, { api: 0 }, true],
-        ['the WebLLM extension saved as a string', { api: '3' }, { api: 0 }, true],
-        ['the old local flag, on', { local: true }, { api: 0 }, true],
-        ['the old local flag, off', { local: false }, { api: 99 }, true],
-        ['the old local flag, off, with an API', { api: 2, local: false }, { api: 2 }, true],
-    ])('%s', (_, saved, expected, changed) => {
+        ['no saved API', {}, { api: 99 }, true, false],
+        ['the Main API', { api: 2 }, { api: 2 }, false, false],
+        ['the local classifier', { api: 0 }, { api: 99 }, true, true],
+        ['the local classifier saved as a string', { api: '0' }, { api: 99 }, true, true],
+        ['the Extras API', { api: 1 }, { api: 99 }, true, true],
+        ['the Extras API saved as a string', { api: '1' }, { api: 99 }, true, true],
+        ['the WebLLM extension', { api: 3 }, { api: 99 }, true, true],
+        ['the WebLLM extension saved as a string', { api: '3' }, { api: 99 }, true, true],
+        ['the old local flag, on', { local: true }, { api: 99 }, true, true],
+        ['the old local flag, off', { local: false }, { api: 99 }, true, false],
+        ['the old local flag, off, with an API', { api: 2, local: false }, { api: 2 }, true, false],
+        ['an empty string, which is not the local classifier', { api: '' }, { api: '' }, false, false],
+        ['null, which is not the local classifier', { api: null }, { api: null }, false, false],
+    ])('%s', (_, saved, expected, changed, notice) => {
         const expressions = structuredClone(saved);
-        expect(migrateExpressionsApi(expressions)).toBe(changed);
+        expect(migrateExpressionsApi(expressions)).toEqual({ changed, notice });
         expect(expressions).toEqual(expected);
-        expect(migrateExpressionsApi(expressions)).toBe(false);
+        expect(migrateExpressionsApi(expressions)).toEqual({ changed: false, notice: false });
     });
 });
 
