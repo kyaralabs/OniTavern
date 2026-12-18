@@ -114,7 +114,7 @@ net.Socket.prototype.connect = /** @type {typeof originalConnect} */ (
             : typeof first === 'string'
               ? { path: first }
               : { port: first, host: typeof second === 'string' ? second : undefined };
-        if (!path && String(port) === mock.port && [mock.hostname, 'localhost'].includes(host)) {
+        if (!path && String(port) === mock.port && host === mock.hostname) {
             return originalConnect.apply(this, /** @type {any} */ (args));
         }
         const refused = new Error(`A server under test may not connect to ${path ?? `${host}:${port}`}`);
