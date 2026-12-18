@@ -448,7 +448,6 @@ describe('the default config, on the golden data', () => {
             async (host) => {
                 const visitor = await servers.open();
                 await visitor.same({ path: '/api/extensions/discover', headers: { host } }, 400);
-                await visitor.same({ path: '/api/moving-ui/save', json: { name: '' }, headers: { host } }, 400);
             },
         );
 

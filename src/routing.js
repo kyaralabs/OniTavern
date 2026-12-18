@@ -91,6 +91,9 @@ export function mount(router) {
                 hostname: 'localhost',
                 // `Request` and `Response` stay the ones of Node for the rest of the server.
                 overrideGlobalObjects: false,
+                // Express and Node keep the body of the request: the adapter would close a connection whose
+                // body it finds unread.
+                autoCleanupIncoming: false,
             },
         );
         void answer(request, response);
