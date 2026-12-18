@@ -249,5 +249,7 @@ describe('GET /lib.js', () => {
 
         expect(second.status).toBe(304);
         expect(second.body.length).toBe(0);
+        // A cache keeps the answer for each origin and encoding, the 304 included.
+        expect(second.headers.vary).toBe('Origin, Accept-Encoding');
     });
 });
