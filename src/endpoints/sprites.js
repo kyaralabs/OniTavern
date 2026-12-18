@@ -113,6 +113,15 @@ export function importRisuSprites(directories, data) {
     }
 }
 
+/**
+ * @param {string} part The name of a folder or of a file
+ * @returns {string} The name as a part of an address: the characters that would end the path, start an escape or be
+ * read as a slash are escaped, and the others are left as they are
+ */
+function toAddressPart(part) {
+    return part.replace(/[%#?\\]/g, (character) => encodeURIComponent(character));
+}
+
 export const router = createRouter();
 
 router.get('/get', (c) => {
@@ -144,7 +153,9 @@ router.get('/get', (c) => {
 
                     return {
                         label: label,
-                        path: `/characters/${name}/${file}` + (mtime ? `?t=${mtime}` : ''),
+                        path:
+                            `/characters/${name.split('/').map(toAddressPart).join('/')}/${toAddressPart(file)}` +
+                            (mtime ? `?t=${mtime}` : ''),
                     };
                 });
         }
