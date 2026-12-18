@@ -612,7 +612,7 @@ async function viewSettingsSnapshots() {
         const snapshots = await getSnapshots();
         template.find('.snapshotList').empty();
 
-        for (const snapshot of snapshots.sort((a, b) => b.date - a.date)) {
+        for (const snapshot of snapshots) {
             const snapshotBlock = template.find('.snapshotTemplate .snapshot').clone();
             snapshotBlock.find('.snapshotName').text(snapshot.name);
             snapshotBlock.find('.snapshotDate').text(new Date(snapshot.date).toLocaleString());

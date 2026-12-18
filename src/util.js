@@ -645,22 +645,21 @@ export function generateTimestamp() {
  * @param {string} directory The root directory to remove backups from.
  * @param {string} prefix File prefix to filter backups by.
  * @param {number?} limit Maximum number of backups to keep. If null, the limit is determined by the `backups.common.numberOfBackups` config value.
+ * @param {(a: string, b: string) => number} [compareNames] Oldest first when modification times tie.
  */
-export function removeOldBackups(directory, prefix, limit = null) {
+export function removeOldBackups(directory, prefix, limit = null, compareNames) {
     const MAX_BACKUPS = limit ?? Number(getConfigValue('backups.common.numberOfBackups', 50, 'number'));
 
-    let files = fs.readdirSync(directory).filter((f) => f.startsWith(prefix));
+    const files = fs.readdirSync(directory).filter((f) => f.startsWith(prefix));
     if (files.length > MAX_BACKUPS) {
-        files = files.map((f) => path.join(directory, f));
-        files.sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs);
+        const dated = files.map((name) => {
+            const file = path.join(directory, name);
+            return { file, time: fs.statSync(file).mtimeMs };
+        });
+        dated.sort((a, b) => a.time - b.time || compareNames?.(a.file, b.file) || 0);
 
-        while (files.length > MAX_BACKUPS) {
-            const oldest = files.shift();
-            if (!oldest) {
-                break;
-            }
-
-            fs.unlinkSync(oldest);
+        for (const { file } of dated.slice(0, Math.ceil(dated.length - MAX_BACKUPS))) {
+            fs.unlinkSync(file);
         }
     }
 }

@@ -6,7 +6,8 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
 
 import { SETTINGS_FILE } from '../constants.js';
-import { getConfigValue, generateTimestamp, removeOldBackups } from '../util.js';
+import { getConfigValue } from '../util.js';
+import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.js';
 import { getAllUserHandles, getUserDirectories } from '../users.js';
 import { validateFileName } from '../middleware/validateFileName.js';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
@@ -34,7 +35,10 @@ const AUTOSAVE_FUNCTIONS = new Map();
  */
 function triggerAutoSave(handle) {
     if (!AUTOSAVE_FUNCTIONS.has(handle)) {
-        const throttledAutoSave = _.throttle(() => backupUserSettings(handle, true), AUTOSAVE_INTERVAL);
+        const throttledAutoSave = _.throttle(
+            () => backupUserSettings(getUserDirectories(handle), handle, true),
+            AUTOSAVE_INTERVAL,
+        );
         AUTOSAVE_FUNCTIONS.set(handle, throttledAutoSave);
     }
 
@@ -69,15 +73,6 @@ function readAndParseFromDirectory(directoryPath) {
     return parsedFiles;
 }
 
-/**
- * Gets backup file prefix for user settings.
- * @param {string} handle User handle
- * @returns {string} File prefix
- */
-export function getSettingsBackupFilePrefix(handle) {
-    return `settings_${handle}_`;
-}
-
 /** @param {string} directoryPath Folder of the OpenAI presets */
 function readPresetsFromDirectory(directoryPath) {
     const files = fs
@@ -107,89 +102,11 @@ async function backupSettings() {
         const userHandles = await getAllUserHandles();
 
         for (const handle of userHandles) {
-            backupUserSettings(handle, true);
+            backupUserSettings(getUserDirectories(handle), handle, true);
         }
     } catch (err) {
         console.error('Could not backup settings file', err);
     }
-}
-
-/**
- * Makes a backup of the user's settings file.
- * @param {string} handle User handle
- * @param {boolean} preventDuplicates Prevent duplicate backups
- * @returns {void}
- */
-function backupUserSettings(handle, preventDuplicates) {
-    const userDirectories = getUserDirectories(handle);
-
-    if (!fs.existsSync(userDirectories.root)) {
-        return;
-    }
-
-    const backupFile = path.join(
-        userDirectories.backups,
-        `${getSettingsBackupFilePrefix(handle)}${generateTimestamp()}.json`,
-    );
-    const sourceFile = path.join(userDirectories.root, SETTINGS_FILE);
-
-    if (preventDuplicates && isDuplicateBackup(handle, sourceFile)) {
-        return;
-    }
-
-    if (!fs.existsSync(sourceFile)) {
-        return;
-    }
-
-    fs.copyFileSync(sourceFile, backupFile);
-    removeOldBackups(userDirectories.backups, `settings_${handle}`);
-}
-
-/**
- * Checks if the backup would be a duplicate.
- * @param {string} handle User handle
- * @param {string} sourceFile Source file path
- * @returns {boolean} True if the backup is a duplicate
- */
-function isDuplicateBackup(handle, sourceFile) {
-    const latestBackup = getLatestBackup(handle);
-    if (!latestBackup) {
-        return false;
-    }
-    return areFilesEqual(latestBackup, sourceFile);
-}
-
-/**
- * Returns true if the two files are equal.
- * @param {string} file1 File path
- * @param {string} file2 File path
- */
-function areFilesEqual(file1, file2) {
-    if (!fs.existsSync(file1) || !fs.existsSync(file2)) {
-        return false;
-    }
-
-    const content1 = fs.readFileSync(file1);
-    const content2 = fs.readFileSync(file2);
-    return content1.toString() === content2.toString();
-}
-
-/**
- * Gets the latest backup file for a user.
- * @param {string} handle User handle
- * @returns {string|null} Latest backup file. Null if no backup exists.
- */
-function getLatestBackup(handle) {
-    const userDirectories = getUserDirectories(handle);
-    const backupFiles = fs
-        .readdirSync(userDirectories.backups)
-        .filter((x) => x.startsWith(getSettingsBackupFilePrefix(handle)))
-        .map((x) => ({ name: x, ctime: fs.statSync(path.join(userDirectories.backups, x)).ctimeMs }));
-    const latestBackup = backupFiles.sort((a, b) => b.ctime - a.ctime)[0]?.name;
-    if (!latestBackup) {
-        return null;
-    }
-    return path.join(userDirectories.backups, latestBackup);
 }
 
 export const router = createRouter();
@@ -256,16 +173,7 @@ router.post('/get', (c) => {
 router.post('/get-snapshots', (c) => {
     try {
         const { directories, profile } = getUser(c);
-        const snapshots = fs.readdirSync(directories.backups);
-        const userFilesPattern = getSettingsBackupFilePrefix(profile.handle);
-        const userSnapshots = snapshots.filter((x) => x.startsWith(userFilesPattern));
-
-        const result = userSnapshots.map((x) => {
-            const stat = fs.statSync(path.join(directories.backups, x));
-            return { date: stat.ctimeMs, name: x, size: stat.size };
-        });
-
-        return sendJson(c, result);
+        return sendJson(c, listSnapshots(directories.backups, profile.handle));
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
@@ -310,7 +218,8 @@ router.post('/load-snapshot', validateFileName('name'), (c) => {
 
 router.post('/make-snapshot', (c) => {
     try {
-        backupUserSettings(getUser(c).profile.handle, false);
+        const { directories, profile } = getUser(c);
+        backupUserSettings(directories, profile.handle, false);
         return sendStatus(c, 204);
     } catch (error) {
         console.error(error);
