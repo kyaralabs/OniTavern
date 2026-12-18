@@ -141,4 +141,15 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'A folder in the address of the list of pictures that cannot be decoded is refused by the route, which ' +
+            'answers POST alone. Express refused it for every method, before it looked for a route.',
+        routes: /^(?!POST )\w+ \/api\/images\/list\/[^/?]*%/i,
+        settle(reference, candidate) {
+            if (reference.status === 400 && candidate.status === 404) {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
 ];
