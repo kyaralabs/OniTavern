@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { zipSync } from 'fflate';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { REPO_ROOT } from '../util/test-server.js';
@@ -473,6 +474,7 @@ describe('the worlds', () => {
             fs.writeFileSync(path.join(folder, 'A list.json'), '[1,"two",null]');
             fs.writeFileSync(path.join(folder, 'Capitals.JSON'), '{}');
             fs.writeFileSync(path.join(folder, 'A text.json'), '"<b>text</b>"');
+            fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
             fs.writeFileSync(path.join(folder, 'True.json'), 'true');
             fs.writeFileSync(path.join(folder, 'A number.json'), '404');
             fs.writeFileSync(path.join(folder, 'Named.json'), JSON.stringify({ ...world, extensions: 'no object' }));
@@ -499,7 +501,10 @@ describe('the worlds', () => {
         await get({ name: '../settings' }, 200);
         await get({ name: 'A list' }, 200);
         await get({ name: 'A text' }, 200);
-        await get({ name: 'Nothing' }, 200);
+        // A file that holds nothing is answered with nothing, and one that is not there with an empty world.
+        const nothing = await get({ name: 'Nothing' }, 200);
+        expect(nothing.text).toBe('');
+        expect(nothing.headers['content-length']).toEqual(['0']);
         await get({ name: 'True' }, 200);
         // An accepted difference: Express took a number for the status of the answer.
         expect((await get({ name: 'A number' }, 200)).json).toBe(404);
@@ -989,5 +994,139 @@ describe('the groups', () => {
         await visitor.same({ method: 'POST', path: '/api/groups/delete' }, 400);
         const left = await to(visitor, 'all')({}, 200);
         expect(left.json.map(idOf)).not.toContain('1650000000000');
+    });
+});
+
+describe('the sprites of the characters', () => {
+    const servers = usePair({ userTemplate: GOLDEN });
+    const joy = fs.readFileSync(path.join(GOLDEN, 'characters', 'Mira', 'joy.png'));
+    const ivy = fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-ivy.png'));
+    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, name: string) => Promise<any>} */
+    const get = (visitor, name) => visitor.same({ path: `/api/sprites/get?name=${name}` }, 200);
+
+    /**
+     * Gives the sprites of a folder the same time on both servers: the list gives the time of each file.
+     * @param {string} folder Folder of the sprites, under the one of the characters
+     */
+    function settleTimes(folder) {
+        servers.pair.eachSide((side) => {
+            const sprites = path.join(side.userDirectory, 'characters', folder);
+            for (const file of fs.readdirSync(sprites, { withFileTypes: true })) {
+                if (file.isFile()) fs.utimesSync(path.join(sprites, file.name), 1_700_000_000, 1_700_000_000);
+            }
+        });
+    }
+
+    test('the list of the sprites of a character', async () => {
+        const visitor = await servers.open();
+        servers.pair.eachSide((side) => {
+            const sprites = path.join(side.userDirectory, 'characters', 'Mira');
+            for (const name of ['joy-1.png', 'joy.expressive.webp', 'SAD.PNG', 'note.txt', 'no extension']) {
+                fs.writeFileSync(path.join(sprites, name), joy);
+            }
+            fs.mkdirSync(path.join(sprites, 'alt ☂'));
+            fs.writeFileSync(path.join(sprites, 'alt ☂', 'anger.png'), joy);
+        });
+        settleTimes('Mira');
+        settleTimes('Mira/alt ☂');
+
+        const list = await get(visitor, 'Mira');
+        expect(list.json).toContainEqual({ label: 'joy', path: '/characters/Mira/joy.png?t=20231114221320' });
+        expect(list.json).toContainEqual({
+            label: 'joy',
+            path: '/characters/Mira/joy.expressive.webp?t=20231114221320',
+        });
+        expect(list.json).toContainEqual({ label: 'sad', path: '/characters/Mira/SAD.PNG?t=20231114221320' });
+        expect(list.json).toHaveLength(4);
+        expect(list.headers['content-type']).toEqual(['application/json; charset=utf-8']);
+        const inFolder = await get(visitor, 'Mira/alt%20%E2%98%82');
+        expect(inFolder.json).toEqual([{ label: 'anger', path: '/characters/Mira/alt ☂/anger.png?t=20231114221320' }]);
+        await get(visitor, 'Mira/alt%20%E2%98%82/deeper');
+
+        // What names no folder of sprites is an empty list. Two names are one, with a comma between them.
+        for (const name of ['Gone', 'Mira&name=']) {
+            await get(visitor, name);
+        }
+        expect((await visitor.same({ path: '/api/sprites/get' }, 200)).json).toEqual([]);
+        await visitor.same({ path: '/api/sprites/get?name[x]=Mira' }, 200);
+        await visitor.same({ method: 'HEAD', path: '/api/sprites/get?name=Mira' }, 200);
+    });
+
+    test('a sprite is added and deleted', async () => {
+        const visitor = await servers.open();
+        const upload = '/api/sprites/upload';
+        /** @type {(fields: Record<string, string>, file?: string) => import('./util/pair.js').RequestSpec} */
+        const sprite = (fields, file = 'a.png') => ({ path: upload, form: formWithFile(file, ivy, fields) });
+        const added = await visitor.same(sprite({ name: 'Zoë ☂', label: 'joy' }), 200);
+        expect(added.json).toEqual({ ok: true });
+        // In place of the one of that name, whatever kind of picture it was; and in a folder of the character.
+        await visitor.same(sprite({ name: 'Zoë ☂', label: 'joy' }, 'b.WEBP'), 200);
+        await visitor.same(sprite({ name: 'Zoë ☂', label: 'joy', spriteName: 'joy-2' }), 200);
+        await visitor.same(sprite({ name: 'Zoë ☂/alt', label: 'sad', spriteName: '../up:a' }, 'no extension'), 200);
+        await servers.pair.sameData();
+        settleTimes('Zoë ☂');
+        expect((await get(visitor, 'Zo%C3%AB%20%E2%98%82')).json).toHaveLength(2);
+
+        expect((await visitor.same(sprite({ name: 'Zoë ☂' }), 400)).text).toBe('Bad Request');
+        await visitor.same(sprite({ label: 'joy', name: '..' }), 400);
+        await visitor.same(sprite({ label: 'joy', name: 'a/..' }), 400);
+        await visitor.same(sprite({ label: 'joy', name: 'Mira.png' }), 404);
+        // With no name the folder is named after the text that stands for nothing.
+        await visitor.same(sprite({ label: 'joy' }), 200);
+        const noFile = new FormData();
+        noFile.set('name', 'Mira');
+        noFile.set('label', 'joy');
+        await visitor.same({ path: upload, form: noFile }, 400);
+        await visitor.same({ path: upload, json: { name: 'Mira', label: 'joy' } }, 400);
+
+        /** @type {(json: any, status: number) => Promise<any>} */
+        const remove = (json, status) => visitor.same({ path: '/api/sprites/delete', json }, status);
+        expect((await remove({ name: 'Zoë ☂', label: 'joy' }, 200)).text).toBe('OK');
+        await remove({ name: 'Zoë ☂', label: 'joy' }, 200);
+        await remove({ name: 'Zoë ☂', label: 'no such', spriteName: 'joy-2' }, 200);
+        await remove({ name: 'Zoë ☂/alt', spriteName: '..upa' }, 200);
+        await servers.pair.sameData();
+        await remove({ name: 'Gone', label: 'joy' }, 404);
+        await remove({ name: 'Mira.png', label: 'joy' }, 404);
+        await remove({ name: '..', label: 'joy' }, 404);
+        await remove({ name: 'Mira' }, 400);
+        await remove({ name: '', label: 'joy' }, 400);
+        // With no name, the folder that an upload with no name made.
+        await remove({ label: 'joy' }, 200);
+        await remove({ name: 'Mira', label: 7 }, 200);
+        await visitor.same({ method: 'POST', path: '/api/sprites/delete' }, 400);
+    });
+
+    test('the sprites of an archive are added', async () => {
+        const visitor = await servers.open();
+        const upload = '/api/sprites/upload-zip';
+        const archive = Buffer.from(
+            zipSync({
+                'joy.webp': ivy,
+                'folder/sad ☂.webp': joy,
+                '__MACOSX/hidden.png': joy,
+                'note.txt': joy,
+            }),
+        );
+        // In place of the ones of the same names, whatever kind of picture they were.
+        const added = await visitor.same(
+            { path: upload, form: formWithFile('pack.zip', archive, { name: 'Mira' }) },
+            200,
+        );
+        expect(added.json).toEqual({ ok: true, count: 2 });
+        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: 'New/alt' }) }, 200);
+        const empty = Buffer.from(zipSync({ 'note.txt': joy }));
+        const none = await visitor.same({ path: upload, form: formWithFile('a.zip', empty, { name: 'Empty' }) }, 200);
+        expect(none.json).toEqual({ ok: true, count: 0 });
+        await servers.pair.sameData();
+
+        // What is no archive, and an archive with a file that leaves its folder.
+        await visitor.same({ path: upload, form: formWithFile('no archive.zip', 'no archive', { name: 'Mira' }) }, 500);
+        const leaving = Buffer.from(zipSync({ 'first.png': joy, 'folder/../up.png': joy }));
+        await visitor.same({ path: upload, form: formWithFile('a.zip', leaving, { name: 'Leaving' }) }, 500);
+        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: '..' }) }, 400);
+        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: 'Mira.png' }) }, 404);
+        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive) }, 200);
+        await visitor.same({ path: upload, json: { name: 'Mira' } }, 400);
     });
 });

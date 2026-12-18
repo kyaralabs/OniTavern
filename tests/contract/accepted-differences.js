@@ -36,6 +36,7 @@ const MOVED = [
     'presets',
     'quick-replies',
     'speech',
+    'sprites',
     'themes',
     'worldinfo',
 ];
@@ -100,8 +101,9 @@ export const ACCEPTED_DIFFERENCES = [
             'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is. A ' +
             'thumbnail is sent by Express and keeps its length: only the refusal of one has none.',
         routes: new RegExp(`^HEAD (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
-        settle(reference, candidate) {
-            if (!candidate.headers?.['content-length']) {
+        settle(reference, candidate, request) {
+            const isSentThumbnail = /^\/thumbnail/i.test(request.path) && (candidate.status ?? 0) < 400;
+            if (!isSentThumbnail && !candidate.headers?.['content-length']) {
                 delete reference.headers?.['content-length'];
             }
         },
