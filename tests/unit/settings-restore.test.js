@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
@@ -48,8 +49,13 @@ describe('restoring a settings snapshot', () => {
 
     test('the snapshot named is restored as it was saved, not the latest one', async () => {
         const older = Buffer.from('  {"username": "Older Zoë"}\r\n');
-        fs.writeFileSync(path.join(backups, 'settings_default-user_20251231-235900.json'), older);
-        fs.writeFileSync(path.join(backups, 'settings_default-user_20260101-000000.json'), '{"username": "Newer"}');
+        const olderFile = path.join(backups, 'settings_default-user_20251231-235900.json');
+        const newerFile = path.join(backups, 'settings_default-user_20260101-000000.json');
+        fs.writeFileSync(olderFile, older);
+        // The latest snapshot is the one changed last, so the newer one is written once the clock has moved on.
+        await setTimeout(50);
+        fs.writeFileSync(newerFile, '{"username": "Newer"}');
+        expect(fs.statSync(newerFile).ctimeMs).toBeGreaterThan(fs.statSync(olderFile).ctimeMs);
 
         const response = await restore('settings_default-user_20251231-235900.json');
 
