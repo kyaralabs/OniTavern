@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import { finished } from 'node:stream/promises';
 
 import mime from 'mime-types';
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import fetch from 'node-fetch';
 
 import { UNSAFE_EXTENSIONS } from '../constants.js';
+import { createRouter, getBody, getQuery, getUser, send, sendStatus } from '../routing.js';
 import { clientRelativePath, isValidUrl } from '../util.js';
 import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';
 
@@ -52,307 +52,222 @@ export function validateAssetFileName(inputFilename) {
 }
 
 /**
- * Recursive function to get files
- * @param {string} dir - The directory to search for files
- * @param {string[]} files - The array of files to return
- * @returns {string[]} - The array of files
+ * A category can also arrive as a one-item array in a form or query.
+ * @param {unknown} value
+ */
+function getCategory(value) {
+    return VALID_CATEGORIES.find((category) => category == value);
+}
+
+/**
+ * @param {string} dir Directory to search recursively
+ * @param {string[]} files Files found so far
  */
 function getFiles(dir, files = []) {
     if (!fs.existsSync(dir)) return files;
 
-    // Get an array of all files and directories in the passed directory using fs.readdirSync
-    const fileList = fs.readdirSync(dir, { withFileTypes: true });
-    // Create the full path of the file/directory by concatenating the passed directory and file/directory name
-    for (const file of fileList) {
+    for (const file of fs.readdirSync(dir, { withFileTypes: true })) {
         const name = path.join(dir, file.name);
-        // Check if the current file/directory is a directory using fs.statSync
         if (file.isDirectory()) {
-            // If it is a directory, recursively call the getFiles function with the directory path and the files array
             getFiles(name, files);
         } else {
-            // If it is a file, push the full path to the files array
             files.push(name);
         }
     }
     return files;
 }
 
-/**
- * Ensure that the asset folders exist.
- * @param {import('../users.js').UserDirectoryList} directories - The user's directories
- */
-function ensureFoldersExist(directories) {
-    const folderPath = path.join(directories.assets);
-
+/** @param {string} assets The user's assets directory */
+function ensureFoldersExist(assets) {
     for (const category of VALID_CATEGORIES) {
-        const assetCategoryPath = path.join(folderPath, category);
-        if (fs.existsSync(assetCategoryPath) && !fs.statSync(assetCategoryPath).isDirectory()) {
-            fs.unlinkSync(assetCategoryPath);
+        const folder = path.join(assets, category);
+        if (fs.existsSync(folder)) {
+            if (fs.statSync(folder).isDirectory()) continue;
+            fs.unlinkSync(folder);
         }
-        if (!fs.existsSync(assetCategoryPath)) {
-            fs.mkdirSync(assetCategoryPath, { recursive: true });
-        }
+        fs.mkdirSync(folder, { recursive: true });
     }
 }
 
-export const router = express.Router();
+/** @param {string} folder */
+function listFolder(folder) {
+    return fs.readdirSync(folder).filter((filename) => filename !== '.placeholder');
+}
 
-/**
- * HTTP POST handler function to retrieve name of all files of a given folder path.
- *
- * @param {Object} request - HTTP Request object. Require folder path in query
- * @param {Object} response - HTTP Response object will contain a list of file path.
- *
- * @returns {void}
- */
-router.post('/get', async (request, response) => {
-    const folderPath = path.join(request.user.directories.assets);
-    let output = {};
-
+/** @param {import('../users.js').UserDirectoryList} directories */
+function listAssets({ assets, root }) {
+    const output = {};
     try {
-        if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) {
-            ensureFoldersExist(request.user.directories);
+        if (!fs.existsSync(assets) || !fs.statSync(assets).isDirectory()) return output;
 
-            const folders = fs.readdirSync(folderPath, { withFileTypes: true }).filter((file) => file.isDirectory());
+        ensureFoldersExist(assets);
+        for (const entry of fs.readdirSync(assets, { withFileTypes: true })) {
+            const folder = entry.name;
+            if (!entry.isDirectory() || folder === 'temp') continue;
 
-            for (const { name: folder } of folders) {
-                if (folder == 'temp') continue;
-
-                // Live2d assets
-                if (folder == 'live2d') {
-                    output[folder] = [];
-                    const live2d_folder = path.normalize(path.join(folderPath, folder));
-                    const files = getFiles(live2d_folder);
-                    //console.debug("FILE FOUND:",files)
-                    for (let file of files) {
-                        if (file.includes('model') && file.endsWith('.json')) {
-                            //console.debug("Asset live2d model found:",file)
-                            output[folder].push(clientRelativePath(request.user.directories.root, file));
-                        }
+            const directory = path.join(assets, folder);
+            if (folder === 'live2d') {
+                output.live2d = [];
+                for (const file of getFiles(directory)) {
+                    if (file.includes('model') && file.endsWith('.json')) {
+                        output.live2d.push(clientRelativePath(root, file));
                     }
-                    continue;
                 }
-
-                // VRM assets
-                if (folder == 'vrm') {
-                    output[folder] = { model: [], animation: [] };
-                    // Extract models
-                    const vrm_model_folder = path.normalize(path.join(folderPath, 'vrm', 'model'));
-                    let files = getFiles(vrm_model_folder);
-                    //console.debug("FILE FOUND:",files)
-                    for (let file of files) {
+            } else if (folder === 'vrm') {
+                output.vrm = { model: [], animation: [] };
+                for (const kind of ['model', 'animation']) {
+                    for (const file of getFiles(path.join(directory, kind))) {
                         if (!file.endsWith('.placeholder')) {
-                            //console.debug("Asset VRM model found:",file)
-                            output.vrm.model.push(clientRelativePath(request.user.directories.root, file));
+                            output.vrm[kind].push(clientRelativePath(root, file));
                         }
                     }
-
-                    // Extract models
-                    const vrm_animation_folder = path.normalize(path.join(folderPath, 'vrm', 'animation'));
-                    files = getFiles(vrm_animation_folder);
-                    //console.debug("FILE FOUND:",files)
-                    for (let file of files) {
-                        if (!file.endsWith('.placeholder')) {
-                            //console.debug("Asset VRM animation found:",file)
-                            output.vrm.animation.push(clientRelativePath(request.user.directories.root, file));
-                        }
-                    }
-                    continue;
                 }
-
-                // Other assets (bgm/ambient/blip)
-                const files = fs.readdirSync(path.join(folderPath, folder)).filter((filename) => {
-                    return filename != '.placeholder';
-                });
-                output[folder] = [];
-                for (const file of files) {
-                    output[folder].push(`assets/${folder}/${file}`);
-                }
+            } else {
+                output[folder] = listFolder(directory).map((file) => `assets/${folder}/${file}`);
             }
         }
     } catch (err) {
+        // A folder that cannot be read leaves the assets already found in the list.
         console.error(err);
     }
-    return response.send(output);
-});
+    return output;
+}
 
-/**
- * HTTP POST handler function to download the requested asset.
- *
- * @param {Object} request - HTTP Request object, expects a url, a category and a filename.
- * @param {Object} response - HTTP Response only gives status.
- *
- * @returns {void}
- */
-router.post('/download', async (request, response) => {
+export const router = createRouter();
+
+router.post('/get', (c) => send(c, listAssets(getUser(c).directories)));
+
+router.post('/download', async (c) => {
     try {
-        if (!isValidUrl(request.body.url)) {
+        const body = getBody(c);
+        if (!isValidUrl(body.url)) {
             console.warn('Asset download failed: Must be a valid URL');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const url = String(request.body.url);
-        const inputCategory = request.body.category;
-
+        const url = String(body.url);
         const host = getHostFromUrl(url);
         if (!isHostWhitelisted(host)) {
             console.error(
                 `Received an import for "${host}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`,
             );
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
-        // Check category
-        let category = null;
-        for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
-
-        if (category === null) {
+        const category = getCategory(body.category);
+        if (!category) {
             console.error('Bad request: unsupported asset category.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        // Validate filename
-        ensureFoldersExist(request.user.directories);
-        const validation = validateAssetFileName(request.body.filename);
-        if (validation.error) return response.status(400).send(validation.message);
+        const { assets } = getUser(c).directories;
+        ensureFoldersExist(assets);
+        const validation = validateAssetFileName(body.filename);
+        if (validation.error) return send(c, validation.message, 400);
 
-        const temp_path = path.join(request.user.directories.assets, 'temp', request.body.filename);
-        const file_path = path.join(request.user.directories.assets, category, request.body.filename);
-        console.info('Request received to download', url, 'to', file_path);
+        const tempPath = path.join(assets, 'temp', body.filename);
+        const filePath = path.join(assets, category, body.filename);
+        console.info('Request received to download', url, 'to', filePath);
 
-        // Download to temp
         const res = await fetch(url);
         if (!res.ok || res.body === null) {
             throw new Error(`Unexpected response ${res.statusText}`);
         }
-        const destination = path.resolve(temp_path);
-        // Delete if previous download failed
-        if (fs.existsSync(temp_path)) {
-            await fs.promises.unlink(temp_path);
+        // Delete a previous unfinished download.
+        if (fs.existsSync(tempPath)) {
+            await fs.promises.unlink(tempPath);
         }
-        const fileStream = fs.createWriteStream(destination, { flags: 'wx' });
-        // @ts-ignore
-        await finished(res.body.pipe(fileStream));
+        const fileStream = fs.createWriteStream(tempPath, { flags: 'wx' });
+        res.body.pipe(fileStream);
+        await finished(fileStream);
 
         if (category === 'character') {
-            const fileContent = fs.readFileSync(temp_path);
-            const contentType = mime.lookup(temp_path) || 'application/octet-stream';
-            response.setHeader('Content-Type', contentType);
-            response.send(fileContent);
-            fs.unlinkSync(temp_path);
-            return;
+            const fileContent = fs.readFileSync(tempPath);
+            const contentType = mime.lookup(tempPath) || 'application/octet-stream';
+            // Express had already sent the card by the time it tried to remove the temporary file.
+            try {
+                fs.unlinkSync(tempPath);
+            } catch (error) {
+                console.error(error);
+            }
+            return c.body(fileContent, 200, { 'Content-Type': contentType });
         }
 
-        // Move into asset place
-        console.info('Download finished, moving file from', temp_path, 'to', file_path);
-        fs.copyFileSync(temp_path, file_path);
-        fs.unlinkSync(temp_path);
-        response.sendStatus(200);
+        console.info('Download finished, moving file from', tempPath, 'to', filePath);
+        fs.copyFileSync(tempPath, filePath);
+        fs.unlinkSync(tempPath);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-/**
- * HTTP POST handler function to delete the requested asset.
- *
- * @param {Object} request - HTTP Request object, expects a category and a filename
- * @param {Object} response - HTTP Response only gives stats.
- *
- * @returns {void}
- */
-router.post('/delete', async (request, response) => {
-    const inputCategory = request.body.category;
-
-    // Check category
-    let category = null;
-    for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
-
-    if (category === null) {
+router.post('/delete', async (c) => {
+    const { category: inputCategory, filename } = getBody(c);
+    const category = getCategory(inputCategory);
+    if (!category) {
         console.error('Bad request: unsupported asset category.');
-        return response.sendStatus(400);
+        return sendStatus(c, 400);
     }
 
-    // Validate filename
-    const validation = validateAssetFileName(request.body.filename);
-    if (validation.error) return response.status(400).send(validation.message);
+    const validation = validateAssetFileName(filename);
+    if (validation.error) return send(c, validation.message, 400);
 
-    const file_path = path.join(request.user.directories.assets, category, request.body.filename);
-    console.info('Request received to delete', category, file_path);
+    const filePath = path.join(getUser(c).directories.assets, category, filename);
+    console.info('Request received to delete', category, filePath);
 
     try {
-        if (!fs.existsSync(file_path)) {
+        if (!fs.existsSync(filePath)) {
             console.error('Asset not found.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        await fs.promises.unlink(file_path);
+        await fs.promises.unlink(filePath);
         console.info('Asset deleted.');
-        return response.sendStatus(200);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-///////////////////////////////
-/**
- * HTTP POST handler function to retrieve a character background music list.
- *
- * @param {Object} request - HTTP Request object, expects a character name in the query.
- * @param {Object} response - HTTP Response object will contain a list of audio file path.
- *
- * @returns {void}
- */
-router.post('/character', async (request, response) => {
-    if (request.query.name === undefined) return response.sendStatus(400);
+router.post('/character', (c) => {
+    const query = getQuery(c);
+    if (query.name === undefined) return sendStatus(c, 400);
 
-    // For backwards compatibility, don't reject invalid character names, just sanitize them
-    const name = sanitize(request.query.name.toString());
-    const inputCategory = request.query.category;
-
-    // Check category
-    let category = null;
-    for (let i of VALID_CATEGORIES) if (i == inputCategory) category = i;
-
-    if (category === null) {
+    // Keep accepting names that need sanitizing.
+    const name = sanitize(query.name.toString());
+    const category = getCategory(query.category);
+    if (!category) {
         console.error('Bad request: unsupported asset category.');
-        return response.sendStatus(400);
+        return sendStatus(c, 400);
     }
 
-    const folderPath = path.join(request.user.directories.characters, name, category);
-
-    let output = [];
+    const folder = path.join(getUser(c).directories.characters, name, category);
     try {
-        if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) {
-            // Live2d assets
-            if (category == 'live2d') {
-                const folders = fs.readdirSync(folderPath, { withFileTypes: true });
-                for (const folderInfo of folders) {
-                    if (!folderInfo.isDirectory()) continue;
+        if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) return send(c, []);
 
-                    const modelFolder = folderInfo.name;
-                    const live2dModelPath = path.join(folderPath, modelFolder);
-                    for (let file of fs.readdirSync(live2dModelPath)) {
-                        //console.debug("Character live2d model found:", file)
-                        if (file.includes('model') && file.endsWith('.json'))
-                            output.push(path.join('characters', name, category, modelFolder, file));
+        if (category === 'live2d') {
+            const models = [];
+            for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+                if (!entry.isDirectory()) continue;
+
+                for (const file of fs.readdirSync(path.join(folder, entry.name))) {
+                    if (file.includes('model') && file.endsWith('.json')) {
+                        models.push(path.join('characters', name, category, entry.name, file));
                     }
                 }
-                return response.send(output);
             }
-
-            // Other assets
-            const files = fs.readdirSync(folderPath).filter((filename) => {
-                return filename != '.placeholder';
-            });
-
-            for (let i of files) output.push(`/characters/${name}/${category}/${i}`);
+            return send(c, models);
         }
-        return response.send(output);
+
+        return send(
+            c,
+            listFolder(folder).map((file) => `/characters/${name}/${category}/${file}`),
+        );
     } catch (err) {
         console.error(err);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
