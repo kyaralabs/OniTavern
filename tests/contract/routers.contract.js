@@ -475,6 +475,7 @@ describe('the worlds', () => {
             fs.writeFileSync(path.join(folder, 'A text.json'), '"<b>text</b>"');
             fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
             fs.writeFileSync(path.join(folder, 'True.json'), 'true');
+            fs.writeFileSync(path.join(folder, 'A number.json'), '404');
             fs.writeFileSync(path.join(folder, 'Named.json'), JSON.stringify({ ...world, extensions: 'no object' }));
             fs.writeFileSync(path.join(folder, 'note.txt'), 'No world.');
             fs.mkdirSync(path.join(folder, 'A folder.json'));
@@ -501,6 +502,8 @@ describe('the worlds', () => {
         await get({ name: 'A text' }, 200);
         await get({ name: 'Nothing' }, 200);
         await get({ name: 'True' }, 200);
+        // An accepted difference: Express took a number for the status of the answer.
+        expect((await get({ name: 'A number' }, 200)).json).toBe(404);
         await get({ name: 'Broken' }, 500);
         await get({ name: 'A folder' }, 500);
         await get({ name: 7 }, 200);

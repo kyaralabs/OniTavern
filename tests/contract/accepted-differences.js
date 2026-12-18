@@ -122,4 +122,16 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'A world file that holds only a number, which the app never writes: `send` of Express took the ' +
+            'number for the status of the answer, a use it calls deprecated. The number is now answered as ' +
+            'JSON, as everything else such a file may hold.',
+        routes: /^POST \/api\/worldinfo\/get$/i,
+        settle(reference, candidate) {
+            if (candidate.status === 200 && typeof candidate.body?.json === 'number') {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
 ];
