@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, expect } from 'vitest';
 import yaml from 'yaml';
 
@@ -37,6 +38,8 @@ import { REFERENCE_DIRECTORY } from './reference.js';
  * @property {boolean} [cookies] False to leave the visitor's cookies out
  * @property {(body: Buffer) => any} [describeBody] Describes the body of the answer, for a kind of body that
  * differs from one run to the next, such as an archive, or `describePicture` for a picture the server encodes
+ * @property {(description: import('./describe.js').Description) => import('./describe.js').Description} [settle]
+ * Changes what is compared of the answer, for a route that puts a random value in it
  * @property {number} [timeoutMs] How long to wait for the answer
  * @property {() => void} [onData] Called each time a part of the answer comes
  * @property {AbortSignal} [leave] Closes the connection when it aborts, as a visitor who leaves the page. What had
@@ -88,7 +91,19 @@ class Side {
         const { serverDirectory, dataRoot } = this;
         const { args, origin } = this.options;
         const env = { ...this.outbound.env, ...this.options.env };
+        const isFirst = !this.server;
         this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
+        if (isFirst) {
+            // Files written in the same instant have the same time or not, as it falls, and the server orders some
+            // lists by that time. Each file that was copied, or written by the server as it started, gets a time
+            // of its own, the same on both servers.
+            fs.readdirSync(dataRoot, { recursive: true, encoding: 'utf8' })
+                .sort()
+                .forEach((file, index) => {
+                    const time = new Date(Date.UTC(2026, 0, 1) + index * 1000);
+                    fs.utimesSync(path.join(dataRoot, file), time, time);
+                });
+        }
     }
 
     get url() {
@@ -106,7 +121,7 @@ class Side {
 }
 
 /**
- * Files of a data folder that are not compared: what they hold is random or a record of the time.
+ * Files of a data folder that are not compared: what they hold is random, a record of the time, or a copy.
  * @type {RegExp[]}
  */
 const UNCOMPARED_FILES = [
@@ -114,6 +129,8 @@ const UNCOMPARED_FILES = [
     /^cookie-secret\.txt$/,
     // The requests received, with the time of each.
     /^access\.log$/,
+    // What was read of the characters, kept under a name made of the path of each file and the time it was changed.
+    /^_cache\/characters\//,
 ];
 
 /**
@@ -151,6 +168,20 @@ async function describeData(side) {
     const text = JSON.stringify(described).replaceAll(JSON.stringify(side.dataRoot).slice(1, -1), '<dataRoot>');
     // The names of the files too: some hold the time they were made at.
     return normalizeVolatile(JSON.parse(text), { since: side.since });
+}
+
+/**
+ * @param {Side} side A server whose answer did not come
+ * @param {string} failure The error code of the request
+ * @returns {Promise<boolean>} Whether the server has stopped. A connection that a server which stops has closed is
+ * known a moment before the end of its process, so that end is waited for.
+ */
+async function hasStopped(side, failure) {
+    const until = Date.now() + (['ECONNRESET', 'ECONNREFUSED', 'EPIPE'].includes(failure) ? 2_000 : 0);
+    while (!side.server.hasExited() && Date.now() < until) {
+        await delay(10);
+    }
+    return side.server.hasExited();
 }
 
 /**
@@ -240,8 +271,9 @@ class Visitor {
                 this.#remember(name, request.path, exchange);
                 const { dataRoot, serverDirectory, port, since } = side;
                 const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
-                const description = await describeExchange(exchange, facts, { describeBody: ofSide.describeBody });
-                if (exchange.failed && side.server.hasExited()) {
+                const { describeBody, settle = (/** @type {any} */ described) => described } = ofSide;
+                const description = settle(await describeExchange(exchange, facts, { describeBody }));
+                if (exchange.failed && (await hasStopped(side, exchange.failed))) {
                     // The request stopped the server. Say so, and start it again for the requests that follow.
                     description.crashed = true;
                     await side.start();
@@ -357,11 +389,13 @@ export class Pair {
     /**
      * Checks that both servers made the same requests to other machines, once each request has its answer or was
      * given up by the server, and forgets them.
+     * @param {(requests: import('./outbound.js').OutboundRequest[]) => import('./outbound.js').OutboundRequest[]} [describe]
+     * Changes the requests before the comparison, for a route that puts a random value in what it asks
      * @returns {Promise<import('./outbound.js').OutboundRequest[]>} The requests the candidate made
      */
-    async sameOutbound() {
+    async sameOutbound(describe = (requests) => requests) {
         const [reference, candidate] = await Promise.all(
-            [this.reference, this.candidate].map((side) => side.outbound.takeRequests()),
+            [this.reference, this.candidate].map(async (side) => describe(await side.outbound.takeRequests())),
         );
         for (const [name, requests] of Object.entries({ reference, candidate })) {
             const open = requests.filter((request) => request.state === 'open').map((request) => request.url);
