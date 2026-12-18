@@ -1,32 +1,29 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import express from 'express';
-
 import { PUBLIC_DIRECTORIES } from '../constants.js';
+import { createRouter, send, sendStatus } from '../routing.js';
 import { getConfigValue } from '../util.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
 /**
  * Feature flag guard: don't allow calling any of the endpoints if extensions are disabled
- * @type {import('express').RequestHandler}
+ * @type {import('../routing.js').Middleware}
  */
-const extensionsEnabledFeatureGuard = (_, response, next) => {
-    const enabled = !!getConfigValue('extensions.enabled', true, 'boolean');
-    if (!enabled) {
-        response.sendStatus(404);
-        return;
+async function extensionsEnabledFeatureGuard(c, next) {
+    if (!getConfigValue('extensions.enabled', true, 'boolean')) {
+        return sendStatus(c, 404);
     }
-    next();
-};
+    await next();
+}
 
 router.use(extensionsEnabledFeatureGuard);
 
 /**
  * Lists the built-in extensions: the folders of public/scripts/extensions that have a manifest.json.
  */
-router.get('/discover', function (_request, response) {
+router.get('/discover', (c) => {
     const extensions = fs
         .readdirSync(PUBLIC_DIRECTORIES.extensions, { withFileTypes: true })
         .filter(
@@ -34,5 +31,5 @@ router.get('/discover', function (_request, response) {
         )
         .map((f) => ({ type: 'system', name: f.name }));
 
-    return response.send(extensions);
+    return send(c, extensions);
 });

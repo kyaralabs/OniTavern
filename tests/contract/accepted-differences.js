@@ -22,7 +22,17 @@ const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 const MASKED_ETAGS = ['<hash of the body>', '0'];
 
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = ['avatars', 'moving-ui', 'quick-replies', 'speech', 'themes'];
+const MOVED = ['avatars', 'extensions', 'moving-ui', 'quick-replies', 'speech', 'themes'];
+
+/**
+ * Makes the answer of the reference the one of the candidate, where the whole answer is the accepted difference.
+ * @param {import('./util/describe.js').Description} reference
+ * @param {import('./util/describe.js').Description} candidate
+ */
+function takeCandidate(reference, candidate) {
+    Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+    Object.assign(reference, structuredClone(candidate));
+}
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
@@ -40,13 +50,23 @@ export const ACCEPTED_DIFFERENCES = [
     },
     {
         reason:
+            'It follows from the ETag that is gone: a visitor who asks for an answer only if it changed, with ' +
+            '`If-None-Match`, gets the whole answer, where Express answered 304 with no body.',
+        routes: new RegExp(`^(GET|HEAD) /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        settle(reference, candidate) {
+            if (reference.status === 304 && candidate.status === 200) {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
+    {
+        reason:
             'A router that was mounted in another is gone: its routes are routes of the outer one. A doubled ' +
             'slash where it was mounted reached its routes, and reaches no route now. Only a mistake writes one.',
         routes: /^\w+ \/api\/speech\/(elevenlabs|pollinations)\/\//i,
         settle(reference, candidate) {
             if (candidate.status === 404) {
-                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
-                Object.assign(reference, structuredClone(candidate));
+                takeCandidate(reference, candidate);
             }
         },
     },
