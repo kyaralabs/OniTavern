@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import process from 'node:process';
-import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream';
 import { Buffer } from 'node:buffer';
 import { promises as dnsPromise } from 'node:dns';
 import os from 'node:os';
@@ -768,22 +768,20 @@ export async function forwardFetchResponse(from, to) {
         return;
     }
 
-    if (from.body && to.socket) {
-        from.body.pipe(to);
-
-        to.on('close', function () {
-            if (from.body instanceof Readable) from.body.destroy(); // Close the remote stream
-
-            to.end(); // End the Express response
-        });
-
-        from.body.on('end', function () {
-            console.info('Streaming request finished');
-            to.end();
-        });
-    } else {
+    if (!from.body) {
         to.end();
+        return;
     }
+
+    // Ends the answer when the reply ends, closes the connection to the provider when the visitor leaves, and
+    // cuts the answer when the provider cuts its reply.
+    pipeline(from.body, to, (error) => {
+        if (error) {
+            console.warn(`Streaming request cut short: ${error.message}`);
+        } else {
+            console.info('Streaming request finished');
+        }
+    });
 }
 
 /**

@@ -140,8 +140,8 @@ describe('a chat completion from a provider', () => {
             await mock.released;
             response.destroy();
         });
-        // The provider closes once the visitor has the first part. The server then never ends its answer: the
-        // visitor waits until they give up.
+        // The provider closes once the visitor has the first part. The server then cuts its answer too. The
+        // reference never ended it: its visitor waits until they give up.
         /** @type {string[]} */
         const gotTheFirstPart = [];
         const answer = await visitor.same((side) => ({
@@ -153,7 +153,7 @@ describe('a chat completion from a provider', () => {
             },
         }));
         expect(gotTheFirstPart.sort()).toEqual(['candidate', 'reference']);
-        expect(answer.failed).toBe('TIMEOUT');
+        expect(answer.failed).toBe('ECONNRESET');
         expect(await states()).toEqual(['dropped']);
     });
 

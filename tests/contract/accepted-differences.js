@@ -122,4 +122,16 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'When a provider closed its connection in the middle of a streamed reply, the answer to the visitor ' +
+            'stayed open for ever. It is now cut, so the browser stops waiting and keeps what had come. Decided ' +
+            'with the plan of the move to Hono (fix on Express first).',
+        routes: /^POST \/api\/backends\/chat-completions\/generate$/,
+        settle(reference, candidate) {
+            if (reference.failed === 'TIMEOUT' && candidate.failed === 'ECONNRESET') {
+                reference.failed = candidate.failed;
+            }
+        },
+    },
 ];
