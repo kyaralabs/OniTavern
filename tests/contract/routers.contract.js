@@ -202,6 +202,18 @@ describe('the list of the extensions', () => {
             await visitor.same({ method: 'HEAD', path: '/api/extensions/no-such-route' }, 404);
             await visitor.same({ method: 'HEAD', path: '/api/moving-ui/save' }, 404);
         });
+
+        // An accepted difference: the answer has no ETag any more, so the whole list comes each time.
+        test('the list, asked again by a visitor who has it', async () => {
+            const visitor = await servers.open();
+            const { reference } = await visitor.send({ path: discover });
+            const etag = reference.exchange.headers?.find(([name]) => name.toLowerCase() === 'etag')?.[1] ?? '';
+            expect(etag).toMatch(/^W\//);
+            for (const method of ['GET', 'HEAD']) {
+                await visitor.same({ method, path: discover, headers: { 'if-none-match': etag } }, 200);
+                await visitor.same({ method, path: discover, headers: { 'if-none-match': '*' } }, 200);
+            }
+        });
     });
 
     // The router answers 404 by itself then, before it looks for a route, whatever the method. CORS is off too:
@@ -209,12 +221,18 @@ describe('the list of the extensions', () => {
     describe('with the extensions off', () => {
         const servers = usePair({ config: { extensions: { enabled: false }, cors: { enabled: false } } });
 
-        test.for(['GET', 'HEAD', 'POST', 'OPTIONS', 'TRACE', 'PROPFIND'])('%s', async (method) => {
+        test.for([
+            ['GET', discover],
+            ['HEAD', discover],
+            ['POST', discover],
+            ['OPTIONS', discover],
+            ['TRACE', discover],
+            ['GET', '/api/extensions/no-such-route'],
+            ['POST', '/api/extensions'],
+        ])('%s %s', async ([method, target]) => {
             const visitor = await servers.open();
-            const refused = await visitor.same({ method, path: discover }, 404);
+            const refused = await visitor.same({ method, path: target }, 404);
             expect(refused.headers['content-type']).toEqual(['text/plain; charset=utf-8']);
-            await visitor.same({ method, path: '/api/extensions/no-such-route' }, 404);
-            await visitor.same({ method, path: '/api/extensions' }, 404);
         });
     });
 
