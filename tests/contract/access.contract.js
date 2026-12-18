@@ -21,6 +21,9 @@ const ANN = { handle: 'ann', name: 'Ann', password: 'pass:word' };
  */
 const basic = (user, password) => ({ authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` });
 
+/** A body that no server can read. One that passes the checks answers 400 to it. */
+const UNSOUND = { body: '{"a":', headers: { 'content-type': 'application/json' } };
+
 describe('accounts', () => {
     const servers = usePair({ config: { enableUserAccounts: true } });
 
@@ -195,7 +198,9 @@ describe('the password of basic authentication', () => {
         await visitor.same({ path: '/csrf-token', headers: basic('host', 'se:cret') }, 200);
         await visitor.same({ path: '/api/settings/get', json: {}, headers: basic('host', 'se:cret') }, 200);
         // A session does not stand in for the password.
-        await visitor.same({ path: '/api/settings/get', json: {} }, 401);
+        const refused = await visitor.same({ path: '/api/settings/get', json: {} }, 401);
+        // The body of a visitor without the password is not read: one that cannot be read changes nothing.
+        expect((await visitor.same({ path: '/api/settings/get', ...UNSOUND }, 401)).body).toEqual(refused.body);
     });
 
     test('the access log of a server that other machines may reach', async () => {
@@ -278,6 +283,9 @@ describe('a whitelist of addresses that does not hold this machine', () => {
         await visitor.same({ path: '/csrf-token' }, 403);
         await visitor.same({ path: '/', headers: { 'x-forwarded-for': '10.1.2.3' } }, 403);
         await visitor.same({ method: 'OPTIONS', path: '/' }, 204);
+        // Before its body is read.
+        const refused = await visitor.same({ path: '/api/settings/get', json: {} }, 403);
+        expect((await visitor.same({ path: '/api/settings/get', ...UNSOUND }, 403)).body).toEqual(refused.body);
     });
 });
 
@@ -312,6 +320,14 @@ describe('a whitelist of host names', () => {
         const visitor = servers.visitor();
         await visitor.same({ path: '/', headers: { host: String(host) } }, Number(status));
         await visitor.same({ path: '/csrf-token', headers: { host: String(host) } }, Number(status));
+    });
+
+    test('a request for another host is refused before its body is read', async () => {
+        const visitor = servers.visitor();
+        const host = { host: 'other.example' };
+        const refused = await visitor.same({ path: '/api/settings/get', json: {}, headers: host }, 403);
+        const unsound = { ...UNSOUND, headers: { ...UNSOUND.headers, ...host } };
+        expect((await visitor.same({ path: '/api/settings/get', ...unsound }, 403)).body).toEqual(refused.body);
     });
 });
 

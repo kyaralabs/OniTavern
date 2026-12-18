@@ -92,4 +92,34 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'A body was read, up to 500 MB of it, before the server looked whether the visitor may ask at all. It ' +
+            'is now read after the checks of the password, of the two whitelists and of the CSRF token. So a ' +
+            'visitor who is refused gets the refusal also when the body cannot be read, where the answer was 400. ' +
+            'Decided by the user with the plan of the move to Hono (decision 2).',
+        routes: /^POST \/api\/settings\/get$/,
+        settle(reference, candidate) {
+            // Only where the reference refused the body because it is not JSON.
+            const unsound = ERROR_PAGE.exec(reference.body?.text ?? '')?.[1].startsWith('SyntaxError');
+            if (unsound && ['400 401', '400 403'].includes(`${reference.status} ${candidate.status}`)) {
+                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+                Object.assign(reference, structuredClone(candidate));
+            }
+        },
+    },
+    {
+        reason:
+            'For the same reason, the answer to a body that cannot be read comes after the CORS headers are set, ' +
+            'so it names `Origin` in `Vary` as every other answer does.',
+        routes: /./,
+        settle(reference, candidate) {
+            const refusedBody =
+                [400, 413, 415].includes(Number(candidate.status)) && candidate.status === reference.status;
+            const [before, after] = [reference, candidate].map((answer) => answer.headers?.vary?.join());
+            if (refusedBody && before === 'Accept-Encoding' && after === 'Origin, Accept-Encoding') {
+                reference.headers.vary = structuredClone(candidate.headers.vary);
+            }
+        },
+    },
 ];

@@ -123,9 +123,6 @@ app.use(
 app.use(compression());
 app.use(responseTime());
 
-app.use(express.json({ limit: '500mb' }));
-app.use(express.urlencoded({ extended: true, limit: '500mb' }));
-
 // CORS Settings //
 const corsEnabled = getConfigValue('cors.enabled', true, 'boolean');
 if (corsEnabled) {
@@ -225,6 +222,10 @@ if (!cliArgs.disableCsrf) {
         });
     });
 }
+
+// A body is parsed only for a visitor who passed the checks above: it can be 500 MB.
+app.use(express.json({ limit: '500mb' }));
+app.use(express.urlencoded({ extended: true, limit: '500mb' }));
 
 // Static files
 // Host index page
