@@ -193,9 +193,10 @@ describe('the list of the extensions', () => {
             const list = await visitor.same({ path: discover }, 200);
             expect(list.json).toContainEqual({ type: 'system', name: 'regex' });
             expect(list.headers['content-type']).toEqual(['application/json; charset=utf-8']);
-            // The headers of the list, with its length, and no body.
+            // The headers of the list and no body. An accepted difference: its length is not among them.
             const headers = await visitor.same({ method: 'HEAD', path: discover }, 200);
-            expect(headers.headers['content-length']).toEqual(list.headers['content-length']);
+            expect(headers.headers['content-type']).toEqual(list.headers['content-type']);
+            expect(headers.headers['content-length']).toBeUndefined();
             expect(headers.raw.body.length).toBe(0);
             await visitor.same({ method: 'HEAD', path: '/API/Extensions/Discover/?x=1' }, 200);
             await visitor.same({ method: 'POST', path: discover, json: {} }, 404);

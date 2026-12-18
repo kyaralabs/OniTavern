@@ -1,8 +1,9 @@
 import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
-import { answersItself, createRouter, getBody, getUpload, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getBody, getUpload, getUser, sendJson, sendStatus } from '../routing.js';
 import { forwardFetchResponse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
@@ -186,7 +187,7 @@ router.post('/elevenlabs/synthesize', async (c) => {
 
         c.env.outgoing.setHeader('Content-Type', 'audio/mpeg');
         await forwardFetchResponse(response, c.env.outgoing);
-        return answersItself(c);
+        return RESPONSE_ALREADY_SENT;
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
@@ -251,7 +252,7 @@ router.post('/elevenlabs/history-audio', async (c) => {
 
         c.env.outgoing.setHeader('Content-Type', 'audio/mpeg');
         await forwardFetchResponse(response, c.env.outgoing);
-        return answersItself(c);
+        return RESPONSE_ALREADY_SENT;
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);

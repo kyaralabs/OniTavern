@@ -53,6 +53,12 @@ The answers of the routes under `/api/` lose their `ETag` header as the routes m
 
 An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404 once its routes have moved. SillyTavern answered it as the address with one slash.
 
+The routes that have moved are answered through `@hono/node-server`, which is stricter than SillyTavern about a request that is not well formed, and says less in one answer:
+
+- A request whose `Host` header is not the name of a host (it has a space, a slash or a letter outside ASCII) gets 400 with no body. SillyTavern answered it. A request with no `Host` header, as HTTP/1.0 allows, is still answered.
+- A path with a backslash, or with a segment that is `.` or `..` written with `%2e`, gets 400 with no body. SillyTavern answered 404.
+- The answer to a `HEAD` request has no `Content-Length`.
+
 Every multipart (`multipart/form-data`) upload now rejects a field name nested more than 10 levels deep (`a[b][c]…`) or with an array index above 1000 (`a[1001]`), and the request fails. Flatten such fields or send the data as JSON.
 
 The routes that save a character card (`POST /api/characters/create`, `edit`, `edit-avatar`, `edit-attribute`, `merge-attributes` and `rename`) now answer 500 when the card cannot be written, for example because its name is too long for a file name. SillyTavern usually answered 200 without saving the card, and `rename` could also delete the character. A save that reuses the stored picture (`edit` without a new picture, `edit-attribute`, `merge-attributes` and `rename`) also answers 500 when the stored card is there but cannot be read, for example because of its permissions, where SillyTavern could save the card with the default picture in place of its own. A bulk `merge-attributes` lists such a card under `failed`, not `updated`, and `POST /api/characters/import` answers `{ "error": true }` with status 200, where SillyTavern answered 400. Check the answer of these routes to know that the card was saved.

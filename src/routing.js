@@ -2,23 +2,23 @@
  * What a file of routes is made of while the server moves from Express to Hono: its router, what it reads of a
  * request, and what it answers.
  *
- * A route does not read the request of Hono, which holds the method and the headers only. Express has read the
- * rest before the route runs: it has checked the visitor and parsed the body. So a route asks the functions
- * below, and only they know where Express left what it made. The answers are written as Express wrote them, byte
- * for byte, because the pages and the scripts of users read them.
+ * `@hono/node-server` makes the request of Hono and writes the answer. A route does not read the body or the
+ * address from that request: Express has read them before the route runs, when it checked the visitor and parsed
+ * the body. So a route asks the functions below, and only they know where Express left what it made. The answers
+ * have the bodies and the types that Express gave them, because the pages and the scripts of users read them.
  */
 import { STATUS_CODES } from 'node:http';
 
+import { getRequestListener } from '@hono/node-server';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import { Hono } from 'hono';
 
 /**
  * @typedef {object} Bindings What a route gets of the server
  * @property {import('express').Request} incoming The request of Node, as Express left it
  * @property {import('express').Response} outgoing The answer of Node, for what sets a header on it or writes
- * the answer as it comes
+ * the answer as it comes. A route that writes it returns `RESPONSE_ALREADY_SENT` of `@hono/node-server`.
  * @property {import('express').NextFunction} next Hands the request back to Express
- * @property {boolean} answered Whether nothing is left to write: the request was handed back, or the route
- * writes the answer on `outgoing` by itself
  * @typedef {import('hono').Context<{ Bindings: Bindings }>} Context
  * @typedef {import('hono').MiddlewareHandler<{ Bindings: Bindings }>} Middleware
  * @typedef {Hono<{ Bindings: Bindings }>} Router
@@ -46,12 +46,12 @@ export function createRouter() {
         }
         // Express goes on to what is mounted next, which ends with its page for an address nobody answers.
         c.env.next();
-        return c.body(null);
+        return RESPONSE_ALREADY_SENT;
     });
     // Express writes the answer to a failure.
     router.onError((error, c) => {
         c.env.next(error);
-        return c.body(null);
+        return RESPONSE_ALREADY_SENT;
     });
     return router;
 }
@@ -77,57 +77,23 @@ function allowedMethods(router, path) {
 }
 
 /**
- * @param {import('express').Request} request
- * @returns {Request} The method and the headers of a request, for Hono
- */
-function toWebRequest(request) {
-    const headers = new Headers();
-    for (let i = 0; i < request.rawHeaders.length; i += 2) {
-        headers.append(request.rawHeaders[i], request.rawHeaders[i + 1]);
-    }
-    // A HEAD request gets the answer of the GET route. TRACE is the one method of Node that `Request` refuses: it
-    // gets a name that no route has, so that the middleware of a router still sees it, as in Express.
-    const method = request.method === 'HEAD' ? 'GET' : request.method === 'TRACE' ? 'X-TRACE' : request.method;
-    return new Request('http://localhost', { method, headers });
-}
-
-/**
  * @param {Router} router A router made by `createRouter`
  * @returns {import('express').RequestHandler & { router: Router }} What Express mounts in place of a router of
  * its own. `router` is read by the list of routes, `tests/contract/print-routes.js`.
  */
 export function mount(router) {
-    /**
-     * @param {import('express').Request} request
-     * @param {import('express').Response} response
-     * @param {import('express').NextFunction} next
-     * @returns {Promise<void>}
-     */
-    const bridge = async (request, response, next) => {
-        /** @type {Bindings} */
-        const env = {
-            incoming: request,
-            outgoing: response,
-            answered: false,
-            next(error) {
-                env.answered = true;
-                next(error);
+    /** @type {import('express').RequestHandler} */
+    const bridge = (request, response, next) => {
+        const answer = getRequestListener(
+            (webRequest) => router.fetch(webRequest, { incoming: request, outgoing: response, next }),
+            {
+                // The host of a request that names none, as HTTP/1.0 allows.
+                hostname: 'localhost',
+                // `Request` and `Response` stay the ones of Node for the rest of the server.
+                overrideGlobalObjects: false,
             },
-        };
-        const answer = await router.fetch(toWebRequest(request), env);
-        if (env.answered) {
-            return;
-        }
-
-        const body = answer.body ? Buffer.from(await answer.arrayBuffer()) : undefined;
-        answer.headers.forEach((value, name) => response.setHeader(name, value));
-        if (body) {
-            // Without it, the answer would be sent in chunks.
-            response.setHeader('Content-Length', body.length);
-        }
-        response.statusCode = answer.status;
-        // Node leaves the body out of the answer to HEAD, which keeps the headers of the body, its length too.
-        response.end(body);
+        );
+        void answer(request, response);
     };
     return Object.assign(bridge, { router });
 }
@@ -191,16 +157,6 @@ export function sendJson(c, value, status = 200) {
 }
 
 /**
- * For a route that writes its answer on `outgoing` by itself, as it comes from a provider.
- * @param {Context} c
- * @returns {Response} What the route returns then
- */
-export function answersItself(c) {
-    c.env.answered = true;
-    return c.body(null);
-}
-
-/**
  * Sends a file for the visitor to save, as Express does: under its name, with its ETag, and whole or the part that
  * was asked for.
  * @param {Context} c
@@ -209,7 +165,7 @@ export function answersItself(c) {
  */
 export function sendDownload(c, filePath) {
     c.env.outgoing.download(filePath);
-    return answersItself(c);
+    return RESPONSE_ALREADY_SENT;
 }
 
 /**

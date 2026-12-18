@@ -11,8 +11,8 @@
  * @typedef {object} AcceptedDifference
  * @property {string} reason Why the working tree answers differently, and who decided
  * @property {RegExp} routes Matches the requests it is for, written as `POST /api/characters/rename`
- * @property {(reference: import('./util/describe.js').Description, candidate: import('./util/describe.js').Description) => void} settle
- * Changes the two descriptions so that the accepted difference is gone
+ * @property {(reference: import('./util/describe.js').Description, candidate: import('./util/describe.js').Description, request: { path: string, headers: Record<string, string> }) => void} settle
+ * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
 /** The ETag that Express gives a body: its length, then a hash of it. */
@@ -43,6 +43,12 @@ function takeCandidate(reference, candidate) {
     Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
     Object.assign(reference, structuredClone(candidate));
 }
+
+/**
+ * @param {import('./util/describe.js').Description} candidate
+ * @returns {boolean} Whether it is the answer of `@hono/node-server` to a request it refuses: 400 and nothing else
+ */
+const isRefusal = (candidate) => candidate.status === 400 && candidate.body === '';
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
@@ -76,6 +82,41 @@ export const ACCEPTED_DIFFERENCES = [
         routes: /^\w+ \/api\/speech\/(elevenlabs|pollinations)\/\//i,
         settle(reference, candidate) {
             if (candidate.status === 404) {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
+    {
+        reason:
+            'The answer to HEAD has no length. Hono answers HEAD with the headers of the GET route and no body, ' +
+            'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is.',
+        routes: new RegExp(`^HEAD /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        settle(reference, candidate) {
+            if (!candidate.headers?.['content-length']) {
+                delete reference.headers?.['content-length'];
+            }
+        },
+    },
+    {
+        reason:
+            '`@hono/node-server` refuses a request whose `Host` header is no host, with 400 and no body, before ' +
+            'a route runs. Express answered it. No browser sends one; the refusal is a security fix of the ' +
+            'adapter, and the user decided to use it as it is.',
+        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        settle(reference, candidate, request) {
+            // A character that no host has: a space, a slash, a letter outside ASCII.
+            if (/[^a-z0-9.:[\]-]/i.test(request.headers.host ?? '') && isRefusal(candidate)) {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
+    {
+        reason:
+            '`@hono/node-server` refuses a path with a backslash, or with a segment that is `.` or `..` written ' +
+            'with `%2e`, with 400 and no body. Express found no route for it and answered 404. Same decision.',
+        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})/.*(\\\\|/(%2e|\\.%2e|%2e\\.|%2e%2e)(/|$))`, 'i'),
+        settle(reference, candidate) {
+            if (isRefusal(candidate)) {
                 takeCandidate(reference, candidate);
             }
         },

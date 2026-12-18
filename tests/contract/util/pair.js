@@ -230,7 +230,7 @@ class Visitor {
         settleCookieLifetimes(reference.description, candidate.description);
         for (const accepted of ACCEPTED_DIFFERENCES) {
             if (accepted.routes.test(`${method} ${path.split('?')[0]}`)) {
-                accepted.settle(reference.description, candidate.description);
+                accepted.settle(reference.description, candidate.description, candidate.request);
             }
         }
         expect(candidate.description, `${label}: the candidate (first) does not answer as the reference`).toEqual(
@@ -249,7 +249,7 @@ class Visitor {
     /**
      * Sends a request to both servers, without comparing what they answer.
      * @param {RequestSpec | ((side: Side) => RequestSpec)} spec The request
-     * @returns {Promise<Record<'reference' | 'candidate', { request: { method: string, path: string }, exchange: import('./http.js').Exchange, description: import('./describe.js').Description }>>}
+     * @returns {Promise<Record<'reference' | 'candidate', { request: { method: string, path: string, headers: Record<string, string> }, exchange: import('./http.js').Exchange, description: import('./describe.js').Description }>>}
      */
     async send(spec) {
         // A form is turned into bytes once, so that both servers get the same boundary.
@@ -281,7 +281,7 @@ class Visitor {
                     description.crashed = true;
                     await side.start();
                 }
-                return { request, exchange, description };
+                return { request: { ...request, headers }, exchange, description };
             }),
         );
         if (reference.description.crashed !== candidate.description.crashed) {
