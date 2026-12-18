@@ -15,11 +15,11 @@
  * Changes the two descriptions so that the accepted difference is gone
  */
 
-/**
- * The ETag that `send` gives a file, as it is described: the size of the file, then the time it was changed. The
- * other ETags are the ones that Express gives a body, which a description may replace by a placeholder.
- */
-const FILE_ETAG = /^W\/"[0-9a-f]+-<time>"$/;
+/** The ETag that Express gives a body: its length, then a hash of it. */
+const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
+
+/** What stands for it where a body holds a random value: in a description, and in the answers of `routes.contract.js`. */
+const MASKED_ETAGS = ['<hash of the body>', '0'];
 
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
 const MOVED = ['avatars', 'moving-ui', 'quick-replies', 'speech', 'themes'];
@@ -31,7 +31,9 @@ export const ACCEPTED_DIFFERENCES = [
         routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
-            if (ofReference?.length === 1 && !FILE_ETAG.test(ofReference[0]) && !candidate.headers?.etag) {
+            const ofBody =
+                ofReference?.length === 1 && (MASKED_ETAGS.includes(ofReference[0]) || BODY_ETAG.test(ofReference[0]));
+            if (ofBody && !candidate.headers?.etag) {
                 delete reference.headers?.etag;
             }
         },

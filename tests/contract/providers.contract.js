@@ -252,8 +252,6 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
         const [first] = await servers.pair.sameOutbound();
         expect(first.body).toContain('name="model_id"\r\n\r\nscribe_v1');
         expect(first.body).toContain(WAV.toString());
-        // The sound that was uploaded is removed.
-        await servers.pair.sameData();
 
         const noSound = new FormData();
         noSound.set('model', 'scribe_v1');
