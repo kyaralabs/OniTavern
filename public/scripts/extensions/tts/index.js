@@ -1140,14 +1140,17 @@ async function loadTtsProvider(provider) {
     //Clear the current config and add new config
     $('#tts_provider_settings').html('');
 
+    // Queued lines and the voice map belong to the provider being replaced: none of them goes to the new one.
+    resetTtsPlayback();
+    $('#tts_voicemap_block').empty();
+    voiceMapEntries = [];
+    voiceMap = {};
+
     if (!provider) {
         extension_settings.tts.currentProvider = '';
         ttsProvider = null;
         ttsProviderName = '';
         setTtsStatus('', true);
-        resetTtsPlayback();
-        $('#tts_voicemap_block').empty();
-        voiceMapEntries = [];
         return;
     }
 
@@ -1295,6 +1298,12 @@ async function onMessageEvent(messageId, lastCharIndex) {
     // New messages, add new chat to history
     lastMessageHash = hashNew;
     lastChatId = context.chatId;
+
+    // Without a provider, nothing is spoken. The message still counts as seen, so that a provider chosen later does
+    // not read it.
+    if (!ttsProvider) {
+        return;
+    }
 
     console.debug(`Adding message from ${message.name} for TTS processing: "${message.mes}"`);
 
@@ -1554,15 +1563,15 @@ export async function initVoiceMap(unrestricted = false) {
 
     currentInitVoiceMapPromise = (async () => {
         const initialChatId = getCurrentChatId();
+        const initialProvider = ttsProvider;
         try {
             await initVoiceMapInternal(unrestricted);
         } finally {
             currentInitVoiceMapPromise = null;
         }
-        const currentChatId = getCurrentChatId();
 
-        if (initialChatId !== currentChatId) {
-            // Chat changed during initialization, reinitialize
+        if (initialChatId !== getCurrentChatId() || initialProvider !== ttsProvider) {
+            // Chat or provider changed during initialization, reinitialize
             await initVoiceMap(unrestricted);
         }
     })();
