@@ -18,11 +18,11 @@
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
-/** What stands for it in the description of a body that holds a random value. */
-const MASKED_ETAG = '<hash of the body>';
+/** What stands for it where a body holds a random value: in a description, and in the answers of `routes.contract.js`. */
+const MASKED_ETAGS = ['<hash of the body>', '0'];
 
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = ['avatars', 'moving-ui', 'quick-replies', 'themes'];
+const MOVED = ['avatars', 'moving-ui', 'quick-replies', 'speech', 'themes'];
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
@@ -32,9 +32,21 @@ export const ACCEPTED_DIFFERENCES = [
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
             const ofBody =
-                ofReference?.length === 1 && (ofReference[0] === MASKED_ETAG || BODY_ETAG.test(ofReference[0]));
+                ofReference?.length === 1 && (MASKED_ETAGS.includes(ofReference[0]) || BODY_ETAG.test(ofReference[0]));
             if (ofBody && !candidate.headers?.etag) {
                 delete reference.headers?.etag;
+            }
+        },
+    },
+    {
+        reason:
+            'A router that was mounted in another is gone: its routes are routes of the outer one. A doubled ' +
+            'slash where it was mounted reached its routes, and reaches no route now. Only a mistake writes one.',
+        routes: /^\w+ \/api\/speech\/(elevenlabs|pollinations)\/\//i,
+        settle(reference, candidate) {
+            if (candidate.status === 404) {
+                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+                Object.assign(reference, structuredClone(candidate));
             }
         },
     },

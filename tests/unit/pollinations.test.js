@@ -1,6 +1,7 @@
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, vi, test } from 'vitest';
 import { router as speechRouter } from '../../src/endpoints/speech.js';
+import { mount } from '../../src/routing.js';
 import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -19,7 +20,7 @@ describe('Pollinations TTS model aliases', () => {
     beforeAll(async () => {
         const app = express();
         app.use(express.json());
-        app.use('/speech', speechRouter);
+        app.use('/speech', mount(speechRouter));
         ({ url: baseUrl, close } = await listen(app));
     });
 

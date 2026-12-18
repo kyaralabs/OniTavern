@@ -14,8 +14,11 @@ import { Hono } from 'hono';
 /**
  * @typedef {object} Bindings What a route gets of the server
  * @property {import('express').Request} incoming The request of Node, as Express left it
- * @property {import('express').Response} outgoing The answer of Node, for what sets a header on it
+ * @property {import('express').Response} outgoing The answer of Node, for what sets a header on it or writes
+ * the answer as it comes
  * @property {import('express').NextFunction} next Hands the request back to Express
+ * @property {boolean} answered Whether nothing is left to write: the request was handed back, or the route
+ * writes the answer on `outgoing` by itself
  * @typedef {import('hono').Context<{ Bindings: Bindings }>} Context
  * @typedef {import('hono').MiddlewareHandler<{ Bindings: Bindings }>} Middleware
  * @typedef {Hono<{ Bindings: Bindings }>} Router
@@ -109,17 +112,18 @@ export function mount(router) {
             return next();
         }
 
-        let handedBack = false;
-        const answer = await router.fetch(webRequest, {
+        /** @type {Bindings} */
+        const env = {
             incoming: request,
             outgoing: response,
+            answered: false,
             next(error) {
-                handedBack = true;
+                env.answered = true;
                 next(error);
             },
-        });
-        if (handedBack) {
-            // Express writes the answer.
+        };
+        const answer = await router.fetch(webRequest, env);
+        if (env.answered) {
             return;
         }
 
@@ -179,7 +183,28 @@ export function getUpload(c) {
 export function send(c, value, status = 200) {
     return typeof value === 'string'
         ? c.body(value, status, { 'Content-Type': 'text/html; charset=utf-8' })
-        : c.body(JSON.stringify(value), status, { 'Content-Type': 'application/json; charset=utf-8' });
+        : sendJson(c, value, status);
+}
+
+/**
+ * Answers with a value as JSON, as `json` of Express did.
+ * @param {Context} c
+ * @param {unknown} value
+ * @param {import('hono/utils/http-status').ContentfulStatusCode} [status]
+ * @returns {Response}
+ */
+export function sendJson(c, value, status = 200) {
+    return c.body(JSON.stringify(value), status, { 'Content-Type': 'application/json; charset=utf-8' });
+}
+
+/**
+ * For a route that writes its answer on `outgoing` by itself, as it comes from a provider.
+ * @param {Context} c
+ * @returns {Response} What the route returns then
+ */
+export function answersItself(c) {
+    c.env.answered = true;
+    return c.body(null);
 }
 
 /**
