@@ -1,8 +1,8 @@
-import express from 'express';
 import fetch from 'node-fetch';
 import { readSecret, SECRET_KEYS } from './secrets.js';
+import { createRouter, getBody, getUser, sendJson } from '../routing.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
 // Audio format MIME type mapping
 const getAudioMimeType = (format) => {
@@ -16,7 +16,7 @@ const getAudioMimeType = (format) => {
     return mimeTypes[format] || 'audio/mpeg';
 };
 
-router.post('/generate-voice', async (request, response) => {
+router.post('/generate-voice', async (c) => {
     try {
         const {
             text,
@@ -30,16 +30,14 @@ router.post('/generate-voice', async (request, response) => {
             bitrate = 128000,
             format = 'mp3',
             language,
-        } = request.body;
+        } = getBody(c);
 
-        const apiKey = readSecret(request.user.directories, SECRET_KEYS.MINIMAX);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.MINIMAX);
 
         // Validate required parameters
         if (!text || !voiceId || !apiKey) {
             console.warn('MiniMax TTS: Missing required parameters');
-            return response
-                .status(400)
-                .json({ error: 'Missing required parameters: text, voiceId, and apiKey are required' });
+            return sendJson(c, { error: 'Missing required parameters: text, voiceId, and apiKey are required' }, 400);
         }
 
         const requestBody = {
@@ -123,7 +121,7 @@ router.post('/generate-voice', async (request, response) => {
             }
 
             console.error('MiniMax TTS API request failed:', errorMessage);
-            return response.status(500).json({ error: errorMessage });
+            return sendJson(c, { error: errorMessage }, 500);
         }
 
         // Parse the response
@@ -134,7 +132,7 @@ router.post('/generate-voice', async (request, response) => {
             console.debug('MiniMax TTS Response received');
         } catch (jsonError) {
             console.error('MiniMax TTS: Failed to parse response as JSON:', jsonError);
-            return response.status(500).json({ error: 'Invalid response format from MiniMax API' });
+            return sendJson(c, { error: 'Invalid response format from MiniMax API' }, 500);
         }
 
         // Check for API error codes in response data
@@ -147,7 +145,7 @@ router.post('/generate-voice', async (request, response) => {
                 errorMessage = `API Error: ${baseResp.status_msg}`;
             }
             console.error('MiniMax TTS API error:', baseResp);
-            return response.status(500).json({ error: errorMessage });
+            return sendJson(c, { error: errorMessage }, 500);
         }
 
         // Process the audio data
@@ -157,7 +155,7 @@ router.post('/generate-voice', async (request, response) => {
 
             if (!hexAudio || typeof hexAudio !== 'string') {
                 console.error('MiniMax TTS: Invalid audio data format');
-                return response.status(500).json({ error: 'Invalid audio data format' });
+                return sendJson(c, { error: 'Invalid audio data format' }, 500);
             }
 
             // Remove possible prefix and spaces
@@ -166,7 +164,7 @@ router.post('/generate-voice', async (request, response) => {
             // Validate hex string format
             if (!/^[0-9a-fA-F]*$/.test(cleanHex)) {
                 console.error('MiniMax TTS: Invalid hex string format');
-                return response.status(500).json({ error: 'Invalid audio data format' });
+                return sendJson(c, { error: 'Invalid audio data format' }, 500);
             }
 
             // Ensure hex string length is even
@@ -177,13 +175,13 @@ router.post('/generate-voice', async (request, response) => {
                 const hexMatches = paddedHex.match(/.{1,2}/g);
                 if (!hexMatches) {
                     console.error('MiniMax TTS: Failed to parse hex string');
-                    return response.status(500).json({ error: 'Invalid hex string format' });
+                    return sendJson(c, { error: 'Invalid hex string format' }, 500);
                 }
                 const audioBytes = new Uint8Array(hexMatches.map((byte) => parseInt(byte, 16)));
 
                 if (audioBytes.length === 0) {
                     console.error('MiniMax TTS: Audio conversion resulted in empty array');
-                    return response.status(500).json({ error: 'Audio data conversion failed' });
+                    return sendJson(c, { error: 'Audio data conversion failed' }, 500);
                 }
 
                 console.debug(
@@ -191,14 +189,10 @@ router.post('/generate-voice', async (request, response) => {
                 );
 
                 // Set appropriate headers and send audio data
-                const mimeType = getAudioMimeType(format);
-                response.setHeader('Content-Type', mimeType);
-                response.setHeader('Content-Length', audioBytes.length);
-
-                return response.send(Buffer.from(audioBytes));
+                return c.body(Buffer.from(audioBytes), 200, { 'Content-Type': getAudioMimeType(format) });
             } catch (conversionError) {
                 console.error('MiniMax TTS: Audio conversion error:', conversionError);
-                return response.status(500).json({ error: `Audio data conversion failed: ${conversionError.message}` });
+                return sendJson(c, { error: `Audio data conversion failed: ${conversionError.message}` }, 500);
             }
         } else if (responseData.data && responseData.data.url) {
             // Handle URL-based audio response
@@ -208,30 +202,23 @@ router.post('/generate-voice', async (request, response) => {
                 const audioResponse = await fetch(responseData.data.url);
                 if (!audioResponse.ok) {
                     console.error('MiniMax TTS: Failed to fetch audio from URL:', audioResponse.status);
-                    return response
-                        .status(500)
-                        .json({ error: `Failed to fetch audio from URL: ${audioResponse.status}` });
+                    return sendJson(c, { error: `Failed to fetch audio from URL: ${audioResponse.status}` }, 500);
                 }
 
                 const audioBuffer = await audioResponse.arrayBuffer();
-                const mimeType = getAudioMimeType(format);
-
-                response.setHeader('Content-Type', mimeType);
-                response.setHeader('Content-Length', audioBuffer.byteLength);
-
-                return response.send(Buffer.from(audioBuffer));
+                return c.body(Buffer.from(audioBuffer), 200, { 'Content-Type': getAudioMimeType(format) });
             } catch (urlError) {
                 console.error('MiniMax TTS: Error fetching audio from URL:', urlError);
-                return response.status(500).json({ error: `Failed to fetch audio: ${urlError.message}` });
+                return sendJson(c, { error: `Failed to fetch audio: ${urlError.message}` }, 500);
             }
         } else {
             // Handle error response
             const errorMessage = responseData.base_resp?.status_msg || responseData.error?.message || 'Unknown error';
             console.error('MiniMax TTS: No valid audio data in response:', responseData);
-            return response.status(500).json({ error: `API Error: ${errorMessage}` });
+            return sendJson(c, { error: `API Error: ${errorMessage}` }, 500);
         }
     } catch (error) {
         console.error('MiniMax TTS generation failed:', error);
-        return response.status(500).json({ error: 'Internal server error' });
+        return sendJson(c, { error: 'Internal server error' }, 500);
     }
 });
