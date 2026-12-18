@@ -1,90 +1,96 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileSyncAtomic } from 'write-file-atomic';
 
 import { validateAssetFileName } from './assets.js';
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { clientRelativePath } from '../util.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/sanitize-filename', async (request, response) => {
+router.post('/sanitize-filename', async (c) => {
     try {
-        const fileName = String(request.body.fileName);
+        const fileName = String(getBody(c).fileName);
         if (!fileName) {
-            return response.status(400).send('No fileName specified');
+            return send(c, 'No fileName specified', 400);
         }
 
         const sanitizedFilename = sanitize(fileName);
-        return response.send({ fileName: sanitizedFilename });
+        return send(c, { fileName: sanitizedFilename });
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/upload', async (request, response) => {
+router.post('/upload', async (c) => {
     try {
-        if (!request.body.name) {
-            return response.status(400).send('No upload name specified');
+        const body = getBody(c);
+        const user = getUser(c);
+        if (!body.name) {
+            return send(c, 'No upload name specified', 400);
         }
 
-        if (!request.body.data) {
-            return response.status(400).send('No upload data specified');
+        if (!body.data) {
+            return send(c, 'No upload data specified', 400);
         }
 
         // Validate filename
-        const validation = validateAssetFileName(request.body.name);
-        if (validation.error) return response.status(400).send(validation.message);
+        const validation = validateAssetFileName(body.name);
+        if (validation.error) return send(c, validation.message, 400);
 
-        const pathToUpload = path.join(request.user.directories.files, request.body.name);
-        writeFileSyncAtomic(pathToUpload, request.body.data, 'base64');
-        const url = clientRelativePath(request.user.directories.root, pathToUpload);
-        console.info(`Uploaded file: ${url} from ${request.user.profile.handle}`);
-        return response.send({ path: url });
+        const pathToUpload = path.join(user.directories.files, body.name);
+        writeFileSyncAtomic(pathToUpload, body.data, 'base64');
+        const url = clientRelativePath(user.directories.root, pathToUpload);
+        console.info(`Uploaded file: ${url} from ${user.profile.handle}`);
+        return send(c, { path: url });
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/delete', async (request, response) => {
+router.post('/delete', async (c) => {
     try {
-        if (!request.body.path) {
-            return response.status(400).send('No path specified');
+        const body = getBody(c);
+        const user = getUser(c);
+        if (!body.path) {
+            return send(c, 'No path specified', 400);
         }
 
-        const pathToDelete = path.join(request.user.directories.root, request.body.path);
-        if (!pathToDelete.startsWith(request.user.directories.files)) {
-            return response.status(400).send('Invalid path');
+        const pathToDelete = path.join(user.directories.root, body.path);
+        if (!pathToDelete.startsWith(user.directories.files)) {
+            return send(c, 'Invalid path', 400);
         }
 
         if (!fs.existsSync(pathToDelete)) {
-            return response.status(404).send('File not found');
+            return send(c, 'File not found', 404);
         }
 
         fs.unlinkSync(pathToDelete);
-        console.info(`Deleted file: ${request.body.path} from ${request.user.profile.handle}`);
-        return response.sendStatus(200);
+        console.info(`Deleted file: ${body.path} from ${user.profile.handle}`);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/verify', async (request, response) => {
+router.post('/verify', async (c) => {
     try {
-        if (!Array.isArray(request.body.urls)) {
-            return response.status(400).send('No URLs specified');
+        const body = getBody(c);
+        const user = getUser(c);
+        if (!Array.isArray(body.urls)) {
+            return send(c, 'No URLs specified', 400);
         }
 
         const verified = {};
 
-        for (const url of request.body.urls) {
-            const pathToVerify = path.join(request.user.directories.root, url);
-            if (!pathToVerify.startsWith(request.user.directories.files)) {
+        for (const url of body.urls) {
+            const pathToVerify = path.join(user.directories.root, url);
+            if (!pathToVerify.startsWith(user.directories.files)) {
                 console.warn(`File verification: Invalid path: ${pathToVerify}`);
                 continue;
             }
@@ -92,9 +98,9 @@ router.post('/verify', async (request, response) => {
             verified[url] = fileExists;
         }
 
-        return response.send(verified);
+        return send(c, verified);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });

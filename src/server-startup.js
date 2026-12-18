@@ -81,7 +81,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/thumbnail', thumbnailRouter);
     app.use('/api/extensions', mount(extensionsRouter));
     app.use('/api/assets', assetsRouter);
-    app.use('/api/files', filesRouter);
+    app.use('/api/files', mount(filesRouter));
     app.use('/api/characters', charactersRouter);
     app.use('/api/chats', chatsRouter);
     app.use('/api/groups', groupsRouter);
