@@ -36,6 +36,7 @@ const MOVED = [
     'presets',
     'quick-replies',
     'speech',
+    'sprites',
     'themes',
     'worldinfo',
 ];
