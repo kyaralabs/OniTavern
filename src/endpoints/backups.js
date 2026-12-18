@@ -1,16 +1,16 @@
-import express from 'express';
 import fs, { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 import sanitize from 'sanitize-filename';
+import { createRouter, getBody, getUser, sendDownload, sendJson, sendStatus } from '../routing.js';
 import { CHAT_BACKUPS_PREFIX, getChatInfo } from './chats.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/chat/get', async (request, response) => {
+router.post('/chat/get', async (c) => {
     try {
         const backupModels = [];
         const backupFiles = await fsPromises
-            .readdir(request.user.directories.backups, { withFileTypes: true })
+            .readdir(getUser(c).directories.backups, { withFileTypes: true })
             .then((d) =>
                 d
                     .filter(
@@ -21,7 +21,7 @@ router.post('/chat/get', async (request, response) => {
             );
 
         for (const name of backupFiles) {
-            const filePath = path.join(request.user.directories.backups, name);
+            const filePath = path.join(getUser(c).directories.backups, name);
             const info = await getChatInfo(filePath);
             if (!info || !info.file_name) {
                 continue;
@@ -29,52 +29,52 @@ router.post('/chat/get', async (request, response) => {
             backupModels.push(info);
         }
 
-        return response.json(backupModels);
+        return sendJson(c, backupModels);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/chat/delete', async (request, response) => {
+router.post('/chat/delete', async (c) => {
     try {
-        const { name } = request.body;
-        const filePath = path.join(request.user.directories.backups, sanitize(name));
+        const { name } = getBody(c);
+        const filePath = path.join(getUser(c).directories.backups, sanitize(name));
 
         if (!path.parse(filePath).base.startsWith(CHAT_BACKUPS_PREFIX)) {
             console.warn('Attempt to delete non-chat backup file:', name);
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         if (!fs.existsSync(filePath)) {
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
         await fsPromises.unlink(filePath);
-        return response.sendStatus(200);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/chat/download', async (request, response) => {
+router.post('/chat/download', async (c) => {
     try {
-        const { name } = request.body;
-        const filePath = path.join(request.user.directories.backups, sanitize(name));
+        const { name } = getBody(c);
+        const filePath = path.join(getUser(c).directories.backups, sanitize(name));
 
         if (!path.parse(filePath).base.startsWith(CHAT_BACKUPS_PREFIX)) {
             console.warn('Attempt to download non-chat backup file:', name);
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         if (!fs.existsSync(filePath)) {
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
-        return response.download(filePath);
+        return sendDownload(c, filePath);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });

@@ -105,7 +105,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/volcengine', volcengineRouter);
     app.use('/api/minimax', minimaxRouter);
     app.use('/api/data-maid', dataMaidRouter);
-    app.use('/api/backups', backupsRouter);
+    app.use('/api/backups', mount(backupsRouter));
     app.use('/api/image-metadata', imageMetadataRouter);
 }
 
