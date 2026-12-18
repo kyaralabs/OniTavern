@@ -49,7 +49,8 @@ conditional request from its cache, which would hide what the server sent.
 3. In the endpoint file, replace `express.Router()` with `createRouter()` from `src/routing.js`. Keep the same
    export, paths and middleware order. Read the request with `getBody(c)`, `getQuery(c)`, `getUser(c)` and
    `getUpload(c)`. Return `send(c, value, status)`, `sendJson(c, value, status)` or `sendStatus(c, status)` to
-   match the old response. A number passed to `send` is a status. Use `sendJson` for a JSON number.
+   match the old response. Use `sendText(c, value)` when the route set `text/plain` before calling `send`.
+   A number passed to `send` or `sendText` is a status. Use `sendJson` for a JSON number.
    For bytes use `c.body` with the original content type. Startup mounts the router automatically.
    If a unit test mounts the router on its own Express app, use `mount(router)` from `src/routing.js` there
    (see `tests/unit/search-visit.test.js`). The suite reads the Hono mounts with
