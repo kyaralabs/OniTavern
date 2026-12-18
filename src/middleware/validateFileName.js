@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+import { sendStatus } from '../routing.js';
+
 export const forbiddenRegExp = path.sep === '/' ? /[/\x00]/ : /[/\x00\\]/;
 
 /**
@@ -12,35 +14,56 @@ function hasToString(o) {
 }
 
 /**
+ * @param {import('express').Request} request
+ * @param {string} fieldName Name of a field of the body
+ * @returns {boolean} Whether the field holds what no name of a file may hold. It is then logged.
+ */
+function refuses(request, fieldName) {
+    const { body } = request;
+    if (
+        body &&
+        fieldName in body &&
+        (typeof body[fieldName] === 'string' || hasToString(body[fieldName])) &&
+        forbiddenRegExp.test(body[fieldName])
+    ) {
+        console.error('An error occurred while validating the request body', {
+            handle: request.user.profile.handle,
+            path: request.originalUrl,
+            field: fieldName,
+            value: body[fieldName],
+        });
+        return true;
+    }
+    return false;
+}
+
+/**
  * Gets a middleware function that validates the field in the request body.
  * @param {string} fieldName Field name
  * @returns {import('express').RequestHandler} Middleware function
  */
 export function getFileNameValidationFunction(fieldName) {
-    /**
-     * Validates the field in the request body.
-     * @param {import('express').Request} req Request object
-     * @param {import('express').Response} res Response object
-     * @param {import('express').NextFunction} next Next middleware
-     */
     return function validateAvatarUrlMiddleware(req, res, next) {
-        if (
-            req.body &&
-            fieldName in req.body &&
-            (typeof req.body[fieldName] === 'string' || hasToString(req.body[fieldName]))
-        ) {
-            if (forbiddenRegExp.test(req.body[fieldName])) {
-                console.error('An error occurred while validating the request body', {
-                    handle: req.user.profile.handle,
-                    path: req.originalUrl,
-                    field: fieldName,
-                    value: req.body[fieldName],
-                });
-                return res.sendStatus(400);
-            }
+        if (refuses(req, fieldName)) {
+            return res.sendStatus(400);
         }
 
         next();
+    };
+}
+
+/**
+ * The same for a route that Hono answers.
+ * @param {string} fieldName Field name
+ * @returns {import('../routing.js').Middleware} Middleware function
+ */
+export function validateFileName(fieldName) {
+    return async function validateAvatarUrlMiddleware(c, next) {
+        if (refuses(c.env.incoming, fieldName)) {
+            return sendStatus(c, 400);
+        }
+
+        await next();
     };
 }
 

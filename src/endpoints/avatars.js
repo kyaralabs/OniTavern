@@ -1,66 +1,71 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { avatarToPng } from '../images.js';
 import { getImages, tryParse } from '../util.js';
-import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import { invalidateThumbnail } from './thumbnails.js';
 import cacheBuster from '../middleware/cacheBuster.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/get', function (request, response) {
-    const images = getImages(request.user.directories.avatars);
-    response.send(images);
+router.post('/get', (c) => {
+    const images = getImages(getUser(c).directories.avatars);
+    return send(c, images);
 });
 
-router.post('/delete', getFileNameValidationFunction('avatar'), function (request, response) {
-    if (!request.body) return response.sendStatus(400);
+router.post('/delete', validateFileName('avatar'), (c) => {
+    const body = getBody(c);
+    if (!body) return sendStatus(c, 400);
 
-    if (request.body.avatar !== sanitize(request.body.avatar)) {
+    if (body.avatar !== sanitize(body.avatar)) {
         console.error('Malicious avatar name prevented');
-        return response.sendStatus(403);
+        return sendStatus(c, 403);
     }
 
-    const fileName = path.join(request.user.directories.avatars, sanitize(request.body.avatar));
+    const { directories } = getUser(c);
+    const fileName = path.join(directories.avatars, sanitize(body.avatar));
 
     if (fs.existsSync(fileName)) {
         fs.unlinkSync(fileName);
-        invalidateThumbnail(request.user.directories, 'persona', sanitize(request.body.avatar));
-        return response.send({ result: 'ok' });
+        invalidateThumbnail(directories, 'persona', sanitize(body.avatar));
+        return send(c, { result: 'ok' });
     }
 
-    return response.sendStatus(404);
+    return sendStatus(c, 404);
 });
 
-router.post('/upload', getFileNameValidationFunction('overwrite_name'), async (request, response) => {
-    if (!request.file) return response.sendStatus(400);
+router.post('/upload', validateFileName('overwrite_name'), async (c) => {
+    const file = getUpload(c);
+    if (!file) return sendStatus(c, 400);
 
-    const pathToUpload = path.join(request.file.destination, request.file.filename);
+    const pathToUpload = path.join(file.destination, file.filename);
     try {
         // The uploaded file is removed as soon as it is read, so that it is gone before the answer, whatever
         // the answer is.
         const upload = await fs.promises.readFile(pathToUpload).finally(() => fs.rmSync(pathToUpload, { force: true }));
 
-        const crop = tryParse(request.query.crop);
+        const crop = tryParse(getQuery(c).crop);
         const image = await avatarToPng(upload, crop);
 
         // Remove previous thumbnail and bust cache if overwriting
-        if (request.body.overwrite_name) {
-            invalidateThumbnail(request.user.directories, 'persona', sanitize(request.body.overwrite_name));
-            cacheBuster.bust(request, response);
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (body.overwrite_name) {
+            invalidateThumbnail(directories, 'persona', sanitize(body.overwrite_name));
+            cacheBuster.bust(c.env.incoming, c.env.outgoing);
         }
 
-        const filename = sanitize(request.body.overwrite_name || `${Date.now()}.png`);
-        const pathToNewFile = path.join(request.user.directories.avatars, filename);
+        const filename = sanitize(body.overwrite_name || `${Date.now()}.png`);
+        const pathToNewFile = path.join(directories.avatars, filename);
         writeFileAtomicSync(pathToNewFile, image);
-        return response.send({ path: filename });
+        return send(c, { path: filename });
     } catch (err) {
         console.error('Error uploading user avatar:', err);
-        return response.status(400).send('Is not a valid image');
+        return send(c, 'Is not a valid image', 400);
     }
 });
