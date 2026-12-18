@@ -88,6 +88,9 @@ http.globalAgent = new http.Agent({ keepAlive: cliArgs.enableKeepAlive });
 https.globalAgent = new https.Agent({ keepAlive: cliArgs.enableKeepAlive });
 
 const app = express();
+// The page that Express writes for an error holds the stack of the error, with paths of the server, unless it is
+// told that it runs in production. It then holds the name of the status only. The error is still printed.
+app.set('env', 'production');
 app.use(
     helmet({
         contentSecurityPolicy: false,
