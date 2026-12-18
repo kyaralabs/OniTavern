@@ -607,7 +607,7 @@ comfy.post('/generate', async (request, response) => {
         const id = data.prompt_id;
         const historyUrl = new URL(urlJoin(request.body.url, `/history/${id}`));
         while (true) {
-            const result = await fetch(historyUrl);
+            const result = await fetch(historyUrl, { signal });
             if (!result.ok) {
                 throw new Error('ComfyUI returned an error.');
             }
@@ -736,6 +736,7 @@ comfyRunPod.post('/generate', async (request, response) => {
             const result = await fetch(statusUrl, {
                 method: 'GET',
                 headers: { Authorization: `Bearer ${key}` },
+                signal,
             });
             if (!result.ok) {
                 throw new Error('ComfyUI returned an error.');
