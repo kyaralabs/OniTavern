@@ -30,22 +30,66 @@ describe('migrateExpressionsApi', () => {
 });
 
 describe('migrateCaptionSource', () => {
+    const local = { source: 'local', multimodal_api: 'openai', auto_mode: true };
     test.each([
-        ['no saved source', {}, { source: 'local' }],
-        ['the multimodal source', { source: 'multimodal' }, { source: 'multimodal' }],
-        ['AI Horde', { source: 'horde' }, { source: 'local' }],
-        ['the Extras API', { source: 'extras' }, { source: 'local' }],
-        ['the old local flag, on', { local: true }, { source: 'local' }],
-        ['the old local flag, off', { local: false, source: 'extras' }, { source: 'local' }],
+        ['nothing saved', {}, false, {}, false, false],
+        [
+            'the multimodal source',
+            { source: 'multimodal', multimodal_api: 'ollama' },
+            false,
+            { multimodal_api: 'ollama' },
+            true,
+            false,
+        ],
+        [
+            'the multimodal source with no API',
+            { source: 'multimodal' },
+            false,
+            { multimodal_api: 'openai' },
+            true,
+            false,
+        ],
+        ['the local model', local, false, { multimodal_api: '', auto_mode: false }, true, true],
+        [
+            'the local model, with portraits captioned',
+            local,
+            true,
+            { multimodal_api: 'openai', auto_mode: false },
+            true,
+            true,
+        ],
+        [
+            'the local model, with portraits captioned and no API saved',
+            { source: 'local' },
+            true,
+            { multimodal_api: 'openai', auto_mode: false },
+            true,
+            true,
+        ],
+        ['AI Horde', { source: 'horde' }, false, { multimodal_api: '', auto_mode: false }, true, true],
+        ['the Extras API', { source: 'extras' }, false, { multimodal_api: '', auto_mode: false }, true, true],
+        ['the old local flag, on', { local: true }, false, { multimodal_api: '', auto_mode: false }, true, true],
+        [
+            'the old local flag, off',
+            { local: false, source: 'extras' },
+            false,
+            { multimodal_api: '', auto_mode: false },
+            true,
+            true,
+        ],
         [
             'the old OpenAI source',
             { source: 'openai' },
-            { source: 'multimodal', multimodal_api: 'openai', multimodal_model: 'gpt-5.6-luna' },
+            false,
+            { multimodal_api: 'openai', multimodal_model: 'gpt-5.6-luna' },
+            true,
+            false,
         ],
-    ])('%s', (_, saved, expected) => {
+    ])('%s', (_, saved, keepApi, expected, changed, notice) => {
         const caption = structuredClone(saved);
-        migrateCaptionSource(caption);
+        expect(migrateCaptionSource(caption, { keepApi })).toEqual({ changed, notice });
         expect(caption).toEqual(expected);
+        expect(migrateCaptionSource(caption, { keepApi })).toEqual({ changed: false, notice: false });
     });
 });
 

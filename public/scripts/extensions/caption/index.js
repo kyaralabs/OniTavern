@@ -31,6 +31,7 @@ import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnum
 import { callGenericPopup, Popup, POPUP_TYPE } from '../../popup.js';
 import { debounce_timeout, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../constants.js';
 import { migrateCaptionSource } from '../../removed-sources.js';
+import { t } from '../../i18n.js';
 export { MODULE_NAME };
 
 const MODULE_NAME = 'caption';
@@ -48,16 +49,24 @@ const GOOGLE_MODEL_MIGRATIONS = new Map([
  * Must keep this function for compatibility with old settings.
  */
 function migrateSettings() {
-    migrateCaptionSource(extension_settings.caption);
+    const { changed, notice } = migrateCaptionSource(extension_settings.caption, {
+        keepApi: !!extension_settings.sd?.multimodal_captioning,
+    });
+    if (changed) {
+        saveSettingsDebounced();
+    }
+
+    if (notice) {
+        const message = extension_settings.caption.multimodal_api
+            ? t`The captioning source you used is no longer supported. Image Captioning now uses the API selected in its settings, the same one Image Generation uses for portraits. Automatic captioning is turned off.`
+            : t`The captioning source you used is no longer supported, so images are no longer captioned. To caption them, choose an API in the Image Captioning settings.`;
+        toastr.info(message, t`Image Captioning`, { timeOut: 15000, extendedTimeOut: 30000 });
+    }
 
     if (['google', 'vertexai'].includes(extension_settings.caption.multimodal_api)) {
         extension_settings.caption.multimodal_model =
             GOOGLE_MODEL_MIGRATIONS.get(extension_settings.caption.multimodal_model) ??
             extension_settings.caption.multimodal_model;
-    }
-
-    if (!extension_settings.caption.multimodal_api) {
-        extension_settings.caption.multimodal_api = 'openai';
     }
 
     if (!extension_settings.caption.multimodal_model) {
@@ -156,7 +165,7 @@ async function captionExistingMessage(message, mediaIndex) {
     }
 
     if (mediaAttachment.type === MEDIA_TYPE.VIDEO && !isVideoCaptioningAvailable()) {
-        throw new Error('Captioning videos is not supported for the current source.');
+        throw new Error('Captioning videos is not supported by the selected API.');
     }
 
     const imageData = await fetch(mediaAttachment.url);
@@ -231,44 +240,6 @@ async function sendCaptionedMessage(caption, image, mimeType) {
 }
 
 /**
- * Generates a caption for an image using a selected source.
- * @param {string} base64Img Base64 encoded image without the data:image/...;base64, prefix
- * @param {string} fileData Base64 encoded image with the data:image/...;base64, prefix
- * @param {string} externalPrompt Caption prompt
- * @returns {Promise<{caption: string}>} Generated caption
- */
-async function doCaptionRequest(base64Img, fileData, externalPrompt) {
-    switch (extension_settings.caption.source) {
-        case 'local':
-            return await captionLocal(base64Img);
-        case 'multimodal':
-            return await captionMultimodal(fileData, externalPrompt);
-        default:
-            throw new Error('Unknown caption source.');
-    }
-}
-
-/**
- * Generates a caption for an image using a local model.
- * @param {string} base64Img Base64 encoded image without the data:image/...;base64, prefix
- * @returns {Promise<{caption: string}>} Generated caption
- */
-async function captionLocal(base64Img) {
-    const apiResult = await fetch('/api/extra/caption', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({ image: base64Img }),
-    });
-
-    if (!apiResult.ok) {
-        throw new Error('Failed to caption image via local pipeline.');
-    }
-
-    const data = await apiResult.json();
-    return data;
-}
-
-/**
  * Generates a caption for an image using a multimodal model.
  * @param {string} base64Img Base64 encoded image with the data:image/...;base64, prefix
  * @param {string} externalPrompt Caption prompt
@@ -328,7 +299,7 @@ async function onSelectImage(e, prompt, quiet) {
 async function getCaptionForFile(file, prompt, quiet) {
     try {
         if (file.type.startsWith('video/') && !isVideoCaptioningAvailable()) {
-            throw new Error('Video captioning is not available for the current source.');
+            throw new Error('Video captioning is not available for the selected API.');
         }
 
         setSpinnerIcon();
@@ -336,7 +307,7 @@ async function getCaptionForFile(file, prompt, quiet) {
         const fileData = await getBase64Async(await ensureImageFormatSupported(file));
         const extension = getFileExtension(file);
         const base64Data = fileData.split(',')[1];
-        const { caption } = await doCaptionRequest(base64Data, fileData, prompt);
+        const { caption } = await captionMultimodal(fileData, prompt);
         if (!quiet) {
             const imagePath = await saveBase64AsFile(base64Data, context.name2, '', extension);
             await sendCaptionedMessage(caption, imagePath, file.type);
@@ -367,6 +338,11 @@ async function captionCommandCallback(args, prompt) {
     const messageId = args?.mesId ?? args?.id;
     const index = Number(args?.index ?? 0);
 
+    if (!extension_settings.caption.multimodal_api) {
+        toastr.error('No captioning API selected. Choose one in the Image Captioning settings.');
+        return '';
+    }
+
     if (!isNaN(Number(messageId))) {
         /** @type {ChatMessage} */
         const message = getContext().chat[messageId];
@@ -383,7 +359,7 @@ async function captionCommandCallback(args, prompt) {
                 }
                 if (mediaAttachment.type === MEDIA_TYPE.VIDEO && !isVideoCaptioningAvailable()) {
                     toastr.error(
-                        'The specified media is a video. Captioning videos is not supported for the current source.',
+                        'The specified media is a video. Captioning videos is not supported by the selected API.',
                     );
                     return '';
                 }
@@ -413,14 +389,10 @@ async function captionCommandCallback(args, prompt) {
 }
 
 /**
- * Checks if video captioning is available for the current source.
- * @returns {boolean} True if video captioning is supported for the current source.
+ * Checks if the selected API can caption videos.
+ * @returns {boolean} True if it can.
  */
 function isVideoCaptioningAvailable() {
-    if (extension_settings.caption.source !== 'multimodal') {
-        return false;
-    }
-
     return ['google', 'vertexai', 'zai'].includes(extension_settings.caption.multimodal_api);
 }
 
@@ -437,69 +409,59 @@ export async function init() {
             const hasCaptionModule = (() => {
                 const settings = extension_settings.caption;
 
-                // Handle non-multimodal sources
-                if (settings.source === 'local') return true;
+                const api = settings.multimodal_api;
 
-                // Handle multimodal sources
-                if (settings.source === 'multimodal') {
-                    const api = settings.multimodal_api;
+                // APIs that support reverse proxy
+                const reverseProxyApis = {
+                    openai: SECRET_KEYS.OPENAI,
+                    mistral: SECRET_KEYS.MISTRALAI,
+                    google: SECRET_KEYS.MAKERSUITE,
+                    vertexai: SECRET_KEYS.VERTEXAI,
+                    anthropic: SECRET_KEYS.CLAUDE,
+                    xai: SECRET_KEYS.XAI,
+                    zai: SECRET_KEYS.ZAI,
+                    moonshot: SECRET_KEYS.MOONSHOT,
+                };
 
-                    // APIs that support reverse proxy
-                    const reverseProxyApis = {
-                        openai: SECRET_KEYS.OPENAI,
-                        mistral: SECRET_KEYS.MISTRALAI,
-                        google: SECRET_KEYS.MAKERSUITE,
-                        vertexai: SECRET_KEYS.VERTEXAI,
-                        anthropic: SECRET_KEYS.CLAUDE,
-                        xai: SECRET_KEYS.XAI,
-                        zai: SECRET_KEYS.ZAI,
-                        moonshot: SECRET_KEYS.MOONSHOT,
-                    };
-
-                    if (reverseProxyApis[api]) {
-                        if (secret_state[reverseProxyApis[api]] || settings.allow_reverse_proxy) {
-                            return true;
-                        }
-                    }
-
-                    const chatCompletionApis = {
-                        openrouter: SECRET_KEYS.OPENROUTER,
-                        groq: SECRET_KEYS.GROQ,
-                        cohere: SECRET_KEYS.COHERE,
-                        aimlapi: SECRET_KEYS.AIMLAPI,
-                        nanogpt: SECRET_KEYS.NANOGPT,
-                        chutes: SECRET_KEYS.CHUTES,
-                        electronhub: SECRET_KEYS.ELECTRONHUB,
-                        pollinations: SECRET_KEYS.POLLINATIONS,
-                        workers_ai: SECRET_KEYS.WORKERS_AI,
-                    };
-
-                    if (chatCompletionApis[api] && secret_state[chatCompletionApis[api]]) {
+                if (reverseProxyApis[api]) {
+                    if (secret_state[reverseProxyApis[api]] || settings.allow_reverse_proxy) {
                         return true;
                     }
+                }
 
-                    if (LOCAL_CAPTION_APIS.includes(api) && settings.server_url) {
-                        return true;
-                    }
+                const chatCompletionApis = {
+                    openrouter: SECRET_KEYS.OPENROUTER,
+                    groq: SECRET_KEYS.GROQ,
+                    cohere: SECRET_KEYS.COHERE,
+                    aimlapi: SECRET_KEYS.AIMLAPI,
+                    nanogpt: SECRET_KEYS.NANOGPT,
+                    chutes: SECRET_KEYS.CHUTES,
+                    electronhub: SECRET_KEYS.ELECTRONHUB,
+                    pollinations: SECRET_KEYS.POLLINATIONS,
+                    workers_ai: SECRET_KEYS.WORKERS_AI,
+                };
 
-                    // Custom API and anonymous Pollinations don't need additional checks
-                    if (
-                        api === 'custom' ||
-                        (api === 'pollinations' &&
-                            oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS)
-                    ) {
-                        return true;
-                    }
+                if (chatCompletionApis[api] && secret_state[chatCompletionApis[api]]) {
+                    return true;
+                }
+
+                if (LOCAL_CAPTION_APIS.includes(api) && settings.server_url) {
+                    return true;
+                }
+
+                // Custom API and anonymous Pollinations don't need additional checks
+                if (
+                    api === 'custom' ||
+                    (api === 'pollinations' && oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS)
+                ) {
+                    return true;
                 }
 
                 return false;
             })();
 
             if (!hasCaptionModule) {
-                toastr.error(
-                    'Choose other captioning source in the extension settings.',
-                    'Captioning is not available',
-                );
+                toastr.error('Choose a captioning API in the extension settings.', 'Captioning is not available');
                 return;
             }
 
@@ -521,15 +483,12 @@ export async function init() {
     }
     async function switchMultimodalBlocks() {
         await addRemoteEndpointModels();
-        const isMultimodal = extension_settings.caption.source === 'multimodal';
-        if (!extension_settings.caption.multimodal_model) {
+        if (!extension_settings.caption.multimodal_model && extension_settings.caption.multimodal_api) {
             const dropdown = $('#caption_multimodal_model');
             const options = dropdown.find(`option[data-type="${extension_settings.caption.multimodal_api}"]`);
             extension_settings.caption.multimodal_model = String(options.first().val());
         }
-        $('#caption_multimodal_block').toggle(isMultimodal);
-        $('#caption_prompt_block').toggle(isMultimodal);
-        $('#caption_multimodal_api').val(extension_settings.caption.multimodal_api);
+        $('#caption_multimodal_api').val(extension_settings.caption.multimodal_api || '');
         $('#caption_multimodal_model').val(extension_settings.caption.multimodal_model);
         $('#caption_multimodal_block [data-type]').each(function () {
             const type = $(this).data('type');
@@ -548,10 +507,7 @@ export async function init() {
             if (!(dropdown instanceof HTMLSelectElement)) {
                 return;
             }
-            if (
-                extension_settings.caption.source !== 'multimodal' ||
-                extension_settings.caption.multimodal_api !== api
-            ) {
+            if (extension_settings.caption.multimodal_api !== api) {
                 return;
             }
             const options = Array.from(dropdown.options);
@@ -607,15 +563,9 @@ export async function init() {
     $('#caption_allow_reverse_proxy').prop('checked', !!extension_settings.caption.allow_reverse_proxy);
     $('#caption_prompt_ask').prop('checked', !!extension_settings.caption.prompt_ask);
     $('#caption_auto_mode').prop('checked', !!extension_settings.caption.auto_mode);
-    $('#caption_source').val(extension_settings.caption.source);
     $('#caption_prompt').val(extension_settings.caption.prompt);
     $('#caption_template').val(extension_settings.caption.template);
     $('#caption_refine_mode').on('input', onRefineModeInput);
-    $('#caption_source').on('change', async () => {
-        extension_settings.caption.source = String($('#caption_source').val());
-        await switchMultimodalBlocks();
-        saveSettingsDebounced();
-    });
     $('#caption_prompt').on('input', () => {
         extension_settings.caption.prompt = String($('#caption_prompt').val());
         saveSettingsDebounced();
@@ -775,9 +725,6 @@ export async function init() {
             helpString: `
             <div>
                 Caption an image with an optional prompt and passes the caption down the pipe.
-            </div>
-            <div>
-                Only multimodal sources support custom prompts.
             </div>
             <div>
                 Provide a message ID to get an image from a message instead of uploading one.

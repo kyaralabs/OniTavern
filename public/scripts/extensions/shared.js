@@ -101,7 +101,7 @@ export async function getMultimodalCaption(base64Img, prompt) {
         prompt: prompt,
         reverse_proxy: proxyUrl,
         proxy_password: proxyPassword,
-        api: extension_settings.caption.multimodal_api || 'openai',
+        api: extension_settings.caption.multimodal_api,
         model: extension_settings.caption.multimodal_model || 'gpt-4-turbo',
     };
 
@@ -182,6 +182,10 @@ export async function getMultimodalCaption(base64Img, prompt) {
 function throwIfInvalidModel(useReverseProxy) {
     const multimodalModel = extension_settings.caption.multimodal_model;
     const multimodalApi = extension_settings.caption.multimodal_api;
+
+    if (!multimodalApi) {
+        throw new Error('No captioning API selected. Choose one in the Image Captioning settings.');
+    }
 
     if (LOCAL_CAPTION_APIS.includes(multimodalApi) && !extension_settings.caption.server_url) {
         throw new Error('Captioning server URL is not set.');
