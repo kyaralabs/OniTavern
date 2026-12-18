@@ -86,34 +86,35 @@ export function migrateCaptionSource(caption, { keepApi }) {
     return { changed: true, notice };
 }
 
-/** Notices that {@link migrateVectorsSource} can ask the Vector Storage extension to show. */
-export const VECTORS_NOTICE = {
-    EXTRAS: 'extras',
-    WEBLLM: 'webllm',
-};
+/** Vector Storage sources that are no longer supported: the local models (`transformers`, and `local` before it), the Extras API and the WebLLM extension. */
+const REMOVED_VECTORS_SOURCES = ['transformers', 'local', 'extras', 'webllm'];
+
+/** The Vector Storage features that need a vectorization source. */
+const VECTORS_FEATURES = ['enabled_chats', 'enabled_files', 'enabled_world_info'];
 
 /**
- * Moves Vector Storage off removed vectorization sources and deletes settings that only they used.
+ * Moves Vector Storage off removed vectorization sources and deletes settings that only they used. None of the
+ * removed sources has a replacement that runs without a paid or remote API, so they leave Vector Storage without a
+ * source and turn its features off: with a feature on, every message would fail to vectorize.
  * @param {object} vectors `extension_settings.vectors`. Changed in place.
- * @returns {{ changed: boolean, notice: string | null }} Whether anything changed, and which notice to show, if any.
+ * @returns {{ changed: boolean, notice: boolean }} Whether anything changed, and whether to tell the user that
+ * features they used were turned off.
  */
 export function migrateVectorsSource(vectors) {
     let changed = false;
-    /** @type {string | null} */
-    let notice = null;
+    let notice = false;
 
-    // The Extras API is no longer supported
-    if (vectors.source === 'extras') {
-        vectors.source = 'transformers';
-        notice = VECTORS_NOTICE.EXTRAS;
+    // A missing source was the local model, the old default.
+    if (vectors.source === undefined || REMOVED_VECTORS_SOURCES.includes(vectors.source)) {
+        vectors.source = '';
         changed = true;
-    }
 
-    // The WebLLM extension no longer loads
-    if (vectors.source === 'webllm') {
-        vectors.source = 'transformers';
-        notice = VECTORS_NOTICE.WEBLLM;
-        changed = true;
+        for (const key of VECTORS_FEATURES) {
+            if (vectors[key]) {
+                vectors[key] = false;
+                notice = true;
+            }
+        }
     }
 
     // The main API is the only summary source, and the WebLLM model is no longer used

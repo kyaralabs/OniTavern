@@ -43,7 +43,8 @@ import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandRetur
 import { downloadOllamaModel } from '../shared.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { oai_settings } from '../../openai.js';
-import { migrateVectorsSource, VECTORS_NOTICE } from '../../removed-sources.js';
+import { migrateVectorsSource } from '../../removed-sources.js';
+import { callGenericPopup, POPUP_RESULT, POPUP_TYPE } from '../../popup.js';
 
 /**
  * @typedef {object} HashedMessage
@@ -59,11 +60,11 @@ export const EXTENSION_PROMPT_TAG = '3_vectors';
 export const EXTENSION_PROMPT_TAG_DB = '4_vectors_data_bank';
 
 // Force solo chunks for sources that don't support batching.
-const getBatchSize = () => (['transformers', 'ollama'].includes(settings.source) ? 1 : 5);
+const getBatchSize = () => (settings.source === 'ollama' ? 1 : 5);
 
 const settings = {
     // For both
-    source: 'transformers',
+    source: '',
     server_url: '',
     include_wi: false,
     togetherai_model: 'togethercomputer/m2-bert-80M-32k-retrieval',
@@ -459,6 +460,8 @@ async function synchronizeChat(batchSize = 5) {
          */
         function getErrorMessage(cause) {
             switch (cause) {
+                case 'source_missing':
+                    return 'No vectorization source selected. Choose one in the Vector Storage settings.';
                 case 'api_key_missing':
                     return 'API key missing. Save it in the "API Connections" panel.';
                 case 'api_url_missing':
@@ -1012,6 +1015,7 @@ async function getAdditionalArgs(items) {
  * @returns {Promise<number[]>} Saved hashes
  */
 async function getSavedHashes(collectionId) {
+    throwIfSourceInvalid();
     const args = await getAdditionalArgs([]);
     const response = await fetch('/api/vector/list', {
         method: 'POST',
@@ -1019,7 +1023,7 @@ async function getSavedHashes(collectionId) {
         body: JSON.stringify({
             ...getVectorsRequestBody(args),
             collectionId: collectionId,
-            source: settings.source,
+            source: getSelectedSource(),
         }),
     });
 
@@ -1048,7 +1052,7 @@ async function insertVectorItems(collectionId, items) {
             ...getVectorsRequestBody(args),
             collectionId: collectionId,
             items: items,
-            source: settings.source,
+            source: getSelectedSource(),
         }),
     });
 
@@ -1058,9 +1062,26 @@ async function insertVectorItems(collectionId, items) {
 }
 
 /**
- * Throws an error if the source is invalid (missing API key or URL, or missing module)
+ * Returns the selected source for a request body. Read right before the request is sent: the user can select
+ * [ None ] while the request waits for embeddings, and the server must not get an empty source.
+ * @returns {string} The selected source
+ */
+function getSelectedSource() {
+    if (!settings.source) {
+        throw new Error('No vectorization source selected. Choose one in the Vector Storage settings.', {
+            cause: 'source_missing',
+        });
+    }
+
+    return settings.source;
+}
+
+/**
+ * Throws an error if the source is invalid (none selected, or missing API key, URL or model)
  */
 function throwIfSourceInvalid() {
+    getSelectedSource();
+
     if (
         (settings.source === 'openai' && !secret_state[SECRET_KEYS.OPENAI]) ||
         (settings.source === 'electronhub' && !secret_state[SECRET_KEYS.ELECTRONHUB]) ||
@@ -1104,6 +1125,7 @@ function throwIfSourceInvalid() {
  * @returns {Promise<void>}
  */
 async function deleteVectorItems(collectionId, hashes) {
+    throwIfSourceInvalid();
     const args = await getAdditionalArgs([]);
     const response = await fetch('/api/vector/delete', {
         method: 'POST',
@@ -1112,7 +1134,7 @@ async function deleteVectorItems(collectionId, hashes) {
             ...getVectorsRequestBody(args),
             collectionId: collectionId,
             hashes: hashes,
-            source: settings.source,
+            source: getSelectedSource(),
         }),
     });
 
@@ -1128,6 +1150,7 @@ async function deleteVectorItems(collectionId, hashes) {
  * @returns {Promise<{ hashes: number[], metadata: object[]}>} - Hashes of the results
  */
 async function queryCollection(collectionId, searchText, topK) {
+    throwIfSourceInvalid();
     const args = await getAdditionalArgs([searchText]);
     const response = await fetch('/api/vector/query', {
         method: 'POST',
@@ -1137,7 +1160,7 @@ async function queryCollection(collectionId, searchText, topK) {
             collectionId: collectionId,
             searchText: searchText,
             topK: topK,
-            source: settings.source,
+            source: getSelectedSource(),
             threshold: settings.score_threshold,
         }),
     });
@@ -1158,6 +1181,7 @@ async function queryCollection(collectionId, searchText, topK) {
  * @returns {Promise<Record<string, { hashes: number[], metadata: object[] }>>} - Results mapped to collection IDs
  */
 async function queryMultipleCollections(collectionIds, searchText, topK, threshold) {
+    throwIfSourceInvalid();
     const args = await getAdditionalArgs([searchText]);
     const response = await fetch('/api/vector/query-multi', {
         method: 'POST',
@@ -1167,7 +1191,7 @@ async function queryMultipleCollections(collectionIds, searchText, topK, thresho
             collectionIds: collectionIds,
             searchText: searchText,
             topK: topK,
-            source: settings.source,
+            source: getSelectedSource(),
             threshold: threshold ?? settings.score_threshold,
         }),
     });
@@ -1422,7 +1446,15 @@ async function onViewStatsClick() {
         return;
     }
 
-    const hashesInCollection = await getSavedHashes(chatId);
+    let hashesInCollection;
+    try {
+        hashesInCollection = await getSavedHashes(chatId);
+    } catch (error) {
+        console.error('Vectors: Failed to get stats', error);
+        toastr.error(error.message, 'Failed to get stats');
+        return;
+    }
+
     const totalHashes = hashesInCollection.length;
     const uniqueHashes = hashesInCollection.filter(onlyUnique).length;
 
@@ -1661,6 +1693,31 @@ async function activateWorldInfo(chat) {
     await eventSource.emit(event_types.WORLDINFO_FORCE_ACTIVATE, activatedEntries);
 }
 
+/**
+ * Tells the user that Vector Storage was turned off because its source is gone, and offers to open its settings.
+ */
+async function showRemovedSourceDialog() {
+    const text = t`Vector Storage used a vectorization source that is no longer supported, such as the local model, so its features are turned off. Chat messages, files and World Info are no longer retrieved, and files attached to messages are sent whole. To use Vector Storage again, choose a vectorization source, turn the features back on, and vectorize again.`;
+    const result = await callGenericPopup(text, POPUP_TYPE.TEXT, '', {
+        okButton: t`Open Vector Storage settings`,
+        cancelButton: t`Close`,
+    });
+
+    if (result !== POPUP_RESULT.AFFIRMATIVE) {
+        return;
+    }
+
+    if (!$('#extensions-settings-button .drawer-content').hasClass('openDrawer')) {
+        $('#extensions-settings-button .drawer-toggle').trigger('click');
+    }
+
+    if (!$('.vectors_settings .inline-drawer-content').is(':visible')) {
+        $('.vectors_settings .inline-drawer-toggle').trigger('click');
+    }
+
+    $('.vectors_settings')[0]?.scrollIntoView({ block: 'start' });
+}
+
 export async function init() {
     if (!extension_settings.vectors) {
         extension_settings.vectors = settings;
@@ -1674,32 +1731,13 @@ export async function init() {
     const migration = migrateVectorsSource(extension_settings.vectors);
     Object.assign(settings, extension_settings.vectors);
 
-    // Migrate from TensorFlow to Transformers
-    settings.source = settings.source !== 'local' ? settings.source : 'transformers';
-
-    if (migration.notice) {
-        // Save the defaults with the new source, so settings read straight from extension_settings are complete.
-        Object.assign(extension_settings.vectors, settings);
-    }
-
     if (migration.changed) {
         saveSettingsDebounced();
     }
 
-    if (migration.notice === VECTORS_NOTICE.EXTRAS) {
-        toastr.info(
-            t`The Extras API is no longer supported, so Vector Storage now uses Transformers (local). Vectorize your chats, files and World Info again.`,
-            t`Vector Storage`,
-            { timeOut: 15000, extendedTimeOut: 30000 },
-        );
-    }
-
-    if (migration.notice === VECTORS_NOTICE.WEBLLM) {
-        toastr.info(
-            t`The WebLLM extension is no longer supported, so Vector Storage now uses Transformers (local). Vectorize your chats, files and World Info again.`,
-            t`Vector Storage`,
-            { timeOut: 15000, extendedTimeOut: 30000 },
-        );
+    if (migration.notice) {
+        // Not awaited: the dialog must not hold up loading the extension.
+        showRemovedSourceDialog();
     }
 
     const template = await renderExtensionTemplateAsync(MODULE_NAME, 'settings');
