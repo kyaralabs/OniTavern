@@ -13,6 +13,7 @@ import { createDataRoot, REPO_ROOT, startServer } from '../../util/test-server.j
 import { ACCEPTED_DIFFERENCES } from '../accepted-differences.js';
 import { describeExchange, settleCookieLifetimes } from './describe.js';
 import { sendRequest } from './http.js';
+import { OutboundMock } from './outbound.js';
 import { REFERENCE_DIRECTORY } from './reference.js';
 
 /**
@@ -37,6 +38,9 @@ import { REFERENCE_DIRECTORY } from './reference.js';
  * @property {(body: Buffer) => any} [describeBody] Describes the body of the answer, for a kind of body that
  * differs from one run to the next, such as an archive, or `describePicture` for a picture the server encodes
  * @property {number} [timeoutMs] How long to wait for the answer
+ * @property {() => void} [onData] Called each time a part of the answer comes
+ * @property {AbortSignal} [leave] Closes the connection when it aborts, as a visitor who leaves the page. What had
+ * come of the answer is compared.
  */
 
 /**
@@ -63,6 +67,8 @@ class Side {
     since = Date.now();
     /** @type {Map<string, object>} What was read of the files of the data folder, see `readDataState` */
     dataCache = new Map();
+    /** Stands in for every machine the server talks to, and keeps what the server asked them. */
+    outbound = new OutboundMock();
 
     /**
      * @param {'reference' | 'candidate'} name
@@ -80,7 +86,8 @@ class Side {
 
     async start() {
         const { serverDirectory, dataRoot } = this;
-        const { args, env, origin } = this.options;
+        const { args, origin } = this.options;
+        const env = { ...this.outbound.env, ...this.options.env };
         this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
     }
 
@@ -228,7 +235,8 @@ class Visitor {
                 }
                 Object.assign(headers, ofSide.headers);
 
-                const exchange = await sendRequest(side.url, { ...request, headers, timeoutMs: ofSide.timeoutMs });
+                const { timeoutMs, onData, leave } = ofSide;
+                const exchange = await sendRequest(side.url, { ...request, headers, timeoutMs, onData, leave });
                 this.#remember(name, request.path, exchange);
                 const { dataRoot, serverDirectory, port, since } = side;
                 const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
@@ -309,6 +317,7 @@ export class Pair {
         const pair = new Pair();
         pair.reference = new Side('reference', options);
         pair.candidate = new Side('candidate', options);
+        await Promise.all([pair.reference.outbound.start(), pair.candidate.outbound.start()]);
         await Promise.all([pair.reference.start(), pair.candidate.start()]);
         return pair;
     }
@@ -337,9 +346,37 @@ export class Pair {
         expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
     }
 
+    /**
+     * Sets what answers the requests that both servers make to other machines. Without it, they get a 404.
+     * @param {import('./outbound.js').OutboundAnswer | null} answer
+     */
+    answerOutbound(answer) {
+        this.eachSide((side) => (side.outbound.answer = answer));
+    }
+
+    /**
+     * Checks that both servers made the same requests to other machines, once each request has its answer or was
+     * given up by the server, and forgets them.
+     * @returns {Promise<import('./outbound.js').OutboundRequest[]>} The requests the candidate made
+     */
+    async sameOutbound() {
+        const [reference, candidate] = await Promise.all(
+            [this.reference, this.candidate].map((side) => side.outbound.takeRequests()),
+        );
+        for (const [name, requests] of Object.entries({ reference, candidate })) {
+            const open = requests.filter((request) => request.state === 'open').map((request) => request.url);
+            expect(open, `the ${name} still waits for an answer from other machines`).toEqual([]);
+        }
+        expect(candidate, 'the candidate (first) does not ask other machines what the reference asks').toEqual(
+            reference,
+        );
+        return candidate;
+    }
+
     async stop() {
         for (const side of [this.reference, this.candidate]) {
             await side.server?.stop();
+            await side.outbound.stop();
             fs.rmSync(side.dataRoot, { recursive: true, force: true });
         }
     }
@@ -358,7 +395,14 @@ export function usePair(options) {
     beforeAll(async () => {
         pair = await Pair.start(options);
     }, 120_000);
-    afterEach(() => pair.sameData());
+    afterEach(async () => {
+        try {
+            await pair.sameOutbound();
+        } finally {
+            pair.answerOutbound(null);
+        }
+        await pair.sameData();
+    });
     afterAll(() => pair?.stop());
     return {
         get pair() {

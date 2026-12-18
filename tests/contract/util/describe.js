@@ -25,6 +25,7 @@ import { normalizeVolatile } from '../../util/data-state.js';
  * @property {any} [body] What the body holds
  * @property {string} [failed] Error code, when no complete answer came
  * @property {boolean} [crashed] Whether the server stopped while it handled the request
+ * @property {boolean} [left] Whether the test closed the connection before the end of the answer
  */
 
 /** The ETag that `send` gives a file: its size, then the time it was changed. */
@@ -220,7 +221,8 @@ export async function describeExchange(exchange, side, options = {}) {
         });
     }
 
-    return { status: exchange.status, statusText: exchange.statusText, headers, body };
+    const description = { status: exchange.status, statusText: exchange.statusText, headers, body };
+    return exchange.left ? { ...description, left: true } : description;
 }
 
 /**

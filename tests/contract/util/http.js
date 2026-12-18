@@ -10,6 +10,7 @@ import { performance } from 'node:perf_hooks';
  * @property {Buffer} [body] Body, as sent: still compressed if the server compressed it
  * @property {number} [firstByteMs] Time until the first byte of the body, if there is a body
  * @property {string} [failed] Error code, when no complete answer came: `ECONNRESET`, `TIMEOUT`...
+ * @property {boolean} [left] Whether the caller closed the connection before the end. What had come is given.
  */
 
 /**
@@ -22,15 +23,19 @@ import { performance } from 'node:perf_hooks';
  * @param {Record<string, string>} request.headers Headers
  * @param {Buffer} [request.body] Body
  * @param {number} [request.timeoutMs] How long to wait for the whole answer
+ * @param {() => void} [request.onData] Called each time a part of the body comes
+ * @param {AbortSignal} [request.leave] Closes the connection when it aborts, as a visitor who leaves the page
  * @returns {Promise<Exchange>}
  */
-export function sendRequest(baseUrl, { method, path, headers, body, timeoutMs = 20_000 }) {
+export function sendRequest(baseUrl, { method, path, headers, body, timeoutMs = 20_000, onData, leave }) {
     const { protocol, hostname, port } = new URL(baseUrl);
     const client = protocol === 'https:' ? https : http;
     return new Promise((resolve) => {
         const start = performance.now();
         /** @type {(error: NodeJS.ErrnoException) => void} */
         const fail = (error) => resolve({ failed: error.code ?? error.message });
+        /** @type {Exchange} What has come of the answer */
+        const answer = { headers: [], body: Buffer.alloc(0) };
         const request = client.request(
             // A connection for each request, and any certificate: the tests make their own.
             {
@@ -43,32 +48,25 @@ export function sendRequest(baseUrl, { method, path, headers, body, timeoutMs = 
                 rejectUnauthorized: false,
             },
             (response) => {
-                /** @type {Buffer[]} */
-                const chunks = [];
-                /** @type {number | undefined} */
-                let firstByteMs;
+                answer.status = response.statusCode;
+                answer.statusText = response.statusMessage;
+                for (let i = 0; i < response.rawHeaders.length; i += 2) {
+                    answer.headers.push([response.rawHeaders[i], response.rawHeaders[i + 1]]);
+                }
                 response.on('data', (chunk) => {
-                    firstByteMs ??= performance.now() - start;
-                    chunks.push(chunk);
+                    answer.firstByteMs ??= performance.now() - start;
+                    answer.body = Buffer.concat([answer.body, chunk]);
+                    onData?.();
                 });
                 response.on('error', fail);
-                response.on('end', () => {
-                    /** @type {[string, string][]} */
-                    const headers = [];
-                    for (let i = 0; i < response.rawHeaders.length; i += 2) {
-                        headers.push([response.rawHeaders[i], response.rawHeaders[i + 1]]);
-                    }
-                    resolve({
-                        status: response.statusCode,
-                        statusText: response.statusMessage,
-                        headers,
-                        body: Buffer.concat(chunks),
-                        firstByteMs,
-                    });
-                });
+                response.on('end', () => resolve(answer));
             },
         );
         request.on('error', fail);
+        leave?.addEventListener('abort', () => {
+            resolve({ ...answer, left: true });
+            request.destroy();
+        });
         request.setTimeout(timeoutMs, () => request.destroy(Object.assign(new Error('TIMEOUT'), { code: 'TIMEOUT' })));
         request.end(body);
     });
