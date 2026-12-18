@@ -58,8 +58,10 @@ const isRefusal = (candidate) => candidate.status === 400 && candidate.body === 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
-        reason: 'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API.',
-        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        reason:
+            'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API. A ' +
+            'thumbnail keeps the ETag of its file, and the refusal of one has none, like the refusals of the API.',
+        routes: new RegExp(`^\\w+ (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
             const ofBody =
@@ -94,8 +96,9 @@ export const ACCEPTED_DIFFERENCES = [
     {
         reason:
             'The answer to HEAD has no length. Hono answers HEAD with the headers of the GET route and no body, ' +
-            'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is.',
-        routes: new RegExp(`^HEAD /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+            'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is. A ' +
+            'thumbnail is sent by Express and keeps its length: only the refusal of one has none.',
+        routes: new RegExp(`^HEAD (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate) {
             if (!candidate.headers?.['content-length']) {
                 delete reference.headers?.['content-length'];

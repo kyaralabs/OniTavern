@@ -31,10 +31,11 @@ export function createRouter() {
     /** @type {Router} */
     const router = new Hono({
         // The path a route is matched on, as Express matched it: no letter case, one slash at the end or none,
-        // and an escape such as %65 is not the letter it stands for.
+        // and an escape such as %65 is not the letter it stands for. Two slashes at the end stay, and match no
+        // route: without one of them they would be the root.
         getPath(_request, options) {
             const path = options?.env?.incoming.path.toLowerCase() ?? '/';
-            return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+            return path.replace(/([^/])\/$/, '$1');
         },
     });
     router.notFound((c) => {
@@ -170,6 +171,20 @@ export function sendJson(c, value, status = 200) {
  */
 export function sendDownload(c, filePath) {
     c.env.outgoing.download(filePath);
+    return RESPONSE_ALREADY_SENT;
+}
+
+/**
+ * Sends a file as Express does: with the type its name gives it, its ETag and the time it last changed, and whole
+ * or the part that was asked for. It fails, as `sendFile` of Express, on a path that is empty or not absolute.
+ * @param {Context} c
+ * @param {string} filePath Path of the file: absolute, or under the `root` of the options
+ * @param {{ root?: string, dotfiles?: 'allow' | 'deny' | 'ignore' }} [options] Where the path starts, and whether
+ * a name that starts with a dot is sent
+ * @returns {Response} What the route returns
+ */
+export function sendFile(c, filePath, options = {}) {
+    c.env.outgoing.sendFile(filePath, options);
     return RESPONSE_ALREADY_SENT;
 }
 

@@ -78,7 +78,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/tokenizers', tokenizersRouter);
     app.use('/api/presets', mount(presetsRouter));
     app.use('/api/secrets', secretsRouter);
-    app.use('/thumbnail', thumbnailRouter);
+    app.use('/thumbnail', mount(thumbnailRouter));
     app.use('/api/extensions', mount(extensionsRouter));
     app.use('/api/assets', assetsRouter);
     app.use('/api/files', mount(filesRouter));
