@@ -31,10 +31,11 @@ export function createRouter() {
     /** @type {Router} */
     const router = new Hono({
         // The path a route is matched on, as Express matched it: no letter case, one slash at the end or none,
-        // and an escape such as %65 is not the letter it stands for.
+        // and an escape such as %65 is not the letter it stands for. Two slashes at the end stay, and match no
+        // route: without one of them they would be the root.
         getPath(_request, options) {
             const path = options?.env?.incoming.path.toLowerCase() ?? '/';
-            return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+            return path.replace(/([^/])\/$/, '$1');
         },
     });
     router.notFound((c) => {

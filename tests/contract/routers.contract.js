@@ -816,7 +816,6 @@ describe('the thumbnails', () => {
         await addBackground(visitor, '.hidden.png', ivy);
         await visitor.same(made('type=bg&file=Zo%C3%AB%20%E2%98%82.png'), 200);
         await visitor.same(made('type=bg&file=.hidden.png'), 200);
-        await visitor.same(made('type=bg&file=.hidden.png'), 200);
         // Whatever the capitals of the address, and with a slash at its end.
         await visitor.same(
             { ...made('type=avatar&file=Mira.png'), path: '/THUMBNAIL/?type=avatar&file=Mira.png' },
@@ -880,6 +879,12 @@ describe('the thumbnails', () => {
             await visitor.same({ path: `/thumbnail?type=avatar&file=${file}` }, file === '' ? 500 : 403);
         }
         await visitor.same({ path: '/thumbnail/Mira.png?type=avatar&file=Mira.png' }, 404);
+        // Slashes after the address: Express takes one with the address, and one more is still the route.
+        await visitor.same(made('type=avatar&file=Mira.png', { path: '/thumbnail//?type=avatar&file=Mira.png' }), 200);
+        await visitor.same({ path: '/thumbnail///?type=avatar&file=Mira.png' }, 404);
+        // An accepted difference: a refusal that is asked for with HEAD has no length.
+        const refused = await visitor.same({ method: 'HEAD', path: '/thumbnail?type=other&file=Mira.png' }, 400);
+        expect(refused.headers['content-length']).toBeUndefined();
         await visitor.same({ method: 'POST', path: '/thumbnail?type=avatar&file=Mira.png' }, 404);
     });
 });
