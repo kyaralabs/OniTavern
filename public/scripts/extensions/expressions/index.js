@@ -21,8 +21,6 @@ import {
     onlyUnique,
     debounce,
     getCharaFilename,
-    trimToEndSentence,
-    trimToStartSentence,
     waitUntilCondition,
     findChar,
     isFalseBoolean,
@@ -107,10 +105,9 @@ const RESET_SPRITE_LABEL = '#reset';
 
 /** @enum {number} */
 const EXPRESSION_API = {
-    local: 0,
-    // 1 was the Extras API, which is no longer supported. Do not reuse it.
+    // 0 was the local classifier, 1 the Extras API and 3 the WebLLM extension, which are no longer supported.
+    // Do not reuse them.
     llm: 2,
-    // 3 was the WebLLM extension, which no longer loads. Do not reuse it.
     none: 99,
 };
 
@@ -120,7 +117,6 @@ const PROMPT_TYPE = {
     full: 'full',
 };
 
-let expressionsList = null;
 let lastCharacter = undefined;
 let lastMessage = null;
 /** @type {{[characterKey: string]: Expression[]}} */
@@ -656,7 +652,7 @@ async function moduleWorker({ newChat = false } = {}) {
         // Character won't be angry on you for swiping
         if (
             currentLastMessage.mes == '...' &&
-            expressionsList.includes(extension_settings.expressions.fallback_expression)
+            getCachedExpressions().includes(extension_settings.expressions.fallback_expression)
         ) {
             expression = extension_settings.expressions.fallback_expression;
         }
@@ -1037,10 +1033,7 @@ async function uploadSpriteCommand({ name, label, folder = null, spriteName = nu
 }
 
 /**
- * Processes the classification text to reduce the amount of text sent to the API.
- * Quotes and asterisks are to be removed. If the text is less than 300 characters, it is returned as is.
- * If the text is more than 300 characters, the first and last 150 characters are returned.
- * The result is trimmed to the end of sentence.
+ * Prepares a message for classification: replaces macros and removes quotes and asterisks.
  * @param {string} text The text to process.
  * @returns {string}
  */
@@ -1049,27 +1042,7 @@ function sampleClassifyText(text) {
         return text;
     }
 
-    // Replace macros, remove asterisks and quotes
-    let result = substituteParams(text).replace(/[*"]/g, '');
-
-    // If using LLM api there is no need to check length of characters
-    if (extension_settings.expressions.api === EXPRESSION_API.llm) {
-        return result.trim();
-    }
-
-    const SAMPLE_THRESHOLD = 500;
-    const HALF_SAMPLE_THRESHOLD = SAMPLE_THRESHOLD / 2;
-
-    if (text.length < SAMPLE_THRESHOLD) {
-        result = trimToEndSentence(result);
-    } else {
-        result =
-            trimToEndSentence(result.slice(0, HALF_SAMPLE_THRESHOLD)) +
-            ' ' +
-            trimToStartSentence(result.slice(-HALF_SAMPLE_THRESHOLD));
-    }
-
-    return result.trim();
+    return substituteParams(text).replace(/[*"]/g, '').trim();
 }
 
 /**
@@ -1143,6 +1116,11 @@ export async function getExpressionLabel(
         return extension_settings.expressions.fallback_expression;
     }
 
+    // No classifier: the fallback expression will be used. Return before translating, which can cost money.
+    if (expressionsApi === EXPRESSION_API.none) {
+        return '';
+    }
+
     if (extension_settings.expressions.translate && typeof globalThis.translate === 'function') {
         text = await globalThis.translate(text, 'en');
     }
@@ -1150,27 +1128,9 @@ export async function getExpressionLabel(
     text = sampleClassifyText(text);
 
     filterAvailable ??= extension_settings.expressions.filterAvailable;
-    if (filterAvailable && expressionsApi !== EXPRESSION_API.llm) {
-        console.debug('Filter available is only supported for LLM expressions');
-    }
 
     try {
         switch (expressionsApi) {
-            // Local BERT pipeline
-            case EXPRESSION_API.local:
-                {
-                    const localResult = await fetch('/api/extra/classify', {
-                        method: 'POST',
-                        headers: getRequestHeaders(),
-                        body: JSON.stringify({ text: text }),
-                    });
-
-                    if (localResult.ok) {
-                        const data = await localResult.json();
-                        return data.classification[0].label;
-                    }
-                }
-                break;
             // Using LLM
             case EXPRESSION_API.llm: {
                 try {
@@ -1200,11 +1160,6 @@ export async function getExpressionLabel(
                     inApiCall = false;
                 }
                 return parseLlmResponse(emotionResponse, expressionsList);
-            }
-            // None
-            case EXPRESSION_API.none: {
-                // Return empty, the fallback expression will be used
-                return '';
             }
             default: {
                 toastr.error('Invalid API selected');
@@ -1459,26 +1414,16 @@ async function renderFallbackExpressionPicker() {
 }
 
 /**
- * Retrieves a unique list of cached expressions.
- * Combines the default expressions list with custom user-defined expressions.
+ * Returns the built-in expressions and the user's custom expressions, without duplicates.
  *
  * @returns {string[]} An array of unique expression labels
  */
 
 function getCachedExpressions() {
-    if (!Array.isArray(expressionsList)) {
-        return [];
-    }
-
-    return [...expressionsList, ...extension_settings.expressions.custom].filter(onlyUnique);
+    return [...DEFAULT_EXPRESSIONS, ...extension_settings.expressions.custom].filter(onlyUnique);
 }
 
 export async function getExpressionsList({ filterAvailable = false } = {}) {
-    // If there is no cached list, load and cache it
-    if (!Array.isArray(expressionsList)) {
-        expressionsList = await resolveExpressionsList();
-    }
-
     const expressions = getCachedExpressions();
 
     // Filtering is only available for the LLM API
@@ -1494,35 +1439,6 @@ export async function getExpressionsList({ filterAvailable = false } = {}) {
         const expression = spriteCache[spriteFolderName]?.find((x) => x.label === label);
         return (expression?.files.length ?? 0) > 0;
     });
-
-    /**
-     * Returns the list of expressions from the local classifier, or the default list.
-     * @returns {Promise<string[]>}
-     */
-    async function resolveExpressionsList() {
-        // See if we can retrieve a specific expression list from the API
-        try {
-            // If running the local classify model (not using the LLM), we ask that one
-            if (extension_settings.expressions.api == EXPRESSION_API.local) {
-                const apiResult = await fetch('/api/extra/classify/labels', {
-                    method: 'POST',
-                    headers: getRequestHeaders({ omitContentType: true }),
-                });
-
-                if (apiResult.ok) {
-                    const data = await apiResult.json();
-                    expressionsList = data.labels;
-                    return expressionsList;
-                }
-            }
-        } catch (error) {
-            console.log(error);
-        }
-
-        // If there was no specific list, or an error, just return the default expressions
-        expressionsList = DEFAULT_EXPRESSIONS.slice();
-        return expressionsList;
-    }
 }
 
 /**
@@ -1819,7 +1735,6 @@ async function onClickExpressionAddCustom() {
     saveSettingsDebounced();
 
     // Force refresh sprites list
-    expressionsList = null;
     spriteCache = {};
     moduleWorker();
 }
@@ -1857,7 +1772,6 @@ async function onClickExpressionRemoveCustom() {
     saveSettingsDebounced();
 
     // Force refresh sprites list
-    expressionsList = null;
     spriteCache = {};
     moduleWorker();
 }
@@ -1868,7 +1782,6 @@ function onExpressionApiChanged() {
         extension_settings.expressions.api = Number(tempApi);
         $('.expression_llm_prompt_block').toggle(extension_settings.expressions.api === EXPRESSION_API.llm);
         $('.expression_prompt_type_block').toggle(extension_settings.expressions.api === EXPRESSION_API.llm);
-        expressionsList = null;
         spriteCache = {};
         moduleWorker();
         saveSettingsDebounced();
@@ -2260,8 +2173,17 @@ async function fetchImagesNoCache() {
 }
 
 function migrateSettings() {
-    if (migrateExpressionsApi(extension_settings.expressions)) {
+    const { changed, notice } = migrateExpressionsApi(extension_settings.expressions);
+    if (changed) {
         saveSettingsDebounced();
+    }
+
+    if (notice) {
+        toastr.info(
+            t`Your Character Expressions classifier is no longer supported, so messages are no longer classified. To classify them, choose Main API as the Classifier API in the Character Expressions settings.`,
+            t`Character Expressions`,
+            { timeOut: 15000, extendedTimeOut: 30000 },
+        );
     }
 
     if (extension_settings.expressions.llmPrompt === undefined) {
@@ -2764,7 +2686,7 @@ export async function init() {
                 return getCachedExpressions().join(', ');
             },
             category: macros.category.MISC,
-            description: 'Returns a list with all the available expressions provided by the Classifier API.',
+            description: 'Returns a list with all the available expressions, including custom expressions.',
             returns: 'Expression label list',
             exampleUsage: '{{availableExpressions}}',
         });
@@ -2791,7 +2713,7 @@ export async function init() {
         MacrosParser.registerMacro(
             'availableExpressions',
             () => getCachedExpressions().join(', '),
-            t`Returns a list with all the available expressions provided by the Classifier API.`,
+            t`Returns a list with all the available expressions, including custom expressions.`,
         );
     }
 }

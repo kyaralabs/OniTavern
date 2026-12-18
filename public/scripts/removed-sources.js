@@ -6,42 +6,43 @@
  * can save them and tell the user. This module has no imports, so it can be tested on its own.
  */
 
-/**
- * Character Expressions classifier APIs, as saved in `extension_settings.expressions.api`.
- * 1 was the Extras API and 3 the WebLLM extension.
- */
-const EXPRESSIONS_API = { local: 0, llm: 2, none: 99 };
+/** The Character Expressions classifier API that classifies nothing, as saved in `extension_settings.expressions.api`. */
+const EXPRESSIONS_API_NONE = 99;
 
 /**
- * Moves the Character Expressions classifier off removed APIs.
+ * Moves the Character Expressions classifier off removed APIs: the local classifier (0), the Extras API (1)
+ * and the WebLLM extension (3). None of them has a replacement that runs without a paid or remote API,
+ * so they switch to no classifier.
  * @param {object} expressions `extension_settings.expressions`. Changed in place.
- * @returns {boolean} Whether anything changed.
+ * @returns {{ changed: boolean, notice: boolean }} Whether anything changed, and whether to tell the user that classification stopped.
  */
 export function migrateExpressionsApi(expressions) {
     let changed = false;
+    let notice = false;
 
     if (expressions.api === undefined) {
-        expressions.api = EXPRESSIONS_API.none;
+        expressions.api = EXPRESSIONS_API_NONE;
         changed = true;
     }
 
     // Before classifiers had names, a flag chose the local classifier.
     if (Object.hasOwn(expressions, 'local')) {
         if (expressions.local) {
-            expressions.api = EXPRESSIONS_API.local;
+            expressions.api = 0;
         }
 
         delete expressions.local;
         changed = true;
     }
 
-    // The Extras API (1) is no longer supported, and the WebLLM extension (3) no longer loads.
-    if ([1, 3].includes(Number(expressions.api))) {
-        expressions.api = EXPRESSIONS_API.local;
+    // Saved as a number or a string. Compare exactly: Number('') and Number(null) are 0 too.
+    if ([0, 1, 3, '0', '1', '3'].includes(expressions.api)) {
+        expressions.api = EXPRESSIONS_API_NONE;
         changed = true;
+        notice = true;
     }
 
-    return changed;
+    return { changed, notice };
 }
 
 /**
