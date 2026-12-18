@@ -2,6 +2,7 @@ import https from 'node:https';
 import http from 'node:http';
 import fs from 'node:fs';
 import { color, urlHostnameToIPv6, getHasIP } from './util.js';
+import { mount } from './routing.js';
 
 // Express routers
 import { router as userDataRouter } from './users.js';
@@ -66,7 +67,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/', userDataRouter);
     app.use('/api/users', usersPrivateRouter);
     app.use('/api/users', usersAdminRouter);
-    app.use('/api/moving-ui', movingUIRouter);
+    app.use('/api/moving-ui', mount(movingUIRouter));
     app.use('/api/images', imagesRouter);
     app.use('/api/quick-replies', quickRepliesRouter);
     app.use('/api/avatars', avatarsRouter);

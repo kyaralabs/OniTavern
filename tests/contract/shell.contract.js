@@ -357,11 +357,50 @@ describe('the default config, on the golden data', () => {
             ['POST', '/version', 404],
             ['POST', '/csrf-token', 404],
             ['POST', '/thumbnail', 404],
+            // The same for a route that Hono answers.
+            ['POST', '/api/moving-ui/save', 200],
+            ['POST', '/API/Moving-UI/SAVE', 200],
+            ['POST', '/api/moving-ui/save/', 200],
+            ['POST', '/api/moving-ui/save?x=1&x=2&y[z]=3', 200],
+            ['POST', '/api/moving-ui/save/?x=1', 200],
+            ['POST', '/api/moving-ui/save?x=%', 200],
+            ['POST', '/api//moving-ui/save', 404],
+            ['POST', '/api/moving-ui//save', 200],
+            ['POST', '/api/moving-ui/save//', 404],
+            ['POST', '/api/moving-ui/save/extra', 404],
+            ['POST', '/api/moving-ui/s%61ve', 404],
+            ['POST', '/api/moving-ui%2Fsave', 404],
+            ['POST', '/api/moving-ui/save%20', 404],
+            ['POST', '/api/moving-ui/save%', 404],
+            ['POST', '/api/moving-ui/save;x=1', 404],
+            ['POST', '/api/moving-ui/x/../save', 404],
+            ['POST', '/api/moving-ui/./save', 404],
+            ['POST', '/api/moving-ui/x/%2e%2e/save', 404],
+            ['POST', '/api/moving-ui/save\\', 404],
+            ['POST', '/api/moving-ui/save#x', 200],
+            ['POST', '/api/moving-ui', 404],
+            ['POST', '/api/moving-ui/', 404],
+            ['GET', '/api/moving-ui/save', 404],
+            ['HEAD', '/api/moving-ui/save', 404],
+            ['PUT', '/api/moving-ui/save', 404],
+            ['PATCH', '/api/moving-ui/save', 404],
+            ['DELETE', '/api/moving-ui/save', 404],
+            ['OPTIONS', '/api/moving-ui/save', 204],
+            ['TRACE', '/api/moving-ui/save', 404],
+            ['PROPFIND', '/api/moving-ui/save', 404],
         ])('%s %s', async ([method, target, status]) => {
             const visitor = await servers.open();
-            const json = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method)) ? {} : undefined;
+            const json = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method)) ? { name: 'x' } : undefined;
             await visitor.same({ method: String(method), path: String(target), json }, Number(status));
         });
+
+        test.for(['localhost', 'LOCALHOST:8000', '[::1]:8000', 'not a host', 'a/b', 'é.example', ''])(
+            'a request for the host "%s", to a route that Hono answers',
+            async (host) => {
+                const visitor = await servers.open();
+                await visitor.same({ path: '/api/moving-ui/save', json: { name: 'x' }, headers: { host } }, 200);
+            },
+        );
 
         test('a request from another site', async () => {
             const visitor = await servers.open();

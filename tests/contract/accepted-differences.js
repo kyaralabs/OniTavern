@@ -15,5 +15,19 @@
  * Changes the two descriptions so that the accepted difference is gone
  */
 
+/** The ETag that Express gives a body: its length, then a hash of it. */
+const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
+
 /** @type {AcceptedDifference[]} */
-export const ACCEPTED_DIFFERENCES = [];
+export const ACCEPTED_DIFFERENCES = [
+    {
+        reason: 'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API.',
+        routes: /^\w+ \/api\//i,
+        settle(reference, candidate) {
+            const ofReference = reference.headers?.etag;
+            if (ofReference?.length === 1 && BODY_ETAG.test(ofReference[0]) && !candidate.headers?.etag) {
+                delete reference.headers?.etag;
+            }
+        },
+    },
+];

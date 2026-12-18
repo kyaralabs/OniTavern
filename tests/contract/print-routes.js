@@ -57,6 +57,8 @@ function readStack(stack, prefix, passed) {
             }
         } else if (layer.name === 'router') {
             lines.push(...readStack(layer.handle.stack, prefix + mountPath(layer.regexp), passed));
+        } else if (layer.handle.router) {
+            lines.push(...readRouter(layer.handle.router.routes, prefix + mountPath(layer.regexp), passed));
         } else if (mountPath(layer.regexp) === '') {
             // Middleware of the whole app or router: every route after it passes it.
             passed.push(layer.name);
@@ -66,6 +68,33 @@ function readStack(stack, prefix, passed) {
         }
     }
     return lines;
+}
+
+/**
+ * @param {{ method: string, path: string, handler: Function }[]} routes What a router of Hono holds: an entry for
+ * each handler, and the handlers of one route follow each other
+ * @param {string} prefix Path the router is mounted at
+ * @param {string[]} passed Middleware a request has passed when it reaches the router
+ * @returns {string[][]} The words of a line for each route
+ */
+function readRouter(routes, prefix, passed) {
+    /** @type {Map<string, string[]>} */
+    const lines = new Map();
+    passed = [...passed];
+    for (const { method, path, handler } of routes) {
+        if (method === 'ALL') {
+            throw new Error(`Cannot read ${method} ${path}: the list has no words yet for middleware of a router`);
+        }
+        const key = `${method} ${prefix}${path}`;
+        lines.set(key, [...(lines.get(key) ?? []), handler.name]);
+    }
+    return [...lines].flatMap(([key, ofRoute]) => {
+        const [method, path] = key.split(' ');
+        // Hono answers a HEAD request with the GET route, as Express does.
+        const methods = method === 'GET' ? ['GET', 'HEAD'] : [method];
+        // Every handler of a route but the last is middleware of the route.
+        return methods.map((method) => [method, path, ...passed, ...ofRoute.slice(0, -1)]);
+    });
 }
 
 /**
