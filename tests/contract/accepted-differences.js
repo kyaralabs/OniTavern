@@ -62,4 +62,18 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'The path of a user file was decoded twice. A file with `%` in its name answered 500 or was not found, ' +
+            'and an address that was encoded twice found the file. The path is now decoded once. Decided with the ' +
+            'plan of the move to Hono (fix on Express first).',
+        // The files `100%.png` and `a%20b.png`, and `Old Tom.png` at an address that is encoded twice.
+        routes: /^GET \/characters\/(100%25|a%2520b|Old%2520Tom)\.png$/,
+        settle(reference, candidate) {
+            if (['500 200', '404 200', '200 404'].includes(`${reference.status} ${candidate.status}`)) {
+                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+                Object.assign(reference, structuredClone(candidate));
+            }
+        },
+    },
 ];
