@@ -50,10 +50,11 @@ router.post('/upload', async (c) => {
 
         // Constructing filename and path
         let filename;
+        let time = Date.now();
         if (body.filename) {
             filename = `${removeFileExtension(body.filename)}.${format}`;
         } else {
-            filename = `${Date.now()}.${format}`;
+            filename = `${time}.${format}`;
         }
 
         // if character is defined, save to a sub folder for that character
@@ -63,8 +64,22 @@ router.post('/upload', async (c) => {
         }
 
         fs.mkdirSync(path.dirname(pathToNewFile), { recursive: true });
-        const imageBuffer = Buffer.from(image, 'base64');
-        await fs.promises.writeFile(pathToNewFile, new Uint8Array(imageBuffer));
+        const imageBuffer = new Uint8Array(Buffer.from(image, 'base64'));
+        // A file with no name never replaces one: if its time is taken, by an upload in the same millisecond
+        // too, it takes the next free one. A named file replaces the file of that name.
+        for (;;) {
+            try {
+                await fs.promises.writeFile(pathToNewFile, imageBuffer, {
+                    flag: body.filename ? 'w' : 'wx',
+                });
+                break;
+            } catch (error) {
+                if (error.code !== 'EEXIST') {
+                    throw error;
+                }
+                pathToNewFile = path.join(path.dirname(pathToNewFile), `${++time}.${format}`);
+            }
+        }
         return send(c, { path: clientRelativePath(directories.root, pathToNewFile) });
     } catch (error) {
         console.error(error);
