@@ -30,6 +30,7 @@ const MOVED = [
     'backups',
     'extensions',
     'files',
+    'groups',
     'images',
     'moving-ui',
     'presets',

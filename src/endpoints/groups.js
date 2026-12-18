@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync, default as writeFileAtomic } from 'write-file-atomic';
 
 import { color, tryParse } from '../util.js';
-import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
 /**
  * Warns if group data contains deprecated metadata keys and removes them.
@@ -126,19 +126,20 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
     }
 }
 
-router.post('/all', (request, response) => {
+router.post('/all', (c) => {
+    const { directories } = getUser(c);
     const groups = [];
 
-    if (!fs.existsSync(request.user.directories.groups)) {
-        fs.mkdirSync(request.user.directories.groups);
+    if (!fs.existsSync(directories.groups)) {
+        fs.mkdirSync(directories.groups);
     }
 
-    const files = fs.readdirSync(request.user.directories.groups).filter((x) => path.extname(x) === '.json');
-    const chats = fs.readdirSync(request.user.directories.groupChats).filter((x) => path.extname(x) === '.jsonl');
+    const files = fs.readdirSync(directories.groups).filter((x) => path.extname(x) === '.json');
+    const chats = fs.readdirSync(directories.groupChats).filter((x) => path.extname(x) === '.jsonl');
 
     files.forEach(function (file) {
         try {
-            const filePath = path.join(request.user.directories.groups, file);
+            const filePath = path.join(directories.groups, file);
             const fileContents = fs.readFileSync(filePath, 'utf8');
             const group = JSON.parse(fileContents);
             const groupStat = fs.statSync(filePath);
@@ -151,7 +152,7 @@ router.post('/all', (request, response) => {
             if (Array.isArray(group.chats) && Array.isArray(chats)) {
                 for (const chat of chats) {
                     if (group.chats.includes(path.parse(chat).name)) {
-                        const chatStat = fs.statSync(path.join(request.user.directories.groupChats, chat));
+                        const chatStat = fs.statSync(path.join(directories.groupChats, chat));
                         chat_size += chatStat.size;
                         date_last_chat = Math.max(date_last_chat, chatStat.mtimeMs);
                     }
@@ -166,63 +167,69 @@ router.post('/all', (request, response) => {
         }
     });
 
-    return response.send(groups);
+    return send(c, groups);
 });
 
-router.post('/create', (request, response) => {
-    if (!request.body) {
-        return response.sendStatus(400);
+router.post('/create', (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body) {
+        return sendStatus(c, 400);
     }
 
-    warnOnGroupMetadata(request.body);
+    warnOnGroupMetadata(body);
     const id = String(Date.now());
     const groupMetadata = {
         id: id,
-        name: request.body.name ?? 'New Group',
-        members: request.body.members ?? [],
-        avatar_url: request.body.avatar_url,
-        allow_self_responses: !!request.body.allow_self_responses,
-        activation_strategy: request.body.activation_strategy ?? 0,
-        generation_mode: request.body.generation_mode ?? 0,
-        disabled_members: request.body.disabled_members ?? [],
-        fav: request.body.fav,
-        chat_id: request.body.chat_id ?? id,
-        chats: request.body.chats ?? [id],
-        auto_mode_delay: request.body.auto_mode_delay ?? 5,
-        generation_mode_join_prefix: request.body.generation_mode_join_prefix ?? '',
-        generation_mode_join_suffix: request.body.generation_mode_join_suffix ?? '',
+        name: body.name ?? 'New Group',
+        members: body.members ?? [],
+        avatar_url: body.avatar_url,
+        allow_self_responses: !!body.allow_self_responses,
+        activation_strategy: body.activation_strategy ?? 0,
+        generation_mode: body.generation_mode ?? 0,
+        disabled_members: body.disabled_members ?? [],
+        fav: body.fav,
+        chat_id: body.chat_id ?? id,
+        chats: body.chats ?? [id],
+        auto_mode_delay: body.auto_mode_delay ?? 5,
+        generation_mode_join_prefix: body.generation_mode_join_prefix ?? '',
+        generation_mode_join_suffix: body.generation_mode_join_suffix ?? '',
     };
-    const pathToFile = path.join(request.user.directories.groups, sanitize(`${id}.json`));
+    const pathToFile = path.join(directories.groups, sanitize(`${id}.json`));
     const fileData = JSON.stringify(groupMetadata, null, 4);
 
-    if (!fs.existsSync(request.user.directories.groups)) {
-        fs.mkdirSync(request.user.directories.groups);
+    if (!fs.existsSync(directories.groups)) {
+        fs.mkdirSync(directories.groups);
     }
 
     writeFileAtomicSync(pathToFile, fileData);
-    return response.send(groupMetadata);
+    return send(c, groupMetadata);
 });
 
-router.post('/edit', getFileNameValidationFunction('id'), (request, response) => {
-    if (!request.body || !request.body.id) {
-        return response.sendStatus(400);
+router.post('/edit', validateFileName('id'), (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body || !body.id) {
+        return sendStatus(c, 400);
     }
-    warnOnGroupMetadata(request.body);
-    const id = request.body.id;
-    const pathToFile = path.join(request.user.directories.groups, sanitize(`${id}.json`));
-    const fileData = JSON.stringify(request.body, null, 4);
+    warnOnGroupMetadata(body);
+    const id = body.id;
+    const pathToFile = path.join(directories.groups, sanitize(`${id}.json`));
+    const fileData = JSON.stringify(body, null, 4);
 
     writeFileAtomicSync(pathToFile, fileData);
-    return response.send({ ok: true });
+    return send(c, { ok: true });
 });
 
-router.post('/delete', getFileNameValidationFunction('id'), async (request, response) => {
-    if (!request.body || !request.body.id) {
-        return response.sendStatus(400);
+router.post('/delete', validateFileName('id'), async (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body || !body.id) {
+        return sendStatus(c, 400);
     }
 
-    const id = request.body.id;
-    const pathToGroup = path.join(request.user.directories.groups, sanitize(`${id}.json`));
+    const id = body.id;
+    const pathToGroup = path.join(directories.groups, sanitize(`${id}.json`));
 
     try {
         // Delete group chats
@@ -231,7 +238,7 @@ router.post('/delete', getFileNameValidationFunction('id'), async (request, resp
         if (group && Array.isArray(group.chats)) {
             for (const chat of group.chats) {
                 console.info('Deleting group chat', chat);
-                const pathToFile = path.join(request.user.directories.groupChats, sanitize(`${chat}.jsonl`));
+                const pathToFile = path.join(directories.groupChats, sanitize(`${chat}.jsonl`));
 
                 if (fs.existsSync(pathToFile)) {
                     fs.unlinkSync(pathToFile);
@@ -246,5 +253,5 @@ router.post('/delete', getFileNameValidationFunction('id'), async (request, resp
         fs.unlinkSync(pathToGroup);
     }
 
-    return response.send({ ok: true });
+    return send(c, { ok: true });
 });
