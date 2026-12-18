@@ -96,10 +96,10 @@ function decode(body, encoding) {
 
 /**
  * @param {string} cookie Value of a Set-Cookie header
- * @param {number} sentAt When the server says it answered, in milliseconds since the epoch
+ * @param {number} receivedAt When the headers arrived, in milliseconds since the epoch
  * @returns {string} The cookie, with the parts that are random or a time replaced by placeholders
  */
-function describeCookie(cookie, sentAt) {
+function describeCookie(cookie, receivedAt) {
     const [pair, ...attributes] = cookie.split('; ');
     const [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
     let described = value;
@@ -115,13 +115,9 @@ function describeCookie(cookie, sentAt) {
         described = JSON.stringify(session);
     }
     const describedAttributes = attributes.map((attribute) => {
-        // How long the cookie lasts is compared, not the date it ends at: see `settleCookieLifetimes`. A date in
-        // the past removes the cookie.
+        // Keep deletion dates intact. Round up the remaining lifetime because Expires omits milliseconds.
         const expires = /^expires=(.*)$/i.test(attribute) ? Date.parse(attribute.slice('expires='.length)) : NaN;
-        if (Number.isNaN(expires) || Number.isNaN(sentAt) || expires < sentAt) {
-            return attribute;
-        }
-        return `expires=<in ${(expires - sentAt) / 1000} s>`;
+        return expires >= receivedAt ? `expires=<in ${Math.ceil((expires - receivedAt) / 1000)} s>` : attribute;
     });
     return [`${name}=${described}`, ...describedAttributes].join('; ');
 }
@@ -198,7 +194,6 @@ export async function describeExchange(exchange, side, options = {}) {
     const { body, masked } = options.describeBody
         ? { body: await options.describeBody(decoded), masked: true }
         : await describeBody(decoded, type, side);
-    const sentAt = Date.parse(headers.date?.[0]);
 
     for (const [name, values] of Object.entries(headers)) {
         headers[name] = values.map((value) => {
@@ -209,7 +204,9 @@ export async function describeExchange(exchange, side, options = {}) {
                 case 'x-response-time':
                     return '<time>';
                 case 'set-cookie':
-                    return describeCookie(value, sentAt);
+                    // Node caches Date and can still send the previous second. Both servers run on this
+                    // machine, so use the client's clock when the headers arrived, before reading the body.
+                    return describeCookie(value, exchange.headersReceivedAt);
                 case 'etag':
                     if (FILE_ETAG.test(value)) return value.replace(FILE_ETAG, 'W/"$1-<time>"');
                     return masked && BODY_ETAG.test(value) ? '<hash of the body>' : value;
@@ -226,9 +223,8 @@ export async function describeExchange(exchange, side, options = {}) {
 }
 
 /**
- * Makes the lifetimes of the cookies of two answers equal where they are a second apart. A lifetime is the
- * difference between two dates in whole seconds that a server read from its clock a moment apart, so the same
- * lifetime can come out a second longer or shorter.
+ * The server can set a cookie just before the second changes and the client can receive it just after.
+ * Allow one second of difference in the remaining lifetimes.
  * @param {Description} reference What the reference answered
  * @param {Description} candidate What the candidate answered, which is changed
  */

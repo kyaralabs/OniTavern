@@ -7,6 +7,7 @@ import { performance } from 'node:perf_hooks';
  * @property {number} [status] Status code
  * @property {string} [statusText] Status text
  * @property {[string, string][]} [headers] Header names and values, as sent
+ * @property {number} [headersReceivedAt] When the headers arrived, in milliseconds since the epoch
  * @property {Buffer} [body] Body, as sent: still compressed if the server compressed it
  * @property {number} [firstByteMs] Time until the first byte of the body, if there is a body
  * @property {string} [failed] Error code, when no complete answer came: `ECONNRESET`, `TIMEOUT`...
@@ -48,6 +49,7 @@ export function sendRequest(baseUrl, { method, path, headers, body, timeoutMs = 
                 rejectUnauthorized: false,
             },
             (response) => {
+                answer.headersReceivedAt = Date.now();
                 answer.status = response.statusCode;
                 answer.statusText = response.statusMessage;
                 for (let i = 0; i < response.rawHeaders.length; i += 2) {
