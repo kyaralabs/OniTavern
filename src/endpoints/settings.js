@@ -325,10 +325,18 @@ router.post('/restore-snapshot', validateFileName('name'), (c) => {
             return snapshotPath;
         }
 
-        const pathToSettings = path.join(getUser(c).directories.root, SETTINGS_FILE);
-        fs.rmSync(pathToSettings, { force: true });
-        fs.copyFileSync(snapshotPath, pathToSettings);
+        // Check the snapshot before it replaces the live settings, so that a damaged one leaves them as they were.
+        if (!fs.statSync(snapshotPath).isFile()) {
+            return send(c, { error: 'The snapshot is not a file' }, 400);
+        }
+        const snapshot = fs.readFileSync(snapshotPath);
+        try {
+            JSON.parse(snapshot.toString('utf8'));
+        } catch {
+            return send(c, { error: 'The snapshot is not valid JSON' }, 400);
+        }
 
+        writeFileAtomicSync(path.join(getUser(c).directories.root, SETTINGS_FILE), snapshot);
         return sendStatus(c, 204);
     } catch (error) {
         console.error(error);
