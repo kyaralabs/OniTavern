@@ -3,7 +3,7 @@
  * provider is the mock of `util/outbound.js`, so these tests also say what the server does when a visitor leaves
  * before the end.
  */
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { usePair } from './util/pair.js';
 
@@ -184,6 +184,190 @@ describe('a chat completion from a provider', () => {
         expect(answer).toMatchObject({ left: true, status: undefined });
 
         expect(await states()).toEqual(['dropped']);
+    });
+});
+
+/** For a request that the mock leaves without an answer. */
+const HELD = Symbol('held');
+
+/**
+ * @param {Record<string, (mock: import('./util/outbound.js').OutboundMock) => unknown>} table What to answer in
+ * JSON, for each method and path. `HELD` leaves the request without an answer, and a path that is not in the table
+ * gets a 404.
+ * @returns {import('./util/outbound.js').OutboundAnswer}
+ */
+function answers(table) {
+    return (request, response, mock) => {
+        const answer = table[`${request.method} ${new URL(request.url).pathname}`]?.(mock);
+        if (answer !== HELD) {
+            response.writeHead(answer === undefined ? 404 : 200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(answer ?? null));
+        }
+    };
+}
+
+describe('a picture or a video from a machine that makes it', () => {
+    const servers = usePair();
+    const WEB_UI = {
+        path: '/api/sd/generate',
+        json: { url: 'http://pictures.example', auth: 'ann:secret', prompt: 'a cat' },
+    };
+    const COMFY = { path: '/api/sd/comfy/generate', json: { url: 'http://pictures.example', prompt: '{"prompt":{}}' } };
+    const RUNPOD = {
+        path: '/api/sd/comfyrunpod/generate',
+        json: { url: 'http://pictures.example/v2/x', prompt: '{"prompt":{}}' },
+    };
+    const VIDEO = { path: '/api/sd/zai/generate-video', json: { prompt: 'a cat', model: 'model-1' } };
+
+    /** @type {Map<unknown, AbortController>} What makes the visitor of each server leave */
+    const leaving = new Map();
+    /** @type {Set<unknown>} The mocks whose server has told the machine to stop */
+    const told = new Set();
+    /** @type {Set<unknown>} The mocks whose server has got its last answer */
+    const done = new Set();
+    /**
+     * @param {import('./util/pair.js').RequestSpec} request The request
+     * @returns {(side: import('./util/pair.js').Pair['candidate']) => import('./util/pair.js').RequestSpec} The same request, from a
+     * visitor who leaves when `leaving` says so
+     */
+    const leaves = (request) => (side) => {
+        leaving.set(side.outbound, new AbortController());
+        return { ...request, leave: leaving.get(side.outbound)?.signal };
+    };
+    /**
+     * @param {Set<unknown>} mocks `told` or `done`
+     * @returns {Promise<void>} Resolves when both mocks are in it
+     */
+    const both = (mocks) => vi.waitFor(() => expect(mocks.size).toBe(2), { timeout: 5_000 });
+    /** What both servers asked, with a request that is repeated while it waits counted once. */
+    const asked = async () =>
+        (
+            await servers.pair.sameOutbound((requests) =>
+                requests.filter((request, index) => request.url !== requests[index - 1]?.url),
+            )
+        ).map((request) => `${request.method} ${new URL(request.url).pathname} ${request.state}`);
+
+    beforeAll(async () => {
+        const visitor = await servers.open();
+        for (const key of ['api_key_comfy_runpod', 'api_key_zai']) {
+            await visitor.same({ path: '/api/secrets/write', json: { key, value: `secret of ${key}` } }, 200);
+        }
+        await servers.pair.sameData();
+    });
+
+    test('the web UI draws a picture: nobody tells it to stop', async () => {
+        const visitor = await servers.open();
+        servers.pair.answerOutbound(
+            answers({ 'GET /sdapi/v1/options': () => ({}), 'POST /sdapi/v1/txt2img': () => ({ images: ['AAAA'] }) }),
+        );
+        const answer = await visitor.same(WEB_UI, 200);
+        expect(answer.json).toEqual({ images: ['AAAA'] });
+        // A server that told the web UI to stop after the answer would do it now: the time of one more request
+        // lets that arrive.
+        await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
+
+        expect(await asked()).toEqual(['GET /sdapi/v1/options answered', 'POST /sdapi/v1/txt2img answered']);
+    });
+
+    test('the visitor leaves while the web UI draws: the server tells it to stop', async () => {
+        const visitor = await servers.open();
+        told.clear();
+        servers.pair.answerOutbound(
+            answers({
+                'GET /sdapi/v1/options': () => ({}),
+                'POST /sdapi/v1/txt2img': (mock) => (leaving.get(mock)?.abort(), HELD),
+                'POST /sdapi/v1/interrupt': (mock) => (told.add(mock), {}),
+            }),
+        );
+        expect(await visitor.same(leaves(WEB_UI))).toMatchObject({ left: true, status: undefined });
+        await both(told);
+
+        expect(await asked()).toEqual([
+            'GET /sdapi/v1/options answered',
+            'POST /sdapi/v1/txt2img dropped',
+            'POST /sdapi/v1/interrupt answered',
+        ]);
+    });
+
+    test('ComfyUI draws a picture: nobody tells it to stop', async () => {
+        const visitor = await servers.open();
+        const picture = { filename: 'cat.png', subfolder: '', type: 'output' };
+        servers.pair.answerOutbound(
+            answers({
+                'POST /prompt': () => ({ prompt_id: 'p1' }),
+                'GET /history/p1': () => ({
+                    p1: { status: { status_str: 'success' }, outputs: { 9: { images: [picture] } } },
+                }),
+                'GET /view': () => 'the picture',
+            }),
+        );
+        const answer = await visitor.same(COMFY, 200);
+        expect(answer.json).toEqual({ format: 'png', data: Buffer.from('"the picture"').toString('base64') });
+
+        expect(await asked()).toEqual(['POST /prompt answered', 'GET /history/p1 answered', 'GET /view answered']);
+    });
+
+    test('the visitor leaves while ComfyUI draws: the server tells it to stop', async () => {
+        const visitor = await servers.open();
+        told.clear();
+        done.clear();
+        servers.pair.answerOutbound(
+            answers({
+                'POST /prompt': () => ({ prompt_id: 'p1' }),
+                // The server asks again and again until the picture is there, also once the visitor has left: the
+                // mock ends that after it was told to stop.
+                'GET /history/p1': (mock) => {
+                    leaving.get(mock)?.abort();
+                    return told.has(mock) ? (done.add(mock), { p1: { status: { status_str: 'error' } } }) : {};
+                },
+                'POST /interrupt': (mock) => (told.add(mock), {}),
+            }),
+        );
+        expect(await visitor.same(leaves(COMFY))).toMatchObject({ left: true, status: undefined });
+        await both(done);
+
+        expect(await asked()).toEqual([
+            'POST /prompt answered',
+            'GET /history/p1 answered',
+            'POST /interrupt answered',
+            'GET /history/p1 answered',
+        ]);
+    });
+
+    test('the visitor leaves while ComfyUI draws on RunPod: the server cancels the job', async () => {
+        const visitor = await servers.open();
+        told.clear();
+        done.clear();
+        const picture = { filename: 'cat.png', data: 'AAAA' };
+        servers.pair.answerOutbound(
+            answers({
+                'POST /v2/x/run': () => ({ id: 'job1' }),
+                'GET /v2/x/status/job1': (mock) => {
+                    leaving.get(mock)?.abort();
+                    return told.has(mock) ? (done.add(mock), { output: { images: [picture] } }) : {};
+                },
+                'POST /v2/x/cancel/job1': (mock) => (told.add(mock), {}),
+            }),
+        );
+        expect(await visitor.same(leaves(RUNPOD))).toMatchObject({ left: true, status: undefined });
+        await both(done);
+
+        expect(await asked()).toEqual([
+            'POST /v2/x/run answered',
+            'GET /v2/x/status/job1 answered',
+            'POST /v2/x/cancel/job1 answered',
+            'GET /v2/x/status/job1 answered',
+        ]);
+    });
+
+    test('the visitor leaves before the video is accepted: the server stops asking', async () => {
+        const visitor = await servers.open();
+        servers.pair.answerOutbound(
+            answers({ 'POST /api/paas/v4/videos/generations': (mock) => (leaving.get(mock)?.abort(), HELD) }),
+        );
+        expect(await visitor.same(leaves(VIDEO))).toMatchObject({ left: true, status: undefined });
+
+        expect(await asked()).toEqual(['POST /api/paas/v4/videos/generations dropped']);
     });
 });
 

@@ -9,7 +9,7 @@ import urlJoin from 'url-join';
 import _ from 'lodash';
 import mime from 'mime-types';
 
-import { delay, getBasicAuthHeader, isValidUrl, tryParse } from '../util.js';
+import { delay, disconnectSignal, getBasicAuthHeader, isValidUrl, tryParse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
 import { AIMLAPI_HEADERS } from '../constants.js';
@@ -316,18 +316,14 @@ router.post('/generate', async (request, response) => {
             console.error('SD WebUI failed to get options:', error);
         }
 
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            if (!response.writableEnded) {
-                const interruptUrl = new URL(request.body.url);
-                interruptUrl.pathname = '/sdapi/v1/interrupt';
-                fetch(interruptUrl, {
-                    method: 'POST',
-                    headers: { Authorization: getBasicAuthHeader(request.body.auth) },
-                });
-            }
-            controller.abort();
+        const signal = disconnectSignal(response);
+        signal.addEventListener('abort', () => {
+            const interruptUrl = new URL(request.body.url);
+            interruptUrl.pathname = '/sdapi/v1/interrupt';
+            fetch(interruptUrl, {
+                method: 'POST',
+                headers: { Authorization: getBasicAuthHeader(request.body.auth) },
+            });
         });
 
         console.debug('SD WebUI request:', request.body);
@@ -340,7 +336,7 @@ router.post('/generate', async (request, response) => {
                 'Content-Type': 'application/json',
                 Authorization: getBasicAuthHeader(request.body.auth),
             },
-            signal: controller.signal,
+            signal,
         });
 
         if (!result.ok) {
@@ -586,17 +582,15 @@ comfy.post('/generate', async (request, response) => {
         let item;
         const url = new URL(urlJoin(request.body.url, '/prompt'));
 
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            if (!response.writableEnded && !item) {
+        const signal = disconnectSignal(response);
+        signal.addEventListener('abort', () => {
+            if (!item) {
                 const interruptUrl = new URL(urlJoin(request.body.url, '/interrupt'));
                 fetch(interruptUrl, {
                     method: 'POST',
                     headers: { Authorization: getBasicAuthHeader(request.body.auth) },
                 });
             }
-            controller.abort();
         });
 
         const promptResult = await fetch(url, {
@@ -711,14 +705,12 @@ comfyRunPod.post('/generate', async (request, response) => {
         let item;
         const url = new URL(urlJoin(request.body.url, '/run'));
 
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            if (!response.writableEnded && !item) {
+        const signal = disconnectSignal(response);
+        signal.addEventListener('abort', () => {
+            if (!item) {
                 const interruptUrl = new URL(urlJoin(request.body.url, `/cancel/${jobId}`));
                 fetch(interruptUrl, { method: 'POST', headers: { Authorization: `Bearer ${key}` } });
             }
-            controller.abort();
         });
         const workflow = JSON.parse(request.body.prompt).prompt;
         const wrappedWorkflow = workflow?.input?.workflow ? workflow : { input: { workflow: workflow } };
@@ -1998,11 +1990,7 @@ zai.post('/generate', async (request, response) => {
 
 zai.post('/generate-video', async (request, response) => {
     try {
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            controller.abort();
-        });
+        const signal = disconnectSignal(response);
 
         const key = readSecret(request.user.directories, SECRET_KEYS.ZAI);
 
@@ -2026,7 +2014,7 @@ zai.post('/generate-video', async (request, response) => {
                 size: request.body.size,
                 aspect_ratio: request.body.aspect_ratio,
             }),
-            signal: controller.signal,
+            signal,
         });
 
         if (!generateResponse.ok) {
@@ -2041,7 +2029,7 @@ zai.post('/generate-video', async (request, response) => {
 
         // Poll for video generation completion
         for (let attempt = 0; attempt < 30; attempt++) {
-            if (controller.signal.aborted) {
+            if (signal.aborted) {
                 console.info('Z.AI video generation aborted by client');
                 return response.status(500).send('Video generation aborted by client');
             }

@@ -717,6 +717,21 @@ export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_T
 }
 
 /**
+ * Gives a signal that aborts when the visitor leaves before the answer is complete.
+ * @param {import('express').Response} response The answer to the visitor.
+ * @returns {AbortSignal} The signal, for the requests made on behalf of the visitor.
+ */
+export function disconnectSignal(response) {
+    const controller = new AbortController();
+    response.on('close', () => {
+        if (!response.writableEnded) {
+            controller.abort();
+        }
+    });
+    return controller.signal;
+}
+
+/**
  * Pipe a fetch() response to an Express.js Response, including status code.
  * @param {import('node-fetch').Response} from The Fetch API response to pipe from.
  * @param {import('express').Response} to The Express response to pipe to.
@@ -756,7 +771,7 @@ export async function forwardFetchResponse(from, to) {
     if (from.body && to.socket) {
         from.body.pipe(to);
 
-        to.socket.on('close', function () {
+        to.on('close', function () {
             if (from.body instanceof Readable) from.body.destroy(); // Close the remote stream
 
             to.end(); // End the Express response

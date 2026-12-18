@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import express from 'express';
 
-import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1, delay } from '../util.js';
+import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1, delay, disconnectSignal } from '../util.js';
 import { setAdditionalHeaders } from '../additional-headers.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { POLLINATIONS_ENDPOINT } from '../constants.js';
@@ -657,11 +657,7 @@ router.post('/generate-image', async (request, response) => {
 
 router.post('/generate-video', async (request, response) => {
     try {
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            controller.abort();
-        });
+        const signal = disconnectSignal(response);
 
         const key = readSecret(request.user.directories, SECRET_KEYS.OPENAI);
 
@@ -702,7 +698,7 @@ router.post('/generate-video', async (request, response) => {
 
         // Poll for video generation completion
         for (let attempt = 0; attempt < 30; attempt++) {
-            if (controller.signal.aborted) {
+            if (signal.aborted) {
                 console.info('OpenAI video generation aborted by client');
                 return response.status(500).send('Video generation aborted by client');
             }
