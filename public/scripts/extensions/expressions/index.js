@@ -44,6 +44,7 @@ import { Popup, POPUP_RESULT } from '../../popup.js';
 import { t } from '../../i18n.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { macros } from '../../macros/macro-system.js';
+import { migrateExpressionsApi } from '../../removed-sources.js';
 import { MacrosParser } from '/scripts/macros.js';
 export { MODULE_NAME };
 
@@ -2259,29 +2260,7 @@ async function fetchImagesNoCache() {
 }
 
 function migrateSettings() {
-    if (extension_settings.expressions.api === undefined) {
-        extension_settings.expressions.api = EXPRESSION_API.none;
-        saveSettingsDebounced();
-    }
-
-    if (Object.keys(extension_settings.expressions).includes('local')) {
-        if (extension_settings.expressions.local) {
-            extension_settings.expressions.api = EXPRESSION_API.local;
-        }
-
-        delete extension_settings.expressions.local;
-        saveSettingsDebounced();
-    }
-
-    // The Extras API (1) is no longer supported
-    if (Number(extension_settings.expressions.api) === 1) {
-        extension_settings.expressions.api = EXPRESSION_API.local;
-        saveSettingsDebounced();
-    }
-
-    // The WebLLM extension (3) no longer loads. Local also runs on this machine and, unlike the Main API, costs nothing.
-    if (Number(extension_settings.expressions.api) === 3) {
-        extension_settings.expressions.api = EXPRESSION_API.local;
+    if (migrateExpressionsApi(extension_settings.expressions)) {
         saveSettingsDebounced();
     }
 

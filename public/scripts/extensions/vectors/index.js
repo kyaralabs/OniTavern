@@ -43,6 +43,7 @@ import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandRetur
 import { downloadOllamaModel } from '../shared.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { oai_settings } from '../../openai.js';
+import { migrateVectorsSource, VECTORS_NOTICE } from '../../removed-sources.js';
 
 /**
  * @typedef {object} HashedMessage
@@ -1670,16 +1671,22 @@ export async function init() {
         settings.enabled_chats = true;
     }
 
+    const migration = migrateVectorsSource(extension_settings.vectors);
     Object.assign(settings, extension_settings.vectors);
 
     // Migrate from TensorFlow to Transformers
     settings.source = settings.source !== 'local' ? settings.source : 'transformers';
 
-    // The Extras API is no longer supported
-    if (settings.source === 'extras') {
-        settings.source = 'transformers';
+    if (migration.notice) {
+        // Save the defaults with the new source, so settings read straight from extension_settings are complete.
         Object.assign(extension_settings.vectors, settings);
+    }
+
+    if (migration.changed) {
         saveSettingsDebounced();
+    }
+
+    if (migration.notice === VECTORS_NOTICE.EXTRAS) {
         toastr.info(
             t`The Extras API is no longer supported, so Vector Storage now uses Transformers (local). Vectorize your chats, files and World Info again.`,
             t`Vector Storage`,
@@ -1687,11 +1694,7 @@ export async function init() {
         );
     }
 
-    // The WebLLM extension no longer loads
-    if (settings.source === 'webllm') {
-        settings.source = 'transformers';
-        Object.assign(extension_settings.vectors, settings);
-        saveSettingsDebounced();
+    if (migration.notice === VECTORS_NOTICE.WEBLLM) {
         toastr.info(
             t`The WebLLM extension is no longer supported, so Vector Storage now uses Transformers (local). Vectorize your chats, files and World Info again.`,
             t`Vector Storage`,
@@ -1699,14 +1702,6 @@ export async function init() {
         );
     }
 
-    // The main API is the only summary source, and the WebLLM model is no longer used
-    for (const key of ['summary_source', 'webllm_model']) {
-        if (key in settings) {
-            delete settings[key];
-            delete extension_settings.vectors[key];
-            saveSettingsDebounced();
-        }
-    }
     const template = await renderExtensionTemplateAsync(MODULE_NAME, 'settings');
     $('#vectors_container').append(template);
     $('#vectors_enabled_chats')
