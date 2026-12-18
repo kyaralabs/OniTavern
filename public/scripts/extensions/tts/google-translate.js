@@ -15,7 +15,7 @@ class GoogleTranslateTtsProvider {
     };
 
     get settingsHtml() {
-        return '';
+        return `<small data-i18n="tts_google_translate_note">This voice sends the text to Google Translate, without an API key.</small>`;
     }
 
     onSettingsChange() {

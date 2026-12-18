@@ -174,10 +174,9 @@
         "tts": {
             "voiceMap": "",
             "ttsEnabled": false,
-            "currentProvider": "System",
+            "currentProvider": "",
             "auto_generation": true,
-            "ElevenLabs": {},
-            "System": {}
+            "ElevenLabs": {}
         },
         "sd": {
             "scale_min": 1,

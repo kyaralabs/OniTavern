@@ -128,32 +128,57 @@ export function migrateVectorsSource(vectors) {
     return { changed, notice };
 }
 
-/** Text to speech providers that are no longer supported. */
-const REMOVED_TTS_PROVIDERS = ['Novel', 'Coqui', 'Edge'];
+/**
+ * Text to speech providers that are no longer supported: the ones that ran a model on the server (SpeechT5) or in
+ * the browser (Kokoro), the browser's own voices (System), and NovelAI, Coqui and Edge.
+ */
+const REMOVED_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Novel', 'Coqui', 'Edge'];
 
 /**
- * Moves text to speech off removed providers, to the browser's own voices, and deletes their settings.
+ * Removed providers whose settings are kept, unused: SpeechT5 keeps the speaker embeddings the user uploaded.
+ */
+const KEPT_TTS_SETTINGS = ['SpeechT5'];
+
+/**
+ * Whether a saved voice map maps any voice. Voice maps are saved as objects, or as text in older settings.
+ * @param {unknown} voiceMap
+ * @returns {boolean}
+ */
+function hasVoices(voiceMap) {
+    if (typeof voiceMap === 'string') {
+        return voiceMap.trim() !== '';
+    }
+
+    return !!voiceMap && typeof voiceMap === 'object' && Object.keys(voiceMap).length > 0;
+}
+
+/**
+ * Moves text to speech off removed providers, to no provider, and deletes their settings.
  * @param {object} tts `extension_settings.tts`. Changed in place.
- * @returns {{ changed: boolean, removedProvider: string | null }} Whether anything changed, and the removed provider that was selected, if any.
+ * @returns {{ changed: boolean, removedProvider: string | null, notice: boolean }} Whether anything changed, the
+ * removed provider that was selected, if any, and whether to tell the user, because they had text to speech on or
+ * had set up voices.
  */
 export function migrateTtsProvider(tts) {
     let changed = false;
     /** @type {string | null} */
     let removedProvider = null;
+    let notice = false;
 
     if (REMOVED_TTS_PROVIDERS.includes(tts.currentProvider)) {
         removedProvider = tts.currentProvider;
-        tts.currentProvider = 'System';
+        notice = !!tts.enabled || hasVoices(tts[removedProvider]?.voiceMap);
+        tts.currentProvider = '';
         changed = true;
     }
 
     // The settings and voice maps of removed providers can no longer be used.
     for (const provider of REMOVED_TTS_PROVIDERS) {
-        if (Object.hasOwn(tts, provider)) {
+        if (Object.hasOwn(tts, provider) && !KEPT_TTS_SETTINGS.includes(provider)) {
             delete tts[provider];
             changed = true;
         }
     }
 
-    return { changed, removedProvider };
+    return { changed, removedProvider, notice };
 }

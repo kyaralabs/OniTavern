@@ -914,7 +914,6 @@ export async function selectCharacterById(id, { switchMenu = true } = {}) {
             setCharacterName('');
             resetSelectedGroup();
             await clearChat({ clearData: true });
-            cancelTtsPlay();
             this_edit_mes_id = undefined;
             selected_button = 'character_edit';
             setCharacterId(id);
@@ -8702,12 +8701,6 @@ export function setGenerationProgress(progress) {
     }
 }
 
-export function cancelTtsPlay() {
-    if ('speechSynthesis' in window) {
-        speechSynthesis.cancel();
-    }
-}
-
 function updateAlternateGreetingsHintVisibility(root) {
     const numberOfGreetings = root.find('.alternate_greetings_list .alternate_greeting').length;
     $(root)
@@ -11827,7 +11820,6 @@ jQuery(async function () {
     });
 
     $(window).on('beforeunload', () => {
-        cancelTtsPlay();
         if (streamingProcessor) {
             console.log('Page reloaded. Aborting streaming...');
             streamingProcessor.onStopStreaming();
