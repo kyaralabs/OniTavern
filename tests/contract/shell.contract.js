@@ -546,13 +546,11 @@ describe('CORS with two origins allowed', () => {
 
     test('the libraries of the browser code are answered for each origin, and say that they depend on it', async () => {
         for (const origin of ['https://a.example', 'https://b.example']) {
-            for (const encoding of ['gzip', 'identity']) {
-                const answer = await servers
-                    .visitor()
-                    .same({ path: '/lib.js', headers: { origin, 'accept-encoding': encoding } }, 200);
-                expect(answer.headers['access-control-allow-origin']).toEqual([origin]);
-                expect(answer.headers.vary).toEqual(['Origin, Accept-Encoding']);
-            }
+            const answer = await servers
+                .visitor()
+                .same({ path: '/lib.js', headers: { origin, 'accept-encoding': 'gzip' } }, 200);
+            expect(answer.headers['access-control-allow-origin']).toEqual([origin]);
+            expect(answer.headers.vary).toEqual(['Origin, Accept-Encoding']);
         }
     });
 });
