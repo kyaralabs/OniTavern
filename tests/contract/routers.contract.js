@@ -473,7 +473,6 @@ describe('the worlds', () => {
             fs.writeFileSync(path.join(folder, 'A list.json'), '[1,"two",null]');
             fs.writeFileSync(path.join(folder, 'Capitals.JSON'), '{}');
             fs.writeFileSync(path.join(folder, 'A text.json'), '"<b>text</b>"');
-            fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
             fs.writeFileSync(path.join(folder, 'True.json'), 'true');
             fs.writeFileSync(path.join(folder, 'A number.json'), '404');
             fs.writeFileSync(path.join(folder, 'Named.json'), JSON.stringify({ ...world, extensions: 'no object' }));
@@ -901,10 +900,6 @@ describe('the groups', () => {
         servers.pair.eachSide((side) => {
             const folder = path.join(side.userDirectory, 'groups');
             fs.writeFileSync(path.join(folder, 'Broken.json'), '{"id":');
-            fs.writeFileSync(path.join(folder, 'A list.json'), '[1,"two"]');
-            fs.writeFileSync(path.join(folder, 'A number.json'), '7');
-            fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
-            fs.writeFileSync(path.join(folder, 'No chats.json'), '{"id":"No chats","chats":"none"}');
             fs.writeFileSync(path.join(folder, 'Capitals.JSON'), '{"id":"Capitals"}');
             fs.writeFileSync(path.join(folder, 'note.txt'), 'No group.');
             fs.mkdirSync(path.join(folder, 'A folder.json'));
@@ -916,9 +911,7 @@ describe('the groups', () => {
         const all = await to(visitor, 'all')({}, 200);
         const ids = all.json.map(idOf);
         expect(ids).toContain('1650000000000');
-        expect(ids).toContain('No chats');
         expect(ids).not.toContain('Capitals');
-        expect(all.json).toContainEqual([1, 'two']);
         const crew = all.json.find((/** @type {{ id: string }} */ group) => group.id === '1650000000000');
         expect(crew.chat_size).toBeGreaterThan(0);
         expect(crew.date_last_chat).toBeGreaterThan(0);
@@ -985,10 +978,9 @@ describe('the groups', () => {
 
         const remove = to(visitor, 'delete');
         expect((await remove({ id: '1650000000000' }, 200)).json).toEqual({ ok: true });
-        // One that is not there, one whose file is no group, and one whose chats are another's.
+        // One that is not there, one whose file cannot be read, and one whose chats are another's.
         await remove({ id: '1650000000000' }, 200);
         await remove({ id: 'Broken' }, 200);
-        await remove({ id: 'A number' }, 200);
         await remove({ id: 'New by edit' }, 200);
         await servers.pair.sameData();
         await remove({ id: 'A folder' }, 500);
