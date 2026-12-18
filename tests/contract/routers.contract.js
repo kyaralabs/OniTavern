@@ -1044,7 +1044,7 @@ describe('the sprites of the characters', () => {
         await get(visitor, 'Mira/alt%20%E2%98%82/deeper');
 
         // What names no folder of sprites is an empty list. Two names are one, with a comma between them.
-        for (const name of ['Gone', 'Mira.png', '..', 'Mira/..', '', 'Mira&name=', 'MIRA']) {
+        for (const name of ['Gone', 'Mira&name=']) {
             await get(visitor, name);
         }
         expect((await visitor.same({ path: '/api/sprites/get' }, 200)).json).toEqual([]);

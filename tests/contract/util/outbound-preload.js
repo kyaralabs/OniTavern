@@ -8,6 +8,7 @@
  * The agent that the server gave for a request is left out with its address, so the check of private addresses
  * (`src/private-request-filter.js`) and the proxy (`src/request-proxy.js`) do not run in these tests.
  */
+import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
@@ -21,6 +22,18 @@ const agent = new http.Agent();
 const originalRequest = http.request;
 /** How many requests the server has made. Each carries its number: the mock gets the ones made together in any order. */
 let made = 0;
+
+/**
+ * Counts a request as it is made, before it can reach the mock, and writes the count where the mock reads it. A route
+ * answers its visitor after it made its requests, so the mock knows how many to wait for once the visitor has the
+ * answer. With the process: a server that is started again counts from 1.
+ * @returns {string} The number of the request, with the process that made it
+ */
+function count() {
+    made++;
+    fs.writeFileSync(String(process.env.CONTRACT_OUTBOUND_COUNT), `${process.pid} ${made}`);
+    return `${process.pid} ${made}`;
+}
 
 /**
  * @param {'http:' | 'https:'} protocol Protocol of the module that was called
@@ -45,7 +58,7 @@ function toMock(protocol) {
                 ? Object.fromEntries(options.headers)
                 : { ...options.headers };
             headers['x-contract-target'] = target;
-            headers['x-contract-order'] = String(++made);
+            headers['x-contract-order'] = count();
             return originalRequest.call(
                 http,
                 {
@@ -86,7 +99,7 @@ globalThis.fetch = (input, init) => {
     const target = new URL(request.url);
     const headers = new Headers(request.headers);
     headers.set('x-contract-target', target.href);
-    headers.set('x-contract-order', String(++made));
+    headers.set('x-contract-order', count());
     const address = new URL(mock);
     address.pathname = target.pathname;
     address.search = target.search;
