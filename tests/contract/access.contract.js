@@ -342,3 +342,20 @@ describe('the CSRF check turned off', () => {
         await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': 'anything' } }, 200);
     });
 });
+
+describe('CORS turned off', () => {
+    const servers = usePair({ config: { cors: { enabled: false } } });
+
+    // The server answers OPTIONS by itself, with the methods of the routes that have the path.
+    test.for([
+        ['/api/settings/get', 200],
+        ['/api/moving-ui/save', 200],
+        ['/API/Moving-UI/Save/', 200],
+        ['/api/moving-ui/no-such-route', 404],
+        ['/api/moving-ui', 404],
+        ['/api/no-such-router/x', 404],
+    ])('OPTIONS %s', async ([target, status]) => {
+        const visitor = await servers.open();
+        await visitor.same({ method: 'OPTIONS', path: String(target) }, Number(status));
+    });
+});

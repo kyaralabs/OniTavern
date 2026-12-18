@@ -1,11 +1,13 @@
 /**
  * Requests that make a handler fail outside its own `try`: the server answers 500 and goes on answering.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'vitest';
 
 import { usePair } from './util/pair.js';
 
-describe('a handler that fails after an await', () => {
+describe('a handler that fails', () => {
     const servers = usePair();
 
     test.for(
@@ -31,5 +33,16 @@ describe('a handler that fails after an await', () => {
         const visitor = await servers.open();
         await visitor.same(request, 500);
         await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
+    });
+
+    test('a route that Hono answers, whose folder is gone', async () => {
+        const visitor = await servers.open();
+        servers.pair.eachSide((side) => fs.rmSync(path.join(side.userDirectory, 'movingUI'), { recursive: true }));
+        try {
+            await visitor.same({ path: '/api/moving-ui/save', json: { name: 'x' } }, 500);
+            await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
+        } finally {
+            servers.pair.eachSide((side) => fs.mkdirSync(path.join(side.userDirectory, 'movingUI')));
+        }
     });
 });
