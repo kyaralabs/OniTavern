@@ -109,6 +109,7 @@ describe('a character card that cannot be written', () => {
 
         const response = await api.post('/api/characters/import', form);
 
+        expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ error: true });
         expect(listCharacters()).toEqual(charactersBefore);
     });
@@ -125,6 +126,7 @@ describe('a character card that cannot be written', () => {
 
         const response = await api.post('/api/characters/import', form);
 
+        expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ error: true });
         expect(fs.readdirSync(path.dirname(spritePath))).toEqual(['joy.jpg']);
         expect(fs.readFileSync(spritePath, 'utf8')).toBe('the sprite the user had');
@@ -135,7 +137,7 @@ describe('a character card that cannot be written', () => {
         // next to it has a longer name.
         const avatar = `${'L'.repeat(251)}.png`;
         const cardPath = path.join(charactersDir, avatar);
-        fs.copyFileSync(path.join(charactersDir, 'Mira.png'), cardPath);
+        fs.copyFileSync(path.join(TEMPLATE, 'characters', 'Mira.png'), cardPath);
         const cardBefore = fs.readFileSync(cardPath);
 
         const merge = await api.post('/api/characters/merge-attributes', { avatar, data: { creator: 'Someone' } });
