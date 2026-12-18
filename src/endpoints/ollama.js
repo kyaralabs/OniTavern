@@ -1,20 +1,21 @@
 import fetch from 'node-fetch';
-import express from 'express';
 
+import { createRouter, getBody, send, sendStatus } from '../routing.js';
 import { trimV1 } from '../util.js';
 
 /**
  * Ollama routes used by Image Captioning and Vector Storage: downloading a model, and captioning
  * with Ollama's native API.
  */
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/download', async function (request, response) {
+router.post('/download', async function (c) {
     try {
-        if (!request.body.name || !request.body.api_server) return response.sendStatus(400);
+        const body = getBody(c);
+        if (!body.name || !body.api_server) return sendStatus(c, 400);
 
-        const name = request.body.name;
-        const url = String(request.body.api_server).replace(/\/$/, '');
+        const name = body.name;
+        const url = String(body.api_server).replace(/\/$/, '');
         console.debug('Pulling Ollama model:', name);
 
         const fetchResponse = await fetch(`${url}/api/pull`, {
@@ -28,33 +29,34 @@ router.post('/download', async function (request, response) {
 
         if (!fetchResponse.ok) {
             console.error('Download error:', fetchResponse.status, fetchResponse.statusText);
-            return response.status(500).send({ error: true });
+            return send(c, { error: true }, 500);
         }
 
         console.debug('Ollama pull response:', await fetchResponse.json());
-        return response.send({ ok: true });
+        return send(c, { ok: true });
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/caption-image', async function (request, response) {
+router.post('/caption-image', async function (c) {
     try {
-        if (!request.body.server_url || !request.body.model) {
-            return response.sendStatus(400);
+        const body = getBody(c);
+        if (!body.server_url || !body.model) {
+            return sendStatus(c, 400);
         }
 
-        console.debug('Ollama caption request:', request.body);
-        const baseUrl = trimV1(request.body.server_url);
+        console.debug('Ollama caption request:', body);
+        const baseUrl = trimV1(body.server_url);
 
         const fetchResponse = await fetch(`${baseUrl}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                model: request.body.model,
-                prompt: request.body.prompt,
-                images: [request.body.image],
+                model: body.model,
+                prompt: body.prompt,
+                images: [body.image],
                 stream: false,
             }),
         });
@@ -62,7 +64,7 @@ router.post('/caption-image', async function (request, response) {
         if (!fetchResponse.ok) {
             const errorText = await fetchResponse.text();
             console.error('Ollama caption error:', fetchResponse.status, fetchResponse.statusText, errorText);
-            return response.status(500).send({ error: true });
+            return send(c, { error: true }, 500);
         }
 
         /** @type {any} */
@@ -73,12 +75,12 @@ router.post('/caption-image', async function (request, response) {
 
         if (!caption) {
             console.error('Ollama caption is empty.');
-            return response.status(500).send({ error: true });
+            return send(c, { error: true }, 500);
         }
 
-        return response.send({ caption });
+        return send(c, { caption });
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
