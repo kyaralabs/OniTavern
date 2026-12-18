@@ -210,8 +210,11 @@ describe('the list of the extensions', () => {
             const etag = reference.exchange.headers?.find(([name]) => name.toLowerCase() === 'etag')?.[1] ?? '';
             expect(etag).toMatch(/^W\//);
             for (const method of ['GET', 'HEAD']) {
-                await visitor.same({ method, path: discover, headers: { 'if-none-match': etag } }, 200);
-                await visitor.same({ method, path: discover, headers: { 'if-none-match': '*' } }, 200);
+                const plain = await visitor.same({ method, path: discover }, 200);
+                for (const value of [etag, '*']) {
+                    const again = await visitor.same({ method, path: discover, headers: { 'if-none-match': value } });
+                    expect([again.status, again.headers, again.body]).toEqual([200, plain.headers, plain.body]);
+                }
             }
         });
     });
