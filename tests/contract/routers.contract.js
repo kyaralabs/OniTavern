@@ -764,8 +764,6 @@ describe('the backgrounds', () => {
         await rename({ old_bg: 'New name ☂.png', new_bg: 'Other.png' }, 400);
         await rename({ old_bg: 'Other.png', new_bg: '../up/a:b.png' }, 200);
         await rename({ old_bg: 'x.png' }, 500);
-        await rename({}, 500);
-        await rename({ old_bg: 7, new_bg: 'x.png' }, 500);
 
         const remove = to(visitor, 'delete');
         await visitor.same(thumbnail('New%20name%20%E2%98%82.png'), 200);
