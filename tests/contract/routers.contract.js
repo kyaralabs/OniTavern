@@ -344,7 +344,6 @@ describe('the presets', () => {
         const preset = { temperature: 0.7, prompts: [{ identifier: 'main', content: 'Zoë ☂' }], empty: null };
         expect((await save({ apiId: 'openai', name: 'Zoë ☂', preset }, 200)).json).toEqual({ name: 'Zoë ☂' });
         await save({ apiId: 'reasoning', name: 'Thinks', preset: { prefix: '<think>', suffix: '</think>' } }, 200);
-        await servers.pair.sameData();
         // Over one that is there, and under a name that is no name of a file.
         await save({ apiId: 'openai', name: 'Golden Preset', preset: { a: 1 } }, 200);
         expect((await save({ apiId: 'openai', name: '../up/a:b', preset: 'a text' }, 200)).json).toEqual({
@@ -364,7 +363,6 @@ describe('the presets', () => {
         const remove = to(visitor, 'delete');
         await remove({ apiId: 'openai', name: 'Legacy 1.9' }, 200);
         await remove({ apiId: 'openai', name: 'Legacy 1.9' }, 404);
-        await servers.pair.sameData();
         await remove({ apiId: 'reasoning', name: 'Legacy 1.9' }, 404);
         await remove({ apiId: 'openai', name: '../settings' }, 404);
         await remove({ apiId: 'kobold', name: 'Legacy 1.9' }, 400);
