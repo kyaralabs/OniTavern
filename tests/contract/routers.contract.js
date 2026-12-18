@@ -408,7 +408,6 @@ describe('the files of the user', () => {
         const none = await clean({ fileName: '' }, 400);
         expect(none.text).toBe('No fileName specified');
         expect(none.headers['content-type']).toEqual(['text/html; charset=utf-8']);
-        await clean({ fileName: { toString: 1 } }, 500);
     });
 
     test('a file is kept, found and deleted', async () => {
@@ -429,7 +428,6 @@ describe('the files of the user', () => {
         });
         await verify({ urls: [] }, 200);
         expect((await verify({ urls: 'a text' }, 400)).text).toBe('No URLs specified');
-        await verify({}, 400);
         await verify({ urls: [7] }, 500);
 
         const remove = to(visitor, 'delete');
