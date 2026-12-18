@@ -221,7 +221,8 @@ describe('GET /lib.js', () => {
         for (const response of [plain, gzip, br]) {
             expect(response.status).toBe(200);
             expect(response.headers['content-type']).toBe('application/javascript; charset=utf-8');
-            expect(response.headers.vary).toBe('Accept-Encoding');
+            // With CORS on, as by default, the answer depends on the origin too.
+            expect(response.headers.vary).toBe('Origin, Accept-Encoding');
         }
         expect(plain.headers['content-encoding']).toBeUndefined();
         expect(gzip.headers['content-encoding']).toBe('gzip');
