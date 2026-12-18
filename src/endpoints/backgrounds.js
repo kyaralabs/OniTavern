@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 
 import { invalidateThumbnail } from './thumbnails.js';
@@ -13,22 +12,20 @@ import {
     getOrGenerateMetadataBatch,
 } from './image-metadata.js';
 import { getImages } from '../util.js';
-import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/all', async function (request, response) {
+router.post('/all', async (c) => {
     try {
-        const images = getImages(request.user.directories.backgrounds);
+        const { directories } = getUser(c);
+        const images = getImages(directories.backgrounds);
         const config = { width: thumbnailDimensions.bg[0], height: thumbnailDimensions.bg[1] };
 
         // Get metadata for all images to provide isAnimated flag to client
         const relativePaths = images.map((img) => path.join('backgrounds', img));
-        const { results: metadataMap } = await getOrGenerateMetadataBatch(
-            request.user.directories.root,
-            relativePaths,
-            'bg',
-        );
+        const { results: metadataMap } = await getOrGenerateMetadataBatch(directories.root, relativePaths, 'bg');
 
         // Build response with metadata for each image
         const imagesWithMetadata = images.map((img) => {
@@ -40,10 +37,10 @@ router.post('/all', async function (request, response) {
             };
         });
 
-        response.json({ images: imagesWithMetadata, config });
+        return sendJson(c, { images: imagesWithMetadata, config });
     } catch (error) {
         console.error('[Backgrounds] Error fetching backgrounds:', error);
-        response.status(500).json({ error: 'Failed to fetch backgrounds' });
+        return sendJson(c, { error: 'Failed to fetch backgrounds' }, 500);
     }
 });
 
@@ -52,9 +49,9 @@ router.post('/all', async function (request, response) {
  * Returns folders and per-image folderIds from the metadata index.
  * Loaded separately from /all to avoid blocking image rendering.
  */
-router.post('/folders', async function (request, response) {
+router.post('/folders', async (c) => {
     try {
-        const index = await readMetadataIndex(request.user.directories.root);
+        const index = await readMetadataIndex(getUser(c).directories.root);
         const folders = index.folders || [];
 
         // Build a slim map of image → folderIds for the frontend
@@ -68,99 +65,105 @@ router.post('/folders', async function (request, response) {
             }
         }
 
-        response.json({ folders, imageFolderMap });
+        return sendJson(c, { folders, imageFolderMap });
     } catch (error) {
         console.error('[Backgrounds] Folders endpoint error:', error);
-        response.status(500).json({ error: 'Internal server error.' });
+        return sendJson(c, { error: 'Internal server error.' }, 500);
     }
 });
 
-router.post('/delete', getFileNameValidationFunction('bg'), async function (request, response) {
+router.post('/delete', validateFileName('bg'), async (c) => {
     try {
-        if (!request.body) return response.sendStatus(400);
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (!body) return sendStatus(c, 400);
 
-        if (request.body.bg !== sanitize(request.body.bg)) {
+        if (body.bg !== sanitize(body.bg)) {
             console.error('Malicious bg name prevented');
-            return response.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
-        const fileName = path.join(request.user.directories.backgrounds, sanitize(request.body.bg));
+        const fileName = path.join(directories.backgrounds, sanitize(body.bg));
 
         if (!fs.existsSync(fileName)) {
             console.error('BG file not found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         fs.unlinkSync(fileName);
-        invalidateThumbnail(request.user.directories, 'bg', request.body.bg);
+        invalidateThumbnail(directories, 'bg', body.bg);
 
         // Remove metadata for deleted image
-        const relativePath = path.join('backgrounds', request.body.bg);
-        await removeMetadata(request.user.directories.root, relativePath).catch((err) => {
+        const relativePath = path.join('backgrounds', body.bg);
+        await removeMetadata(directories.root, relativePath).catch((err) => {
             console.warn('[Backgrounds] Failed to remove metadata:', err.message);
         });
 
-        return response.send('ok');
+        return send(c, 'ok');
     } catch (err) {
         console.error(err);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/rename', async function (request, response) {
+router.post('/rename', async (c) => {
     try {
-        if (!request.body) return response.sendStatus(400);
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (!body) return sendStatus(c, 400);
 
-        const oldFileName = path.join(request.user.directories.backgrounds, sanitize(request.body.old_bg));
-        const newFileName = path.join(request.user.directories.backgrounds, sanitize(request.body.new_bg));
+        const oldFileName = path.join(directories.backgrounds, sanitize(body.old_bg));
+        const newFileName = path.join(directories.backgrounds, sanitize(body.new_bg));
 
         if (!fs.existsSync(oldFileName)) {
             console.error('BG file not found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         if (fs.existsSync(newFileName)) {
             console.error('New BG file already exists');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         fs.copyFileSync(oldFileName, newFileName);
         fs.unlinkSync(oldFileName);
-        invalidateThumbnail(request.user.directories, 'bg', request.body.old_bg);
+        invalidateThumbnail(directories, 'bg', body.old_bg);
 
         // Update metadata for renamed image
-        const oldRelativePath = path.join('backgrounds', request.body.old_bg);
-        const newRelativePath = path.join('backgrounds', request.body.new_bg);
-        await renameMetadata(request.user.directories.root, oldRelativePath, newRelativePath).catch((err) => {
+        const oldRelativePath = path.join('backgrounds', body.old_bg);
+        const newRelativePath = path.join('backgrounds', body.new_bg);
+        await renameMetadata(directories.root, oldRelativePath, newRelativePath).catch((err) => {
             console.warn('[Backgrounds] Failed to rename metadata:', err.message);
         });
 
-        return response.send('ok');
+        return send(c, 'ok');
     } catch (err) {
         console.error(err);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/upload', async function (request, response) {
+router.post('/upload', async (c) => {
     try {
-        if (!request.body || !request.file) return response.sendStatus(400);
+        const file = getUpload(c);
+        const { directories } = getUser(c);
+        if (!getBody(c) || !file) return sendStatus(c, 400);
 
-        const img_path = path.join(request.file.destination, request.file.filename);
-        const filename = sanitize(request.file.originalname);
-        fs.copyFileSync(img_path, path.join(request.user.directories.backgrounds, filename));
+        const img_path = path.join(file.destination, file.filename);
+        const filename = sanitize(file.originalname);
+        fs.copyFileSync(img_path, path.join(directories.backgrounds, filename));
         fs.unlinkSync(img_path);
-        invalidateThumbnail(request.user.directories, 'bg', filename);
+        invalidateThumbnail(directories, 'bg', filename);
 
         // Generate metadata for the new image
         const relativePath = path.join('backgrounds', filename);
-        await getOrGenerateMetadataBatch(request.user.directories.root, [relativePath], 'bg').catch((err) => {
+        await getOrGenerateMetadataBatch(directories.root, [relativePath], 'bg').catch((err) => {
             console.warn('[Backgrounds] Failed to generate metadata for upload:', err.message);
         });
 
-        response.send(filename);
+        return send(c, filename);
     } catch (err) {
         console.error(err);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
