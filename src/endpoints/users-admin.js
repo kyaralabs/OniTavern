@@ -186,7 +186,6 @@ router.post('/create', requireAdminMiddleware, async (request, response) => {
             return response.status(400).json({ error: 'Missing required fields' });
         }
 
-        const handles = await getAllUserHandles();
         const handle = slugify(request.body.handle);
 
         if (!handle) {
@@ -194,32 +193,36 @@ router.post('/create', requireAdminMiddleware, async (request, response) => {
             return response.status(400).json({ error: 'Invalid handle' });
         }
 
-        if (handles.some((x) => x === handle)) {
-            console.warn('Create user failed: User with that handle already exists');
-            return response.status(409).json({ error: 'User already exists' });
-        }
+        // A handle is free once the purge of the account that had it is done, not while its folder is being removed.
+        const directories = getUserDirectories(handle);
+        return await inCharactersTurn(directories.root, async () => {
+            const handles = await getAllUserHandles();
+            if (handles.some((x) => x === handle)) {
+                console.warn('Create user failed: User with that handle already exists');
+                return response.status(409).json({ error: 'User already exists' });
+            }
 
-        const salt = getPasswordSalt();
-        const password = request.body.password ? getPasswordHash(request.body.password, salt) : '';
+            const salt = getPasswordSalt();
+            const password = request.body.password ? getPasswordHash(request.body.password, salt) : '';
 
-        const newUser = {
-            handle: handle,
-            name: request.body.name || 'Anonymous',
-            created: Date.now(),
-            password: password,
-            salt: salt,
-            admin: !!request.body.admin,
-            enabled: true,
-        };
+            const newUser = {
+                handle: handle,
+                name: request.body.name || 'Anonymous',
+                created: Date.now(),
+                password: password,
+                salt: salt,
+                admin: !!request.body.admin,
+                enabled: true,
+            };
 
-        await storage.setItem(toKey(handle), newUser);
+            await storage.setItem(toKey(handle), newUser);
 
-        // Create user directories
-        console.info('Creating data directories for', newUser.handle);
-        await ensurePublicDirectoriesExist();
-        const directories = getUserDirectories(newUser.handle);
-        await checkForNewContent([directories], [CONTENT_TYPES.SETTINGS]);
-        return response.json({ handle: newUser.handle });
+            // Create user directories
+            console.info('Creating data directories for', newUser.handle);
+            await ensurePublicDirectoriesExist();
+            await checkForNewContent([directories], [CONTENT_TYPES.SETTINGS]);
+            return response.json({ handle: newUser.handle });
+        });
     } catch (error) {
         console.error('User create failed:', error);
         return response.sendStatus(500);
