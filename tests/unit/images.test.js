@@ -2,6 +2,7 @@
  * Checks the rules of the images module: which formats it reads, how it turns, crops and limits a picture, what
  * the PNG it stores keeps, how it makes a thumbnail, and what it takes for the average colour and for an animation.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { describe, expect, test } from 'vitest';
@@ -18,6 +19,7 @@ import {
     toCardPicture,
 } from '../../src/images.js';
 import encode from '../../src/png/encode.js';
+import { REPO_ROOT } from '../util/test-server.js';
 
 const WIDTH = 30;
 const HEIGHT = 20;
@@ -940,5 +942,21 @@ describe('isAnimated', () => {
 describe('checkImages', () => {
     test('says which image library runs', async () => {
         expect(await checkImages()).toMatch(/^sharp \d+\.\d+\.\d+, libvips \d+\.\d+\.\d+/);
+    });
+
+    test('falls back to the WebAssembly build where no native build loads', () => {
+        // With --no-addons no native build can load, as on a platform that has none, and sharp falls back to the
+        // WebAssembly build. checkImages writes a PNG, reads it back resized, and checks its size.
+        const library = execFileSync(
+            process.execPath,
+            [
+                '--no-addons',
+                '--input-type=module',
+                '-e',
+                "console.log(await (await import('./src/images.js')).checkImages())",
+            ],
+            { cwd: REPO_ROOT, encoding: 'utf8' },
+        );
+        expect(library).toMatch(/^sharp \d+\.\d+\.\d+, libvips \d+\.\d+\.\d+, WebAssembly build$/m);
     });
 });
