@@ -111,6 +111,50 @@ describe('POST /api/avatars/upload', () => {
         expect(leftUploads()).toEqual([]);
     });
 
+    describe('a request that comes while a large upload is encoded', () => {
+        /**
+         * @param {string} name Name of the avatar that the large upload replaces
+         * @param {() => Promise<Response>} request Sends the request, once the server has read the large upload,
+         * which it does in its turn, before it encodes the picture
+         * @returns {Promise<[Response, Response]>} Answers to the large upload and to the request
+         */
+        async function duringLargeUpload(name, request) {
+            const uploads = path.join(dataRoot, '_uploads');
+            const large = await sharp({ create: { width: 4000, height: 4000, channels: 3, background: '#c04040' } })
+                .png()
+                .toBuffer();
+            /** @type {Promise<void>} */
+            const read = new Promise((resolve) => {
+                const watcher = fs.watch(uploads, () => {
+                    if (leftUploads().length === 0) {
+                        watcher.close();
+                        resolve();
+                    }
+                });
+            });
+            const answer = upload(large, { overwriteName: name });
+            await read;
+            return Promise.all([answer, request()]);
+        }
+
+        test('that replaces the avatar wins over it', async () => {
+            const small = await picture().png().toBuffer();
+            const answers = await duringLargeUpload('order.png', () => upload(small, { overwriteName: 'order.png' }));
+
+            expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+            expect(await sharp(path.join(avatarsDir, 'order.png')).metadata()).toMatchObject({ width: 60 });
+        });
+
+        test('that deletes the avatar leaves it deleted', async () => {
+            const answers = await duringLargeUpload('gone.png', () =>
+                api.post('/api/avatars/delete', { avatar: 'gone.png' }),
+            );
+
+            expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+            expect(fs.existsSync(path.join(avatarsDir, 'gone.png'))).toBe(false);
+        });
+    });
+
     test.each([
         ['an SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'), undefined],
         ['a file that is not a picture', Buffer.from('not a picture'), undefined],
