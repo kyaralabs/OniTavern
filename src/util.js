@@ -31,7 +31,7 @@ let CONFIG_PATH = null;
  * Converts a configuration key to an environment variable key.
  * @param {string} key Configuration key
  * @returns {string} Environment variable key
- * @example keyToEnv('extensions.models.speechToText') // 'SILLYTAVERN_EXTENSIONS_MODELS_SPEECHTOTEXT'
+ * @example keyToEnv('extensions.enabled') // 'SILLYTAVERN_EXTENSIONS_ENABLED'
  */
 export const keyToEnv = (key) => 'SILLYTAVERN_' + String(key).toUpperCase().replace(/\./g, '_');
 
@@ -1348,42 +1348,6 @@ export function isPathUnderParent(parentPath, childPath) {
     const relativePath = path.relative(normalizedParent, normalizedChild);
 
     return relativePath !== '..' && !relativePath.startsWith('..' + path.sep) && !path.isAbsolute(relativePath);
-}
-
-/**
- * Checks if the given request is a file URL.
- * @param {string | URL | Request} request The request to check
- * @return {boolean} Returns true if the request is a file URL, false otherwise
- */
-export function isFileURL(request) {
-    if (typeof request === 'string') {
-        return request.startsWith('file://');
-    }
-    if (request instanceof URL) {
-        return request.protocol === 'file:';
-    }
-    if (request instanceof Request) {
-        return request.url.startsWith('file://');
-    }
-    return false;
-}
-
-/**
- * Gets the URL from the request.
- * @param {string | URL | Request} request The request to get the URL from
- * @return {string} The URL of the request
- */
-export function getRequestURL(request) {
-    if (typeof request === 'string') {
-        return request;
-    }
-    if (request instanceof URL) {
-        return request.href;
-    }
-    if (request instanceof Request) {
-        return request.url;
-    }
-    throw new TypeError('Invalid request type');
 }
 
 /**

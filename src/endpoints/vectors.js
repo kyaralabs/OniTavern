@@ -5,11 +5,8 @@ import vectra from 'vectra';
 import express from 'express';
 import sanitize from 'sanitize-filename';
 
-import { getConfigValue } from '../util.js';
-
 import { getNomicAIBatchVector, getNomicAIVector } from '../vectors/nomicai-vectors.js';
 import { getOpenAIVector, getOpenAIBatchVector } from '../vectors/openai-vectors.js';
-import { getTransformersVector, getTransformersBatchVector } from '../vectors/embedding.js';
 import { getMakerSuiteVector, getMakerSuiteBatchVector } from '../vectors/google-vectors.js';
 import { getVertexVector, getVertexBatchVector } from '../vectors/google-vectors.js';
 import { getCohereVector, getCohereBatchVector } from '../vectors/cohere-vectors.js';
@@ -19,7 +16,6 @@ import { getOllamaVector, getOllamaBatchVector } from '../vectors/ollama-vectors
 
 // Don't forget to add new sources to the SOURCES array
 const SOURCES = [
-    'transformers',
     'mistral',
     'openai',
     'palm',
@@ -41,21 +37,28 @@ const SOURCES = [
 
 // Sources that are no longer supported. Requests that use them are rejected, but /purge and /purge-all
 // still delete their stored vectors.
-const REMOVED_SOURCES = ['extras', 'webllm'];
+const REMOVED_SOURCES = ['transformers', 'extras', 'webllm'];
 
 /**
- * Sends a 400 response if the request uses a vector source that is no longer supported.
- * @param {string} source - The source of the vector
+ * Reads the vector source of a request, or sends a 400 response if it is missing, unknown or no longer supported.
+ * @param {import('express').Request} req - Express request object
  * @param {import('express').Response} res - Express response object
- * @returns {boolean} True if the request was rejected
+ * @returns {string|null} The source, or null if the request was rejected
  */
-function rejectRemovedSource(source, res) {
-    if (!REMOVED_SOURCES.includes(source)) {
-        return false;
+function readSource(req, res) {
+    const source = String(req.body.source ?? '');
+
+    if (REMOVED_SOURCES.includes(source)) {
+        res.status(400).send(`Vector source "${source}" is no longer supported`);
+        return null;
     }
 
-    res.status(400).send(`Vector source "${source}" is no longer supported`);
-    return true;
+    if (!SOURCES.includes(source)) {
+        res.status(400).send('Unknown vector source');
+        return null;
+    }
+
+    return source;
 }
 
 /**
@@ -79,8 +82,6 @@ async function getVector(source, sourceSettings, text, isQuery, directories) {
             return getOpenAIVector(text, source, directories, sourceSettings.model);
         case 'openrouter':
             return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'transformers':
-            return getTransformersVector(text);
         case 'palm':
             return getMakerSuiteVector(text, sourceSettings.model, sourceSettings.request);
         case 'vertexai':
@@ -139,9 +140,6 @@ async function getBatchVector(source, sourceSettings, texts, isQuery, directorie
                 break;
             case 'openrouter':
                 results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'transformers':
-                results.push(...(await getTransformersBatchVector(batch)));
                 break;
             case 'palm':
                 results.push(...(await getMakerSuiteBatchVector(batch, sourceSettings.model, sourceSettings.request)));
@@ -252,10 +250,6 @@ function getSourceSettings(source, request) {
                 apiUrl: String(request.body.apiUrl),
                 model: String(request.body.model),
                 keep: Boolean(request.body.keep),
-            };
-        case 'transformers':
-            return {
-                model: getConfigValue('extensions.models.embedding', ''),
             };
         case 'palm':
         case 'vertexai':
@@ -476,7 +470,7 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
 async function regenerateCorruptedIndexErrorHandler(req, res, error) {
     if (error instanceof SyntaxError && !req.query.regenerated) {
         const collectionId = String(req.body.collectionId);
-        const source = String(req.body.source) || 'transformers';
+        const source = String(req.body.source);
         const sourceSettings = getSourceSettings(source, req);
 
         if (collectionId && source) {
@@ -508,8 +502,8 @@ router.post('/query', async (req, res) => {
         const searchText = String(req.body.searchText);
         const topK = Number(req.body.topK) || 10;
         const threshold = Number(req.body.threshold) || 0.0;
-        const source = String(req.body.source) || 'transformers';
-        if (rejectRemovedSource(source, res)) {
+        const source = readSource(req, res);
+        if (!source) {
             return;
         }
         const sourceSettings = getSourceSettings(source, req);
@@ -539,8 +533,8 @@ router.post('/query-multi', async (req, res) => {
         const searchText = String(req.body.searchText);
         const topK = Number(req.body.topK) || 10;
         const threshold = Number(req.body.threshold) || 0.0;
-        const source = String(req.body.source) || 'transformers';
-        if (rejectRemovedSource(source, res)) {
+        const source = readSource(req, res);
+        if (!source) {
             return;
         }
         const sourceSettings = getSourceSettings(source, req);
@@ -568,8 +562,8 @@ router.post('/insert', async (req, res) => {
 
         const collectionId = String(req.body.collectionId);
         const items = req.body.items.map((x) => ({ hash: x.hash, text: x.text, index: x.index }));
-        const source = String(req.body.source) || 'transformers';
-        if (rejectRemovedSource(source, res)) {
+        const source = readSource(req, res);
+        if (!source) {
             return;
         }
         const sourceSettings = getSourceSettings(source, req);
@@ -588,8 +582,8 @@ router.post('/list', async (req, res) => {
         }
 
         const collectionId = String(req.body.collectionId);
-        const source = String(req.body.source) || 'transformers';
-        if (rejectRemovedSource(source, res)) {
+        const source = readSource(req, res);
+        if (!source) {
             return;
         }
         const sourceSettings = getSourceSettings(source, req);
@@ -609,8 +603,8 @@ router.post('/delete', async (req, res) => {
 
         const collectionId = String(req.body.collectionId);
         const hashes = req.body.hashes.map((x) => Number(x));
-        const source = String(req.body.source) || 'transformers';
-        if (rejectRemovedSource(source, res)) {
+        const source = readSource(req, res);
+        if (!source) {
             return;
         }
         const sourceSettings = getSourceSettings(source, req);

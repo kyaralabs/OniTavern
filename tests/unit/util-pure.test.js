@@ -21,8 +21,6 @@ import {
     trimTrailingSlash,
     mutateJsonString,
     isPathUnderParent,
-    isFileURL,
-    getRequestURL,
     delay,
     formatBytes,
     sanitizeSafeCharacterReplacements,
@@ -41,7 +39,7 @@ afterEach(() => {
 
 describe('keyToEnv', () => {
     test('should convert dotted key to env var format', () => {
-        expect(keyToEnv('extensions.models.speechToText')).toBe('SILLYTAVERN_EXTENSIONS_MODELS_SPEECHTOTEXT');
+        expect(keyToEnv('extensions.enabled')).toBe('SILLYTAVERN_EXTENSIONS_ENABLED');
     });
 
     test('should handle simple key without dots', () => {
@@ -393,46 +391,6 @@ describe('isPathUnderParent', () => {
 
     test('should accept the parent path itself', () => {
         expect(isPathUnderParent('/data', '/data')).toBe(true);
-    });
-});
-
-describe('isFileURL', () => {
-    test('should detect file:// string URLs', () => {
-        expect(isFileURL('file:///tmp/test.txt')).toBe(true);
-    });
-
-    test('should reject non-file string URLs', () => {
-        expect(isFileURL('https://example.com')).toBe(false);
-    });
-
-    test('should detect file:// URL objects', () => {
-        expect(isFileURL(new URL('file:///tmp/test.txt'))).toBe(true);
-    });
-
-    test('should detect file:// Request objects', () => {
-        expect(isFileURL(new Request('file:///tmp/test.txt'))).toBe(true);
-    });
-
-    test('should return false for non-matching types', () => {
-        expect(isFileURL(/** @type {any} */ (42))).toBe(false);
-    });
-});
-
-describe('getRequestURL', () => {
-    test('should return string URLs as-is', () => {
-        expect(getRequestURL('https://example.com')).toBe('https://example.com');
-    });
-
-    test('should extract href from URL objects', () => {
-        expect(getRequestURL(new URL('https://example.com/path'))).toBe('https://example.com/path');
-    });
-
-    test('should extract url from Request objects', () => {
-        expect(getRequestURL(new Request('https://example.com/path'))).toBe('https://example.com/path');
-    });
-
-    test('should throw for invalid types', () => {
-        expect(() => getRequestURL(/** @type {any} */ (42))).toThrow(TypeError);
     });
 });
 

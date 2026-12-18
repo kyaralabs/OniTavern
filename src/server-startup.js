@@ -34,8 +34,6 @@ import { router as spritesRouter } from './endpoints/sprites.js';
 import { router as stableDiffusionRouter } from './endpoints/stable-diffusion.js';
 import { router as vectorsRouter } from './endpoints/vectors.js';
 import { router as translateRouter } from './endpoints/translate.js';
-import { router as classifyRouter } from './endpoints/classify.js';
-import { router as captionRouter } from './endpoints/caption.js';
 import { router as searchRouter } from './endpoints/search.js';
 import { router as openRouterRouter } from './endpoints/openrouter.js';
 import { router as nanogptRouter } from './endpoints/nanogpt.js';
@@ -95,8 +93,6 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/sd', stableDiffusionRouter);
     app.use('/api/vector', vectorsRouter);
     app.use('/api/translate', translateRouter);
-    app.use('/api/extra/classify', classifyRouter);
-    app.use('/api/extra/caption', captionRouter);
     app.use('/api/search', searchRouter);
     app.use('/api/ollama', ollamaRouter);
     app.use('/api/openrouter', openRouterRouter);

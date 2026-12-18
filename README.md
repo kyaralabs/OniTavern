@@ -29,6 +29,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - The Electron desktop wrapper is gone.
 - Hosting on Android, including through Termux, is not supported.
 - The CORS proxy, the Edge TTS provider and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
+- OniTavern no longer runs machine learning models itself: the local models of Character Expressions, Image Captioning and Vector Storage are gone, and so are the System, Kokoro and SpeechT5 voices of text to speech. These features now use an API or a model server you run, such as Ollama or llama.cpp, and start unset on a fresh install.
 - `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.
 
 See [the full list](.github/INCOMPATIBILITIES.md) for every removed slash command, macro, endpoint and setting, and what to use instead.
