@@ -1,18 +1,16 @@
 import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
-import express from 'express';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
+import { answersItself, createRouter, getBody, getUpload, getUser, sendJson, sendStatus } from '../routing.js';
 import { forwardFetchResponse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-const pollinations = express.Router();
-
-pollinations.post('/voices', async (req, res) => {
+router.post('/pollinations/voices', async (c) => {
     try {
-        const model = req.body.model || 'openai-audio';
+        const model = getBody(c).model || 'openai-audio';
 
         const response = await fetch('https://gen.pollinations.ai/text/models');
 
@@ -32,24 +30,25 @@ pollinations.post('/voices', async (req, res) => {
         }
 
         const voices = audioModelData.voices;
-        return res.json(voices);
+        return sendJson(c, voices);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-pollinations.post('/generate', async (req, res) => {
+router.post('/pollinations/generate', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.POLLINATIONS);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.POLLINATIONS);
         if (!key) {
             console.warn('No API key saved for Pollinations TTS.');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const text = req.body.text;
-        const model = req.body.model || 'openai-audio';
-        const voice = req.body.voice || 'alloy';
+        const body = getBody(c);
+        const text = body.text;
+        const model = body.model || 'openai-audio';
+        const voice = body.voice || 'alloy';
 
         console.debug('Pollinations TTS request', { text, model, voice });
 
@@ -88,27 +87,22 @@ pollinations.post('/generate', async (req, res) => {
 
         if (!audioData) {
             console.warn('Pollinations TTS audio data is missing from the response');
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
-        res.set('Content-Type', 'audio/mpeg');
-        return res.send(Buffer.from(audioData, 'base64'));
+        return c.body(Buffer.from(audioData, 'base64'), 200, { 'Content-Type': 'audio/mpeg' });
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.use('/pollinations', pollinations);
-
-const elevenlabs = express.Router();
-
-elevenlabs.post('/voices', async (req, res) => {
+router.post('/elevenlabs/voices', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const response = await fetch('https://api.elevenlabs.io/v1/voices', {
@@ -120,23 +114,23 @@ elevenlabs.post('/voices', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs voices fetch failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const responseJson = await response.json();
-        return res.json(responseJson);
+        return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/voice-settings', async (req, res) => {
+router.post('/elevenlabs/voice-settings', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const response = await fetch('https://api.elevenlabs.io/v1/voices/settings/default', {
@@ -148,29 +142,29 @@ elevenlabs.post('/voice-settings', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs voice settings fetch failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
         const responseJson = await response.json();
-        return res.json(responseJson);
+        return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/synthesize', async (req, res) => {
+router.post('/elevenlabs/synthesize', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { voiceId, request } = req.body;
+        const { voiceId, request } = getBody(c);
 
         if (!voiceId || !request) {
             console.warn('ElevenLabs synthesis request missing voiceId or request body');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('ElevenLabs TTS request:', request);
@@ -187,23 +181,24 @@ elevenlabs.post('/synthesize', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs synthesis failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
-        res.set('Content-Type', 'audio/mpeg');
-        await forwardFetchResponse(response, res);
+        c.env.outgoing.setHeader('Content-Type', 'audio/mpeg');
+        await forwardFetchResponse(response, c.env.outgoing);
+        return answersItself(c);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/history', async (req, res) => {
+router.post('/elevenlabs/history', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const response = await fetch('https://api.elevenlabs.io/v1/history', {
@@ -215,29 +210,29 @@ elevenlabs.post('/history', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs history fetch failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const responseJson = await response.json();
-        return res.json(responseJson);
+        return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/history-audio', async (req, res) => {
+router.post('/elevenlabs/history-audio', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { historyItemId } = req.body;
+        const { historyItemId } = getBody(c);
         if (!historyItemId) {
             console.warn('ElevenLabs history audio request missing historyItemId');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('ElevenLabs history audio request for ID:', historyItemId);
@@ -251,26 +246,27 @@ elevenlabs.post('/history-audio', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs history audio fetch failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
-        res.set('Content-Type', 'audio/mpeg');
-        await forwardFetchResponse(response, res);
+        c.env.outgoing.setHeader('Content-Type', 'audio/mpeg');
+        await forwardFetchResponse(response, c.env.outgoing);
+        return answersItself(c);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/voices/add', async (req, res) => {
+router.post('/elevenlabs/voices/add', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { name, description, labels, files } = req.body;
+        const { name, description, labels, files } = getBody(c);
 
         const formData = new FormData();
         formData.append('name', name || 'Custom Voice');
@@ -304,34 +300,35 @@ elevenlabs.post('/voices/add', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs voice upload failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const responseJson = await response.json();
-        return res.json(responseJson);
+        return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-elevenlabs.post('/recognize', async (req, res) => {
+router.post('/elevenlabs/recognize', async (c) => {
     try {
-        const apiKey = readSecret(req.user.directories, SECRET_KEYS.ELEVENLABS);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
         if (!apiKey) {
             console.warn('ElevenLabs API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        if (!req.file) {
+        const file = getUpload(c);
+        if (!file) {
             console.warn('No audio file found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        console.info('Processing audio file with ElevenLabs', req.file.path);
+        console.info('Processing audio file with ElevenLabs', file.path);
         const formData = new FormData();
-        formData.append('file', await fs.openAsBlob(req.file.path, { type: 'audio/wav' }), 'audio.wav');
-        formData.append('model_id', req.body.model);
+        formData.append('file', await fs.openAsBlob(file.path, { type: 'audio/wav' }), 'audio.wav');
+        formData.append('model_id', getBody(c).model);
 
         const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
             method: 'POST',
@@ -344,17 +341,15 @@ elevenlabs.post('/recognize', async (req, res) => {
         if (!response.ok) {
             const text = await response.text();
             console.warn(`ElevenLabs speech recognition failed: HTTP ${response.status} - ${text}`);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
-        fs.unlinkSync(req.file.path);
+        fs.unlinkSync(file.path);
         const responseJson = await response.json();
         console.debug('ElevenLabs speech recognition response:', responseJson);
-        return res.json(responseJson);
+        return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
-
-router.use('/elevenlabs', elevenlabs);

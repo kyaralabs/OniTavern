@@ -51,6 +51,8 @@ The body of a request is read after the checks of basic authentication, of the t
 
 The answers of the routes under `/api/` lose their `ETag` header as the routes move from Express to Hono, and a request with `If-None-Match` then gets the whole answer where SillyTavern answered 304. The files of the app and of the user keep their `ETag`.
 
+An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404 once its routes have moved. SillyTavern answered it as the address with one slash.
+
 Every multipart (`multipart/form-data`) upload now rejects a field name nested more than 10 levels deep (`a[b][c]…`) or with an array index above 1000 (`a[1001]`), and the request fails. Flatten such fields or send the data as JSON.
 
 The routes that save a character card (`POST /api/characters/create`, `edit`, `edit-avatar`, `edit-attribute`, `merge-attributes` and `rename`) now answer 500 when the card cannot be written, for example because its name is too long for a file name. SillyTavern usually answered 200 without saving the card, and `rename` could also delete the character. A save that reuses the stored picture (`edit` without a new picture, `edit-attribute`, `merge-attributes` and `rename`) also answers 500 when the stored card is there but cannot be read, for example because of its permissions, where SillyTavern could save the card with the default picture in place of its own. A bulk `merge-attributes` lists such a card under `failed`, not `updated`, and `POST /api/characters/import` answers `{ "error": true }` with status 200, where SillyTavern answered 400. Check the answer of these routes to know that the card was saved.
