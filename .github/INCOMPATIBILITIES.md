@@ -41,7 +41,7 @@ The addresses that SillyTavern deprecated before it moved its endpoints under `/
 
 Every multipart (`multipart/form-data`) upload now rejects a field name nested more than 10 levels deep (`a[b][c]…`) or with an array index above 1000 (`a[1001]`), and the request fails. Flatten such fields or send the data as JSON.
 
-The routes that save a character card (`POST /api/characters/create`, `edit`, `edit-avatar`, `edit-attribute`, `merge-attributes` and `rename`) now answer 500 when the card cannot be written, for example because its name is too long for a file name. SillyTavern answered 200 and saved nothing, and `rename` also deleted the character. A bulk `merge-attributes` lists such a card under `failed`, not `updated`, and `POST /api/characters/import` answers `{ "error": true }`, where SillyTavern answered 400. `rename` answers 400 when `avatar_url` or `new_name` is not a string. Check the answer of these routes to know that the card was saved.
+The routes that save a character card (`POST /api/characters/create`, `edit`, `edit-avatar`, `edit-attribute`, `merge-attributes` and `rename`) now answer 500 when the card cannot be written, for example because its name is too long for a file name. SillyTavern answered 200 without saving the card, and `rename` also deleted the character. A bulk `merge-attributes` lists such a card under `failed`, not `updated`, and `POST /api/characters/import` answers `{ "error": true }` with status 200, where SillyTavern answered 400. Check the answer of these routes to know that the card was saved.
 
 ## Slash commands
 

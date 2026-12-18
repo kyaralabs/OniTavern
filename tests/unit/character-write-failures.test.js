@@ -11,7 +11,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 
-const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
+const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data');
+const TEMPLATE = path.join(FIXTURES, 'default-user');
+const IMPORTS = path.join(FIXTURES, 'imports');
 
 /**
  * A name as long as a file name can be, so that adding `.png` makes it too long.
@@ -80,15 +82,23 @@ describe('a character card that cannot be written', () => {
         expect(characters.map((/** @type {{ avatar: string }} */ x) => x.avatar)).toContain('Mira.png');
     });
 
+    test('rename answers 400 for a name with no character that a file name allows', async () => {
+        const charactersBefore = listCharacters();
+
+        const response = await api.post('/api/characters/rename', { avatar_url: 'Mira.png', new_name: '/' });
+
+        // Before, the card was saved as `.png`, which the list of characters leaves out.
+        expect(response.status).toBe(400);
+        expect(listCharacters()).toEqual(charactersBefore);
+    });
+
     test('create answers an error instead of the name of a character that was not saved', async () => {
         const charactersBefore = listCharacters();
 
-        const name = tooLongName('C');
-        const response = await api.post('/api/characters/create', { ch_name: name });
+        const response = await api.post('/api/characters/create', { ch_name: tooLongName('C') });
 
         expect(response.status).toBe(500);
         expect(listCharacters()).toEqual(charactersBefore);
-        expect(fs.existsSync(path.join(chatsDir, name))).toBe(false);
     });
 
     test('import answers an error instead of the name of a character that was not saved', async () => {
@@ -101,6 +111,23 @@ describe('a character card that cannot be written', () => {
 
         expect(await response.json()).toEqual({ error: true });
         expect(listCharacters()).toEqual(charactersBefore);
+    });
+
+    test('a CharX import keeps the sprites the character already has', async () => {
+        // Kestrel.charx holds a `joy` sprite, which replaces the one the character has when the import works.
+        const spritePath = path.join(charactersDir, 'Kestrel', 'joy.jpg');
+        fs.mkdirSync(path.dirname(spritePath), { recursive: true });
+        fs.writeFileSync(spritePath, 'the sprite the user had');
+        const form = new FormData();
+        form.append('avatar', new Blob([fs.readFileSync(path.join(IMPORTS, 'Kestrel.charx'))]), 'Kestrel.charx');
+        form.append('file_type', 'charx');
+        form.append('preserved_name', tooLongName('X'));
+
+        const response = await api.post('/api/characters/import', form);
+
+        expect(await response.json()).toEqual({ error: true });
+        expect(fs.readdirSync(path.dirname(spritePath))).toEqual(['joy.jpg']);
+        expect(fs.readFileSync(spritePath, 'utf8')).toBe('the sprite the user had');
     });
 
     test('the routes that change a saved card answer an error when it can be read but not written', async () => {

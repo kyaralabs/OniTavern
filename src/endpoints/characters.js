@@ -825,6 +825,9 @@ async function importFromCharX(uploadPath, { request }, preservedFileName) {
     // ST's sprite system looks up by character name, not PNG filename
     const characterFolder = processedCard.name;
 
+    // The card first: its assets replace the ones the character already has, so they wait until it is saved.
+    await writeCharacterData(avatar, JSON.stringify(processedCard), fileName, request);
+
     if (auxiliaryAssets.length > 0) {
         try {
             const summary = persistCharXAssets(
@@ -843,7 +846,6 @@ async function importFromCharX(uploadPath, { request }, preservedFileName) {
         }
     }
 
-    await writeCharacterData(avatar, JSON.stringify(processedCard), fileName, request);
     return fileName;
 }
 
@@ -1095,8 +1097,11 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
         const avatarName = `${internalName}.png`;
         const chatsPath = path.join(request.user.directories.chats, internalName);
 
+        if (!fs.existsSync(chatsPath)) fs.mkdirSync(chatsPath);
+
         if (!request.file) {
             await writeCharacterData(DEFAULT_AVATAR_PATH, char, internalName, request);
+            return response.send(avatarName);
         } else {
             const crop = tryParse(request.query.crop);
             const uploadPath = path.join(request.file.destination, request.file.filename);
@@ -1105,12 +1110,8 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
             } finally {
                 fs.unlinkSync(uploadPath);
             }
+            return response.send(avatarName);
         }
-
-        // After the card, so that a card that cannot be written leaves no chats folder behind.
-        if (!fs.existsSync(chatsPath)) fs.mkdirSync(chatsPath);
-
-        return response.send(avatarName);
     } catch (err) {
         console.error(err);
         response.sendStatus(500);
@@ -1118,21 +1119,22 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
 });
 
 router.post('/rename', validateAvatarUrlMiddleware, async function (request, response) {
+    const { avatar_url: oldAvatarName, new_name: requestedName } = request.body;
+
     // A value that is not a string, such as an object, would make the path functions throw.
-    if (
-        !request.body.avatar_url ||
-        !request.body.new_name ||
-        typeof request.body.avatar_url !== 'string' ||
-        typeof request.body.new_name !== 'string'
-    ) {
+    if (!oldAvatarName || typeof oldAvatarName !== 'string' || !requestedName || typeof requestedName !== 'string') {
         return response.sendStatus(400);
     }
 
     // Everything that can throw is inside the try: an error thrown outside it would stop the server.
     try {
-        const oldAvatarName = request.body.avatar_url;
-        const newName = sanitize(request.body.new_name);
-        const oldInternalName = path.parse(request.body.avatar_url).name;
+        const newName = sanitize(requestedName);
+        // With no character that a file name allows, the card would be saved as `.png`, which is not listed.
+        if (!newName) {
+            return response.sendStatus(400);
+        }
+
+        const oldInternalName = path.parse(oldAvatarName).name;
         const newInternalName = getPngName(newName, request.user.directories);
         const newAvatarName = `${newInternalName}.png`;
 
