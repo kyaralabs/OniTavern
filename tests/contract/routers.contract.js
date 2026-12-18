@@ -474,6 +474,7 @@ describe('the worlds', () => {
             fs.writeFileSync(path.join(folder, 'A list.json'), '[1,"two",null]');
             fs.writeFileSync(path.join(folder, 'Capitals.JSON'), '{}');
             fs.writeFileSync(path.join(folder, 'A text.json'), '"<b>text</b>"');
+            fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
             fs.writeFileSync(path.join(folder, 'True.json'), 'true');
             fs.writeFileSync(path.join(folder, 'A number.json'), '404');
             fs.writeFileSync(path.join(folder, 'Named.json'), JSON.stringify({ ...world, extensions: 'no object' }));
@@ -500,7 +501,10 @@ describe('the worlds', () => {
         await get({ name: '../settings' }, 200);
         await get({ name: 'A list' }, 200);
         await get({ name: 'A text' }, 200);
-        await get({ name: 'Nothing' }, 200);
+        // A file that holds nothing is answered with nothing, and one that is not there with an empty world.
+        const nothing = await get({ name: 'Nothing' }, 200);
+        expect(nothing.text).toBe('');
+        expect(nothing.headers['content-length']).toEqual(['0']);
         await get({ name: 'True' }, 200);
         // An accepted difference: Express took a number for the status of the answer.
         expect((await get({ name: 'A number' }, 200)).json).toBe(404);
