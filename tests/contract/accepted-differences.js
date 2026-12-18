@@ -22,7 +22,7 @@ const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 const MASKED_ETAGS = ['<hash of the body>', '0'];
 
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = ['avatars', 'backups', 'extensions', 'moving-ui', 'quick-replies', 'speech', 'themes'];
+const MOVED = ['avatars', 'backups', 'extensions', 'moving-ui', 'presets', 'quick-replies', 'speech', 'themes'];
 
 /**
  * Makes the answer of the reference the one of the candidate, where the whole answer is the accepted difference.
