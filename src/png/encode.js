@@ -46,9 +46,8 @@ export default function encode(chunks) {
         output[idx++] = nameChars[2];
         output[idx++] = nameChars[3];
 
-        for (let j = 0; j < size;) {
-            output[idx++] = data[j++];
-        }
+        output.set(data, idx);
+        idx += size;
 
         const crc = crc32(data, crc32(new Uint8Array(nameChars)));
 

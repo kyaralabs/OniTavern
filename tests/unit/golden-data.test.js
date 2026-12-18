@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import extract from 'png-chunks-extract';
 
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 import { diffDataStates, expectJsonSnapshot, normalizeVolatile, readDataState } from '../util/data-state.js';
@@ -52,6 +53,12 @@ const ROUNDTRIP_CHANGES = {
     'characters/Bram.png':
         'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
     'characters/Cora.png':
+        'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
+    'characters/Nell.png':
+        'avatar field set; the chara chunk is rewritten from the ccv3 data; the picture is encoded again, which drops the gAMA, pHYs and eXIf chunks and the generation parameters',
+    'characters/Flick.png':
+        'avatar field set; a ccv3 chunk is added; the card chunks move to the end; an animated PNG is not encoded again, so it keeps its frames and its comment',
+    'characters/Wren.png':
         'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
     'chats/Old Tom/Old Tom - 2023-3-1 @10h 00m 00s 000ms.jsonl': 'chat files are saved without a trailing newline',
     'groups/1650000000000.json':
@@ -291,9 +298,12 @@ describe('golden data', { shuffle: false }, () => {
         expect(mergeResults).toEqual({
             'Bram.png': 'ok',
             'Cora.png': 'ok',
+            'Flick.png': 'ok',
             'Mira.png': 'ok',
+            'Nell.png': 'ok',
             'Old Tom.png': 'ok',
             'Vela.png': 'ok',
+            'Wren.png': 'ok',
             'Zoë.png': { message: 'Validation failed for Zoë.png', error: 'spec' },
         });
 
@@ -314,6 +324,17 @@ describe('golden data', { shuffle: false }, () => {
 
         expect(getUnexplained(changes, ROUNDTRIP_CHANGES)).toEqual([]);
         expectJsonSnapshot(changes, path.join(EXPECTED, 'roundtrip-changes.json'));
+
+        // Wren's picture is in the form the server writes, so a save does not encode it again: its picture data
+        // keeps its bytes. Encoding it again would give the same pixels in other bytes.
+        /** @param {string} file @returns {string[]} */
+        const readPictureData = (file) =>
+            extract(new Uint8Array(fs.readFileSync(file)))
+                .filter((chunk) => chunk.name === 'IDAT')
+                .map((chunk) => Buffer.from(chunk.data).toString('hex'));
+        expect(readPictureData(path.join(userDir, 'characters', 'Wren.png'))).toEqual(
+            readPictureData(path.join(TEMPLATE, 'characters', 'Wren.png')),
+        );
     }, 60_000);
 
     describe('imports', () => {
@@ -326,6 +347,8 @@ describe('golden data', { shuffle: false }, () => {
             ['../default-user/characters/Old Tom.png', 'png'],
             ['../default-user/characters/Mira.png', 'png'],
             ['../default-user/characters/Vela.png', 'png'],
+            ['../default-user/characters/Nell.png', 'png'],
+            ['../default-user/characters/Flick.png', 'png'],
         ];
 
         test.each(imports)(

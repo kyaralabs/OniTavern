@@ -3,7 +3,7 @@
  * cannot be written: the route answers an error, and nothing that was saved before is moved or deleted.
  *
  * The write is made to fail with a character name too long for a file name (file systems stop at 255 bytes or
- * characters), or with a stored card that is not a PNG.
+ * characters), with a stored card that is not a PNG, or with one that cannot be read.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +20,19 @@ const IMPORTS = path.join(FIXTURES, 'imports');
  * @param {string} letter A letter of its own for each test, so that no test sees what another left
  */
 const tooLongName = (letter) => letter.repeat(255);
+
+/**
+ * @param {string} file Path of a file
+ * @returns {boolean} Whether this process can read the file
+ */
+function canRead(file) {
+    try {
+        fs.accessSync(file, fs.constants.R_OK);
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 describe('a character card that cannot be written', () => {
     /** @type {string} */
@@ -168,5 +181,55 @@ describe('a character card that cannot be written', () => {
 
         expect(response.status).toBe(500);
         expect(fs.readFileSync(path.join(charactersDir, 'Broken.png')).equals(brokenCard)).toBe(true);
+    });
+
+    test('edit decodes a stored picture in another format, and saves the card as a PNG', async () => {
+        // A GIF of one pixel, stored under a PNG name: the image library decodes it by what it holds.
+        const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+        const cardPath = path.join(charactersDir, 'Gif.png');
+        fs.writeFileSync(cardPath, gif);
+
+        const response = await api.post('/api/characters/edit', { ch_name: 'Gif', avatar_url: 'Gif.png' });
+
+        expect(response.status).toBe(200);
+        const savedCard = fs.readFileSync(cardPath);
+        expect(savedCard.subarray(0, 8).toString('latin1')).toBe('\x89PNG\r\n\x1a\n');
+        // The size of the GIF, not of the default avatar that stands in for a picture that cannot be read.
+        expect([savedCard.readUInt32BE(16), savedCard.readUInt32BE(20)]).toEqual([1, 1]);
+        const saved = await api.postJson('/api/characters/get', { avatar_url: 'Gif.png' });
+        expect(saved.name).toBe('Gif');
+    });
+
+    test('rename and edit answer an error when the stored card cannot be read, and keep it', async ({ skip }) => {
+        const cardPath = path.join(charactersDir, 'Locked.png');
+        fs.copyFileSync(path.join(TEMPLATE, 'characters', 'Mira.png'), cardPath);
+        const cardBefore = fs.readFileSync(cardPath);
+        // Listing the characters reads the card, so the rename has its text and fails on the picture alone.
+        await api.postJson('/api/characters/all', {});
+        fs.chmodSync(cardPath, 0o000);
+
+        try {
+            // Taking away the right to read the file only works where the file system has such rights and
+            // they bind the user: not on Windows, not for root, not on some mounts.
+            if (canRead(cardPath)) {
+                skip();
+            }
+
+            const rename = await api.post('/api/characters/rename', {
+                avatar_url: 'Locked.png',
+                new_name: 'Unlocked',
+            });
+            expect(rename.status).toBe(500);
+
+            const edit = await api.post('/api/characters/edit', { ch_name: 'Mira', avatar_url: 'Locked.png' });
+            expect(edit.status).toBe(500);
+        } finally {
+            if (fs.existsSync(cardPath)) {
+                fs.chmodSync(cardPath, 0o644);
+            }
+        }
+
+        expect(fs.existsSync(path.join(charactersDir, 'Unlocked.png'))).toBe(false);
+        expect(fs.readFileSync(cardPath).equals(cardBefore)).toBe(true);
     });
 });
