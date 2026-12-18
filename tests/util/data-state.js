@@ -9,8 +9,8 @@ import { Jimp } from '../../src/jimp.js';
 
 /**
  * Reads every file of a user data folder into a comparable form: parsed JSON, parsed JSON lines, the character
- * card chunks and pixels of a PNG. Comparing these instead of bytes keeps a diff readable, and lets a PNG be
- * re-encoded without being reported as changed.
+ * card chunks, chunk names and pixels of a PNG. Comparing these instead of bytes keeps a diff readable, and lets
+ * a PNG be re-encoded without being reported as changed.
  * @param {string} root Folder to read
  * @returns {Promise<Record<string, object>>} Representation of each file, by path relative to the root
  */
@@ -69,9 +69,10 @@ async function describeFile(file, buffer) {
     }
 
     if (ext === '.png') {
+        const pngChunks = extract(new Uint8Array(buffer));
         /** @type {Record<string, any>} */
         const chunks = {};
-        for (const chunk of extract(new Uint8Array(buffer))) {
+        for (const chunk of pngChunks) {
             if (chunk.name !== 'tEXt') {
                 continue;
             }
@@ -82,9 +83,12 @@ async function describeFile(file, buffer) {
                 chunks[keyword] = value;
             }
         }
-        const image = await Jimp.fromBuffer(buffer);
-        const pixels = `${image.bitmap.width}x${image.bitmap.height} ${sha256(image.bitmap.data)}`;
-        return { kind: 'png', pixels, chunks };
+        // The chunk names in file order, a run of the same name counted once: shows which chunks a save keeps.
+        const structure = pngChunks
+            .map((chunk) => chunk.name)
+            .filter((name, index, names) => name !== names[index - 1])
+            .join(' ');
+        return { kind: 'png', pixels: await describePixels(buffer, pngChunks), structure, chunks };
     }
 
     if (['.log', '.txt', '.yaml', '.css', '.md'].includes(ext)) {
@@ -92,6 +96,23 @@ async function describeFile(file, buffer) {
     }
 
     return { kind: 'binary', sha256: sha256(buffer), size: buffer.length };
+}
+
+/**
+ * @param {Buffer} buffer PNG file
+ * @param {{ name: string, data: Uint8Array }[]} pngChunks Its chunks
+ * @returns {Promise<string>} The size and a hash of the decoded pixels. For an animated PNG, which is stored
+ * without being decoded, a hash of the chunks that hold the frames.
+ */
+async function describePixels(buffer, pngChunks) {
+    const names = pngChunks.map((chunk) => chunk.name);
+    const isAnimated = names.includes('acTL') && names.indexOf('acTL') < names.indexOf('IDAT');
+    if (isAnimated) {
+        const frames = pngChunks.filter((chunk) => ['IHDR', 'acTL', 'fcTL', 'IDAT', 'fdAT'].includes(chunk.name));
+        return `animated ${sha256(Buffer.concat(frames.map((chunk) => chunk.data)))}`;
+    }
+    const image = await Jimp.fromBuffer(buffer);
+    return `${image.bitmap.width}x${image.bitmap.height} ${sha256(image.bitmap.data)}`;
 }
 
 /**
@@ -163,7 +184,7 @@ function summarize(entry) {
                 keys: entry.value && typeof entry.value === 'object' ? Object.keys(entry.value) : [],
             };
         case 'png':
-            return { kind: 'png', chunks: Object.keys(entry.chunks) };
+            return { kind: 'png', pixels: entry.pixels, structure: entry.structure, chunks: Object.keys(entry.chunks) };
         default:
             return { kind: entry.kind };
     }

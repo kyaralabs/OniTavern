@@ -68,6 +68,8 @@
         "characters/Juniper1.png": {
             "added": {
                 "kind": "png",
+                "pixels": "512x768 6e0c79dbe1e5b841",
+                "structure": "IHDR IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"

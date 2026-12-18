@@ -25,6 +25,19 @@
         "create_date": "2025-07-02T10:00:00.000Z",
         "chat_size": 0
     },
+    "Flick.png": {
+        "name": "Flick",
+        "spec": "chara_card_v2",
+        "first_mes": "*blinks twice*",
+        "talkativeness": "0.5",
+        "fav": false,
+        "tags": [
+            "harbour"
+        ],
+        "chat": "Flick - 2025-08-04@12h00m00s",
+        "create_date": "2025-08-04T12:00:00.000Z",
+        "chat_size": 0
+    },
     "Mira.png": {
         "name": "Mira",
         "spec": "chara_card_v2",
@@ -38,6 +51,20 @@
         "chat": "Mira - 2025-06-01@18h30m00s",
         "create_date": "2025-06-01T18:29:00.000Z",
         "chat_size": 11051
+    },
+    "Nell.png": {
+        "name": "Nell",
+        "spec": "chara_card_v3",
+        "first_mes": "Mind the wet canvas.",
+        "talkativeness": "0.5",
+        "fav": false,
+        "tags": [
+            "harbour",
+            "painter"
+        ],
+        "chat": "Nell - 2025-08-03@12h00m00s",
+        "create_date": "2025-08-03T12:00:00.000Z",
+        "chat_size": 0
     },
     "Old Tom.png": {
         "name": "Old Tom",
@@ -62,6 +89,19 @@
         "chat": "Vela - <now:humanized>",
         "create_date": "<now:iso>",
         "chat_size": 412
+    },
+    "Wren.png": {
+        "name": "Wren",
+        "spec": "chara_card_v3",
+        "first_mes": "Pass me that needle.",
+        "talkativeness": "0.5",
+        "fav": false,
+        "tags": [
+            "harbour"
+        ],
+        "chat": "Wren - 2025-08-05@12h00m00s",
+        "create_date": "2025-08-05T12:00:00.000Z",
+        "chat_size": 0
     },
     "Zoë.png": {
         "name": "Zoë",

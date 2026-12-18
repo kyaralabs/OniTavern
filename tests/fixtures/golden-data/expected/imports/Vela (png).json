@@ -71,6 +71,8 @@
         "characters/Vela1.png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 33108f6a6ea20647",
+                "structure": "IHDR IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"

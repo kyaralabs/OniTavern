@@ -54,6 +54,8 @@
         "characters/Pip the Puffin.png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 0d67aba6e2948e04",
+                "structure": "IHDR IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"
@@ -63,6 +65,8 @@
         "characters/Pip/happy (1).png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 84fbaa02feb08102",
+                "structure": "IHDR IDAT IEND",
                 "chunks": []
             }
         },
@@ -81,6 +85,8 @@
         "user/images/Pip the Puffin/Pip the Puffin_bg (1).png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 feeb7f4bebdcc82c",
+                "structure": "IHDR IDAT IEND",
                 "chunks": []
             }
         }

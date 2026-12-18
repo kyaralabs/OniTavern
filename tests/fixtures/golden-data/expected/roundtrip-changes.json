@@ -68,6 +68,67 @@
             "after": "Cora.png"
         }
     ],
+    "characters/Flick.png": [
+        {
+            "path": "structure",
+            "before": "IHDR tEXt acTL fcTL IDAT fcTL fdAT IEND",
+            "after": "IHDR tEXt acTL fcTL IDAT fcTL fdAT tEXt IEND"
+        },
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Flick.png"
+        },
+        {
+            "path": "chunks.ccv3",
+            "added": {
+                "name": "Flick",
+                "description": "{{char}} is the lamp at the end of the pier. It blinks.",
+                "personality": "",
+                "scenario": "",
+                "first_mes": "*blinks twice*",
+                "mes_example": "",
+                "creatorcomment": "",
+                "avatar": "Flick.png",
+                "talkativeness": "0.5",
+                "fav": false,
+                "tags": [
+                    "harbour"
+                ],
+                "spec": "chara_card_v3",
+                "spec_version": "3.0",
+                "data": {
+                    "name": "Flick",
+                    "description": "{{char}} is the lamp at the end of the pier. It blinks.",
+                    "personality": "",
+                    "scenario": "",
+                    "first_mes": "*blinks twice*",
+                    "mes_example": "",
+                    "creator_notes": "",
+                    "system_prompt": "",
+                    "post_history_instructions": "",
+                    "tags": [
+                        "harbour"
+                    ],
+                    "creator": "OniTavern tests",
+                    "character_version": "",
+                    "alternate_greetings": [],
+                    "extensions": {
+                        "talkativeness": "0.5",
+                        "fav": false,
+                        "world": "",
+                        "depth_prompt": {
+                            "prompt": "",
+                            "depth": 4,
+                            "role": "system"
+                        }
+                    }
+                },
+                "chat": "Flick - 2025-08-04@12h00m00s",
+                "create_date": "2025-08-04T12:00:00.000Z"
+            }
+        }
+    ],
     "characters/Mira.png": [
         {
             "path": "chunks.chara.avatar",
@@ -169,6 +230,37 @@
             }
         }
     ],
+    "characters/Nell.png": [
+        {
+            "path": "structure",
+            "before": "IHDR gAMA pHYs eXIf tEXt IDAT tEXt IEND",
+            "after": "IHDR IDAT tEXt IEND"
+        },
+        {
+            "path": "chunks.parameters",
+            "removed": "a painter on a harbour wall at dusk, oil on canvas\nNegative prompt: text, watermark\nSteps: 20, Sampler: Euler a, CFG scale: 7, Seed: 1234, Size: 8x12"
+        },
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Nell.png"
+        },
+        {
+            "path": "chunks.chara.spec",
+            "before": "chara_card_v2",
+            "after": "chara_card_v3"
+        },
+        {
+            "path": "chunks.chara.spec_version",
+            "before": "2.0",
+            "after": "3.0"
+        },
+        {
+            "path": "chunks.ccv3.avatar",
+            "before": "none",
+            "after": "Nell.png"
+        }
+    ],
     "characters/Old Tom.png": [
         {
             "path": "chunks.chara.avatar",
@@ -255,6 +347,28 @@
                 },
                 "avatar": "Vela.png"
             }
+        }
+    ],
+    "characters/Wren.png": [
+        {
+            "path": "chunks.chara.avatar",
+            "before": "none",
+            "after": "Wren.png"
+        },
+        {
+            "path": "chunks.chara.spec",
+            "before": "chara_card_v2",
+            "after": "chara_card_v3"
+        },
+        {
+            "path": "chunks.chara.spec_version",
+            "before": "2.0",
+            "after": "3.0"
+        },
+        {
+            "path": "chunks.ccv3.avatar",
+            "before": "none",
+            "after": "Wren.png"
         }
     ],
     "chats/Old Tom/Old Tom - 2023-3-1 @10h 00m 00s 000ms.jsonl": [

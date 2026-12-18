@@ -63,6 +63,8 @@
         "characters/Kestrel.png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 348893f8b52df556",
+                "structure": "IHDR IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"
@@ -72,12 +74,16 @@
         "characters/Kestrel/backgrounds/runway.png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 92704f98d9404712",
+                "structure": "IHDR IDAT IEND",
                 "chunks": []
             }
         },
         "characters/Kestrel/joy.png": {
             "added": {
                 "kind": "png",
+                "pixels": "8x8 942c3d7116273193",
+                "structure": "IHDR IDAT IEND",
                 "chunks": []
             }
         }

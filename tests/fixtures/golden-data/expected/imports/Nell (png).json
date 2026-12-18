@@ -1,0 +1,65 @@
+{
+    "file_name": "Nell1",
+    "card": {
+        "name": "Nell",
+        "description": "{{char}} paints the harbour at dusk.",
+        "personality": "",
+        "scenario": "",
+        "first_mes": "Mind the wet canvas.",
+        "mes_example": "",
+        "creatorcomment": "",
+        "avatar": "Nell1.png",
+        "talkativeness": "0.5",
+        "fav": false,
+        "tags": [
+            "harbour",
+            "painter"
+        ],
+        "spec": "chara_card_v3",
+        "spec_version": "3.0",
+        "data": {
+            "name": "Nell",
+            "description": "{{char}} paints the harbour at dusk.",
+            "personality": "",
+            "scenario": "",
+            "first_mes": "Mind the wet canvas.",
+            "mes_example": "",
+            "creator_notes": "",
+            "system_prompt": "",
+            "post_history_instructions": "",
+            "tags": [
+                "harbour",
+                "painter"
+            ],
+            "creator": "OniTavern tests",
+            "character_version": "",
+            "alternate_greetings": [],
+            "extensions": {
+                "talkativeness": "0.5",
+                "fav": false,
+                "world": "",
+                "depth_prompt": {
+                    "prompt": "",
+                    "depth": 4,
+                    "role": "system"
+                }
+            }
+        },
+        "create_date": "<now:iso>",
+        "chat": "Nell - <now:humanized>",
+        "data_size": 105
+    },
+    "created": {
+        "characters/Nell1.png": {
+            "added": {
+                "kind": "png",
+                "pixels": "8x12 347cc074f1143511",
+                "structure": "IHDR IDAT tEXt IEND",
+                "chunks": [
+                    "chara",
+                    "ccv3"
+                ]
+            }
+        }
+    }
+}
