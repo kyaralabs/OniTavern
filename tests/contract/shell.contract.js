@@ -111,8 +111,7 @@ describe('the default config, on the golden data', () => {
             async (encoding) => {
                 const visitor = servers.visitor();
                 const first = await visitor.send({ path: '/lib.js', headers: { 'accept-encoding': encoding } });
-                expect(first.candidate.description).toEqual(first.reference.description);
-                expect(first.candidate.exchange.status).toBe(200);
+                visitor.compare(first, 200);
 
                 /** @type {(name: 'reference' | 'candidate') => string} */
                 const etag = (name) => first[name].exchange.headers.find(([key]) => key === 'ETag')[1];
@@ -539,5 +538,19 @@ describe('the default config, on the golden data', () => {
                 304,
             );
         });
+    });
+});
+
+describe('CORS with two origins allowed', () => {
+    const servers = usePair({ config: { cors: { origin: ['https://a.example', 'https://b.example'] } } });
+
+    test('the libraries of the browser code are answered for each origin, and say that they depend on it', async () => {
+        for (const origin of ['https://a.example', 'https://b.example']) {
+            const answer = await servers
+                .visitor()
+                .same({ path: '/lib.js', headers: { origin, 'accept-encoding': 'gzip' } }, 200);
+            expect(answer.headers['access-control-allow-origin']).toEqual([origin]);
+            expect(answer.headers.vary).toEqual(['Origin, Accept-Encoding']);
+        }
     });
 });

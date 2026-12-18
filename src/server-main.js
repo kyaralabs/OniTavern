@@ -266,7 +266,8 @@ app.get('/lib.js', async (request, response, next) => {
         // Chosen as that middleware chooses: by the browser's preference, then Brotli first.
         const encoding = new Negotiator(request).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
         const { body, etag } = await libBundle.get(encoding);
-        response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag, Vary: 'Accept-Encoding' });
+        // Added to what Vary holds: with CORS on, `Origin` is already there.
+        response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag }).vary('Accept-Encoding');
         if (encoding !== 'identity') {
             response.set('Content-Encoding', encoding);
         }

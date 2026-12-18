@@ -159,4 +159,19 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'The libraries of the browser code (`/lib.js`) say that they depend on the origin of the request, as ' +
+            'well as on the encodings it accepts. With CORS on, each allowed origin gets its own answer, and the ' +
+            'route of the reference replaced the `Vary: Origin` of CORS, so a shared cache could give one origin ' +
+            'the answer of another. A fix of the fork: SillyTavern said both.',
+        routes: /^(GET|HEAD) \/lib\.js$/i,
+        settle(reference, candidate) {
+            const before = JSON.stringify(reference.headers?.vary) === JSON.stringify(['Accept-Encoding']);
+            const after = JSON.stringify(candidate.headers?.vary) === JSON.stringify(['Origin, Accept-Encoding']);
+            if (before && after && reference.headers) {
+                reference.headers.vary = candidate.headers.vary;
+            }
+        },
+    },
 ];
