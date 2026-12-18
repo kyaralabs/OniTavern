@@ -1,8 +1,8 @@
-import express from 'express';
 import fetch from 'node-fetch';
+import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
-export const router = express.Router();
+export const router = createRouter();
 const API_NANOGPT = 'https://nano-gpt.com/api';
 
 /**
@@ -33,13 +33,13 @@ function normalizeUsage(usage) {
     };
 }
 
-router.post('/credits', async (req, res) => {
+router.post('/credits', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.NANOGPT);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.NANOGPT);
 
         if (!key) {
             console.warn('NanoGPT API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const headers = {
@@ -58,7 +58,7 @@ router.post('/credits', async (req, res) => {
                 'NanoGPT balance request failed',
                 balanceReq.status === 'fulfilled' ? balanceReq.value.statusText : balanceReq.reason,
             );
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
@@ -97,19 +97,19 @@ router.post('/credits', async (req, res) => {
             console.warn('NanoGPT subscription usage request failed', subReq.reason);
         }
 
-        return res.json(result);
+        return sendJson(c, result);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/models/providers', async (req, res) => {
+router.post('/models/providers', async (c) => {
     try {
-        const { model } = req.body;
+        const { model } = getBody(c);
 
         if (!model) {
-            return res.status(400).json({ supportsProviderSelection: false, providers: [] });
+            return sendJson(c, { supportsProviderSelection: false, providers: [] }, 400);
         }
 
         const encodedModel = encodeURIComponent(model);
@@ -121,7 +121,7 @@ router.post('/models/providers', async (req, res) => {
         });
 
         if (!response.ok) {
-            return res.json({ supportsProviderSelection: false, providers: [] });
+            return sendJson(c, { supportsProviderSelection: false, providers: [] });
         }
 
         /** @type {any} */
@@ -133,12 +133,12 @@ router.post('/models/providers', async (req, res) => {
                   .filter(Boolean)
             : [];
 
-        return res.json({
+        return sendJson(c, {
             supportsProviderSelection: Boolean(data?.supportsProviderSelection),
             providers,
         });
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
