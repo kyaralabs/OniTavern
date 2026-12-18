@@ -73,8 +73,8 @@ jobs:
 
   changes:
     # The image library jobs prove that the builds of sharp load and work on each platform. A pull request runs them
-    # only when it changes something they read. A push to `release` always runs them, so a path that is missing
-    # below is caught one merge later.
+    # only when it changes something they read; a manual run always runs them. Nothing else runs them, so the list
+    # below must name everything they read.
     name: Changes
     runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:

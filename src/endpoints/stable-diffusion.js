@@ -298,6 +298,7 @@ router.post('/set-model', async (request, response) => {
 
 router.post('/generate', async (request, response) => {
     try {
+        const signal = disconnectSignal(response);
         try {
             const optionsUrl = new URL(request.body.url);
             optionsUrl.pathname = '/sdapi/v1/options';
@@ -316,14 +317,17 @@ router.post('/generate', async (request, response) => {
             console.error('SD WebUI failed to get options:', error);
         }
 
-        const signal = disconnectSignal(response);
+        // The visitor left before the picture was asked for: ask for none, and leave alone what the web UI draws.
+        if (signal.aborted) {
+            return;
+        }
         signal.addEventListener('abort', () => {
             const interruptUrl = new URL(request.body.url);
             interruptUrl.pathname = '/sdapi/v1/interrupt';
             fetch(interruptUrl, {
                 method: 'POST',
                 headers: { Authorization: getBasicAuthHeader(request.body.auth) },
-            });
+            }).catch((error) => console.warn('SD WebUI failed to interrupt:', error.message));
         });
 
         console.debug('SD WebUI request:', request.body);
@@ -589,7 +593,7 @@ comfy.post('/generate', async (request, response) => {
                 fetch(interruptUrl, {
                     method: 'POST',
                     headers: { Authorization: getBasicAuthHeader(request.body.auth) },
-                });
+                }).catch((error) => console.warn('ComfyUI failed to interrupt:', error.message));
             }
         });
 
@@ -705,11 +709,17 @@ comfyRunPod.post('/generate', async (request, response) => {
         let item;
         const url = new URL(urlJoin(request.body.url, '/run'));
 
+        // Before RunPod gives the job its id, there is nothing to cancel yet: that is done once the id is known.
+        const cancel = () =>
+            jobId &&
+            fetch(new URL(urlJoin(request.body.url, `/cancel/${jobId}`)), {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${key}` },
+            }).catch((error) => console.warn('ComfyUI RunPod failed to cancel the job:', error.message));
         const signal = disconnectSignal(response);
         signal.addEventListener('abort', () => {
             if (!item) {
-                const interruptUrl = new URL(urlJoin(request.body.url, `/cancel/${jobId}`));
-                fetch(interruptUrl, { method: 'POST', headers: { Authorization: `Bearer ${key}` } });
+                cancel();
             }
         });
         const workflow = JSON.parse(request.body.prompt).prompt;
@@ -731,6 +741,10 @@ comfyRunPod.post('/generate', async (request, response) => {
         /** @type {any} */
         const data = await promptResult.json();
         jobId = data.id;
+        if (signal.aborted) {
+            cancel();
+            return;
+        }
         const statusUrl = new URL(urlJoin(request.body.url, `/status/${jobId}`));
         while (true) {
             const result = await fetch(statusUrl, {
