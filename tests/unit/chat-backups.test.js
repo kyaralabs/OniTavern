@@ -89,4 +89,16 @@ describe('chat backups', () => {
         expect(backupFiles.some((f) => f.startsWith(`chat_${keyA}_`))).toBe(true);
         expect(backupFiles.some((f) => f.startsWith(`chat_${keyB}_`))).toBe(true);
     });
+
+    test('a backup holds the saved chat: its header and its messages', async () => {
+        const backupsDir = path.join(workDir, 'content-backups');
+        fs.mkdirSync(backupsDir);
+        const chat = makeChat('kept in the backup');
+
+        await chats.trySaveChat(chat, path.join(workDir, 'content.jsonl'), true, 'test-user', 'Content', backupsDir);
+
+        const [backup] = fs.readdirSync(backupsDir);
+        const lines = fs.readFileSync(path.join(backupsDir, backup), 'utf8').split('\n');
+        expect(lines.map((line) => JSON.parse(line))).toEqual(chat);
+    });
 });

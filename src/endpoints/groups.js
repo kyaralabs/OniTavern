@@ -185,6 +185,7 @@ router.post('/create', (c) => {
         members: body.members ?? [],
         avatar_url: body.avatar_url,
         allow_self_responses: !!body.allow_self_responses,
+        hideMutedSprites: body.hideMutedSprites,
         activation_strategy: body.activation_strategy ?? 0,
         generation_mode: body.generation_mode ?? 0,
         disabled_members: body.disabled_members ?? [],
