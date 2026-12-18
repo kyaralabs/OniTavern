@@ -18,8 +18,11 @@
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
+/** What stands for it in the description of a body that holds a random value. */
+const MASKED_ETAG = '<hash of the body>';
+
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = ['moving-ui', 'quick-replies', 'themes'];
+const MOVED = ['avatars', 'moving-ui', 'quick-replies', 'themes'];
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
@@ -28,7 +31,9 @@ export const ACCEPTED_DIFFERENCES = [
         routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
-            if (ofReference?.length === 1 && BODY_ETAG.test(ofReference[0]) && !candidate.headers?.etag) {
+            const ofBody =
+                ofReference?.length === 1 && (ofReference[0] === MASKED_ETAG || BODY_ETAG.test(ofReference[0]));
+            if (ofBody && !candidate.headers?.etag) {
                 delete reference.headers?.etag;
             }
         },

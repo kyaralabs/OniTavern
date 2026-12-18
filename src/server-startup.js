@@ -70,7 +70,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/moving-ui', mount(movingUIRouter));
     app.use('/api/images', imagesRouter);
     app.use('/api/quick-replies', mount(quickRepliesRouter));
-    app.use('/api/avatars', avatarsRouter);
+    app.use('/api/avatars', mount(avatarsRouter));
     app.use('/api/themes', mount(themesRouter));
     app.use('/api/openai', openAiRouter);
     app.use('/api/google', googleRouter);

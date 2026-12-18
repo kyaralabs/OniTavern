@@ -14,8 +14,10 @@ import { Hono } from 'hono';
 /**
  * @typedef {object} Bindings What a route gets of the server
  * @property {import('express').Request} incoming The request of Node, as Express left it
+ * @property {import('express').Response} outgoing The answer of Node, for what sets a header on it
  * @property {import('express').NextFunction} next Hands the request back to Express
  * @typedef {import('hono').Context<{ Bindings: Bindings }>} Context
+ * @typedef {import('hono').MiddlewareHandler<{ Bindings: Bindings }>} Middleware
  * @typedef {Hono<{ Bindings: Bindings }>} Router
  */
 
@@ -110,6 +112,7 @@ export function mount(router) {
         let handedBack = false;
         const answer = await router.fetch(webRequest, {
             incoming: request,
+            outgoing: response,
             next(error) {
                 handedBack = true;
                 next(error);
@@ -146,6 +149,37 @@ export function getBody(c) {
  */
 export function getUser(c) {
     return c.env.incoming.user;
+}
+
+/**
+ * @param {Context} c
+ * @returns {import('express').Request['query']} What the address holds after its question mark, parsed
+ */
+export function getQuery(c) {
+    return c.env.incoming.query;
+}
+
+/**
+ * @param {Context} c
+ * @returns {Express.Multer.File | undefined} The file sent in the field `avatar` of a form, which is the only
+ * field a file may come in. It is in the folder of uploads, and the route removes it.
+ */
+export function getUpload(c) {
+    return c.env.incoming.file;
+}
+
+/**
+ * Answers as `send` of Express did for a text, which it sent as a page, and for an object or a list, which it
+ * sent as JSON.
+ * @param {Context} c
+ * @param {string | object} value
+ * @param {import('hono/utils/http-status').ContentfulStatusCode} [status]
+ * @returns {Response}
+ */
+export function send(c, value, status = 200) {
+    return typeof value === 'string'
+        ? c.body(value, status, { 'Content-Type': 'text/html; charset=utf-8' })
+        : c.body(JSON.stringify(value), status, { 'Content-Type': 'application/json; charset=utf-8' });
 }
 
 /**

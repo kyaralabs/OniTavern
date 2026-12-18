@@ -7,6 +7,8 @@ import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
 import sharp from 'sharp';
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 /**
  * Reads every file of a user data folder into a comparable form: parsed JSON, parsed JSON lines, the character
  * card chunks, chunk names and pixels of a PNG. Comparing these instead of bytes keeps a diff readable, and lets
@@ -72,7 +74,7 @@ async function describeFile(file, buffer) {
         };
     }
 
-    if (ext === '.png') {
+    if (ext === '.png' && buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
         const pngChunks = extract(new Uint8Array(buffer));
         /** @type {Record<string, any>} */
         const chunks = {};
@@ -93,6 +95,17 @@ async function describeFile(file, buffer) {
             .filter((name, index, names) => name !== names[index - 1])
             .join(' ');
         return { kind: 'png', pixels: await describePixels(buffer, pngChunks), structure, chunks };
+    }
+
+    if (ext === '.png') {
+        // A thumbnail has the name of its picture, and is a JPEG.
+        try {
+            const { format } = await sharp(buffer).metadata();
+            const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+            return { kind: 'picture', format, pixels: `${info.width}x${info.height} ${sha256(data)}` };
+        } catch {
+            // No picture: described by its bytes, below.
+        }
     }
 
     if (['.log', '.txt', '.yaml', '.css', '.md'].includes(ext)) {
