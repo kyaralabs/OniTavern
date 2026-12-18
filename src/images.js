@@ -417,28 +417,59 @@ export async function describePicture(buffer) {
 }
 
 /**
- * Whether a file is an animated PNG or an animated WebP. The structure of the file is read, so a text that happens
- * to hold the name of an animation chunk does not count, and an animation that is announced late in the file does.
+ * Makes the picture of a character card from a picture file: a PNG, cropped and resized as asked. An animated PNG
+ * is kept as it is, because encoding it again would keep only its still picture.
+ * @param {Buffer} buffer Picture file
+ * @param {unknown} [crop] Crop to apply. Without one, the picture keeps its size.
+ * @returns {Promise<Buffer>} PNG file
+ */
+export async function toCardPicture(buffer, crop) {
+    if (!isAnimatedPng(buffer)) {
+        return await avatarToPng(buffer, crop);
+    }
+
+    // An animation is refused like any other picture when its still picture cannot be read. It is read down to
+    // a small one, so that a large picture is not held whole.
+    const { image } = await open(buffer);
+    await image.resize(64, 64, { fit: 'inside', withoutEnlargement: true }).raw().toBuffer();
+    return buffer;
+}
+
+/**
+ * Whether a file is an animated PNG. The structure of the file is read, so a text that happens to hold the name
+ * of an animation chunk does not count, and an animation that is announced late in the file does.
+ * @param {Buffer} buffer Picture file
+ * @returns {boolean}
+ */
+export function isAnimatedPng(buffer) {
+    if (!buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+        return false;
+    }
+
+    // An animated PNG has an `acTL` chunk before its picture data, so a file that ends without picture data is
+    // not one. Each chunk is 4 bytes of length, 4 of name, its data and 4 of checksum.
+    let saysAnimation = false;
+    for (let offset = 8; offset + 8 <= buffer.length; offset += 12 + buffer.readUInt32BE(offset)) {
+        const name = buffer.toString('latin1', offset + 4, offset + 8);
+        if (name === 'IDAT' || name === 'IEND') {
+            return saysAnimation && name === 'IDAT';
+        }
+        saysAnimation ||= name === 'acTL';
+    }
+
+    return false;
+}
+
+/**
+ * Whether a file is an animated PNG or an animated WebP, read from the structure of the file.
  * @param {Buffer} buffer Picture file
  * @returns {boolean}
  */
 export function isAnimated(buffer) {
-    if (buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
-        // An animated PNG has an `acTL` chunk before its picture data. Each chunk is 4 bytes of length, 4 of name,
-        // its data and 4 of checksum.
-        for (let offset = 8; offset + 8 <= buffer.length; offset += 12 + buffer.readUInt32BE(offset)) {
-            const name = buffer.toString('latin1', offset + 4, offset + 8);
-            if (name === 'acTL' || name === 'IDAT') {
-                return name === 'acTL';
-            }
-        }
-        return false;
-    }
-
     // A WebP with more than a picture starts with an extended header (`VP8X`), whose flags say if it is animated.
     const isExtendedWebp =
         buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 16) === 'WEBPVP8X';
-    return isExtendedWebp && (buffer[20] & 0x02) !== 0;
+    return isAnimatedPng(buffer) || (isExtendedWebp && (buffer[20] & 0x02) !== 0);
 }
 
 /**

@@ -4,6 +4,7 @@ import storage from 'node-persist';
 import express from 'express';
 import lodash from 'lodash';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
+import { inCharactersTurn } from './characters.js';
 import {
     KEY_PREFIX,
     toKey,
@@ -251,13 +252,17 @@ router.post('/delete', requireAdminMiddleware, async (request, response) => {
             return response.status(404).json({ error: 'User not found' });
         }
 
-        await storage.removeItem(toKey(request.body.handle));
+        // The account goes once the saves of its characters that are under way are done. One that ended later
+        // would write into a folder that is being removed, or that a new account of that name has got.
+        const directories = getUserDirectories(request.body.handle);
+        await inCharactersTurn(directories.root, async () => {
+            await storage.removeItem(toKey(request.body.handle));
 
-        if (request.body.purge) {
-            const directories = getUserDirectories(request.body.handle);
-            console.info('Deleting data directories for', request.body.handle);
-            await fsPromises.rm(directories.root, { recursive: true, force: true });
-        }
+            if (request.body.purge) {
+                console.info('Deleting data directories for', request.body.handle);
+                await fsPromises.rm(directories.root, { recursive: true, force: true });
+            }
+        });
 
         return response.sendStatus(204);
     } catch (error) {

@@ -5,7 +5,7 @@ import process from 'node:process';
 import { expect } from 'vitest';
 import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
-import { Jimp } from '../../src/jimp.js';
+import sharp from 'sharp';
 
 /**
  * Reads every file of a user data folder into a comparable form: parsed JSON, parsed JSON lines, the character
@@ -111,8 +111,8 @@ async function describePixels(buffer, pngChunks) {
         const frames = pngChunks.filter((chunk) => ['IHDR', 'acTL', 'fcTL', 'IDAT', 'fdAT'].includes(chunk.name));
         return `animated ${sha256(Buffer.concat(frames.map((chunk) => chunk.data)))}`;
     }
-    const image = await Jimp.fromBuffer(buffer);
-    return `${image.bitmap.width}x${image.bitmap.height} ${sha256(image.bitmap.data)}`;
+    const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return `${info.width}x${info.height} ${sha256(data)}`;
 }
 
 /**

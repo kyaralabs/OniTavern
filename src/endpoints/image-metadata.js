@@ -139,11 +139,8 @@ export async function writeMetadataIndex(userDataRoot, metadata) {
 /** How many times a request reads a picture that keeps being replaced while it is read. */
 const MAX_READINGS = 3;
 
-/**
- * The turns of the changes of each index, by its user data root.
- * @type {Map<string, ReturnType<typeof createTurns>>}
- */
-const turnsOfIndexes = new Map();
+/** Runs the changes of an index one at a time. Its key is the user data root of the index. */
+const inTurn = createTurns();
 
 /**
  * Reads the index, lets a function change it, and writes it if it changed. The changes of an index happen one at a
@@ -155,9 +152,7 @@ const turnsOfIndexes = new Map();
  * @returns {Promise<T>} What the function gives
  */
 function changeIndex(userDataRoot, change) {
-    const inTurn = turnsOfIndexes.get(userDataRoot) ?? createTurns();
-    turnsOfIndexes.set(userDataRoot, inTurn);
-    return inTurn(async () => {
+    return inTurn(userDataRoot, async () => {
         const index = await readMetadataIndex(userDataRoot);
         const before = JSON.stringify(index);
         const result = await change(index);

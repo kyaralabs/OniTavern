@@ -1,22 +1,26 @@
 /**
- * Starts the real server on a copy of the golden user data folder and checks which stored pictures a save of the
- * card leaves as they are, and which it encodes again.
+ * Starts the real server on a copy of the golden user data folder and checks what a save of a card, an upload and
+ * an import do to the picture of a character.
  *
- * A save encodes the picture of a card again, unless the image library refuses the file: then the file is kept
- * whole, and only the card in it is replaced. That is how an animated PNG keeps its frames (`Flick.png`, in the
- * golden data test), and it holds for every other file the library refuses. An image library that reads more
- * files must not start to encode these again: what they hold besides the pixels would be lost.
+ * The rule: a picture is encoded again, which keeps its pixels and drops what else the file holds, unless it is
+ * animated or the image library refuses it. Then the file is kept whole, and only the card in it is replaced.
+ * A picture that is already in the form the server writes is not encoded again (`Wren.png`, in the golden data
+ * test).
  *
- * And a save that encodes the picture repairs picture data that is damaged but can be read, so a save must not
- * skip such a picture.
+ * SillyTavern kept more files whole: its image library refused a PNG for many flaws in a chunk before the picture
+ * data, such as a text of more than a megabyte. The library used here reads those, so they are encoded like any
+ * other picture. What must hold for them is that a save loses no pixel and nothing of the card.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { ZipArchive } from 'archiver';
 import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
+import sharp from 'sharp';
 
+import { read } from '../../src/character-card-parser.js';
 import encode from '../../src/png/encode.js';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 
@@ -33,13 +37,63 @@ const isCard = (chunk) =>
     ['chara', 'ccv3'].includes(Buffer.from(chunk.data).toString('latin1').split('\0')[0].toLowerCase());
 
 /**
- * @param {string} file Path of a PNG
+ * @param {string} name File name of a card of the golden data
+ * @returns {Chunk[]} Its chunks
+ */
+const readTemplate = (name) => extract(new Uint8Array(fs.readFileSync(path.join(TEMPLATE, 'characters', name))));
+
+/**
+ * @param {Buffer} file PNG file
  * @returns {string[]} Every chunk of the file but the card, with its bytes
  */
 const readAllButCard = (file) =>
-    extract(new Uint8Array(fs.readFileSync(file)))
+    extract(new Uint8Array(file))
         .filter((chunk) => !isCard(chunk))
         .map((chunk) => `${chunk.name} ${Buffer.from(chunk.data).toString('hex')}`);
+
+/**
+ * @param {Buffer} file PNG file
+ * @returns {string[]} The names of its chunks, a run of the same name counted once
+ */
+const readNames = (file) =>
+    extract(new Uint8Array(file))
+        .map((chunk) => chunk.name)
+        .filter((name, index, names) => name !== names[index - 1]);
+
+/**
+ * @param {Buffer} file Picture file
+ * @returns {Promise<{ width: number, height: number, pixels: Buffer }>} Its size and its pixels as RGBA
+ */
+async function decode(file) {
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { width: info.width, height: info.height, pixels: data };
+}
+
+/**
+ * @param {Chunk[]} chunks PNG chunks
+ * @param {string} name Name of a chunk
+ * @returns {number} Where the first chunk of that name is
+ */
+const indexOf = (chunks, name) => chunks.findIndex((chunk) => chunk.name === name);
+
+/**
+ * @param {Record<string, Buffer | object>} entries The files of an archive by path, a file that is not bytes as JSON
+ * @returns {Promise<Buffer>} The archive as a ZIP file
+ */
+function zip(entries) {
+    return new Promise((resolve, reject) => {
+        const archive = new ZipArchive();
+        /** @type {Buffer[]} */
+        const parts = [];
+        archive.on('data', (part) => parts.push(part));
+        archive.on('error', reject);
+        archive.on('end', () => resolve(Buffer.concat(parts)));
+        for (const [name, entry] of Object.entries(entries)) {
+            archive.append(Buffer.isBuffer(entry) ? entry : JSON.stringify(entry), { name });
+        }
+        archive.finalize();
+    });
+}
 
 describe('the stored picture of a saved card', () => {
     /** @type {string} */
@@ -65,8 +119,21 @@ describe('the stored picture of a saved card', () => {
         }
     });
 
-    // Each is Nell's picture, which has a gamma, an EXIF rotation and generation parameters to lose, with one more
-    // chunk that makes the image library refuse the file. Browsers show all three.
+    /**
+     * Saves a card without changing it: its name is set to the name that it has.
+     * @param {string} fileName Name of the file of the character, without its extension
+     * @returns {Promise<Response>}
+     */
+    const save = (fileName) =>
+        api.post('/api/characters/edit-attribute', {
+            avatar_url: `${fileName}.png`,
+            ch_name: fileName,
+            field: 'name',
+            value: JSON.parse(read(fs.readFileSync(path.join(charactersDir, `${fileName}.png`)))).name,
+        });
+
+    // Each is Wren's picture with one more thing, for which SillyTavern kept the file whole. The image library
+    // reads them all.
     test.each([
         [
             'an international text chunk that is cut short',
@@ -81,49 +148,95 @@ describe('the stored picture of a saved card', () => {
             (chunks) => chunks.splice(1, 0, { name: 'tEXt', data: Buffer.from(`${'k'.repeat(80)}\0value`, 'latin1') }),
         ],
         [
+            'a compressed text chunk that does not decompress',
+            'BadText',
+            /** @param {Chunk[]} chunks */
+            (chunks) => chunks.splice(1, 0, { name: 'zTXt', data: Buffer.from('Comment\0\0not compressed', 'latin1') }),
+        ],
+        [
+            'two gamma chunks',
+            'TwoGammas',
+            /** @param {Chunk[]} chunks */
+            (chunks) => {
+                const gamma = { name: 'gAMA', data: Buffer.from([0, 0, 0xb1, 0x8f]) };
+                chunks.splice(1, 0, gamma, gamma);
+            },
+        ],
+        [
+            'a transparent colour, which a picture with a transparency channel may not have',
+            'Transparent',
+            /** @param {Chunk[]} chunks */
+            (chunks) => chunks.splice(1, 0, { name: 'tRNS', data: Buffer.alloc(6) }),
+        ],
+        [
             'more than a megabyte of text before the picture data',
             'LongText',
             /** @param {Chunk[]} chunks */
             (chunks) =>
-                chunks.splice(
-                    chunks.findIndex((chunk) => chunk.name === 'IDAT'),
-                    0,
-                    PNGtext.encode('workflow', 'w'.repeat(1.5 * 1024 * 1024)),
-                ),
+                chunks.splice(indexOf(chunks, 'IDAT'), 0, PNGtext.encode('workflow', 'w'.repeat(1.5 * 1024 * 1024))),
         ],
-    ])('a save keeps a still picture with %s as it is', async (_what, name, addChunk) => {
-        const chunks = extract(new Uint8Array(fs.readFileSync(path.join(TEMPLATE, 'characters', 'Nell.png'))));
-        addChunk(chunks);
+        [
+            'a card of more than a megabyte before the picture data',
+            'LongCard',
+            /** @param {Chunk[]} chunks */
+            (chunks) => {
+                const cards = chunks.filter(isCard).map((chunk) => {
+                    const { keyword, text } = PNGtext.decode(chunk.data);
+                    const card = JSON.parse(Buffer.from(text, 'base64').toString('utf8'));
+                    card.data.description = 'd'.repeat(1.5 * 1024 * 1024);
+                    return PNGtext.encode(keyword, Buffer.from(JSON.stringify(card), 'utf8').toString('base64'));
+                });
+                const others = chunks.filter((chunk) => !isCard(chunk));
+                chunks.splice(0, chunks.length, ...others);
+                chunks.splice(indexOf(chunks, 'IDAT'), 0, ...cards);
+            },
+        ],
+    ])('a save of a picture with %s keeps its pixels and its card', async (_what, name, change) => {
+        const chunks = readTemplate('Wren.png');
+        change(chunks);
         const cardPath = path.join(charactersDir, `${name}.png`);
-        fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
-        const before = readAllButCard(cardPath);
+        const before = Buffer.from(encode(chunks));
+        fs.writeFileSync(cardPath, before);
 
-        const response = await api.post('/api/characters/edit', { ch_name: name, avatar_url: `${name}.png` });
+        const response = await save(name);
 
         expect(response.status).toBe(200);
-        expect((await api.postJson('/api/characters/get', { avatar_url: `${name}.png` })).name).toBe(name);
-        expect(readAllButCard(cardPath)).toEqual(before);
+        const after = fs.readFileSync(cardPath);
+        expect(await decode(after)).toEqual(await decode(before));
+        expect(JSON.parse(read(after))).toEqual(JSON.parse(read(before)));
+        // The picture was encoded again: the file is now in the form the server writes.
+        expect(readNames(after)).toEqual(['IHDR', 'pHYs', 'IDAT', 'tEXt', 'IEND']);
     });
 
-    test('a save encodes a picture again when its data is damaged, and so repairs it', async () => {
-        // Wren's picture, with a wrong checksum at the end of its compressed data. The image library reads it all
-        // the same; a browser may not.
-        const chunks = extract(new Uint8Array(fs.readFileSync(path.join(TEMPLATE, 'characters', 'Wren.png'))));
-        const pictureData = (/** @type {Chunk[]} */ all) =>
-            Buffer.concat(all.filter((chunk) => chunk.name === 'IDAT').map((chunk) => chunk.data));
-        const damaged = chunks.findLast((chunk) => chunk.name === 'IDAT')?.data;
-        damaged?.fill(0, damaged.length - 4);
-        expect(() => zlib.inflateSync(pictureData(chunks))).toThrow('incorrect data check');
-        const cardPath = path.join(charactersDir, 'Damaged.png');
-        fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
+    test.each([
+        [
+            'a wrong checksum at the end of its picture data',
+            'WrongChecksum',
+            /** @param {Chunk[]} chunks */
+            (chunks) => chunks.findLast((chunk) => chunk.name === 'IDAT')?.data.fill(0, -4),
+        ],
+        [
+            'a chunk that the library does not know and may not skip',
+            'Unknown',
+            /** @param {Chunk[]} chunks */
+            (chunks) => chunks.splice(1, 0, { name: 'ABCD', data: Buffer.from('data') }),
+        ],
+    ])('a save keeps a picture with %s as it is, because the image library refuses it', async (_what, name, change) => {
+        // A gamma keeps the picture out of the form the server writes, which is never encoded again.
+        const chunks = readTemplate('Wren.png');
+        chunks.splice(1, 0, { name: 'gAMA', data: Buffer.from([0, 0, 0xb1, 0x8f]) });
+        change(chunks);
+        const cardPath = path.join(charactersDir, `${name}.png`);
+        const before = Buffer.from(encode(chunks));
+        fs.writeFileSync(cardPath, before);
+        await expect(sharp(before, { failOn: 'truncated' }).raw().toBuffer()).rejects.toThrow();
 
-        const response = await api.post('/api/characters/edit', { ch_name: 'Damaged', avatar_url: 'Damaged.png' });
+        const response = await save(name);
 
         expect(response.status).toBe(200);
-        expect((await api.postJson('/api/characters/get', { avatar_url: 'Damaged.png' })).name).toBe('Damaged');
-        // Eight rows of a filter byte and eight RGBA pixels, with a right checksum now.
-        const saved = extract(new Uint8Array(fs.readFileSync(cardPath)));
-        expect(zlib.inflateSync(pictureData(saved))).toHaveLength(8 * (1 + 4 * 8));
+        const after = fs.readFileSync(cardPath);
+        expect(readAllButCard(after)).toEqual(readAllButCard(before));
+        expect(JSON.parse(read(after))).toEqual(JSON.parse(read(before)));
     });
 
     test('a save fails, and leaves the file, when the kept file has a card with a zero byte in its text', async () => {
@@ -152,9 +265,250 @@ describe('the stored picture of a saved card', () => {
 
         expect(response.status).toBe(200);
         expect((await api.postJson('/api/characters/get', { avatar_url: 'Ghost.png' })).name).toBe('Ghost');
-        const chunks = (/** @type {string} */ file) => readAllButCard(file);
-        expect(chunks(path.join(charactersDir, 'Ghost.png'))).toEqual(
-            chunks(path.join(REPO_ROOT, 'public', 'img', 'ai4.png')),
+        const defaultPicture = await decode(fs.readFileSync(path.join(REPO_ROOT, 'public', 'img', 'ai4.png')));
+        expect(await decode(fs.readFileSync(path.join(charactersDir, 'Ghost.png')))).toEqual(defaultPicture);
+    });
+
+    test('a save that encodes the stored picture does not undo an upload that comes meanwhile', async () => {
+        // A stored picture that is not in the form the server writes, and so large that its encoding is under way
+        // when the upload comes.
+        const large = sharp({ create: { width: 8000, height: 6000, channels: 3, background: '#c04040' } });
+        const chunks = extract(new Uint8Array(await large.png({ palette: true }).toBuffer()));
+        chunks.splice(-1, 0, ...readTemplate('Wren.png').filter(isCard));
+        const cardPath = path.join(charactersDir, 'Large.png');
+        fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
+        const small = sharp({ create: { width: 40, height: 60, channels: 3, background: '#4080c0' } });
+        const form = new FormData();
+        form.append('avatar_url', 'Large.png');
+        form.append('avatar', new Blob([new Uint8Array(await small.png().toBuffer())]), 'small.png');
+
+        const saving = save('Large');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const upload = await api.post('/api/characters/edit-avatar', form);
+
+        expect((await saving).status).toBe(200);
+        expect(upload.status).toBe(200);
+        expect(await sharp(fs.readFileSync(cardPath)).metadata()).toMatchObject({ width: 40, height: 60 });
+    });
+
+    test('a change of one field of a card is not lost to a save that encodes its picture meanwhile', async () => {
+        const large = sharp({ create: { width: 8000, height: 6000, channels: 3, background: '#40c040' } });
+        const chunks = extract(new Uint8Array(await large.png({ palette: true }).toBuffer()));
+        chunks.splice(-1, 0, ...readTemplate('Wren.png').filter(isCard));
+        const cardPath = path.join(charactersDir, 'Slow.png');
+        fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
+        /** @param {string} field Field of the card @returns {Promise<Response>} */
+        const change = (field) =>
+            api.post('/api/characters/edit-attribute', {
+                avatar_url: 'Slow.png',
+                ch_name: 'Slow',
+                field,
+                value: `a new ${field}`,
+            });
+
+        const first = change('personality');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const second = await change('scenario');
+
+        expect((await first).status).toBe(200);
+        expect(second.status).toBe(200);
+        expect(JSON.parse(read(fs.readFileSync(cardPath)))).toMatchObject({
+            personality: 'a new personality',
+            scenario: 'a new scenario',
+        });
+    });
+
+    describe('an animated picture', () => {
+        const animation = fs.readFileSync(path.join(TEMPLATE, 'characters', 'Flick.png'));
+        const crop = encodeURIComponent(JSON.stringify({ x: 1, y: 1, width: 4, height: 4, want_resize: true }));
+
+        /**
+         * @param {Record<string, string>} fields Fields of the form
+         * @param {string} [fileName] Name to give the animation as the uploaded file
+         * @returns {FormData} A form with the animation as its file
+         */
+        const formWith = (fields, fileName = 'picture.png') => {
+            const form = new FormData();
+            for (const [key, value] of Object.entries(fields)) {
+                form.append(key, value);
+            }
+            form.append('avatar', new Blob([new Uint8Array(animation)], { type: 'image/png' }), fileName);
+            return form;
+        };
+
+        test('keeps its frames when it is uploaded for a new character, whatever the crop', async () => {
+            const response = await api.post(`/api/characters/create?crop=${crop}`, formWith({ ch_name: 'Spark' }));
+
+            expect(response.status).toBe(200);
+            const stored = fs.readFileSync(path.join(charactersDir, await response.text()));
+            expect(readAllButCard(stored)).toEqual(readAllButCard(animation));
+            expect(JSON.parse(read(stored))).toMatchObject({ name: 'Spark' });
+        });
+
+        test('keeps its frames when it replaces the picture of a character', async () => {
+            const cardPath = path.join(charactersDir, 'Mira.png');
+            const card = JSON.parse(read(fs.readFileSync(cardPath)));
+
+            const response = await api.post(
+                `/api/characters/edit-avatar?crop=${crop}`,
+                formWith({ avatar_url: 'Mira.png' }),
+            );
+
+            expect(response.status).toBe(200);
+            const stored = fs.readFileSync(cardPath);
+            expect(readAllButCard(stored)).toEqual(readAllButCard(animation));
+            expect(JSON.parse(read(stored))).toMatchObject({ name: card.name });
+        });
+
+        test('keeps its frames when it is imported, and when the card is saved after', async () => {
+            const response = await api.post(
+                '/api/characters/import',
+                formWith({ file_type: 'png', preserved_name: 'Glint' }, 'Glint.png'),
+            );
+
+            expect(await response.json()).toEqual({ file_name: 'Glint' });
+            const cardPath = path.join(charactersDir, 'Glint.png');
+            expect(readAllButCard(fs.readFileSync(cardPath))).toEqual(readAllButCard(animation));
+
+            expect((await save('Glint')).status).toBe(200);
+            expect(readAllButCard(fs.readFileSync(cardPath))).toEqual(readAllButCard(animation));
+        });
+
+        /**
+         * The two kinds of archive that hold a character, with a picture.
+         * @type {[string, string, (picture: Buffer) => Record<string, Buffer | object>][]}
+         */
+        const archives = [
+            [
+                'CHARX',
+                'charx',
+                (picture) => ({
+                    'card.json': {
+                        spec: 'chara_card_v3',
+                        spec_version: '3.0',
+                        data: {
+                            name: 'Ember',
+                            assets: [{ type: 'icon', uri: 'embeded://assets/icon/main.png', name: 'main', ext: 'png' }],
+                        },
+                    },
+                    'assets/icon/main.png': picture,
+                }),
+            ],
+            [
+                'BYAF',
+                'byaf',
+                (picture) => ({
+                    'manifest.json': { characters: ['characters/character.json'], scenarios: [] },
+                    'characters/character.json': {
+                        name: 'Ember',
+                        persona: 'A spark.',
+                        images: [{ path: 'images/icon.png', label: '' }],
+                    },
+                    'characters/images/icon.png': picture,
+                }),
+            ],
+        ];
+
+        /**
+         * @param {string} fileType Extension of the archive
+         * @param {string} name Name to give the character
+         * @param {Record<string, Buffer | object>} entries Files of the archive
+         * @returns {Promise<Buffer>} The stored file of the character that is imported from the archive
+         */
+        const importArchive = async (fileType, name, entries) => {
+            const form = new FormData();
+            form.append('file_type', fileType);
+            form.append('preserved_name', name);
+            form.append('avatar', new Blob([new Uint8Array(await zip(entries))]), `Ember.${fileType}`);
+
+            const response = await api.post('/api/characters/import', form);
+
+            expect(await response.json()).toEqual({ file_name: name });
+            return fs.readFileSync(path.join(charactersDir, `${name}.png`));
+        };
+
+        test.each(archives)('keeps its frames when it is the picture of a %s file', async (_format, fileType, fill) => {
+            const stored = await importArchive(fileType, `Ember-${fileType}`, fill(animation));
+
+            expect(readAllButCard(stored)).toEqual(readAllButCard(animation));
+            expect(JSON.parse(read(stored))).toMatchObject({ name: 'Ember' });
+        });
+
+        /**
+         * @param {Buffer} file PNG file
+         * @param {string} data What to put in place of its picture data
+         * @returns {Buffer} The file with that picture data, and with sound checksums
+         */
+        const withPictureData = (file, data) =>
+            Buffer.from(
+                encode(
+                    extract(new Uint8Array(file)).map((chunk) =>
+                        chunk.name === 'IDAT' ? { name: 'IDAT', data: Buffer.from(data) } : chunk,
+                    ),
+                ),
+            );
+
+        // SillyTavern gave the default picture to every animation in an archive. A damaged one must still get it:
+        // the card cannot be put in such a file, or the file shows nothing.
+        test.each(
+            archives.flatMap(([format, fileType, fill]) => [
+                [format, 'that lacks its end', fileType, 'cut', fill(animation.subarray(0, -12))],
+                [format, 'whose picture data is damaged', fileType, 'damaged', fill(withPictureData(animation, 'x'))],
+                [
+                    format,
+                    'without picture data',
+                    fileType,
+                    'empty',
+                    fill(
+                        Buffer.from(
+                            encode(extract(new Uint8Array(animation)).filter((chunk) => chunk.name !== 'IDAT')),
+                        ),
+                    ),
+                ],
+            ]),
+        )(
+            'a %s file with an animation %s gets the default picture',
+            async (_format, _what, fileType, name, entries) => {
+                const stored = await importArchive(fileType, `Ember-${fileType}-${name}`, entries);
+
+                const defaultPicture = fs.readFileSync(path.join(REPO_ROOT, 'public', 'img', 'ai4.png'));
+                expect(readAllButCard(stored)).toEqual(readAllButCard(defaultPicture));
+                expect(JSON.parse(read(stored))).toMatchObject({ name: 'Ember' });
+            },
         );
     });
+});
+
+describe('a reset of the account', () => {
+    test('is not undone by a save of a character that is under way', async () => {
+        const dataRoot = createDataRoot({ userTemplate: TEMPLATE });
+        const server = await startServer({ dataRoot });
+        try {
+            const api = await new ApiClient(server.url).init();
+            // A stored picture so large that its encoding is under way when the reset comes.
+            const large = sharp({ create: { width: 8000, height: 6000, channels: 3, background: '#c0c040' } });
+            const chunks = extract(new Uint8Array(await large.png({ palette: true }).toBuffer()));
+            chunks.splice(-1, 0, ...readTemplate('Wren.png').filter(isCard));
+            const cardPath = path.join(dataRoot, 'default-user', 'characters', 'Large.png');
+            fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
+            expect((await api.post('/api/users/reset-step1', {})).status).toBe(204);
+            const code = /reset code is: (\S+)/.exec(server.readOutput())?.[1];
+
+            const saving = api.post('/api/characters/edit-attribute', {
+                avatar_url: 'Large.png',
+                ch_name: 'Large',
+                field: 'name',
+                value: 'Large',
+            });
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            const reset = await api.post('/api/users/reset-step2', { code });
+
+            expect((await saving).status).toBe(200);
+            expect(reset.status).toBe(204);
+            expect(fs.existsSync(cardPath)).toBe(false);
+        } finally {
+            await server.stop();
+            fs.rmSync(dataRoot, { recursive: true, force: true });
+        }
+    }, 60_000);
 });
