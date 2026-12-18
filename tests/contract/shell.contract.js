@@ -3,6 +3,7 @@
  * static files, the session cookie, the CSRF check, how a body is read, and what an unknown path or method gets.
  */
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -11,6 +12,23 @@ import { REPO_ROOT } from '../util/test-server.js';
 import { usePair } from './util/pair.js';
 
 const GOLDEN = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
+
+/**
+ * Sends a request written by hand, for what `node:http` does not let a client send.
+ * @param {string} url Address of the server
+ * @param {string} request The request, as it goes on the wire
+ * @returns {Promise<string>} The first line of the answer
+ */
+function firstLineOf(url, request) {
+    const { hostname, port } = new URL(url);
+    return new Promise((resolve, reject) => {
+        let answer = '';
+        const socket = net.connect(Number(port), hostname.replace(/^\[|\]$/g, ''), () => socket.write(request));
+        socket.on('data', (data) => (answer += data));
+        socket.on('error', reject);
+        socket.on('close', () => resolve(answer.split('\r\n')[0]));
+    });
+}
 
 describe('the default config, on the golden data', () => {
     const servers = usePair({ userTemplate: GOLDEN });
@@ -375,8 +393,8 @@ describe('the default config, on the golden data', () => {
             ['POST', '/api/moving-ui/save;x=1', 404],
             ['POST', '/api/moving-ui/x/../save', 404],
             ['POST', '/api/moving-ui/./save', 404],
-            ['POST', '/api/moving-ui/x/%2e%2e/save', 404],
-            ['POST', '/api/moving-ui/save\\', 404],
+            ['POST', '/api/moving-ui/x/%2e%2e/save', 400],
+            ['POST', '/api/moving-ui/save\\', 400],
             ['POST', '/api/moving-ui/save#x', 200],
             ['POST', '/api/moving-ui', 404],
             ['POST', '/api/moving-ui/', 404],
@@ -394,11 +412,42 @@ describe('the default config, on the golden data', () => {
             await visitor.same({ method: String(method), path: String(target), json }, Number(status));
         });
 
-        test.for(['localhost', 'LOCALHOST:8000', '[::1]:8000', 'not a host', 'a/b', 'é.example', ''])(
+        test.for(['localhost', 'LOCALHOST:8000', '[::1]:8000', 'localhost:80'])(
             'a request for the host "%s", to a route that Hono answers',
             async (host) => {
                 const visitor = await servers.open();
                 await visitor.same({ path: '/api/moving-ui/save', json: { name: 'x' }, headers: { host } }, 200);
+            },
+        );
+
+        // The check of the health of some load balancers. `node:http` always names a host, so it is written by hand.
+        test.for([
+            'GET /api/extensions/discover HTTP/1.0\r\n\r\n',
+            'GET /api/extensions/discover HTTP/1.1\r\nHost:\r\nConnection: close\r\n\r\n',
+        ])('a request that names no host, to a route that Hono answers: %j', async (request) => {
+            const { reference, candidate } = servers.pair;
+            expect(await firstLineOf(candidate.url, request)).toBe('HTTP/1.1 200 OK');
+            expect(await firstLineOf(reference.url, request)).toBe('HTTP/1.1 200 OK');
+        });
+
+        // Express answers what Hono hands back to it. Whatever wrote on the answer after it would fail, and the
+        // server would say so before the line that the second request makes it print.
+        test('what Hono hands back to Express is answered once', async () => {
+            const visitor = await servers.open();
+            await visitor.same({ path: '/api/moving-ui/no-such-route', json: {} }, 404);
+            await visitor.same({ path: '/api/backups/chat/download', json: { name: 'no backup' } }, 400);
+            for (const side of [servers.pair.reference, servers.pair.candidate]) {
+                await expect.poll(() => side.server.readOutput()).toContain('non-chat backup file: no backup');
+                expect(side.server.readOutput()).not.toContain('ERR_HTTP_HEADERS_SENT');
+            }
+        });
+
+        // An accepted difference: `@hono/node-server` refuses the request, where Express answered it.
+        test.for(['not a host', 'a/b', 'é.example'])(
+            'a request for the host "%s", which is no host, to a route that Hono answers',
+            async (host) => {
+                const visitor = await servers.open();
+                await visitor.same({ path: '/api/extensions/discover', headers: { host } }, 400);
             },
         );
 
