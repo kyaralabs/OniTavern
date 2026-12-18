@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import _ from 'lodash';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
+import { createRouter, getBody, getUpload, getUser, send, sendStatus } from '../routing.js';
 import { tryParse } from '../util.js';
 
 /**
@@ -34,18 +34,19 @@ export function readWorldInfoFile(directories, worldInfoName, allowDummy) {
     return worldInfo;
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/list', async (request, response) => {
+router.post('/list', async (c) => {
     try {
+        const { directories } = getUser(c);
         const data = [];
-        const jsonFiles = (await fs.promises.readdir(request.user.directories.worlds, { withFileTypes: true }))
+        const jsonFiles = (await fs.promises.readdir(directories.worlds, { withFileTypes: true }))
             .filter((file) => file.isFile() && path.extname(file.name).toLowerCase() === '.json')
             .sort((a, b) => a.name.localeCompare(b.name));
 
         for (const file of jsonFiles) {
             try {
-                const filePath = path.join(request.user.directories.worlds, file.name);
+                const filePath = path.join(directories.worlds, file.name);
                 const fileContents = await fs.promises.readFile(filePath, 'utf8');
                 const fileContentsParsed = tryParse(fileContents) || {};
                 const fileExtensions = fileContentsParsed?.extensions || {};
@@ -61,31 +62,35 @@ router.post('/list', async (request, response) => {
             }
         }
 
-        return response.send(data);
+        return send(c, data);
     } catch (err) {
         console.error('Error reading World Info directory:', err);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/get', (request, response) => {
-    if (!request.body?.name) {
-        return response.sendStatus(400);
+router.post('/get', (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body?.name) {
+        return sendStatus(c, 400);
     }
 
-    const file = readWorldInfoFile(request.user.directories, request.body.name, true);
+    const file = readWorldInfoFile(directories, body.name, true);
 
-    return response.send(file);
+    return send(c, file);
 });
 
-router.post('/delete', (request, response) => {
-    if (!request.body?.name) {
-        return response.sendStatus(400);
+router.post('/delete', (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body?.name) {
+        return sendStatus(c, 400);
     }
 
-    const worldInfoName = request.body.name;
+    const worldInfoName = body.name;
     const filename = sanitize(`${worldInfoName}.json`);
-    const pathToWorldInfo = path.join(request.user.directories.worlds, filename);
+    const pathToWorldInfo = path.join(directories.worlds, filename);
 
     if (!fs.existsSync(pathToWorldInfo)) {
         throw new Error(`World info file ${filename} doesn't exist.`);
@@ -93,20 +98,23 @@ router.post('/delete', (request, response) => {
 
     fs.unlinkSync(pathToWorldInfo);
 
-    return response.sendStatus(200);
+    return sendStatus(c, 200);
 });
 
-router.post('/import', (request, response) => {
-    if (!request.file) return response.sendStatus(400);
+router.post('/import', (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    const upload = getUpload(c);
+    if (!upload) return sendStatus(c, 400);
 
-    const filename = `${path.parse(sanitize(request.file.originalname)).name}.json`;
+    const filename = `${path.parse(sanitize(upload.originalname)).name}.json`;
 
     let fileContents;
 
-    if (request.body.convertedData) {
-        fileContents = request.body.convertedData;
+    if (body.convertedData) {
+        fileContents = body.convertedData;
     } else {
-        const pathToUpload = path.join(request.file.destination, request.file.filename);
+        const pathToUpload = path.join(upload.destination, upload.filename);
         fileContents = fs.readFileSync(pathToUpload, 'utf8');
         fs.unlinkSync(pathToUpload);
     }
@@ -117,41 +125,43 @@ router.post('/import', (request, response) => {
             throw new Error('File must contain a world info entries list');
         }
     } catch (err) {
-        return response.status(400).send('Is not a valid world info file');
+        return send(c, 'Is not a valid world info file', 400);
     }
 
-    const pathToNewFile = path.join(request.user.directories.worlds, filename);
+    const pathToNewFile = path.join(directories.worlds, filename);
     const worldName = path.parse(pathToNewFile).name;
 
     if (!worldName) {
-        return response.status(400).send('World file must have a name');
+        return send(c, 'World file must have a name', 400);
     }
 
     writeFileAtomicSync(pathToNewFile, fileContents);
-    return response.send({ name: worldName });
+    return send(c, { name: worldName });
 });
 
-router.post('/edit', (request, response) => {
-    if (!request.body) {
-        return response.sendStatus(400);
+router.post('/edit', (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body) {
+        return sendStatus(c, 400);
     }
 
-    if (!request.body.name) {
-        return response.status(400).send('World file must have a name');
+    if (!body.name) {
+        return send(c, 'World file must have a name', 400);
     }
 
     try {
-        if (!('entries' in request.body.data)) {
+        if (!('entries' in body.data)) {
             throw new Error('World info must contain an entries list');
         }
     } catch (err) {
-        return response.status(400).send('Is not a valid world info file');
+        return send(c, 'Is not a valid world info file', 400);
     }
 
-    const filename = sanitize(`${request.body.name}.json`);
-    const pathToFile = path.join(request.user.directories.worlds, filename);
+    const filename = sanitize(`${body.name}.json`);
+    const pathToFile = path.join(directories.worlds, filename);
 
-    writeFileAtomicSync(pathToFile, JSON.stringify(request.body.data, null, 4));
+    writeFileAtomicSync(pathToFile, JSON.stringify(body.data, null, 4));
 
-    return response.send({ ok: true });
+    return send(c, { ok: true });
 });

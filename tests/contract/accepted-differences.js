@@ -32,6 +32,7 @@ const MOVED = [
     'quick-replies',
     'speech',
     'themes',
+    'worldinfo',
 ];
 
 /**
