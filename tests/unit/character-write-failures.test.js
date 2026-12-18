@@ -1,0 +1,172 @@
+/**
+ * Starts the real server on a copy of the golden user data folder and checks what happens when a character card
+ * cannot be written: the route answers an error, and nothing that was saved before is moved or deleted.
+ *
+ * The write is made to fail with a character name too long for a file name (file systems stop at 255 bytes or
+ * characters), or with a stored card that is not a PNG.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+
+import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
+
+const FIXTURES = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data');
+const TEMPLATE = path.join(FIXTURES, 'default-user');
+const IMPORTS = path.join(FIXTURES, 'imports');
+
+/**
+ * A name as long as a file name can be, so that adding `.png` makes it too long.
+ * @param {string} letter A letter of its own for each test, so that no test sees what another left
+ */
+const tooLongName = (letter) => letter.repeat(255);
+
+describe('a character card that cannot be written', () => {
+    /** @type {string} */
+    let dataRoot;
+    /** @type {string} */
+    let charactersDir;
+    /** @type {string} */
+    let chatsDir;
+    /** @type {Awaited<ReturnType<typeof startServer>>} */
+    let server;
+    /** @type {ApiClient} */
+    let api;
+
+    /** @returns {string[]} The names of the saved characters, sorted */
+    const listCharacters = () => fs.readdirSync(charactersDir).sort();
+
+    beforeAll(async () => {
+        dataRoot = createDataRoot({ userTemplate: TEMPLATE });
+        charactersDir = path.join(dataRoot, 'default-user', 'characters');
+        chatsDir = path.join(dataRoot, 'default-user', 'chats');
+        server = await startServer({ dataRoot });
+        api = await new ApiClient(server.url).init();
+    }, 60_000);
+
+    afterAll(async () => {
+        await server?.stop();
+        if (dataRoot) {
+            fs.rmSync(dataRoot, { recursive: true, force: true });
+        }
+    });
+
+    test('rename answers an error, and keeps the character and its chats', async () => {
+        const cardBefore = fs.readFileSync(path.join(charactersDir, 'Mira.png'));
+        const charactersBefore = listCharacters();
+        const chatsBefore = fs.readdirSync(path.join(chatsDir, 'Mira'));
+        expect(chatsBefore.length).toBeGreaterThan(0);
+
+        const newName = tooLongName('R');
+        const response = await api.post('/api/characters/rename', { avatar_url: 'Mira.png', new_name: newName });
+
+        expect(response.status).toBe(500);
+        expect(listCharacters()).toEqual(charactersBefore);
+        expect(fs.readFileSync(path.join(charactersDir, 'Mira.png')).equals(cardBefore)).toBe(true);
+        expect(fs.readdirSync(path.join(chatsDir, 'Mira'))).toEqual(chatsBefore);
+        expect(fs.existsSync(path.join(chatsDir, newName))).toBe(false);
+    });
+
+    test.each([
+        ['avatar_url', { avatar_url: { name: 'Mira.png' }, new_name: 'Renamed' }],
+        ['new_name', { avatar_url: 'Mira.png', new_name: { name: 'Renamed' } }],
+    ])('rename answers 400 when %s is an object, and the server stays up', async (_field, body) => {
+        const charactersBefore = listCharacters();
+
+        const response = await api.post('/api/characters/rename', body);
+
+        expect(response.status).toBe(400);
+        expect(listCharacters()).toEqual(charactersBefore);
+        // The server still answers: before, the error stopped it.
+        const characters = await api.postJson('/api/characters/all');
+        expect(characters.map((/** @type {{ avatar: string }} */ x) => x.avatar)).toContain('Mira.png');
+    });
+
+    test('rename answers 400 for a name with no character that a file name allows', async () => {
+        const charactersBefore = listCharacters();
+
+        const response = await api.post('/api/characters/rename', { avatar_url: 'Mira.png', new_name: '/' });
+
+        // Before, the card was saved as `.png`, which the list of characters leaves out.
+        expect(response.status).toBe(400);
+        expect(listCharacters()).toEqual(charactersBefore);
+    });
+
+    test('create answers an error instead of the name of a character that was not saved', async () => {
+        const charactersBefore = listCharacters();
+
+        const response = await api.post('/api/characters/create', { ch_name: tooLongName('C') });
+
+        expect(response.status).toBe(500);
+        expect(listCharacters()).toEqual(charactersBefore);
+    });
+
+    test('import answers an error instead of the name of a character that was not saved', async () => {
+        const charactersBefore = listCharacters();
+        const form = new FormData();
+        form.append('avatar', new Blob([JSON.stringify({ name: tooLongName('I'), description: '' })]), 'card.json');
+        form.append('file_type', 'json');
+
+        const response = await api.post('/api/characters/import', form);
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ error: true });
+        expect(listCharacters()).toEqual(charactersBefore);
+    });
+
+    test('a CharX import keeps the sprites the character already has', async () => {
+        // Kestrel.charx holds a `joy` sprite, which replaces the one the character has when the import works.
+        const spritePath = path.join(charactersDir, 'Kestrel', 'joy.jpg');
+        fs.mkdirSync(path.dirname(spritePath), { recursive: true });
+        fs.writeFileSync(spritePath, 'the sprite the user had');
+        const form = new FormData();
+        form.append('avatar', new Blob([fs.readFileSync(path.join(IMPORTS, 'Kestrel.charx'))]), 'Kestrel.charx');
+        form.append('file_type', 'charx');
+        form.append('preserved_name', tooLongName('X'));
+
+        const response = await api.post('/api/characters/import', form);
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ error: true });
+        expect(fs.readdirSync(path.dirname(spritePath))).toEqual(['joy.jpg']);
+        expect(fs.readFileSync(spritePath, 'utf8')).toBe('the sprite the user had');
+    });
+
+    test('the routes that change a saved card answer an error when it can be read but not written', async () => {
+        // The longest name a file can have: the card can be read, but the temporary file that a save writes
+        // next to it has a longer name.
+        const avatar = `${'L'.repeat(251)}.png`;
+        const cardPath = path.join(charactersDir, avatar);
+        fs.copyFileSync(path.join(TEMPLATE, 'characters', 'Mira.png'), cardPath);
+        const cardBefore = fs.readFileSync(cardPath);
+
+        const merge = await api.post('/api/characters/merge-attributes', { avatar, data: { creator: 'Someone' } });
+        expect(merge.status).toBe(500);
+
+        const bulkMerge = await api.postJson('/api/characters/merge-attributes', {
+            avatars: [avatar, 'Bram.png'],
+            data: { data: { creator: 'Someone' } },
+        });
+        expect(bulkMerge).toEqual({ updated: ['Bram.png'], skipped: [], failed: [avatar] });
+
+        const editAttribute = await api.post('/api/characters/edit-attribute', {
+            avatar_url: avatar,
+            ch_name: 'Mira',
+            field: 'creator',
+            value: 'Someone',
+        });
+        expect(editAttribute.status).toBe(500);
+
+        expect(fs.readFileSync(cardPath).equals(cardBefore)).toBe(true);
+    });
+
+    test('edit answers an error when the stored card is not a PNG', async () => {
+        const brokenCard = Buffer.from('not a PNG');
+        fs.writeFileSync(path.join(charactersDir, 'Broken.png'), brokenCard);
+
+        const response = await api.post('/api/characters/edit', { ch_name: 'Broken', avatar_url: 'Broken.png' });
+
+        expect(response.status).toBe(500);
+        expect(fs.readFileSync(path.join(charactersDir, 'Broken.png')).equals(brokenCard)).toBe(true);
+    });
+});
