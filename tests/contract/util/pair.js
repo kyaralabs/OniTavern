@@ -160,14 +160,20 @@ async function describeData(side) {
     const state = await readDataState(side.dataRoot, side.dataCache);
     /** @type {Record<string, any>} */
     const described = {};
+    /** @type {string[]} */
+    const leftUploads = [];
     for (const [file, value] of Object.entries(state)) {
         if (UNCOMPARED_FILES.some((x) => x.test(file))) {
             continue;
         }
-        // An upload that was left behind has a random name.
-        const name = file.replace(/^_uploads\/[0-9a-f]{32}$/, '_uploads/<upload>');
-        described[name] = /^_storage\//.test(file) ? describeRecord(side, file) : value;
+        // An upload that was left behind has a random name: the ones that were left are told apart by what they hold.
+        if (/^_uploads\/[0-9a-f]{32}$/.test(file)) {
+            leftUploads.push(JSON.stringify(value));
+            continue;
+        }
+        described[file] = /^_storage\//.test(file) ? describeRecord(side, file) : value;
     }
+    leftUploads.sort().forEach((value, index) => (described[`_uploads/<upload ${index + 1}>`] = JSON.parse(value)));
     const text = JSON.stringify(described).replaceAll(JSON.stringify(side.dataRoot).slice(1, -1), '<dataRoot>');
     // The names of the files too: some hold the time they were made at.
     return normalizeVolatile(JSON.parse(text), { since: side.since });

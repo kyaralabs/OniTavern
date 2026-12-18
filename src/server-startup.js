@@ -88,7 +88,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/worldinfo', mount(worldInfoRouter));
     app.use('/api/stats', statsRouter);
     app.use('/api/backgrounds', mount(backgroundsRouter));
-    app.use('/api/sprites', spritesRouter);
+    app.use('/api/sprites', mount(spritesRouter));
     app.use('/api/content', contentManagerRouter);
     app.use('/api/settings', settingsRouter);
     app.use('/api/sd', stableDiffusionRouter);
