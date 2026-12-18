@@ -1,18 +1,19 @@
 import fetch from 'node-fetch';
-import express from 'express';
 
+import { createRouter, getBody, getUser, send, sendJson } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/caption-image', async (request, response) => {
+router.post('/caption-image', async (c) => {
     try {
-        const mimeType = request.body.image.split(';')[0].split(':')[1];
-        const base64Data = request.body.image.split(',')[1];
-        const baseUrl = request.body.reverse_proxy ? request.body.reverse_proxy : 'https://api.anthropic.com/v1';
+        const requestBody = getBody(c);
+        const mimeType = requestBody.image.split(';')[0].split(':')[1];
+        const base64Data = requestBody.image.split(',')[1];
+        const baseUrl = requestBody.reverse_proxy ? requestBody.reverse_proxy : 'https://api.anthropic.com/v1';
         const url = `${baseUrl}/messages`;
         const body = {
-            model: request.body.model,
+            model: requestBody.model,
             messages: [
                 {
                     role: 'user',
@@ -25,7 +26,7 @@ router.post('/caption-image', async (request, response) => {
                                 data: base64Data,
                             },
                         },
-                        { type: 'text', text: request.body.prompt },
+                        { type: 'text', text: requestBody.prompt },
                     ],
                 },
             ],
@@ -40,16 +41,16 @@ router.post('/caption-image', async (request, response) => {
             headers: {
                 'Content-Type': 'application/json',
                 'anthropic-version': '2023-06-01',
-                'x-api-key': request.body.reverse_proxy
-                    ? request.body.proxy_password
-                    : readSecret(request.user.directories, SECRET_KEYS.CLAUDE),
+                'x-api-key': requestBody.reverse_proxy
+                    ? requestBody.proxy_password
+                    : readSecret(getUser(c).directories, SECRET_KEYS.CLAUDE),
             },
         });
 
         if (!result.ok) {
             const text = await result.text();
             console.warn(`Claude API returned error: ${result.status} ${result.statusText}`, text);
-            return response.status(result.status).send({ error: true });
+            return send(c, { error: true }, result.status);
         }
 
         /** @type {any} */
@@ -58,12 +59,12 @@ router.post('/caption-image', async (request, response) => {
         console.debug('Claude response:', generateResponseJson);
 
         if (!caption) {
-            return response.status(500).send('No caption found');
+            return send(c, 'No caption found', 500);
         }
 
-        return response.json({ caption });
+        return sendJson(c, { caption });
     } catch (error) {
         console.error(error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
