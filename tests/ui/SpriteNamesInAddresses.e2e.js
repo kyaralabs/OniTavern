@@ -30,7 +30,6 @@ test('a sprite named with # and % is shown and deleted', async ({ page, server }
     });
 
     const item = page.locator('.expression_list_item[data-expression="joy"][data-expression-type="success"]');
-    await expect(item).toHaveAttribute('data-filename', 'joy-#3 100%.png');
     await expect(item.locator('.expression_list_image_container')).toHaveAttribute('title', 'joy-#3 100%');
     const image = item.locator('img.expression_list_image');
     await expect

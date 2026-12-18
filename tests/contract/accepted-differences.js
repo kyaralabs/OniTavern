@@ -183,19 +183,18 @@ export const ACCEPTED_DIFFERENCES = [
         settle(reference, candidate) {
             const before = reference.body?.json;
             const after = candidate.body?.json;
-            /** @type {(address: string) => string} */
-            const unescape = (address) => address.replace(/%(23|25|3F|5C)/gi, (escape) => decodeURIComponent(escape));
+            /** @type {(address: string) => string} The address of the reference, escaped: its time stays the query */
+            const escaped = (address) => {
+                const [, file = address, time = ''] = /^(.*?)(\?t=\d+)?$/.exec(address) ?? [];
+                return file.replace(/[%#?\\]/g, (character) => encodeURIComponent(character)) + time;
+            };
             const onlyEscaped =
                 Array.isArray(before) &&
                 Array.isArray(after) &&
                 before.length === after.length &&
-                after.some((sprite, index) => sprite.path !== before[index].path) &&
-                after.every(
-                    (sprite, index) =>
-                        sprite.label === before[index].label && unescape(sprite.path) === before[index].path,
-                );
+                after.every((sprite, index) => sprite?.path === escaped(String(before[index]?.path)));
             if (onlyEscaped && reference.headers && candidate.headers) {
-                reference.body = structuredClone(candidate.body);
+                before.forEach((sprite, index) => (sprite.path = after[index].path));
                 reference.headers['content-length'] = candidate.headers['content-length'];
             }
         },
