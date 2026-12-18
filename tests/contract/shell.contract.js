@@ -175,6 +175,25 @@ describe('the default config, on the golden data', () => {
             expect(JSON.parse(settings.json.settings)).toEqual(stored);
         }
 
+        test('settings that cannot be written: the answer says so', async () => {
+            const visitor = await servers.open();
+            /** @type {(side: { userDirectory: string }) => string} */
+            const file = (side) => path.join(side.userDirectory, 'settings.json');
+            // With a folder where the file is, the server cannot put the new settings there.
+            servers.pair.eachSide((side) => {
+                fs.renameSync(file(side), `${file(side)}.kept`);
+                fs.mkdirSync(file(side));
+            });
+            try {
+                await visitor.same({ path: save, json: { a: 1 } }, 500);
+            } finally {
+                servers.pair.eachSide((side) => {
+                    fs.rmdirSync(file(side));
+                    fs.renameSync(`${file(side)}.kept`, file(side));
+                });
+            }
+        });
+
         test('JSON', async () => {
             const visitor = await servers.open();
             const value = { a: 1, b: { c: ['d', null, 2.5] }, 'é ☂': 'Zoë', empty: '' };

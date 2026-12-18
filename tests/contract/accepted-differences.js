@@ -76,4 +76,20 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'When the settings could not be written, the answer was 200 with the error in it, paths of the server ' +
+            'included, and the browser took the settings as saved. The answer is now 500, which the browser shows ' +
+            'as a failure. Decided with the plan of the move to Hono (fix on Express first).',
+        routes: /^POST \/api\/settings\/save$/,
+        settle(reference, candidate) {
+            // Only where the reference answered with an error of the file system, and the candidate with no more
+            // than the name of the status.
+            const plain = candidate.status === 500 && candidate.body?.text === 'Internal Server Error';
+            if (reference.status === 200 && reference.body?.json?.syscall && plain) {
+                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+                Object.assign(reference, structuredClone(candidate));
+            }
+        },
+    },
 ];
