@@ -19,6 +19,8 @@ const mock = new URL(String(process.env.CONTRACT_OUTBOUND_MOCK));
 /** The connections to the mock. The server's own agents are for the addresses the requests were meant for. */
 const agent = new http.Agent();
 const originalRequest = http.request;
+/** How many requests the server has made. Each carries its number: the mock gets the ones made together in any order. */
+let made = 0;
 
 /**
  * @param {'http:' | 'https:'} protocol Protocol of the module that was called
@@ -43,6 +45,7 @@ function toMock(protocol) {
                 ? Object.fromEntries(options.headers)
                 : { ...options.headers };
             headers['x-contract-target'] = target;
+            headers['x-contract-order'] = String(++made);
             return originalRequest.call(
                 http,
                 {
@@ -83,6 +86,7 @@ globalThis.fetch = (input, init) => {
     const target = new URL(request.url);
     const headers = new Headers(request.headers);
     headers.set('x-contract-target', target.href);
+    headers.set('x-contract-order', String(++made));
     const address = new URL(mock);
     address.pathname = target.pathname;
     address.search = target.search;

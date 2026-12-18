@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
  */
 
 /** Headers that say nothing about what the server asked for: they describe the connection to the mock. */
-const CONNECTION_HEADERS = ['host', 'connection', 'x-contract-target'];
+const CONNECTION_HEADERS = ['host', 'connection', 'x-contract-target', 'x-contract-order'];
 
 /**
  * @param {Buffer} body Body of a request
@@ -55,8 +55,12 @@ function describeBody(body, type) {
 export class OutboundMock {
     /** @type {import('node:http').Server} */
     #server;
-    /** @type {OutboundRequest[]} The requests received, in order */
+    /** @type {OutboundRequest[]} The requests received, in the order in which they came */
     #requests = [];
+    /** @type {WeakMap<OutboundRequest, number>} The number the server gave each request when it made it */
+    #orders = new WeakMap();
+    /** @type {Set<import('node:stream').Duplex>} The connections that the server opened and sent no request on yet */
+    #connecting = new Set();
     /** @type {(() => void)[]} Called when a request comes, or when one gets its answer or is dropped */
     #watchers = [];
     /** @type {Promise<void>} */
@@ -74,6 +78,7 @@ export class OutboundMock {
         this.#server = http.createServer((incoming, response) => {
             const headers = { ...incoming.headers };
             const url = String(headers['x-contract-target']);
+            const order = Number(headers['x-contract-order']);
             const type = headers['content-type'] ?? '';
             CONNECTION_HEADERS.forEach((name) => delete headers[name]);
             if (headers['content-type']) {
@@ -83,6 +88,8 @@ export class OutboundMock {
             /** @type {OutboundRequest} */
             const request = { method: String(incoming.method), url, headers, state: 'open' };
             this.#requests.push(request);
+            this.#orders.set(request, order);
+            this.#connecting.delete(incoming.socket);
             // The answer of the test that was running when the request came, not of the one after it.
             const answer = this.answer;
             response.on('close', () => {
@@ -102,6 +109,14 @@ export class OutboundMock {
                     response.writeHead(404, { 'content-type': 'application/json' });
                     response.end(JSON.stringify({ error: { message: 'The mock has no answer for this request.' } }));
                 }
+            });
+        });
+        // A request that the server has sent is on a connection before the mock reads it.
+        this.#server.on('connection', (socket) => {
+            this.#connecting.add(socket);
+            socket.on('close', () => {
+                this.#connecting.delete(socket);
+                this.#changed();
             });
         });
         await new Promise((resolve) => this.#server.listen(0, '127.0.0.1', () => resolve(undefined)));
@@ -142,13 +157,19 @@ export class OutboundMock {
     }
 
     /**
-     * Gives the requests received, as they are now, and forgets them. Waits first until none is `open`: a request
-     * that the server leaves open for five seconds is given as `open`.
+     * Gives the requests received, as they are now, in the order in which the server made them, and forgets them.
+     * Waits first until none is `open` and none is still on its way: a request that the server leaves open for five
+     * seconds is given as `open`. A server that asks two machines at once, and answers when the first has failed,
+     * has sent the second request by then, and the mock may not have read it yet.
      * @returns {Promise<OutboundRequest[]>}
      */
     async takeRequests() {
-        await this.#until(() => this.#requests.every((request) => request.state !== 'open'), 5_000);
-        const requests = structuredClone(this.#requests.splice(0));
+        const haveCome = () =>
+            this.#connecting.size === 0 && this.#requests.every((request) => request.state !== 'open');
+        await this.#until(haveCome, 5_000);
+        /** @type {(request: OutboundRequest) => number} */
+        const orderOf = (request) => this.#orders.get(request) ?? 0;
+        const requests = structuredClone(this.#requests.splice(0).sort((a, b) => orderOf(a) - orderOf(b)));
         // Whatever still waits for the test would wait for ever.
         this.release();
         this.#hold();
