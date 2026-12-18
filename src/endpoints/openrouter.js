@@ -1,15 +1,15 @@
-import express from 'express';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
+import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { OPENROUTER_HEADERS } from '../constants.js';
 
-export const router = express.Router();
+export const router = createRouter();
 const API_OPENROUTER = 'https://openrouter.ai/api/v1';
 
-router.post('/models/providers', async (req, res) => {
+router.post('/models/providers', async (c) => {
     try {
-        const { model } = req.body;
+        const { model } = getBody(c);
         const response = await fetch(`${API_OPENROUTER}/models/${model}/endpoints`, {
             method: 'GET',
             headers: {
@@ -18,7 +18,7 @@ router.post('/models/providers', async (req, res) => {
         });
 
         if (!response.ok) {
-            return res.json([]);
+            return sendJson(c, []);
         }
 
         /** @type {any} */
@@ -26,10 +26,10 @@ router.post('/models/providers', async (req, res) => {
         const endpoints = data?.data?.endpoints || [];
         const providerNames = endpoints.map((e) => e.provider_name);
 
-        return res.json(providerNames);
+        return sendJson(c, providerNames);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
@@ -73,49 +73,49 @@ async function fetchModelsByModality(endpoint, inputModality, outputModality, ma
     return typeof mapFn === 'function' ? filtered.map(mapFn) : filtered;
 }
 
-router.post('/models/multimodal', async (_req, res) => {
+router.post('/models/multimodal', async (c) => {
     try {
         const models = await fetchModelsByModality('/models', 'image', 'text', (m) => m.id);
-        return res.json(models);
+        return sendJson(c, models);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/models/embedding', async (_req, res) => {
+router.post('/models/embedding', async (c) => {
     try {
         const models = await fetchModelsByModality('/models', 'text', 'embeddings', (m) => ({
             id: m.id,
             name: m.name,
         }));
-        return res.json(models);
+        return sendJson(c, models);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/models/image', async (_req, res) => {
+router.post('/models/image', async (c) => {
     try {
         const models = await fetchModelsByModality('/models', 'text', 'image', (m) => ({
             value: m.id,
             text: m.name || m.id,
         }));
-        return res.json(models);
+        return sendJson(c, models);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/credits', async (req, res) => {
+router.post('/credits', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.OPENROUTER);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.OPENROUTER);
 
         if (!key) {
             console.warn('OpenRouter API key not found');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const response = await fetch(`${API_OPENROUTER}/credits`, {
@@ -128,7 +128,7 @@ router.post('/credits', async (req, res) => {
 
         if (!response.ok) {
             console.warn('OpenRouter credits request failed', response.statusText);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
@@ -137,28 +137,29 @@ router.post('/credits', async (req, res) => {
         const totalUsage = data.data?.total_usage ?? 0;
         const remaining = totalCredits - totalUsage;
 
-        return res.json({ remaining, total_credits: totalCredits, total_usage: totalUsage });
+        return sendJson(c, { remaining, total_credits: totalCredits, total_usage: totalUsage });
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/image/generate', async (req, res) => {
+router.post('/image/generate', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.OPENROUTER);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.OPENROUTER);
 
         if (!key) {
             console.warn('OpenRouter API key not found');
-            return res.status(400).json({ error: 'OpenRouter API key not found' });
+            return sendJson(c, { error: 'OpenRouter API key not found' }, 400);
         }
 
-        console.debug('OpenRouter image generation request', req.body);
+        const body = getBody(c);
+        console.debug('OpenRouter image generation request', body);
 
-        const { model, prompt } = req.body;
+        const { model, prompt } = body;
 
         if (!model || !prompt) {
-            return res.status(400).json({ error: 'Model and prompt are required' });
+            return sendJson(c, { error: 'Model and prompt are required' }, 400);
         }
 
         const response = await fetch(`${API_OPENROUTER}/chat/completions`, {
@@ -178,14 +179,14 @@ router.post('/image/generate', async (req, res) => {
                 ],
                 modalities: ['image'],
                 image_config: {
-                    aspect_ratio: req.body.aspect_ratio || '1:1',
+                    aspect_ratio: body.aspect_ratio || '1:1',
                 },
             }),
         });
 
         if (!response.ok) {
             console.warn('OpenRouter image generation failed', await response.text());
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
@@ -195,14 +196,14 @@ router.post('/image/generate', async (req, res) => {
 
         if (!imageUrl) {
             console.warn('No image URL found in OpenRouter response', data);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const [mimeType, base64Data] = /^data:(.*);base64,(.*)$/.exec(imageUrl)?.slice(1) || [];
 
         if (!mimeType || !base64Data) {
             console.warn('Invalid image data format', imageUrl);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const result = {
@@ -210,9 +211,9 @@ router.post('/image/generate', async (req, res) => {
             image: base64Data,
         };
 
-        return res.json(result);
+        return sendJson(c, result);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
