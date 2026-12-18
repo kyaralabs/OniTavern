@@ -19,7 +19,6 @@ import Negotiator from 'negotiator';
 import open, { apps } from 'open';
 
 // local library imports
-import './fetch-patch.js';
 import { serverDirectory } from './server-directory.js';
 
 import { serverEvents, EVENT_NAMES } from './server-events.js';
@@ -367,7 +366,36 @@ async function preSetupTasks() {
     });
 
     removeWebpackCache(globalThis.DATA_ROOT);
+    reportModelCache(globalThis.DATA_ROOT);
     libBundle = await buildLibBundle();
+}
+
+/**
+ * Says where the models that OniTavern used to download for its own captioning, classification, embeddings and
+ * speech are, if any are left. They take space, but they are the user's files, so they are never deleted here.
+ * @param {string} dataRoot Data root directory
+ */
+function reportModelCache(dataRoot) {
+    const cachePath = path.join(dataRoot, '_cache');
+    // The models are in one folder per Hugging Face account, such as Xenova. The folder is shared: downloaded
+    // tokenizers are files in it, and the character cache is its `characters` folder.
+    let modelFolders;
+    try {
+        modelFolders = fs
+            .readdirSync(cachePath, { withFileTypes: true })
+            .filter((entry) => entry.isDirectory() && entry.name !== 'characters')
+            .map((entry) => path.join(cachePath, entry.name));
+    } catch {
+        return;
+    }
+
+    if (modelFolders.length === 0) {
+        return;
+    }
+
+    console.log(
+        `These folders may hold models downloaded by older versions: ${color.yellow(modelFolders.join(', '))}. OniTavern no longer uses them, so you can delete the ones that hold models.`,
+    );
 }
 
 /**

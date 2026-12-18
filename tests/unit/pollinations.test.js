@@ -5,7 +5,6 @@ import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock('node-fetch', () => ({ default: fetchMock }));
-vi.mock('../../src/transformers.js', () => ({ getPipeline: vi.fn() }));
 vi.mock('../../src/endpoints/secrets.js', () => ({
     readSecret: vi.fn(),
     SECRET_KEYS: {},
