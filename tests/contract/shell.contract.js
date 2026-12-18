@@ -131,7 +131,10 @@ describe('the default config, on the golden data', () => {
 
         test('a request without the token, or with a wrong one', async () => {
             const visitor = await servers.open();
-            await visitor.same({ path: '/api/settings/get', json: {}, csrf: false }, 403);
+            const refused = await visitor.same({ path: '/api/settings/get', json: {}, csrf: false }, 403);
+            // Before the body is read: one that cannot be read changes nothing.
+            const unsound = { body: '{"a":', headers: { 'content-type': 'application/json' }, csrf: false };
+            expect((await visitor.same({ path: '/api/settings/get', ...unsound }, 403)).body).toEqual(refused.body);
             await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': 'wrong' } }, 403);
             await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': '' } }, 403);
             // The token of a session is of no use without the cookie of that session.
