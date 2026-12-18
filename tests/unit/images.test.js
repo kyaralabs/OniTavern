@@ -1,13 +1,15 @@
 /**
- * Checks the rules of the images module: which formats it reads, how it turns, crops and limits a picture, and
- * what the PNG it stores keeps.
+ * Checks the rules of the images module: which formats it reads, how it turns, crops and limits a picture, what
+ * the PNG it stores keeps, how it makes a thumbnail, and what it takes for the average colour and for an animation.
  */
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import sharp from 'sharp';
 import * as BMP from 'bmp-ts';
+import extract from 'png-chunks-extract';
 
-import { avatarToPng, checkImages } from '../../src/images.js';
+import { avatarToPng, checkImages, describePicture, isAnimated, makeThumbnail } from '../../src/images.js';
 import encode from '../../src/png/encode.js';
 
 const WIDTH = 30;
@@ -131,6 +133,81 @@ function withProfile(jpeg, profile) {
     const head = Buffer.from([0xff, 0xe2, 0, 0]);
     head.writeUInt16BE(2 + name.length + profile.length, 2);
     return Buffer.concat([jpeg.subarray(0, start), head, name, profile, jpeg.subarray(end)]);
+}
+
+/**
+ * @param {Buffer} png PNG file without a colour profile
+ * @param {Buffer} profile Colour profile to give it
+ * @returns {Buffer} The PNG with that profile
+ */
+function pngWithProfile(png, profile) {
+    const [header, ...rest] = extract(new Uint8Array(png));
+    const data = Buffer.concat([Buffer.from('icc\0\0', 'latin1'), zlib.deflateSync(profile)]);
+    return Buffer.from(encode([header, { name: 'iCCP', data }, ...rest]));
+}
+
+/** @returns {Promise<Buffer>} The sRGB colour profile */
+async function srgbProfile() {
+    const { icc } = await sharp(await picture().withIccProfile('srgb').png().toBuffer()).metadata();
+    return /** @type {Buffer} */ (icc);
+}
+
+/** @returns {Buffer} A colour profile for grey, in which a sample is proportional to the light */
+function linearGreyProfile() {
+    // A header of 128 bytes, the list of the two tags, the white point and a curve without points.
+    const profile = Buffer.alloc(128 + 4 + 2 * 12 + 20 + 12);
+    const white = [0xf6d6, 0x10000, 0xd32d];
+    profile.writeUInt32BE(profile.length, 0);
+    profile.writeUInt32BE(0x02100000, 8);
+    profile.write('mntrGRAYXYZ ', 12, 'latin1');
+    profile.write('acsp', 36, 'latin1');
+    white.forEach((value, index) => profile.writeUInt32BE(value, 68 + index * 4));
+    profile.writeUInt32BE(2, 128);
+    profile.write('wtpt', 132, 'latin1');
+    profile.writeUInt32BE(156, 136);
+    profile.writeUInt32BE(20, 140);
+    profile.write('kTRC', 144, 'latin1');
+    profile.writeUInt32BE(176, 148);
+    profile.writeUInt32BE(12, 152);
+    profile.write('XYZ ', 156, 'latin1');
+    white.forEach((value, index) => profile.writeUInt32BE(value, 164 + index * 4));
+    profile.write('curv', 176, 'latin1');
+    return profile;
+}
+
+/**
+ * @param {3|4} channels 3 for RGB, 4 for RGBA
+ * @returns {Promise<Buffer>} An opaque PNG of 16 bits with the sRGB profile, of columns of one pixel that are red
+ * and cyan in turn: grey, once they are mixed in sRGB
+ */
+async function stripesOf16Bits(channels) {
+    const samples = new Uint16Array(64 * 64 * channels).fill(65535);
+    for (let pixel = 0; pixel < 64 * 64; pixel++) {
+        samples.set(pixel % 2 === 0 ? [65535, 0, 0] : [0, 65535, 65535], pixel * channels);
+    }
+    const png = await sharp(samples, { raw: { width: 64, height: 64, channels } })
+        .toColourspace('rgb16')
+        .png()
+        .toBuffer();
+    return pngWithProfile(png, await srgbProfile());
+}
+
+/** @returns {Promise<Buffer>} A grey PNG of 16 bits with a profile in which its grey is the `#898989` of sRGB */
+async function greyOf16Bits() {
+    const png = await sharp(new Uint16Array(32 * 32).fill(0x4040), { raw: { width: 32, height: 32, channels: 1 } })
+        .toColourspace('grey16')
+        .png()
+        .toBuffer();
+    return pngWithProfile(png, linearGreyProfile());
+}
+
+/**
+ * @param {ArrayLike<number>} color Red, green and blue
+ * @param {ArrayLike<number>} expected Red, green and blue
+ * @returns {number} By how many steps the colour is off, for the one of red, green and blue that is most off
+ */
+function stepsOff(color, expected) {
+    return Math.max(...[0, 1, 2].map((channel) => Math.abs(color[channel] - expected[channel])));
 }
 
 /**
@@ -516,6 +593,330 @@ describe('avatarToPng', () => {
         expect(avatar.density).toBe(300);
         expect(avatar.exif).toBeUndefined();
         expect(avatar.xmp).toBeUndefined();
+    });
+});
+
+describe('makeThumbnail', () => {
+    const SIZE = { width: 12, height: 18, quality: 95 };
+
+    test('cuts a picture to the size that is asked for, as a JPEG', async () => {
+        const thumbnail = await makeThumbnail(await picture().png().toBuffer(), SIZE);
+
+        expect(await sharp(thumbnail).metadata()).toMatchObject({ format: 'jpeg', width: 12, height: 18 });
+    });
+
+    test('keeps the shape of a picture when asked, with as many pixels as the size makes', async () => {
+        const thumbnail = await makeThumbnail(await picture().png().toBuffer(), {
+            width: 160,
+            height: 90,
+            keepsShape: true,
+            quality: 95,
+        });
+
+        // 147 × 98 is the shape of 30 × 20, and about the 14400 pixels of 160 × 90.
+        expect(await sharp(thumbnail).metadata()).toMatchObject({ width: 147, height: 98 });
+    });
+
+    test('turns a picture as browsers do', async () => {
+        const turned = await picture().withMetadata({ orientation: 6 }).jpeg().toBuffer();
+
+        const thumbnail = await makeThumbnail(turned, { width: 160, height: 90, keepsShape: true, quality: 95 });
+
+        expect(await sharp(thumbnail).metadata()).toMatchObject({ width: 98, height: 147 });
+    });
+
+    test('keeps one pixel across of a picture that is very long and thin', async () => {
+        const thin = sharp({ create: { width: 60_000, height: 1, channels: 3, background: '#4080c0' } });
+
+        const thumbnail = await makeThumbnail(await thin.png().toBuffer(), {
+            width: 160,
+            height: 90,
+            keepsShape: true,
+            quality: 95,
+        });
+
+        expect(await sharp(thumbnail).metadata()).toMatchObject({ width: 29394, height: 1 });
+    });
+
+    describe('of a picture that is transparent on the left and half transparent on the right', () => {
+        const pixels = Buffer.alloc(24 * 36 * 4);
+        for (let offset = 0; offset < pixels.length; offset += 4) {
+            const isLeft = (offset / 4) % 24 < 12;
+            pixels.set(isLeft ? [255, 255, 255, 0] : [200, 100, 50, 128], offset);
+        }
+        const file = sharp(pixels, { raw: { width: 24, height: 36, channels: 4 } })
+            .png()
+            .toBuffer();
+
+        /**
+         * @param {Buffer} pixel Pixel of a thumbnail
+         * @param {number[]} expected The values it should have
+         * @returns {number} How far the pixel is from them, at most
+         */
+        const distance = (pixel, expected) =>
+            Math.max(...expected.map((value, index) => Math.abs(pixel[index] - value)));
+
+        test('draws it on black in a JPEG', async () => {
+            const thumbnail = await decode(await makeThumbnail(await file, SIZE));
+
+            expect(thumbnail.channels).toBe(3);
+            // The white that the transparent pixels hide does not show, and the colour is half as bright.
+            expect(distance(thumbnail.pixels.subarray(0, 3), [0, 0, 0])).toBeLessThan(8);
+            expect(distance(thumbnail.pixels.subarray(11 * 3, 12 * 3), [100, 50, 25])).toBeLessThan(8);
+        });
+
+        test('keeps its transparency in a PNG', async () => {
+            const thumbnail = await decode(await makeThumbnail(await file, { ...SIZE, isPng: true }));
+
+            expect(thumbnail.channels).toBe(4);
+            expect(thumbnail.pixels[3]).toBe(0);
+            expect(distance(thumbnail.pixels.subarray(11 * 4, 12 * 4), [200, 100, 50, 128])).toBeLessThan(2);
+        });
+    });
+
+    test('gives the same thumbnail for the same pixels, whatever the format of the file', async () => {
+        // A WebP that is shrunk while it loads comes out different from the same picture shrunk after.
+        const large = picture().resize(240, 160, { kernel: 'nearest' });
+        const options = { width: 24, height: 16, isPng: true, quality: 95 };
+
+        const fromWebp = await makeThumbnail(await large.clone().webp({ lossless: true }).toBuffer(), options);
+        const fromPng = await makeThumbnail(await large.clone().png().toBuffer(), options);
+
+        expect((await decode(fromWebp)).pixels).toEqual((await decode(fromPng)).pixels);
+    });
+
+    test.each([
+        ['RGB', 3],
+        ['RGBA', 4],
+    ])('mixes in sRGB the colours of an %s picture of 16 bits with a colour profile', async (_what, channels) => {
+        const stripes = await stripesOf16Bits(/** @type {3|4} */ (channels));
+        expect(await sharp(stripes).metadata()).toMatchObject({ depth: 'ushort', hasProfile: true });
+
+        const thumbnail = await makeThumbnail(stripes, { width: 16, height: 16, isPng: true, quality: 95 });
+
+        const { pixels } = await decode(thumbnail);
+        expect(stepsOff(pixels.subarray(0, 3), [128, 128, 128])).toBeLessThanOrEqual(1);
+        expect(stepsOff(pixels.subarray(pixels.length - channels), [128, 128, 128])).toBeLessThanOrEqual(1);
+    });
+
+    test('converts a grey picture of 16 bits as its colour profile says', async () => {
+        const grey = await greyOf16Bits();
+        expect(await sharp(grey).metadata()).toMatchObject({ depth: 'ushort', space: 'grey16', hasProfile: true });
+
+        const thumbnail = await makeThumbnail(grey, { width: 16, height: 16, isPng: true, quality: 95 });
+
+        expect(stepsOff((await decode(thumbnail)).pixels, [137, 137, 137])).toBeLessThanOrEqual(1);
+    });
+
+    test('keeps nothing of what the file said about the picture', async () => {
+        const tagged = await picture()
+            .withExif({ IFD0: { Copyright: 'Somebody' } })
+            .withIccProfile('p3')
+            .jpeg()
+            .toBuffer();
+
+        const { exif, icc } = await sharp(await makeThumbnail(tagged, SIZE)).metadata();
+
+        expect({ exif, icc }).toEqual({ exif: undefined, icc: undefined });
+    });
+});
+
+describe('describePicture', () => {
+    /**
+     * @param {Buffer} file Picture file
+     * @returns {Promise<string>} Its average colour
+     */
+    const averageColor = async (file) => (await describePicture(file)).averageColor;
+
+    /**
+     * @param {string} color Colour, such as `#a0b1c2`
+     * @param {ArrayLike<number>} expected Red, green and blue
+     * @returns {number} By how many steps the colour is off, for the one of red, green and blue that is most off
+     */
+    const colorStepsOff = (color, expected) => stepsOff(Buffer.from(color.slice(1), 'hex'), expected);
+
+    /**
+     * @param {number} width Width
+     * @param {number} height Height
+     * @param {number[]} left Colour of the left half, with its opacity
+     * @param {number[]} right Colour of the right half, with its opacity
+     * @returns {Promise<Buffer>} PNG of the two halves
+     */
+    function halves(width, height, left, right) {
+        const pixels = Buffer.alloc(width * height * 4);
+        for (let offset = 0; offset < pixels.length; offset += 4) {
+            pixels.set((offset / 4) % width < width / 2 ? left : right, offset);
+        }
+        return sharp(pixels, { raw: { width, height, channels: 4 } })
+            .png()
+            .toBuffer();
+    }
+
+    test.each([
+        ['small', 8, 4],
+        ['large', 640, 400],
+    ])('gives the mean of the pixels of a %s picture', async (_what, width, height) => {
+        expect(await averageColor(await halves(width, height, [0, 0, 0, 255], [200, 100, 50, 255]))).toBe('#643219');
+    });
+
+    test('counts a pixel for as much as it is opaque', async () => {
+        // The green does not show at all, and the blue shows half as much as the red.
+        const file = await halves(640, 400, [0, 255, 0, 0], [0, 0, 0, 0]);
+        expect(await averageColor(file)).toBe('#000000');
+        expect(await averageColor(await halves(640, 400, [0, 255, 0, 0], [255, 0, 0, 255]))).toBe('#ff0000');
+        expect(await averageColor(await halves(640, 400, [0, 0, 255, 128], [255, 0, 0, 255]))).toBe('#aa0055');
+    });
+
+    test('gives the colour of a picture that is nearly transparent', async () => {
+        const faint = [203, 101, 50, 5];
+
+        expect(colorStepsOff(await averageColor(await halves(640, 400, faint, faint)), faint)).toBeLessThanOrEqual(1);
+    });
+
+    test('gives the colour of a few opaque pixels among transparent ones', async () => {
+        const pixels = Buffer.alloc(640 * 640 * 4);
+        for (let y = 0; y < 640; y += 20) {
+            for (let x = 0; x < 640; x += 20) {
+                pixels.fill(255, (y * 640 + x) * 4, (y * 640 + x + 1) * 4);
+            }
+        }
+        const sparse = await sharp(pixels, { raw: { width: 640, height: 640, channels: 4 } })
+            .png()
+            .toBuffer();
+
+        expect(await averageColor(sparse)).toBe('#ffffff');
+    });
+
+    test('gives a CMYK picture with a transparency channel the colour of its thumbnail', async () => {
+        // Black ink alone, and a fifth channel that is the transparency.
+        const inks = Buffer.alloc(8 * 8 * 4);
+        for (let offset = 0; offset < inks.length; offset += 4) {
+            inks[offset + 3] = 255;
+        }
+        const cmyk = await sharp(inks, { raw: { width: 8, height: 8, channels: 4 } })
+            .joinChannel(Buffer.alloc(8 * 8, 255), { raw: { width: 8, height: 8, channels: 1 } })
+            .toColourspace('cmyk')
+            .tiff({ compression: 'none' })
+            .toBuffer();
+        expect(await sharp(cmyk).metadata()).toMatchObject({ space: 'cmyk', channels: 5 });
+
+        const thumbnail = await makeThumbnail(cmyk, {
+            width: 8,
+            height: 8,
+            keepsShape: true,
+            isPng: true,
+            quality: 95,
+        });
+        expect(
+            colorStepsOff(await averageColor(cmyk), await sharp(thumbnail).removeAlpha().raw().toBuffer()),
+        ).toBeLessThanOrEqual(1);
+    });
+
+    test('gives a picture with transparency and a colour profile its colour in sRGB', async () => {
+        /**
+         * @param {number[]} color Red, green, blue and opacity, in sRGB
+         * @param {'srgb'|'p3'} profile Profile to store the picture with
+         * @returns {Promise<Buffer>} A PNG of that colour, stored with that profile
+         */
+        const tagged = ([red, green, blue, alpha], profile) =>
+            sharp({ create: { width: 64, height: 64, channels: 4, background: { r: red, g: green, b: blue, alpha } } })
+                .withIccProfile(profile)
+                .png()
+                .toBuffer();
+        const green = await tagged([0, 255, 0, 1], 'srgb');
+        expect((await sharp(green).metadata()).icc).toBeDefined();
+
+        expect(await averageColor(green)).toBe('#00ff00');
+        expect(
+            colorStepsOff(await averageColor(await tagged([200, 100, 50, 0.5], 'srgb')), [200, 100, 50]),
+        ).toBeLessThanOrEqual(1);
+        // The 8 bits of the file do not hold this colour exactly in the colours of that profile.
+        expect(
+            colorStepsOff(await averageColor(await tagged([200, 100, 50, 0.5], 'p3')), [200, 100, 50]),
+        ).toBeLessThanOrEqual(2);
+        expect(
+            colorStepsOff(await averageColor(await tagged([203, 101, 50, 5 / 255], 'srgb')), [203, 101, 50]),
+        ).toBeLessThanOrEqual(1);
+    });
+
+    test('gives a picture of 16 bits with a colour profile the colour of its thumbnail', async () => {
+        const grey = [128, 128, 128];
+
+        expect(colorStepsOff(await averageColor(await stripesOf16Bits(3)), grey)).toBeLessThanOrEqual(1);
+        expect(colorStepsOff(await averageColor(await stripesOf16Bits(4)), grey)).toBeLessThanOrEqual(1);
+        expect(colorStepsOff(await averageColor(await greyOf16Bits()), [137, 137, 137])).toBeLessThanOrEqual(1);
+    });
+
+    test('gives the size of a picture once it is turned', async () => {
+        const turned = await picture().withMetadata({ orientation: 6 }).png().toBuffer();
+
+        expect(await describePicture(turned)).toMatchObject({ width: HEIGHT, height: WIDTH });
+    });
+
+    test('reads a grey picture', async () => {
+        const grey = await sharp(Buffer.alloc(6 * 4, 73), { raw: { width: 6, height: 4, channels: 1 } })
+            .toColourspace('b-w')
+            .png()
+            .toBuffer();
+        expect((await sharp(grey).metadata()).channels).toBe(1);
+
+        expect(await averageColor(grey)).toBe('#494949');
+    });
+
+    test('refuses a file that is not a picture', async () => {
+        await expect(describePicture(Buffer.from('not a picture'))).rejects.toThrow();
+    });
+});
+
+describe('isAnimated', () => {
+    const header = { name: 'IHDR', data: Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]) };
+    const animation = { name: 'acTL', data: Buffer.from([0, 0, 0, 2, 0, 0, 0, 0]) };
+    const rows = { name: 'IDAT', data: Buffer.from('789c63f8cfc0000003010100', 'hex') };
+    const end = { name: 'IEND', data: Buffer.alloc(0) };
+    /** @param {string} text Text of a comment */
+    const comment = (text) => ({ name: 'tEXt', data: Buffer.from(`Comment\0${text}`, 'latin1') });
+    /** @param {{ name: string, data: Uint8Array }[]} chunks PNG chunks */
+    const png = (chunks) => Buffer.from(encode(chunks));
+
+    test.each([
+        ['that says so at its start', [header, animation, rows, end]],
+        ['that says so after a long text', [header, comment('x'.repeat(500)), animation, rows, end]],
+    ])('finds an animated PNG %s', (_what, chunks) => {
+        expect(isAnimated(png(chunks))).toBe(true);
+    });
+
+    test.each([
+        ['with no animation', [header, rows, end]],
+        ['whose text holds the name of the animation chunk', [header, comment('acTL'), rows, end]],
+        // Browsers show such a file as a still picture.
+        ['that says it is animated after its picture data', [header, rows, animation, end]],
+    ])('takes a PNG %s for a still picture', (_what, chunks) => {
+        expect(isAnimated(png(chunks))).toBe(false);
+    });
+
+    test('finds an animated WebP, and not a still one', async () => {
+        const frames = Buffer.concat([Buffer.alloc(4 * 4 * 3, 200), Buffer.alloc(4 * 4 * 3, 20)]);
+        const animation = await sharp(frames, { raw: { width: 4, height: 8, channels: 3, pageHeight: 4 } })
+            .webp({ lossless: true })
+            .toBuffer();
+        // With EXIF data, a still WebP has the extended header that an animation has.
+        const still = await picture()
+            .withExif({ IFD0: { Copyright: 'ANIM ANMF' } })
+            .webp()
+            .toBuffer();
+        expect(still.toString('latin1', 12, 16)).toBe('VP8X');
+
+        expect(isAnimated(animation)).toBe(true);
+        expect(isAnimated(still)).toBe(false);
+        expect(isAnimated(await picture().webp().toBuffer())).toBe(false);
+    });
+
+    test.each([
+        ['a JPEG', picture().jpeg().toBuffer()],
+        ['an empty file', Buffer.alloc(0)],
+        ['a PNG that is cut short', png([header, comment('x'.repeat(500)), animation, rows, end]).subarray(0, 100)],
+    ])('takes %s for a still picture', async (_what, file) => {
+        expect(isAnimated(await file)).toBe(false);
     });
 });
 

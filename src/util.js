@@ -1499,3 +1499,26 @@ export function invalidateFirefoxCache(file, request, response) {
         response.setHeader('Cache-Control', 'must-understand, no-store');
     }
 }
+
+/**
+ * Makes a function that runs the tasks it is given one at a time, in the order in which it got them.
+ * @returns {<T>(task: () => T | Promise<T>) => Promise<T>} Runs a task once the ones before it are done, and gives
+ * what it gives. A task that throws does not hold up the ones after it.
+ */
+export function createTurns() {
+    /** @type {Promise<void>} */
+    let last = Promise.resolve();
+    return async (task) => {
+        const earlier = last;
+        let done = () => {};
+        last = new Promise((resolve) => {
+            done = () => resolve();
+        });
+        await earlier;
+        try {
+            return await task();
+        } finally {
+            done();
+        }
+    };
+}
