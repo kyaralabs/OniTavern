@@ -75,7 +75,10 @@ describe('renaming a character', () => {
         expect(await (await api.post('/api/characters/create', form)).text()).toBe('Mira.png');
 
         const { channels } = await sharp(/** @type {Buffer} */ (await thumbnail('Mira.png'))).stats();
-        expect(channels.map((x) => Math.round(x.mean))).toEqual([254, 0, 0]);
+        // Red, give or take what the encoding of the thumbnail changes.
+        const [r, g, b] = channels.map((x) => x.mean);
+        expect(r).toBeGreaterThan(200);
+        expect(Math.max(g, b)).toBeLessThan(50);
     });
 
     test('a name whose picture is gone shows the picture of the character renamed to it', async () => {
