@@ -1,24 +1,24 @@
 import fetch from 'node-fetch';
-import { Router } from 'express';
 
+import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
-export const router = Router();
+export const router = createRouter();
 
-router.post('/list', async (req, res) => {
+router.post('/list', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.AZURE_TTS);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.AZURE_TTS);
 
         if (!key) {
             console.warn('Azure TTS API Key not set');
-            return res.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
-        const region = req.body.region;
+        const region = getBody(c).region;
 
         if (!region) {
             console.warn('Azure TTS region not set');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const url = `https://${region}.tts.speech.microsoft.com/cognitiveservices/voices/list`;
@@ -32,30 +32,30 @@ router.post('/list', async (req, res) => {
 
         if (!response.ok) {
             console.warn('Azure Request failed', response.status, response.statusText);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const voices = await response.json();
-        return res.json(voices);
+        return sendJson(c, voices);
     } catch (error) {
         console.error('Azure Request failed', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/generate', async (req, res) => {
+router.post('/generate', async (c) => {
     try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.AZURE_TTS);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.AZURE_TTS);
 
         if (!key) {
             console.warn('Azure TTS API Key not set');
-            return res.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
-        const { text, voice, region } = req.body;
+        const { text, voice, region } = getBody(c);
         if (!text || !voice || !region) {
             console.warn('Missing required parameters');
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const url = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
@@ -75,14 +75,13 @@ router.post('/generate', async (req, res) => {
 
         if (!response.ok) {
             console.warn('Azure Request failed', response.status, response.statusText);
-            return res.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const audio = Buffer.from(await response.arrayBuffer());
-        res.set('Content-Type', 'audio/ogg');
-        return res.send(audio);
+        return c.body(audio, 200, { 'Content-Type': 'audio/ogg' });
     } catch (error) {
         console.error('Azure Request failed', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
