@@ -1,16 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { isAnimated, makeThumbnail } from '../images.js';
 import { getConfigValue, invalidateFirefoxCache } from '../util.js';
 import { thumbnailDimensions as dimensions } from './image-metadata.js';
+import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.js';
 
-export const publicRouter = express.Router();
-export const apiRouter = express.Router();
+export const router = createRouter();
 
 const SKIPPED_EXTENSIONS = new Set(['.apng', '.mp4', '.webm', '.avi', '.mkv', '.flv', '.gif']);
 
@@ -150,28 +149,24 @@ function generateThumbnail(directories, type, file) {
     return thumbnailMade;
 }
 
-/**
- * Public endpoint for serving thumbnails.
- * @param {express.Request} request - The Express request object.
- * @param {express.Response} response - The Express response object.
- */
-publicRouter.get('/', async function (request, response) {
+router.get('/', async (c) => {
     try {
-        const { file: rawFile, type } = request.query;
-        if (typeof rawFile !== 'string' || typeof type !== 'string') return response.sendStatus(400);
+        const { directories } = getUser(c);
+        const { file: rawFile, type } = getQuery(c);
+        if (typeof rawFile !== 'string' || typeof type !== 'string') return sendStatus(c, 400);
         if (!(type === 'bg' || type === 'avatar' || type === 'persona')) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const file = sanitize(rawFile);
-        if (file !== rawFile) return response.sendStatus(403);
+        if (file !== rawFile) return sendStatus(c, 403);
 
         const serveOriginal = () => {
-            const folder = getOriginalFolder(request.user.directories, type);
+            const folder = getOriginalFolder(directories, type);
             const pathToOriginalFile = path.resolve(path.join(folder, file));
-            if (!fs.existsSync(pathToOriginalFile)) return response.sendStatus(404);
-            invalidateFirefoxCache(pathToOriginalFile, request, response);
-            return response.sendFile(pathToOriginalFile);
+            if (!fs.existsSync(pathToOriginalFile)) return sendStatus(c, 404);
+            invalidateFirefoxCache(pathToOriginalFile, c.env.incoming, c.env.outgoing);
+            return sendFile(c, pathToOriginalFile);
         };
 
         // An animation or a video, by its name, gets no thumbnail.
@@ -179,20 +174,20 @@ publicRouter.get('/', async function (request, response) {
             return serveOriginal();
         }
 
-        const thumbnailFolder = getThumbnailFolder(request.user.directories, type);
+        const thumbnailFolder = getThumbnailFolder(directories, type);
         const pathToCachedFile = path.join(thumbnailFolder, file);
 
         // A picture that was replaced while its thumbnail was made gets the thumbnail of the file as it is then.
         // One that keeps being replaced is answered with the file itself.
         for (let attempt = 0; attempt < MAX_ATTEMPTS && !fs.existsSync(pathToCachedFile); attempt++) {
-            if (await generateThumbnail(request.user.directories, type, file)) {
+            if (await generateThumbnail(directories, type, file)) {
                 break;
             }
         }
 
         if (fs.existsSync(pathToCachedFile)) {
-            invalidateFirefoxCache(pathToCachedFile, request, response);
-            return response.sendFile(file, { root: thumbnailFolder, dotfiles: 'allow' });
+            invalidateFirefoxCache(pathToCachedFile, c.env.incoming, c.env.outgoing);
+            return sendFile(c, file, { root: thumbnailFolder, dotfiles: 'allow' });
         }
 
         // There is no thumbnail for an animation, or for a file that cannot be read as a picture. A file that is
@@ -200,10 +195,6 @@ publicRouter.get('/', async function (request, response) {
         return serveOriginal();
     } catch (error) {
         console.error('Failed getting thumbnail', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
-
-export const router = express.Router();
-router.use(publicRouter);
-router.use(apiRouter);

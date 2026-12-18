@@ -58,8 +58,10 @@ const isRefusal = (candidate) => candidate.status === 400 && candidate.body === 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
-        reason: 'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API.',
-        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        reason:
+            'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API. A ' +
+            'thumbnail keeps the ETag of its file, and the refusal of one has none, like the refusals of the API.',
+        routes: new RegExp(`^\\w+ (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
             const ofBody =

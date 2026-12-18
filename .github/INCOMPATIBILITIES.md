@@ -49,7 +49,7 @@ The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User
 
 The body of a request is read after the checks of basic authentication, of the two whitelists and of the CSRF token, where SillyTavern read it first. A request that these checks refuse is answered with their 401 or 403 also when its body cannot be read or is too large, where SillyTavern answered 400, 413 or 415.
 
-The answers of the routes under `/api/` lose their `ETag` header as the routes move from Express to Hono, and a request with `If-None-Match` then gets the whole answer where SillyTavern answered 304. The files of the app and of the user keep their `ETag`.
+The answers of the routes under `/api/` lose their `ETag` header as the routes move from Express to Hono, and a request with `If-None-Match` then gets the whole answer where SillyTavern answered 304. The files of the app and of the user keep their `ETag`, and so do thumbnails.
 
 An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404 once its routes have moved. SillyTavern answered it as the address with one slash.
 
