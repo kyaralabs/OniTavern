@@ -82,14 +82,6 @@ class Side {
         this.options = options;
         this.serverDirectory = name === 'reference' ? REFERENCE_DIRECTORY : REPO_ROOT;
         this.dataRoot = createDataRoot({ userTemplate: options.userTemplate });
-        // Files copied in the same instant have the same time or not, as it falls, and the server orders some lists
-        // by that time. Each file gets a time of its own, the same on both servers.
-        fs.readdirSync(this.dataRoot, { recursive: true, encoding: 'utf8' })
-            .sort()
-            .forEach((file, index) => {
-                const time = new Date(Date.UTC(2026, 0, 1) + index * 1000);
-                fs.utimesSync(path.join(this.dataRoot, file), time, time);
-            });
         if (options.config) {
             fs.writeFileSync(path.join(this.dataRoot, 'config.yaml'), yaml.stringify(options.config));
         }
@@ -99,7 +91,19 @@ class Side {
         const { serverDirectory, dataRoot } = this;
         const { args, origin } = this.options;
         const env = { ...this.outbound.env, ...this.options.env };
+        const isFirst = !this.server;
         this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
+        if (isFirst) {
+            // Files written in the same instant have the same time or not, as it falls, and the server orders some
+            // lists by that time. Each file that was copied, or written by the server as it started, gets a time
+            // of its own, the same on both servers.
+            fs.readdirSync(dataRoot, { recursive: true, encoding: 'utf8' })
+                .sort()
+                .forEach((file, index) => {
+                    const time = new Date(Date.UTC(2026, 0, 1) + index * 1000);
+                    fs.utimesSync(path.join(dataRoot, file), time, time);
+                });
+        }
     }
 
     get url() {
