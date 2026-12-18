@@ -135,19 +135,61 @@ export function getUpload(c) {
     return c.env.incoming.file;
 }
 
+const PLAIN_TEXT = 'text/plain; charset=utf-8';
+
 /**
- * Answers as `send` of Express did: a text as a page, an object or a list as JSON, and an empty body for `null`.
  * @param {Context} c
- * @param {string | object | null} value
- * @param {import('hono/utils/http-status').ContentfulStatusCode} [status]
+ * @param {string | null | undefined} body
+ * @param {number} status A route can forward the status a provider sent
+ * @param {string} [type]
+ * @returns {Response}
+ */
+function sendBody(c, body, status, type) {
+    if (status === 204 || status === 304) {
+        return c.body(null, status);
+    }
+
+    /** @type {Record<string, string>} */
+    const headers = type ? { 'Content-Type': type } : {};
+    if (body === null || status === 205) {
+        headers['Content-Length'] = '0';
+        body = null;
+    }
+
+    // Fetch accepts only 200–599. For a missing value, end without a write so compression also sees
+    // that there is no body before it decides which headers to send.
+    if (status < 200 || status > 599 || body === undefined) {
+        if (!(status >= 100 && status < 1000)) {
+            throw new RangeError(`Invalid HTTP status: ${status}`);
+        }
+        const { outgoing } = c.env;
+        outgoing.statusCode = status;
+        if (typeof body === 'string') headers['Content-Length'] = String(Buffer.byteLength(body));
+        for (const [name, value] of Object.entries(headers)) outgoing.setHeader(name, value);
+        outgoing.end(body);
+        return RESPONSE_ALREADY_SENT;
+    }
+
+    return c.newResponse(body, /** @type {import('hono/utils/http-status').StatusCode} */ (status), headers);
+}
+
+/**
+ * Express took a number passed to `send` for the status. An unknown status has no message, whereas
+ * `sendStatus` would send its digits. Use `sendJson` to return a number as data.
+ * @param {Context} c
+ * @param {unknown} value
+ * @param {number} [status]
  * @returns {Response}
  */
 export function send(c, value, status = 200) {
-    if (value === null) {
-        return c.body(null, status, { 'Content-Length': '0' });
+    if (typeof value === 'number') {
+        return sendBody(c, STATUS_CODES[value], value, PLAIN_TEXT);
+    }
+    if (value === null || value === undefined) {
+        return sendBody(c, value, status);
     }
     return typeof value === 'string'
-        ? c.body(value, status, { 'Content-Type': 'text/html; charset=utf-8' })
+        ? sendBody(c, value, status, 'text/html; charset=utf-8')
         : sendJson(c, value, status);
 }
 
@@ -155,11 +197,11 @@ export function send(c, value, status = 200) {
  * Answers with a value as JSON, as `json` of Express did.
  * @param {Context} c
  * @param {unknown} value
- * @param {import('hono/utils/http-status').ContentfulStatusCode} [status]
+ * @param {number} [status]
  * @returns {Response}
  */
 export function sendJson(c, value, status = 200) {
-    return c.body(JSON.stringify(value), status, { 'Content-Type': 'application/json; charset=utf-8' });
+    return sendBody(c, JSON.stringify(value), status, 'application/json; charset=utf-8');
 }
 
 /**
@@ -191,12 +233,9 @@ export function sendFile(c, filePath, options = {}) {
 /**
  * Answers with a status and its name as text, as `sendStatus` of Express did. A 204 has no body.
  * @param {Context} c
- * @param {import('hono/utils/http-status').ContentfulStatusCode | 204} status
+ * @param {number} status
  * @returns {Response}
  */
 export function sendStatus(c, status) {
-    if (status === 204) {
-        return c.body(null, status);
-    }
-    return c.body(STATUS_CODES[status] ?? String(status), status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return sendBody(c, STATUS_CODES[status] ?? String(status), status, PLAIN_TEXT);
 }

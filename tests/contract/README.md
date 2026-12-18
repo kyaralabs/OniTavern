@@ -41,13 +41,18 @@ conditional request from its cache, which would hide what the server sent.
    success and refusal, including the status and the result that proves the handler did its work.
 2. Follow `routers/speech.contract.js` for providers. Pass `provider` from `../util/outbound.js` a table of replies
    for success, upstream errors and malformed data. Use `servers.pair.answerOutbound(provider(table))` and inspect
-   what the provider received with `await servers.pair.sameOutbound()`. For uploads use `formWithFile` from
+   what the provider received with `await servers.pair.sameOutbound()`. For changing request IDs or timestamps
+   such as Google's and Yandex's, pass a function to `sameOutbound` that replaces only those values on both sides.
+   The mock covers HTTP/1. For Bing's HTTP/2 client, test refusal before it contacts the provider.
+   For uploads use `formWithFile` from
    `../util/fixtures.js`. Check file changes with `await servers.pair.sameData()` before another request can undo them.
 3. In the endpoint file, replace `express.Router()` with `createRouter()` from `src/routing.js`. Keep the same
    export, paths and middleware order. Read the request with `getBody(c)`, `getQuery(c)`, `getUser(c)` and
    `getUpload(c)`. Return `send(c, value, status)`, `sendJson(c, value, status)` or `sendStatus(c, status)` to
-   match the old response. For bytes use `c.body` with the original content type.
-   Startup mounts the router automatically. The suite reads the Hono mounts with
+   match the old response. A number passed to `send` is a status. Use `sendJson` for a JSON number.
+   For bytes use `c.body` with the original content type. Startup mounts the router automatically.
+   If a unit test mounts the router on its own Express app, use `mount(router)` from `src/routing.js` there
+   (see `tests/unit/search-visit.test.js`). The suite reads the Hono mounts with
    `node tests/contract/print-routes.js --hono-mounts`.
 4. Run the same cases again. Deliberately break a response and a side effect, one at a time, and verify each
    failure points to the mistake. Try changing a status or content type, dropping a provider field or skipping

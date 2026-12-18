@@ -4,7 +4,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import _ from 'lodash';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
-import { createRouter, getBody, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { tryParse } from '../util.js';
 
 /**
@@ -78,7 +78,7 @@ router.post('/get', (c) => {
 
     const file = readWorldInfoFile(directories, body.name, true);
 
-    return send(c, file);
+    return typeof file === 'number' ? sendJson(c, file) : send(c, file);
 });
 
 router.post('/delete', (c) => {
