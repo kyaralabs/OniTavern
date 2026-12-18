@@ -11,8 +11,9 @@ import yaml from 'yaml';
 
 import { normalizeVolatile, readDataState } from '../../util/data-state.js';
 import { createDataRoot, REPO_ROOT, startServer } from '../../util/test-server.js';
-import { ACCEPTED_DIFFERENCES } from '../accepted-differences.js';
+import { ACCEPTED_DIFFERENCES, settleMiraFirstChat } from '../accepted-differences.js';
 import { describeExchange, settleCookieLifetimes } from './describe.js';
+import { GOLDEN } from './fixtures.js';
 import { sendRequest } from './http.js';
 import { OutboundMock } from './outbound.js';
 import { REFERENCE_DIRECTORY } from './reference.js';
@@ -407,6 +408,10 @@ export class Pair {
             }
         }
         const [reference, candidate] = await Promise.all([describeData(this.reference), describeData(this.candidate)]);
+        if (this.reference.options.userTemplate === GOLDEN) {
+            const file = 'default-user/stats.json';
+            settleMiraFirstChat(reference[file]?.value, candidate[file]?.value);
+        }
         expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
     }
 

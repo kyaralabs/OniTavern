@@ -87,7 +87,7 @@ function parseTimestamp(timestamp) {
 
     // meridiem-based format
     const convertFromMeridiemBased = (_, month, day, year, hour, minute, meridiem) => {
-        const monthNum = monthNames.indexOf(month) + 1;
+        const monthNum = String(monthNames.indexOf(month) + 1).padStart(2, '0');
         const hour24 = meridiem.toLowerCase() === 'pm' ? (parseInt(hour, 10) % 12) + 12 : parseInt(hour, 10) % 12;
         return `${year}-${monthNum}-${day.padStart(2, '0')}T${hour24.toString().padStart(2, '0')}:${minute.padStart(2, '0')}:00`;
     };

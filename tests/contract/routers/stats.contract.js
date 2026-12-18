@@ -10,6 +10,8 @@ describe('chat statistics', () => {
     const get = { path: '/api/stats/get', json: {} };
     const update = '/api/stats/update';
     const recreate = { path: '/api/stats/recreate', json: {} };
+    // The first user message in Mira's chat says "June 1, 2025 6:31pm". Both servers run in UTC.
+    const firstChat = Date.parse('2025-06-01T18:31:00Z');
 
     async function login(handle = 'default-user') {
         const visitor = await servers.open();
@@ -20,7 +22,7 @@ describe('chat statistics', () => {
     test('each user has separate counts and the server sets the timestamp', async () => {
         const admin = await login();
         const original = (await admin.same(get, 200)).json;
-        expect(original['Mira.png']).toBeDefined();
+        expect(original['Mira.png'].date_first_chat).toBe(firstChat);
 
         await admin.same({ path: '/api/users/create', json: { handle: 'ann', name: 'Ann' } }, 200);
         const ann = await login('ann');
@@ -53,6 +55,7 @@ describe('chat statistics', () => {
 
         expect((await visitor.same(recreate, 200)).text).toBe('OK');
         const rebuilt = await visitor.same(get, 200);
+        expect(rebuilt.json['Mira.png'].date_first_chat).toBe(firstChat);
         expect(rebuilt.json['Bram.png']).toMatchObject({
             user_msg_count: 1,
             user_word_count: 3,
