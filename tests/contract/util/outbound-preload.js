@@ -11,6 +11,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { syncBuiltinESMExports } from 'node:module';
+import net from 'node:net';
 import process from 'node:process';
 import { urlToHttpOptions } from 'node:url';
 
@@ -96,3 +97,28 @@ globalThis.fetch = (input, init) => {
         duplex: 'half',
     });
 };
+
+// Whatever makes a connection by another way, HTTP/2 for one, is refused: nothing but the mock can be reached.
+const originalConnect = net.Socket.prototype.connect;
+net.Socket.prototype.connect = /** @type {typeof originalConnect} */ (
+    function connect(/** @type {any[]} */ ...args) {
+        // As Node reads them: options, or a port and a host, or the path of a socket file. Node itself gives them
+        // in an array.
+        const [first, second] = Array.isArray(args[0]) ? args[0] : args;
+        const {
+            port,
+            host = 'localhost',
+            path,
+        } = typeof first === 'object'
+            ? first
+            : typeof first === 'string'
+              ? { path: first }
+              : { port: first, host: typeof second === 'string' ? second : undefined };
+        if (!path && String(port) === mock.port && [mock.hostname, 'localhost'].includes(host)) {
+            return originalConnect.apply(this, /** @type {any} */ (args));
+        }
+        const refused = new Error(`A server under test may not connect to ${path ?? `${host}:${port}`}`);
+        process.nextTick(() => this.destroy(Object.assign(refused, { code: 'ECONNREFUSED' })));
+        return this;
+    }
+);

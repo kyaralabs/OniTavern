@@ -69,7 +69,7 @@ on.
 
 No request of a server under test leaves the machine. Each server is started with `util/outbound-preload.js`, which
 sends every request it makes (`node-fetch`, `http`, `https`, `fetch`) to a mock in the test process, one for each
-server. The mock keeps the address the request was meant for, its method, headers and body, and whether the server
+server, and refuses any other connection, such as the HTTP/2 one of the Bing translation library. The mock keeps the address the request was meant for, its method, headers and body, and whether the server
 got its answer (`answered`) or closed the connection first (`dropped`). After every test, what the two servers asked
 must be the same.
 
