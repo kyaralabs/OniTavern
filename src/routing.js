@@ -189,11 +189,14 @@ export function sendFile(c, filePath, options = {}) {
 }
 
 /**
- * Answers with a status and its name as text, as `sendStatus` of Express did.
+ * Answers with a status and its name as text, as `sendStatus` of Express did. A 204 has no body.
  * @param {Context} c
- * @param {import('hono/utils/http-status').ContentfulStatusCode} status
+ * @param {import('hono/utils/http-status').ContentfulStatusCode | 204} status
  * @returns {Response}
  */
 export function sendStatus(c, status) {
+    if (status === 204) {
+        return c.body(null, status);
+    }
     return c.body(STATUS_CODES[status] ?? String(status), status, { 'Content-Type': 'text/plain; charset=utf-8' });
 }

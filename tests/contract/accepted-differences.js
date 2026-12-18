@@ -35,6 +35,7 @@ const MOVED = [
     'moving-ui',
     'presets',
     'quick-replies',
+    'settings',
     'speech',
     'sprites',
     'themes',
@@ -180,22 +181,19 @@ export const ACCEPTED_DIFFERENCES = [
             'addresses it gives, so that each leads to its file. The reference gave them as they are: a sprite named ' +
             '`joy #2` or `100%` did not load. A fix of the fork, also of SillyTavern.',
         routes: /^(GET|HEAD) \/api\/sprites\/get$/i,
-        settle(reference, candidate) {
-            const before = reference.body?.json;
-            const after = candidate.body?.json;
-            /** @type {(address: string) => string} The address of the reference, escaped: its time stays the query */
-            const escaped = (address) => {
-                const [, file = address, time = ''] = /^(.*?)(\?t=\d+)?$/.exec(address) ?? [];
-                return file.replace(/[%#?\\]/g, (character) => encodeURIComponent(character)) + time;
-            };
-            const onlyEscaped =
-                Array.isArray(before) &&
-                Array.isArray(after) &&
-                before.length === after.length &&
-                after.every((sprite, index) => sprite?.path === escaped(String(before[index]?.path)));
-            if (onlyEscaped && reference.headers && candidate.headers) {
-                before.forEach((sprite, index) => (sprite.path = after[index].path));
-                reference.headers['content-length'] = candidate.headers['content-length'];
+        settle(reference) {
+            const sprites = reference.body?.json;
+            if (!Array.isArray(sprites)) return;
+
+            // Only the paths change. Count bytes in the JSON, where a backslash itself takes two bytes.
+            const length = reference.headers?.['content-length'];
+            const before = Buffer.byteLength(JSON.stringify(sprites));
+            for (const sprite of sprites) {
+                const [, file = sprite.path, time = ''] = /^(.*?)(\?t=\d+)?$/.exec(sprite.path) ?? [];
+                sprite.path = file.replace(/[%#?\\]/g, (character) => encodeURIComponent(character)) + time;
+            }
+            if (length?.[0] === String(before)) {
+                length[0] = String(Buffer.byteLength(JSON.stringify(sprites)));
             }
         },
     },

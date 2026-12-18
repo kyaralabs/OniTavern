@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import _ from 'lodash';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
@@ -9,7 +8,8 @@ import bytes from 'bytes';
 import { SETTINGS_FILE } from '../constants.js';
 import { getConfigValue, generateTimestamp, removeOldBackups } from '../util.js';
 import { getAllUserHandles, getUserDirectories } from '../users.js';
-import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 
 const ENABLE_EXTENSIONS = !!getConfigValue('extensions.enabled', true, 'boolean');
 const ENABLE_ACCOUNTS = !!getConfigValue('enableUserAccounts', false, 'boolean');
@@ -47,13 +47,12 @@ function triggerAutoSave(handle) {
 /**
  * Reads and parses files from a directory.
  * @param {string} directoryPath Path to the directory
- * @param {string} fileExtension File extension
  * @returns {Array} Parsed files
  */
-function readAndParseFromDirectory(directoryPath, fileExtension = '.json') {
+function readAndParseFromDirectory(directoryPath) {
     const files = fs
         .readdirSync(directoryPath)
-        .filter((x) => path.parse(x).ext == fileExtension)
+        .filter((x) => path.extname(x) === '.json')
         .sort();
 
     const parsedFiles = [];
@@ -61,22 +60,13 @@ function readAndParseFromDirectory(directoryPath, fileExtension = '.json') {
     files.forEach((item) => {
         try {
             const file = fs.readFileSync(path.join(directoryPath, item), 'utf-8');
-            parsedFiles.push(fileExtension == '.json' ? JSON.parse(file) : file);
+            parsedFiles.push(JSON.parse(file));
         } catch {
             // skip
         }
     });
 
     return parsedFiles;
-}
-
-/**
- * Gets a sort function for sorting strings.
- * @param {*} _
- * @returns {(a: string, b: string) => number} Sort function
- */
-function sortByName(_) {
-    return (a, b) => a.localeCompare(b);
 }
 
 /**
@@ -88,13 +78,12 @@ export function getSettingsBackupFilePrefix(handle) {
     return `settings_${handle}_`;
 }
 
-function readPresetsFromDirectory(directoryPath, options = {}) {
-    const { sortFunction, removeFileExtension = false, fileExtension = '.json' } = options;
-
+/** @param {string} directoryPath Folder of the OpenAI presets */
+function readPresetsFromDirectory(directoryPath) {
     const files = fs
         .readdirSync(directoryPath)
-        .sort(sortFunction)
-        .filter((x) => path.parse(x).ext == fileExtension);
+        .sort((a, b) => a.localeCompare(b))
+        .filter((x) => path.extname(x) === '.json');
     const fileContents = [];
     const fileNames = [];
 
@@ -103,7 +92,7 @@ function readPresetsFromDirectory(directoryPath, options = {}) {
             const file = fs.readFileSync(path.join(directoryPath, item), 'utf8');
             JSON.parse(file);
             fileContents.push(file);
-            fileNames.push(removeFileExtension ? item.replace(/\.[^/.]+$/, '') : item);
+            fileNames.push(path.parse(item).name);
         } catch {
             // skip
             console.warn(`${item} is not a valid JSON`);
@@ -203,52 +192,48 @@ function getLatestBackup(handle) {
     return path.join(userDirectories.backups, latestBackup);
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/save', function (request, response) {
+router.post('/save', (c) => {
     try {
-        const pathToSettings = path.join(request.user.directories.root, SETTINGS_FILE);
-        writeFileAtomicSync(pathToSettings, JSON.stringify(request.body, null, 4), 'utf8');
-        triggerAutoSave(request.user.profile.handle);
-        response.send({ result: 'ok' });
+        const user = getUser(c);
+        const pathToSettings = path.join(user.directories.root, SETTINGS_FILE);
+        writeFileAtomicSync(pathToSettings, JSON.stringify(getBody(c), null, 4), 'utf8');
+        triggerAutoSave(user.profile.handle);
+        return send(c, { result: 'ok' });
     } catch (err) {
         console.error(err);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-// Wintermute's code
-router.post('/get', (request, response) => {
+router.post('/get', (c) => {
+    const { directories } = getUser(c);
     let settings;
     try {
-        const pathToSettings = path.join(request.user.directories.root, SETTINGS_FILE);
+        const pathToSettings = path.join(directories.root, SETTINGS_FILE);
         settings = fs.readFileSync(pathToSettings, 'utf8');
-    } catch (e) {
-        return response.sendStatus(500);
+    } catch {
+        return sendStatus(c, 500);
     }
 
-    // OpenAI Settings
     const { fileContents: openai_settings, fileNames: openai_setting_names } = readPresetsFromDirectory(
-        request.user.directories.openAI_Settings,
-        {
-            sortFunction: sortByName(request.user.directories.openAI_Settings),
-            removeFileExtension: true,
-        },
+        directories.openAI_Settings,
     );
 
     const worldFiles = fs
-        .readdirSync(request.user.directories.worlds)
+        .readdirSync(directories.worlds)
         .filter((file) => path.extname(file).toLowerCase() === '.json')
         .sort((a, b) => a.localeCompare(b));
     const world_names = worldFiles.map((item) => path.parse(item).name);
 
-    const themes = readAndParseFromDirectory(request.user.directories.themes);
-    const movingUIPresets = readAndParseFromDirectory(request.user.directories.movingUI);
-    const quickReplyPresets = readAndParseFromDirectory(request.user.directories.quickreplies);
+    const themes = readAndParseFromDirectory(directories.themes);
+    const movingUIPresets = readAndParseFromDirectory(directories.movingUI);
+    const quickReplyPresets = readAndParseFromDirectory(directories.quickreplies);
 
-    const reasoning = readAndParseFromDirectory(request.user.directories.reasoning);
+    const reasoning = readAndParseFromDirectory(directories.reasoning);
 
-    response.send({
+    return send(c, {
         settings,
         world_names,
         openai_settings,
@@ -268,81 +253,86 @@ router.post('/get', (request, response) => {
     });
 });
 
-router.post('/get-snapshots', async (request, response) => {
+router.post('/get-snapshots', (c) => {
     try {
-        const snapshots = fs.readdirSync(request.user.directories.backups);
-        const userFilesPattern = getSettingsBackupFilePrefix(request.user.profile.handle);
+        const { directories, profile } = getUser(c);
+        const snapshots = fs.readdirSync(directories.backups);
+        const userFilesPattern = getSettingsBackupFilePrefix(profile.handle);
         const userSnapshots = snapshots.filter((x) => x.startsWith(userFilesPattern));
 
         const result = userSnapshots.map((x) => {
-            const stat = fs.statSync(path.join(request.user.directories.backups, x));
+            const stat = fs.statSync(path.join(directories.backups, x));
             return { date: stat.ctimeMs, name: x, size: stat.size };
         });
 
-        response.json(result);
+        return sendJson(c, result);
     } catch (error) {
         console.error(error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/load-snapshot', getFileNameValidationFunction('name'), async (request, response) => {
+/**
+ * Finds the snapshot that a request names.
+ * @param {import('../routing.js').Context} c
+ * @returns {string | Response} The path of the snapshot, or the answer that refuses the request
+ */
+function getSnapshotPath(c) {
+    const { directories, profile } = getUser(c);
+    const name = getBody(c).name;
+
+    if (!name || !name.startsWith(getSettingsBackupFilePrefix(profile.handle))) {
+        return send(c, { error: 'Invalid snapshot name' }, 400);
+    }
+
+    const snapshotPath = path.join(directories.backups, name);
+
+    if (!fs.existsSync(snapshotPath)) {
+        return sendStatus(c, 404);
+    }
+
+    return snapshotPath;
+}
+
+router.post('/load-snapshot', validateFileName('name'), (c) => {
     try {
-        const userFilesPattern = getSettingsBackupFilePrefix(request.user.profile.handle);
-
-        if (!request.body.name || !request.body.name.startsWith(userFilesPattern)) {
-            return response.status(400).send({ error: 'Invalid snapshot name' });
+        const snapshotPath = getSnapshotPath(c);
+        if (typeof snapshotPath !== 'string') {
+            return snapshotPath;
         }
 
-        const snapshotName = request.body.name;
-        const snapshotPath = path.join(request.user.directories.backups, snapshotName);
-
-        if (!fs.existsSync(snapshotPath)) {
-            return response.sendStatus(404);
-        }
-
-        const content = fs.readFileSync(snapshotPath, 'utf8');
-
-        response.send(content);
+        return send(c, fs.readFileSync(snapshotPath, 'utf8'));
     } catch (error) {
         console.error(error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/make-snapshot', async (request, response) => {
+router.post('/make-snapshot', (c) => {
     try {
-        backupUserSettings(request.user.profile.handle, false);
-        response.sendStatus(204);
+        backupUserSettings(getUser(c).profile.handle, false);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error(error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/restore-snapshot', getFileNameValidationFunction('name'), async (request, response) => {
+router.post('/restore-snapshot', validateFileName('name'), (c) => {
     try {
-        const userFilesPattern = getSettingsBackupFilePrefix(request.user.profile.handle);
-
-        if (!request.body.name || !request.body.name.startsWith(userFilesPattern)) {
-            return response.status(400).send({ error: 'Invalid snapshot name' });
+        const snapshotPath = getSnapshotPath(c);
+        if (typeof snapshotPath !== 'string') {
+            return snapshotPath;
         }
 
-        const snapshotName = request.body.name;
-        const snapshotPath = path.join(request.user.directories.backups, snapshotName);
-
-        if (!fs.existsSync(snapshotPath)) {
-            return response.sendStatus(404);
-        }
-
-        const pathToSettings = path.join(request.user.directories.root, SETTINGS_FILE);
+        const pathToSettings = path.join(getUser(c).directories.root, SETTINGS_FILE);
         fs.rmSync(pathToSettings, { force: true });
         fs.copyFileSync(snapshotPath, pathToSettings);
 
-        response.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error(error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
