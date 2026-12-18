@@ -42,9 +42,9 @@ POST /api/backups/chat/get: empty 200, texts 200, numbers 200, addresses 200, no
 POST /api/characters/all: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/characters/chats: empty 200, texts 200, numbers 200, addresses 400, no token 403
 POST /api/characters/create: empty 500, texts 200, numbers 500, addresses 400, no token 403
-POST /api/characters/delete: empty 400, texts 400, numbers crashed, addresses 400, no token 403
+POST /api/characters/delete: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/characters/duplicate: empty 400, texts 404, numbers 200, addresses 400, no token 403
-POST /api/characters/edit: empty 400, texts 200, numbers crashed, addresses 400, no token 403
+POST /api/characters/edit: empty 400, texts 200, numbers 500, addresses 400, no token 403
 POST /api/characters/edit-attribute: empty 400, texts 500, numbers 500, addresses 400, no token 403
 POST /api/characters/edit-avatar: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/characters/export: empty 400, texts 404, numbers 500, addresses 400, no token 403
@@ -53,7 +53,7 @@ POST /api/characters/import: empty 400, texts 400, numbers 400, addresses 400, n
 POST /api/characters/merge-attributes: empty 500, texts 500, numbers 500, addresses 400, no token 403
 POST /api/characters/rename: empty 400, texts 500, numbers 400, addresses 400, no token 403
 POST /api/chats/delete: empty 500, texts 400, numbers 500, addresses 400, no token 403
-POST /api/chats/export: empty 400, texts 404, numbers crashed, addresses 400, no token 403
+POST /api/chats/export: empty 400, texts 404, numbers 500, addresses 400, no token 403
 POST /api/chats/get: empty 200, texts 200, numbers 200, addresses 400, no token 403
 POST /api/chats/group/delete: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/chats/group/get: empty 400, texts 200, numbers 200, addresses 200, no token 403

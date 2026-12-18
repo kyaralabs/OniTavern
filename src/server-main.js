@@ -10,6 +10,7 @@ import https from 'node:https';
 import cors from 'cors';
 import { csrfSync } from 'csrf-sync';
 import express from 'express';
+import Layer from 'express/lib/router/layer.js';
 import compression from 'compression';
 import cookieSession from 'cookie-session';
 import multer from 'multer';
@@ -86,6 +87,29 @@ if (!cliArgs.enableIPv6 && !cliArgs.enableIPv4) {
 // Set keep-alive preference for all HTTP/HTTPS requests.
 http.globalAgent = new http.Agent({ keepAlive: cliArgs.enableKeepAlive });
 https.globalAgent = new https.Agent({ keepAlive: cliArgs.enableKeepAlive });
+
+// Express 4 does not look at what a handler returns, so a handler that failed after an `await` answered nothing and
+// stopped the server. Such a failure now goes where an error thrown by a handler goes: to the answer 500.
+Layer.prototype.handle_request = function (request, response, next) {
+    if (this.handle.length > 3) {
+        // A handler of errors: it is not for a request that has none.
+        return next();
+    }
+
+    try {
+        Promise.resolve(this.handle(request, response, next)).catch((error) => {
+            if (response.writableEnded) {
+                // The answer is complete. Express would close the connection, which could cut it short.
+                console.error(error);
+            } else {
+                // Express reads no reason as no failure, and 'route' or 'router' as where to go on.
+                next(error instanceof Error ? error : new Error(`A handler failed with ${util.inspect(error)}`));
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
 
 const app = express();
 // The page that Express writes for an error holds the stack of the error, with paths of the server, unless it is

@@ -44,4 +44,22 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'A handler that failed after an `await` answered nothing and stopped the server. Its failure now goes ' +
+            'where an error thrown by a handler goes: the answer is 500 and the server goes on. Decided with the ' +
+            'plan of the move to Hono (fix on Express first).',
+        routes: /./,
+        settle(reference, candidate) {
+            const page = ERROR_PAGE.exec(candidate.body?.text ?? '');
+            // Only where the reference stopped before it answered anything, and the candidate answered the whole
+            // page.
+            const stopped = reference.crashed && reference.status === undefined;
+            const answered = candidate.status === 500 && !candidate.crashed && !candidate.failed;
+            if (stopped && answered && page?.[1] === 'Internal Server Error') {
+                Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
+                Object.assign(reference, structuredClone(candidate));
+            }
+        },
+    },
 ];
