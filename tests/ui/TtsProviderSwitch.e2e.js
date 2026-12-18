@@ -160,10 +160,11 @@ test.describe('TTS provider switch', () => {
         await selectProvider(page, 'ElevenLabs');
         await expect.poll(() => voiceListRequests).toBe(2);
         await selectProvider(page, 'OpenAI');
-        answerVoices();
 
+        // OpenAI does not wait for the voices of ElevenLabs.
         await expect(page.locator('#tts_status')).toHaveText('TTS Provider Loaded');
         await expect(page.locator('#tts_voicemap_char_Seraphina_voice')).toHaveValue('Alloy');
+        answerVoices();
         await addMessage(page, 'Written under OpenAI');
         await expect.poll(() => requests).toEqual([['/api/openai/generate-voice', 'Written under OpenAI']]);
     });

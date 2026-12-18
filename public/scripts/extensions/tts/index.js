@@ -57,6 +57,7 @@ let lastMessageHash = null;
 let periodicMessageGenerationTimer = null;
 let lastPositionOfParagraphEnd = -1;
 let currentInitVoiceMapPromise = null;
+let currentInitVoiceMapProvider = null;
 
 const DEFAULT_VOICE_MARKER = '[Default Voice]';
 const DISABLED_VOICE_MARKER = 'disabled';
@@ -1551,32 +1552,37 @@ class VoiceMapEntry {
 
 /**
  * Init voiceMapEntries for character select list.
- * If an initialization is already in progress, it returns the existing Promise instead of starting a new one.
+ * If an initialization for the same provider is already in progress, it returns the existing Promise instead of
+ * starting a new one. Another provider's does not wait for it: that one drops its results when it ends.
  * @param {boolean} unrestricted - If true, will include all characters in voiceMapEntries, even if they are not in the current chat.
  * @returns {Promise} A promise that resolves when the initialization is complete.
  */
 export async function initVoiceMap(unrestricted = false) {
     // Preventing parallel execution
-    if (currentInitVoiceMapPromise) {
+    if (currentInitVoiceMapPromise && currentInitVoiceMapProvider === ttsProvider) {
         return currentInitVoiceMapPromise;
     }
 
-    currentInitVoiceMapPromise = (async () => {
+    const promise = (async () => {
         const initialChatId = getCurrentChatId();
-        const initialProvider = ttsProvider;
         try {
             await initVoiceMapInternal(unrestricted);
         } finally {
-            currentInitVoiceMapPromise = null;
+            if (currentInitVoiceMapPromise === promise) {
+                currentInitVoiceMapPromise = null;
+            }
         }
+        const currentChatId = getCurrentChatId();
 
-        if (initialChatId !== getCurrentChatId() || initialProvider !== ttsProvider) {
-            // Chat or provider changed during initialization, reinitialize
+        if (initialChatId !== currentChatId) {
+            // Chat changed during initialization, reinitialize
             await initVoiceMap(unrestricted);
         }
     })();
+    currentInitVoiceMapPromise = promise;
+    currentInitVoiceMapProvider = ttsProvider;
 
-    return currentInitVoiceMapPromise;
+    return promise;
 }
 
 /**
