@@ -25,6 +25,7 @@ the clone does not hold it.
   picture that the server encodes can be compared by its pixels and its properties instead (`describePicture`).
 - Cookies with their attributes. The session cookie is read, so that what it holds is compared too.
 - The data folder of each server, after every test, with `tests/util/data-state.js`.
+- The requests each server made to other machines, after every test: see below.
 
 What differs between two servers without being a difference of behaviour is replaced by a placeholder on both sides
 before the comparison: dates, the folders and the port of each server, random tokens, signatures. `util/describe.js`
@@ -63,6 +64,28 @@ describe('quick replies', () => {
 
 A request that stops a server is an answer like any other (`crashed`): the server is started again and the test goes
 on.
+
+## Requests to other machines
+
+Each server is started with `util/outbound-preload.js`, which sends every HTTP request it makes (`node-fetch`,
+`http`, `https`, `fetch`) to a mock in the test process, one for each server, and refuses any other new connection
+of a socket, such as the HTTP/2 one of the Bing translation library. So no request of the server leaves the machine.
+What the preload does not see can still leave: a DNS lookup, which the server makes for a host name in its whitelist,
+UDP, and a program that is not Node, such as the `git` that the server asks for its version.
+
+Until a test says otherwise, the mock answers 404. A test plays the provider with `servers.pair.answerOutbound`:
+
+```js
+servers.pair.answerOutbound((request, response) => {
+  response.writeHead(200, { 'content-type': 'application/json' });
+  response.end(JSON.stringify({ choices: [{ message: { content: 'Hello' } }] }));
+});
+await visitor.same({ path: '/api/backends/chat-completions/generate', json: { ... } }, 200);
+const [asked] = await servers.pair.sameOutbound(); // what the candidate asked, once it is what the reference asked
+```
+
+`outbound.contract.js` shows the rest: an answer sent part by part that waits for the visitor (`mock.released`,
+`onData`), and a visitor who leaves before the end (`leave`).
 
 ## Differences that were decided
 
