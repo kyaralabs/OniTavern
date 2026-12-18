@@ -223,8 +223,8 @@ describe('a picture or a video from a machine that makes it', () => {
     const leaving = new Map();
     /** @type {Set<unknown>} The mocks whose server has told the machine to stop */
     const told = new Set();
-    /** @type {Set<unknown>} The mocks whose server has got its last answer */
-    const done = new Set();
+    /** @type {Set<unknown>} The mocks whose server has closed its request for the picture before the answer */
+    const closed = new Set();
     /**
      * @param {import('./util/pair.js').RequestSpec} request The request
      * @returns {(side: import('./util/pair.js').Pair['candidate']) => import('./util/pair.js').RequestSpec} The same request, from a
@@ -235,15 +235,49 @@ describe('a picture or a video from a machine that makes it', () => {
         return { ...request, leave: leaving.get(side.outbound)?.signal };
     };
     /**
-     * @param {Set<unknown>} mocks `told` or `done`
+     * @param {Set<unknown>} mocks `told` or `closed`
      * @returns {Promise<void>} Resolves when both mocks are in it
      */
     const both = (mocks) => vi.waitFor(() => expect(mocks.size).toBe(2), { timeout: 5_000 });
-    /** What both servers asked, with a request that is repeated while it waits counted once. */
-    const asked = async () =>
+    /**
+     * Answers the request for the picture of a visitor who leaves at that moment. The answer waits until the test
+     * releases it, and it ends what the server asks: a server that goes on after the visitor left gets it.
+     * @param {unknown} end The answer
+     * @returns {import('./util/outbound.js').OutboundAnswer}
+     */
+    const afterTheVisitorLeft = (end) => async (request, response, mock) => {
+        response.on('close', () => !response.writableFinished && closed.add(mock));
+        leaving.get(mock)?.abort();
+        await mock.released;
+        if (!response.destroyed) {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(end));
+        }
+    };
+    /**
+     * The candidate closes its request for the picture when the visitor leaves. The reference went on waiting for
+     * it, and asked again for ever if no picture came: the test lets it have the end.
+     */
+    const onlyTheCandidateStopsAsking = async () => {
+        const { reference, candidate } = servers.pair;
+        await both(told);
+        await vi.waitFor(() => expect(closed.has(candidate.outbound)).toBe(true), { timeout: 5_000 });
+        expect(closed.has(reference.outbound), 'the reference closed its request too').toBe(false);
+        reference.outbound.release();
+    };
+    /**
+     * What both servers asked, with a request that is repeated while it waits counted once.
+     * @param {string} [waiting] The end of the address of a request that one server closes and the other does not:
+     * how it ended is left out, since the test has looked at it
+     */
+    const asked = async (waiting) =>
         (
             await servers.pair.sameOutbound((requests) =>
-                requests.filter((request, index) => request.url !== requests[index - 1]?.url),
+                requests
+                    .filter((request, index) => request.url !== requests[index - 1]?.url)
+                    .map((request) =>
+                        waiting && request.url.endsWith(waiting) ? { ...request, state: 'answered' } : request,
+                    ),
             )
         ).map((request) => `${request.method} ${new URL(request.url).pathname} ${request.state}`);
 
@@ -310,53 +344,44 @@ describe('a picture or a video from a machine that makes it', () => {
     test('the visitor leaves while ComfyUI draws: the server tells it to stop', async () => {
         const visitor = await servers.open();
         told.clear();
-        done.clear();
-        servers.pair.answerOutbound(
-            answers({
-                'POST /prompt': () => ({ prompt_id: 'p1' }),
-                // The server asks again and again until the picture is there, also once the visitor has left: the
-                // mock ends that after it was told to stop.
-                'GET /history/p1': (mock) => {
-                    leaving.get(mock)?.abort();
-                    return told.has(mock) ? (done.add(mock), { p1: { status: { status_str: 'error' } } }) : {};
-                },
-                'POST /interrupt': (mock) => (told.add(mock), {}),
-            }),
+        closed.clear();
+        const others = answers({
+            'POST /prompt': () => ({ prompt_id: 'p1' }),
+            'POST /interrupt': (mock) => (told.add(mock), {}),
+        });
+        const picture = afterTheVisitorLeft({ p1: { status: { status_str: 'error' } } });
+        servers.pair.answerOutbound((request, ...rest) =>
+            (request.url.endsWith('/history/p1') ? picture : others)(request, ...rest),
         );
         expect(await visitor.same(leaves(COMFY))).toMatchObject({ left: true, status: undefined });
-        await both(done);
+        await onlyTheCandidateStopsAsking();
 
-        expect(await asked()).toEqual([
+        expect(await asked('/history/p1')).toEqual([
             'POST /prompt answered',
             'GET /history/p1 answered',
             'POST /interrupt answered',
-            'GET /history/p1 answered',
         ]);
     });
 
     test('the visitor leaves while ComfyUI draws on RunPod: the server cancels the job', async () => {
         const visitor = await servers.open();
         told.clear();
-        done.clear();
-        const picture = { filename: 'cat.png', data: 'AAAA' };
-        servers.pair.answerOutbound(
-            answers({
-                'POST /v2/x/run': () => ({ id: 'job1' }),
-                'GET /v2/x/status/job1': (mock) => {
-                    leaving.get(mock)?.abort();
-                    return told.has(mock) ? (done.add(mock), { output: { images: [picture] } }) : {};
-                },
-                'POST /v2/x/cancel/job1': (mock) => (told.add(mock), {}),
-            }),
+        closed.clear();
+        const others = answers({
+            'POST /v2/x/run': () => ({ id: 'job1' }),
+            'POST /v2/x/cancel/job1': (mock) => (told.add(mock), {}),
+        });
+        const picture = afterTheVisitorLeft({ output: { images: [{ filename: 'cat.png', data: 'AAAA' }] } });
+        servers.pair.answerOutbound((request, ...rest) =>
+            (request.url.endsWith('/status/job1') ? picture : others)(request, ...rest),
         );
         expect(await visitor.same(leaves(RUNPOD))).toMatchObject({ left: true, status: undefined });
-        await both(done);
+        await onlyTheCandidateStopsAsking();
 
-        expect(await asked()).toEqual([
+        expect(await asked('/status/job1')).toEqual([
             'POST /v2/x/run answered',
             'GET /v2/x/status/job1 answered',
             'POST /v2/x/cancel/job1 answered',
-            'GET /v2/x/status/job1 answered',
         ]);
     });
 
