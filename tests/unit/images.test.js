@@ -955,7 +955,7 @@ describe('checkImages', () => {
                 '-e',
                 "console.log(await (await import('./src/images.js')).checkImages())",
             ],
-            { cwd: REPO_ROOT, encoding: 'utf8' },
+            { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30_000 },
         );
         expect(library).toMatch(/^sharp \d+\.\d+\.\d+, libvips \d+\.\d+\.\d+, WebAssembly build$/m);
     });
