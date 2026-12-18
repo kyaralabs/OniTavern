@@ -25,6 +25,23 @@ import { pathToFileURL } from 'node:url';
  * @returns {void | Promise<void>}
  */
 
+/**
+ * @param {Record<string, [number, unknown] | OutboundAnswer>} table What the provider
+ * answers for each method and path: a status and a value sent as JSON, or a function that answers. A path that is
+ * not in the table gets a 404.
+ * @returns {OutboundAnswer}
+ */
+export function provider(table) {
+    return (request, response, mock) => {
+        const answer = table[`${request.method} ${new URL(request.url).pathname}`] ?? [404, { error: 'No.' }];
+        if (typeof answer === 'function') {
+            return answer(request, response, mock);
+        }
+        response.writeHead(answer[0], { 'content-type': 'application/json' });
+        response.end(JSON.stringify(answer[1]));
+    };
+}
+
 /** Headers that say nothing about what the server asked for: they describe the connection to the mock. */
 const CONNECTION_HEADERS = ['host', 'connection', 'x-contract-target', 'x-contract-order'];
 
