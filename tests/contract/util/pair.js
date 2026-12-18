@@ -72,6 +72,8 @@ class Side {
     dataCache = new Map();
     /** Stands in for every machine the server talks to, and keeps what the server asked them. */
     outbound = new OutboundMock();
+    /** Whether the server is to be started again before the data folders are compared, see `Visitor.send`. */
+    restartDue = false;
 
     /**
      * @param {'reference' | 'candidate'} name
@@ -92,6 +94,7 @@ class Side {
         const { args, origin } = this.options;
         const env = { ...this.outbound.env, ...this.options.env };
         const isFirst = !this.server;
+        this.restartDue = false;
         this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
         if (isFirst) {
             // Files written in the same instant have the same time or not, as it falls, and the server orders some
@@ -281,6 +284,12 @@ class Visitor {
                 return { request, exchange, description };
             }),
         );
+        if (reference.description.crashed !== candidate.description.crashed) {
+            // Only one server stopped and was started again. A server changes some of its files when it starts,
+            // so the other is started again too before the data folders are compared: not now, so that the test
+            // goes on with the server that answered.
+            this.#pair[reference.description.crashed ? 'candidate' : 'reference'].restartDue = true;
+        }
         return { reference, candidate };
     }
 
@@ -374,6 +383,13 @@ export class Pair {
      * Checks that both servers hold the same data.
      */
     async sameData() {
+        for (const side of [this.reference, this.candidate]) {
+            if (side.restartDue) {
+                expect(side.server.hasExited(), `the ${side.name} stopped after it answered`).toBe(false);
+                await side.server.stop();
+                await side.start();
+            }
+        }
         const [reference, candidate] = await Promise.all([describeData(this.reference), describeData(this.candidate)]);
         expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
     }
