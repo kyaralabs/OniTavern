@@ -15,7 +15,15 @@ test('the lockfile holds the build of sharp for every platform, and the WebAssem
     const sharp = lock.packages['node_modules/sharp'];
     const builds = Object.keys(sharp.optionalDependencies);
 
-    expect(builds).toEqual(expect.arrayContaining(['@img/sharp-win32-x64', '@img/sharp-darwin-arm64']));
+    // Windows, macOS, Linux on ARM, and the musl build that the Docker image runs.
+    expect(builds).toEqual(
+        expect.arrayContaining([
+            '@img/sharp-win32-x64',
+            '@img/sharp-darwin-arm64',
+            '@img/sharp-linux-arm64',
+            '@img/sharp-linuxmusl-x64',
+        ]),
+    );
     expect(builds.filter((name) => !lock.packages[`node_modules/${name}`])).toEqual([]);
     // sharp and its builds are made for one version of each other.
     expect(lock.packages['node_modules/@img/sharp-wasm32'].version).toBe(sharp.version);
