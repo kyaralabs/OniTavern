@@ -12,7 +12,7 @@ meant to change what it answers, such as moving a router from Express to Hono, i
 what the server did before.
 
 ```sh
-npm run test:contract                                   # all of them, about 20 seconds
+npm run test:contract                                   # all of them, about 30 seconds
 npx vitest run --config vitest.contract.config.js shell # the files whose name matches
 ```
 
@@ -95,6 +95,23 @@ or a host can notice goes in `.github/INCOMPATIBILITIES.md` too.
 
 Never change `reference.json` to make a test pass. It moves only when the differences in the list are all meant: the
 list is then emptied, and the next changes are compared with the server as it is after them.
+
+## Every route
+
+`routes.contract.js` sends each route of `routes.txt` under `/api/` a few requests that need no knowledge of the
+route: an empty body, a body where every name the routes read is a text, a number, then an address, and an empty
+body without the CSRF token. A second pair of servers, with accounts on, gets an empty body from a visitor who has
+not signed in. This says that each route is there, is guarded the same and refuses or accepts the same, and for 115
+routes, what they ask of their provider. It does not replace cases written for a router: most routes need a body
+that makes sense to do their work.
+
+`routes-answers.txt` and `routes-answers-signed-out.txt` hold the status of each of these requests, and `asked` with
+the number of requests it made the route send to other machines. The suite fails when the candidate answers otherwise, so
+that a change on purpose shows in the diff of these files: `npx vitest run -u --config vitest.contract.config.js routes`
+writes them.
+
+A route that puts a random value in what it answers or asks, such as a seed, is in the `RANDOM` list of the file
+with the pattern of that value, and the requests that give the value themselves, for which nothing is replaced.
 
 ## The list of routes
 

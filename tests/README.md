@@ -5,7 +5,7 @@ Run everything from the repository root, after `npm ci`:
 ```sh
 npm test               # unit, contract, then browser tests (installs Chromium for Playwright the first time)
 npm run test:unit      # Vitest only, a few seconds
-npm run test:contract  # the contract tests, about 20 seconds
+npm run test:contract  # the contract tests, about 30 seconds
 npm run test:e2e       # Playwright only, about a minute
 npm run typecheck      # includes the tests: typecheck:tests must report no errors
 ```
