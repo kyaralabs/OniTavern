@@ -1,33 +1,34 @@
 import fs from 'node:fs';
-import express from 'express';
 import fetch from 'node-fetch';
 
 import { setAdditionalHeadersByType } from '../../additional-headers.js';
 import { TEXTGEN_TYPES } from '../../constants.js';
+import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../../routing.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/transcribe-audio', async function (request, response) {
+router.post('/transcribe-audio', async (c) => {
     try {
-        const server = request.body.server;
+        const server = getBody(c).server;
 
         if (!server) {
             console.error('Server is not set');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        if (!request.file) {
+        const file = getUpload(c);
+        if (!file) {
             console.error('No audio file found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Transcribing audio with KoboldCpp', server);
 
-        const fileBase64 = fs.readFileSync(request.file.path).toString('base64');
-        fs.unlinkSync(request.file.path);
+        const fileBase64 = fs.readFileSync(file.path).toString('base64');
+        fs.unlinkSync(file.path);
 
         const headers = {};
-        setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, request.user.directories);
+        setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, getUser(c).directories);
 
         const url = new URL(server);
         url.pathname = '/api/extra/transcribe';
@@ -46,29 +47,29 @@ router.post('/transcribe-audio', async function (request, response) {
         if (!result.ok) {
             const text = await result.text();
             console.error('KoboldCpp request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('KoboldCpp transcription response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error('KoboldCpp transcription failed', error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
 
-router.post('/embed', async function (request, response) {
+router.post('/embed', async (c) => {
     try {
-        const { server, items } = request.body;
+        const { server, items } = getBody(c);
 
         if (!server) {
             console.warn('KoboldCpp URL is not set');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const headers = {};
-        setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, request.user.directories);
+        setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, getUser(c).directories);
 
         const embeddingsUrl = new URL(server);
         embeddingsUrl.pathname = '/api/extra/embeddings';
@@ -88,7 +89,7 @@ router.post('/embed', async function (request, response) {
 
         if (!Array.isArray(data?.data)) {
             console.warn('KoboldCpp API response was not an array');
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const model = data.model || 'unknown';
@@ -96,9 +97,9 @@ router.post('/embed', async function (request, response) {
             .map((x) => (Array.isArray(x) ? x[0] : x))
             .sort((a, b) => a.index - b.index)
             .map((x) => x.embedding);
-        return response.json({ model, embeddings });
+        return sendJson(c, { model, embeddings });
     } catch (error) {
         console.error('KoboldCpp embedding failed', error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
