@@ -97,7 +97,7 @@
             "added": {
                 "kind": "png",
                 "pixels": "8x8 cf42107cc4a944f5",
-                "structure": "IHDR IDAT tEXt IEND",
+                "structure": "IHDR pHYs IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"

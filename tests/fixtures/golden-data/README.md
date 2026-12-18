@@ -23,9 +23,9 @@ The prompt snapshot tests in `tests/golden/` use the same folder. See `tests/gol
   - `Vela.png`: a V3 card with only a `ccv3` chunk. It has a nickname, creator notes in several languages, a source, group-only greetings and assets.
   - `Bram.png` and `Cora.png`: both chunks, as SillyTavern 1.19 writes them.
   - `Zoë.png`: a minimal V2 card with a non-ASCII name. It lacks most V2 fields, so the server refuses to save it back (it does the same in SillyTavern 1.19.1).
-  - `Nell.png`: both chunks, on a picture as an image generator saves it: `gAMA`, `pHYs`, an `eXIf` chunk that asks for a rotation, and the generation `parameters` as text. It shows which chunks a save and an import keep.
+  - `Nell.png`: both chunks, on a picture as an image generator saves it: `gAMA`, `pHYs`, an `eXIf` chunk that asks for a rotation, and the generation `parameters` as text. It shows which chunks a save and an import keep, and that they turn the picture as the `eXIf` chunk asks.
   - `Flick.png`: an animated PNG of two frames, with the card and a comment before the animation chunks. The server stores an animated PNG without decoding it.
-  - `Wren.png`: both chunks, on a picture in the form the server itself writes: 8-bit RGBA, with no chunk but the header, the picture data and the card. Most cards of a real user are in this form, because the server encodes every picture it is given.
+  - `Wren.png`: both chunks, on a picture in the form SillyTavern writes: 8-bit RGBA, with no chunk but the header, the picture data and the card. Most cards of a real user are in this form, or in the one this server writes, which also has a `pHYs` chunk and is RGB when the picture has no transparency: the server encodes every picture it is given. A save does not encode either form again.
   - A sprite (`characters/Mira/joy.png`) and a chat image (`user/images/Mira/sketch.png`).
 - Imports: the same card as V1, V2 and V3 JSON; a CharX file with an icon, an emotion and a background; a BYAF file with two scenarios, lore, images and a background.
 - Chats (JSONL):

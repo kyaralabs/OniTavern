@@ -232,9 +232,14 @@
     ],
     "characters/Nell.png": [
         {
+            "path": "pixels",
+            "before": "8x12 347cc074f1143511",
+            "after": "12x8 3b49db6573bb2ee1"
+        },
+        {
             "path": "structure",
             "before": "IHDR gAMA pHYs eXIf tEXt IDAT tEXt IEND",
-            "after": "IHDR IDAT tEXt IEND"
+            "after": "IHDR pHYs IDAT tEXt IEND"
         },
         {
             "path": "chunks.parameters",

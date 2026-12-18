@@ -1501,24 +1501,30 @@ export function invalidateFirefoxCache(file, request, response) {
 }
 
 /**
- * Makes a function that runs the tasks it is given one at a time, in the order in which it got them.
- * @returns {<T>(task: () => T | Promise<T>) => Promise<T>} Runs a task once the ones before it are done, and gives
- * what it gives. A task that throws does not hold up the ones after it.
+ * Makes a function that runs the tasks it is given for a key one at a time, in the order in which it got them. The
+ * tasks of different keys do not wait for each other.
+ * @returns {<T>(key: string, task: () => T | Promise<T>) => Promise<T>} Runs a task once the ones before it for that
+ * key are done, and gives what it gives. A task that throws does not hold up the ones after it.
  */
 export function createTurns() {
-    /** @type {Promise<void>} */
-    let last = Promise.resolve();
-    return async (task) => {
-        const earlier = last;
+    /** @type {Map<string, Promise<void>>} The end of the last task of each key that has one under way */
+    const lastOfKeys = new Map();
+    return async (key, task) => {
+        const earlier = lastOfKeys.get(key);
         let done = () => {};
-        last = new Promise((resolve) => {
+        /** @type {Promise<void>} */
+        const mine = new Promise((resolve) => {
             done = () => resolve();
         });
+        lastOfKeys.set(key, mine);
         await earlier;
         try {
             return await task();
         } finally {
             done();
+            if (lastOfKeys.get(key) === mine) {
+                lastOfKeys.delete(key);
+            }
         }
     };
 }

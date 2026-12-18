@@ -18,6 +18,7 @@ import {
 } from '../users.js';
 import { SETTINGS_FILE } from '../constants.js';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
+import { inCharactersTurn } from './characters.js';
 import { color, Cache, getConfigValue } from '../util.js';
 import { getIpAddress, retryAfter } from '../express-common.js';
 
@@ -312,10 +313,13 @@ router.post('/reset-step2', async (request, response) => {
         }
 
         console.info('Resetting account data:', request.user.profile.handle);
-        await fsPromises.rm(request.user.directories.root, { recursive: true, force: true });
+        // A save of a character that is under way would put the character back into the new folder.
+        await inCharactersTurn(request.user.directories.root, async () => {
+            await fsPromises.rm(request.user.directories.root, { recursive: true, force: true });
 
-        await ensurePublicDirectoriesExist();
-        await checkForNewContent([request.user.directories]);
+            await ensurePublicDirectoriesExist();
+            await checkForNewContent([request.user.directories]);
+        });
 
         await resetLimiter.delete(ip);
         RESET_CACHE.remove(request.user.profile.handle);

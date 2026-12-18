@@ -55,7 +55,8 @@ export function createDataRoot({ dataRoot, userTemplate } = {}) {
  * @param {object} options
  * @param {string} options.dataRoot Data root, see {@link createDataRoot}
  * @param {number} [options.timeoutMs] How long to wait for the server to answer.
- * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
+ * @returns {Promise<{ url: string, stop: () => Promise<void>, readOutput: () => string }>} `readOutput` gives what
+ * the server has printed so far.
  */
 export async function startServer({ dataRoot, timeoutMs = 30_000 }) {
     // Servers in other workers start at the same time, and one of them can take the free port before this server
@@ -75,7 +76,8 @@ export async function startServer({ dataRoot, timeoutMs = 30_000 }) {
  * @param {string} dataRoot
  * @param {number} port
  * @param {number} timeoutMs
- * @returns {Promise<{ url: string, stop: () => Promise<void> } | null>} Null if the port is in use.
+ * @returns {Promise<{ url: string, stop: () => Promise<void>, readOutput: () => string } | null>} Null if the port
+ * is in use.
  */
 async function startServerOnPort(dataRoot, port, timeoutMs) {
     const url = `http://127.0.0.1:${port}`;
@@ -136,7 +138,7 @@ async function startServerOnPort(dataRoot, port, timeoutMs) {
             try {
                 const response = await fetch(`${url}/version`);
                 if (response.ok) {
-                    return { url, stop };
+                    return { url, stop, readOutput: () => output };
                 }
             } catch {
                 // Not answering yet

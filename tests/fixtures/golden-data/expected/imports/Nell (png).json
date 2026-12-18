@@ -53,8 +53,8 @@
         "characters/Nell1.png": {
             "added": {
                 "kind": "png",
-                "pixels": "8x12 347cc074f1143511",
-                "structure": "IHDR IDAT tEXt IEND",
+                "pixels": "12x8 3b49db6573bb2ee1",
+                "structure": "IHDR pHYs IDAT tEXt IEND",
                 "chunks": [
                     "chara",
                     "ccv3"

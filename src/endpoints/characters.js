@@ -9,10 +9,9 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import yaml from 'yaml';
 import _ from 'lodash';
 import mime from 'mime-types';
-import { Jimp, JimpMime } from '../jimp.js';
 import storage from 'node-persist';
 
-import { AVATAR_WIDTH, AVATAR_HEIGHT, DEFAULT_AVATAR_PATH } from '../constants.js';
+import { DEFAULT_AVATAR_PATH } from '../constants.js';
 import {
     default as validateAvatarUrlMiddleware,
     getFileNameValidationFunction,
@@ -29,10 +28,12 @@ import {
     getUniqueName,
     sanitizeSafeCharacterReplacements,
     getArrayBufferSlice,
+    createTurns,
 } from '../util.js';
 import { TavernCardValidator } from '../validator/TavernCardValidator.js';
 import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.js';
 import { readWorldInfoFile } from './worldinfo.js';
+import { toCardPicture } from '../images.js';
 import { invalidateThumbnail } from './thumbnails.js';
 import { importRisuSprites } from './sprites.js';
 import { getUserDirectories } from '../users.js';
@@ -249,29 +250,49 @@ async function writeCharacterData(inputFile, data, outputFile, request, { crop, 
         diskCache.syncQueue.add(request.user.profile.handle);
     }
     /**
-     * Read the image, resize, and save it as a PNG into the buffer.
-     * @returns {Promise<Buffer>} Image buffer
+     * Reads the new picture and makes the picture of the card from it.
+     * @returns {Promise<Buffer>} PNG file
      */
     async function getInputImage() {
+        let file;
         try {
-            if (Buffer.isBuffer(inputFile)) {
-                return await parseImageBuffer(inputFile, crop);
+            file = Buffer.isBuffer(inputFile) ? inputFile : await fs.promises.readFile(inputFile);
+            return await toCardPicture(file, crop);
+        } catch (error) {
+            // A file that the image library refuses is kept as it is.
+            if (file && !Buffer.isBuffer(inputFile)) {
+                console.error(`Failed to read image: ${inputFile}`, error);
+                return file;
             }
 
-            return await tryReadImage(inputFile, crop);
-        } catch (error) {
-            const message = Buffer.isBuffer(inputFile)
-                ? 'Failed to read image buffer.'
-                : `Failed to read image: ${inputFile}.`;
+            const message = file ? 'Failed to read image buffer.' : `Failed to read image: ${inputFile}.`;
             console.warn(message, 'Using a fallback image.', error);
             return await fs.promises.readFile(DEFAULT_AVATAR_PATH);
         }
     }
 
+    /**
+     * Puts the card in the new picture.
+     * @returns {Promise<Buffer>} The image file with the card
+     */
+    async function writeInputImage() {
+        const image = await getInputImage();
+        try {
+            return write(image, data);
+        } catch (error) {
+            // The picture of an archive that cannot take the card is replaced like one that cannot be read. An
+            // animated PNG can be such a picture: only its still picture is read before it is kept, so its end
+            // can be missing, or a chunk of its other frames can be damaged.
+            if (!Buffer.isBuffer(inputFile)) {
+                throw error;
+            }
+            console.warn('Failed to write to image buffer.', 'Using a fallback image.', error);
+            return write(await fs.promises.readFile(DEFAULT_AVATAR_PATH), data);
+        }
+    }
+
     const outputImage =
-        stored && typeof inputFile === 'string'
-            ? await writeStoredImage(inputFile, data)
-            : write(await getInputImage(), data);
+        stored && typeof inputFile === 'string' ? await writeStoredImage(inputFile, data) : await writeInputImage();
     const outputImagePath = path.join(request.user.directories.characters, `${outputFile}.png`);
 
     writeFileAtomicSync(outputImagePath, outputImage);
@@ -281,35 +302,37 @@ async function writeCharacterData(inputFile, data, outputFile, request, { crop, 
  * Puts the card in the stored image of a character.
  *
  * A picture in the form in which the server encodes one is not encoded again: it would give the same picture.
- * Any other file is encoded as a new picture is, and kept as it is when the image library refuses it.
+ * Any other file is encoded as a new picture is, and kept as it is when it is animated or when the image library
+ * refuses it.
  * @param {string} imagePath Path to the stored image file
  * @param {string} data Character card data
  * @returns {Promise<Buffer>} The image file with the card
  */
 async function writeStoredImage(imagePath, data) {
-    let image;
+    let storedImage;
     try {
-        const storedImage = await fs.promises.readFile(imagePath);
-        const outputImage = writeIfServerEncoded(storedImage, data);
-        if (outputImage) {
-            return outputImage;
-        }
-
-        image = await parseImageBuffer(storedImage);
+        storedImage = await fs.promises.readFile(imagePath);
     } catch (error) {
-        // If it's an unsupported type of image (APNG) - keep the file as it is. It is read again, and nothing
-        // waits between that read and the save, so that a picture uploaded in the meantime is the one that stays.
-        console.error(`Failed to read image: ${imagePath}`, error);
-        try {
-            image = fs.readFileSync(imagePath);
-        } catch (error) {
-            // An image that is there but cannot be read fails the save: the fallback image must not replace it.
-            if (error.code !== 'ENOENT') {
-                throw error;
-            }
-            console.warn(`No image: ${imagePath}.`, 'Using a fallback image.');
-            image = await fs.promises.readFile(DEFAULT_AVATAR_PATH);
+        // An image that is there but cannot be read fails the save: the fallback image must not replace it.
+        if (error.code !== 'ENOENT') {
+            throw error;
         }
+        console.warn(`No image: ${imagePath}.`, 'Using a fallback image.');
+        return write(await fs.promises.readFile(DEFAULT_AVATAR_PATH), data);
+    }
+
+    const outputImage = writeIfServerEncoded(storedImage, data);
+    if (outputImage) {
+        return outputImage;
+    }
+
+    /** @type {Buffer} */
+    let image = storedImage;
+    try {
+        image = await toCardPicture(storedImage);
+    } catch (error) {
+        // A file that the image library refuses is kept as it is.
+        console.error(`Failed to read image: ${imagePath}`, error);
     }
 
     return write(image, data);
@@ -323,67 +346,6 @@ async function writeStoredImage(imagePath, data) {
  * @property {number} height Height
  * @property {boolean} want_resize Resize the image to the standard avatar size
  */
-
-/**
- * Applies avatar crop and resize operations to an image.
- * I couldn't fix the type issue, so the first argument has {any} type.
- * @param {object} jimp Jimp image instance
- * @param {Crop|undefined} [crop] Crop parameters
- * @returns {Promise<Buffer>} Processed image buffer
- */
-async function applyAvatarCropResize(jimp, crop) {
-    if (!(jimp instanceof Jimp)) {
-        throw new TypeError('Expected a Jimp instance');
-    }
-
-    const image = /** @type {InstanceType<typeof Jimp>} */ (jimp);
-    let finalWidth = image.bitmap.width,
-        finalHeight = image.bitmap.height;
-
-    // Apply crop if defined
-    if (typeof crop == 'object' && [crop.x, crop.y, crop.width, crop.height].every((x) => typeof x === 'number')) {
-        image.crop({ x: crop.x, y: crop.y, w: crop.width, h: crop.height });
-        // Apply standard resize if requested
-        if (crop.want_resize) {
-            finalWidth = AVATAR_WIDTH;
-            finalHeight = AVATAR_HEIGHT;
-        } else {
-            finalWidth = crop.width;
-            finalHeight = crop.height;
-        }
-    }
-
-    image.cover({ w: finalWidth, h: finalHeight });
-    return await image.getBuffer(JimpMime.png);
-}
-
-/**
- * Parses an image buffer and applies crop if defined.
- * @param {Buffer} buffer Buffer of the image
- * @param {Crop|undefined} [crop] Crop parameters
- * @returns {Promise<Buffer>} Image buffer
- */
-async function parseImageBuffer(buffer, crop) {
-    const image = await Jimp.fromBuffer(buffer);
-    return await applyAvatarCropResize(image, crop);
-}
-
-/**
- * Reads an image file and applies crop if defined.
- * @param {string} imgPath Path to the image file
- * @param {Crop|undefined} crop Crop parameters
- * @returns {Promise<Buffer>} Image buffer
- */
-async function tryReadImage(imgPath, crop) {
-    try {
-        const rawImg = await Jimp.read(imgPath);
-        return await applyAvatarCropResize(rawImg, crop);
-    } catch (error) {
-        // If it's an unsupported type of image (APNG) - just read the file as buffer
-        console.error(`Failed to read image: ${imgPath}`, error);
-        return fs.readFileSync(imgPath);
-    }
-}
 
 /**
  * calculateChatSize - Calculates the total chat size for a given character.
@@ -1126,7 +1088,29 @@ async function importFromPng(uploadPath, { request }, preservedFileName) {
 
 export const router = express.Router();
 
-router.post('/create', getFileNameValidationFunction('file_name'), async function (request, response) {
+/**
+ * Runs what changes the characters of a user one task at a time, in the order in which the tasks come: the requests
+ * to the routes below, and the removal of the whole folder of the user. Its key is that folder.
+ */
+export const inCharactersTurn = createTurns();
+
+/**
+ * Adds a route that changes characters. The requests of a user to all such routes take turns. Encoding a picture
+ * does not hold the server, so two of them could cross: a save could put the stored picture back over one that was
+ * uploaded meanwhile, the earlier of two saves could be written last, and a request that changes one field could
+ * change it in a card that another request was about to replace.
+ * @param {string} path Path of the route
+ * @param {import('express').RequestHandler[]} middleware What runs before the handler
+ * @param {(request: import('express').Request, response: import('express').Response) => Promise<any>} handler Route
+ * handler, which starts once the requests before it are answered
+ */
+function postInTurn(path, middleware, handler) {
+    router.post(path, ...middleware, (request, response) =>
+        inCharactersTurn(request.user.directories.root, () => handler(request, response)),
+    );
+}
+
+postInTurn('/create', [getFileNameValidationFunction('file_name')], async function (request, response) {
     try {
         if (!request.body) return response.sendStatus(400);
 
@@ -1158,7 +1142,7 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
     }
 });
 
-router.post('/rename', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/rename', [validateAvatarUrlMiddleware], async function (request, response) {
     const { avatar_url: oldAvatarName, new_name: requestedName } = request.body;
 
     // A value that is not a string, such as an object, would make the path functions throw.
@@ -1214,7 +1198,7 @@ router.post('/rename', validateAvatarUrlMiddleware, async function (request, res
     }
 });
 
-router.post('/edit', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/edit', [validateAvatarUrlMiddleware], async function (request, response) {
     if (!request.body) {
         console.warn('Error: no response body detected');
         response.status(400).send('Error: no response body detected');
@@ -1240,13 +1224,14 @@ router.post('/edit', validateAvatarUrlMiddleware, async function (request, respo
         } else {
             const crop = tryParse(request.query.crop);
             const newAvatarPath = path.join(request.file.destination, request.file.filename);
-            invalidateThumbnail(request.user.directories, 'avatar', request.body.avatar_url);
             try {
                 await writeCharacterData(newAvatarPath, char, targetFile, request, { crop });
             } finally {
                 fs.unlinkSync(newAvatarPath);
             }
 
+            // The thumbnail is removed once the new picture is written: one that is made before is of the old one.
+            invalidateThumbnail(request.user.directories, 'avatar', request.body.avatar_url);
             // Bust cache to reload the new avatar
             cacheBuster.bust(request, response);
         }
@@ -1258,7 +1243,7 @@ router.post('/edit', validateAvatarUrlMiddleware, async function (request, respo
     }
 });
 
-router.post('/edit-avatar', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/edit-avatar', [validateAvatarUrlMiddleware], async function (request, response) {
     try {
         if (!request.file) {
             return response.status(400).send('Error: no file uploaded');
@@ -1311,7 +1296,7 @@ router.post('/edit-avatar', validateAvatarUrlMiddleware, async function (request
  * @param {Object} response - The HTTP response object.
  * @returns {void}
  */
-router.post('/edit-attribute', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/edit-attribute', [validateAvatarUrlMiddleware], async function (request, response) {
     console.debug(request.body);
     if (!request.body) {
         console.warn('Error: no response body detected');
@@ -1447,6 +1432,15 @@ async function mergeCharacterUpdate(avatarPath, avatar, updateData, request, sho
  * @returns {void}
  */
 router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async function (request, response) {
+    /**
+     * Runs a task in a turn of this user. A request for many characters takes a turn for each batch and not one for
+     * all of them, so that the other requests of the user do not wait for the whole of it.
+     * @template T
+     * @param {() => Promise<T>} task
+     * @returns {Promise<T>}
+     */
+    const inTurn = (task) => inCharactersTurn(request.user.directories.root, task);
+
     try {
         // ── Bulk mode: avatars array is present ──────────────────
         if (Array.isArray(request.body.avatars)) {
@@ -1456,23 +1450,14 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
                 return response.status(400).send({ message: 'No valid update data provided.' });
             }
 
-            // Determine which avatar files to process
-            let targetAvatars;
-            if (avatars.length > 0) {
-                for (const avatar of avatars) {
-                    if (
-                        typeof avatar !== 'string' ||
-                        forbiddenRegExp.test(avatar) ||
-                        path.extname(avatar).toLowerCase() !== '.png'
-                    ) {
-                        return response.status(400).send({ message: `Invalid avatar filename: ${avatar}` });
-                    }
+            for (const avatar of avatars) {
+                if (
+                    typeof avatar !== 'string' ||
+                    forbiddenRegExp.test(avatar) ||
+                    path.extname(avatar).toLowerCase() !== '.png'
+                ) {
+                    return response.status(400).send({ message: `Invalid avatar filename: ${avatar}` });
                 }
-                targetAvatars = avatars;
-            } else {
-                // Empty array → scan all characters in the directory
-                const files = fs.readdirSync(request.user.directories.characters);
-                targetAvatars = files.filter((file) => path.extname(file).toLowerCase() === '.png');
             }
 
             const updated = [];
@@ -1513,10 +1498,30 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
                 }
             };
 
-            // Process in parallel with a concurrency limit
-            for (let i = 0; i < targetAvatars.length; i += BULK_MERGE_CONCURRENCY) {
-                const batch = targetAvatars.slice(i, i + BULK_MERGE_CONCURRENCY);
-                await Promise.allSettled(batch.map(processOne));
+            /**
+             * Process a batch of characters in parallel.
+             * @param {string[]} targets Avatar filenames of the whole request
+             * @param {number} start Where the batch starts in them
+             */
+            const processBatch = (targets, start) =>
+                Promise.allSettled(targets.slice(start, start + BULK_MERGE_CONCURRENCY).map(processOne));
+
+            // Determine which avatar files to process, in the turn of the first batch: the requests before this
+            // one may still add, rename or delete characters.
+            const targetAvatars = await inTurn(async () => {
+                // Empty array → scan all characters in the directory
+                const targets =
+                    avatars.length > 0
+                        ? avatars
+                        : fs
+                              .readdirSync(request.user.directories.characters)
+                              .filter((file) => path.extname(file).toLowerCase() === '.png');
+                await processBatch(targets, 0);
+                return targets;
+            });
+
+            for (let i = BULK_MERGE_CONCURRENCY; i < targetAvatars.length; i += BULK_MERGE_CONCURRENCY) {
+                await inTurn(() => processBatch(targetAvatars, i));
             }
 
             return response.send({ updated, skipped, failed });
@@ -1526,7 +1531,7 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
         const update = request.body;
         const avatarPath = path.join(request.user.directories.characters, update.avatar);
 
-        const result = await mergeCharacterUpdate(avatarPath, update.avatar, update, request);
+        const result = await inTurn(() => mergeCharacterUpdate(avatarPath, update.avatar, update, request));
         if (result.ok) {
             response.sendStatus(200);
         } else {
@@ -1539,7 +1544,7 @@ router.post('/merge-attributes', getFileNameValidationFunction('avatar'), async 
     }
 });
 
-router.post('/delete', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/delete', [validateAvatarUrlMiddleware], async function (request, response) {
     if (!request.body || !request.body.avatar_url) {
         return response.sendStatus(400);
     }
@@ -1697,7 +1702,7 @@ function getPreservedName(request) {
         : undefined;
 }
 
-router.post('/import', async function (request, response) {
+postInTurn('/import', [], async function (request, response) {
     if (!request.body || !request.file) return response.sendStatus(400);
 
     const uploadPath = path.join(request.file.destination, request.file.filename);
@@ -1738,7 +1743,7 @@ router.post('/import', async function (request, response) {
     }
 });
 
-router.post('/duplicate', validateAvatarUrlMiddleware, async function (request, response) {
+postInTurn('/duplicate', [validateAvatarUrlMiddleware], async function (request, response) {
     try {
         if (!request.body.avatar_url) {
             console.warn('avatar URL not found in request body');

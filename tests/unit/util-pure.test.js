@@ -28,6 +28,7 @@ import {
     mergeObjectWithYaml,
     excludeKeysByYaml,
     getArrayBufferSlice,
+    createTurns,
     Cache,
     MemoryLimitedMap,
 } from '../../src/util';
@@ -671,5 +672,53 @@ describe('MemoryLimitedMap', () => {
         expect(MemoryLimitedMap.estimateStringSize('hello')).toBe(10);
         expect(MemoryLimitedMap.estimateStringSize('')).toBe(0);
         expect(MemoryLimitedMap.estimateStringSize(null)).toBe(0);
+    });
+});
+
+describe('createTurns', () => {
+    /**
+     * @param {string[]} log Where the task writes when it starts and when it ends
+     * @param {string} name Name of the task
+     * @param {number} time How long it takes, in milliseconds
+     * @returns {() => Promise<string>} A task that gives its name
+     */
+    const task = (log, name, time) => async () => {
+        log.push(`${name} starts`);
+        await delay(time);
+        log.push(`${name} ends`);
+        return name;
+    };
+
+    test('runs the tasks of a key one at a time, in the order in which it got them', async () => {
+        const inTurn = createTurns();
+        /** @type {string[]} */
+        const log = [];
+
+        const given = await Promise.all([inTurn('key', task(log, 'slow', 20)), inTurn('key', task(log, 'fast', 1))]);
+
+        expect(given).toEqual(['slow', 'fast']);
+        expect(log).toEqual(['slow starts', 'slow ends', 'fast starts', 'fast ends']);
+    });
+
+    test('does not make the tasks of one key wait for those of another', async () => {
+        const inTurn = createTurns();
+        /** @type {string[]} */
+        const log = [];
+
+        await Promise.all([inTurn('one', task(log, 'slow', 20)), inTurn('other', task(log, 'fast', 1))]);
+
+        expect(log).toEqual(['slow starts', 'fast starts', 'fast ends', 'slow ends']);
+    });
+
+    test('runs the task that comes after one that throws', async () => {
+        const inTurn = createTurns();
+        const failed = inTurn('key', async () => {
+            throw new Error('failed');
+        });
+
+        const next = inTurn('key', async () => 'done');
+
+        await expect(failed).rejects.toThrow('failed');
+        expect(await next).toBe('done');
     });
 });

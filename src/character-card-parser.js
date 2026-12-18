@@ -11,32 +11,26 @@ import PNGtext from 'png-chunk-text';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** The name under which the image library writes a colour profile, the zero byte that ends it and the method. */
-const PROFILE_PREFIX = Buffer.from('ICC Profile\0\0', 'latin1');
-
-/**
- * The largest colour profile, and the largest chunk that holds one, with which the image library reads a PNG. It
- * refuses the file above 8032768 bytes of profile, or 1 MiB of chunk (both measured).
- */
+/** The largest colour profile that is checked here. A picture with a larger one is left to the image library. */
 const MAX_PROFILE_LENGTH = 8_000_000;
-const MAX_PROFILE_CHUNK_LENGTH = 1024 * 1024;
-
-/** The largest picture data that is checked here. A larger picture is left to the image library. */
-const MAX_PICTURE_LENGTH = 256 * 1024 * 1024;
-
-/** The longest row of a picture that the image library reads: 64 MiB of pixels after the filter byte. */
-const MAX_ROW_LENGTH = 1 + 64 * 1024 * 1024;
 
 /** A letter for each kind of chunk that the server writes. A card is `c`. */
 const CHUNK_KINDS = new Map([
     ['IHDR', 'h'],
     ['iCCP', 'p'],
+    ['pHYs', 'r'],
     ['IDAT', 'd'],
     ['IEND', 'e'],
 ]);
 
-/** The order in which the server writes them: the header, a colour profile, the picture data, the card, the end. */
-const SERVER_CHUNK_ORDER = /^hp?d+c*e$/;
+/**
+ * The order in which the server writes them: the header, a colour profile, the resolution, the picture data, the
+ * card, the end.
+ */
+const SERVER_CHUNK_ORDER = /^hp?r?d+c*e$/;
+
+/** What the header says after the width and the height, for 8-bit RGB and for 8-bit RGBA, not interlaced. */
+const SERVER_HEADERS = [0x0802000000, 0x0806000000];
 
 /**
  * @param {Uint8Array} data Bytes
@@ -125,28 +119,32 @@ function inflateWhole(data, maxLength) {
 
 /**
  * @param {Buffer} data Data of an `iCCP` chunk
- * @returns {boolean} Whether it is a colour profile as the image library writes one: under its name, and for RGB
- * pixels
+ * @returns {boolean} Whether it is a colour profile as the image library writes one, as far as its header tells:
+ * as long as it says, and for RGB pixels. What follows the header is not checked.
  */
 function isServerProfile(data) {
-    if (data.length > MAX_PROFILE_CHUNK_LENGTH || !data.subarray(0, PROFILE_PREFIX.length).equals(PROFILE_PREFIX)) {
+    // The chunk is a name of 1 to 79 bytes, a zero byte, the compression method, which is zero, and the profile.
+    const nameEnd = data.indexOf(0);
+    if (nameEnd < 1 || nameEnd > 79 || data[nameEnd + 1] !== 0) {
         return false;
     }
 
-    const profile = inflateWhole(data.subarray(PROFILE_PREFIX.length), MAX_PROFILE_LENGTH);
+    const profile = inflateWhole(data.subarray(nameEnd + 2), MAX_PROFILE_LENGTH);
     return (
         profile !== undefined &&
         profile.length >= 128 &&
+        profile.readUInt32BE(0) === profile.length &&
         profile.toString('latin1', 36, 40) === 'acsp' &&
         profile.toString('latin1', 16, 20) === 'RGB '
     );
 }
 
 /**
- * Whether a PNG is in the form in which the server encodes a picture: 8-bit RGBA, not interlaced, and no chunk
- * but the header, an RGB colour profile, sound picture data, the card and an empty end, in that order. Encoding
- * such a picture again gives the same picture, so it can be skipped. A picture that the image library repairs,
- * or refuses, is not in that form.
+ * Whether a PNG is in the form in which the server encodes a picture: 8-bit RGB or RGBA, not interlaced, and no
+ * chunk but the header, an RGB colour profile, the resolution, the picture data, the card and an empty end, in
+ * that order. Encoding such a picture again gives the same picture, so it can be skipped. When its picture data
+ * is damaged, the image library either refuses it, and the file is kept as it is then too, or reads the pixels
+ * that the file holds.
  * @param {BufferChunk[]} chunks PNG chunks, up to the one that ends the file
  * @returns {boolean}
  */
@@ -156,40 +154,16 @@ function isServerEncoded(chunks) {
         return false;
     }
 
-    // The header is the width, the height, the bit depth, the colour type (6 for RGBA), the compression method,
-    // the filter method and the interlace method.
+    // The header is the width, the height, the bit depth, the colour type, the compression method, the filter
+    // method and the interlace method. The resolution is two numbers and a unit, which is 0 or 1.
     const header = chunks[0].data;
-    const hasServerChunks =
+    return (
         header.length === 13 &&
-        header.readUIntBE(8, 5) === 0x0806000000 &&
-        (kinds[1] !== 'p' || isServerProfile(chunks[1].data)) &&
-        chunks[chunks.length - 1].data.length === 0;
-    if (!hasServerChunks) {
-        return false;
-    }
-
-    // Each row of the picture is a filter byte and four bytes for each pixel.
-    const rowLength = 1 + 4 * header.readUInt32BE(0);
-    const pictureLength = header.readUInt32BE(4) * rowLength;
-    if (rowLength === 1 || rowLength > MAX_ROW_LENGTH || pictureLength === 0 || pictureLength > MAX_PICTURE_LENGTH) {
-        return false;
-    }
-
-    // Data that is damaged, cut short or followed by more is repaired when the picture is encoded again.
-    const pictureData = chunks.filter((chunk) => chunk.name === 'IDAT').map((chunk) => chunk.data);
-    const picture = inflateWhole(pictureData.length === 1 ? pictureData[0] : Buffer.concat(pictureData), pictureLength);
-    if (picture?.length !== pictureLength) {
-        return false;
-    }
-
-    // There are five filters, 0 to 4. The image library refuses a row with another.
-    for (let row = 0; row < pictureLength; row += rowLength) {
-        if (picture[row] > 4) {
-            return false;
-        }
-    }
-
-    return true;
+        SERVER_HEADERS.includes(header.readUIntBE(8, 5)) &&
+        chunks.every((chunk, index) => kinds[index] !== 'p' || isServerProfile(chunk.data)) &&
+        chunks.every((chunk, index) => kinds[index] !== 'r' || (chunk.data.length === 9 && chunk.data[8] <= 1)) &&
+        chunks[chunks.length - 1].data.length === 0
+    );
 }
 
 /**

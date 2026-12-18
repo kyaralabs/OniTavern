@@ -55,7 +55,7 @@ const ROUNDTRIP_CHANGES = {
     'characters/Cora.png':
         'avatar field set; the chara chunk is rewritten from the ccv3 data, so labelled chara_card_v3',
     'characters/Nell.png':
-        'avatar field set; the chara chunk is rewritten from the ccv3 data; the picture is encoded again, which drops the gAMA, pHYs and eXIf chunks and the generation parameters',
+        'avatar field set; the chara chunk is rewritten from the ccv3 data; the picture is encoded again, turned as its eXIf chunk asks, which drops the gAMA and eXIf chunks and the generation parameters',
     'characters/Flick.png':
         'avatar field set; a ccv3 chunk is added; the card chunks move to the end; an animated PNG is not encoded again, so it keeps its frames and its comment',
     'characters/Wren.png':

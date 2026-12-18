@@ -9,7 +9,14 @@ import sharp from 'sharp';
 import * as BMP from 'bmp-ts';
 import extract from 'png-chunks-extract';
 
-import { avatarToPng, checkImages, describePicture, isAnimated, makeThumbnail } from '../../src/images.js';
+import {
+    avatarToPng,
+    checkImages,
+    describePicture,
+    isAnimated,
+    makeThumbnail,
+    toCardPicture,
+} from '../../src/images.js';
 import encode from '../../src/png/encode.js';
 
 const WIDTH = 30;
@@ -314,7 +321,7 @@ describe('avatarToPng', () => {
         expect(complete).toMatchObject({ width: 64, height: 64 });
         expect(count(complete.pixels)).toBe(64 * 64);
         expect([...complete.pixels.subarray(0, 3)]).toEqual(orange);
-        // This is what jimp read of it.
+        // This is what SillyTavern stored of it.
         expect(count(partial.pixels)).toBe(1830);
         expect([...partial.pixels.subarray(0, 3)]).toEqual(orange);
     });
@@ -890,8 +897,18 @@ describe('isAnimated', () => {
         ['whose text holds the name of the animation chunk', [header, comment('acTL'), rows, end]],
         // Browsers show such a file as a still picture.
         ['that says it is animated after its picture data', [header, rows, animation, end]],
+        ['that says it is animated and has no picture data', [header, animation, end]],
+        ['that says it is animated and has its picture data after its end', [header, animation, end, rows]],
     ])('takes a PNG %s for a still picture', (_what, chunks) => {
         expect(isAnimated(png(chunks))).toBe(false);
+    });
+
+    test('the picture of a card is an animated PNG as it is, and a still one encoded again', async () => {
+        const moving = png([header, animation, rows, end]);
+        const still = png([header, rows, end]);
+
+        expect(await toCardPicture(moving, { x: 0, y: 0, width: 1, height: 1 })).toBe(moving);
+        expect(extract(new Uint8Array(await toCardPicture(still))).map((chunk) => chunk.name)).toContain('pHYs');
     });
 
     test('finds an animated WebP, and not a still one', async () => {
