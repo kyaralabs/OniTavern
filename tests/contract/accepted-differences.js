@@ -15,6 +15,8 @@
  * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
+import { STATUS_CODES } from 'node:http';
+
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
@@ -129,8 +131,11 @@ export const ACCEPTED_DIFFERENCES = [
             'JSON, as everything else such a file may hold.',
         routes: /^POST \/api\/worldinfo\/get$/i,
         settle(reference, candidate) {
-            // The status that Express answered is the number that the candidate answers.
-            if (candidate.status === 200 && reference.status === candidate.body?.json) {
+            // Express answered the number as the status, with the name of the status as the body.
+            const ofStatus =
+                reference.status === candidate.body?.json &&
+                reference.body?.text === STATUS_CODES[reference.status ?? 0];
+            if (candidate.status === 200 && ofStatus) {
                 takeCandidate(reference, candidate);
             }
         },
