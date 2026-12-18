@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { getDefaultPresetFile, getDefaultPresets } from './content-manager.js';
 
 /**
@@ -24,54 +24,57 @@ function getPresetSettingsByAPI(apiId, directories) {
     }
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/save', function (request, response) {
-    const name = sanitize(request.body.name);
-    if (!request.body.preset || !name) {
-        return response.sendStatus(400);
+router.post('/save', (c) => {
+    const body = getBody(c);
+    const name = sanitize(body.name);
+    if (!body.preset || !name) {
+        return sendStatus(c, 400);
     }
 
-    const settings = getPresetSettingsByAPI(request.body.apiId, request.user.directories);
+    const settings = getPresetSettingsByAPI(body.apiId, getUser(c).directories);
     const filename = name + settings.extension;
 
     if (!settings.folder) {
-        return response.sendStatus(400);
+        return sendStatus(c, 400);
     }
 
     const fullpath = path.join(settings.folder, filename);
-    writeFileAtomicSync(fullpath, JSON.stringify(request.body.preset, null, 4), 'utf-8');
-    return response.send({ name });
+    writeFileAtomicSync(fullpath, JSON.stringify(body.preset, null, 4), 'utf-8');
+    return send(c, { name });
 });
 
-router.post('/delete', function (request, response) {
-    const name = sanitize(request.body.name);
+router.post('/delete', (c) => {
+    const body = getBody(c);
+    const name = sanitize(body.name);
     if (!name) {
-        return response.sendStatus(400);
+        return sendStatus(c, 400);
     }
 
-    const settings = getPresetSettingsByAPI(request.body.apiId, request.user.directories);
+    const settings = getPresetSettingsByAPI(body.apiId, getUser(c).directories);
     const filename = name + settings.extension;
 
     if (!settings.folder) {
-        return response.sendStatus(400);
+        return sendStatus(c, 400);
     }
 
     const fullpath = path.join(settings.folder, filename);
 
     if (fs.existsSync(fullpath)) {
         fs.unlinkSync(fullpath);
-        return response.sendStatus(200);
+        return sendStatus(c, 200);
     } else {
-        return response.sendStatus(404);
+        return sendStatus(c, 404);
     }
 });
 
-router.post('/restore', function (request, response) {
+router.post('/restore', (c) => {
+    const body = getBody(c);
     try {
-        const settings = getPresetSettingsByAPI(request.body.apiId, request.user.directories);
-        const name = sanitize(request.body.name);
-        const defaultPresets = getDefaultPresets(request.user.directories);
+        const settings = getPresetSettingsByAPI(body.apiId, getUser(c).directories);
+        const name = sanitize(body.name);
+        const defaultPresets = getDefaultPresets(getUser(c).directories);
 
         const defaultPreset = defaultPresets.find((p) => p.name === name && p.folder === settings.folder);
 
@@ -82,9 +85,9 @@ router.post('/restore', function (request, response) {
             result.preset = getDefaultPresetFile(defaultPreset.filename) || {};
         }
 
-        return response.send(result);
+        return send(c, result);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });

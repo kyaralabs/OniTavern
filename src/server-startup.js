@@ -76,7 +76,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/google', googleRouter);
     app.use('/api/anthropic', anthropicRouter);
     app.use('/api/tokenizers', tokenizersRouter);
-    app.use('/api/presets', presetsRouter);
+    app.use('/api/presets', mount(presetsRouter));
     app.use('/api/secrets', secretsRouter);
     app.use('/thumbnail', thumbnailRouter);
     app.use('/api/extensions', mount(extensionsRouter));
