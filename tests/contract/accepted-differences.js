@@ -129,7 +129,8 @@ export const ACCEPTED_DIFFERENCES = [
             'JSON, as everything else such a file may hold.',
         routes: /^POST \/api\/worldinfo\/get$/i,
         settle(reference, candidate) {
-            if (candidate.status === 200 && typeof candidate.body?.json === 'number') {
+            // The status that Express answered is the number that the candidate answers.
+            if (candidate.status === 200 && reference.status === candidate.body?.json) {
                 takeCandidate(reference, candidate);
             }
         },
