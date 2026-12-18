@@ -43,6 +43,8 @@ The page that the server answers when a request fails outside what a route answe
 
 A request that makes a route fail outside its own handling of errors, such as `POST /api/characters/edit`, `POST /api/characters/delete` or `POST /api/chats/export` with a number where the name of a file is expected, is answered with 500 and the server goes on. SillyTavern answered nothing and stopped.
 
+When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/api/sd/comfy/generate` or `/api/sd/comfyrunpod/generate` waits for a picture, and the image host does not answer the request to stop, the server prints a warning and goes on. SillyTavern stopped. A visitor who leaves while `/api/sd/generate` asks the web UI for its options gets no picture started, where SillyTavern started one that nobody waited for. A visitor who leaves before RunPod gives the job its id gets that job cancelled once the id comes, and the server does not ask for its picture. SillyTavern asked RunPod to cancel the job `undefined` and let the real job run.
+
 The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User%20Avatars/…`, `/assets/…`, `/user/images/…`, `/user/files/…`) is decoded once, where SillyTavern decoded it twice. A file with `%` in its name is now served at its encoded name (`100%25.png` for `100%.png`), where SillyTavern answered 500. An address that was encoded twice (`My%2520File.png` for `My File.png`) no longer finds the file: encode it once.
 
 `POST /api/settings/save` answers 500 when the settings cannot be written. SillyTavern answered 200 with the error of the file system as JSON, and the browser took the settings as saved.
