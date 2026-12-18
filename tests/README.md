@@ -3,8 +3,9 @@
 Run everything from the repository root, after `npm ci`:
 
 ```sh
-npm test               # unit tests, then browser tests (installs Chromium for Playwright the first time)
+npm test               # unit, contract, then browser tests (installs Chromium for Playwright the first time)
 npm run test:unit      # Vitest only, a few seconds
+npm run test:contract  # the contract tests, about 20 seconds
 npm run test:e2e       # Playwright only, about a minute
 npm run typecheck      # includes the tests: typecheck:tests must report no errors
 ```
@@ -13,16 +14,16 @@ No server needs to be running: the tests start the ones they need, on data folde
 
 ## Kinds of tests
 
-| Folder      | Runner     | What it is for                                                                                                                                                                                                                             |
-| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unit/`     | Vitest     | Server modules and pure functions, in Node. `golden-data.test.js` starts the real server on the golden user data and checks that it loads and saves it unchanged (see `fixtures/golden-data/README.md`).                                   |
-| `journeys/` | Playwright | What a user does in the app, end to end, through the mock provider: send, stream, swipe, edit, delete, regenerate, continue, errors, stop, new chat, character import and export. They check what the user sees and what is saved.         |
-| `ui/`       | Playwright | Regression tests for specific bugs in the app's interface.                                                                                                                                                                                 |
-| `in-page/`  | Playwright | Unit tests of browser modules (macros, message formatting) that need the loaded app. They share one loaded page per worker; see `in-page/README.md`.                                                                                       |
-| `golden/`   | Playwright | Snapshots of the exact prompts the app sends, from the golden user data. A diff means prompt building changed; see `golden/README.md`.                                                                                                     |
-| `contract/` | Vitest     | What the server answers over HTTP, whatever it is built with. For now `routes.txt`, the list of every route and of the middleware before it, which `unit/route-manifest.test.js` compares with the routes the server holds when it starts. |
-| `fixtures/` |            | Test data: the golden user data folder and what the tests expect from it.                                                                                                                                                                  |
-| `util/`     |            | Helpers: the server starter, the Playwright fixtures, the mock Chat Completion provider.                                                                                                                                                   |
+| Folder      | Runner     | What it is for                                                                                                                                                                                                                                  |
+| ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unit/`     | Vitest     | Server modules and pure functions, in Node. `golden-data.test.js` starts the real server on the golden user data and checks that it loads and saves it unchanged (see `fixtures/golden-data/README.md`).                                        |
+| `journeys/` | Playwright | What a user does in the app, end to end, through the mock provider: send, stream, swipe, edit, delete, regenerate, continue, errors, stop, new chat, character import and export. They check what the user sees and what is saved.              |
+| `ui/`       | Playwright | Regression tests for specific bugs in the app's interface.                                                                                                                                                                                      |
+| `in-page/`  | Playwright | Unit tests of browser modules (macros, message formatting) that need the loaded app. They share one loaded page per worker; see `in-page/README.md`.                                                                                            |
+| `golden/`   | Playwright | Snapshots of the exact prompts the app sends, from the golden user data. A diff means prompt building changed; see `golden/README.md`.                                                                                                          |
+| `contract/` | Vitest     | What the server answers over HTTP, whatever it is built with: the same requests sent to the working tree and to a reference commit, which must answer the same and leave the same data. Also the list of every route. See `contract/README.md`. |
+| `fixtures/` |            | Test data: the golden user data folder and what the tests expect from it.                                                                                                                                                                       |
+| `util/`     |            | Helpers: the server starter, the Playwright fixtures, the mock Chat Completion provider.                                                                                                                                                        |
 
 The journeys, the golden tests and `golden-data.test.js` describe behaviour, not code, so they carry over to a rewrite of the server or the UI. Prefer adding to them over tests of individual server routes.
 

@@ -25,8 +25,9 @@
         "typecheck:server": "tsc -p jsconfig.json --noEmit",
         "typecheck:browser": "node scripts/typecheck-browser.js",
         "typecheck:tests": "node scripts/typecheck-tests.js",
-        "test": "npm run test:unit && npm run test:e2e",
+        "test": "npm run test:unit && npm run test:contract && npm run test:e2e",
         "test:unit": "vitest run",
+        "test:contract": "vitest run --config vitest.contract.config.js",
         "test:e2e": "playwright install chromium --only-shell && playwright test",
         "worktree:prepare": "npm ci"
     },

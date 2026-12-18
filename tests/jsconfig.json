@@ -9,6 +9,6 @@
         "types": ["node"],
         "strictNullChecks": false
     },
-    "include": ["**/*.js", "../playwright.config.js", "../vitest.config.js"],
+    "include": ["**/*.js", "../playwright.config.js", "../vitest.config.js", "../vitest.contract.config.js"],
     "exclude": [".cache/**"]
 }

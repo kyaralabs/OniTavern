@@ -3,7 +3,7 @@
 // which typecheck:server checks with its stricter settings: only errors in the tests themselves count here.
 import { getTypeErrors } from './tsc-errors.js';
 
-const OWN_FILES = /^(tests\/|playwright\.config\.js|vitest\.config\.js)/;
+const OWN_FILES = /^(tests\/|playwright\.config\.js|vitest\.config\.js|vitest\.contract\.config\.js)/;
 
 const { errors, failure } = getTypeErrors('tests/jsconfig.json');
 const ownErrors = errors.filter((line) => OWN_FILES.test(line));

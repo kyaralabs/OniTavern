@@ -1,0 +1,80 @@
+# Contract tests
+
+The contract tests say what the server answers over HTTP, whatever it is built with. They start two servers on
+copies of the same data and send both the same requests:
+
+- the **reference**: the commit named in `reference.json`, checked out into `tests/.cache/reference/` with its own
+  dependencies;
+- the **candidate**: the working tree.
+
+A test fails when the two answer differently, or leave different data behind. So a change to the server that is not
+meant to change what it answers, such as moving a router from Express to Hono, is checked request by request against
+what the server did before.
+
+```sh
+npm run test:contract                                   # all of them, about 20 seconds
+npx vitest run --config vitest.contract.config.js shell # the files whose name matches
+```
+
+The first run makes the checkout of the reference commit and installs its dependencies. `git` fetches the commit if
+the clone does not hold it.
+
+## What is compared
+
+- The status and its text, every header, and the body: JSON as a value, anything else by its text or its bytes. A
+  picture that the server encodes can be compared by its pixels and its properties instead (`describePicture`).
+- Cookies with their attributes. The session cookie is read, so that what it holds is compared too.
+- The data folder of each server, after every test, with `tests/util/data-state.js`.
+
+What differs between two servers without being a difference of behaviour is replaced by a placeholder on both sides
+before the comparison: dates, the folders and the port of each server, random tokens, signatures. `util/describe.js`
+holds these rules. Add one only for a value that is random or a time, never to make a test pass.
+
+The requests are sent with `node:http`, not `fetch`: `fetch` follows redirects, decompresses bodies and answers a
+conditional request from its cache, which would hide what the server sent.
+
+## Writing a test
+
+```js
+import { describe, test } from 'vitest';
+import { usePair } from './util/pair.js';
+
+describe('quick replies', () => {
+  const servers = usePair({ userTemplate: GOLDEN });
+
+  test('saving a set', async () => {
+    const visitor = await servers.open();
+    await visitor.same({ path: '/api/quick-replies/save', json: { name: 'Greetings', qrList: [] } }, 200);
+  });
+});
+```
+
+- `usePair(options)` starts the two servers for the tests of the file. Options: `userTemplate` (a user data folder to
+  start from; a new install without it), `config` (values of `config.yaml`), `args` (command-line arguments).
+- `servers.open()` gives a visitor that has asked both servers for a CSRF token, as the app does. `servers.visitor()`
+  gives one without a session.
+- `visitor.same(request, status)` sends the request to both and fails unless they answer the same. Give the status
+  you expect: without it, a test whose request is refused early on both servers passes for the wrong reason. It
+  returns what was answered, to use in the next request.
+- When a request must hold something that only one server knows, such as a code it printed, give a function of the
+  server in place of the request.
+- When a body differs from one run to the next in a way that is not a time or a token, such as an archive, give
+  `describeBody` in the request to say what to compare of it.
+
+A request that stops a server is an answer like any other (`crashed`): the server is started again and the test goes
+on.
+
+## Differences that were decided
+
+`accepted-differences.js` lists the differences between the reference and the working tree that are wanted, each
+with its reason and the routes it is for. A fix of the server adds an entry there in the same change, and what a user
+or a host can notice goes in `.github/INCOMPATIBILITIES.md` too.
+
+Never change `reference.json` to make a test pass. It moves only when the differences in the list are all meant: the
+list is then emptied, and the next changes are compared with the server as it is after them.
+
+## The list of routes
+
+`routes.txt` lists every route with the middleware before it, and `tests/unit/route-manifest.test.js` compares it with
+the app the server builds. After a change that adds, removes or guards a route on purpose:
+`node tests/contract/print-routes.js --write`.

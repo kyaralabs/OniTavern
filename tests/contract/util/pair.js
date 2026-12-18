@@ -1,0 +1,370 @@
+/**
+ * Two servers on copies of the same data: the reference, which is the commit named in `reference.json`, and the
+ * candidate, which is the working tree. A contract test sends the same requests to both and fails when what they
+ * answer, or what they leave in their data folders, differs.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, expect } from 'vitest';
+import yaml from 'yaml';
+
+import { normalizeVolatile, readDataState } from '../../util/data-state.js';
+import { createDataRoot, REPO_ROOT, startServer } from '../../util/test-server.js';
+import { ACCEPTED_DIFFERENCES } from '../accepted-differences.js';
+import { describeExchange, settleCookieLifetimes } from './describe.js';
+import { sendRequest } from './http.js';
+import { REFERENCE_DIRECTORY } from './reference.js';
+
+/**
+ * @typedef {object} PairOptions
+ * @property {string} [userTemplate] User data folder that both servers start from. A new install if omitted.
+ * @property {object} [config] Values of `config.yaml` that differ from the defaults
+ * @property {Record<string, string>} [args] More command-line arguments for both servers, by name
+ * @property {Record<string, string>} [env] More environment variables for both servers
+ * @property {string} [origin] Where the arguments make the servers listen, see `startServer`
+ */
+
+/**
+ * @typedef {object} RequestSpec A request, as a test writes it
+ * @property {string} [method] `GET` if omitted, `POST` when there is a body
+ * @property {string} path Path and query, sent as they are
+ * @property {Record<string, string>} [headers] Headers. They win over the ones the visitor adds.
+ * @property {any} [json] Body to send as JSON
+ * @property {FormData} [form] Body to send as a multipart form
+ * @property {string | Buffer} [body] Body to send as it is
+ * @property {boolean} [csrf] False to leave the visitor's CSRF token out
+ * @property {boolean} [cookies] False to leave the visitor's cookies out
+ * @property {(body: Buffer) => any} [describeBody] Describes the body of the answer, for a kind of body that
+ * differs from one run to the next, such as an archive, or `describePicture` for a picture the server encodes
+ * @property {number} [timeoutMs] How long to wait for the answer
+ */
+
+/**
+ * @typedef {import('./describe.js').Description & { json: any, text: string, raw: import('./http.js').Exchange }} Answer
+ * What the candidate answered, once it is known to be what the reference answered: its description, its body as
+ * JSON (undefined if it is not JSON) and as text, and the answer as it was sent.
+ */
+
+const NAMES = /** @type {const} */ (['reference', 'candidate']);
+
+/** One of the two servers. */
+class Side {
+    /** @type {'reference' | 'candidate'} */
+    name;
+    /** @type {string} */
+    serverDirectory;
+    /** @type {string} */
+    dataRoot;
+    /** @type {PairOptions} */
+    options;
+    /** @type {Awaited<ReturnType<typeof startServer>>} */
+    server;
+    /** @type {number} When the server was first started */
+    since = Date.now();
+    /** @type {Map<string, object>} What was read of the files of the data folder, see `readDataState` */
+    dataCache = new Map();
+
+    /**
+     * @param {'reference' | 'candidate'} name
+     * @param {PairOptions} options
+     */
+    constructor(name, options) {
+        this.name = name;
+        this.options = options;
+        this.serverDirectory = name === 'reference' ? REFERENCE_DIRECTORY : REPO_ROOT;
+        this.dataRoot = createDataRoot({ userTemplate: options.userTemplate });
+        if (options.config) {
+            fs.writeFileSync(path.join(this.dataRoot, 'config.yaml'), yaml.stringify(options.config));
+        }
+    }
+
+    async start() {
+        const { serverDirectory, dataRoot } = this;
+        const { args, env, origin } = this.options;
+        this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
+    }
+
+    get url() {
+        return this.server.url;
+    }
+
+    get port() {
+        return this.server.port;
+    }
+
+    /** The user data folder of the default user. */
+    get userDirectory() {
+        return path.join(this.dataRoot, 'default-user');
+    }
+}
+
+/**
+ * Files of a data folder that are not compared: what they hold is random or a record of the time.
+ * @type {RegExp[]}
+ */
+const UNCOMPARED_FILES = [
+    // The secret that signs the session cookies.
+    /^cookie-secret\.txt$/,
+    // The requests received, with the time of each.
+    /^access\.log$/,
+];
+
+/**
+ * @param {Side} side
+ * @param {string} file Path of a file of the accounts' storage, from the data folder
+ * @returns {any} The record of the account that the file holds, without its random parts
+ */
+function describeRecord(side, file) {
+    const record = JSON.parse(fs.readFileSync(path.join(side.dataRoot, file), 'utf8'));
+    for (const key of ['salt', 'password']) {
+        if (record.value?.[key]) {
+            record.value[key] = '<set>';
+        }
+    }
+    return record;
+}
+
+/**
+ * @param {Side} side
+ * @returns {Promise<Record<string, any>>} What the data folder of the server holds, in a form that is the same
+ * on both servers when they hold the same data
+ */
+async function describeData(side) {
+    const state = await readDataState(side.dataRoot, side.dataCache);
+    /** @type {Record<string, any>} */
+    const described = {};
+    for (const [file, value] of Object.entries(state)) {
+        if (UNCOMPARED_FILES.some((x) => x.test(file))) {
+            continue;
+        }
+        // An upload that was left behind has a random name.
+        const name = file.replace(/^_uploads\/[0-9a-f]{32}$/, '_uploads/<upload>');
+        described[name] = /^_storage\//.test(file) ? describeRecord(side, file) : value;
+    }
+    const text = JSON.stringify(described).replaceAll(JSON.stringify(side.dataRoot).slice(1, -1), '<dataRoot>');
+    // The names of the files too: some hold the time they were made at.
+    return normalizeVolatile(JSON.parse(text), { since: side.since });
+}
+
+/**
+ * Someone who talks to both servers, with a session of their own on each: the cookies each server set, and the
+ * CSRF token each gave.
+ */
+class Visitor {
+    /** @type {Pair} */
+    #pair;
+    /** @type {Record<string, Map<string, string>>} Cookies each server set, by the name of the server */
+    #cookies = { reference: new Map(), candidate: new Map() };
+    /** @type {Record<string, string>} CSRF token each server gave, by the name of the server */
+    #tokens = {};
+
+    /**
+     * @param {Pair} pair
+     */
+    constructor(pair) {
+        this.#pair = pair;
+    }
+
+    /**
+     * Asks both servers for a CSRF token, as the app does when it loads, and sends it with the next requests.
+     * @returns {Promise<this>}
+     */
+    async open() {
+        await this.same({ path: '/csrf-token' });
+        return this;
+    }
+
+    /**
+     * Sends a request to both servers and checks that they answer the same.
+     * @param {RequestSpec | ((side: Side) => RequestSpec)} spec The request, or a function that gives it for each
+     * server when it has to hold something only that server knows
+     * @param {number} [status] The status both must answer with, so that a test whose request is refused early
+     * does not pass for the wrong reason
+     * @returns {Promise<Answer>} What both answered
+     */
+    async same(spec, status) {
+        const { reference, candidate } = await this.send(spec);
+        const { method, path } = candidate.request;
+        const label = `${method} ${path}`;
+        settleCookieLifetimes(reference.description, candidate.description);
+        for (const accepted of ACCEPTED_DIFFERENCES) {
+            if (accepted.routes.test(`${method} ${path.split('?')[0]}`)) {
+                accepted.settle(reference.description, candidate.description);
+            }
+        }
+        expect(candidate.description, `${label}: the candidate (first) does not answer as the reference`).toEqual(
+            reference.description,
+        );
+        if (status !== undefined) {
+            expect(candidate.description.status, `${label}: ${JSON.stringify(candidate.description.body)}`).toBe(
+                status,
+            );
+        }
+
+        const text = typeof candidate.description.body?.text === 'string' ? candidate.description.body.text : '';
+        return { ...candidate.description, json: candidate.description.body?.json, text, raw: candidate.exchange };
+    }
+
+    /**
+     * Sends a request to both servers, without comparing what they answer.
+     * @param {RequestSpec | ((side: Side) => RequestSpec)} spec The request
+     * @returns {Promise<Record<'reference' | 'candidate', { request: { method: string, path: string }, exchange: import('./http.js').Exchange, description: import('./describe.js').Description }>>}
+     */
+    async send(spec) {
+        // A form is turned into bytes once, so that both servers get the same boundary.
+        const shared = typeof spec === 'function' ? null : await toRequest(spec);
+        const [reference, candidate] = await Promise.all(
+            NAMES.map(async (name) => {
+                const side = this.#pair[name];
+                const ofSide = typeof spec === 'function' ? spec(side) : spec;
+                const request = shared ?? (await toRequest(ofSide));
+                const headers = { ...request.headers };
+                const cookies = [...this.#cookies[name]].map(([key, value]) => `${key}=${value}`).join('; ');
+                if (cookies && ofSide.cookies !== false) {
+                    headers.cookie = cookies;
+                }
+                if (this.#tokens[name] && ofSide.csrf !== false && !['GET', 'HEAD'].includes(request.method)) {
+                    headers['x-csrf-token'] = this.#tokens[name];
+                }
+                Object.assign(headers, ofSide.headers);
+
+                const exchange = await sendRequest(side.url, { ...request, headers, timeoutMs: ofSide.timeoutMs });
+                this.#remember(name, request.path, exchange);
+                const { dataRoot, serverDirectory, port, since } = side;
+                const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
+                const description = await describeExchange(exchange, facts, { describeBody: ofSide.describeBody });
+                if (exchange.failed && side.server.hasExited()) {
+                    // The request stopped the server. Say so, and start it again for the requests that follow.
+                    description.crashed = true;
+                    await side.start();
+                }
+                return { request, exchange, description };
+            }),
+        );
+        return { reference, candidate };
+    }
+
+    /**
+     * Keeps the cookies and the CSRF token that a server sent.
+     * @param {string} name Name of the server
+     * @param {string} path Path of the request
+     * @param {import('./http.js').Exchange} exchange What the server answered
+     */
+    #remember(name, path, exchange) {
+        for (const [header, value] of exchange.headers ?? []) {
+            if (header.toLowerCase() === 'set-cookie') {
+                const pair = value.split(';')[0];
+                const [key, cookie] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
+                if (cookie) {
+                    this.#cookies[name].set(key, cookie);
+                } else {
+                    this.#cookies[name].delete(key);
+                }
+            }
+        }
+        if (path.split('?')[0] === '/csrf-token' && exchange.status === 200) {
+            this.#tokens[name] = JSON.parse(exchange.body.toString('utf8')).token;
+        }
+    }
+}
+
+/**
+ * @param {RequestSpec} spec A request, as a test writes it
+ * @returns {Promise<{ method: string, path: string, headers: Record<string, string>, body?: Buffer }>} The request
+ * to send
+ */
+async function toRequest(spec) {
+    /** @type {Record<string, string>} */
+    const headers = {};
+    /** @type {Buffer | undefined} */
+    let body;
+    if (spec.json !== undefined) {
+        body = Buffer.from(JSON.stringify(spec.json));
+        headers['content-type'] = 'application/json';
+    } else if (spec.form) {
+        const encoded = new Response(spec.form);
+        body = Buffer.from(await encoded.arrayBuffer());
+        headers['content-type'] = encoded.headers.get('content-type');
+    } else if (spec.body !== undefined) {
+        body = Buffer.from(spec.body);
+    }
+    if (body) {
+        headers['content-length'] = String(body.length);
+    }
+    return { method: spec.method ?? (body ? 'POST' : 'GET'), path: spec.path, headers, body };
+}
+
+/** The two servers. */
+export class Pair {
+    /** @type {Side} */
+    reference;
+    /** @type {Side} */
+    candidate;
+
+    /**
+     * @param {PairOptions} [options]
+     * @returns {Promise<Pair>} Two servers that have started
+     */
+    static async start(options = {}) {
+        const pair = new Pair();
+        pair.reference = new Side('reference', options);
+        pair.candidate = new Side('candidate', options);
+        await Promise.all([pair.reference.start(), pair.candidate.start()]);
+        return pair;
+    }
+
+    /**
+     * @returns {Visitor} A visitor with no session yet
+     */
+    visitor() {
+        return new Visitor(this);
+    }
+
+    /**
+     * Does the same thing to the data of both servers, such as adding a file.
+     * @param {(side: Side) => void} change
+     */
+    eachSide(change) {
+        change(this.reference);
+        change(this.candidate);
+    }
+
+    /**
+     * Checks that both servers hold the same data.
+     */
+    async sameData() {
+        const [reference, candidate] = await Promise.all([describeData(this.reference), describeData(this.candidate)]);
+        expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
+    }
+
+    async stop() {
+        for (const side of [this.reference, this.candidate]) {
+            await side.server?.stop();
+            fs.rmSync(side.dataRoot, { recursive: true, force: true });
+        }
+    }
+}
+
+/**
+ * Starts a pair of servers for the tests of a file, and stops it after them. After each test, the two servers must
+ * hold the same data.
+ * @param {PairOptions} [options]
+ * @returns {{ pair: Pair, visitor: () => Visitor, open: () => Promise<Visitor> }} `pair` is set once the tests
+ * run; `visitor` gives a visitor with no session, and `open` one that has asked for its CSRF token
+ */
+export function usePair(options) {
+    /** @type {Pair} */
+    let pair;
+    beforeAll(async () => {
+        pair = await Pair.start(options);
+    }, 120_000);
+    afterEach(() => pair.sameData());
+    afterAll(() => pair?.stop());
+    return {
+        get pair() {
+            return pair;
+        },
+        visitor: () => pair.visitor(),
+        open: () => pair.visitor().open(),
+    };
+}
