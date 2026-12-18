@@ -30,6 +30,7 @@ import {
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { callGenericPopup, Popup, POPUP_TYPE } from '../../popup.js';
 import { debounce_timeout, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../constants.js';
+import { migrateCaptionSource } from '../../removed-sources.js';
 export { MODULE_NAME };
 
 const MODULE_NAME = 'caption';
@@ -47,27 +48,7 @@ const GOOGLE_MODEL_MIGRATIONS = new Map([
  * Must keep this function for compatibility with old settings.
  */
 function migrateSettings() {
-    // The legacy 'local' flag chose between the local pipeline and the Extras API, which is no longer supported
-    if (extension_settings.caption.local !== undefined) {
-        extension_settings.caption.source = 'local';
-    }
-
-    delete extension_settings.caption.local;
-
-    if (!extension_settings.caption.source) {
-        extension_settings.caption.source = 'local';
-    }
-
-    if (extension_settings.caption.source === 'openai') {
-        extension_settings.caption.source = 'multimodal';
-        extension_settings.caption.multimodal_api = 'openai';
-        extension_settings.caption.multimodal_model = 'gpt-5.6-luna';
-    }
-
-    // AI Horde and the Extras API are no longer supported
-    if (['horde', 'extras'].includes(extension_settings.caption.source)) {
-        extension_settings.caption.source = 'local';
-    }
+    migrateCaptionSource(extension_settings.caption);
 
     if (['google', 'vertexai'].includes(extension_settings.caption.multimodal_api)) {
         extension_settings.caption.multimodal_model =

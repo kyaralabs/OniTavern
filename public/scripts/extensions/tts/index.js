@@ -11,6 +11,7 @@ import {
 import { ModuleWorkerWrapper, extension_settings, getContext, renderExtensionTemplateAsync } from '../../extensions.js';
 import { delay, escapeRegex, getBase64Async, getStringHash, onlyUnique, regexFromString } from '../../utils.js';
 import { accountStorage } from '../../util/AccountStorage.js';
+import { migrateTtsProvider } from '../../removed-sources.js';
 import { ElevenLabsTtsProvider } from './elevenlabs.js';
 import { SileroTtsProvider } from './silerotts.js';
 import { GptSovitsV2Provider } from './gpt-sovits-v2.js';
@@ -857,21 +858,12 @@ globalThis.playFullConversation = playFullConversation;
  * Moves settings off TTS providers that are no longer supported, to the browser's own voices.
  */
 function migrateRemovedProviders() {
-    const removedProviders = ['Novel', 'Coqui', 'Edge'];
-    if (removedProviders.includes(extension_settings.tts.currentProvider)) {
-        console.info(
-            `TTS provider ${extension_settings.tts.currentProvider} is no longer supported, switching to System`,
-        );
-        extension_settings.tts.currentProvider = 'System';
-        saveSettingsDebounced();
+    const { changed, removedProvider } = migrateTtsProvider(extension_settings.tts);
+    if (removedProvider) {
+        console.info(`TTS provider ${removedProvider} is no longer supported, switching to System`);
     }
-
-    // The settings and voice maps of removed providers can no longer be used.
-    for (const provider of removedProviders) {
-        if (Object.hasOwn(extension_settings.tts, provider)) {
-            delete extension_settings.tts[provider];
-            saveSettingsDebounced();
-        }
+    if (changed) {
+        saveSettingsDebounced();
     }
 }
 
