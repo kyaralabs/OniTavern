@@ -178,6 +178,15 @@ export class ApiClient {
     }
 
     /**
+     * Sends a GET request.
+     * @param {string} endpoint Path and query, such as `/thumbnail?type=avatar&file=Mira.png`
+     * @returns {Promise<Response>}
+     */
+    async get(endpoint) {
+        return fetch(`${this.baseUrl}${endpoint}`, { headers: { Cookie: this.cookie } });
+    }
+
+    /**
      * Sends a POST request.
      * @param {string} endpoint Path, such as `/api/characters/all`
      * @param {object|FormData} [body] JSON body, or form data

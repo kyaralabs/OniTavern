@@ -39,6 +39,8 @@ const COLOUR_CHANNELS = new Map([
     ['cmyk', 4],
 ]);
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 /** The formats libvips may read. What else it knows, such as SVG, is refused. */
 const LOADERS = ['Jpeg', 'Png', 'Webp', 'Nsgif', 'Heif', 'Tiff'];
 
@@ -189,9 +191,11 @@ async function openGif(buffer) {
  * browsers do. So a picture is stored as it was shown, and a crop that was drawn in a browser falls on the same
  * pixels here.
  * @param {Buffer} buffer Picture file
- * @returns {Promise<{ image: import('sharp').Sharp, width: number, height: number, hasRgbProfile: boolean }>}
- * Sharp instance, with the size of the picture once turned, and whether it has RGB pixels with a colour profile
- * for them
+ * @returns {Promise<{ image: import('sharp').Sharp, width: number, height: number, hasRgbProfile: boolean,
+ * hasTransparency: boolean, isConverted: boolean, narrowSpace?: 'srgb'|'b-w' }>} Sharp instance, with the size of
+ * the picture once turned, whether it has RGB pixels with a colour profile for them, whether it has a transparency
+ * channel, whether its colours are converted to be shown, because they are CMYK or come with a colour profile, and
+ * for a picture of 16 bits with a colour profile, the colours of 8 bits to bring it to before it is converted
  */
 async function open(buffer) {
     const signature = buffer.toString('latin1', 0, 12);
@@ -233,7 +237,15 @@ async function open(buffer) {
     // A profile for RGB pixels says nothing true of grey or CMYK pixels, which are converted.
     const isRgb = ['srgb', 'rgb16'].includes(metadata.space);
     const hasRgbProfile = isRgb && metadata.icc?.toString('latin1', 16, 20) === 'RGB ';
-    return { image, width, height, hasRgbProfile };
+    return {
+        image,
+        width,
+        height,
+        hasRgbProfile,
+        hasTransparency: metadata.hasAlpha,
+        isConverted: metadata.space === 'cmyk' || Boolean(metadata.icc),
+        narrowSpace: metadata.icc ? NARROW_SPACES[metadata.space] : undefined,
+    };
 }
 
 /**
@@ -279,7 +291,7 @@ export async function avatarToPng(buffer, crop) {
 
         image
             .extract({ left, top, width: right - left, height: bottom - top })
-            .resize(outputWidth, outputHeight, { fit: 'cover', kernel: 'lanczos3' });
+            .resize(outputWidth, outputHeight, { fit: 'cover' });
     }
 
     // With its profile kept, a picture keeps its pixel values. Without, they are converted to sRGB, which is right
@@ -293,6 +305,140 @@ export async function avatarToPng(buffer, crop) {
     }
 
     return await image.png(PNG_OPTIONS).toBuffer();
+}
+
+/**
+ * How a picture is made small. A WebP that the library shrinks while it loads comes out less sharp, and with
+ * darker colours where it is partly transparent, so the library shrinks it after.
+ */
+const SHRINK_OPTIONS = { fastShrinkOnLoad: false };
+
+/**
+ * The colours of 8 bits of a picture of 16 bits. With a colour profile, the library converts RGB colours of 16 bits
+ * to Display P3, where a resize mixes colours to others than in sRGB and from where they do not come back to sRGB
+ * exactly, and it does not convert grey of 16 bits at all. In 8 bits it converts both to sRGB.
+ */
+const NARROW_SPACES = { rgb16: /** @type {const} */ ('srgb'), grey16: /** @type {const} */ ('b-w') };
+
+/** The side of the small picture from which the average colour is taken. */
+const AVERAGE_SIDE = 16;
+
+/**
+ * Makes the thumbnail of a picture. Its colours are converted to sRGB, and it keeps nothing of what the file said
+ * about the picture, but for the resolution.
+ * @param {Buffer} buffer Picture file
+ * @param {object} options Options
+ * @param {number} options.width Width of the thumbnail
+ * @param {number} options.height Height of the thumbnail
+ * @param {boolean} [options.keepsShape] Give the thumbnail the shape of the picture and as many pixels as the width
+ * and the height make, where it is otherwise cut to the width and the height
+ * @param {boolean} [options.isPng] Write a PNG, which keeps transparency. A JPEG is written otherwise, on black.
+ * @param {number} options.quality Quality of the JPEG, from 1 to 100
+ * @returns {Promise<Buffer>} Thumbnail file
+ */
+export async function makeThumbnail(buffer, { width, height, keepsShape = false, isPng = false, quality }) {
+    const { image, width: pictureWidth, height: pictureHeight, narrowSpace } = await open(buffer);
+    if (narrowSpace) {
+        image.pipelineColourspace(narrowSpace);
+    }
+
+    if (keepsShape) {
+        const shape = pictureWidth / pictureHeight;
+        const pixels = width * height;
+        // A very long and thin picture keeps one pixel across.
+        const thumbnailWidth = Math.max(1, Math.round(Math.sqrt(pixels * shape)));
+        const thumbnailHeight = Math.max(1, Math.round(Math.sqrt(pixels / shape)));
+        image.resize(thumbnailWidth, thumbnailHeight, { fit: 'fill', ...SHRINK_OPTIONS });
+    } else {
+        image.resize(width, height, { fit: 'cover', ...SHRINK_OPTIONS });
+    }
+
+    return isPng
+        ? await image.png(PNG_OPTIONS).toBuffer()
+        : await image
+              .flatten({ background: '#000000' })
+              .jpeg({ quality, chromaSubsampling: '4:4:4', mozjpeg: true })
+              .toBuffer();
+}
+
+/**
+ * @param {Buffer} buffer Picture file
+ * @returns {Promise<{ width: number, height: number, averageColor: string }>} The size of the picture once turned,
+ * which is how it is shown and how its thumbnail is made, and its average colour, such as `#a0b1c2`. A pixel
+ * counts for as much as it is opaque, so it is the colour of what shows.
+ */
+export async function describePicture(buffer) {
+    const { image, width, height, hasTransparency, isConverted, narrowSpace } = await open(buffer);
+    if (narrowSpace) {
+        image.pipelineColourspace(narrowSpace);
+    }
+
+    let picture = image;
+    // Colours are multiplied by their opacity to be resized. In 8 bits that leaves nothing of the colour of a pixel
+    // that is nearly transparent, nor of the opacity of a few opaque pixels among transparent ones, so a picture
+    // with transparency is resized and read in 16 bits.
+    if (hasTransparency) {
+        // In 16 bits the library converts colours by another way, to colours that are not those of the thumbnail.
+        // So they are converted to sRGB first, as for the thumbnail, at the size of the picture.
+        if (isConverted) {
+            const { data, info } = await image.toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
+            picture = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
+        }
+        picture.pipelineColourspace('rgb16');
+    }
+
+    // The mean is taken over a small picture: a resize to one pixel would count the middle for more than the edges.
+    // A picture that is smaller still is left as it is, because enlarging it changes the mean.
+    const pixels = await picture
+        .resize(AVERAGE_SIDE, AVERAGE_SIDE, { fit: 'fill', withoutEnlargement: true, ...SHRINK_OPTIONS })
+        .toColourspace(hasTransparency ? 'rgb16' : 'srgb')
+        .ensureAlpha()
+        .raw({ depth: hasTransparency ? 'ushort' : 'uchar' })
+        .toBuffer();
+    const samples = hasTransparency ? new Uint16Array(pixels.buffer, pixels.byteOffset, pixels.length / 2) : pixels;
+
+    const sums = [0, 0, 0];
+    let opacity = 0;
+    for (let offset = 0; offset < samples.length; offset += 4) {
+        const alpha = samples[offset + 3];
+        opacity += alpha;
+        for (let channel = 0; channel < 3; channel++) {
+            sums[channel] += samples[offset + channel] * alpha;
+        }
+    }
+
+    // A sample of 16 bits holds the one of 8 bits in its high byte, which is how the library goes from one to the
+    // other: 160 is 40960 and 161 is 41471. The resize leaves a sample slightly off, so the colour of a picture of
+    // 8 bits with transparency can be one step off.
+    const toByte = hasTransparency ? (/** @type {number} */ sample) => Math.floor(sample / 256) : Math.round;
+    const mean = sums.map((sum) => toByte(sum / (opacity || 1)));
+    const averageColor = `#${Buffer.from(mean).toString('hex')}`;
+    return { width, height, averageColor };
+}
+
+/**
+ * Whether a file is an animated PNG or an animated WebP. The structure of the file is read, so a text that happens
+ * to hold the name of an animation chunk does not count, and an animation that is announced late in the file does.
+ * @param {Buffer} buffer Picture file
+ * @returns {boolean}
+ */
+export function isAnimated(buffer) {
+    if (buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+        // An animated PNG has an `acTL` chunk before its picture data. Each chunk is 4 bytes of length, 4 of name,
+        // its data and 4 of checksum.
+        for (let offset = 8; offset + 8 <= buffer.length; offset += 12 + buffer.readUInt32BE(offset)) {
+            const name = buffer.toString('latin1', offset + 4, offset + 8);
+            if (name === 'acTL' || name === 'IDAT') {
+                return name === 'acTL';
+            }
+        }
+        return false;
+    }
+
+    // A WebP with more than a picture starts with an extended header (`VP8X`), whose flags say if it is animated.
+    const isExtendedWebp =
+        buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 16) === 'WEBPVP8X';
+    return isExtendedWebp && (buffer[20] & 0x02) !== 0;
 }
 
 /**
