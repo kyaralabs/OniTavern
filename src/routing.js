@@ -19,9 +19,6 @@ import { Hono } from 'hono';
  * @typedef {Hono<{ Bindings: Bindings }>} Router
  */
 
-/** What a route returns when nothing is left to write: it wrote the answer, or it handed the request back. */
-const ANSWERED = new Response(null, { headers: { 'x-answered': '1' } });
-
 /**
  * @returns {Router} A router for the routes of one file. Its paths are written in lower case.
  */
@@ -35,17 +32,43 @@ export function createRouter() {
             return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
         },
     });
-    // Express goes on to what is mounted next, which ends with its page for an address nobody answers.
     router.notFound((c) => {
+        // Express answers OPTIONS by itself for a path that has routes, with their methods. It is reached when
+        // CORS is turned off: the CORS middleware answers every OPTIONS request before.
+        const methods = c.req.method === 'OPTIONS' && allowedMethods(router, c.req.path);
+        if (methods) {
+            return c.body(methods, 200, { Allow: methods, 'Content-Type': 'text/html; charset=utf-8' });
+        }
+        // Express goes on to what is mounted next, which ends with its page for an address nobody answers.
         c.env.next();
-        return ANSWERED;
+        return c.body(null);
     });
     // Express writes the answer to a failure.
     router.onError((error, c) => {
         c.env.next(error);
-        return ANSWERED;
+        return c.body(null);
     });
     return router;
+}
+
+/**
+ * @param {Router} router
+ * @param {string} path Path of a request
+ * @returns {string} The methods of the routes that have this path, as Express lists them: `GET,HEAD,POST`
+ */
+function allowedMethods(router, path) {
+    const methods = new Set();
+    for (const { method } of router.routes) {
+        // Middleware of the router matches every method: it is no route.
+        if (
+            method !== 'ALL' &&
+            router.router.match(method, path)[0].some((matched) => matched[0][1].method === method)
+        ) {
+            methods.add(method);
+            method === 'GET' && methods.add('HEAD');
+        }
+    }
+    return [...methods].join(',');
 }
 
 /**
@@ -84,16 +107,21 @@ export function mount(router) {
             return next();
         }
 
-        const answer = await router.fetch(webRequest, { incoming: request, next });
-        if (answer.headers.has('x-answered')) {
+        let handedBack = false;
+        const answer = await router.fetch(webRequest, {
+            incoming: request,
+            next(error) {
+                handedBack = true;
+                next(error);
+            },
+        });
+        if (handedBack) {
+            // Express writes the answer.
             return;
         }
 
         const body = answer.body ? Buffer.from(await answer.arrayBuffer()) : undefined;
-        for (const [name, value] of answer.headers) {
-            // The cookies of a route join the ones that Express set, and each one is a header of its own.
-            name === 'set-cookie' ? response.appendHeader(name, value) : response.setHeader(name, value);
-        }
+        answer.headers.forEach((value, name) => response.setHeader(name, value));
         if (body) {
             // Without it, the answer would be sent in chunks.
             response.setHeader('Content-Length', body.length);

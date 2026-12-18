@@ -78,23 +78,27 @@ function readStack(stack, prefix, passed) {
  * @returns {string[][]} The words of a line for each route
  */
 function readRouter(routes, prefix, passed) {
-    /** @type {Map<string, string[]>} */
-    const lines = new Map();
-    passed = [...passed];
+    /** @type {Map<string, { method: string, path: string, handlers: string[] }>} */
+    const found = new Map();
     for (const { method, path, handler } of routes) {
         if (method === 'ALL') {
             throw new Error(`Cannot read ${method} ${path}: the list has no words yet for middleware of a router`);
         }
-        const key = `${method} ${prefix}${path}`;
-        lines.set(key, [...(lines.get(key) ?? []), handler.name]);
+        const key = `${method} ${path}`;
+        const route = found.get(key) ?? { method, path: prefix + path, handlers: [] };
+        route.handlers.push(handler.name);
+        found.set(key, route);
     }
-    return [...lines].flatMap(([key, ofRoute]) => {
-        const [method, path] = key.split(' ');
-        // Hono answers a HEAD request with the GET route, as Express does.
-        const methods = method === 'GET' ? ['GET', 'HEAD'] : [method];
-        // Every handler of a route but the last is middleware of the route.
-        return methods.map((method) => [method, path, ...passed, ...ofRoute.slice(0, -1)]);
-    });
+    return [...found.values()].flatMap(({ method, path, handlers }) =>
+        // Hono answers a HEAD request with the GET route, as Express does. Every handler of a route but the last
+        // is middleware of the route.
+        (method === 'GET' ? ['GET', 'HEAD'] : [method]).map((method) => [
+            method,
+            path,
+            ...passed,
+            ...handlers.slice(0, -1),
+        ]),
+    );
 }
 
 /**
