@@ -6,15 +6,11 @@
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-            <label for="caption_source" data-i18n="Source">Source</label>
-            <select id="caption_source" class="text_pole">
-                <option value="local" data-i18n="Local">Local</option>
-                <option value="multimodal" data-i18n="Multimodal">Multimodal</option>
-            </select>
             <div id="caption_multimodal_block" class="flex-container wide100p">
                 <div class="flex1 flex-container flexFlowColumn flexNoGap">
                     <label for="caption_multimodal_api" data-i18n="API">API</label>
                     <select id="caption_multimodal_api" class="flex1 text_pole">
+                        <option value="" data-i18n="[ None ]">[ None ]</option>
                         <option value="aimlapi">AI/ML API</option>
                         <option value="chutes">Chutes</option>
                         <option value="anthropic">Claude</option>

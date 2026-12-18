@@ -46,31 +46,44 @@ export function migrateExpressionsApi(expressions) {
 }
 
 /**
- * Moves Image Captioning off removed sources.
+ * Moves Image Captioning off its removed sources. Captioning now always uses the API in `multimodal_api`, so the
+ * `source` key is deleted. The local model, AI Horde and the Extras API have no replacement that runs without a
+ * paid or remote API: they leave captioning without an API, and turn automatic captioning off.
  * @param {object} caption `extension_settings.caption`. Changed in place.
+ * @param {object} options
+ * @param {boolean} options.keepApi Keep the saved API even for a removed source, because Image Generation uses it
+ * to caption portraits.
+ * @returns {{ changed: boolean, notice: boolean }} Whether anything changed, and whether to tell the user that the
+ * source they used is gone.
  */
-export function migrateCaptionSource(caption) {
-    // The legacy 'local' flag chose between the local pipeline and the Extras API, which is no longer supported
-    if (caption.local !== undefined) {
+export function migrateCaptionSource(caption, { keepApi }) {
+    // The legacy 'local' flag chose between the local pipeline and the Extras API.
+    if (Object.hasOwn(caption, 'local')) {
         caption.source = 'local';
+        delete caption.local;
     }
 
-    delete caption.local;
-
-    if (!caption.source) {
-        caption.source = 'local';
+    if (!Object.hasOwn(caption, 'source')) {
+        return { changed: false, notice: false };
     }
+
+    let notice = false;
 
     if (caption.source === 'openai') {
-        caption.source = 'multimodal';
         caption.multimodal_api = 'openai';
         caption.multimodal_model = 'gpt-5.6-luna';
+    } else if (caption.source === 'multimodal') {
+        // Captioning used OpenAI when no API was saved.
+        caption.multimodal_api ||= 'openai';
+    } else {
+        notice = true;
+        caption.auto_mode = false;
+        // Portraits used OpenAI when no API was saved.
+        caption.multimodal_api = keepApi ? caption.multimodal_api || 'openai' : '';
     }
 
-    // AI Horde and the Extras API are no longer supported
-    if (['horde', 'extras'].includes(caption.source)) {
-        caption.source = 'local';
-    }
+    delete caption.source;
+    return { changed: true, notice };
 }
 
 /** Notices that {@link migrateVectorsSource} can ask the Vector Storage extension to show. */
