@@ -1,15 +1,15 @@
 import net from 'node:net';
 
 import fetch from 'node-fetch';
-import express from 'express';
 
 import { decode } from 'html-entities';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { trimV1 } from '../util.js';
 import { setAdditionalHeaders } from '../additional-headers.js';
 import { getUntrustedRequestAgent } from '../private-request-filter.js';
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 
-export const router = express.Router();
+export const router = createRouter();
 
 // Cosplay as Chrome
 const visitHeaders = {
@@ -96,16 +96,16 @@ async function extractTranscript(videoPageBody, lang) {
     return transcriptText;
 }
 
-router.post('/serpapi', async (request, response) => {
+router.post('/serpapi', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.SERPAPI);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.SERPAPI);
 
         if (!key) {
             console.error('No SerpApi key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { query } = request.body;
+        const { query } = getBody(c);
         const result = await fetch(`https://serpapi.com/search.json?q=${encodeURIComponent(query)}&api_key=${key}`);
 
         console.debug('SerpApi query', query);
@@ -113,15 +113,15 @@ router.post('/serpapi', async (request, response) => {
         if (!result.ok) {
             const text = await result.text();
             console.error('SerpApi request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('SerpApi response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
@@ -129,15 +129,13 @@ router.post('/serpapi', async (request, response) => {
  * Get the transcript of a YouTube video
  * @copyright https://github.com/Kakulukian/youtube-transcript (MIT License)
  */
-router.post('/transcript', async (request, response) => {
+router.post('/transcript', async (c) => {
     try {
-        const id = request.body.id;
-        const lang = request.body.lang;
-        const json = request.body.json;
+        const { id, lang, json } = getBody(c);
 
         if (!id) {
             console.error('Id is required for /transcript');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const videoPageResponse = await fetch(`https://www.youtube.com/watch?v=${id}`, {
@@ -151,28 +149,26 @@ router.post('/transcript', async (request, response) => {
 
         try {
             const transcriptText = await extractTranscript(videoPageBody, lang);
-            return json
-                ? response.json({ transcript: transcriptText, html: videoPageBody })
-                : response.send(transcriptText);
+            return json ? sendJson(c, { transcript: transcriptText, html: videoPageBody }) : send(c, transcriptText);
         } catch (error) {
             if (json) {
-                return response.json({ html: videoPageBody, transcript: '' });
+                return sendJson(c, { html: videoPageBody, transcript: '' });
             }
             throw error;
         }
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/searxng', async (request, response) => {
+router.post('/searxng', async (c) => {
     try {
-        const { baseUrl, query, preferences, categories } = request.body;
+        const { baseUrl, query, preferences, categories } = getBody(c);
 
         if (!baseUrl || !query) {
             console.error('Missing required parameters for /searxng');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('SearXNG query', baseUrl, query);
@@ -182,7 +178,7 @@ router.post('/searxng', async (request, response) => {
 
         if (!mainPageRequest.ok) {
             console.error('SearXNG request failed', mainPageRequest.statusText);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const mainPageText = await mainPageRequest.text();
@@ -209,27 +205,27 @@ router.post('/searxng', async (request, response) => {
         if (!searchResult.ok) {
             const text = await searchResult.text();
             console.error('SearXNG request failed', searchResult.statusText, text);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const data = await searchResult.text();
-        return response.send(data);
+        return send(c, data);
     } catch (error) {
         console.error('SearXNG request failed', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/tavily', async (request, response) => {
+router.post('/tavily', async (c) => {
     try {
-        const apiKey = readSecret(request.user.directories, SECRET_KEYS.TAVILY);
+        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.TAVILY);
 
         if (!apiKey) {
             console.error('No Tavily key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { query, include_images } = request.body;
+        const { query, include_images } = getBody(c);
 
         const body = {
             query: query,
@@ -257,25 +253,25 @@ router.post('/tavily', async (request, response) => {
         if (!result.ok) {
             const text = await result.text();
             console.error('Tavily request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('Tavily response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/koboldcpp', async (request, response) => {
+router.post('/koboldcpp', async (c) => {
     try {
-        const { query, url } = request.body;
+        const { query, url } = getBody(c);
 
         if (!url) {
             console.error('No URL provided for KoboldCpp search');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('KoboldCpp search query', query);
@@ -287,34 +283,34 @@ router.post('/koboldcpp', async (request, response) => {
             body: JSON.stringify({ q: query }),
         };
 
-        setAdditionalHeaders(request, args, baseUrl);
+        setAdditionalHeaders(c.env.incoming, args, baseUrl);
         const result = await fetch(`${baseUrl}/api/extra/websearch`, args);
 
         if (!result.ok) {
             const text = await result.text();
             console.error('KoboldCpp request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('KoboldCpp search response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/serper', async (request, response) => {
+router.post('/serper', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.SERPER);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.SERPER);
 
         if (!key) {
             console.error('No Serper key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { query, images } = request.body;
+        const { query, images } = getBody(c);
 
         const url = images ? 'https://google.serper.dev/images' : 'https://google.serper.dev/search';
 
@@ -333,32 +329,32 @@ router.post('/serper', async (request, response) => {
         if (!result.ok) {
             const text = await result.text();
             console.warn('Serper request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('Serper response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/zai', async (request, response) => {
+router.post('/zai', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.ZAI);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.ZAI);
 
         if (!key) {
             console.error('No Z.AI key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        const { query } = request.body;
+        const { query } = getBody(c);
 
         if (!query) {
             console.error('No query provided for /zai');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Z.AI web search query', query);
@@ -379,26 +375,27 @@ router.post('/zai', async (request, response) => {
         if (!result.ok) {
             const text = await result.text();
             console.error('Z.AI request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
         console.debug('Z.AI web search response', data);
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/visit', async (request, response) => {
+router.post('/visit', async (c) => {
     try {
-        const url = request.body.url;
-        const html = Boolean(request.body.html ?? true);
+        const body = getBody(c);
+        const url = body.url;
+        const html = Boolean(body.html ?? true);
 
         if (!url) {
             console.error('No url provided for /visit');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         try {
@@ -431,7 +428,7 @@ router.post('/visit', async (request, response) => {
             }
         } catch (error) {
             console.error('Invalid url provided for /visit', url);
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.info('Visiting web URL', url);
@@ -443,7 +440,7 @@ router.post('/visit', async (request, response) => {
 
         if (!result.ok) {
             console.error(`Visit failed ${result.status} ${result.statusText}`);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         const contentType = String(result.headers.get('content-type'));
@@ -451,18 +448,17 @@ router.post('/visit', async (request, response) => {
         if (html) {
             if (!contentType.includes('text/html')) {
                 console.error(`Visit failed, content-type is ${contentType}, expected text/html`);
-                return response.sendStatus(500);
+                return sendStatus(c, 500);
             }
 
             const text = await result.text();
-            return response.send(text);
+            return send(c, text);
         }
 
-        response.setHeader('Content-Type', contentType);
         const buffer = await result.arrayBuffer();
-        return response.send(Buffer.from(buffer));
+        return c.body(Buffer.from(buffer), 200, { 'Content-Type': contentType });
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
