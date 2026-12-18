@@ -1,6 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import { finished } from 'node:stream/promises';
+import { pipeline } from 'node:stream/promises';
 
 import mime from 'mime-types';
 import sanitize from 'sanitize-filename';
@@ -8,7 +8,7 @@ import fetch from 'node-fetch';
 
 import { UNSAFE_EXTENSIONS } from '../constants.js';
 import { createRouter, getBody, getQuery, getUser, send, sendStatus } from '../routing.js';
-import { clientRelativePath, isValidUrl } from '../util.js';
+import { clientRelativePath, isValidUrl, uuidv4 } from '../util.js';
 import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';
 
 const VALID_CATEGORIES = ['bgm', 'ambient', 'blip', 'live2d', 'vrm', 'character', 'temp'];
@@ -138,6 +138,7 @@ export const router = createRouter();
 router.post('/get', (c) => send(c, listAssets(getUser(c).directories)));
 
 router.post('/download', async (c) => {
+    const controller = new AbortController();
     try {
         const body = getBody(c);
         if (!isValidUrl(body.url)) {
@@ -165,39 +166,42 @@ router.post('/download', async (c) => {
         const validation = validateAssetFileName(body.filename);
         if (validation.error) return send(c, validation.message, 400);
 
-        const tempPath = path.join(assets, 'temp', body.filename);
         const filePath = path.join(assets, category, body.filename);
         console.info('Request received to download', url, 'to', filePath);
 
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: controller.signal });
         if (!res.ok || res.body === null) {
             throw new Error(`Unexpected response ${res.statusText}`);
         }
-        // Delete a previous unfinished download.
-        if (fs.existsSync(tempPath)) {
-            await fs.promises.unlink(tempPath);
-        }
-        const fileStream = fs.createWriteStream(tempPath, { flags: 'wx' });
-        res.body.pipe(fileStream);
-        await finished(fileStream);
 
-        if (category === 'character') {
-            const fileContent = fs.readFileSync(tempPath);
-            const contentType = mime.lookup(tempPath) || 'application/octet-stream';
-            // Express had already sent the card by the time it tried to remove the temporary file.
-            try {
-                fs.unlinkSync(tempPath);
-            } catch (error) {
-                console.error(error);
+        // Clear an unfinished download left by older versions. Each new transfer owns a separate file,
+        // even when two requests download the same name.
+        const temp = path.join(assets, 'temp');
+        await fs.promises.rm(path.join(temp, body.filename), { force: true });
+        const tempPath = path.join(temp, `.${uuidv4()}`);
+        const file = await fs.promises.open(tempPath, 'wx');
+        let installed = false;
+        try {
+            await pipeline(res.body, file.createWriteStream());
+            if (category === 'character') {
+                const contentType = mime.lookup(filePath) || 'application/octet-stream';
+                return c.body(await fs.promises.readFile(tempPath), 200, { 'Content-Type': contentType });
             }
-            return c.body(fileContent, 200, { 'Content-Type': contentType });
-        }
 
-        console.info('Download finished, moving file from', tempPath, 'to', filePath);
-        fs.copyFileSync(tempPath, filePath);
-        fs.unlinkSync(tempPath);
+            if (category !== 'temp') {
+                fs.copyFileSync(tempPath, filePath);
+            }
+            installed = true;
+        } finally {
+            // Preserve a card response or the original transfer error if cleanup also fails.
+            const cleanup = fs.promises.unlink(tempPath);
+            if (installed) await cleanup;
+            else await cleanup.catch(console.error);
+        }
         return sendStatus(c, 200);
     } catch (error) {
+        // A bad status or a local file error can leave the host sending an unread body.
+        controller.abort();
         console.error(error);
         return sendStatus(c, 500);
     }

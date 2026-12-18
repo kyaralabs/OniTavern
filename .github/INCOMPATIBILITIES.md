@@ -47,6 +47,8 @@ When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/a
 
 When a provider cuts its streamed reply in the middle, the server cuts its answer to the browser too: the page stops generating and keeps the text that had come. SillyTavern kept its answer open, and the page showed that it was generating until Stop was pressed.
 
+If an asset host cuts the download short, `POST /api/assets/download` now returns 500 and discards the partial file. SillyTavern left the request open. Simultaneous downloads with the same filename now use separate temporary files in `assets/temp/` so one request cannot install another's unfinished copy.
+
 The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User%20Avatars/…`, `/assets/…`, `/user/images/…`, `/user/files/…`) is decoded once, where SillyTavern decoded it twice. A file with `%` in its name is now served at its encoded name (`100%25.png` for `100%.png`), where SillyTavern answered 500. An address that was encoded twice (`My%2520File.png` for `My File.png`) no longer finds the file: encode it once.
 
 `POST /api/settings/save` answers 500 when the settings cannot be written. SillyTavern answered 200 with the error of the file system as JSON, and the browser took the settings as saved.
