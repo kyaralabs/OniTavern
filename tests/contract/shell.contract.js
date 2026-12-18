@@ -362,6 +362,7 @@ describe('the default config, on the golden data', () => {
                 const picture = path.join(side.userDirectory, 'characters', 'Mira.png');
                 fs.copyFileSync(picture, path.join(side.userDirectory, 'characters', '100%.png'));
                 fs.copyFileSync(picture, path.join(side.userDirectory, 'characters', 'a#b.png'));
+                fs.copyFileSync(picture, path.join(side.userDirectory, 'characters', 'a%20b.png'));
                 fs.mkdirSync(path.join(side.userDirectory, 'user', 'files', 'sub'), { recursive: true });
                 fs.writeFileSync(path.join(side.userDirectory, 'user', 'files', 'note.txt'), 'A note.');
                 fs.writeFileSync(path.join(side.userDirectory, 'user', 'files', 'sub', 'note.txt'), 'Another.');
@@ -382,7 +383,7 @@ describe('the default config, on the golden data', () => {
             ['GET', '/characters/', 500],
             ['GET', '/characters', 404],
             ['GET', '/characters/no-such.png', 404],
-            ['GET', '/characters/100%25.png', 500],
+            ['GET', '/characters/Old%2520Tom.png', 404],
             ['GET', '/characters/a%23b.png', 200],
             ['GET', '/characters/%', 400],
             ['GET', '/characters/..%2Fsettings.json', 403],
@@ -406,6 +407,15 @@ describe('the default config, on the golden data', () => {
         ])('%s %s', async ([method, target, status]) => {
             const visitor = await servers.open();
             await visitor.same({ method: String(method), path: String(target) }, Number(status));
+        });
+
+        test('a file with % in its name is the file that is sent', async () => {
+            const visitor = await servers.open();
+            const picture = await visitor.same({ path: '/characters/Mira.png' }, 200);
+            for (const name of ['100%25.png', 'a%2520b.png']) {
+                const answer = await visitor.same({ path: `/characters/${name}` }, 200);
+                expect(answer.body).toEqual(picture.body);
+            }
         });
 
         test('a part of a file, and a file the browser has', async () => {
