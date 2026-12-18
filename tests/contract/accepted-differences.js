@@ -19,7 +19,7 @@
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = ['moving-ui'];
+const MOVED = ['moving-ui', 'quick-replies', 'themes'];
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
