@@ -94,22 +94,48 @@ describe('migrateCaptionSource', () => {
 });
 
 describe('migrateVectorsSource', () => {
+    const allOn = { enabled_chats: true, enabled_files: true, enabled_world_info: true };
+    const allOff = { enabled_chats: false, enabled_files: false, enabled_world_info: false };
     test.each([
-        ['a source that stays', { source: 'ollama' }, { source: 'ollama' }, false, null],
-        ['the Extras API', { source: 'extras' }, { source: 'transformers' }, true, 'extras'],
-        ['the WebLLM extension', { source: 'webllm' }, { source: 'transformers' }, true, 'webllm'],
+        ['a source that stays', { source: 'ollama', ...allOn }, { source: 'ollama', ...allOn }, false, false],
+        ['no source yet', { source: '' }, { source: '' }, false, false],
+        [
+            'the local model, with every feature on',
+            { source: 'transformers', ...allOn },
+            { source: '', ...allOff },
+            true,
+            true,
+        ],
+        [
+            'the local model, with chats on',
+            { source: 'transformers', enabled_chats: true },
+            { source: '', enabled_chats: false },
+            true,
+            true,
+        ],
+        [
+            'the local model, with every feature off',
+            { source: 'transformers', ...allOff },
+            { source: '', ...allOff },
+            true,
+            false,
+        ],
+        ['no saved source, the old default', { enabled_chats: true }, { source: '', enabled_chats: false }, true, true],
+        ['TensorFlow', { source: 'local', enabled_chats: true }, { source: '', enabled_chats: false }, true, true],
+        ['the Extras API', { source: 'extras', enabled_files: true }, { source: '', enabled_files: false }, true, true],
+        ['the WebLLM extension', { source: 'webllm', ...allOff }, { source: '', ...allOff }, true, false],
         [
             'the summary source and WebLLM model',
             { source: 'openai', summary_source: 'webllm', webllm_model: 'x' },
             { source: 'openai' },
             true,
-            null,
+            false,
         ],
     ])('%s', (_, saved, expected, changed, notice) => {
         const vectors = structuredClone(saved);
         expect(migrateVectorsSource(vectors)).toEqual({ changed, notice });
         expect(vectors).toEqual(expected);
-        expect(migrateVectorsSource(vectors)).toEqual({ changed: false, notice: null });
+        expect(migrateVectorsSource(vectors)).toEqual({ changed: false, notice: false });
     });
 });
 
