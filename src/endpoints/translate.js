@@ -1,45 +1,46 @@
 import fetch from 'node-fetch';
-import express from 'express';
 import { translate as bingTranslate } from 'bing-translate-api';
 import urlJoin from 'url-join';
 import { Translator } from 'google-translate-api-x';
 
-import { readSecret, SECRET_KEYS } from './secrets.js';
+import { createRouter, getBody, getUser, send, sendStatus, sendText } from '../routing.js';
 import { getConfigValue, uuidv4 } from '../util.js';
+import { readSecret, SECRET_KEYS } from './secrets.js';
 
 const DEEPLX_URL_DEFAULT = 'http://127.0.0.1:1188/translate';
 const ONERING_URL_DEFAULT = 'http://127.0.0.1:4990/translate';
 const LINGVA_DEFAULT = 'https://lingva.ml/api/v1';
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/libre', async (request, response) => {
+router.post('/libre', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.LIBRE);
-        const url = readSecret(request.user.directories, SECRET_KEYS.LIBRE_URL);
+        const body = getBody(c);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.LIBRE);
+        const url = readSecret(getUser(c).directories, SECRET_KEYS.LIBRE_URL);
 
         if (!url) {
             console.warn('LibreTranslate URL is not configured.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        if (request.body.lang === 'zh-CN') {
-            request.body.lang = 'zh';
+        if (body.lang === 'zh-CN') {
+            body.lang = 'zh';
         }
 
-        if (request.body.lang === 'zh-TW') {
-            request.body.lang = 'zt';
+        if (body.lang === 'zh-TW') {
+            body.lang = 'zt';
         }
 
-        if (request.body.lang === 'pt-BR' || request.body.lang === 'pt-PT') {
-            request.body.lang = 'pt';
+        if (body.lang === 'pt-BR' || body.lang === 'pt-PT') {
+            body.lang = 'pt';
         }
 
-        const text = request.body.text;
-        const lang = request.body.lang;
+        const text = body.text;
+        const lang = body.lang;
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -59,31 +60,32 @@ router.post('/libre', async (request, response) => {
         if (!result.ok) {
             const error = await result.text();
             console.warn('LibreTranslate error: ', result.statusText, error);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
         const json = await result.json();
         console.debug('Translated text: ' + json.translatedText);
 
-        return response.send(json.translatedText);
+        return send(c, json.translatedText);
     } catch (error) {
         console.error('Translation error: ' + error.message);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/google', async (request, response) => {
+router.post('/google', async (c) => {
     try {
-        if (request.body.lang === 'pt-BR') {
-            request.body.lang = 'pt';
+        const body = getBody(c);
+        if (body.lang === 'pt-BR') {
+            body.lang = 'pt';
         }
 
-        const text = String(request.body.text ?? '');
-        const lang = String(request.body.lang ?? '');
+        const text = String(body.text ?? '');
+        const lang = String(body.lang ?? '');
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -91,30 +93,30 @@ router.post('/google', async (request, response) => {
         const translator = new Translator({ to: lang, requestFunction: fetch });
         const translatedText = await translator.translate(text).then((result) => result.text);
 
-        response.setHeader('Content-Type', 'text/plain; charset=utf-8');
         console.debug('Translated text: ' + translatedText);
-        return response.send(translatedText);
+        return sendText(c, translatedText);
     } catch (error) {
         console.error('Translation error', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/yandex', async (request, response) => {
+router.post('/yandex', async (c) => {
     try {
-        if (request.body.lang === 'pt-PT') {
-            request.body.lang = 'pt';
+        const body = getBody(c);
+        if (body.lang === 'pt-PT') {
+            body.lang = 'pt';
         }
 
-        if (request.body.lang === 'zh-CN' || request.body.lang === 'zh-TW') {
-            request.body.lang = 'zh';
+        if (body.lang === 'zh-CN' || body.lang === 'zh-TW') {
+            body.lang = 'zh';
         }
 
-        const chunks = request.body.chunks;
-        const lang = request.body.lang;
+        const chunks = body.chunks;
+        const lang = body.lang;
 
         if (!chunks || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         // reconstruct original text to log
@@ -144,7 +146,7 @@ router.post('/yandex', async (request, response) => {
         if (!result.ok) {
             const error = await result.text();
             console.warn('Yandex error: ', result.statusText, error);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
@@ -152,35 +154,36 @@ router.post('/yandex', async (request, response) => {
         const translated = json.text.join();
         console.debug('Translated text: ' + translated);
 
-        return response.send(translated);
+        return send(c, translated);
     } catch (error) {
         console.error('Translation error: ' + error.message);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/lingva', async (request, response) => {
+router.post('/lingva', async (c) => {
     try {
-        const secretUrl = readSecret(request.user.directories, SECRET_KEYS.LINGVA_URL);
+        const body = getBody(c);
+        const secretUrl = readSecret(getUser(c).directories, SECRET_KEYS.LINGVA_URL);
         const baseUrl = secretUrl || LINGVA_DEFAULT;
 
         if (!secretUrl && baseUrl === LINGVA_DEFAULT) {
             console.warn('Lingva URL is using default value.', LINGVA_DEFAULT);
         }
 
-        if (request.body.lang === 'zh-CN' || request.body.lang === 'zh-TW') {
-            request.body.lang = 'zh';
+        if (body.lang === 'zh-CN' || body.lang === 'zh-TW') {
+            body.lang = 'zh';
         }
 
-        if (request.body.lang === 'pt-BR' || request.body.lang === 'pt-PT') {
-            request.body.lang = 'pt';
+        if (body.lang === 'pt-BR' || body.lang === 'pt-PT') {
+            body.lang = 'pt';
         }
 
-        const text = request.body.text;
-        const lang = request.body.lang;
+        const text = body.text;
+        const lang = body.lang;
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -196,32 +199,33 @@ router.post('/lingva', async (request, response) => {
         /** @type {any} */
         const data = await result.json();
         console.debug('Translated text: ' + data.translation);
-        return response.send(data.translation);
+        return send(c, data.translation);
     } catch (error) {
         console.error('Translation error', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/deepl', async (request, response) => {
+router.post('/deepl', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.DEEPL);
+        const body = getBody(c);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.DEEPL);
 
         if (!key) {
             console.warn('DeepL key is not configured.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        if (request.body.lang === 'zh-CN' || request.body.lang === 'zh-TW') {
-            request.body.lang = 'ZH';
+        if (body.lang === 'zh-CN' || body.lang === 'zh-TW') {
+            body.lang = 'ZH';
         }
 
-        const text = request.body.text;
-        const lang = request.body.lang;
+        const text = body.text;
+        const lang = body.lang;
         const formality = getConfigValue('deepl.formality', 'default');
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -235,9 +239,7 @@ router.post('/deepl', async (request, response) => {
         }
 
         const endpoint =
-            request.body.endpoint === 'pro'
-                ? 'https://api.deepl.com/v2/translate'
-                : 'https://api-free.deepl.com/v2/translate';
+            body.endpoint === 'pro' ? 'https://api.deepl.com/v2/translate' : 'https://api-free.deepl.com/v2/translate';
 
         const result = await fetch(endpoint, {
             method: 'POST',
@@ -252,44 +254,45 @@ router.post('/deepl', async (request, response) => {
         if (!result.ok) {
             const error = await result.text();
             console.warn('DeepL error: ', result.statusText, error);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
         const json = await result.json();
         console.debug('Translated text: ' + json.translations[0].text);
 
-        return response.send(json.translations[0].text);
+        return send(c, json.translations[0].text);
     } catch (error) {
         console.error('Translation error: ' + error.message);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/onering', async (request, response) => {
+router.post('/onering', async (c) => {
     try {
-        const secretUrl = readSecret(request.user.directories, SECRET_KEYS.ONERING_URL);
+        const body = getBody(c);
+        const secretUrl = readSecret(getUser(c).directories, SECRET_KEYS.ONERING_URL);
         const url = secretUrl || ONERING_URL_DEFAULT;
 
         if (!url) {
             console.warn('OneRing URL is not configured.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         if (!secretUrl && url === ONERING_URL_DEFAULT) {
             console.info('OneRing URL is using default value.', ONERING_URL_DEFAULT);
         }
 
-        if (request.body.lang === 'pt-BR' || request.body.lang === 'pt-PT') {
-            request.body.lang = 'pt';
+        if (body.lang === 'pt-BR' || body.lang === 'pt-PT') {
+            body.lang = 'pt';
         }
 
-        const text = request.body.text;
-        const from_lang = request.body.from_lang;
-        const to_lang = request.body.to_lang;
+        const text = body.text;
+        const from_lang = body.from_lang;
+        const to_lang = body.to_lang;
 
         if (!text || !from_lang || !to_lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         const params = new URLSearchParams();
@@ -309,42 +312,43 @@ router.post('/onering', async (request, response) => {
         if (!result.ok) {
             const error = await result.text();
             console.warn('OneRing error: ', result.statusText, error);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
         const data = await result.json();
         console.debug('Translated text: ' + data.result);
 
-        return response.send(data.result);
+        return send(c, data.result);
     } catch (error) {
         console.error('Translation error: ' + error.message);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/deeplx', async (request, response) => {
+router.post('/deeplx', async (c) => {
     try {
-        const secretUrl = readSecret(request.user.directories, SECRET_KEYS.DEEPLX_URL);
+        const body = getBody(c);
+        const secretUrl = readSecret(getUser(c).directories, SECRET_KEYS.DEEPLX_URL);
         const url = secretUrl || DEEPLX_URL_DEFAULT;
 
         if (!url) {
             console.warn('DeepLX URL is not configured.');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         if (!secretUrl && url === DEEPLX_URL_DEFAULT) {
             console.info('DeepLX URL is using default value.', DEEPLX_URL_DEFAULT);
         }
 
-        const text = request.body.text;
-        let lang = request.body.lang;
-        if (request.body.lang === 'zh-CN' || request.body.lang === 'zh-TW') {
+        const text = body.text;
+        let lang = body.lang;
+        if (body.lang === 'zh-CN' || body.lang === 'zh-TW') {
             lang = 'ZH';
         }
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -365,39 +369,40 @@ router.post('/deeplx', async (request, response) => {
         if (!result.ok) {
             const error = await result.text();
             console.warn('DeepLX error: ', result.statusText, error);
-            return response.sendStatus(500);
+            return sendStatus(c, 500);
         }
 
         /** @type {any} */
         const json = await result.json();
         console.debug('Translated text: ' + json.data);
 
-        return response.send(json.data);
+        return send(c, json.data);
     } catch (error) {
         console.error('DeepLX translation error: ' + error.message);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/bing', async (request, response) => {
+router.post('/bing', async (c) => {
     try {
-        const text = request.body.text;
-        let lang = request.body.lang;
+        const body = getBody(c);
+        const text = body.text;
+        let lang = body.lang;
 
-        if (request.body.lang === 'zh-CN') {
+        if (body.lang === 'zh-CN') {
             lang = 'zh-Hans';
         }
 
-        if (request.body.lang === 'zh-TW') {
+        if (body.lang === 'zh-TW') {
             lang = 'zh-Hant';
         }
 
-        if (request.body.lang === 'pt-BR') {
+        if (body.lang === 'pt-BR') {
             lang = 'pt';
         }
 
         if (!text || !lang) {
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
         console.debug('Input text: ' + text);
@@ -405,9 +410,9 @@ router.post('/bing', async (request, response) => {
         const result = await bingTranslate(text, null, lang);
         const translatedText = result?.translation;
         console.debug('Translated text: ' + translatedText);
-        return response.send(translatedText);
+        return send(c, translatedText);
     } catch (error) {
         console.error('Translation error', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
