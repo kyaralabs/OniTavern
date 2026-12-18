@@ -59,6 +59,38 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
 
+  images:
+    # The image library is a native program with one build for each platform, and a WebAssembly build for the rest.
+    name: Image library (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+          - { name: Linux ARM, os: ubuntu-24.04-arm }
+          - { name: WebAssembly, os: ubuntu-24.04, wasm: true }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Without its native build, sharp falls back to the WebAssembly one. The native build has to run first, so
+      # that Linux on x64 is checked like the other platforms.
+      - if: matrix.wasm
+        run: |
+          node -e "import('./src/images.js').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
+          rm -r node_modules/@img/sharp-linux-x64 node_modules/@img/sharp-libvips-linux-x64
+      # A platform whose native build is missing would pass the tests on the WebAssembly build, and be slow.
+      - name: Check which build runs
+        shell: bash
+        run: |
+          node -e "import('./src/images.js').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') === ${{ matrix.wasm == true }} ? 0 : 1); })"
+      - run: npx vitest run tests/unit/images.test.js tests/unit/lockfile.test.js
+
   e2e:
     name: End-to-end tests
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -103,3 +135,8 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: onitavern:ci
+      # The image runs on musl, for which the image library has a build of its own.
+      - run: |
+          docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.js').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
