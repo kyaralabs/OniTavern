@@ -31,7 +31,7 @@ import {
     getArrayBufferSlice,
 } from '../util.js';
 import { TavernCardValidator } from '../validator/TavernCardValidator.js';
-import { parse, read, write } from '../character-card-parser.js';
+import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.js';
 import { readWorldInfoFile } from './worldinfo.js';
 import { invalidateThumbnail } from './thumbnails.js';
 import { importRisuSprites } from './sprites.js';
@@ -229,10 +229,12 @@ async function readCharacterData(inputFile, inputFormat = 'png') {
  * @param {string} data - Character card data
  * @param {string} outputFile - Target image file name
  * @param {import('express').Request} request - Express request obejct
- * @param {Crop|undefined} crop - Crop parameters
+ * @param {object} [options] - Options
+ * @param {Crop} [options.crop] - Crop parameters, for a new picture
+ * @param {boolean} [options.stored] - The image is the path of the card as it is stored, not a new picture
  * @returns {Promise<void>}
  */
-async function writeCharacterData(inputFile, data, outputFile, request, crop = undefined) {
+async function writeCharacterData(inputFile, data, outputFile, request, { crop, stored = false } = {}) {
     // Reset the cache
     for (const key of memoryCache.keys()) {
         if (Buffer.isBuffer(inputFile)) {
@@ -266,13 +268,51 @@ async function writeCharacterData(inputFile, data, outputFile, request, crop = u
         }
     }
 
-    const inputImage = await getInputImage();
-
-    // Get the chunks
-    const outputImage = write(inputImage, data);
+    const outputImage =
+        stored && typeof inputFile === 'string'
+            ? await writeStoredImage(inputFile, data)
+            : write(await getInputImage(), data);
     const outputImagePath = path.join(request.user.directories.characters, `${outputFile}.png`);
 
     writeFileAtomicSync(outputImagePath, outputImage);
+}
+
+/**
+ * Puts the card in the stored image of a character.
+ *
+ * A picture in the form in which the server encodes one is not encoded again: it would give the same picture.
+ * Any other file is encoded as a new picture is, and kept as it is when the image library refuses it.
+ * @param {string} imagePath Path to the stored image file
+ * @param {string} data Character card data
+ * @returns {Promise<Buffer>} The image file with the card
+ */
+async function writeStoredImage(imagePath, data) {
+    let image;
+    try {
+        const storedImage = await fs.promises.readFile(imagePath);
+        const outputImage = writeIfServerEncoded(storedImage, data);
+        if (outputImage) {
+            return outputImage;
+        }
+
+        image = await parseImageBuffer(storedImage);
+    } catch (error) {
+        // If it's an unsupported type of image (APNG) - keep the file as it is. It is read again, and nothing
+        // waits between that read and the save, so that a picture uploaded in the meantime is the one that stays.
+        console.error(`Failed to read image: ${imagePath}`, error);
+        try {
+            image = fs.readFileSync(imagePath);
+        } catch (error) {
+            // An image that is there but cannot be read fails the save: the fallback image must not replace it.
+            if (error.code !== 'ENOENT') {
+                throw error;
+            }
+            console.warn(`No image: ${imagePath}.`, 'Using a fallback image.');
+            image = await fs.promises.readFile(DEFAULT_AVATAR_PATH);
+        }
+    }
+
+    return write(image, data);
 }
 
 /**
@@ -1106,7 +1146,7 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
             const crop = tryParse(request.query.crop);
             const uploadPath = path.join(request.file.destination, request.file.filename);
             try {
-                await writeCharacterData(uploadPath, char, internalName, request, crop);
+                await writeCharacterData(uploadPath, char, internalName, request, { crop });
             } finally {
                 fs.unlinkSync(uploadPath);
             }
@@ -1153,7 +1193,7 @@ router.post('/rename', validateAvatarUrlMiddleware, async function (request, res
         const newData = JSON.stringify(oldData);
 
         // Write data to new location. If this fails, the chats and the old file stay where they are.
-        await writeCharacterData(oldAvatarPath, newData, newInternalName, request);
+        await writeCharacterData(oldAvatarPath, newData, newInternalName, request, { stored: true });
 
         // Rename chats folder
         if (fs.existsSync(oldChatsPath) && !fs.existsSync(newChatsPath)) {
@@ -1196,13 +1236,13 @@ router.post('/edit', validateAvatarUrlMiddleware, async function (request, respo
     try {
         if (!request.file) {
             const avatarPath = path.join(request.user.directories.characters, request.body.avatar_url);
-            await writeCharacterData(avatarPath, char, targetFile, request);
+            await writeCharacterData(avatarPath, char, targetFile, request, { stored: true });
         } else {
             const crop = tryParse(request.query.crop);
             const newAvatarPath = path.join(request.file.destination, request.file.filename);
             invalidateThumbnail(request.user.directories, 'avatar', request.body.avatar_url);
             try {
-                await writeCharacterData(newAvatarPath, char, targetFile, request, crop);
+                await writeCharacterData(newAvatarPath, char, targetFile, request, { crop });
             } finally {
                 fs.unlinkSync(newAvatarPath);
             }
@@ -1244,7 +1284,7 @@ router.post('/edit-avatar', validateAvatarUrlMiddleware, async function (request
         const crop = tryParse(request.query.crop);
         const fileName = request.body.avatar_url.replace('.png', '');
         try {
-            await writeCharacterData(uploadPath, data, fileName, request, crop);
+            await writeCharacterData(uploadPath, data, fileName, request, { crop });
         } finally {
             // Remove uploaded temp file
             fs.unlinkSync(uploadPath);
@@ -1304,7 +1344,7 @@ router.post('/edit-attribute', validateAvatarUrlMiddleware, async function (requ
         char.data[request.body.field] = request.body.value;
         let newCharJSON = JSON.stringify(char);
         const targetFile = request.body.avatar_url.replace('.png', '');
-        await writeCharacterData(avatarPath, newCharJSON, targetFile, request);
+        await writeCharacterData(avatarPath, newCharJSON, targetFile, request, { stored: true });
         return response.sendStatus(200);
     } catch (err) {
         console.error('An error occurred, character edit invalidated.', err);
@@ -1380,7 +1420,7 @@ async function mergeCharacterUpdate(avatarPath, avatar, updateData, request, sho
     }
 
     const targetImg = avatar.replace('.png', '');
-    await writeCharacterData(avatarPath, JSON.stringify(character), targetImg, request);
+    await writeCharacterData(avatarPath, JSON.stringify(character), targetImg, request, { stored: true });
     return { ok: true };
 }
 

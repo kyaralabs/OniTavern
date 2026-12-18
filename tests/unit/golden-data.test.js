@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import extract from 'png-chunks-extract';
 
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 import { diffDataStates, expectJsonSnapshot, normalizeVolatile, readDataState } from '../util/data-state.js';
@@ -323,6 +324,17 @@ describe('golden data', { shuffle: false }, () => {
 
         expect(getUnexplained(changes, ROUNDTRIP_CHANGES)).toEqual([]);
         expectJsonSnapshot(changes, path.join(EXPECTED, 'roundtrip-changes.json'));
+
+        // Wren's picture is in the form the server writes, so a save does not encode it again: its picture data
+        // keeps its bytes. Encoding it again would give the same pixels in other bytes.
+        /** @param {string} file @returns {string[]} */
+        const readPictureData = (file) =>
+            extract(new Uint8Array(fs.readFileSync(file)))
+                .filter((chunk) => chunk.name === 'IDAT')
+                .map((chunk) => Buffer.from(chunk.data).toString('hex'));
+        expect(readPictureData(path.join(userDir, 'characters', 'Wren.png'))).toEqual(
+            readPictureData(path.join(TEMPLATE, 'characters', 'Wren.png')),
+        );
     }, 60_000);
 
     describe('imports', () => {
