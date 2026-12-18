@@ -115,12 +115,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The smallest size of each platform: the jobs spend most of their time in `npm ci`.
         include:
-          - { name: Windows, os: windows-latest }
+          - { name: Windows, os: blacksmith-2vcpu-windows-2025 }
           - { name: macOS, os: blacksmith-6vcpu-macos-latest }
-          - { name: Linux ARM, os: ubuntu-24.04-arm }
-          - { name: WebAssembly, os: ubuntu-24.04, wasm: true }
+          - { name: Linux ARM, os: blacksmith-2vcpu-ubuntu-2604-arm }
+          # Has to be Linux on x64 with glibc: it deletes the native build of that platform by name.
+          - { name: WebAssembly, os: blacksmith-2vcpu-ubuntu-2604, wasm: true }
     steps:
+      # Not useblacksmith/checkout: its mirror cache saves nothing on this shallow clone, and it documents no support
+      # for Windows or macOS.
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
