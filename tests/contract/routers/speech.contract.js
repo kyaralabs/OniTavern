@@ -1,28 +1,7 @@
-/**
- * What the routes of each file of a provider do: what they ask of the provider, which is the mock of
- * `util/outbound.js`, and what they make of its answer. The cases are written for one file of routes, before the
- * file moves from Express to Hono. `outbound.contract.js` holds the cases about the connection itself.
- */
 import { describe, expect, test } from 'vitest';
 
-import { usePair } from './util/pair.js';
-
-/**
- * @param {Record<string, [number, unknown] | import('./util/outbound.js').OutboundAnswer>} table What the provider
- * answers for each method and path: a status and a value sent as JSON, or a function that answers. A path that is
- * not in the table gets a 404.
- * @returns {import('./util/outbound.js').OutboundAnswer}
- */
-function provider(table) {
-    return (request, response, mock) => {
-        const answer = table[`${request.method} ${new URL(request.url).pathname}`] ?? [404, { error: 'No.' }];
-        if (typeof answer === 'function') {
-            return answer(request, response, mock);
-        }
-        response.writeHead(answer[0], { 'content-type': 'application/json' });
-        response.end(JSON.stringify(answer[1]));
-    };
-}
+import { provider } from '../util/outbound.js';
+import { usePair } from '../util/pair.js';
 
 describe('speech: the voices of Pollinations and of ElevenLabs', () => {
     const servers = usePair();

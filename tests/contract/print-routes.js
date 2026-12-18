@@ -7,7 +7,7 @@
  * folder of its own, takes the app at the moment the server would start to listen, and reads the routes the app
  * holds. A route registered through a helper is listed like any other, and so is the order of the mounts.
  *
- * Usage: node tests/contract/print-routes.js [--write]
+ * Usage: node tests/contract/print-routes.js [--write | --hono-mounts]
  */
 import fs from 'node:fs';
 import net from 'node:net';
@@ -17,6 +17,7 @@ import process from 'node:process';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MANIFEST_PATH = path.join(import.meta.dirname, 'routes.txt');
+const honoMounts = new Set();
 
 /**
  * The path a router or a handler is mounted at, from the expression Express 4 made of it.
@@ -58,7 +59,9 @@ function readStack(stack, prefix, passed) {
         } else if (layer.name === 'router') {
             lines.push(...readStack(layer.handle.stack, prefix + mountPath(layer.regexp), passed));
         } else if (layer.handle.router) {
-            lines.push(...readRouter(layer.handle.router.routes, prefix + mountPath(layer.regexp), passed));
+            const mountedAt = prefix + mountPath(layer.regexp);
+            honoMounts.add(mountedAt);
+            lines.push(...readRouter(layer.handle.router.routes, mountedAt, passed));
         } else if (mountPath(layer.regexp) === '') {
             // Middleware of the whole app or router: every route after it passes it.
             passed.push(layer.name);
@@ -125,13 +128,16 @@ function readManifest(app) {
 const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'onitavern-routes-'));
 process.on('exit', () => fs.rmSync(dataRoot, { recursive: true, force: true }));
 const write = process.argv.includes('--write');
+const mountsOnly = process.argv.includes('--hono-mounts');
 process.argv = [process.argv[0], path.join(REPO_ROOT, 'server.js'), '--dataRoot', dataRoot];
 process.argv.push('--configPath', path.join(dataRoot, 'config.yaml'), '--browserLaunchEnabled', 'false');
 
 // The server hands its app to a listener when everything is registered. Take the app there, and do not listen.
 net.Server.prototype.listen = function () {
     const manifest = readManifest(this.listeners('request')[0]);
-    if (write) {
+    if (mountsOnly) {
+        fs.writeSync(1, [...honoMounts].sort().join('\n'));
+    } else if (write) {
         fs.writeFileSync(MANIFEST_PATH, manifest);
     } else {
         fs.writeSync(1, manifest);

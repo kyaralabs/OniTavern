@@ -8,10 +8,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { REPO_ROOT } from '../util/test-server.js';
+import { GOLDEN } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
-
-const GOLDEN = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
 /**
  * Sends a request written by hand, for what `node:http` does not let a client send.

@@ -16,6 +16,8 @@
  */
 
 import { STATUS_CODES } from 'node:http';
+import process from 'node:process';
+import escapeRegExp from 'lodash/escapeRegExp.js';
 
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
@@ -23,24 +25,12 @@ const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 /** What stands for it where a body holds a random value: in a description, and in the answers of `routes.contract.js`. */
 const MASKED_ETAGS = ['<hash of the body>', '0'];
 
-/** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
-const MOVED = [
-    'avatars',
-    'backgrounds',
-    'backups',
-    'extensions',
-    'files',
-    'groups',
-    'images',
-    'moving-ui',
-    'presets',
-    'quick-replies',
-    'settings',
-    'speech',
-    'sprites',
-    'themes',
-    'worldinfo',
-];
+// Keep the full mount below /api/, so moving /api/backends/kobold grants nothing to its siblings.
+const API_MOUNTS = String(process.env.CONTRACT_HONO_MOUNTS)
+    .split('\n')
+    .filter((mount) => mount.startsWith('/api/'))
+    .map((mount) => escapeRegExp(mount.slice('/api/'.length)))
+    .join('|');
 
 /**
  * Makes the answer of the reference the one of the candidate, where the whole answer is the accepted difference.
@@ -64,7 +54,7 @@ export const ACCEPTED_DIFFERENCES = [
         reason:
             'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API. A ' +
             'thumbnail keeps the ETag of its file, and the refusal of one has none, like the refusals of the API.',
-        routes: new RegExp(`^\\w+ (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
+        routes: new RegExp(`^\\w+ (/api/+(${API_MOUNTS})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
             const ofBody =
@@ -78,7 +68,7 @@ export const ACCEPTED_DIFFERENCES = [
         reason:
             'It follows from the ETag that is gone: a visitor who asks for an answer only if it changed, with ' +
             '`If-None-Match`, gets the whole answer, where Express answered 304 with no body.',
-        routes: new RegExp(`^(GET|HEAD) /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        routes: new RegExp(`^(GET|HEAD) /api/+(${API_MOUNTS})(/|$)`, 'i'),
         settle(reference, candidate) {
             if (reference.status === 304 && candidate.status === 200) {
                 takeCandidate(reference, candidate);
@@ -101,7 +91,7 @@ export const ACCEPTED_DIFFERENCES = [
             'The answer to HEAD has no length. Hono answers HEAD with the headers of the GET route and no body, ' +
             'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is. A ' +
             'thumbnail is sent by Express and keeps its length: only the refusal of one has none.',
-        routes: new RegExp(`^HEAD (/api/+(${MOVED.join('|')})|/thumbnail)(/|$)`, 'i'),
+        routes: new RegExp(`^HEAD (/api/+(${API_MOUNTS})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate, request) {
             const isSentThumbnail = /^\/thumbnail/i.test(request.path) && (candidate.status ?? 0) < 400;
             if (!isSentThumbnail && !candidate.headers?.['content-length']) {
@@ -114,7 +104,7 @@ export const ACCEPTED_DIFFERENCES = [
             '`@hono/node-server` refuses a request whose `Host` header is no host, with 400 and no body, before ' +
             'a route runs. Express answered it. No browser sends one; the refusal is a security fix of the ' +
             'adapter, and the user decided to use it as it is.',
-        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})(/|$)`, 'i'),
+        routes: new RegExp(`^\\w+ /api/+(${API_MOUNTS})(/|$)`, 'i'),
         settle(reference, candidate, request) {
             // A character that no host has: a space, a slash, a letter outside ASCII.
             if (/[^a-z0-9.:[\]-]/i.test(request.headers.host ?? '') && isRefusal(candidate)) {
@@ -126,7 +116,7 @@ export const ACCEPTED_DIFFERENCES = [
         reason:
             '`@hono/node-server` refuses a path with a backslash, or with a segment that is `.` or `..` written ' +
             'with `%2e`, with 400 and no body. Express found no route for it and answered 404. Same decision.',
-        routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})/.*(\\\\|/(%2e|\\.%2e|%2e\\.|%2e%2e)(/|$))`, 'i'),
+        routes: new RegExp(`^\\w+ /api/+(${API_MOUNTS})/.*(\\\\|/(%2e|\\.%2e|%2e\\.|%2e%2e)(/|$))`, 'i'),
         settle(reference, candidate) {
             if (isRefusal(candidate)) {
                 takeCandidate(reference, candidate);

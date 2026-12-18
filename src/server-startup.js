@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { color, urlHostnameToIPv6, getHasIP } from './util.js';
 import { mount } from './routing.js';
 
-// Express routers
+// Routers
 import { router as userDataRouter } from './users.js';
 import { router as usersPrivateRouter } from './endpoints/users-private.js';
 import { router as usersAdminRouter } from './endpoints/users-admin.js';
@@ -64,49 +64,58 @@ import { router as volcengineRouter } from './endpoints/volcengine.js';
  * @param {import('express').Express} app The Express app to use
  */
 export function setupPrivateEndpoints(app) {
-    app.use('/', userDataRouter);
-    app.use('/api/users', usersPrivateRouter);
-    app.use('/api/users', usersAdminRouter);
-    app.use('/api/moving-ui', mount(movingUIRouter));
-    app.use('/api/images', mount(imagesRouter));
-    app.use('/api/quick-replies', mount(quickRepliesRouter));
-    app.use('/api/avatars', mount(avatarsRouter));
-    app.use('/api/themes', mount(themesRouter));
-    app.use('/api/openai', openAiRouter);
-    app.use('/api/google', googleRouter);
-    app.use('/api/anthropic', anthropicRouter);
-    app.use('/api/tokenizers', tokenizersRouter);
-    app.use('/api/presets', mount(presetsRouter));
-    app.use('/api/secrets', secretsRouter);
-    app.use('/thumbnail', mount(thumbnailRouter));
-    app.use('/api/extensions', mount(extensionsRouter));
-    app.use('/api/assets', assetsRouter);
-    app.use('/api/files', mount(filesRouter));
-    app.use('/api/characters', charactersRouter);
-    app.use('/api/chats', chatsRouter);
-    app.use('/api/groups', mount(groupsRouter));
-    app.use('/api/worldinfo', mount(worldInfoRouter));
-    app.use('/api/stats', statsRouter);
-    app.use('/api/backgrounds', mount(backgroundsRouter));
-    app.use('/api/sprites', mount(spritesRouter));
-    app.use('/api/content', contentManagerRouter);
-    app.use('/api/settings', mount(settingsRouter));
-    app.use('/api/sd', stableDiffusionRouter);
-    app.use('/api/vector', vectorsRouter);
-    app.use('/api/translate', translateRouter);
-    app.use('/api/search', searchRouter);
-    app.use('/api/ollama', ollamaRouter);
-    app.use('/api/openrouter', openRouterRouter);
-    app.use('/api/nanogpt', nanogptRouter);
-    app.use('/api/backends/kobold', koboldRouter);
-    app.use('/api/backends/chat-completions', chatCompletionsRouter);
-    app.use('/api/speech', mount(speechRouter));
-    app.use('/api/azure', azureRouter);
-    app.use('/api/volcengine', volcengineRouter);
-    app.use('/api/minimax', minimaxRouter);
-    app.use('/api/data-maid', dataMaidRouter);
-    app.use('/api/backups', mount(backupsRouter));
-    app.use('/api/image-metadata', imageMetadataRouter);
+    /**
+     * Express routers are request handlers. Only Hono routers need the bridge.
+     * @param {string} path
+     * @param {import('express').Router | import('./routing.js').Router} router
+     */
+    function use(path, router) {
+        app.use(path, typeof router === 'function' ? router : mount(router));
+    }
+
+    use('/', userDataRouter);
+    use('/api/users', usersPrivateRouter);
+    use('/api/users', usersAdminRouter);
+    use('/api/moving-ui', movingUIRouter);
+    use('/api/images', imagesRouter);
+    use('/api/quick-replies', quickRepliesRouter);
+    use('/api/avatars', avatarsRouter);
+    use('/api/themes', themesRouter);
+    use('/api/openai', openAiRouter);
+    use('/api/google', googleRouter);
+    use('/api/anthropic', anthropicRouter);
+    use('/api/tokenizers', tokenizersRouter);
+    use('/api/presets', presetsRouter);
+    use('/api/secrets', secretsRouter);
+    use('/thumbnail', thumbnailRouter);
+    use('/api/extensions', extensionsRouter);
+    use('/api/assets', assetsRouter);
+    use('/api/files', filesRouter);
+    use('/api/characters', charactersRouter);
+    use('/api/chats', chatsRouter);
+    use('/api/groups', groupsRouter);
+    use('/api/worldinfo', worldInfoRouter);
+    use('/api/stats', statsRouter);
+    use('/api/backgrounds', backgroundsRouter);
+    use('/api/sprites', spritesRouter);
+    use('/api/content', contentManagerRouter);
+    use('/api/settings', settingsRouter);
+    use('/api/sd', stableDiffusionRouter);
+    use('/api/vector', vectorsRouter);
+    use('/api/translate', translateRouter);
+    use('/api/search', searchRouter);
+    use('/api/ollama', ollamaRouter);
+    use('/api/openrouter', openRouterRouter);
+    use('/api/nanogpt', nanogptRouter);
+    use('/api/backends/kobold', koboldRouter);
+    use('/api/backends/chat-completions', chatCompletionsRouter);
+    use('/api/speech', speechRouter);
+    use('/api/azure', azureRouter);
+    use('/api/volcengine', volcengineRouter);
+    use('/api/minimax', minimaxRouter);
+    use('/api/data-maid', dataMaidRouter);
+    use('/api/backups', backupsRouter);
+    use('/api/image-metadata', imageMetadataRouter);
 }
 
 /**

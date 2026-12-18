@@ -6,11 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { REPO_ROOT } from '../util/test-server.js';
+import { GOLDEN } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 import { REFERENCE_DIRECTORY } from './util/reference.js';
-
-const GOLDEN = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
 /**
  * The routes under `/api/`, with `contract` for each part of a path that is a parameter. A route whose last part
