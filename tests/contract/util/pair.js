@@ -230,7 +230,17 @@ class Visitor {
      * @returns {Promise<Answer>} What both answered
      */
     async same(spec, status) {
-        const { reference, candidate } = await this.send(spec);
+        return this.compare(await this.send(spec), status);
+    }
+
+    /**
+     * Checks that both servers answered the same, once the accepted differences are settled: for a test that needs
+     * what each server sent, from `send`.
+     * @param {Awaited<ReturnType<Visitor['send']>>} answers What `send` gave
+     * @param {number} [status] The status both must answer with
+     * @returns {Answer} What both answered
+     */
+    compare({ reference, candidate }, status) {
         const { method, path } = candidate.request;
         const label = `${method} ${path}`;
         settleCookieLifetimes(reference.description, candidate.description);
