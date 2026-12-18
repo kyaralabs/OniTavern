@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-import express from 'express';
 import writeFileAtomic from 'write-file-atomic';
+
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { getAllUserHandles, getUserDirectories } from '../users.js';
 
 const readFile = fs.promises.readFile;
 const readdir = fs.promises.readdir;
-
-import { getAllUserHandles, getUserDirectories } from '../users.js';
 
 const STATS_FILE = 'stats.json';
 
@@ -419,38 +419,24 @@ function calculateTotalGenTimeAndWordCount(chatDir, chat, uniqueGenStartTimes) {
     };
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-/**
- * Handle a POST request to get the stats object
- */
-router.post('/get', function (request, response) {
-    const stats = STATS.get(request.user.profile.handle) || {};
-    response.send(stats);
-});
+router.post('/get', (c) => send(c, STATS.get(getUser(c).profile.handle) || {}));
 
-/**
- * Triggers the recreation of statistics from chat files.
- */
-router.post('/recreate', async function (request, response) {
+router.post('/recreate', async (c) => {
     try {
-        await recreateStats(
-            request.user.profile.handle,
-            request.user.directories.chats,
-            request.user.directories.characters,
-        );
-        return response.sendStatus(200);
+        const { profile, directories } = getUser(c);
+        await recreateStats(profile.handle, directories.chats, directories.characters);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-/**
- * Handle a POST request to update the stats object
- */
-router.post('/update', function (request, response) {
-    if (!request.body) return response.sendStatus(400);
-    setCharStats(request.user.profile.handle, request.body);
-    return response.sendStatus(200);
+router.post('/update', (c) => {
+    const body = getBody(c);
+    if (!body) return sendStatus(c, 400);
+    setCharStats(getUser(c).profile.handle, body);
+    return sendStatus(c, 200);
 });
