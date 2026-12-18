@@ -201,6 +201,18 @@ export function answersItself(c) {
 }
 
 /**
+ * Sends a file for the visitor to save, as Express does: under its name, with its ETag, and whole or the part that
+ * was asked for.
+ * @param {Context} c
+ * @param {string} filePath Path of the file
+ * @returns {Response} What the route returns
+ */
+export function sendDownload(c, filePath) {
+    c.env.outgoing.download(filePath);
+    return answersItself(c);
+}
+
+/**
  * Answers with a status and its name as text, as `sendStatus` of Express did.
  * @param {Context} c
  * @param {import('hono/utils/http-status').ContentfulStatusCode} status
