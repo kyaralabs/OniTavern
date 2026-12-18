@@ -2,104 +2,98 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 
-import express from 'express';
+import { HTTPException } from 'hono/http-exception';
 import sanitize from 'sanitize-filename';
 
 import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.js';
 import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.js';
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 
 /**
- * Ensure the directory for the provided file path exists.
- * If not, it will recursively create the directory.
- *
- * @param {string} filePath - The full path of the file for which the directory should be ensured.
+ * @param {import('../routing.js').Context} c The request, to `/list/:folder?`
+ * @returns {string} The folder that the address names, or an empty text. With its capitals, which the router
+ * does not give: it matches the address in lower case.
  */
-function ensureDirectoryExistence(filePath) {
-    const dirname = path.dirname(filePath);
-    if (fs.existsSync(dirname)) {
-        return true;
+function getFolderInAddress(c) {
+    const folder = c.env.incoming.path.split('/')[2] ?? '';
+    try {
+        return decodeURIComponent(folder);
+    } catch {
+        throw new HTTPException(400, { message: `Failed to decode param '${folder}'` });
     }
-    ensureDirectoryExistence(dirname);
-    fs.mkdirSync(dirname);
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
 /**
- * Endpoint to handle image uploads.
- * The image should be provided in the request body in base64 format.
- * Optionally, a character name can be provided to save the image in a sub-folder.
- *
- * @route POST /api/images/upload
- * @param {Object} request.body - The request payload.
- * @param {string} request.body.image - The base64 encoded image data.
- * @param {string} [request.body.ch_name] - Optional character name to determine the sub-directory.
- * @returns {Object} response - The response object containing the path where the image was saved.
+ * Keeps a file that the body holds in base64 (`image`), under `filename` or the time, with `format` as its
+ * extension, in the folder of a character if `ch_name` names one. Answers the path where it was kept.
  */
-router.post('/upload', async (request, response) => {
+router.post('/upload', async (c) => {
     try {
-        if (!request.body) {
-            return response.status(400).send({ error: 'No data provided' });
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (!body) {
+            return send(c, { error: 'No data provided' }, 400);
         }
 
-        const { image, format } = request.body;
+        const { image, format } = body;
 
         if (!image) {
-            return response.status(400).send({ error: 'No image data provided' });
+            return send(c, { error: 'No image data provided' }, 400);
         }
 
         const validFormat = MEDIA_EXTENSIONS.includes(format);
         if (!validFormat) {
-            return response.status(400).send({ error: 'Invalid image format' });
+            return send(c, { error: 'Invalid image format' }, 400);
         }
 
         // Constructing filename and path
         let filename;
-        if (request.body.filename) {
-            filename = `${removeFileExtension(request.body.filename)}.${format}`;
+        if (body.filename) {
+            filename = `${removeFileExtension(body.filename)}.${format}`;
         } else {
             filename = `${Date.now()}.${format}`;
         }
 
         // if character is defined, save to a sub folder for that character
-        let pathToNewFile = path.join(request.user.directories.userImages, sanitize(filename));
-        if (request.body.ch_name) {
-            pathToNewFile = path.join(
-                request.user.directories.userImages,
-                sanitize(request.body.ch_name),
-                sanitize(filename),
-            );
+        let pathToNewFile = path.join(directories.userImages, sanitize(filename));
+        if (body.ch_name) {
+            pathToNewFile = path.join(directories.userImages, sanitize(body.ch_name), sanitize(filename));
         }
 
-        ensureDirectoryExistence(pathToNewFile);
+        fs.mkdirSync(path.dirname(pathToNewFile), { recursive: true });
         const imageBuffer = Buffer.from(image, 'base64');
         await fs.promises.writeFile(pathToNewFile, new Uint8Array(imageBuffer));
-        response.send({ path: clientRelativePath(request.user.directories.root, pathToNewFile) });
+        return send(c, { path: clientRelativePath(directories.root, pathToNewFile) });
     } catch (error) {
         console.error(error);
-        response.status(500).send({ error: 'Failed to save the image' });
+        return send(c, { error: 'Failed to save the image' }, 500);
     }
 });
 
-router.post('/list/:folder?', (request, response) => {
+router.post('/list/:folder?', (c) => {
+    const inAddress = getFolderInAddress(c);
     try {
-        if (request.params.folder) {
-            if (request.body.folder) {
-                return response.status(400).send({ error: 'Folder specified in both URL and body' });
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (inAddress) {
+            if (body.folder) {
+                return send(c, { error: 'Folder specified in both URL and body' }, 400);
             }
 
             console.warn('Deprecated: Use POST /api/images/list with folder in request body');
-            request.body.folder = request.params.folder;
+            body.folder = inAddress;
         }
 
-        if (!request.body.folder) {
-            return response.status(400).send({ error: 'No folder specified' });
+        if (!body.folder) {
+            return send(c, { error: 'No folder specified' }, 400);
         }
 
-        const directoryPath = path.join(request.user.directories.userImages, sanitize(request.body.folder));
-        const type = Number(request.body.type ?? MEDIA_REQUEST_TYPE.IMAGE);
-        const sort = request.body.sortField || 'date';
-        const order = request.body.sortOrder || 'asc';
+        const directoryPath = path.join(directories.userImages, sanitize(body.folder));
+        const type = Number(body.type ?? MEDIA_REQUEST_TYPE.IMAGE);
+        const sort = body.sortField || 'date';
+        const order = body.sortOrder || 'asc';
 
         if (!fs.existsSync(directoryPath)) {
             fs.mkdirSync(directoryPath, { recursive: true });
@@ -109,16 +103,16 @@ router.post('/list/:folder?', (request, response) => {
         if (order === 'desc') {
             images.reverse();
         }
-        return response.send(images);
+        return send(c, images);
     } catch (error) {
         console.error(error);
-        return response.status(500).send({ error: 'Unable to retrieve files' });
+        return send(c, { error: 'Unable to retrieve files' }, 500);
     }
 });
 
-router.post('/folders', (request, response) => {
+router.post('/folders', (c) => {
     try {
-        const directoryPath = request.user.directories.userImages;
+        const directoryPath = getUser(c).directories.userImages;
         if (!fs.existsSync(directoryPath)) {
             fs.mkdirSync(directoryPath, { recursive: true });
         }
@@ -128,33 +122,35 @@ router.post('/folders', (request, response) => {
             .filter((dirent) => dirent.isDirectory())
             .map((dirent) => dirent.name);
 
-        return response.send(folders);
+        return send(c, folders);
     } catch (error) {
         console.error(error);
-        return response.status(500).send({ error: 'Unable to retrieve folders' });
+        return send(c, { error: 'Unable to retrieve folders' }, 500);
     }
 });
 
-router.post('/delete', async (request, response) => {
+router.post('/delete', async (c) => {
     try {
-        if (!request.body.path) {
-            return response.status(400).send('No path specified');
+        const body = getBody(c);
+        const { directories, profile } = getUser(c);
+        if (!body.path) {
+            return send(c, 'No path specified', 400);
         }
 
-        const pathToDelete = path.join(request.user.directories.root, request.body.path);
-        if (!isPathUnderParent(request.user.directories.userImages, pathToDelete)) {
-            return response.status(400).send('Invalid path');
+        const pathToDelete = path.join(directories.root, body.path);
+        if (!isPathUnderParent(directories.userImages, pathToDelete)) {
+            return send(c, 'Invalid path', 400);
         }
 
         if (!fs.existsSync(pathToDelete)) {
-            return response.status(404).send('File not found');
+            return send(c, 'File not found', 404);
         }
 
         fs.unlinkSync(pathToDelete);
-        console.info(`Deleted image: ${request.body.path} from ${request.user.profile.handle}`);
-        return response.sendStatus(200);
+        console.info(`Deleted image: ${body.path} from ${profile.handle}`);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });

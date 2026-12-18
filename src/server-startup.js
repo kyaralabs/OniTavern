@@ -68,7 +68,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/users', usersPrivateRouter);
     app.use('/api/users', usersAdminRouter);
     app.use('/api/moving-ui', mount(movingUIRouter));
-    app.use('/api/images', imagesRouter);
+    app.use('/api/images', mount(imagesRouter));
     app.use('/api/quick-replies', mount(quickRepliesRouter));
     app.use('/api/avatars', mount(avatarsRouter));
     app.use('/api/themes', mount(themesRouter));

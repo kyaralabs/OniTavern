@@ -29,6 +29,7 @@ const MOVED = [
     'backups',
     'extensions',
     'files',
+    'images',
     'moving-ui',
     'presets',
     'quick-replies',
