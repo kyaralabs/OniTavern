@@ -1159,7 +1159,7 @@ postInTurn('/rename', [validateAvatarUrlMiddleware], async function (request, re
         }
 
         const oldInternalName = path.parse(oldAvatarName).name;
-        const newInternalName = getPngName(newName, request.user.directories);
+        const newInternalName = getPngName(newName, request.user.directories, { freeChats: true });
         const newAvatarName = `${newInternalName}.png`;
 
         const oldAvatarPath = path.join(request.user.directories.characters, oldAvatarName);
@@ -1189,6 +1189,9 @@ postInTurn('/rename', [validateAvatarUrlMiddleware], async function (request, re
 
         // Remove the old character file
         fs.unlinkSync(oldAvatarPath);
+        // A thumbnail kept for either name is not of the picture that now has it, if any.
+        invalidateThumbnail(request.user.directories, 'avatar', oldAvatarName);
+        invalidateThumbnail(request.user.directories, 'avatar', newAvatarName);
 
         // Return new avatar name to ST
         return response.send({ avatar: newAvatarName });
@@ -1678,12 +1681,19 @@ router.post('/chats', validateAvatarUrlMiddleware, async function (request, resp
  * Gets the name for the uploaded PNG file.
  * @param {string} file File name
  * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {object} [options]
+ * @param {boolean} [options.freeChats] Whether the name also needs a chats folder that does not exist. A rename moves
+ * the character's chats there, where a new card takes the chats that a deleted character of its name left.
  * @returns {string} - The name for the uploaded PNG file
  */
-function getPngName(file, directories) {
+function getPngName(file, directories, { freeChats = false } = {}) {
     file = sanitize(file);
+    /** @param {string} name */
+    const isTaken = (name) =>
+        fs.existsSync(path.join(directories.characters, `${name}.png`)) ||
+        (freeChats && fs.existsSync(path.join(directories.chats, name)));
     return (
-        getUniqueName(file, (name) => fs.existsSync(path.join(directories.characters, `${name}.png`)), {
+        getUniqueName(file, isTaken, {
             nameBuilder: (base, i) => (i === 0 ? base : `${base}${i}`),
             startIndex: 0,
             maxTries: 10000,
