@@ -130,9 +130,10 @@ export function migrateVectorsSource(vectors) {
 
 /**
  * Text to speech providers that are no longer supported: the ones that ran a model on the server (SpeechT5) or in
- * the browser (Kokoro), the browser's own voices (System), and NovelAI, Coqui and Edge.
+ * the browser (Kokoro), the browser's own voices (System), Google Translate's keyless voice, and NovelAI, Coqui and
+ * Edge.
  */
-const REMOVED_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Novel', 'Coqui', 'Edge'];
+const REMOVED_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Google Translate', 'Novel', 'Coqui', 'Edge'];
 
 /**
  * Removed providers whose settings are kept, unused: SpeechT5 keeps the speaker embeddings the user uploaded.
