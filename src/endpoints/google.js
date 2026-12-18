@@ -8,7 +8,7 @@ import lodash from 'lodash';
 
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.js';
-import { delay, getConfigValue, trimTrailingSlash } from '../util.js';
+import { delay, disconnectSignal, getConfigValue, trimTrailingSlash } from '../util.js';
 
 const API_MAKERSUITE = 'https://generativelanguage.googleapis.com';
 const API_VERTEX_AI = 'https://us-central1-aiplatform.googleapis.com';
@@ -485,11 +485,7 @@ router.post('/generate-image', async (request, response) => {
 
 router.post('/generate-video', async (request, response) => {
     try {
-        const controller = new AbortController();
-        request.socket.removeAllListeners('close');
-        request.socket.on('close', function () {
-            controller.abort();
-        });
+        const signal = disconnectSignal(response);
 
         const model = request.body.model || 'veo-3.1-generate-preview';
         const { url, headers, apiName, baseUrl } = await getGoogleApiConfig(request, model, 'predictLongRunning');
@@ -542,7 +538,7 @@ router.post('/generate-video', async (request, response) => {
         console.debug(`${apiName} video job name:`, videoJobName);
 
         for (let attempt = 0; attempt < 30; attempt++) {
-            if (controller.signal.aborted) {
+            if (signal.aborted) {
                 console.info(`${apiName} video generation aborted by client`);
                 return response.status(500).send('Video generation aborted by client');
             }
