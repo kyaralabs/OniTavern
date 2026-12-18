@@ -43,6 +43,20 @@ function takeCandidate(reference, candidate) {
 }
 
 /**
+ * The golden chat's first user message is dated "June 1, 2025 6:31pm". Compare the correction
+ * in both the HTTP reply and stats.json without ignoring any other date or count.
+ * @param {Record<string, any>} reference
+ * @param {Record<string, any>} candidate
+ */
+export function settleMiraFirstChat(reference, candidate) {
+    const mira = reference?.['Mira.png'];
+    const firstChat = Date.parse('2025-06-01T18:31:00Z');
+    if (mira?.date_first_chat === null && candidate?.['Mira.png']?.date_first_chat === firstChat) {
+        mira.date_first_chat = firstChat;
+    }
+}
+
+/**
  * @param {import('./util/describe.js').Description} candidate
  * @returns {boolean} Whether it is the answer of `@hono/node-server` to a request it refuses: 400 and nothing else
  */
@@ -50,6 +64,15 @@ const isRefusal = (candidate) => candidate.status === 400 && candidate.body === 
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
+    {
+        reason:
+            'The reference wrote June as 6 instead of 06 in an ISO date, so the first chat with Mira had ' +
+            'a null date. The server now returns the time of the first user message.',
+        routes: /^POST \/api\/stats\/get$/i,
+        settle(reference, candidate) {
+            settleMiraFirstChat(reference.body?.json, candidate.body?.json);
+        },
+    },
     {
         reason:
             'An answer that Hono writes has no ETag. The user decided to drop it for the routes of the API. A ' +

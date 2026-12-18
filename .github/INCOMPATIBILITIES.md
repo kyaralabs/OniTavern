@@ -141,6 +141,7 @@ The pictures of characters go through that image library too: a picture that is 
 
 ## Data and settings
 
+- Statistics now read older chat dates such as `June 1, 2025 6:31pm` correctly from January through September. SillyTavern could save a missing first chat date in `stats.json`, making **First Interaction** appear decades too early. To recalculate existing statistics from saved chats, use **Debug Menu → Refresh Stat File**.
 - Settings snapshots made in the same second used to overwrite each other. The first keeps its name in `data/<user>/backups/`. Later copies add `-1`, `-2` and so on before `.json`. Scripts can use the names returned by `POST /api/settings/get-snapshots`, now listed newest first.
 - Settings saved by SillyTavern before 1.9, which stored the selected World Info as a single `world_info` value, are no longer upgraded. If your global lorebooks are not selected after switching, select them again.
 - AI Horde, NovelAI and KoboldAI Classic are not supported, so saved settings that use them are changed when they load. A notice explains each switch of API.
