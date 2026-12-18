@@ -8,8 +8,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { imageSize } from 'image-size';
 import writeFileAtomic from 'write-file-atomic';
-import express from 'express';
+
 import { describePicture, isAnimated as isAnimatedPicture } from '../images.js';
+import { createRouter, getBody, getUser, sendJson } from '../routing.js';
 import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.js';
 
 export const METADATA_FILE = 'image-metadata.json';
@@ -485,19 +486,28 @@ export function unassignImagesFromFolder(userDataRoot, folderId, relativePaths) 
     });
 }
 
-export const router = express.Router();
+export const router = createRouter();
+
+/**
+ * @param {import('../routing.js').Context} c
+ * @param {string} message
+ * @param {unknown} error
+ */
+function internalError(c, message, error) {
+    console.error(`[ImageMetadata] ${message}:`, error);
+    return sendJson(c, { error: 'Internal server error.' }, 500);
+}
 
 /**
  * POST /api/image-metadata/folders/get
  * List all virtual folders.
  */
-router.post('/folders/get', async function (request, response) {
+router.post('/folders/get', async (c) => {
     try {
-        const index = await readMetadataIndex(request.user.directories.root);
-        return response.json(index.folders || []);
+        const index = await readMetadataIndex(getUser(c).directories.root);
+        return sendJson(c, index.folders || []);
     } catch (error) {
-        console.error('[ImageMetadata] Folders list error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folders list error', error);
     }
 });
 
@@ -505,17 +515,16 @@ router.post('/folders/get', async function (request, response) {
  * POST /api/image-metadata/folders/create
  * Create a new folder. Body: { name: string }
  */
-router.post('/folders/create', async function (request, response) {
+router.post('/folders/create', async (c) => {
     try {
-        const { name } = request.body;
+        const { name } = getBody(c);
         if (!name || typeof name !== 'string') {
-            return response.status(400).json({ error: '"name" is required.' });
+            return sendJson(c, { error: '"name" is required.' }, 400);
         }
-        const folder = await createFolder(request.user.directories.root, name.trim());
-        return response.json(folder);
+        const folder = await createFolder(getUser(c).directories.root, name.trim());
+        return sendJson(c, folder);
     } catch (error) {
-        console.error('[ImageMetadata] Folder create error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder create error', error);
     }
 });
 
@@ -523,17 +532,16 @@ router.post('/folders/create', async function (request, response) {
  * POST /api/image-metadata/folders/set-thumbnails
  * Batch-set thumbnail files for multiple folders in one write. Body: { updates: [{id, thumbnailFile}] }
  */
-router.post('/folders/set-thumbnails', async function (request, response) {
+router.post('/folders/set-thumbnails', async (c) => {
     try {
-        const { updates } = request.body;
+        const { updates } = getBody(c);
         if (!Array.isArray(updates) || updates.some((u) => !u.id || typeof u.thumbnailFile !== 'string')) {
-            return response.status(400).json({ error: '"updates" must be an array of {id, thumbnailFile}.' });
+            return sendJson(c, { error: '"updates" must be an array of {id, thumbnailFile}.' }, 400);
         }
-        await setFolderThumbnailsBatch(request.user.directories.root, updates);
-        return response.json({ ok: true });
+        await setFolderThumbnailsBatch(getUser(c).directories.root, updates);
+        return sendJson(c, { ok: true });
     } catch (error) {
-        console.error('[ImageMetadata] Folder set-thumbnails error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder set-thumbnails error', error);
     }
 });
 
@@ -541,20 +549,19 @@ router.post('/folders/set-thumbnails', async function (request, response) {
  * POST /api/image-metadata/folders/update
  * Update a folder. Body: { id: string, name?: string, thumbnailFile?: string }
  */
-router.post('/folders/update', async function (request, response) {
+router.post('/folders/update', async (c) => {
     try {
-        const { id, ...updates } = request.body;
+        const { id, ...updates } = getBody(c);
         if (!id || typeof id !== 'string') {
-            return response.status(400).json({ error: '"id" is required.' });
+            return sendJson(c, { error: '"id" is required.' }, 400);
         }
-        const folder = await updateFolder(request.user.directories.root, id, updates);
-        return response.json(folder);
+        const folder = await updateFolder(getUser(c).directories.root, id, updates);
+        return sendJson(c, folder);
     } catch (error) {
         if (error.message.includes('not found')) {
-            return response.status(404).json({ error: error.message });
+            return sendJson(c, { error: error.message }, 404);
         }
-        console.error('[ImageMetadata] Folder update error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder update error', error);
     }
 });
 
@@ -562,20 +569,19 @@ router.post('/folders/update', async function (request, response) {
  * POST /api/image-metadata/folders/delete
  * Delete a folder and unassign all images. Body: { id: string }
  */
-router.post('/folders/delete', async function (request, response) {
+router.post('/folders/delete', async (c) => {
     try {
-        const { id } = request.body;
+        const { id } = getBody(c);
         if (!id || typeof id !== 'string') {
-            return response.status(400).json({ error: '"id" is required.' });
+            return sendJson(c, { error: '"id" is required.' }, 400);
         }
-        await deleteFolder(request.user.directories.root, id);
-        return response.json({ ok: true });
+        await deleteFolder(getUser(c).directories.root, id);
+        return sendJson(c, { ok: true });
     } catch (error) {
         if (error.message.includes('not found')) {
-            return response.status(404).json({ error: error.message });
+            return sendJson(c, { error: error.message }, 404);
         }
-        console.error('[ImageMetadata] Folder delete error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder delete error', error);
     }
 });
 
@@ -583,23 +589,22 @@ router.post('/folders/delete', async function (request, response) {
  * POST /api/image-metadata/folders/assign
  * Assign images to a folder. Body: { id: string, paths: string[] }
  */
-router.post('/folders/assign', async function (request, response) {
+router.post('/folders/assign', async (c) => {
     try {
-        const { id, paths } = request.body;
+        const { id, paths } = getBody(c);
         if (!id || typeof id !== 'string') {
-            return response.status(400).json({ error: '"id" is required.' });
+            return sendJson(c, { error: '"id" is required.' }, 400);
         }
         if (!Array.isArray(paths)) {
-            return response.status(400).json({ error: '"paths" array is required.' });
+            return sendJson(c, { error: '"paths" array is required.' }, 400);
         }
-        await assignImagesToFolder(request.user.directories.root, id, paths);
-        return response.json({ ok: true });
+        await assignImagesToFolder(getUser(c).directories.root, id, paths);
+        return sendJson(c, { ok: true });
     } catch (error) {
         if (error.message.includes('not found')) {
-            return response.status(404).json({ error: error.message });
+            return sendJson(c, { error: error.message }, 404);
         }
-        console.error('[ImageMetadata] Folder assign error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder assign error', error);
     }
 });
 
@@ -607,20 +612,19 @@ router.post('/folders/assign', async function (request, response) {
  * POST /api/image-metadata/folders/unassign
  * Unassign images from a folder. Body: { id: string, paths: string[] }
  */
-router.post('/folders/unassign', async function (request, response) {
+router.post('/folders/unassign', async (c) => {
     try {
-        const { id, paths } = request.body;
+        const { id, paths } = getBody(c);
         if (!id || typeof id !== 'string') {
-            return response.status(400).json({ error: '"id" is required.' });
+            return sendJson(c, { error: '"id" is required.' }, 400);
         }
         if (!Array.isArray(paths)) {
-            return response.status(400).json({ error: '"paths" array is required.' });
+            return sendJson(c, { error: '"paths" array is required.' }, 400);
         }
-        await unassignImagesFromFolder(request.user.directories.root, id, paths);
-        return response.json({ ok: true });
+        await unassignImagesFromFolder(getUser(c).directories.root, id, paths);
+        return sendJson(c, { ok: true });
     } catch (error) {
-        console.error('[ImageMetadata] Folder unassign error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Folder unassign error', error);
     }
 });
 
@@ -628,15 +632,15 @@ router.post('/folders/unassign', async function (request, response) {
  * POST /api/image-metadata
  * Get metadata for image(s) by path.
  */
-router.post('/', async function (request, response) {
+router.post('/', async (c) => {
     try {
-        const { path: singlePath, paths, type } = request.body;
+        const { path: singlePath, paths, type } = getBody(c);
 
         if (!singlePath && !paths) {
-            return response.status(400).json({ error: 'Either "path" or "paths" is required.' });
+            return sendJson(c, { error: 'Either "path" or "paths" is required.' }, 400);
         }
 
-        const userDataRoot = request.user.directories.root;
+        const userDataRoot = getUser(c).directories.root;
 
         // Helper to validate a path is under user data directory
         const validatePath = (relativePath) => {
@@ -655,17 +659,17 @@ router.post('/', async function (request, response) {
             try {
                 await fs.access(fullPath);
             } catch {
-                return response.status(404).json({ error: 'File not found.' });
+                return sendJson(c, { error: 'File not found.' }, 404);
             }
 
             const { results: metadataResults } = await getOrGenerateMetadataBatch(userDataRoot, [relativePath], type);
             const metadata = metadataResults[relativePath];
 
             if (!metadata) {
-                return response.status(404).json({ error: 'Could not generate metadata for file.' });
+                return sendJson(c, { error: 'Could not generate metadata for file.' }, 404);
             }
 
-            return response.json(metadata);
+            return sendJson(c, metadata);
         }
 
         // Handle multiple paths
@@ -695,13 +699,12 @@ router.post('/', async function (request, response) {
                 }
             }
 
-            return response.json(results);
+            return sendJson(c, results);
         }
 
-        return response.status(400).json({ error: 'Invalid request format.' });
+        return sendJson(c, { error: 'Invalid request format.' }, 400);
     } catch (error) {
-        console.error('[ImageMetadata] API error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'API error', error);
     }
 });
 
@@ -710,10 +713,10 @@ router.post('/', async function (request, response) {
  * Get all metadata from the index.
  * @body {string} [prefix] - Optional path prefix to filter results
  */
-router.post('/all', async function (request, response) {
+router.post('/all', async (c) => {
     try {
-        const userDataRoot = request.user.directories.root;
-        const prefix = String(request.body.prefix || '');
+        const userDataRoot = getUser(c).directories.root;
+        const prefix = String(getBody(c).prefix || '');
         const index = await readMetadataIndex(userDataRoot);
 
         // If prefix specified, filter to only matching paths
@@ -724,13 +727,12 @@ router.post('/all', async function (request, response) {
                     filteredImages[key] = value;
                 }
             }
-            return response.json({ version: index.version, images: filteredImages });
+            return sendJson(c, { version: index.version, images: filteredImages });
         }
 
-        return response.json(index);
+        return sendJson(c, index);
     } catch (error) {
-        console.error('[ImageMetadata] Failed to read metadata index:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Failed to read metadata index', error);
     }
 });
 
@@ -738,13 +740,12 @@ router.post('/all', async function (request, response) {
  * POST /api/image-metadata/cleanup
  * Clean up orphaned metadata entries (files that no longer exist).
  */
-router.post('/cleanup', async function (request, response) {
+router.post('/cleanup', async (c) => {
     try {
-        const userDataRoot = request.user.directories.root;
+        const userDataRoot = getUser(c).directories.root;
         const removed = await cleanupOrphanedMetadata(userDataRoot);
-        return response.json({ removed, count: removed.length });
+        return sendJson(c, { removed, count: removed.length });
     } catch (error) {
-        console.error('[ImageMetadata] Cleanup error:', error);
-        return response.status(500).json({ error: 'Internal server error.' });
+        return internalError(c, 'Cleanup error', error);
     }
 });
