@@ -90,7 +90,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/backgrounds', mount(backgroundsRouter));
     app.use('/api/sprites', mount(spritesRouter));
     app.use('/api/content', contentManagerRouter);
-    app.use('/api/settings', settingsRouter);
+    app.use('/api/settings', mount(settingsRouter));
     app.use('/api/sd', stableDiffusionRouter);
     app.use('/api/vector', vectorsRouter);
     app.use('/api/translate', translateRouter);
