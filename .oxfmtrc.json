@@ -17,7 +17,7 @@
         "**/*.min.css",
         "public/lib/**",
         "public/scripts/extensions/quick-reply/lib/**",
-        "public/scripts/extensions/tts/lib/**",
+        "public/scripts/extensions/tts/lib/pcm-processor.js",
         "src/tokenizers/**",
         "tests/.cache/**",
         "tests/fixtures/**/*.json",

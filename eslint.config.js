@@ -10,7 +10,7 @@ export default [
             'public/lib/**',
             'public/scripts/extensions/third-party/**',
             'public/scripts/extensions/quick-reply/lib/**',
-            'public/scripts/extensions/tts/lib/**',
+            'public/scripts/extensions/tts/lib/pcm-processor.js',
             'src/tokenizers/**',
             'plugins/**',
             'backups/**',

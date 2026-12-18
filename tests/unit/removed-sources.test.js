@@ -141,22 +141,63 @@ describe('migrateVectorsSource', () => {
 
 describe('migrateTtsProvider', () => {
     test.each([
-        ['a provider that stays', { currentProvider: 'OpenAI' }, { currentProvider: 'OpenAI' }, null],
-        ['NovelAI', { currentProvider: 'Novel', Novel: { voiceMap: {} } }, { currentProvider: 'System' }, 'Novel'],
-        ['Coqui', { currentProvider: 'Coqui', Coqui: {} }, { currentProvider: 'System' }, 'Coqui'],
-        ['Edge', { currentProvider: 'Edge', Edge: {} }, { currentProvider: 'System' }, 'Edge'],
         [
-            'settings left by a removed provider that is not selected',
-            { currentProvider: 'OpenAI', Edge: {} },
+            'a provider that stays',
+            { currentProvider: 'OpenAI', enabled: true },
+            { currentProvider: 'OpenAI', enabled: true },
+            null,
+            false,
+        ],
+        ['no provider', { currentProvider: '', enabled: true }, { currentProvider: '', enabled: true }, null, false],
+        [
+            'System, turned on',
+            { currentProvider: 'System', enabled: true, System: {} },
+            { currentProvider: '', enabled: true },
+            'System',
+            true,
+        ],
+        [
+            'System, turned off',
+            { currentProvider: 'System', enabled: false, System: { voiceMap: {} } },
+            { currentProvider: '', enabled: false },
+            'System',
+            false,
+        ],
+        [
+            'Kokoro, off, with voices',
+            { currentProvider: 'Kokoro', Kokoro: { voiceMap: { Alice: 'af_bella' } } },
+            { currentProvider: '' },
+            'Kokoro',
+            true,
+        ],
+        [
+            'an old text voice map',
+            { currentProvider: 'Edge', Edge: { voiceMap: 'Alice:en-US-Jenny' } },
+            { currentProvider: '' },
+            'Edge',
+            true,
+        ],
+        [
+            'SpeechT5, whose uploaded speakers are kept',
+            { currentProvider: 'SpeechT5', SpeechT5: { speakers: [{ voice_id: 'x' }] } },
+            { currentProvider: '', SpeechT5: { speakers: [{ voice_id: 'x' }] } },
+            'SpeechT5',
+            false,
+        ],
+        ['NovelAI', { currentProvider: 'Novel', Novel: { voiceMap: {} } }, { currentProvider: '' }, 'Novel', false],
+        ['Coqui', { currentProvider: 'Coqui', Coqui: {} }, { currentProvider: '' }, 'Coqui', false],
+        [
+            'settings left by removed providers that are not selected',
+            { currentProvider: 'OpenAI', Edge: {}, System: {}, Kokoro: {} },
             { currentProvider: 'OpenAI' },
             null,
+            false,
         ],
-    ])('%s', (_, saved, expected, removedProvider) => {
+    ])('%s', (_, saved, expected, removedProvider, notice) => {
         const tts = structuredClone(saved);
-        const result = migrateTtsProvider(tts);
-        expect(result.removedProvider).toBe(removedProvider);
-        expect(result.changed).toBe(JSON.stringify(saved) !== JSON.stringify(expected));
+        const changed = JSON.stringify(saved) !== JSON.stringify(expected);
+        expect(migrateTtsProvider(tts)).toEqual({ changed, removedProvider, notice });
         expect(tts).toEqual(expected);
-        expect(migrateTtsProvider(tts)).toEqual({ changed: false, removedProvider: null });
+        expect(migrateTtsProvider(tts)).toEqual({ changed: false, removedProvider: null, notice: false });
     });
 });
