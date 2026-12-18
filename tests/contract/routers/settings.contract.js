@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { GOLDEN } from '../util/fixtures.js';
+import { GOLDEN, keepStartupSnapshot } from '../util/fixtures.js';
 import { usePair } from '../util/pair.js';
 
 describe('the settings', () => {
@@ -20,6 +20,7 @@ describe('the settings', () => {
 
     // Files that the app does not write, put there by hand: the lists read what they can and skip the rest.
     beforeAll(() => {
+        servers.pair.eachSide(keepStartupSnapshot);
         servers.pair.eachSide((side) => {
             const themes = path.join(side.userDirectory, 'themes');
             fs.mkdirSync(themes, { recursive: true });
@@ -67,7 +68,7 @@ describe('the settings', () => {
     test('a snapshot is made, listed, read and restored', async () => {
         const visitor = await servers.open();
         await to(visitor, 'save')({ snapshot: 'first' }, 200);
-        // Startup and the first save also make snapshots. Their names can coincide on just one server.
+        // Check the automatic snapshots before clearing them to exercise the manual one.
         await servers.pair.sameData();
         servers.pair.eachSide((side) => {
             for (const name of snapshotsOf(side)) fs.unlinkSync(path.join(backups(side), name));

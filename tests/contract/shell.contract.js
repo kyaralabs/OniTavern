@@ -8,7 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { GOLDEN } from './util/fixtures.js';
+import { GOLDEN, keepStartupSnapshot } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 
 /**
@@ -177,6 +177,8 @@ describe('the default config, on the golden data', () => {
     });
 
     describe('how a body is read', () => {
+        beforeAll(() => servers.pair.eachSide(keepStartupSnapshot));
+
         // The route that saves the settings stores the body it gets, whatever it holds, so what both servers made
         // of a body is in the answer of the next request and in their data folders.
         const save = '/api/settings/save';

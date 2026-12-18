@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { GOLDEN } from './util/fixtures.js';
+import { GOLDEN, keepStartupSnapshot } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 import { REFERENCE_DIRECTORY } from './util/reference.js';
 
@@ -154,6 +154,7 @@ describe('every route, for the user of an install without accounts', () => {
     const answers = useAnswers('routes-answers.txt');
 
     beforeAll(async () => {
+        servers.pair.eachSide(keepStartupSnapshot);
         // With a key for each provider, a route goes on until it asks the provider.
         const visitor = await servers.open();
         for (const key of SECRET_KEYS) {
@@ -176,6 +177,23 @@ describe('every route, for the user of an install without accounts', () => {
                   }
                 : { plain: request, query: { ...request, path: route + QUERY } };
         answers.lines.push(await answersOf(servers, route, requests));
+        if (route === '/api/settings/make-snapshot') {
+            // Four successful requests, then one refused. Only the reference may overwrite a copy.
+            servers.pair.eachSide(({ name, userDirectory }) => {
+                const backups = path.join(userDirectory, 'backups');
+                const copies = fs
+                    .readdirSync(backups)
+                    .filter((file) => /^settings_default-user_\d{8}-\d{6}(-\d+)?\.json$/.test(file));
+                if (name === 'candidate') expect(copies).toHaveLength(4);
+                else expect(copies.length).toBeGreaterThan(0);
+                const settings = fs.readFileSync(path.join(userDirectory, 'settings.json'));
+                for (const file of copies) {
+                    const copy = path.join(backups, file);
+                    expect(fs.readFileSync(copy).equals(settings), file).toBe(true);
+                    fs.unlinkSync(copy);
+                }
+            });
+        }
     });
     answers.check();
 });
