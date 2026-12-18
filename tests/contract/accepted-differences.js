@@ -26,6 +26,7 @@ const MASKED_ETAGS = ['<hash of the body>', '0'];
 /** Where the routers that Hono answers are mounted, under `/api/`. Each router that moves is added. */
 const MOVED = [
     'avatars',
+    'backgrounds',
     'backups',
     'extensions',
     'files',

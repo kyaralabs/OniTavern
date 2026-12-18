@@ -682,3 +682,107 @@ describe('the pictures and other media of the user', () => {
         await remove({ path: '/user/images' }, 500);
     });
 });
+
+describe('the backgrounds', () => {
+    const servers = usePair({ userTemplate: GOLDEN });
+    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number) => Promise<any>} */
+    const to = (visitor, route) => (json, status) => visitor.same({ path: `/api/backgrounds/${route}`, json }, status);
+    const ivy = fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-ivy.png'));
+    const wren = fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-wren.png'));
+    const animated = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'pictures', 'animated.avif'));
+    const upload = '/api/backgrounds/upload';
+    /** @type {(name: string) => import('./util/pair.js').RequestSpec} */
+    const thumbnail = (name) => ({ path: `/thumbnail?type=bg&file=${name}`, describeBody: describePicture });
+
+    test('a background is added and listed', async () => {
+        const visitor = await servers.open();
+        const added = await visitor.same({ path: upload, form: formWithFile('Zoë ☂.png', ivy) }, 200);
+        expect(added.text).toBe('Zoë ☂.png');
+        expect(added.headers['content-type']).toEqual(['text/html; charset=utf-8']);
+        // Under its name alone, cleaned, whatever folder the browser says it is from.
+        const moving = await visitor.same({ path: upload, form: formWithFile('../up/a:b.avif', animated) }, 200);
+        expect(moving.text).toBe('ab.avif');
+
+        const all = await to(visitor, 'all')({}, 200);
+        expect(all.json.images).toContainEqual({ filename: 'Zoë ☂.png', isAnimated: false });
+        expect(all.json.images).toContainEqual({ filename: 'ab.avif', isAnimated: false });
+        expect(all.json.config).toEqual({ width: 160, height: 90 });
+        expect(all.headers['content-type']).toEqual(['application/json; charset=utf-8']);
+
+        // Over the one that is there, whose thumbnail is thrown away.
+        await visitor.same(thumbnail('Zo%C3%AB%20%E2%98%82.png'), 200);
+        await visitor.same({ path: upload, form: formWithFile('Zoë ☂.png', wren) }, 200);
+        await visitor.same(thumbnail('Zo%C3%AB%20%E2%98%82.png'), 200);
+
+        // With no file, and with a file in a field the server does not read a file from.
+        expect((await visitor.same({ path: upload, form: new FormData() }, 400)).text).toBe('Bad Request');
+        await visitor.same({ path: upload, json: { avatar: 'a.png' } }, 400);
+        await visitor.same({ method: 'POST', path: upload }, 400);
+    });
+
+    test('the folders of the backgrounds', async () => {
+        const visitor = await servers.open();
+        const none = await to(visitor, 'folders')({}, 200);
+        expect(none.json).toEqual({ folders: [], imageFolderMap: {} });
+
+        await visitor.same({ path: upload, form: formWithFile('in a folder.png', ivy) }, 200);
+        const made = await visitor.send({ path: '/api/image-metadata/folders/create', json: { name: 'Night ☂' } });
+        /** @type {(body: Buffer | undefined) => string} */
+        const idIn = (body) => JSON.parse(String(body)).id;
+        const ids = { reference: idIn(made.reference.exchange.body), candidate: idIn(made.candidate.exchange.body) };
+        await visitor.same(
+            (side) => ({
+                path: '/api/image-metadata/folders/assign',
+                json: { paths: ['backgrounds/in a folder.png'], id: ids[side.name] },
+            }),
+            200,
+        );
+        const some = await visitor.send({ path: '/api/backgrounds/folders', json: {} });
+        for (const side of /** @type {const} */ (['reference', 'candidate'])) {
+            const answer = JSON.parse(String(some[side].exchange.body));
+            expect(answer.imageFolderMap).toEqual({ 'in a folder.png': [ids[side]] });
+            expect(answer.folders).toHaveLength(1);
+        }
+        await to(visitor, 'folders')({}, 200);
+    });
+
+    test('a background is renamed and deleted', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: upload, form: formWithFile('Old name.png', ivy) }, 200);
+        await visitor.same({ path: upload, form: formWithFile('Other.png', wren) }, 200);
+        await visitor.same(thumbnail('Old%20name.png'), 200);
+
+        const rename = to(visitor, 'rename');
+        const renamed = await rename({ old_bg: 'Old name.png', new_bg: 'New name ☂.png' }, 200);
+        expect(renamed.text).toBe('ok');
+        expect(renamed.headers['content-type']).toEqual(['text/html; charset=utf-8']);
+        await visitor.same({ path: '/thumbnail?type=bg&file=Old%20name.png' }, 404);
+        await visitor.same({ path: '/backgrounds/New%20name%20%E2%98%82.png' }, 200);
+        await servers.pair.sameData();
+        // One that is not there, a name that is taken, and names that are cleaned.
+        expect((await rename({ old_bg: 'Old name.png', new_bg: 'x.png' }, 400)).text).toBe('Bad Request');
+        await rename({ old_bg: 'New name ☂.png', new_bg: 'Other.png' }, 400);
+        await rename({ old_bg: 'Other.png', new_bg: '../up/a:b.png' }, 200);
+        await rename({ old_bg: 'x.png' }, 500);
+        await rename({}, 500);
+        await rename({ old_bg: 7, new_bg: 'x.png' }, 500);
+
+        const remove = to(visitor, 'delete');
+        await visitor.same(thumbnail('New%20name%20%E2%98%82.png'), 200);
+        const removed = await remove({ bg: 'New name ☂.png' }, 200);
+        expect(removed.text).toBe('ok');
+        await visitor.same({ path: '/thumbnail?type=bg&file=New%20name%20%E2%98%82.png' }, 404);
+        await servers.pair.sameData();
+        expect((await remove({ bg: 'New name ☂.png' }, 400)).text).toBe('Bad Request');
+        // A name with a folder in it, and a name that is not a clean one.
+        await remove({ bg: 'a/b.png' }, 400);
+        expect((await remove({ bg: 'a:b.png' }, 403)).text).toBe('Forbidden');
+        await remove({ bg: '..' }, 403);
+        await remove({}, 500);
+        await remove({ bg: 7 }, 500);
+        const all = await to(visitor, 'all')({}, 200);
+        expect(all.json.images.map((/** @type {{ filename: string }} */ image) => image.filename)).toContain(
+            '..upab.png',
+        );
+    });
+});
