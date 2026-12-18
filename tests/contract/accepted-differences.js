@@ -1,0 +1,19 @@
+/**
+ * The differences between the reference server and the working tree that were decided, each with its reason. A
+ * contract test fails on any difference that is not listed here.
+ *
+ * An entry names the routes it is for and settles the difference: `settle` gets what both servers answered and
+ * makes the two equal where they differ in the accepted way, and only there. What a user or a host can notice is
+ * also in `.github/INCOMPATIBILITIES.md`.
+ *
+ * The list is emptied when `reference.json` moves to a commit that has the changes.
+ *
+ * @typedef {object} AcceptedDifference
+ * @property {string} reason Why the working tree answers differently, and who decided
+ * @property {RegExp} routes Matches the requests it is for, written as `POST /api/characters/rename`
+ * @property {(reference: import('./util/describe.js').Description, candidate: import('./util/describe.js').Description) => void} settle
+ * Changes the two descriptions so that the accepted difference is gone
+ */
+
+/** @type {AcceptedDifference[]} */
+export const ACCEPTED_DIFFERENCES = [];

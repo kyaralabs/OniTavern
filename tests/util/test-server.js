@@ -51,18 +51,28 @@ export function createDataRoot({ dataRoot, userTemplate } = {}) {
 }
 
 /**
- * Starts the real server (`server.js`) on a data root and a free port, and waits until it answers.
- * @param {object} options
- * @param {string} options.dataRoot Data root, see {@link createDataRoot}
- * @param {number} [options.timeoutMs] How long to wait for the server to answer.
- * @returns {Promise<{ url: string, stop: () => Promise<void>, readOutput: () => string }>} `readOutput` gives what
- * the server has printed so far.
+ * @typedef {object} ServerOptions
+ * @property {string} dataRoot Data root, see {@link createDataRoot}. A `config.yaml` in it is the server's config.
+ * @property {number} [timeoutMs] How long to wait for the server to answer.
+ * @property {string} [serverDirectory] Checkout to start `server.js` from. This one if omitted.
+ * @property {Record<string, string>} [args] More command-line arguments, by name. They win over the ones the
+ * tests always give, such as `listen`.
+ * @property {Record<string, string>} [env] More environment variables.
+ * @property {string} [origin] Where the arguments make the server listen, when that is not plain HTTP on IPv4:
+ * `https://127.0.0.1` or `http://[::1]`.
  */
-export async function startServer({ dataRoot, timeoutMs = 30_000 }) {
+
+/**
+ * Starts the real server (`server.js`) on a data root and a free port, and waits until it answers.
+ * @param {ServerOptions} options
+ * @returns {Promise<{ url: string, port: number, stop: () => Promise<void>, readOutput: () => string, hasExited: () => boolean }>}
+ * `readOutput` gives what the server has printed so far, and `hasExited` says whether its process has ended.
+ */
+export async function startServer(options) {
     // Servers in other workers start at the same time, and one of them can take the free port before this server
     // binds it. Then try another port.
     for (let attempt = 1; ; attempt++) {
-        const server = await startServerOnPort(dataRoot, await getFreePort(), timeoutMs);
+        const server = await startServerOnPort(options, await getFreePort());
         if (server) {
             return server;
         }
@@ -73,33 +83,36 @@ export async function startServer({ dataRoot, timeoutMs = 30_000 }) {
 }
 
 /**
- * @param {string} dataRoot
+ * @param {ServerOptions} options
  * @param {number} port
- * @param {number} timeoutMs
- * @returns {Promise<{ url: string, stop: () => Promise<void>, readOutput: () => string } | null>} Null if the port
- * is in use.
+ * @returns {Promise<Awaited<ReturnType<typeof startServer>> | null>} Null if the port is in use.
  */
-async function startServerOnPort(dataRoot, port, timeoutMs) {
-    const url = `http://127.0.0.1:${port}`;
-    const configPath = path.join(dataRoot, 'config.yaml');
-    const args = [
-        'server.js',
-        '--dataRoot',
+async function startServerOnPort(
+    {
         dataRoot,
-        '--configPath',
-        configPath,
-        '--port',
-        String(port),
-        '--listen',
-        'false',
-        '--browserLaunchEnabled',
-        'false',
-    ];
+        timeoutMs = 30_000,
+        serverDirectory = REPO_ROOT,
+        args: more = {},
+        env = {},
+        origin = 'http://127.0.0.1',
+    },
+    port,
+) {
+    const url = `${origin}:${port}`;
+    const named = {
+        dataRoot,
+        configPath: path.join(dataRoot, 'config.yaml'),
+        port: String(port),
+        listen: 'false',
+        browserLaunchEnabled: 'false',
+        ...more,
+    };
+    const args = ['server.js', ...Object.entries(named).flatMap(([name, value]) => [`--${name}`, value])];
 
     const child = spawn(process.execPath, args, {
-        cwd: REPO_ROOT,
+        cwd: serverDirectory,
         // UTC, so dates the server writes from the local time do not depend on the machine.
-        env: { ...process.env, FORCE_COLOR: '0', TZ: 'UTC' },
+        env: { ...process.env, FORCE_COLOR: '0', TZ: 'UTC', ...env },
         stdio: 'pipe',
     });
 
@@ -133,18 +146,12 @@ async function startServerOnPort(dataRoot, port, timeoutMs) {
         if (exited) {
             throw new Error(`The server exited before it started.\n${output}`);
         }
-        // Until this server says it listens on IPv4, the port may belong to another one.
-        if (/listening on.*IPv4/.test(output)) {
-            try {
-                const response = await fetch(`${url}/version`);
-                if (response.ok) {
-                    return { url, stop, readOutput: () => output };
-                }
-            } catch {
-                // Not answering yet
-            }
+        // Until this server says it listens, the port may belong to another one. Once it does, it accepts
+        // connections, whatever it then answers: a server that asks for a password has started too.
+        if (/is listening on.*IPv[46]/.test(output)) {
+            return { url, port, stop, readOutput: () => output, hasExited: () => exited };
         }
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
     await stop();

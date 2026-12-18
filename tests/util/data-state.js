@@ -12,9 +12,11 @@ import sharp from 'sharp';
  * card chunks, chunk names and pixels of a PNG. Comparing these instead of bytes keeps a diff readable, and lets
  * a PNG be re-encoded without being reported as changed.
  * @param {string} root Folder to read
+ * @param {Map<string, object>} [cache] What earlier calls read, for a caller that reads the same folder many
+ * times: a file whose size and time of change are the same is not read again
  * @returns {Promise<Record<string, object>>} Representation of each file, by path relative to the root
  */
-export async function readDataState(root) {
+export async function readDataState(root, cache) {
     /** @type {Record<string, object>} */
     const state = {};
     const files = fs
@@ -24,8 +26,10 @@ export async function readDataState(root) {
         .sort();
 
     for (const file of files) {
-        const buffer = fs.readFileSync(path.join(root, file));
-        state[file] = await describeFile(file, buffer);
+        const { size, mtimeMs } = fs.statSync(path.join(root, file));
+        const key = `${file}:${size}:${mtimeMs}`;
+        state[file] = cache?.get(key) ?? (await describeFile(file, fs.readFileSync(path.join(root, file))));
+        cache?.set(key, state[file]);
     }
 
     return state;

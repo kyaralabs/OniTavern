@@ -1,0 +1,423 @@
+/**
+ * What every request goes through around the routes, with the default config: the headers, the pages and the
+ * static files, the session cookie, the CSRF check, how a body is read, and what an unknown path or method gets.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import { REPO_ROOT } from '../util/test-server.js';
+import { usePair } from './util/pair.js';
+
+const GOLDEN = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
+
+describe('the default config, on the golden data', () => {
+    const servers = usePair({ userTemplate: GOLDEN });
+
+    describe('pages and static files', () => {
+        test('the app page, with every header it carries', async () => {
+            const answer = await servers.visitor().same({ path: '/' }, 200);
+            expect(answer.headers['content-type']).toEqual(['text/html; charset=UTF-8']);
+            // A session starts when something is kept in it, not at the first request.
+            expect(answer.headers['set-cookie']).toBeUndefined();
+        });
+
+        test.for(['br', 'gzip', 'deflate', 'gzip, br', 'identity', 'br;q=0.1, gzip'])(
+            'the app page, for a browser that accepts %s',
+            async (encoding) => {
+                await servers.visitor().same({ path: '/', headers: { 'accept-encoding': encoding } }, 200);
+            },
+        );
+
+        test('the app page again, when the browser has it', async () => {
+            const visitor = servers.visitor();
+            const first = await visitor.send({ path: '/' });
+            /** @type {(name: 'reference' | 'candidate', header: string) => string} */
+            const header = (name, header) => first[name].exchange.headers.find(([key]) => key === header)[1];
+
+            await visitor.same((side) => ({ path: '/', headers: { 'if-none-match': header(side.name, 'ETag') } }), 304);
+            await visitor.same(
+                (side) => ({ path: '/', headers: { 'if-modified-since': header(side.name, 'Last-Modified') } }),
+                304,
+            );
+            await visitor.same({ path: '/', headers: { 'if-none-match': '"other"' } }, 200);
+        });
+
+        test.for([
+            ['HEAD', '/', 200],
+            ['GET', '/index.html', 200],
+            ['GET', '/?source=openrouter&query=code%3D1', 200],
+            ['GET', '/favicon.ico', 200],
+            ['HEAD', '/favicon.ico', 200],
+            ['GET', '/css/st-tailwind.css', 200],
+            ['GET', '/script.js', 200],
+            ['GET', '/img/ai4.png', 200],
+            ['GET', '/locales/fr-fr.json', 200],
+            ['GET', '/robots.txt', 200],
+            ['GET', '/manifest.json', 200],
+            // A folder: sent to the same path with a slash, where there is no index.
+            ['GET', '/scripts', 301],
+            ['GET', '/scripts/', 404],
+            ['GET', '/scripts?x=1', 301],
+            ['GET', '/no-such-file.js', 404],
+            ['GET', '/no-such-folder/', 404],
+            ['HEAD', '/no-such-file.js', 404],
+            // Out of the public folder.
+            ['GET', '/../package.json', 404],
+            ['GET', '/%2e%2e/package.json', 404],
+            ['GET', '/..%2fpackage.json', 404],
+            ['GET', '/css/../../package.json', 404],
+            ['GET', '/css/%2e%2e/%2e%2e/package.json', 404],
+            ['GET', '/scripts/%00', 404],
+            ['GET', '/%', 404],
+            ['GET', '/login', 302],
+            ['GET', '/login?noauto=true', 302],
+            ['GET', '/callback', 307],
+            ['GET', '/callback/openrouter?code=abc&state=x%20y', 307],
+            ['GET', '/callback/open%20router/extra', 404],
+        ])('%s %s', async ([method, target, status]) => {
+            await servers.visitor().same({ method: String(method), path: String(target) }, Number(status));
+        });
+
+        test('a part of a static file', async () => {
+            const visitor = servers.visitor();
+            await visitor.same({ path: '/script.js', headers: { range: 'bytes=0-99' } }, 206);
+            await visitor.same({ path: '/script.js', headers: { range: 'bytes=-50' } }, 206);
+            await visitor.same({ path: '/script.js', headers: { range: 'bytes=999999999-' } }, 416);
+            await visitor.same({ path: '/script.js', headers: { range: 'lines=1-2' } }, 200);
+        });
+
+        test.for(['identity', 'gzip', 'br', 'br;q=0.5, gzip', '*', 'zstd'])(
+            'the libraries of the browser code, for a browser that accepts %s',
+            async (encoding) => {
+                const visitor = servers.visitor();
+                const first = await visitor.send({ path: '/lib.js', headers: { 'accept-encoding': encoding } });
+                expect(first.candidate.description).toEqual(first.reference.description);
+                expect(first.candidate.exchange.status).toBe(200);
+
+                /** @type {(name: 'reference' | 'candidate') => string} */
+                const etag = (name) => first[name].exchange.headers.find(([key]) => key === 'ETag')[1];
+                await visitor.same(
+                    (side) => ({
+                        path: '/lib.js',
+                        headers: { 'accept-encoding': encoding, 'if-none-match': etag(side.name) },
+                    }),
+                    304,
+                );
+            },
+        );
+
+        test('the version', async () => {
+            // The checkout of the reference is inside this repository, so both servers read the commit and the
+            // branch from the same place, and say the same.
+            const version = await servers.visitor().same({ path: '/version' }, 200);
+            expect(version.json.pkgVersion).toBeTypeOf('string');
+            await servers.visitor().same({ method: 'HEAD', path: '/version' }, 200);
+        });
+    });
+
+    describe('the session and the CSRF check', () => {
+        test('a visitor gets a token and uses it', async () => {
+            const visitor = servers.visitor();
+            const first = await visitor.same({ path: '/csrf-token' }, 200);
+            // The session cookie and its signature.
+            expect(first.headers['set-cookie']).toHaveLength(2);
+            // The token is kept in the session: asking again changes neither.
+            const second = await visitor.same({ path: '/csrf-token' }, 200);
+            expect(second.headers['set-cookie']).toBeUndefined();
+            await visitor.same({ path: '/api/settings/get', json: {} }, 200);
+        });
+
+        test('a request without the token, or with a wrong one', async () => {
+            const visitor = await servers.open();
+            await visitor.same({ path: '/api/settings/get', json: {}, csrf: false }, 403);
+            await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': 'wrong' } }, 403);
+            await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': '' } }, 403);
+            // The token of a session is of no use without the cookie of that session.
+            await visitor.same({ path: '/api/settings/get', json: {}, cookies: false }, 403);
+            // Nor is a token that this server never gave.
+            await servers.visitor().same({ path: '/api/settings/get', json: {} }, 403);
+            // A page that is not there is refused before it is looked for.
+            await visitor.same({ method: 'POST', path: '/no-such-route', csrf: false }, 403);
+            await visitor.same({ method: 'PUT', path: '/api/settings/get', json: {}, csrf: false }, 403);
+            await visitor.same({ method: 'DELETE', path: '/index.html', csrf: false }, 403);
+        });
+
+        test('a cookie that was changed', async () => {
+            const visitor = await servers.open();
+            await visitor.same({ path: '/api/settings/get', json: {}, headers: { cookie: 'session-x=abc' } }, 403);
+            await visitor.same({ path: '/', headers: { cookie: 'a=1; =; session' } }, 200);
+        });
+
+        test('the ping that keeps a session alive', async () => {
+            const visitor = await servers.open();
+            await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
+            await visitor.same({ method: 'POST', path: '/api/ping?extend=1' }, 204);
+            await visitor.same({ method: 'GET', path: '/api/ping' }, 404);
+        });
+    });
+
+    describe('how a body is read', () => {
+        // The route that saves the settings stores the body it gets, whatever it holds, so what both servers made
+        // of a body is in the answer of the next request and in their data folders.
+        const save = '/api/settings/save';
+        const refuse = '/api/settings/get';
+
+        /**
+         * @param {Awaited<ReturnType<typeof servers.open>>} visitor
+         * @param {Omit<import('./util/pair.js').RequestSpec, 'path'>} request A request that saves settings
+         * @param {any} stored What the servers must have made of its body
+         */
+        async function expectStored(visitor, request, stored) {
+            await visitor.same({ path: save, ...request }, 200);
+            const settings = await visitor.same({ path: '/api/settings/get', json: {} }, 200);
+            expect(JSON.parse(settings.json.settings)).toEqual(stored);
+        }
+
+        test('JSON', async () => {
+            const visitor = await servers.open();
+            const value = { a: 1, b: { c: ['d', null, 2.5] }, 'é ☂': 'Zoë', empty: '' };
+            /** @type {(type: string) => Omit<import('./util/pair.js').RequestSpec, 'path'>} */
+            const typed = (type) => ({ body: JSON.stringify(value), headers: { 'content-type': type } });
+
+            await expectStored(visitor, { json: value }, value);
+            await expectStored(visitor, { json: [1, 2] }, [1, 2]);
+            await expectStored(visitor, typed('application/json; charset=utf-8'), value);
+            await expectStored(visitor, typed('application/JSON'), value);
+            await expectStored(
+                visitor,
+                { body: ` ${JSON.stringify(value)} `, headers: typed('application/json').headers },
+                value,
+            );
+            await expectStored(
+                visitor,
+                {
+                    body: Buffer.from(`\ufeff${JSON.stringify(value)}`, 'utf16le'),
+                    headers: { 'content-type': 'application/json; charset=utf-16le' },
+                },
+                value,
+            );
+            // Written out, because an object written in JavaScript with this key has no such key.
+            const named = '{"__proto__":{"x":1},"constructor":{"y":2}}';
+            await expectStored(visitor, { body: named, headers: typed('application/json').headers }, JSON.parse(named));
+            // A body that is not said to be JSON or a form is not read.
+            await expectStored(visitor, typed('text/plain'), {});
+            await expectStored(visitor, typed('application/vnd.api+json'), {});
+            await expectStored(visitor, { body: JSON.stringify(value) }, {});
+            await expectStored(visitor, { method: 'POST' }, {});
+            await expectStored(visitor, { body: '', headers: { 'content-type': 'application/json' } }, {});
+        });
+
+        test('JSON that is not sound', async () => {
+            const visitor = await servers.open();
+            /** @type {(body: string | Buffer, type?: string) => import('./util/pair.js').RequestSpec} */
+            const post = (body, type = 'application/json') => ({
+                path: refuse,
+                body,
+                headers: { 'content-type': type },
+            });
+            await visitor.same(post('{"a":'), 400);
+            await visitor.same(post('"text"'), 400);
+            await visitor.same(post('12'), 400);
+            await visitor.same(post('null'), 400);
+            await visitor.same(post('{}', 'application/json; charset=iso-8859-1'), 415);
+        });
+
+        test('a compressed body', async () => {
+            const visitor = await servers.open();
+            const value = { a: 'b'.repeat(1000) };
+            const json = Buffer.from(JSON.stringify(value));
+            /** @type {(body: Buffer, encoding: string) => Omit<import('./util/pair.js').RequestSpec, 'path'>} */
+            const post = (body, encoding) => ({
+                body,
+                headers: { 'content-type': 'application/json', 'content-encoding': encoding },
+            });
+            await expectStored(visitor, post(zlib.gzipSync(json), 'gzip'), value);
+            await expectStored(visitor, post(zlib.deflateSync(json), 'deflate'), value);
+            await expectStored(visitor, post(zlib.gzipSync(json), 'GZIP'), value);
+            await visitor.same({ path: refuse, ...post(zlib.brotliCompressSync(json), 'br') }, 415);
+            await visitor.same({ path: refuse, ...post(json, 'gzip') }, 400);
+            await visitor.same({ path: refuse, ...post(json, 'zstd') }, 415);
+        });
+
+        test('a form', async () => {
+            const visitor = await servers.open();
+            /** @type {(body: string) => Omit<import('./util/pair.js').RequestSpec, 'path'>} */
+            const post = (body) => ({ body, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+            await expectStored(visitor, post('a=1&b[c]=2&d[]=3&d[]=4&e=x+y%20z&f=Zo%C3%AB'), {
+                a: '1',
+                b: { c: '2' },
+                d: ['3', '4'],
+                e: 'x y z',
+                f: 'Zoë',
+            });
+            await expectStored(visitor, post('a=1&a=2&b[0]=x&b[2]=y'), { a: ['1', '2'], b: ['x', 'y'] });
+            await expectStored(visitor, post('%'), { '%': '' });
+            await expectStored(visitor, post('a=%E0%A4%A'), { a: '%E0%A4%A' });
+
+            const form = new FormData();
+            form.set('a', '1');
+            form.set('b[c][d]', '2');
+            form.append('e[]', 'Zoë ☂');
+            form.append('e[]', '4');
+            await expectStored(visitor, { form }, { a: '1', b: { c: { d: '2' } }, e: ['Zoë ☂', '4'] });
+        });
+
+        test('a form with a file', async () => {
+            const visitor = await servers.open();
+            const picture = new Blob([fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-ivy.png'))]);
+
+            // The file goes in the field named avatar, whatever the route, and keeps a name in any script.
+            const background = new FormData();
+            background.set('avatar', picture, 'Zoë ☂.png');
+            const uploaded = await visitor.same({ path: '/api/backgrounds/upload', form: background }, 200);
+            expect(uploaded.text).toBe('Zoë ☂.png');
+            await visitor.same({ path: '/backgrounds/Zo%C3%AB%20%E2%98%82.png' }, 200);
+
+            // The other fields of the form come with it.
+            const persona = new FormData();
+            persona.set('overwrite_name', 'persona-new.png');
+            persona.set('avatar', picture, 'a.png');
+            await visitor.same({ path: '/api/avatars/upload', form: persona }, 200);
+            await visitor.same({ path: '/User%20Avatars/persona-new.png' }, 200);
+
+            const unexpected = new FormData();
+            unexpected.set('file', picture, 'a.png');
+            await visitor.same({ path: refuse, form: unexpected }, 500);
+
+            const twice = new FormData();
+            twice.append('avatar', picture, 'a.png');
+            twice.append('avatar', picture, 'b.png');
+            await visitor.same({ path: refuse, form: twice }, 500);
+
+            const deep = new FormData();
+            deep.set('a' + '[b]'.repeat(11), '1');
+            await visitor.same({ path: refuse, form: deep }, 500);
+
+            await visitor.same(
+                { path: refuse, body: 'not a form', headers: { 'content-type': 'multipart/form-data; boundary=x' } },
+                500,
+            );
+            await visitor.same({ path: refuse, body: 'x', headers: { 'content-type': 'multipart/form-data' } }, 500);
+        });
+    });
+
+    describe('paths and methods', () => {
+        test.for([
+            ['POST', '/API/Settings/GET', 200],
+            ['POST', '/api/settings/get/', 200],
+            ['POST', '/api/settings/get?x=1&x=2&y[z]=3', 200],
+            ['POST', '/api/settings/get/?x=1', 200],
+            ['POST', '/api//settings/get', 404],
+            ['POST', '//api/settings/get', 404],
+            ['POST', '/api/settings/get//', 404],
+            ['POST', '/api/settings/get/extra', 404],
+            // A letter written as an escape is not the letter.
+            ['POST', '/api/settings/g%65t', 404],
+            ['POST', '/api/settings%2Fget', 404],
+            ['POST', '/api/settings/get%20', 404],
+            ['POST', '/api/settings/get;x=1', 404],
+            ['POST', '/api/settings', 404],
+            ['POST', '/api/', 404],
+            ['POST', '/api/no-such-router/x', 404],
+            ['POST', '/api/users/no-such-route', 404],
+            ['GET', '/api/settings/get', 404],
+            ['HEAD', '/api/settings/get', 404],
+            ['PUT', '/api/settings/get', 404],
+            ['PATCH', '/api/settings/get', 404],
+            ['DELETE', '/api/settings/get', 404],
+            ['OPTIONS', '/api/settings/get', 204],
+            ['OPTIONS', '/', 204],
+            ['OPTIONS', '/no-such-file', 204],
+            ['POST', '/', 404],
+            ['POST', '/index.html', 404],
+            ['POST', '/version', 404],
+            ['POST', '/csrf-token', 404],
+            ['POST', '/thumbnail', 404],
+        ])('%s %s', async ([method, target, status]) => {
+            const visitor = await servers.open();
+            const json = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method)) ? {} : undefined;
+            await visitor.same({ method: String(method), path: String(target), json }, Number(status));
+        });
+
+        test('a request from another site', async () => {
+            const visitor = await servers.open();
+            for (const origin of ['null', 'http://other.example', 'http://127.0.0.1:8000']) {
+                await visitor.same({ path: '/', headers: { origin } }, 200);
+                await visitor.same({ path: '/api/settings/get', json: {}, headers: { origin } }, 200);
+                const preflight = {
+                    origin,
+                    'access-control-request-method': 'POST',
+                    'access-control-request-headers': 'content-type, x-csrf-token',
+                };
+                await visitor.same({ method: 'OPTIONS', path: '/api/settings/get', headers: preflight }, 204);
+            }
+        });
+    });
+
+    describe("the user's files", () => {
+        beforeAll(() => {
+            servers.pair.eachSide((side) => {
+                const picture = path.join(side.userDirectory, 'characters', 'Mira.png');
+                fs.copyFileSync(picture, path.join(side.userDirectory, 'characters', '100%.png'));
+                fs.copyFileSync(picture, path.join(side.userDirectory, 'characters', 'a#b.png'));
+                fs.mkdirSync(path.join(side.userDirectory, 'user', 'files', 'sub'), { recursive: true });
+                fs.writeFileSync(path.join(side.userDirectory, 'user', 'files', 'note.txt'), 'A note.');
+                fs.writeFileSync(path.join(side.userDirectory, 'user', 'files', 'sub', 'note.txt'), 'Another.');
+            });
+        });
+
+        test.for([
+            ['GET', '/characters/Mira.png', 200],
+            ['HEAD', '/characters/Mira.png', 200],
+            ['GET', '/characters/Mira.png?t=123', 200],
+            ['GET', '/characters/Old%20Tom.png', 200],
+            ['GET', '/characters/Old Tom.png'.replace(' ', '+'), 404],
+            ['GET', '/characters/Zo%C3%AB.png', 200],
+            ['GET', '/characters/mira.png', 404],
+            ['GET', '/Characters/Mira.png', 200],
+            ['GET', '/characters/Mira', 404],
+            ['GET', '/characters/Mira/', 404],
+            ['GET', '/characters/', 500],
+            ['GET', '/characters', 404],
+            ['GET', '/characters/no-such.png', 404],
+            ['GET', '/characters/100%25.png', 500],
+            ['GET', '/characters/a%23b.png', 200],
+            ['GET', '/characters/%', 400],
+            ['GET', '/characters/..%2Fsettings.json', 403],
+            ['GET', '/characters/%2e%2e/settings.json', 403],
+            ['GET', '/characters/../settings.json', 403],
+            ['GET', '/characters/..%5Csettings.json', 404],
+            ['GET', '/characters/%2e%2e%2f%2e%2e%2fconfig.yaml', 403],
+            ['GET', '/characters/a%00.png', 404],
+            ['GET', '/User%20Avatars/persona-ivy.png', 200],
+            ['GET', '/User Avatars/persona-ivy.png'.replace(' ', '%2520'), 404],
+            ['GET', '/user%20avatars/persona-ivy.png', 200],
+            ['GET', '/user/images/no-such.png', 404],
+            ['GET', '/user/files/note.txt', 200],
+            ['GET', '/user/files/sub/note.txt', 200],
+            ['GET', '/user/files/sub', 404],
+            ['GET', '/backgrounds/no-such.jpg', 404],
+            ['GET', '/assets/no-such.mp3', 404],
+            ['POST', '/characters/Mira.png', 200],
+            ['PUT', '/characters/Mira.png', 200],
+            ['DELETE', '/characters/Mira.png', 200],
+        ])('%s %s', async ([method, target, status]) => {
+            const visitor = await servers.open();
+            await visitor.same({ method: String(method), path: String(target) }, Number(status));
+        });
+
+        test('a part of a file, and a file the browser has', async () => {
+            const visitor = await servers.open();
+            await visitor.same({ path: '/characters/Mira.png', headers: { range: 'bytes=0-15' } }, 206);
+            const first = await visitor.send({ path: '/characters/Mira.png' });
+            /** @type {(name: 'reference' | 'candidate') => string} */
+            const etag = (name) => first[name].exchange.headers.find(([key]) => key === 'ETag')[1];
+            await visitor.same(
+                (side) => ({ path: '/characters/Mira.png', headers: { 'if-none-match': etag(side.name) } }),
+                304,
+            );
+        });
+    });
+});

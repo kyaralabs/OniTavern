@@ -59,6 +59,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
 
+  contract:
+    name: Contract tests
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Starts the reference server next to this one: the commit named in tests/contract/reference.json, which the
+      # tests fetch and install by themselves (see tests/contract/README.md).
+      - run: npm run test:contract
+
   images:
     # The image library is a native program with one build for each platform, and a WebAssembly build for the rest.
     name: Image library (${{ matrix.name }})
