@@ -79,7 +79,7 @@ export function setupPrivateEndpoints(app) {
     app.use('/api/presets', presetsRouter);
     app.use('/api/secrets', secretsRouter);
     app.use('/thumbnail', thumbnailRouter);
-    app.use('/api/extensions', extensionsRouter);
+    app.use('/api/extensions', mount(extensionsRouter));
     app.use('/api/assets', assetsRouter);
     app.use('/api/files', filesRouter);
     app.use('/api/characters', charactersRouter);

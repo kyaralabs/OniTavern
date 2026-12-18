@@ -181,3 +181,50 @@ describe('the pictures of personas, with the cache of the browser emptied', () =
         expect(added.headers['clear-site-data']).toBeUndefined();
     });
 });
+
+describe('the list of the extensions', () => {
+    const discover = '/api/extensions/discover';
+
+    describe('with the extensions on', () => {
+        const servers = usePair();
+
+        test('the list, and its headers alone', async () => {
+            const visitor = await servers.open();
+            const list = await visitor.same({ path: discover }, 200);
+            expect(list.json).toContainEqual({ type: 'system', name: 'regex' });
+            expect(list.headers['content-type']).toEqual(['application/json; charset=utf-8']);
+            // The headers of the list, with its length, and no body.
+            const headers = await visitor.same({ method: 'HEAD', path: discover }, 200);
+            expect(headers.headers['content-length']).toEqual(list.headers['content-length']);
+            expect(headers.raw.body.length).toBe(0);
+            await visitor.same({ method: 'HEAD', path: '/API/Extensions/Discover/?x=1' }, 200);
+            await visitor.same({ method: 'POST', path: discover, json: {} }, 404);
+            await visitor.same({ method: 'HEAD', path: '/api/extensions/no-such-route' }, 404);
+            await visitor.same({ method: 'HEAD', path: '/api/moving-ui/save' }, 404);
+        });
+    });
+
+    // The router answers 404 by itself then, before it looks for a route, whatever the method. CORS is off too:
+    // with it on, OPTIONS is answered before the router.
+    describe('with the extensions off', () => {
+        const servers = usePair({ config: { extensions: { enabled: false }, cors: { enabled: false } } });
+
+        test.for(['GET', 'HEAD', 'POST', 'OPTIONS', 'TRACE', 'PROPFIND'])('%s', async (method) => {
+            const visitor = await servers.open();
+            const refused = await visitor.same({ method, path: discover }, 404);
+            expect(refused.headers['content-type']).toEqual(['text/plain; charset=utf-8']);
+            await visitor.same({ method, path: '/api/extensions/no-such-route' }, 404);
+            await visitor.same({ method, path: '/api/extensions' }, 404);
+        });
+    });
+
+    describe('with CORS off', () => {
+        const servers = usePair({ config: { cors: { enabled: false } } });
+
+        test('OPTIONS names the two methods of the route', async () => {
+            const visitor = await servers.open();
+            const options = await visitor.same({ method: 'OPTIONS', path: discover }, 200);
+            expect(options.headers.allow).toEqual(['GET,HEAD']);
+        });
+    });
+});

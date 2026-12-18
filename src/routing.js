@@ -78,19 +78,17 @@ function allowedMethods(router, path) {
 
 /**
  * @param {import('express').Request} request
- * @returns {Request | undefined} The method and the headers of a request, for Hono. Nothing for a method that
- * `Request` refuses, such as TRACE.
+ * @returns {Request} The method and the headers of a request, for Hono
  */
 function toWebRequest(request) {
     const headers = new Headers();
     for (let i = 0; i < request.rawHeaders.length; i += 2) {
         headers.append(request.rawHeaders[i], request.rawHeaders[i + 1]);
     }
-    try {
-        return new Request('http://localhost', { method: request.method, headers });
-    } catch {
-        return undefined;
-    }
+    // A HEAD request gets the answer of the GET route. TRACE is the one method of Node that `Request` refuses: it
+    // gets a name that no route has, so that the middleware of a router still sees it, as in Express.
+    const method = request.method === 'HEAD' ? 'GET' : request.method === 'TRACE' ? 'X-TRACE' : request.method;
+    return new Request('http://localhost', { method, headers });
 }
 
 /**
@@ -106,12 +104,6 @@ export function mount(router) {
      * @returns {Promise<void>}
      */
     const bridge = async (request, response, next) => {
-        const webRequest = toWebRequest(request);
-        if (!webRequest) {
-            // No route has such a method.
-            return next();
-        }
-
         /** @type {Bindings} */
         const env = {
             incoming: request,
@@ -122,7 +114,7 @@ export function mount(router) {
                 next(error);
             },
         };
-        const answer = await router.fetch(webRequest, env);
+        const answer = await router.fetch(toWebRequest(request), env);
         if (env.answered) {
             return;
         }
@@ -134,6 +126,7 @@ export function mount(router) {
             response.setHeader('Content-Length', body.length);
         }
         response.statusCode = answer.status;
+        // Node leaves the body out of the answer to HEAD, which keeps the headers of the body, its length too.
         response.end(body);
     };
     return Object.assign(bridge, { router });
