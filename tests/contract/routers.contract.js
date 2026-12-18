@@ -1097,6 +1097,31 @@ describe('the sprites of the characters', () => {
         await visitor.same({ method: 'POST', path: '/api/sprites/delete' }, 400);
     });
 
+    test('the address of a sprite whose names hold what breaks an address', async () => {
+        const visitor = await servers.open();
+        servers.pair.eachSide((side) => {
+            const folder = path.join(side.userDirectory, 'characters', 'Mira', 'Set #2 50%');
+            fs.mkdirSync(folder, { recursive: true });
+            for (const name of ['joy-#3 100%.png', 'sad?.png', 'anger\\x.png']) {
+                fs.writeFileSync(path.join(folder, name), joy);
+            }
+        });
+        settleTimes('Mira/Set #2 50%');
+
+        // An accepted difference: the reference gave the names as they are.
+        const list = await get(visitor, 'Mira%2FSet%20%232%2050%25');
+        /** @type {string[]} */
+        const addresses = list.json.map((/** @type {{ path: string }} */ sprite) => sprite.path);
+        expect(addresses).toContain('/characters/Mira/Set %232 50%25/joy-%233 100%25.png?t=20231114221320');
+        expect(addresses).toContain('/characters/Mira/Set %232 50%25/sad%3F.png?t=20231114221320');
+        expect(addresses).toContain('/characters/Mira/Set %232 50%25/anger%5Cx.png?t=20231114221320');
+        // Each leads to its file, as a browser asks for it.
+        for (const address of addresses) {
+            const { pathname, search } = new URL(address, 'http://localhost');
+            await visitor.same({ path: pathname + search }, 200);
+        }
+    });
+
     test('the sprites of an archive are added', async () => {
         const visitor = await servers.open();
         const upload = '/api/sprites/upload-zip';

@@ -159,4 +159,30 @@ export const ACCEPTED_DIFFERENCES = [
             }
         },
     },
+    {
+        reason:
+            'The list of the sprites escapes `%`, `#`, `?` and `\\` in the names of the folders and files of the ' +
+            'addresses it gives, so that each leads to its file. The reference gave them as they are: a sprite named ' +
+            '`joy #2` or `100%` did not load. A fix of the fork, also of SillyTavern.',
+        routes: /^(GET|HEAD) \/api\/sprites\/get$/i,
+        settle(reference, candidate) {
+            const before = reference.body?.json;
+            const after = candidate.body?.json;
+            /** @type {(address: string) => string} */
+            const unescape = (address) => address.replace(/%(23|25|3F|5C)/gi, (escape) => decodeURIComponent(escape));
+            const onlyEscaped =
+                Array.isArray(before) &&
+                Array.isArray(after) &&
+                before.length === after.length &&
+                after.some((sprite, index) => sprite.path !== before[index].path) &&
+                after.every(
+                    (sprite, index) =>
+                        sprite.label === before[index].label && unescape(sprite.path) === before[index].path,
+                );
+            if (onlyEscaped && reference.headers && candidate.headers) {
+                reference.body = structuredClone(candidate.body);
+                reference.headers['content-length'] = candidate.headers['content-length'];
+            }
+        },
+    },
 ];

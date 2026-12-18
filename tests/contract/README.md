@@ -96,6 +96,10 @@ or a host can notice goes in `.github/INCOMPATIBILITIES.md` too.
 Never change `reference.json` to make a test pass. It moves only when the differences in the list are all meant: the
 list is then emptied, and the next changes are compared with the server as it is after them.
 
+The commit it names must stay on `release`, since the suite fetches it by its hash. Pull requests are merged by
+squashing them, and the commits of their branches are not on `release`: name the commit that a merge made, in a
+pull request that comes after it.
+
 ## Every route
 
 `routes.contract.js` sends each route of `routes.txt` under `/api/` a few requests that need no knowledge of the

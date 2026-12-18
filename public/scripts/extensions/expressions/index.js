@@ -1238,7 +1238,8 @@ async function validateImages(spriteFolderName, forceRedrawCached = false) {
  * @returns {ExpressionImage}
  */
 function getExpressionImageData(sprite) {
-    const fileName = sprite.path.split('/').pop().split('?')[0];
+    // The server escapes what would break the address, such as `#` and `%`: the name of the file is the one on disk.
+    const fileName = decodeURIComponent(sprite.path.split('/').pop().split('?')[0]);
     const fileNameWithoutExtension = fileName.replace(/\.[^/.]+$/, '');
     return {
         expression: sprite.label,
