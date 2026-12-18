@@ -135,14 +135,16 @@ export function getUpload(c) {
 }
 
 /**
- * Answers as `send` of Express did for a text, which it sent as a page, and for an object or a list, which it
- * sent as JSON.
+ * Answers as `send` of Express did: a text as a page, an object or a list as JSON, and an empty body for `null`.
  * @param {Context} c
- * @param {string | object} value
+ * @param {string | object | null} value
  * @param {import('hono/utils/http-status').ContentfulStatusCode} [status]
  * @returns {Response}
  */
 export function send(c, value, status = 200) {
+    if (value === null) {
+        return c.body(null, status, { 'Content-Length': '0' });
+    }
     return typeof value === 'string'
         ? c.body(value, status, { 'Content-Type': 'text/html; charset=utf-8' })
         : sendJson(c, value, status);

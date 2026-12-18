@@ -15,6 +15,8 @@
  * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
+import { STATUS_CODES } from 'node:http';
+
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
@@ -32,6 +34,7 @@ const MOVED = [
     'quick-replies',
     'speech',
     'themes',
+    'worldinfo',
 ];
 
 /**
@@ -117,6 +120,22 @@ export const ACCEPTED_DIFFERENCES = [
         routes: new RegExp(`^\\w+ /api/+(${MOVED.join('|')})/.*(\\\\|/(%2e|\\.%2e|%2e\\.|%2e%2e)(/|$))`, 'i'),
         settle(reference, candidate) {
             if (isRefusal(candidate)) {
+                takeCandidate(reference, candidate);
+            }
+        },
+    },
+    {
+        reason:
+            'A world file that holds only a number, which the app never writes: `send` of Express took the ' +
+            'number for the status of the answer, a use it calls deprecated. The number is now answered as ' +
+            'JSON, as everything else such a file may hold.',
+        routes: /^POST \/api\/worldinfo\/get$/i,
+        settle(reference, candidate) {
+            // Express answered the number as the status, with the name of the status as the body.
+            const ofStatus =
+                reference.status === candidate.body?.json &&
+                reference.body?.text === STATUS_CODES[reference.status ?? 0];
+            if (candidate.status === 200 && ofStatus) {
                 takeCandidate(reference, candidate);
             }
         },
