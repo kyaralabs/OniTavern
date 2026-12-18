@@ -466,9 +466,10 @@ async function chunkedTranslate(text, lang, translateFn, chunkSize = 5000) {
  * @param {string} text Text to translate
  * @param {string} lang Target language code
  * @param {string} provider Translation provider to use
+ * @param {boolean} requireText Whether a part with text that translates to nothing is a failure
  * @returns {Promise<string>} Translated text
  */
-async function translate(text, lang, provider = null) {
+async function translate(text, lang, provider = null, requireText = false) {
     try {
         if (text == '') {
             return '';
@@ -488,7 +489,11 @@ async function translate(text, lang, provider = null) {
 
         let result = '';
         for (let i = 0; i < chunks.length; i++) {
-            result += await translateInner(chunks[i], lang, provider);
+            const translated = await translateInner(chunks[i], lang, provider);
+            if (requireText && chunks[i].trim() && !translated.trim()) {
+                throw new Error('The translation came back empty');
+            }
+            result += translated;
             if (i < links.length) result += links[i][0];
         }
 
@@ -564,6 +569,35 @@ function createEventHandler(translateFunction, shouldTranslateFunction) {
     };
 }
 
+/**
+ * Replaces the draft with its translation, unless the translation failed or the draft changed meanwhile.
+ * @param {HTMLTextAreaElement} textarea The message input
+ * @returns {Promise<string|undefined>} Why the draft was kept, when the person has not been told yet
+ */
+async function translateInputMessage(textarea) {
+    const draft = textarea.value;
+
+    if (!draft) {
+        return 'Enter a message first';
+    }
+
+    const toast = toastr.info('Input Message is translating', 'Please wait...');
+    const translatedText = await translate(draft, extension_settings.translate.internal_language, null, true);
+    toastr.clear(toast);
+
+    // translate() has already shown why it failed.
+    if (translatedText === undefined) {
+        return;
+    }
+
+    if (textarea.value !== draft) {
+        return 'Your message changed while it was being translated, so it was kept as it is.';
+    }
+
+    textarea.value = translatedText;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 async function onTranslateInputMessageClick() {
     const textarea = document.getElementById('send_textarea');
 
@@ -571,16 +605,10 @@ async function onTranslateInputMessageClick() {
         return;
     }
 
-    if (!textarea.value) {
-        toastr.warning('Enter a message first');
-        return;
+    const warning = await translateInputMessage(textarea);
+    if (warning) {
+        toastr.warning(warning);
     }
-
-    const toast = toastr.info('Input Message is translating', 'Please wait...');
-    const translatedText = await translate(textarea.value, extension_settings.translate.internal_language);
-    textarea.value = translatedText;
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    toastr.clear(toast);
 }
 
 // Prevents the chat from being translated in parallel
