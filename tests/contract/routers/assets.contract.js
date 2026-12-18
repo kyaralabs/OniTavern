@@ -91,9 +91,10 @@ describe('the assets', () => {
             const card = await visitor.same({ path: download, json }, 200);
             expect(card.headers['content-type']).toEqual([type]);
             expect(card.raw.body).toEqual(bytes);
-            const assets = path.join(servers.pair.candidate.userDirectory, 'assets');
+            // The reference sends the card just before unlinkSync. It must finish removing the file
+            // before it can serve the next request, so the data folders can then be compared safely.
             for (const folder of ['temp', 'character']) {
-                expect(fs.existsSync(path.join(assets, folder, filename))).toBe(false);
+                await visitor.same({ path: `/assets/${folder}/${filename}` }, 404);
             }
         }
     });
