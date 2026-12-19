@@ -13,19 +13,23 @@ export const router = express.Router();
 
 router.post('/caption-image', async (request, response) => {
     try {
+        let apiUrl = '';
         let key = '';
         let headers = {};
         let bodyParams = {};
 
         if (request.body.api === 'openai' && !request.body.reverse_proxy) {
+            apiUrl = 'https://api.openai.com/v1/chat/completions';
             key = readSecret(request.user.directories, SECRET_KEYS.OPENAI);
         }
 
         if (request.body.api === 'xai' && !request.body.reverse_proxy) {
+            apiUrl = 'https://api.x.ai/v1/chat/completions';
             key = readSecret(request.user.directories, SECRET_KEYS.XAI);
         }
 
         if (request.body.api === 'mistral' && !request.body.reverse_proxy) {
+            apiUrl = 'https://api.mistral.ai/v1/chat/completions';
             key = readSecret(request.user.directories, SECRET_KEYS.MISTRALAI);
         }
 
@@ -138,15 +142,9 @@ router.post('/caption-image', async (request, response) => {
             excludeKeysByYaml(body, request.body.custom_exclude_body);
         }
 
-        let apiUrl = '';
-
         if (request.body.api === 'openrouter') {
             apiUrl = 'https://openrouter.ai/api/v1/chat/completions';
             Object.assign(headers, OPENROUTER_HEADERS);
-        }
-
-        if (request.body.api === 'openai') {
-            apiUrl = 'https://api.openai.com/v1/chat/completions';
         }
 
         if (request.body.reverse_proxy) {
@@ -169,16 +167,8 @@ router.post('/caption-image', async (request, response) => {
             }
         }
 
-        if (request.body.api === 'mistral') {
-            apiUrl = 'https://api.mistral.ai/v1/chat/completions';
-        }
-
         if (request.body.api === 'cohere') {
             apiUrl = 'https://api.cohere.ai/v2/chat';
-        }
-
-        if (request.body.api === 'xai') {
-            apiUrl = 'https://api.x.ai/v1/chat/completions';
         }
 
         if (request.body.api === 'pollinations') {
