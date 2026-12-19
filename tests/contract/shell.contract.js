@@ -504,9 +504,13 @@ describe('the default config, on the golden data', () => {
             ['GET', '/User%20Avatars/persona-ivy.png', 200],
             ['GET', '/User Avatars/persona-ivy.png'.replace(' ', '%2520'), 404],
             ['GET', '/user%20avatars/persona-ivy.png', 200],
+            ['GET', '/user/images/Mira%2Fsketch.png', 200],
             ['GET', '/user/images/no-such.png', 404],
             ['GET', '/user/files/note.txt', 200],
             ['GET', '/user/files/sub/note.txt', 200],
+            ['GET', '/user/files/sub//note.txt', 200],
+            ['GET', '/user//files/sub/note.txt', 404],
+            ['GET', '/user%2Ffiles/sub/note.txt', 404],
             ['GET', '/user/files/sub', 404],
             ['GET', '/backgrounds/no-such.jpg', 404],
             ['GET', '/assets/no-such.mp3', 404],
@@ -525,6 +529,15 @@ describe('the default config, on the golden data', () => {
                 const answer = await visitor.same({ path: `/characters/${name}` }, 200);
                 expect(answer.body).toEqual(picture.body);
             }
+        });
+
+        test('only images opt out of caching in Firefox', async () => {
+            const visitor = await servers.open();
+            const headers = { 'user-agent': 'Mozilla/5.0 Firefox/140.0' };
+            const image = await visitor.same({ path: '/characters/Mira.png', headers }, 200);
+            const note = await visitor.same({ path: '/user/files/note.txt', headers }, 200);
+            expect(image.headers['cache-control']).toEqual(['must-understand, no-store']);
+            expect(note.headers['cache-control']).toEqual(['public, max-age=0']);
         });
 
         test('a part of a file, and a file the browser has', async () => {
