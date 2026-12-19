@@ -168,6 +168,9 @@ declare global {
     var pdfjsLib;
     var ePub;
     var quickReplyApi: QuickReplyApi;
+    // Loaded by a script tag. Without this, `toastr.options = ...` in script.js makes the checker
+    // see a global with only `options` instead of the API from @types/toastr.
+    var toastr: typeof import('toastr');
 
     var SillyTavern: {
         getContext(): typeof getContext;
