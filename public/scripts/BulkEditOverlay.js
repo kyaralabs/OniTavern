@@ -3,6 +3,7 @@
 import {
     characterGroupOverlay,
     characters,
+    copyCharacterFile,
     event_types,
     eventSource,
     getCharacters,
@@ -43,30 +44,6 @@ class CharacterContextMenu {
      */
     static tag = (selectedCharacters) => {
         characterGroupOverlay.bulkTagPopupHandler.show(selectedCharacters);
-    };
-
-    /**
-     * Duplicate one or more characters
-     *
-     * @param {number} characterId
-     * @returns {Promise<any>}
-     */
-    static duplicate = async (characterId) => {
-        const character = CharacterContextMenu.#getCharacter(characterId);
-        const body = { avatar_url: character.avatar };
-
-        const result = await fetch('/api/characters/duplicate', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify(body),
-        });
-
-        if (!result.ok) {
-            throw new Error('Character not duplicated');
-        }
-
-        const data = await result.json();
-        await eventSource.emit(event_types.CHARACTER_DUPLICATED, { oldAvatar: body.avatar_url, newAvatar: data.path });
     };
 
     /**
@@ -834,12 +811,19 @@ class BulkEditOverlay {
     /**
      * Concurrently handle character duplicate requests.
      *
-     * @returns {Promise<number>}
+     * @returns {Promise<void>}
      */
-    handleContextMenuDuplicate = () =>
-        Promise.all(this.selectedCharacters.map(async (characterId) => CharacterContextMenu.duplicate(characterId)))
-            .then(() => getCharacters())
-            .then(() => this.browseState());
+    handleContextMenuDuplicate = async () => {
+        const avatars = this.selectedCharacters.map((id) => characters[id]?.avatar);
+        try {
+            const copies = await Promise.all(avatars.map(copyCharacterFile));
+            const failed = avatars.filter((_, index) => !copies[index]);
+            if (failed.length) toastr.error(failed.join(', '), t`Failed to duplicate character`);
+            if (copies.some(Boolean)) await getCharacters();
+        } finally {
+            this.browseState();
+        }
+    };
 
     /**
      * Sequentially handle all character-to-persona conversions.

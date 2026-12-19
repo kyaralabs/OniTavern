@@ -5691,7 +5691,6 @@ async function duplicateCharacterCallback(args) {
     // Call the duplicateCharacter utility with silent mode (no popup)
     const newAvatarKey = await duplicateCharacter({ avatar: targetAvatar, silent: true });
     if (!newAvatarKey) {
-        toastr.error(t`Failed to duplicate character`);
         return '';
     }
 

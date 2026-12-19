@@ -5500,23 +5500,42 @@ export async function duplicateCharacter({ avatar = null, silent = false } = {})
         }
     }
 
-    const body = { avatar_url: targetAvatar };
-    const response = await fetch('/api/characters/duplicate', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
+    const copy = await copyCharacterFile(targetAvatar);
+    if (!copy) {
         toastr.error(t`Failed to duplicate character`);
         return '';
     }
 
     toastr.success(t`Character Duplicated`);
-    const data = await response.json();
-    await eventSource.emit(event_types.CHARACTER_DUPLICATED, { oldAvatar: targetAvatar, newAvatar: data.path });
     await getCharacters();
+    return copy;
+}
 
+/**
+ * Copy a card and its tags. The caller refreshes the list once for the whole selection.
+ * @param {string} avatar
+ * @returns {Promise<string>} The copy's filename, or an empty string on failure.
+ */
+export async function copyCharacterFile(avatar) {
+    if (!avatar) return '';
+
+    let data;
+    try {
+        const response = await fetch('/api/characters/duplicate', {
+            method: 'POST',
+            headers: getRequestHeaders(),
+            body: JSON.stringify({ avatar_url: avatar }),
+        });
+        if (!response.ok) return '';
+        data = await response.json();
+    } catch (error) {
+        console.error('Failed to duplicate character', avatar, error);
+        return '';
+    }
+
+    // A failed copy can return HTTP 200 with { error: true }.
+    if (data?.error || typeof data?.path !== 'string' || !data.path) return '';
+    await eventSource.emit(event_types.CHARACTER_DUPLICATED, { oldAvatar: avatar, newAvatar: data.path });
     return data.path;
 }
 

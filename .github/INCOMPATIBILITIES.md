@@ -108,7 +108,7 @@ The routes that save a character card (`POST /api/characters/create`, `edit`, `e
 
 `POST /api/characters/create`, `import` and `rename` keep numbering automatically chosen filenames past `Mira9999.png`. SillyTavern reused `Mira.png` when all 10,000 names were taken, which could overwrite or delete the original card. Use the filename returned by the server. BYAF imports also keep numbering backgrounds and alternate pictures past `(1000)` instead of writing them all to `null.png`.
 
-`POST /api/characters/duplicate` and `/dupe` keep a trailing underscore in the filename and increment decimal integer suffixes exactly, even for large numbers. For example, duplicating `Mira_.png` gives `Mira__1.png`, then `Mira__2.png`. SillyTavern could create `Mira_NaN.png` and freeze on the next copy. Existing cards keep their names. Use `path` in the response to identify the new card.
+`POST /api/characters/duplicate` and `/dupe` keep a trailing underscore in the filename and increment decimal integer suffixes exactly, even for large numbers. For example, duplicating `Mira_.png` gives `Mira__1.png`, then `Mira__2.png`. SillyTavern could create `Mira_NaN.png` and freeze on the next copy. Existing cards keep their names. Check for `path` in the response. A failed copy can still return 200 with `{ "error": true }`. Duplicate and `/dupe` now report the failure once. When copying several cards, the character list shows the successful copies and a message names the cards that failed.
 
 `POST /api/avatars/upload`, which stores the picture of a persona, reads the picture with another image library. What it stores differs in these cases:
 
