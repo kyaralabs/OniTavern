@@ -2,6 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { promises as fsPromises } from 'node:fs';
 import { Buffer } from 'node:buffer';
+import { setImmediate } from 'node:timers/promises';
 
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
@@ -771,7 +772,7 @@ async function importFromYaml(uploadPath, user, preservedFileName) {
     const yamlData = yaml.parse(fileText);
     console.info('Importing from YAML');
     yamlData.name = sanitize(yamlData.name);
-    const fileName = preservedFileName || getPngName(yamlData.name, user.directories);
+    const fileName = preservedFileName || (await getPngName(yamlData.name, user.directories));
     let char = convertToV2(
         {
             name: yamlData.name,
@@ -819,7 +820,7 @@ async function importFromCharX(uploadPath, user, preservedFileName) {
     unsetPrivateFields(processedCard);
     processedCard.create_date = new Date().toISOString();
 
-    const fileName = preservedFileName || getPngName(processedCard.name, user.directories);
+    const fileName = preservedFileName || (await getPngName(processedCard.name, user.directories));
     // Use the actual character name for asset folders, not the unique filename
     // ST's sprite system looks up by character name, not PNG filename
     const characterFolder = processedCard.name;
@@ -858,10 +859,10 @@ async function importFromByaf(uploadPath, user, preservedFileName, userName) {
     const card = readFromV2(byafData.card);
     const fileName =
         preservedFileName ||
-        getPngName(
+        (await getPngName(
             sanitize(byafData.character.displayName || card.name, { replacement: sanitizeSafeCharacterReplacements }),
             user.directories,
-        );
+        ));
 
     // Don't import chats and images if the character is being replaced or updated, instead of newly imported.
     if (!preservedFileName) {
@@ -890,8 +891,8 @@ async function importFromByaf(uploadPath, user, preservedFileName, userName) {
             const baseName = `${path.basename(fileName)}_bg`;
             const filePath = path.join(user.directories.userImages, fileName);
             if (!fs.existsSync(filePath)) fs.mkdirSync(filePath, { recursive: true });
-            const file = getUniqueName(baseName, (name) => fs.existsSync(path.join(filePath, `${name}${extension}`)));
             if (Buffer.isBuffer(bg.data)) {
+                const file = await freeImageName(baseName, filePath, extension);
                 const newFile = `${file}${extension}`;
                 writeFileAtomicSync(path.join(filePath, newFile), bg.data);
                 bg.name = clientRelativePath(user.directories.root, path.join(filePath, newFile)); // Update background name to the new file
@@ -921,11 +922,9 @@ async function importFromByaf(uploadPath, user, preservedFileName, userName) {
             const altImagesFolder = path.join(user.directories.characters, altImagesName);
             if (!fs.existsSync(altImagesFolder)) fs.mkdirSync(altImagesFolder, { recursive: true });
             const extension = path.extname(icon.filename) || '.png';
-            const file = getUniqueName(
-                `${sanitize(icon.label, { replacement: sanitizeSafeCharacterReplacements }) || 'alt'}`,
-                (name) => fs.existsSync(path.join(altImagesFolder, `${name}${extension}`)),
-            );
             if (Buffer.isBuffer(icon.image)) {
+                const label = sanitize(icon.label, { replacement: sanitizeSafeCharacterReplacements }) || 'alt';
+                const file = await freeImageName(label, altImagesFolder, extension);
                 writeFileAtomicSync(path.join(altImagesFolder, `${file}${extension}`), icon.image);
                 console.log(`Created ${file}${extension} alternate icon from BYAF import`);
             }
@@ -960,7 +959,7 @@ async function importFromJson(uploadPath, user, preservedFileName) {
         jsonData.name = sanitize(jsonData.data?.name || jsonData.name);
         jsonData = readFromV2(jsonData);
         jsonData.create_date = new Date().toISOString();
-        const pngName = preservedFileName || getPngName(jsonData.name, user.directories);
+        const pngName = preservedFileName || (await getPngName(jsonData.name, user.directories));
         const char = JSON.stringify(jsonData);
         await writeCharacterData(DEFAULT_AVATAR_PATH, char, pngName, user);
         return pngName;
@@ -970,7 +969,7 @@ async function importFromJson(uploadPath, user, preservedFileName) {
         if (jsonData.creator_notes) {
             jsonData.creator_notes = jsonData.creator_notes.replace("Creator's notes go here.", '');
         }
-        const pngName = preservedFileName || getPngName(jsonData.name, user.directories);
+        const pngName = preservedFileName || (await getPngName(jsonData.name, user.directories));
         let char = {
             name: jsonData.name,
             description: jsonData.description ?? '',
@@ -997,7 +996,7 @@ async function importFromJson(uploadPath, user, preservedFileName) {
         if (jsonData.creator_notes) {
             jsonData.creator_notes = jsonData.creator_notes.replace("Creator's notes go here.", '');
         }
-        const pngName = preservedFileName || getPngName(jsonData.char_name, user.directories);
+        const pngName = preservedFileName || (await getPngName(jsonData.char_name, user.directories));
         let char = {
             name: jsonData.char_name,
             description: jsonData.char_persona ?? '',
@@ -1039,7 +1038,7 @@ async function importFromPng(uploadPath, user, preservedFileName) {
         jsonData.data.name = sanitize(jsonData.data.name);
     }
     jsonData.name = sanitize(jsonData.data?.name || jsonData.name);
-    const pngName = preservedFileName || getPngName(jsonData.name, user.directories);
+    const pngName = preservedFileName || (await getPngName(jsonData.name, user.directories));
 
     if (jsonData.spec !== undefined) {
         console.info(`Found a ${jsonData.spec} character file.`);
@@ -1129,7 +1128,7 @@ router.post(
             body.ch_name = sanitize(body.ch_name);
 
             const char = JSON.stringify(charaFormatData(body, user.directories));
-            const internalName = body.file_name || getPngName(body.ch_name, user.directories);
+            const internalName = body.file_name || (await getPngName(body.ch_name, user.directories));
             const avatarName = `${internalName}.png`;
             const chatsPath = path.join(user.directories.chats, internalName);
 
@@ -1175,7 +1174,7 @@ router.post(
             }
 
             const oldInternalName = path.parse(oldAvatarName).name;
-            const newInternalName = getPngName(newName, user.directories, { freeChats: true });
+            const newInternalName = await getPngName(newName, user.directories, { freeChats: true });
             const newAvatarName = `${newInternalName}.png`;
 
             const oldAvatarPath = path.join(user.directories.characters, oldAvatarName);
@@ -1646,21 +1645,40 @@ router.post('/chats', validateAvatarUrl, async (c) => {
  * @param {object} [options]
  * @param {boolean} [options.freeChats] Whether the name also needs a chats folder that does not exist. A rename moves
  * the character's chats there, where a new card takes the chats that a deleted character of its name left.
- * @returns {string} - The name for the uploaded PNG file
+ * @returns {Promise<string>} The name for the uploaded PNG file
  */
 function getPngName(file, directories, { freeChats = false } = {}) {
-    file = sanitize(file);
+    return freeImageName(sanitize(file), directories.characters, '.png', {
+        card: true,
+        chats: freeChats ? directories.chats : undefined,
+    });
+}
+
+/**
+ * Cards use Mira.png, Mira1.png, … and BYAF pictures use happy (1).png, happy (2).png, …
+ * Check in batches so a long run of occupied names lets other requests run between batches.
+ * The caller keeps its turn for this user's cards throughout.
+ * @param {string} base
+ * @param {string} folder
+ * @param {string} extension
+ * @param {{card?: boolean, chats?: string}} [options]
+ * @returns {Promise<string>}
+ */
+async function freeImageName(base, folder, extension, { card = false, chats } = {}) {
     /** @param {string} name */
     const isTaken = (name) =>
-        fs.existsSync(path.join(directories.characters, `${name}.png`)) ||
-        (freeChats && fs.existsSync(path.join(directories.chats, name)));
-    return (
-        getUniqueName(file, isTaken, {
-            nameBuilder: (base, i) => (i === 0 ? base : `${base}${i}`),
-            startIndex: 0,
-            maxTries: 10000,
-        }) ?? file
-    );
+        fs.existsSync(path.join(folder, name + extension)) ||
+        (chats !== undefined && fs.existsSync(path.join(chats, name)));
+    const batch = 256;
+    for (let start = card ? 0 : 1; ; start += batch) {
+        const name = getUniqueName(base, isTaken, {
+            nameBuilder: card ? (stem, i) => (i === 0 ? stem : stem + i) : undefined,
+            startIndex: start,
+            maxTries: batch,
+        });
+        if (name !== null) return name;
+        await setImmediate();
+    }
 }
 
 const formatImportFunctions = {
