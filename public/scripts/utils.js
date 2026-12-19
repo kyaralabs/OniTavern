@@ -3133,7 +3133,11 @@ export async function importFromExternalUrl(url, { preserveFileName = null } = {
 
     const data = await request.blob();
     const customContentType = request.headers.get('X-Custom-Content-Type');
-    const fileName = request.headers.get('Content-Disposition').split('filename=')[1].replace(/"/g, '');
+    const disposition = request.headers.get('Content-Disposition');
+    const utf8Prefix = "attachment; filename*=UTF-8''";
+    const fileName = disposition.startsWith(utf8Prefix)
+        ? decodeURIComponent(disposition.slice(utf8Prefix.length))
+        : disposition.split('filename=')[1].replace(/"/g, '');
     const file = new File([data], fileName, { type: data.type });
 
     const extraData = new Map();

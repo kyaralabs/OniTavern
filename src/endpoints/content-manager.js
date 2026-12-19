@@ -965,6 +965,20 @@ export function isHostWhitelisted(host) {
 }
 
 /**
+ * Keep existing attachment names unless they exceed the Latin-1 range of HTTP headers.
+ * @param {string} name
+ */
+function attachmentName(name) {
+    if (!/[\u0100-\u{10FFFF}]/u.test(name)) {
+        return `filename="${name}"`;
+    }
+
+    // RFC 8187 excludes these characters even though encodeURIComponent leaves them alone.
+    const encoded = encodeURIComponent(name).replace(/['()*]/g, (char) => '%' + char.charCodeAt(0).toString(16));
+    return `filename*=UTF-8''${encoded}`;
+}
+
+/**
  * The browser chooses the importer by the custom header and the file extension.
  * @param {import('../routing.js').Context} c
  * @param {ImportedFile} file
@@ -979,7 +993,7 @@ function sendImport(c, file, type, fileName = file.fileName) {
     }
     return c.body(file.buffer, 200, {
         'Content-Type': contentType,
-        'Content-Disposition': `attachment; filename="${fileName}"`,
+        'Content-Disposition': `attachment; ${attachmentName(fileName)}`,
         'X-Custom-Content-Type': type,
     });
 }

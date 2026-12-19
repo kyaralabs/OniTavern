@@ -71,6 +71,32 @@ describe('importing characters and lorebooks', () => {
         }
     });
 
+    test('an ID import uses UTF-8 only when the name cannot fit in a quoted filename', async () => {
+        const visitor = await servers.open();
+        const book = { entries: {} };
+        servers.pair.answerOutbound(
+            provider({
+                'GET /api/lorebooks/artist/sea%23': [200, { node: { id: 42 } }],
+                "GET /api/lorebooks/artist/%E6%B5%B7's%20(2)%20%23": [200, { node: { id: 42 } }],
+                'GET /api/v4/projects/42/repository/files/raw%252Fsillytavern_raw.json/raw': [200, book],
+            }),
+        );
+        const plain = await visitor.same({ path: byId, json: { url: 'lorebooks/artist/sea%23' } }, 200);
+        expect(plain.headers['content-disposition']).toEqual(['attachment; filename="sea%23.json"']);
+
+        const { reference, candidate } = await visitor.send({
+            path: byId,
+            json: { url: "lorebooks/artist/海's (2) %23" },
+        });
+        expect(reference.description.status).toBe(500);
+        expect(candidate.description.status).toBe(200);
+        expect(candidate.description.headers['content-disposition']).toEqual([
+            "attachment; filename*=UTF-8''%E6%B5%B7%27s%20%282%29%20%2523.json",
+        ]);
+        expect(candidate.description.headers['x-custom-content-type']).toEqual(['lorebook']);
+        expect(candidate.exchange.body).toEqual(plain.raw.body);
+    });
+
     test('a Pygmalion character without an avatar falls back to JSON', async () => {
         const visitor = await servers.open();
         const data = { character: { data: { name: 'Mira' } } };
