@@ -38,8 +38,8 @@ class CacheBuster {
 
     /**
      * Check if the cache should be busted for the given request.
-     * @param {import('express').Request} request Express request object.
-     * @param {import('express').Response} response Express response object.
+     * @param {import('node:http').IncomingMessage} request Node request object.
+     * @param {import('node:http').ServerResponse} response Node response object.
      * @returns {boolean} Whether the cache should be busted.
      */
     shouldBust(request, response) {
@@ -67,9 +67,10 @@ class CacheBuster {
 
     /**
      * Middleware to bust the browser cache for the current user.
-     * @type {import('express').RequestHandler}
+     * @type {import('../routing.js').Middleware}
      */
-    #middleware(request, response, next) {
+    #middleware(c, next) {
+        const { incoming: request, outgoing: response } = c.env;
         const handle = request.user?.profile?.handle || DEFAULT_USER.handle;
         const userAgent = request.headers['user-agent'] || '';
         const hash = crypto.createHash('sha256').update(userAgent).digest('hex');
@@ -81,12 +82,12 @@ class CacheBuster {
 
         this.#keys.add(key);
         this.bust(request, response);
-        next();
+        return next();
     }
 
     /**
      * Middleware to bust the browser cache for the current user.
-     * @returns {import('express').RequestHandler} The middleware function.
+     * @returns {import('../routing.js').Middleware} The middleware function.
      */
     get middleware() {
         return this.#middleware.bind(this);
@@ -94,8 +95,8 @@ class CacheBuster {
 
     /**
      * Bust the cache for the given response.
-     * @param {import('express').Request} request Express request object.
-     * @param {import('express').Response} response Express response object.
+     * @param {import('node:http').IncomingMessage} request Node request object.
+     * @param {import('node:http').ServerResponse} response Node response object.
      * @returns {void}
      */
     bust(request, response) {

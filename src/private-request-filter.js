@@ -6,7 +6,7 @@ import dns from 'node:dns';
 import ipMatch from 'ip-matching';
 import { Agent } from 'agent-base';
 import { color } from './util.js';
-import { filterValidIpPatterns } from './express-common.js';
+import { filterValidIpPatterns } from './http-common.js';
 
 const LOG_HEADER = '[Private Request Filter]';
 

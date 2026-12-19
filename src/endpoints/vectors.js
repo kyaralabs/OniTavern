@@ -2,10 +2,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import vectra from 'vectra';
-import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import sanitize from 'sanitize-filename';
 
-import { createRouter, getBody, getQuery, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getBody, getQuery, getUser, redirect, send, sendJson, sendStatus } from '../routing.js';
 import { createTurns, isPathUnderParent } from '../util.js';
 import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.js';
 import { getOpenAIBatchVector } from '../vectors/openai-vectors.js';
@@ -399,9 +398,7 @@ async function handleIndexError(c, error) {
                 await index.deleteIndex();
                 cancelInserts(index.folderPath);
             });
-            // Keep the full original URL and Express's content negotiation for the redirect.
-            c.env.outgoing.redirect(307, c.env.incoming.originalUrl + '?regenerated=true');
-            return RESPONSE_ALREADY_SENT;
+            return redirect(c, c.env.incoming.url + '?regenerated=true', 307);
         }
     }
 

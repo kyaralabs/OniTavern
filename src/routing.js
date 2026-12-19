@@ -1,142 +1,188 @@
-/**
- * What a file of routes is made of while the server moves from Express to Hono: its router, what it reads of a
- * request, and what it answers.
- *
- * `@hono/node-server` makes the request of Hono and writes the answer. A route does not read the body or the
- * address from that request: Express has read them before the route runs, when it checked the visitor and parsed
- * the body. So a route asks the functions below, and only they know where Express left what it made. The answers
- * have the bodies and the types that Express gave them, because the pages and the scripts of users read them.
- */
 import { STATUS_CODES } from 'node:http';
+import path from 'node:path';
 
 import { getRequestListener } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
+import contentDisposition from 'content-disposition';
+import encodeUrl from 'encodeurl';
+import escapeHtml from 'escape-html';
+import etag from 'etag';
+import finalhandler from 'finalhandler';
+import fresh from 'fresh';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import Negotiator from 'negotiator';
+import parseUrl from 'parseurl';
+import qs from 'qs';
+import sendStream from 'send';
+import vary from 'vary';
 
 /**
- * @typedef {object} Bindings What a route gets of the server
- * @property {import('express').Request} incoming The request of Node, as Express left it
- * @property {import('express').Response} outgoing The answer of Node, for what sets a header on it or writes
- * the answer as it comes. A route that writes it returns `RESPONSE_ALREADY_SENT` of `@hono/node-server`.
- * @property {import('express').NextFunction} next Hands the request back to Express
- * @typedef {import('hono').Context<{ Bindings: Bindings }>} Context
- * @typedef {import('hono').MiddlewareHandler<{ Bindings: Bindings }>} Middleware
- * @typedef {Hono<{ Bindings: Bindings }>} Router
+ * @typedef {{profile: import('./users.js').User, directories: import('./users.js').UserDirectoryList}} Visitor
+ * @typedef {import('node:http').IncomingMessage & {
+ *   body: any, file?: Express.Multer.File, user: Visitor, session: import('./session.js').Session | null
+ * }} Incoming
+ * @typedef {{incoming: Incoming, outgoing: import('node:http').ServerResponse}} Bindings
+ * @typedef {{ Bindings: Bindings, Variables: { source?: string } }} Env
+ * @typedef {import('hono').Context<Env>} Context
+ * @typedef {import('hono').MiddlewareHandler<Env>} Middleware
+ * @typedef {Hono<Env> & { mounts: Set<string> }} Router
  */
 
 /**
- * @param {string[]} [nestedMounts] Prefixes where Express used to mount a second router
- * @returns {Router} A router for the routes of one file. Its paths are written in lower case.
+ * Use the original spelling, including escapes, when reading a filename.
+ * @param {import('node:http').IncomingMessage} req
+ */
+export function requestPath(req) {
+    return parseUrl(req)?.pathname ?? '/';
+}
+
+/**
+ * Decode a path parameter once, after matching the route with its escapes intact.
+ * @param {string} encoded
+ */
+export function decodeParam(encoded) {
+    try {
+        return decodeURIComponent(encoded);
+    } catch (cause) {
+        throw new HTTPException(400, { cause, message: 'Invalid path parameter' });
+    }
+}
+
+/**
+ * @param {string[]} [nestedMounts] Prefixes where a second router was mounted
+ * @returns {Router}
  */
 export function createRouter(nestedMounts = []) {
-    /** @type {Router} */
-    const router = new Hono({
-        // The path a route is matched on, as Express matched it: no letter case, one slash at the end or none,
-        // and an escape such as %65 is not the letter it stands for. Two slashes at the end stay, and match no
-        // route: without one of them they would be the root.
+    const mounts = new Set(nestedMounts);
+    /** @type {Hono<Env>} */
+    const app = new Hono({
         getPath(_request, options) {
-            let path = options?.env?.incoming.path.toLowerCase() ?? '/';
-            // Express could consume one trailing slash with the mount, leaving the next for the route.
-            const mount = nestedMounts.find((prefix) => path.startsWith(prefix + '//'));
-            if (mount) {
-                path = mount + path.slice(mount.length + 1);
+            // Match paths case-insensitively without decoding escapes. A mount and the route
+            // beneath it can each consume one slash. Only one trailing slash is optional.
+            let name = (options?.env ? requestPath(options.env.incoming) : '/').toLowerCase();
+            if (name.includes('//')) {
+                for (const prefix of mounts) {
+                    if (name.startsWith(prefix + '//')) {
+                        name = prefix + name.slice(prefix.length + 1);
+                    }
+                }
             }
-            return path.replace(/([^/])\/$/, '$1');
+            return name.replace(/([^/])\/$/, '$1');
         },
     });
-    router.notFound((c) => {
-        // Express answers OPTIONS by itself for a path that has routes, with their methods. It is reached when
-        // CORS is turned off: the CORS middleware answers every OPTIONS request before.
-        const methods = c.req.method === 'OPTIONS' && allowedMethods(router, c.req.path);
-        if (methods) {
-            return c.body(methods, 200, { Allow: methods, 'Content-Type': 'text/html; charset=utf-8' });
-        }
-        // Express goes on to what is mounted next, which ends with its page for an address nobody answers.
-        c.env.next();
-        return RESPONSE_ALREADY_SENT;
-    });
-    // Express writes the answer to a failure.
-    router.onError((error, c) => {
-        c.env.next(error);
-        return RESPONSE_ALREADY_SENT;
-    });
-    return router;
+    return Object.assign(app, { mounts });
 }
 
 /**
+ * Mount a router and answer OPTIONS in the same position as its handlers, including
+ * the public account routes that must run before the login check when CORS is off.
+ * @param {Router} app
+ * @param {string} prefix
  * @param {Router} router
- * @param {string} path Path of a request
- * @returns {string} The methods of the routes that have this path, as Express lists them: `GET,HEAD,POST`
  */
-function allowedMethods(router, path) {
-    const methods = new Set();
-    for (const { method } of router.routes) {
-        // Middleware of the router matches every method: it is no route.
-        if (
-            method !== 'ALL' &&
-            router.router.match(method, path)[0].some((matched) => matched[0][1].method === method)
-        ) {
-            methods.add(method);
-            method === 'GET' && methods.add('HEAD');
-        }
+export function mount(app, prefix, router) {
+    // The public, private and administrator routers share a single /api/users boundary.
+    app.mounts.add(prefix);
+    for (const nested of router.mounts) app.mounts.add(prefix + nested);
+    app.route(prefix, router);
+    const methods = new Map();
+    for (const { method, path } of router.routes) {
+        if (method === 'ALL') continue;
+        const allowed = methods.get(path) ?? new Set();
+        allowed.add(method);
+        if (method === 'GET') allowed.add('HEAD');
+        methods.set(path, allowed);
     }
-    return [...methods].join(',');
+    for (const [path, allowed] of methods) {
+        const allow = [...allowed].join(',');
+        app.options(prefix + (path === '/' ? '' : path), (c) =>
+            c.body(allow, 200, { Allow: allow, 'Content-Type': 'text/html; charset=utf-8' }),
+        );
+    }
 }
 
 /**
- * @param {Router} router A router made by `createRouter`
- * @returns {import('express').RequestHandler & { router: Router }} What Express mounts in place of a router of
- * its own. `router` is read by the list of routes, `tests/contract/print-routes.js`.
+ * One listener for both HTTP and HTTPS. Node's parsers and upload streams own the
+ * incoming body, including requests that fail the access checks before being read.
+ * @param {Router} app
+ * @returns {import('node:http').RequestListener}
  */
-export function mount(router) {
-    /** @type {import('express').RequestHandler} */
-    const bridge = (request, response, next) => {
-        const answer = getRequestListener(
-            (webRequest) => router.fetch(webRequest, { incoming: request, outgoing: response, next }),
-            {
-                // The host of a request that names none, as HTTP/1.0 allows.
-                hostname: 'localhost',
-                // `Request` and `Response` stay the ones of Node for the rest of the server.
-                overrideGlobalObjects: false,
-                // Express and Node keep the body of the request: the adapter would close a connection whose
-                // body it finds unread.
-                autoCleanupIncoming: false,
-            },
-        );
-        void answer(request, response);
+export function listener(app) {
+    const handle = getRequestListener((request, env) => app.fetch(request, /** @type {Bindings} */ (env)), {
+        hostname: 'localhost',
+        overrideGlobalObjects: false,
+        autoCleanupIncoming: false,
+    });
+    return (incoming, outgoing) => {
+        // Server-wide OPTIONS has no URL path. Give the adapter a path so CORS can answer it.
+        if (incoming.method === 'OPTIONS' && incoming.url === '*') incoming.url = '/';
+        return handle(incoming, outgoing);
     };
-    return Object.assign(bridge, { router });
+}
+
+/**
+ * Run a Node middleware on the adapter's streams. A preflight, a static file or a
+ * disconnected client can finish the request without ever calling the callback.
+ * @param {(req: any, res: any, next: (error?: unknown) => void) => void} handler
+ * @returns {Middleware}
+ */
+export function nodeMiddleware(handler) {
+    /** @type {Middleware} */
+    const middleware = async (c, next) => {
+        const { incoming, outgoing } = c.env;
+        const handled = await new Promise((resolve, reject) => {
+            const finished = () => resolve(true);
+            outgoing.once('close', finished);
+            handler(incoming, outgoing, (error) => {
+                outgoing.off('close', finished);
+                if (error) reject(error);
+                else resolve(false);
+            });
+        });
+        if (handled) return RESPONSE_ALREADY_SENT;
+        await next();
+    };
+    return Object.defineProperty(middleware, 'name', { value: handler.name });
+}
+
+/**
+ * Use the production error page for parser errors and unhandled exceptions.
+ * @param {Error} error
+ * @param {Context} c
+ */
+export function serverError(error, c) {
+    const { incoming, outgoing } = c.env;
+    // Parser errors can carry the entire request body as an extra property.
+    console.error(error.stack || error.toString());
+    if (!outgoing.writableEnded) finalhandler(incoming, outgoing, { env: 'production' })(error);
+    return RESPONSE_ALREADY_SENT;
 }
 
 /**
  * @param {Context} c
- * @returns {any} The body of the request: JSON or a form, parsed
+ * @returns {any} The body of the request, parsed as JSON or a form
  */
 export function getBody(c) {
     return c.env.incoming.body;
 }
 
-/**
- * @param {Context} c
- * @returns {import('express').Request['user']} The user who asks, and the folders of their data
- */
+/** @param {Context} c */
 export function getUser(c) {
     return c.env.incoming.user;
 }
 
-/**
- * @param {Context} c
- * @returns {import('express').Request['query']} What the address holds after its question mark, parsed
- */
-export function getQuery(c) {
-    return c.env.incoming.query;
+/** @param {import('node:http').IncomingMessage} request */
+export function queryOf(request) {
+    return qs.parse(parseUrl(request)?.search?.slice(1) ?? '', { allowPrototypes: true });
 }
 
-/**
- * @param {Context} c
- * @returns {Express.Multer.File | undefined} The file sent in the field `avatar` of a form, which is the only
- * field a file may come in. It is in the folder of uploads, and the route removes it.
- */
+/** @param {Context} c */
+export function getQuery(c) {
+    return queryOf(c.env.incoming);
+}
+
+/** @param {Context} c */
 export function getUpload(c) {
     return c.env.incoming.file;
 }
@@ -211,32 +257,6 @@ export function sendJson(c, value, status = 200) {
 }
 
 /**
- * Sends a file for the visitor to save, as Express does: under its name, with its ETag, and whole or the part that
- * was asked for.
- * @param {Context} c
- * @param {string} filePath Path of the file
- * @returns {Response} What the route returns
- */
-export function sendDownload(c, filePath) {
-    c.env.outgoing.download(filePath);
-    return RESPONSE_ALREADY_SENT;
-}
-
-/**
- * Sends a file as Express does: with the type its name gives it, its ETag and the time it last changed, and whole
- * or the part that was asked for. It fails, as `sendFile` of Express, on a path that is empty or not absolute.
- * @param {Context} c
- * @param {string} filePath Path of the file: absolute, or under the `root` of the options
- * @param {{ root?: string, dotfiles?: 'allow' | 'deny' | 'ignore' }} [options] Where the path starts, and whether
- * a name that starts with a dot is sent
- * @returns {Response} What the route returns
- */
-export function sendFile(c, filePath, options = {}) {
-    c.env.outgoing.sendFile(filePath, options);
-    return RESPONSE_ALREADY_SENT;
-}
-
-/**
  * Answers with a status and its name as text, as `sendStatus` of Express did. A 204 has no body.
  * @param {Context} c
  * @param {number} status
@@ -244,4 +264,82 @@ export function sendFile(c, filePath, options = {}) {
  */
 export function sendStatus(c, status) {
     return sendBody(c, STATUS_CODES[status] ?? String(status), status, PLAIN_TEXT);
+}
+
+/**
+ * Pages, status messages and the browser bundle keep their validators and HEAD
+ * lengths. Ordinary API responses use send or sendJson above.
+ * @param {Context} c
+ * @param {string | Buffer} body
+ * @param {string} type
+ * @param {number} [status]
+ * @param {string} [tag]
+ */
+export function page(c, body, type, status = 200, tag = etag(body, { weak: true })) {
+    const { incoming, outgoing } = c.env;
+    outgoing.setHeader('ETag', tag);
+    const read = incoming.method === 'GET' || incoming.method === 'HEAD';
+    if (read && status === 200 && fresh(incoming.headers, { etag: tag })) {
+        status = 304;
+    }
+    outgoing.statusCode = status;
+    if (status === 304 || status === 204) {
+        outgoing.end();
+    } else {
+        outgoing.setHeader('Content-Type', type);
+        outgoing.setHeader('Content-Length', Buffer.byteLength(body));
+        outgoing.end(incoming.method === 'HEAD' ? undefined : body);
+    }
+    return RESPONSE_ALREADY_SENT;
+}
+
+/**
+ * @param {Context} c
+ * @param {number} status
+ */
+export function statusPage(c, status) {
+    return page(c, STATUS_CODES[status] ?? String(status), PLAIN_TEXT, status);
+}
+
+/**
+ * @param {Context} c
+ * @param {string} url
+ * @param {302 | 307} [status]
+ */
+export function redirect(c, url, status = 302) {
+    const { incoming, outgoing } = c.env;
+    const address = encodeUrl(url);
+    const type = new Negotiator(incoming).mediaType(['text/plain', 'text/html']);
+    const message = STATUS_CODES[status] + '. Redirecting to ';
+    const body = type === 'text/html' ? '<p>' + message + escapeHtml(address) + '</p>' : type ? message + address : '';
+    vary(outgoing, 'Accept');
+    outgoing.setHeader('Location', address);
+    if (type) outgoing.setHeader('Content-Type', type + '; charset=utf-8');
+    outgoing.setHeader('Content-Length', Buffer.byteLength(body));
+    outgoing.statusCode = status;
+    outgoing.end(incoming.method === 'HEAD' ? undefined : body);
+    return RESPONSE_ALREADY_SENT;
+}
+
+/**
+ * The send module handles ranges, conditional requests and content types. Its path
+ * argument is a URL, while our callers pass a decoded filesystem path.
+ * @param {Context} c
+ * @param {string} filePath
+ * @param {{ root?: string, dotfiles?: 'allow' | 'deny' | 'ignore', download?: boolean }} [options]
+ * @returns {Promise<Response>}
+ */
+export function sendFile(c, filePath, { download, ...options } = {}) {
+    if (!filePath || (!options.root && !path.isAbsolute(filePath))) throw new TypeError('Expected a file path');
+    const { incoming, outgoing } = c.env;
+    return new Promise((resolve) => {
+        const file = sendStream(incoming, encodeURI(filePath), options);
+        // A missing file or directory must not turn the error page into a download.
+        if (download) file.on('headers', () => outgoing.setHeader('Content-Disposition', contentDisposition(filePath)));
+        const done = () => resolve(RESPONSE_ALREADY_SENT);
+        outgoing.once('close', done);
+        file.on('directory', () => resolve(c.notFound()));
+        file.on('error', (error) => resolve(serverError(error, c)));
+        file.pipe(outgoing);
+    });
 }

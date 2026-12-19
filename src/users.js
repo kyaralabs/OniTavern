@@ -7,8 +7,10 @@ import process from 'node:process';
 import { Buffer } from 'node:buffer';
 
 // Dependencies
+import contentDisposition from 'content-disposition';
 import storage from 'node-persist';
 import mime from 'mime-types';
+import { routePath } from 'hono/route';
 import { ZipArchive } from 'archiver';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import sanitize from 'sanitize-filename';
@@ -30,9 +32,10 @@ import {
     isPathUnderParent,
     setPermissionsSync,
 } from './util.js';
-import { allowKeysExposure, readSecret, writeSecret, SECRETS_FILE } from './endpoints/secrets.js';
+import { decodeParam, queryOf, redirect, requestPath, sendFile, statusPage } from './routing.js';
+import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.js';
 import { serverDirectory } from './server-directory.js';
-import { filterValidIpPatterns, getIpFromRequest } from './express-common.js';
+import { filterValidIpPatterns, getIpFromRequest } from './http-common.js';
 
 const KEY_PREFIX = 'user:';
 const AVATAR_PREFIX = 'avatar:';
@@ -40,7 +43,6 @@ const ENABLE_ACCOUNTS = getConfigValue('enableUserAccounts', false, 'boolean');
 const AUTHELIA_AUTH = getConfigValue('sso.autheliaAuth', false, 'boolean');
 const AUTHENTIK_AUTH = getConfigValue('sso.authentikAuth', false, 'boolean');
 const PER_USER_BASIC_AUTH = getConfigValue('perUserBasicAuth', false, 'boolean');
-const ANON_CSRF_SECRET = crypto.randomBytes(64).toString('base64');
 const TRUSTED_PROXIES = filterValidIpPatterns(
     getConfigValue('sso.trustedProxies', ['127.0.0.1', '::1']) ?? [],
     (entry, message) =>
@@ -56,7 +58,6 @@ const PUBLIC_USER_AVATAR = '/img/default-user.png';
 const COOKIE_SECRET_PATH = 'cookie-secret.txt';
 
 const STORAGE_KEYS = {
-    csrfSecret: 'csrfSecret',
     /**
      * @deprecated Read from COOKIE_SECRET_PATH in DATA_ROOT instead.
      */
@@ -568,26 +569,6 @@ export function getPasswordHash(password, salt) {
 }
 
 /**
- * Get the CSRF secret from the storage.
- * @param {import('express').Request} [request] HTTP request object
- * @returns {string} The CSRF secret
- */
-export function getCsrfSecret(request) {
-    if (!request || !request.user) {
-        return ANON_CSRF_SECRET;
-    }
-
-    let csrfSecret = readSecret(request.user.directories, STORAGE_KEYS.csrfSecret);
-
-    if (!csrfSecret) {
-        csrfSecret = crypto.randomBytes(64).toString('base64');
-        writeSecret(request.user.directories, STORAGE_KEYS.csrfSecret, csrfSecret);
-    }
-
-    return csrfSecret;
-}
-
-/**
  * Gets a list of all user handles.
  * @returns {Promise<string[]>} - The list of user handles
  */
@@ -666,7 +647,7 @@ export async function getUserAvatar(handle) {
 
 /**
  * Checks if the user should be redirected to the login page.
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @returns {boolean} Whether the user should be redirected to the login page
  */
 export function shouldRedirectToLogin(request) {
@@ -676,7 +657,7 @@ export function shouldRedirectToLogin(request) {
 /**
  * Tries auto-login if there is only one user and it's not password protected.
  * or another configured method such authlia or basic
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @param {boolean} basicAuthMode If Basic auth mode is enabled
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
@@ -685,7 +666,7 @@ export async function tryAutoLogin(request, basicAuthMode) {
         return false;
     }
 
-    if (!request.query.noauto) {
+    if (!queryOf(request).noauto) {
         if (await singleUserLogin(request)) {
             return true;
         }
@@ -708,7 +689,7 @@ export async function tryAutoLogin(request, basicAuthMode) {
 
 /**
  * Tries auto-login if there is only one user and it's not password protected.
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
 async function singleUserLogin(request) {
@@ -731,7 +712,7 @@ async function singleUserLogin(request) {
 /**
  * Attempts auto-login using an Authelia header.
  * https://www.authelia.com/integration/trusted-header-sso/introduction/
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
 async function autheliaUserLogin(request) {
@@ -741,7 +722,7 @@ async function autheliaUserLogin(request) {
 /**
  * Attempts auto-login using an Authentik header.
  * https://docs.goauthentik.io/add-secure-apps/providers/proxy/forward_auth/
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
 async function authentikUserLogin(request) {
@@ -796,7 +777,7 @@ function isRequestFromTrustedProxy(ip) {
 
 /**
  * Tries auto-login with a given header.
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @param {string} [header='Remote-User'] The header to use for the trusted user
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
@@ -805,7 +786,7 @@ async function headerUserLogin(request, header = 'Remote-User') {
         return false;
     }
 
-    const remoteUser = request.get(header);
+    const remoteUser = request.headers[header.toLowerCase()]?.toString();
     if (!remoteUser) {
         return false;
     }
@@ -834,7 +815,7 @@ async function headerUserLogin(request, header = 'Remote-User') {
 
 /**
  * Tries auto-login with basic auth username.
- * @param {import('express').Request} request Request object
+ * @param {import('./routing.js').Incoming} request Request object
  * @returns {Promise<boolean>} Whether auto-login was performed
  */
 async function basicUserLogin(request) {
@@ -878,7 +859,7 @@ async function basicUserLogin(request) {
  * @param {string} key Storage key of the account being updated
  * @param {User} user
  * @param {string} password
- * @param {import('express').Request['session']} session
+ * @param {import('./routing.js').Incoming['session']} session
  */
 export async function changeUserPassword(key, user, password, session) {
     const salt = password ? getPasswordSalt() : '';
@@ -903,13 +884,9 @@ export function getAccountVersion(user) {
         .digest('hex');
 }
 
-/**
- * Middleware to add user data to the request object.
- * @param {import('express').Request} request Request object
- * @param {import('express').Response} response Response object
- * @param {import('express').NextFunction} next Next function
- */
-export async function setUserDataMiddleware(request, response, next) {
+/** @type {import('./routing.js').Middleware} */
+export async function setUserDataMiddleware(c, next) {
+    const request = c.env.incoming;
     // If user accounts are disabled, use the default user
     if (!ENABLE_ACCOUNTS) {
         const handle = DEFAULT_USER.handle;
@@ -923,7 +900,7 @@ export async function setUserDataMiddleware(request, response, next) {
 
     if (!request.session) {
         console.error('Session not available');
-        return response.sendStatus(500);
+        return statusPage(c, 500);
     }
 
     // If user accounts are enabled, get the user from the session
@@ -954,7 +931,7 @@ export async function setUserDataMiddleware(request, response, next) {
             request.session.csrfToken = null;
             request.session.version = null;
             request.session = null;
-            return response.sendStatus(403);
+            return statusPage(c, 403);
         }
     } else {
         // If there is no version in the session, it means it's an old session. Upgrade it by adding the version.
@@ -968,36 +945,25 @@ export async function setUserDataMiddleware(request, response, next) {
     };
 
     // Touch the session if loading the home page
-    if (request.method === 'GET' && request.path === '/') {
+    if (request.method === 'GET' && requestPath(request) === '/') {
         request.session.touch = Date.now();
     }
 
     return next();
 }
 
-/**
- * Middleware to add user data to the request object.
- * @param {import('express').Request} request Request object
- * @param {import('express').Response} response Response object
- * @param {import('express').NextFunction} next Next function
- */
-export function requireLoginMiddleware(request, response, next) {
-    if (!request.user) {
-        return response.sendStatus(403);
-    }
-
-    return next();
+/** @type {import('./routing.js').Middleware} */
+export async function requireLoginMiddleware(c, next) {
+    if (!c.env.incoming.user) return statusPage(c, 403);
+    await next();
 }
 
-/**
- * Middleware to host the login page.
- * @param {import('express').Request} request Request object
- * @param {import('express').Response} response Response object
- */
-export async function loginPageMiddleware(request, response) {
+/** @param {import('./routing.js').Context} c */
+export async function loginPageMiddleware(c) {
+    const request = c.env.incoming;
     if (!ENABLE_ACCOUNTS) {
         console.log('User accounts are disabled. Redirecting to index page.');
-        return response.redirect('/');
+        return redirect(c, '/');
     }
 
     try {
@@ -1005,37 +971,36 @@ export async function loginPageMiddleware(request, response) {
         const autoLogin = await tryAutoLogin(request, basicAuthMode);
 
         if (autoLogin) {
-            return response.redirect('/');
+            return redirect(c, '/');
         }
     } catch (error) {
         console.error('Error during auto-login:', error);
     }
 
-    return response.sendFile('login.html', { root: path.join(serverDirectory, 'public') });
+    return sendFile(c, 'login.html', { root: path.join(serverDirectory, 'public') });
 }
 
 /**
- * @param {keyof UserDirectoryList} key Directory of the signed-in user to serve files from
- * @returns {import('express').RequestHandler}
+ * @param {keyof UserDirectoryList} key Directory of the signed-in user
+ * @returns {import('./routing.js').Middleware}
  */
 export function serveUserFile(key) {
-    return (req, res) => {
+    return async (c) => {
+        const { incoming, outgoing } = c.env;
+        const raw = requestPath(incoming);
+        // Keep the original case. The wildcard starts after the last slash in the route.
+        const start = routePath(c).lastIndexOf('/') + 1;
+        if (raw.length < start) return c.notFound();
+        const filePath = decodeParam(raw.slice(start));
         try {
-            const directory = req.user.directories[key];
-            // Express has decoded the path already.
-            const filePath = req.params[0];
+            const directory = incoming.user.directories[key];
             const fullPath = path.join(directory, filePath);
-            if (!isPathUnderParent(directory, path.resolve(fullPath))) {
-                return res.sendStatus(403);
-            }
-            if (!fs.existsSync(fullPath)) {
-                return res.sendStatus(404);
-            }
-
-            invalidateFirefoxCache(filePath, req, res);
-            return res.sendFile(filePath, { root: directory });
+            if (!isPathUnderParent(directory, path.resolve(fullPath))) return statusPage(c, 403);
+            if (!fs.existsSync(fullPath)) return statusPage(c, 404);
+            invalidateFirefoxCache(filePath, incoming, outgoing);
+            return sendFile(c, filePath, { root: directory });
         } catch {
-            return res.sendStatus(500);
+            return statusPage(c, 500);
         }
     };
 }
@@ -1043,7 +1008,7 @@ export function serveUserFile(key) {
 /**
  * Creates an archive of the user's data root directory.
  * @param {string} handle User handle
- * @param {import('express').Response} response Express response object to write to
+ * @param {import('node:http').ServerResponse} response
  * @returns {Promise<void>} Promise that resolves when the archive is created
  */
 export async function createBackupArchive(handle, response) {
@@ -1053,19 +1018,23 @@ export async function createBackupArchive(handle, response) {
     const archive = new ZipArchive();
 
     archive.on('error', function (err) {
-        response.status(500).send({ error: err.message });
+        if (response.headersSent) return response.destroy(err);
+        response.statusCode = 500;
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.end(JSON.stringify({ error: err.message }));
     });
 
     // On stream closed we can end the request
     archive.on('end', function () {
         console.info('Archive wrote %d bytes', archive.pointer());
-        response.end(); // End the Express response
+        response.end();
     });
 
     const timestamp = generateTimestamp();
 
     // Set the archive name
-    response.attachment(`${handle}-${timestamp}.zip`);
+    response.setHeader('Content-Type', 'application/zip');
+    response.setHeader('Content-Disposition', contentDisposition(`${handle}-${timestamp}.zip`));
 
     // This is the streaming magic
     archive.pipe(response);

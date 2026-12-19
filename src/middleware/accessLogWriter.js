@@ -1,6 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import { getIpAddress } from '../express-common.js';
+import { getIpAddress } from '../http-common.js';
 import { color, getConfigValue } from '../util.js';
 
 const enableAccessLog = getConfigValue('logging.enableAccessLog', true, 'boolean');
@@ -28,10 +28,11 @@ export function migrateAccessLog() {
 
 /**
  * Creates middleware for logging access and new connections
- * @returns {import('express').RequestHandler}
+ * @returns {import('../routing.js').Middleware}
  */
 export default function accessLoggerMiddleware() {
-    return function (req, res, next) {
+    return function accessLog(c, next) {
+        const req = c.env.incoming;
         const clientIp = getIpAddress(req, true);
         const userAgent = req.headers['user-agent'];
 
@@ -54,6 +55,6 @@ export default function accessLoggerMiddleware() {
             }
         }
 
-        next();
+        return next();
     };
 }

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
-import { getIpAddress, retryAfter } from '../express-common.js';
+import { getIpAddress, retryAfter } from '../http-common.js';
 import { color, Cache, getConfigValue } from '../util.js';
 import {
     listUserAccounts,

@@ -54,63 +54,54 @@ import { router as imageMetadataRouter } from './endpoints/image-metadata.js';
 
 /**
  * Setup the routers for the endpoints.
- * @param {import('express').Express} app The Express app to use
+ * @param {import('./routing.js').Router} app
  */
 export function setupPrivateEndpoints(app) {
-    /**
-     * Express routers are request handlers. Only Hono routers need the bridge.
-     * @param {string} path
-     * @param {import('express').Router | import('./routing.js').Router} router
-     */
-    function use(path, router) {
-        app.use(path, typeof router === 'function' ? router : mount(router));
-    }
-
-    use('/api/users', usersPrivateRouter);
-    use('/api/users', usersAdminRouter);
-    use('/api/images', imagesRouter);
-    use('/api/quick-replies', quickRepliesRouter);
-    use('/api/avatars', avatarsRouter);
-    use('/api/themes', themesRouter);
-    use('/api/openai', openAiRouter);
-    use('/api/google', googleRouter);
-    use('/api/anthropic', anthropicRouter);
-    use('/api/presets', presetsRouter);
-    use('/api/secrets', secretsRouter);
-    use('/thumbnail', thumbnailRouter);
-    use('/api/extensions', extensionsRouter);
-    use('/api/assets', assetsRouter);
-    use('/api/files', filesRouter);
-    use('/api/characters', charactersRouter);
-    use('/api/chats', chatsRouter);
-    use('/api/groups', groupsRouter);
-    use('/api/worldinfo', worldInfoRouter);
-    use('/api/stats', statsRouter);
-    use('/api/backgrounds', backgroundsRouter);
-    use('/api/sprites', spritesRouter);
-    use('/api/content', contentManagerRouter);
-    use('/api/settings', settingsRouter);
-    use('/api/sd', stableDiffusionRouter);
-    use('/api/vector', vectorsRouter);
-    use('/api/search', searchRouter);
-    use('/api/ollama', ollamaRouter);
-    use('/api/openrouter', openRouterRouter);
-    use('/api/nanogpt', nanogptRouter);
-    use('/api/backends/kobold', koboldRouter);
-    use('/api/backends/chat-completions', chatCompletionsRouter);
-    use('/api/speech', speechRouter);
-    use('/api/data-maid', dataMaidRouter);
-    use('/api/backups', backupsRouter);
-    use('/api/image-metadata', imageMetadataRouter);
+    mount(app, '/api/users', usersPrivateRouter);
+    mount(app, '/api/users', usersAdminRouter);
+    mount(app, '/api/images', imagesRouter);
+    mount(app, '/api/quick-replies', quickRepliesRouter);
+    mount(app, '/api/avatars', avatarsRouter);
+    mount(app, '/api/themes', themesRouter);
+    mount(app, '/api/openai', openAiRouter);
+    mount(app, '/api/google', googleRouter);
+    mount(app, '/api/anthropic', anthropicRouter);
+    mount(app, '/api/presets', presetsRouter);
+    mount(app, '/api/secrets', secretsRouter);
+    mount(app, '/thumbnail', thumbnailRouter);
+    mount(app, '/api/extensions', extensionsRouter);
+    mount(app, '/api/assets', assetsRouter);
+    mount(app, '/api/files', filesRouter);
+    mount(app, '/api/characters', charactersRouter);
+    mount(app, '/api/chats', chatsRouter);
+    mount(app, '/api/groups', groupsRouter);
+    mount(app, '/api/worldinfo', worldInfoRouter);
+    mount(app, '/api/stats', statsRouter);
+    mount(app, '/api/backgrounds', backgroundsRouter);
+    mount(app, '/api/sprites', spritesRouter);
+    mount(app, '/api/content', contentManagerRouter);
+    mount(app, '/api/settings', settingsRouter);
+    mount(app, '/api/sd', stableDiffusionRouter);
+    mount(app, '/api/vector', vectorsRouter);
+    mount(app, '/api/search', searchRouter);
+    mount(app, '/api/ollama', ollamaRouter);
+    mount(app, '/api/openrouter', openRouterRouter);
+    mount(app, '/api/nanogpt', nanogptRouter);
+    mount(app, '/api/backends/kobold', koboldRouter);
+    mount(app, '/api/backends/chat-completions', chatCompletionsRouter);
+    mount(app, '/api/speech', speechRouter);
+    mount(app, '/api/data-maid', dataMaidRouter);
+    mount(app, '/api/backups', backupsRouter);
+    mount(app, '/api/image-metadata', imageMetadataRouter);
 }
 
 /**
- * Utilities for starting the express server.
+ * Utilities for starting the HTTP and HTTPS listeners.
  */
 export class ServerStartup {
     /**
      * Creates a new ServerStartup instance.
-     * @param {import('express').Express} app The Express app to use
+     * @param {import('node:http').RequestListener} app
      * @param {import('./command-line.js').CommandLineArguments} cliArgs The command-line arguments
      */
     constructor(app, cliArgs) {

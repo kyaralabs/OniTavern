@@ -1,10 +1,8 @@
-import express from 'express';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { router as groupsRouter } from '../../src/endpoints/groups.js';
-import { mount } from '../../src/routing.js';
 import { listen } from '../util/listen.js';
 
 describe('POST /api/groups/create', () => {
@@ -17,14 +15,11 @@ describe('POST /api/groups/create', () => {
 
     beforeAll(async () => {
         groupsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'st-groups-'));
-        const app = express();
-        app.use(express.json());
-        app.use((request, _response, next) => {
-            request.user = /** @type {any} */ ({ directories: { groups: groupsDir } });
-            next();
-        });
-        app.use('/groups', mount(groupsRouter));
-        ({ url: baseUrl, close } = await listen(app));
+        ({ url: baseUrl, close } = await listen(
+            groupsRouter,
+            '/groups',
+            /** @type {any} */ ({ directories: { groups: groupsDir } }),
+        ));
     });
 
     afterAll(async () => {

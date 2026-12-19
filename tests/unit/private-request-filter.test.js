@@ -31,7 +31,7 @@ vi.mock('../../src/util.js', () => ({
     },
 }));
 
-vi.mock('../../src/express-common.js', () => ({
+vi.mock('../../src/http-common.js', () => ({
     filterValidIpPatterns: (patterns) => patterns,
 }));
 

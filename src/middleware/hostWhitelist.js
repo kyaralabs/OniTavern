@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { color, getConfigValue, safeReadFileSync } from '../util.js';
 import { isHostAllowed, hostValidationMiddleware } from 'host-validation-middleware';
+import { nodeMiddleware } from '../routing.js';
+import { color, getConfigValue, safeReadFileSync } from '../util.js';
 
 const knownHosts = new Set();
 const maxKnownHosts = 1000;
@@ -9,22 +10,22 @@ const hostWhitelistEnabled = !!getConfigValue('hostWhitelist.enabled', false);
 const hostWhitelist = Object.freeze(getConfigValue('hostWhitelist.hosts', []));
 const hostWhitelistScan = !!getConfigValue('hostWhitelist.scan', false, 'boolean');
 
-const validationMiddleware = hostValidationMiddleware({
-    allowedHosts: hostWhitelist,
-    generateErrorMessage: () =>
-        safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'host-not-allowed.html'))?.toString() ?? '',
-    errorResponseContentType: 'text/html',
-});
+const validationMiddleware = nodeMiddleware(
+    hostValidationMiddleware({
+        allowedHosts: hostWhitelist,
+        generateErrorMessage: () =>
+            safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'host-not-allowed.html'))?.toString() ?? '',
+        errorResponseContentType: 'text/html',
+    }),
+);
 
 /**
  * Middleware to validate remote hosts.
  * Useful to protect against DNS rebinding attacks.
- * @param {import('express').Request} req Request
- * @param {import('express').Response} res Response
- * @param {import('express').NextFunction} next Next middleware
+ * @type {import('../routing.js').Middleware}
  */
-export default function hostWhitelistMiddleware(req, res, next) {
-    const hostValue = req.headers.host;
+export default function hostWhitelistMiddleware(c, next) {
+    const hostValue = c.env.incoming.headers.host;
     if (
         hostWhitelistScan &&
         !isHostAllowed(hostValue, hostWhitelist) &&
@@ -49,5 +50,5 @@ export default function hostWhitelistMiddleware(req, res, next) {
         return next();
     }
 
-    return validationMiddleware(req, res, next);
+    return validationMiddleware(c, next);
 }

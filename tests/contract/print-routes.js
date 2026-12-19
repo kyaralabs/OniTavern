@@ -14,107 +14,43 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { inspectRoutes } from 'hono/dev';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MANIFEST_PATH = path.join(import.meta.dirname, 'routes.txt');
-const honoMounts = new Set();
 
 /**
- * The path a router or a handler is mounted at, from the expression Express 4 made of it.
- * @param {RegExp} regexp `regexp` of a layer added with `use(path, handler)`
- * @returns {string} The path, without a trailing slash: empty for the root
- */
-function mountPath(regexp) {
-    const mountPath = regexp.source
-        .replace(/^\^/, '')
-        .replace(/\\\/\?\(\?=\\\/\|\$\)$/, '')
-        .replaceAll('\\/', '/')
-        .replaceAll('(.*)', '*');
-    if (/[\\^$?()[\]|+]/.test(mountPath)) {
-        throw new Error(`Cannot read the mount path of ${regexp}`);
-    }
-    return mountPath;
-}
-
-/**
- * @param {any[]} stack Layers of an Express app or router
- * @param {string} prefix Path the stack is mounted at
- * @param {string[]} passed Middleware a request has passed when it reaches the stack
- * @returns {string[][]} The words of a line for each route
- */
-function readStack(stack, prefix, passed) {
-    const lines = [];
-    passed = [...passed];
-    for (const layer of stack) {
-        if (layer.route) {
-            const ofRoute = layer.route.stack.slice(0, -1).map((/** @type {any} */ x) => x.name);
-            const methods = Object.keys(layer.route.methods);
-            // Express answers a HEAD request with the GET route when the route has no HEAD handler of its own.
-            if (methods.includes('get') && !methods.includes('head')) {
-                methods.push('head');
-            }
-            for (const method of methods) {
-                lines.push([method.toUpperCase(), prefix + layer.route.path, ...passed, ...ofRoute]);
-            }
-        } else if (layer.name === 'router') {
-            lines.push(...readStack(layer.handle.stack, prefix + mountPath(layer.regexp), passed));
-        } else if (layer.handle.router) {
-            const mountedAt = prefix + mountPath(layer.regexp);
-            honoMounts.add(mountedAt);
-            lines.push(...readRouter(layer.handle.router.routes, mountedAt, passed));
-        } else if (mountPath(layer.regexp) === '') {
-            // Middleware of the whole app or router: every route after it passes it.
-            passed.push(layer.name);
-        } else {
-            // A handler mounted on a path answers every method.
-            lines.push(['ALL', prefix + mountPath(layer.regexp), ...passed]);
-        }
-    }
-    return lines;
-}
-
-/**
- * @param {{ method: string, path: string, handler: Function }[]} routes What a router of Hono holds: an entry for
- * each handler, and the handlers of one route follow each other
- * @param {string} prefix Path the router is mounted at
- * @param {string[]} passed Middleware a request has passed when it reaches the router
- * @returns {string[][]} The words of a line for each route
- */
-function readRouter(routes, prefix, passed) {
-    /** @type {Map<string, { method: string, path: string, passed: string[], handlers: string[] }>} */
-    const found = new Map();
-    for (const { method, path, handler } of routes) {
-        if (method === 'ALL' && path === '/*') {
-            // Middleware of the whole router: every route after it passes it.
-            passed = [...passed, handler.name];
-            continue;
-        }
-        if (method === 'ALL') {
-            throw new Error(`Cannot read ${method} ${path}: the list has no words yet for middleware on a path`);
-        }
-        const key = `${method} ${path}`;
-        const route = found.get(key) ?? { method, path: prefix + path, passed, handlers: [] };
-        route.handlers.push(handler.name);
-        found.set(key, route);
-    }
-    return [...found.values()].flatMap(({ method, path, passed, handlers }) =>
-        // Hono answers a HEAD request with the GET route, as Express does. Every handler of a route but the last
-        // is middleware of the route.
-        (method === 'GET' ? ['GET', 'HEAD'] : [method]).map((method) => [
-            method,
-            path,
-            ...passed,
-            ...handlers.slice(0, -1),
-        ]),
-    );
-}
-
-/**
- * @param {any} app The Express app of the server
+ * @param {import('../../src/routing.js').Router} app
  * @returns {string} The manifest
  */
 function readManifest(app) {
-    const routes = readStack(app._router.stack, '', []);
+    /** @type {{ path: string, name: string }[]} */
+    const middleware = [];
+    /** @type {Map<string, string[]>} */
+    const found = new Map();
+    for (const [index, { method, path, name, isMiddleware }] of inspectRoutes(app).entries()) {
+        // OPTIONS is generated from the methods at each mount.
+        if (method === 'OPTIONS') continue;
+        if (method === 'ALL' && isMiddleware) {
+            middleware.push({ path, name });
+            continue;
+        }
+        const key = method + ' ' + path;
+        const passed = middleware
+            .filter((m) => (m.path.endsWith('/*') ? path.startsWith(m.path.slice(0, -1)) : m.path === path))
+            .map((m) => m.name);
+        // A router's root is written with its slash in the requests recorded against the reference.
+        const root = path !== '/' && path === app.routes[index].basePath;
+        const chain = found.get(key) ?? [method, root ? path + '/' : path, ...passed];
+        chain.push(name);
+        found.set(key, chain);
+    }
+
+    // Every handler but the last is middleware. Hono also answers HEAD for each GET.
+    const routes = [...found.values()].flatMap((chain) => {
+        const words = chain.slice(0, -1);
+        return words[0] === 'GET' ? [words, ['HEAD', ...words.slice(1)]] : [words];
+    });
     // What every route passes is said once, not on each line.
     let shared = 0;
     while (routes.every((words) => words.length > 2 + shared && words[2 + shared] === routes[0][2 + shared])) {
@@ -134,15 +70,18 @@ process.argv.push('--configPath', path.join(dataRoot, 'config.yaml'), '--browser
 
 // The server hands its app to a listener when everything is registered. Take the app there, and do not listen.
 net.Server.prototype.listen = function () {
-    const manifest = readManifest(this.listeners('request')[0]);
-    if (mountsOnly) {
-        fs.writeSync(1, [...honoMounts].sort().join('\n'));
-    } else if (write) {
-        fs.writeFileSync(MANIFEST_PATH, manifest);
-    } else {
-        fs.writeSync(1, manifest);
-    }
-    process.exit(0);
+    void import('../../src/server-main.js').then(({ app }) => {
+        if (mountsOnly) {
+            const mounts = new Set(app.routes.map((route) => route.basePath).filter((prefix) => prefix !== '/'));
+            fs.writeSync(1, [...mounts].sort().join('\n'));
+        } else if (write) {
+            fs.writeFileSync(MANIFEST_PATH, readManifest(app));
+        } else {
+            fs.writeSync(1, readManifest(app));
+        }
+        process.exit(0);
+    });
+    return this;
 };
 
 // What the server prints as it starts is not part of the list.

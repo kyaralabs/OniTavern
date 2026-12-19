@@ -1,10 +1,25 @@
+import { createServer } from 'node:http';
+import bodyParser from 'body-parser';
+import { createRouter, listener, nodeMiddleware } from '../../src/routing.js';
+
 /**
- * Serves an Express app on a free port of the loopback interface.
- * @param {import('express').Express} app App to serve
+ * Serves a router on a free port of the loopback interface.
+ * @param {import('../../src/routing.js').Router} router
+ * @param {string} [prefix]
+ * @param {import('../../src/routing.js').Visitor} [user]
  * @returns {Promise<{ url: string, close: () => Promise<void> }>} Its URL, and a function that stops it
  */
-export async function listen(app) {
-    const server = app.listen(0, '127.0.0.1');
+export async function listen(router, prefix = '/', user) {
+    const app = createRouter();
+    app.use(nodeMiddleware(bodyParser.json()));
+    if (user) {
+        app.use(async (c, next) => {
+            c.env.incoming.user = user;
+            await next();
+        });
+    }
+    app.route(prefix, router);
+    const server = createServer(listener(app)).listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
     const address = /** @type {import('node:net').AddressInfo} */ (server.address());
     return {

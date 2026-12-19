@@ -99,19 +99,19 @@ The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User
 
 The body of a request is read after the checks of basic authentication, of the two whitelists and of the CSRF token, where SillyTavern read it first. A request that these checks refuse is answered with their 401 or 403 also when its body cannot be read or is too large, where SillyTavern answered 400, 413 or 415.
 
-The answers of the routes under `/api/` lose their `ETag` header as the routes move from Express to Hono, and a request with `If-None-Match` then gets the whole answer where SillyTavern answered 304. The files of the app and of the user keep their `ETag`, and so do thumbnails.
+Regular API responses under `/api/` omit the `ETag` header. A request with `If-None-Match` can therefore get the whole response where SillyTavern answered 304. Pages, the browser bundle, static files, user files, downloads and thumbnails keep their validators.
 
-An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404 once its routes have moved. SillyTavern answered it as the address with one slash.
+An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404. SillyTavern answered it as the address with one slash.
 
 `POST /api/worldinfo/get` for a world file that holds only a number, such as `7`, answers that number as JSON with status 200. SillyTavern took the number for the status of the answer: `200` gave the text `OK`, and `7` gave a 500.
 
 A folder in the address of `/api/images/list/:folder` that cannot be decoded, such as `%E0%A4%A`, is still refused with 400 for `POST`, and gets 404 for other methods, where SillyTavern answered 400. With CORS on, the default, `OPTIONS` is answered by the CORS handling, as before.
 
-The routes that have moved are answered through `@hono/node-server`, which is stricter than SillyTavern about a request that is not well formed, and says less in one answer:
+The server uses `@hono/node-server` for all requests, including pages and files. Existing sessions and CSRF tokens stay valid.
 
 - A request whose `Host` header is not the name of a host (it has a space, a slash or a letter outside ASCII) gets 400 with no body. SillyTavern answered it. A request with no `Host` header, as HTTP/1.0 allows, is still answered.
-- A path with a backslash, or with a segment that is `.` or `..` written with `%2e`, gets 400 with no body. SillyTavern answered 404.
-- The answer to a `HEAD` request has no `Content-Length`.
+- A path with a backslash, or with a segment that is `.` or `..` written with `%2e`, gets 400 with no body before routing. SillyTavern could answer 403 or 404 for these paths. Remove dot segments and use forward slashes.
+- A `HEAD` request for an API response can omit `Content-Length`. Pages and files still include it when the length is known.
 
 Every multipart (`multipart/form-data`) upload now rejects a field name nested more than 10 levels deep (`a[b][c]…`) or with an array index above 1000 (`a[1001]`), and the request fails. Flatten such fields or send the data as JSON.
 
