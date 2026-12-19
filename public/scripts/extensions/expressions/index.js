@@ -429,7 +429,7 @@ async function setImage(img, path, fallback) {
     try {
         if (path) {
             await image.decode();
-            if (img.attr('src') === path) {
+            if (!power_user.reduced_motion && img.attr('src') === path) {
                 await image.animate([{ opacity: 0 }, { opacity: 1 }], 200).finished;
             }
         }

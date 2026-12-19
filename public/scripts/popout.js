@@ -9,7 +9,12 @@ export function removePopout(panel) {
 }
 
 /** Open a panel in the floating layer, or alongside the chat for lower-priority panels. */
-export function openPopout({ id = '', className = '', parent = document.getElementById('floating-panels') } = {}) {
+export function openPopout({
+    id = '',
+    className = '',
+    animate = true,
+    parent = document.getElementById('floating-panels'),
+} = {}) {
     const template = /** @type {HTMLTemplateElement} */ (document.getElementById('popout_template'));
     const panel = /** @type {HTMLDivElement} */ (template.content.firstElementChild.cloneNode(true));
     if (id) panel.id = id;
@@ -19,6 +24,7 @@ export function openPopout({ id = '', className = '', parent = document.getEleme
     close.addEventListener(
         'click',
         () => {
+            if (!animate) return removePopout(panel);
             panel.inert = true;
             $(panel)
                 .stop()
@@ -27,7 +33,7 @@ export function openPopout({ id = '', className = '', parent = document.getEleme
         { once: true },
     );
     parent.append(panel);
-    $(panel).css('opacity', 0).fadeTo(animation_duration, 1);
+    if (animate) $(panel).css('opacity', 0).fadeTo(animation_duration, 1);
     return panel;
 }
 

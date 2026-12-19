@@ -182,6 +182,9 @@ test('saved MovingUI positions are discarded and panels still open and close', a
     const filter = page.locator('#rm_group_members_filter');
     await expect(members).toContainText('Seraphina');
     await expect(filter).toHaveCount(1);
+    const searchBox = await filter.boundingBox();
+    const closeBox = await page.locator('#groupMemberListPopout .popout-close').boundingBox();
+    expect(searchBox.x + searchBox.width).toBeLessThan(closeBox.x);
     await filter.fill('no matching member');
     await expect(members).toHaveCount(0);
     await filter.blur();
@@ -216,6 +219,13 @@ test('the native sprite grip resizes the sprite only for the current session', a
     }
 
     const initial = await showSprite();
+    await page.locator('#expression-image').evaluate((image) => {
+        const animate = image.animate.bind(image);
+        image.animate = (...args) => {
+            image.setAttribute('data-animated', 'true');
+            return animate(...args);
+        };
+    });
     await page.mouse.move(initial.right - 4, initial.bottom - 4);
     await page.mouse.down();
     await page.mouse.move(initial.right - 84, initial.bottom - 84, { steps: 5 });
@@ -225,6 +235,7 @@ test('the native sprite grip resizes the sprite only for the current session', a
     const resized = await sprite.boundingBox();
     await setExpression(page, 'sadness');
     await expect(page.locator('#expression-image')).toHaveAttribute('data-sprite-filename', 'sadness.png');
+    await expect(page.locator('#expression-image')).not.toHaveAttribute('data-animated');
     expect(await sprite.boundingBox()).toEqual(resized);
     await page.evaluate(async () => {
         const { saveSettings } = await import('/script.js');
@@ -272,15 +283,27 @@ test('reopening the gallery keeps one drop handler and switching chat closes it'
     await refresh;
     await expect(gallery.locator('[title$=".png"]').first()).toBeVisible();
     expect(uploads).toBe(1);
-    await page.evaluate(async () => {
-        const { eventSource, event_types } = await import('/scripts/events.js');
-        await eventSource.emit(event_types.CHAT_CHANGED);
-    });
+    // Change chats while a refresh is in flight. Its response must not reopen the old gallery.
+    await page.route(
+        '**/api/images/list',
+        async (route) => {
+            await page.evaluate(async () => {
+                const { eventSource, event_types } = await import('/scripts/events.js');
+                await eventSource.emit(event_types.CHAT_CHANGED);
+            });
+            await route.continue();
+        },
+        { times: 1 },
+    );
+    await gallery.locator('.gallery-folder-input').fill('Landscapes');
+    await gallery.locator('[title="Change gallery folder"]').click();
+    await expect(page.getByText('Gallery folder changed to Landscapes')).toBeVisible();
     await expect(gallery).toHaveCount(0);
 });
 
 test.describe('touch screens', () => {
     test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+
     test('the enlarged avatar can be dismissed without hover', async ({ page, server }) => {
         server.changeSettings((s) => {
             s.power_user.auto_connect = false;
@@ -322,4 +345,21 @@ test('visual novel sprites update the live group image and keep the solo ID uniq
         await expect(sprite).toHaveAttribute('data-sprite-folder-name', 'Seraphina');
         await expect(page.locator('#expression-image')).toHaveCount(1);
     }
+});
+
+test('a chat refresh during close keeps Quick Replies in the chat bar', async ({ page, server }) => {
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = false;
+        s.power_user.reduced_motion = false;
+        s.extension_settings.quickReply.quickReplyEnabled = true;
+    });
+    await openApp(page);
+    await page.locator('#qr--popoutTrigger').click();
+    await page.locator('#qr--popout .popout-close').evaluate(async (button) => {
+        const { eventSource, event_types } = await import('/scripts/events.js');
+        button.click();
+        await eventSource.emit(event_types.CHAT_CHANGED);
+    });
+    await expect(page.locator('#qr--popoutTrigger')).toBeVisible();
+    await expect(page.locator('#qr--popout')).toHaveCount(0);
 });

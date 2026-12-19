@@ -47,7 +47,8 @@ export class ButtonUi {
     }
 
     renderPopout() {
-        this.dom = openPopout({ id: 'qr--popout', parent: document.body });
+        // Save the close immediately so a concurrent chat refresh sees the bar state.
+        this.dom = openPopout({ id: 'qr--popout', parent: document.body, animate: false });
         this.dom.addEventListener('close', () => {
             this.settings.isPopout = false;
             this.settings.save();
