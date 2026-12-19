@@ -49,5 +49,7 @@ test('bulk duplication shows the successful copy when another card has disappear
     await page.locator('#character_context_menu_duplicate').click();
 
     await expect(page.locator('.toast-error')).toContainText('default_Seraphina.png');
+    // The context menu is outside the character drawer, so choosing Duplicate closes it.
+    await page.locator('#rightNavDrawerIcon').click();
     await expect(page.locator('#rm_print_characters_block .avatar[title$="File: Bram_1.png"]')).toBeVisible();
 });
