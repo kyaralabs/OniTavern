@@ -1210,8 +1210,6 @@
     "Important:": "Quan trọng:",
     "sd_auto_auth_warning_1": "chạy giao diện người dùng web SD với",
     "sd_auto_auth_warning_2": "lá cờ! Máy chủ phải có thể truy cập được từ máy chủ SillyTavern.",
-    "sd_drawthings_url": "Ví dụ: {{drawthings_url}}",
-    "sd_drawthings_auth_txt": "chạy ứng dụng DrawThings với tính năng chuyển đổi API HTTP được bật trong giao diện người dùng! Máy chủ phải có thể truy cập được từ máy chủ SillyTavern.",
     "sd_vlad_url": "Ví dụ: {{vlad_url}}",
     "The server must be accessible from the SillyTavern host machine.": "Máy chủ phải có thể truy cập được từ máy chủ SillyTavern.",
     "These settings only apply to DALL-E 3": "Các cài đặt này chỉ áp dụng cho DALL-E 3",

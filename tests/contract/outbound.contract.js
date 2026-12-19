@@ -3,7 +3,7 @@
  * provider is the mock of `util/outbound.js`, so these tests also say what the server does when a visitor leaves
  * before the end.
  */
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { usePair } from './util/pair.js';
 
@@ -251,19 +251,13 @@ function answers(table) {
     };
 }
 
-describe('a picture or a video from a machine that makes it', () => {
+describe('a picture from a machine that makes it', () => {
     const servers = usePair();
     const WEB_UI = {
         path: '/api/sd/generate',
         json: { url: 'http://pictures.example', auth: 'ann:secret', prompt: 'a cat' },
     };
     const COMFY = { path: '/api/sd/comfy/generate', json: { url: 'http://pictures.example', prompt: '{"prompt":{}}' } };
-    const RUNPOD = {
-        path: '/api/sd/comfyrunpod/generate',
-        json: { url: 'http://pictures.example/v2/x', prompt: '{"prompt":{}}' },
-    };
-    const VIDEO = { path: '/api/sd/zai/generate-video', json: { prompt: 'a cat', model: 'model-1' } };
-
     /** @type {Map<unknown, AbortController>} What makes the visitor of each server leave */
     const leaving = new Map();
     /** @type {Set<unknown>} The mocks whose server has told the machine to stop */
@@ -289,14 +283,6 @@ describe('a picture or a video from a machine that makes it', () => {
                 requests.filter((request, index) => request.url !== requests[index - 1]?.url),
             )
         ).map((request) => `${request.method} ${new URL(request.url).pathname} ${request.state}`);
-
-    beforeAll(async () => {
-        const visitor = await servers.open();
-        for (const key of ['api_key_comfy_runpod', 'api_key_zai']) {
-            await visitor.same({ path: '/api/secrets/write', json: { key, value: `secret of ${key}` } }, 200);
-        }
-        await servers.pair.sameData();
-    });
 
     test('the web UI draws a picture: nobody tells it to stop', async () => {
         const visitor = await servers.open();
@@ -366,35 +352,5 @@ describe('a picture or a video from a machine that makes it', () => {
         await both(told);
 
         expect(await asked()).toEqual(['POST /prompt answered', 'GET /history/p1 dropped', 'POST /interrupt answered']);
-    });
-
-    test('the visitor leaves while ComfyUI draws on RunPod: the server cancels the job', async () => {
-        const visitor = await servers.open();
-        told.clear();
-        servers.pair.answerOutbound(
-            answers({
-                'POST /v2/x/run': () => ({ id: 'job1' }),
-                'GET /v2/x/status/job1': (mock) => (leaving.get(mock)?.abort(), HELD),
-                'POST /v2/x/cancel/job1': (mock) => (told.add(mock), {}),
-            }),
-        );
-        expect(await visitor.same(leaves(RUNPOD))).toMatchObject({ left: true, status: undefined });
-        await both(told);
-
-        expect(await asked()).toEqual([
-            'POST /v2/x/run answered',
-            'GET /v2/x/status/job1 dropped',
-            'POST /v2/x/cancel/job1 answered',
-        ]);
-    });
-
-    test('the visitor leaves before the video is accepted: the server stops asking', async () => {
-        const visitor = await servers.open();
-        servers.pair.answerOutbound(
-            answers({ 'POST /api/paas/v4/videos/generations': (mock) => (leaving.get(mock)?.abort(), HELD) }),
-        );
-        expect(await visitor.same(leaves(VIDEO))).toMatchObject({ left: true, status: undefined });
-
-        expect(await asked()).toEqual(['POST /api/paas/v4/videos/generations dropped']);
     });
 });

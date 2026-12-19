@@ -1212,8 +1212,6 @@
     "Important:": "Importante:",
     "sd_auto_auth_warning_1": "eseguire l'interfaccia utente Web SD con",
     "sd_auto_auth_warning_2": "bandiera! Il server deve essere accessibile dalla macchina host SillyTavern.",
-    "sd_drawthings_url": "Esempio: {{drawthings_url}}",
-    "sd_drawthings_auth_txt": "esegui l'app DrawThings con lo switch API HTTP abilitato nell'interfaccia utente! Il server deve essere accessibile dalla macchina host SillyTavern.",
     "sd_vlad_url": "Esempio: {{vlad_url}}",
     "The server must be accessible from the SillyTavern host machine.": "Il server deve essere accessibile dalla macchina host SillyTavern.",
     "These settings only apply to DALL-E 3": "Queste impostazioni si applicano solo a DALL-E 3",

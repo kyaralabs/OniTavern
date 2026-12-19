@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { provider } from '../util/outbound.js';
 import { usePair } from '../util/pair.js';
@@ -6,8 +6,6 @@ import { usePair } from '../util/pair.js';
 describe('Google AI Studio and Vertex AI', () => {
     const servers = usePair();
     const proxy = { reverse_proxy: 'https://proxy.example/', proxy_password: 'proxy-key' };
-    const studioJob = 'POST /v1beta/models/veo-3.1-generate-preview:predictLongRunning';
-    const video = { path: '/api/google/generate-video', json: { ...proxy, prompt: 'A cat', seed: 0, seconds: 2 } };
 
     /** @param {object} part */
     const candidate = (part) => ({ candidates: [{ content: { parts: [part] } }] });
@@ -100,72 +98,5 @@ describe('Google AI Studio and Vertex AI', () => {
         servers.pair.answerOutbound(provider({ [target]: [200, {}] }));
         await visitor.same({ path, json: vertex }, 500);
         await visitor.same({ path, json: { ...vertex, vertexai_auth_mode: 'full' } }, 500);
-    });
-
-    test('Studio polls the job and downloads the finished video', async () => {
-        const visitor = await servers.open();
-        const sample = { video: { uri: 'https://video.example/clip' } };
-        const response = { generateVideoResponse: { generatedSamples: [sample] } };
-        servers.pair.answerOutbound(
-            provider({
-                [studioJob]: [200, { name: 'operations/job' }],
-                'GET /v1beta/operations/job': [200, { done: true, response }],
-                'GET /clip': (_, reply) => void reply.end(Buffer.from([1, 2])),
-            }),
-        );
-        expect((await visitor.same(video, 200)).json).toEqual({ video: 'AQI=' });
-        expect(await servers.pair.sameOutbound()).toMatchObject([
-            { body: { parameters: { seed: 0, durationSeconds: 4 } } },
-            { method: 'GET', url: 'https://proxy.example/v1beta/operations/job' },
-            { method: 'GET', url: sample.video.uri },
-        ]);
-        servers.pair.answerOutbound(provider({ [studioJob]: [200, {}] }));
-        await visitor.same(video, 500);
-    });
-
-    test('Vertex returns the video bytes in the poll response', async () => {
-        const visitor = await servers.open();
-        const target = 'POST /v1/publishers/google/models/veo';
-        const response = { videos: [{ bytesBase64Encoded: 'AwQ=' }] };
-        servers.pair.answerOutbound(
-            provider({
-                [target + ':predictLongRunning']: [200, { name: 'jobs/1' }],
-                [target + ':fetchPredictOperation']: [200, { done: true, response }],
-            }),
-        );
-        const json = { ...video.json, model: 'veo', api: 'vertexai' };
-        expect((await visitor.same({ path: video.path, json }, 200)).json).toEqual({ video: 'AwQ=' });
-        expect(await servers.pair.sameOutbound()).toMatchObject([
-            { body: { parameters: { durationSeconds: 5 } } },
-            { method: 'POST', body: { operationName: 'jobs/1' } },
-        ]);
-    });
-
-    test('leaving before the video job is named stops the first poll', async () => {
-        const visitor = await servers.open();
-        servers.pair.answerOutbound(async (_, response, mock) => {
-            await mock.released;
-            response.end(JSON.stringify({ name: 'operations/job' }));
-        });
-        try {
-            const reply = await visitor.same(({ outbound }) => {
-                const controller = new AbortController();
-                void outbound.asked().then(() => controller.abort());
-                return { ...video, leave: controller.signal };
-            });
-            expect(reply.left).toBe(true);
-            await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
-        } finally {
-            servers.pair.eachSide(({ outbound }) => outbound.release());
-        }
-        // Wait until both servers have acted on the disconnect before counting requests.
-        await vi.waitFor(
-            () =>
-                servers.pair.eachSide(({ server }) =>
-                    expect(server.readOutput()).toContain('video generation aborted by client'),
-                ),
-            { timeout: 5000 },
-        );
-        expect(await servers.pair.sameOutbound()).toMatchObject([{ method: 'POST', state: 'answered' }]);
     });
 });

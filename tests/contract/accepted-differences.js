@@ -20,6 +20,15 @@ import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 
+// Leave these unset in the route probes. Only null entries may differ in the reference response.
+export const RETIRED_SECRET_KEYS = [
+    'api_key_stability',
+    'api_key_huggingface',
+    'api_key_bfl',
+    'api_key_falai',
+    'api_key_comfy_runpod',
+];
+
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
@@ -102,7 +111,7 @@ export const ACCEPTED_DIFFERENCES = [
         },
     },
     {
-        reason: 'Translate and the standalone search adapters no longer have secret keys.',
+        reason: 'Retired translation, search and image providers no longer have secret keys.',
         routes: /^POST \/api\/secrets\/read$/i,
         settle(reference) {
             const state = reference.body?.json;
@@ -120,6 +129,9 @@ export const ACCEPTED_DIFFERENCES = [
                 'api_key_tavily',
             ]) {
                 delete state[key];
+            }
+            for (const key of RETIRED_SECRET_KEYS) {
+                if (state[key] === null) delete state[key];
             }
             adjustJsonLength(reference, before);
         },
