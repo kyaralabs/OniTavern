@@ -3785,9 +3785,12 @@ class StreamingProcessor {
     }
 
     async onStartStreaming(text) {
-        const continueOnReasoning = !!(this.type === 'continue' && this.promptReasoning.prefixReasoning);
+        // A saved translation belongs to the original reasoning, before prompt-only regexes.
+        const extra = chat.at(-1)?.extra;
+        const reasoning = extra?.reasoning_display_text ? extra.reasoning : this.promptReasoning.prefixReasoning;
+        const continueOnReasoning = Boolean(this.type === 'continue' && reasoning);
         if (continueOnReasoning) {
-            this.reasoningHandler.initContinue(this.promptReasoning);
+            this.reasoningHandler.initContinue(this.promptReasoning, reasoning);
         }
 
         let messageId = -1;
@@ -3796,7 +3799,12 @@ class StreamingProcessor {
             this.sendTextarea.value = '';
             this.sendTextarea.dispatchEvent(new Event('input', { bubbles: true }));
         } else {
-            await saveReply({ type: this.type, getMessage: text, fromStreaming: true });
+            await saveReply({
+                type: this.type,
+                getMessage: text,
+                fromStreaming: true,
+                reasoning: this.reasoningHandler.reasoning,
+            });
             messageId = chat.length - 1;
             await this.#checkDomElements(messageId, continueOnReasoning);
             this.markUIGenStarted();
@@ -3883,7 +3891,7 @@ class StreamingProcessor {
             }
 
             const formattedText = messageFormatting(
-                processedText,
+                chat[messageId].extra.display_text ?? processedText,
                 chat[messageId].name,
                 chat[messageId].is_system,
                 chat[messageId].is_user,
