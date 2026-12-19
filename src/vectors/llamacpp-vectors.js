@@ -44,15 +44,3 @@ export async function getLlamaCppBatchVector(texts, apiUrl, directories) {
     const vectors = data.data.map((x) => x.embedding);
     return vectors;
 }
-
-/**
- * Gets the vector for the given text from LlamaCpp
- * @param {string} text - The text to get the vector for
- * @param {string} apiUrl - The API URL
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
- * @returns {Promise<number[]>} - The vector for the text
- */
-export async function getLlamaCppVector(text, apiUrl, directories) {
-    const vectors = await getLlamaCppBatchVector([text], apiUrl, directories);
-    return vectors[0];
-}

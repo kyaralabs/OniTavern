@@ -46,17 +46,3 @@ export async function getOllamaBatchVector(texts, apiUrl, model, keep, directori
 
     return data.embeddings;
 }
-
-/**
- * Gets the vector for the given text from Ollama
- * @param {string} text - The text to get the vector for
- * @param {string} apiUrl - The API URL
- * @param {string} model - The model to use
- * @param {boolean} keep - Keep the model loaded in memory
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
- * @returns {Promise<number[]>} - The vector for the text
- */
-export async function getOllamaVector(text, apiUrl, model, keep, directories) {
-    const vectors = await getOllamaBatchVector([text], apiUrl, model, keep, directories);
-    return vectors[0];
-}

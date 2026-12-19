@@ -2,17 +2,17 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import vectra from 'vectra';
-import express from 'express';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import sanitize from 'sanitize-filename';
 
-import { getNomicAIBatchVector, getNomicAIVector } from '../vectors/nomicai-vectors.js';
-import { getOpenAIVector, getOpenAIBatchVector } from '../vectors/openai-vectors.js';
-import { getMakerSuiteVector, getMakerSuiteBatchVector } from '../vectors/google-vectors.js';
-import { getVertexVector, getVertexBatchVector } from '../vectors/google-vectors.js';
-import { getCohereVector, getCohereBatchVector } from '../vectors/cohere-vectors.js';
-import { getLlamaCppVector, getLlamaCppBatchVector } from '../vectors/llamacpp-vectors.js';
-import { getVllmVector, getVllmBatchVector } from '../vectors/vllm-vectors.js';
-import { getOllamaVector, getOllamaBatchVector } from '../vectors/ollama-vectors.js';
+import { createRouter, getBody, getQuery, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.js';
+import { getOpenAIBatchVector } from '../vectors/openai-vectors.js';
+import { getMakerSuiteBatchVector, getVertexBatchVector } from '../vectors/google-vectors.js';
+import { getCohereBatchVector } from '../vectors/cohere-vectors.js';
+import { getLlamaCppBatchVector } from '../vectors/llamacpp-vectors.js';
+import { getVllmBatchVector } from '../vectors/vllm-vectors.js';
+import { getOllamaBatchVector } from '../vectors/ollama-vectors.js';
 
 // Don't forget to add new sources to the SOURCES array
 const SOURCES = [
@@ -40,73 +40,21 @@ const SOURCES = [
 const REMOVED_SOURCES = ['transformers', 'extras', 'webllm'];
 
 /**
- * Reads the vector source of a request, or sends a 400 response if it is missing, unknown or no longer supported.
- * @param {import('express').Request} req - Express request object
- * @param {import('express').Response} res - Express response object
- * @returns {string|null} The source, or null if the request was rejected
+ * @param {import('../routing.js').Context} c
+ * @returns {string | Response} The source or the response explaining its rejection
  */
-function readSource(req, res) {
-    const source = String(req.body.source ?? '');
+function readSource(c) {
+    const source = String(getBody(c).source ?? '');
 
     if (REMOVED_SOURCES.includes(source)) {
-        res.status(400).send(`Vector source "${source}" is no longer supported`);
-        return null;
+        return send(c, `Vector source "${source}" is no longer supported`, 400);
     }
 
     if (!SOURCES.includes(source)) {
-        res.status(400).send('Unknown vector source');
-        return null;
+        return send(c, 'Unknown vector source', 400);
     }
 
     return source;
-}
-
-/**
- * Gets the vector for the given text from the given source.
- * @param {string} source - The source of the vector
- * @param {Object} sourceSettings - Settings for the source, if it needs any
- * @param {string} text - The text to get the vector for
- * @param {boolean} isQuery - If the text is a query for embedding search
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
- * @returns {Promise<number[]>} - The vector for the text
- */
-async function getVector(source, sourceSettings, text, isQuery, directories) {
-    switch (source) {
-        case 'nomicai':
-            return getNomicAIVector(text, source, directories);
-        case 'togetherai':
-        case 'mistral':
-        case 'openai':
-            return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'electronhub':
-            return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'openrouter':
-            return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'palm':
-            return getMakerSuiteVector(text, sourceSettings.model, sourceSettings.request);
-        case 'vertexai':
-            return getVertexVector(text, sourceSettings.model, sourceSettings.request);
-        case 'cohere':
-            return getCohereVector(text, isQuery, directories, sourceSettings.model);
-        case 'llamacpp':
-            return getLlamaCppVector(text, sourceSettings.apiUrl, directories);
-        case 'vllm':
-            return getVllmVector(text, sourceSettings.apiUrl, sourceSettings.model, directories);
-        case 'ollama':
-            return getOllamaVector(text, sourceSettings.apiUrl, sourceSettings.model, sourceSettings.keep, directories);
-        case 'koboldcpp':
-            return sourceSettings.embeddings[text];
-        case 'chutes':
-            return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'nanogpt':
-            return getOpenAIVector(text, source, directories, sourceSettings.model);
-        case 'siliconflow':
-            return getOpenAIVector(text, source, directories, sourceSettings.model, sourceSettings.urlOverride);
-        case 'workers_ai':
-            return getOpenAIVector(text, source, directories, sourceSettings.model, sourceSettings.urlOverride);
-    }
-
-    throw new Error(`Unknown vector source ${source}`);
 }
 
 /**
@@ -119,143 +67,81 @@ async function getVector(source, sourceSettings, text, isQuery, directories) {
  * @returns {Promise<number[][]>} - The array of vectors for the texts
  */
 async function getBatchVector(source, sourceSettings, texts, isQuery, directories) {
-    const batchSize = 10;
-    const batches = Array(Math.ceil(texts.length / batchSize))
-        .fill(undefined)
-        .map((_, i) => texts.slice(i * batchSize, i * batchSize + batchSize));
-
-    let results = [];
-    for (let batch of batches) {
-        switch (source) {
-            case 'nomicai':
-                results.push(...(await getNomicAIBatchVector(batch, source, directories)));
-                break;
-            case 'togetherai':
-            case 'mistral':
-            case 'openai':
-                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'electronhub':
-                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'openrouter':
-                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'palm':
-                results.push(...(await getMakerSuiteBatchVector(batch, sourceSettings.model, sourceSettings.request)));
-                break;
-            case 'vertexai':
-                results.push(...(await getVertexBatchVector(batch, sourceSettings.model, sourceSettings.request)));
-                break;
-            case 'cohere':
-                results.push(...(await getCohereBatchVector(batch, isQuery, directories, sourceSettings.model)));
-                break;
-            case 'llamacpp':
-                results.push(...(await getLlamaCppBatchVector(batch, sourceSettings.apiUrl, directories)));
-                break;
-            case 'vllm':
-                results.push(
-                    ...(await getVllmBatchVector(batch, sourceSettings.apiUrl, sourceSettings.model, directories)),
-                );
-                break;
-            case 'ollama':
-                results.push(
-                    ...(await getOllamaBatchVector(
-                        batch,
-                        sourceSettings.apiUrl,
-                        sourceSettings.model,
-                        sourceSettings.keep,
-                        directories,
-                    )),
-                );
-                break;
-            case 'koboldcpp':
-                results.push(...texts.map((x) => sourceSettings.embeddings[x]));
-                break;
-            case 'chutes':
-                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'nanogpt':
-                results.push(...(await getOpenAIBatchVector(batch, source, directories, sourceSettings.model)));
-                break;
-            case 'siliconflow':
-                results.push(
-                    ...(await getOpenAIBatchVector(
-                        batch,
-                        source,
-                        directories,
-                        sourceSettings.model,
-                        sourceSettings.urlOverride,
-                    )),
-                );
-                break;
-            case 'workers_ai':
-                results.push(
-                    ...(await getOpenAIBatchVector(
-                        batch,
-                        source,
-                        directories,
-                        sourceSettings.model,
-                        sourceSettings.urlOverride,
-                    )),
-                );
-                break;
-            default:
-                throw new Error(`Unknown vector source ${source}`);
-        }
+    switch (source) {
+        case 'nomicai':
+            return getNomicAIBatchVector(texts, source, directories);
+        case 'togetherai':
+        case 'mistral':
+        case 'openai':
+        case 'electronhub':
+        case 'openrouter':
+        case 'chutes':
+        case 'nanogpt':
+        case 'siliconflow':
+        case 'workers_ai':
+            return getOpenAIBatchVector(texts, source, directories, sourceSettings.model, sourceSettings.urlOverride);
+        case 'palm':
+            return getMakerSuiteBatchVector(texts, sourceSettings.model, sourceSettings.request);
+        case 'vertexai':
+            return getVertexBatchVector(texts, sourceSettings.model, sourceSettings.request);
+        case 'cohere':
+            return getCohereBatchVector(texts, isQuery, directories, sourceSettings.model);
+        case 'llamacpp':
+            return getLlamaCppBatchVector(texts, sourceSettings.apiUrl, directories);
+        case 'vllm':
+            return getVllmBatchVector(texts, sourceSettings.apiUrl, sourceSettings.model, directories);
+        case 'ollama':
+            return getOllamaBatchVector(
+                texts,
+                sourceSettings.apiUrl,
+                sourceSettings.model,
+                sourceSettings.keep,
+                directories,
+            );
+        case 'koboldcpp':
+            return texts.map((text) => sourceSettings.embeddings[text]);
+        default:
+            throw new Error(`Unknown vector source ${source}`);
     }
-
-    return results;
 }
 
 /**
- * Extracts settings for the vectorization sources from the HTTP request headers.
- * @param {string} source - Which source to extract settings for.
- * @param {object} request - The HTTP request object.
- * @returns {object} - An object that can be used as `sourceSettings` in functions that take that parameter.
+ * @param {string} source
+ * @param {import('../routing.js').Context} c
+ * @returns {object} Settings for the selected embedding provider
  */
-function getSourceSettings(source, request) {
+function getSourceSettings(source, c) {
+    const body = getBody(c);
     switch (source) {
         case 'togetherai':
-            return {
-                model: String(request.body.model),
-            };
         case 'openai':
-            return {
-                model: String(request.body.model),
-            };
-        case 'electronhub':
-            return {
-                model: String(request.body.model || 'text-embedding-3-small'),
-            };
-        case 'openrouter':
-            return {
-                model: String(request.body.model) || 'openai/text-embedding-3-large',
-            };
         case 'cohere':
-            return {
-                model: String(request.body.model),
-            };
+            return { model: String(body.model) };
+        case 'electronhub':
+        case 'nanogpt':
+            return { model: String(body.model || 'text-embedding-3-small') };
+        case 'openrouter':
+            return { model: String(body.model) || 'openai/text-embedding-3-large' };
         case 'llamacpp':
             return {
-                apiUrl: String(request.body.apiUrl),
+                apiUrl: String(body.apiUrl),
             };
         case 'vllm':
             return {
-                apiUrl: String(request.body.apiUrl),
-                model: String(request.body.model),
+                apiUrl: String(body.apiUrl),
+                model: String(body.model),
             };
         case 'ollama':
             return {
-                apiUrl: String(request.body.apiUrl),
-                model: String(request.body.model),
-                keep: Boolean(request.body.keep),
+                apiUrl: String(body.apiUrl),
+                model: String(body.model),
+                keep: Boolean(body.keep),
             };
         case 'palm':
         case 'vertexai':
             return {
-                model: String(request.body.model || 'text-embedding-005'),
-                request: request, // Pass the request object to get API key and URL
+                model: String(body.model || 'text-embedding-005'),
+                request: { user: getUser(c), body },
             };
         case 'mistral':
             return {
@@ -267,26 +153,22 @@ function getSourceSettings(source, request) {
             };
         case 'koboldcpp':
             return {
-                model: String(request.body.model),
-                embeddings: request.body.embeddings ?? {},
+                model: String(body.model),
+                embeddings: body.embeddings ?? {},
             };
         case 'chutes':
             return {
-                model: String(request.body.model || 'chutes-qwen-qwen3-embedding-8b'),
-            };
-        case 'nanogpt':
-            return {
-                model: String(request.body.model || 'text-embedding-3-small'),
+                model: String(body.model || 'chutes-qwen-qwen3-embedding-8b'),
             };
         case 'siliconflow':
             return {
-                model: String(request.body.model || 'Qwen/Qwen3-Embedding-0.6B'),
-                urlOverride: request.body.siliconflow_endpoint === 'cn' ? 'https://api.siliconflow.cn/v1' : null,
+                model: String(body.model || 'Qwen/Qwen3-Embedding-0.6B'),
+                urlOverride: body.siliconflow_endpoint === 'cn' ? 'https://api.siliconflow.cn/v1' : null,
             };
         case 'workers_ai': {
-            const accountId = String(request.body.workers_ai_account_id || '').trim();
+            const accountId = String(body.workers_ai_account_id || '').trim();
             return {
-                model: String(request.body.model || '@cf/baai/bge-m3'),
+                model: String(body.model || '@cf/baai/bge-m3'),
                 urlOverride: accountId
                     ? `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`
                     : null,
@@ -298,15 +180,6 @@ function getSourceSettings(source, request) {
 }
 
 /**
- * Gets the model scope for the source.
- * @param {object} sourceSettings - The settings for the source
- * @returns {string} The model scope for the source
- */
-function getModelScope(sourceSettings) {
-    return sourceSettings?.model || '';
-}
-
-/**
  * Gets the index for the vector collection
  * @param {import('../users.js').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
@@ -315,7 +188,7 @@ function getModelScope(sourceSettings) {
  * @returns {Promise<vectra.LocalIndex>} - The index for the collection
  */
 async function getIndex(directories, collectionId, source, sourceSettings) {
-    const model = getModelScope(sourceSettings);
+    const model = sourceSettings.model || '';
     const pathToFile = path.join(directories.vectors, sanitize(source), sanitize(collectionId), sanitize(model));
     const store = new vectra.LocalIndex(pathToFile);
 
@@ -339,13 +212,12 @@ async function insertVectorItems(directories, collectionId, source, sourceSettin
 
     await store.beginUpdate();
 
-    const vectors = await getBatchVector(
-        source,
-        sourceSettings,
-        items.map((x) => x.text),
-        false,
-        directories,
-    );
+    const batchSize = 10;
+    const vectors = [];
+    for (let offset = 0; offset < items.length; offset += batchSize) {
+        const texts = items.slice(offset, offset + batchSize).map((item) => item.text);
+        vectors.push(...(await getBatchVector(source, sourceSettings, texts, false, directories)));
+    }
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -407,7 +279,7 @@ async function deleteVectorItems(directories, collectionId, source, sourceSettin
  */
 async function queryCollection(directories, collectionId, source, sourceSettings, searchText, topK, threshold) {
     const store = await getIndex(directories, collectionId, source, sourceSettings);
-    const vector = await getVector(source, sourceSettings, searchText, true, directories);
+    const [vector] = await getBatchVector(source, sourceSettings, [searchText], true, directories);
 
     const result = await store.queryItems(vector, topK);
     const metadata = result.filter((x) => x.score >= threshold).map((x) => x.item.metadata);
@@ -428,7 +300,7 @@ async function queryCollection(directories, collectionId, source, sourceSettings
  * @returns {Promise<Record<string, { hashes: number[], metadata: object[] }>>} - The top K results from each collection
  */
 async function multiQueryCollection(directories, collectionIds, source, sourceSettings, searchText, topK, threshold) {
-    const vector = await getVector(source, sourceSettings, searchText, true, directories);
+    const [vector] = await getBatchVector(source, sourceSettings, [searchText], true, directories);
     const results = [];
 
     for (const collectionId of collectionIds) {
@@ -461,55 +333,56 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
 }
 
 /**
- * Performs a request to regenerate the index if it is corrupted.
- * @param {import('express').Request} req Express request object
- * @param {import('express').Response} res Express response object
- * @param {Error} error Error object
- * @returns {Promise<any>} Promise
+ * @param {import('../routing.js').Context} c
+ * @param {unknown} error
  */
-async function regenerateCorruptedIndexErrorHandler(req, res, error) {
-    if (error instanceof SyntaxError && !req.query.regenerated) {
-        const collectionId = String(req.body.collectionId);
-        const source = String(req.body.source);
-        const sourceSettings = getSourceSettings(source, req);
+async function handleIndexError(c, error) {
+    if (error instanceof SyntaxError && !getQuery(c).regenerated) {
+        const body = getBody(c);
+        const collectionId = String(body.collectionId);
+        const source = String(body.source);
+        const sourceSettings = getSourceSettings(source, c);
 
         if (collectionId && source) {
-            const index = await getIndex(req.user.directories, collectionId, source, sourceSettings);
+            const index = await getIndex(getUser(c).directories, collectionId, source, sourceSettings);
             const exists = await index.isIndexCreated();
 
             if (exists) {
                 const path = index.folderPath;
                 console.warn(`Corrupted index detected at ${path}, regenerating...`);
                 await index.deleteIndex();
-                return res.redirect(307, req.originalUrl + '?regenerated=true');
+                // Keep the full original URL and Express's content negotiation for the redirect.
+                c.env.outgoing.redirect(307, c.env.incoming.originalUrl + '?regenerated=true');
+                return RESPONSE_ALREADY_SENT;
             }
         }
     }
 
     console.error(error);
-    return res.sendStatus(500);
+    return sendStatus(c, 500);
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/query', async (req, res) => {
+router.post('/query', async (c) => {
     try {
-        if (!req.body.collectionId || !req.body.searchText) {
-            return res.sendStatus(400);
+        const body = getBody(c);
+        if (!body.collectionId || !body.searchText) {
+            return sendStatus(c, 400);
         }
 
-        const collectionId = String(req.body.collectionId);
-        const searchText = String(req.body.searchText);
-        const topK = Number(req.body.topK) || 10;
-        const threshold = Number(req.body.threshold) || 0.0;
-        const source = readSource(req, res);
-        if (!source) {
-            return;
+        const collectionId = String(body.collectionId);
+        const searchText = String(body.searchText);
+        const topK = Number(body.topK) || 10;
+        const threshold = Number(body.threshold) || 0.0;
+        const source = readSource(c);
+        if (typeof source !== 'string') {
+            return source;
         }
-        const sourceSettings = getSourceSettings(source, req);
+        const sourceSettings = getSourceSettings(source, c);
 
         const results = await queryCollection(
-            req.user.directories,
+            getUser(c).directories,
             collectionId,
             source,
             sourceSettings,
@@ -517,30 +390,31 @@ router.post('/query', async (req, res) => {
             topK,
             threshold,
         );
-        return res.json(results);
+        return sendJson(c, results);
     } catch (error) {
-        return regenerateCorruptedIndexErrorHandler(req, res, error);
+        return handleIndexError(c, error);
     }
 });
 
-router.post('/query-multi', async (req, res) => {
+router.post('/query-multi', async (c) => {
     try {
-        if (!Array.isArray(req.body.collectionIds) || !req.body.searchText) {
-            return res.sendStatus(400);
+        const body = getBody(c);
+        if (!Array.isArray(body.collectionIds) || !body.searchText) {
+            return sendStatus(c, 400);
         }
 
-        const collectionIds = req.body.collectionIds.map((x) => String(x));
-        const searchText = String(req.body.searchText);
-        const topK = Number(req.body.topK) || 10;
-        const threshold = Number(req.body.threshold) || 0.0;
-        const source = readSource(req, res);
-        if (!source) {
-            return;
+        const collectionIds = body.collectionIds.map((x) => String(x));
+        const searchText = String(body.searchText);
+        const topK = Number(body.topK) || 10;
+        const threshold = Number(body.threshold) || 0.0;
+        const source = readSource(c);
+        if (typeof source !== 'string') {
+            return source;
         }
-        const sourceSettings = getSourceSettings(source, req);
+        const sourceSettings = getSourceSettings(source, c);
 
         const results = await multiQueryCollection(
-            req.user.directories,
+            getUser(c).directories,
             collectionIds,
             source,
             sourceSettings,
@@ -548,112 +422,113 @@ router.post('/query-multi', async (req, res) => {
             topK,
             threshold,
         );
-        return res.json(results);
+        return sendJson(c, results);
     } catch (error) {
-        return regenerateCorruptedIndexErrorHandler(req, res, error);
+        return handleIndexError(c, error);
     }
 });
 
-router.post('/insert', async (req, res) => {
+router.post('/insert', async (c) => {
     try {
-        if (!Array.isArray(req.body.items) || !req.body.collectionId) {
-            return res.sendStatus(400);
+        const body = getBody(c);
+        if (!Array.isArray(body.items) || !body.collectionId) {
+            return sendStatus(c, 400);
         }
 
-        const collectionId = String(req.body.collectionId);
-        const items = req.body.items.map((x) => ({ hash: x.hash, text: x.text, index: x.index }));
-        const source = readSource(req, res);
-        if (!source) {
-            return;
+        const collectionId = String(body.collectionId);
+        const items = body.items.map((x) => ({ hash: x.hash, text: x.text, index: x.index }));
+        const source = readSource(c);
+        if (typeof source !== 'string') {
+            return source;
         }
-        const sourceSettings = getSourceSettings(source, req);
+        const sourceSettings = getSourceSettings(source, c);
 
-        await insertVectorItems(req.user.directories, collectionId, source, sourceSettings, items);
-        return res.sendStatus(200);
+        await insertVectorItems(getUser(c).directories, collectionId, source, sourceSettings, items);
+        return sendStatus(c, 200);
     } catch (error) {
-        return regenerateCorruptedIndexErrorHandler(req, res, error);
+        return handleIndexError(c, error);
     }
 });
 
-router.post('/list', async (req, res) => {
+router.post('/list', async (c) => {
     try {
-        if (!req.body.collectionId) {
-            return res.sendStatus(400);
+        const body = getBody(c);
+        if (!body.collectionId) {
+            return sendStatus(c, 400);
         }
 
-        const collectionId = String(req.body.collectionId);
-        const source = readSource(req, res);
-        if (!source) {
-            return;
+        const collectionId = String(body.collectionId);
+        const source = readSource(c);
+        if (typeof source !== 'string') {
+            return source;
         }
-        const sourceSettings = getSourceSettings(source, req);
+        const sourceSettings = getSourceSettings(source, c);
 
-        const hashes = await getSavedHashes(req.user.directories, collectionId, source, sourceSettings);
-        return res.json(hashes);
+        const hashes = await getSavedHashes(getUser(c).directories, collectionId, source, sourceSettings);
+        return sendJson(c, hashes);
     } catch (error) {
-        return regenerateCorruptedIndexErrorHandler(req, res, error);
+        return handleIndexError(c, error);
     }
 });
 
-router.post('/delete', async (req, res) => {
+router.post('/delete', async (c) => {
     try {
-        if (!Array.isArray(req.body.hashes) || !req.body.collectionId) {
-            return res.sendStatus(400);
+        const body = getBody(c);
+        if (!Array.isArray(body.hashes) || !body.collectionId) {
+            return sendStatus(c, 400);
         }
 
-        const collectionId = String(req.body.collectionId);
-        const hashes = req.body.hashes.map((x) => Number(x));
-        const source = readSource(req, res);
-        if (!source) {
-            return;
+        const collectionId = String(body.collectionId);
+        const hashes = body.hashes.map((x) => Number(x));
+        const source = readSource(c);
+        if (typeof source !== 'string') {
+            return source;
         }
-        const sourceSettings = getSourceSettings(source, req);
+        const sourceSettings = getSourceSettings(source, c);
 
-        await deleteVectorItems(req.user.directories, collectionId, source, sourceSettings, hashes);
-        return res.sendStatus(200);
+        await deleteVectorItems(getUser(c).directories, collectionId, source, sourceSettings, hashes);
+        return sendStatus(c, 200);
     } catch (error) {
-        return regenerateCorruptedIndexErrorHandler(req, res, error);
+        return handleIndexError(c, error);
     }
 });
 
-router.post('/purge-all', async (req, res) => {
-    try {
-        for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
-            const sourcePath = path.join(req.user.directories.vectors, sanitize(source));
-            if (!fs.existsSync(sourcePath)) {
-                continue;
-            }
-            await fs.promises.rm(sourcePath, { recursive: true });
-            console.info(`Deleted vector source store at ${sourcePath}`);
+/**
+ * @param {import('../users.js').UserDirectoryList} directories
+ * @param {string} [collectionId] Omit to delete every collection
+ */
+async function purge(directories, collectionId) {
+    for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
+        const sourcePath = path.join(directories.vectors, source, sanitize(collectionId ?? ''));
+        if (!fs.existsSync(sourcePath)) {
+            continue;
         }
+        await fs.promises.rm(sourcePath, { recursive: true });
+        console.info(`Deleted vector ${collectionId === undefined ? 'source store' : 'index'} at ${sourcePath}`);
+    }
+}
 
-        return res.sendStatus(200);
+router.post('/purge-all', async (c) => {
+    try {
+        await purge(getUser(c).directories);
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/purge', async (req, res) => {
+router.post('/purge', async (c) => {
     try {
-        if (!req.body.collectionId) {
-            return res.sendStatus(400);
+        const { collectionId } = getBody(c);
+        if (!collectionId) {
+            return sendStatus(c, 400);
         }
 
-        const collectionId = String(req.body.collectionId);
-
-        for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
-            const sourcePath = path.join(req.user.directories.vectors, sanitize(source), sanitize(collectionId));
-            if (!fs.existsSync(sourcePath)) {
-                continue;
-            }
-            await fs.promises.rm(sourcePath, { recursive: true });
-            console.info(`Deleted vector index at ${sourcePath}`);
-        }
-
-        return res.sendStatus(200);
+        await purge(getUser(c).directories, String(collectionId));
+        return sendStatus(c, 200);
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
