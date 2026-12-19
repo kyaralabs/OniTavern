@@ -1,11 +1,11 @@
 import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
-import express from 'express';
 import crypto from 'node:crypto';
 import util from 'node:util';
 import urlJoin from 'url-join';
 import lodash from 'lodash';
 
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.js';
 import { delay, disconnectSignal, getConfigValue, trimTrailingSlash } from '../util.js';
@@ -36,7 +36,15 @@ function createCompleteWavFile(pcmData, sampleRate) {
     return Buffer.concat([header, pcmData]);
 }
 
-// Vertex AI authentication helper functions
+/**
+ * The Google helpers also serve vectors and chat completions.
+ * @param {import('../routing.js').Context} c
+ */
+function googleRequest(c) {
+    return { user: getUser(c), body: getBody(c) };
+}
+
+/** @param {ReturnType<typeof googleRequest>} request */
 export async function getVertexAIAuth(request) {
     const authMode = request.body.vertexai_auth_mode || 'express';
 
@@ -155,7 +163,7 @@ export function getProjectIdFromServiceAccount(serviceAccount) {
 
 /**
  * Generates Google API URL and headers based on request configuration
- * @param {express.Request} request Express request object
+ * @param {ReturnType<typeof googleRequest>} request
  * @param {string} model Model name to use
  * @param {string} endpoint API endpoint (default: 'generateContent')
  * @returns {Promise<{url: string, headers: object, apiName: string, baseUrl: string, safetySettings: object[]}>} URL, headers, and API name
@@ -232,10 +240,11 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
     return { url, headers, apiName, baseUrl, safetySettings };
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/caption-image', async (request, response) => {
+router.post('/caption-image', async (c) => {
     try {
+        const request = googleRequest(c);
         const mimeType = request.body.image.split(';')[0].split(':')[1];
         const base64Data = request.body.image.split(',')[1];
         const model = request.body.model || 'gemini-2.0-flash';
@@ -270,7 +279,7 @@ router.post('/caption-image', async (request, response) => {
         if (!result.ok) {
             const error = await result.json();
             console.error(`${apiName} API returned error: ${result.status} ${result.statusText}`, error);
-            return response.status(500).send({ error: true });
+            return sendJson(c, { error: true }, 500);
         }
 
         /** @type {any} */
@@ -279,22 +288,22 @@ router.post('/caption-image', async (request, response) => {
 
         const candidates = data?.candidates;
         if (!candidates) {
-            return response.status(500).send('No candidates found, image was most likely filtered.');
+            return send(c, 'No candidates found, image was most likely filtered.', 500);
         }
 
         const caption = candidates[0].content.parts[0].text;
         if (!caption) {
-            return response.status(500).send('No caption found');
+            return send(c, 'No caption found', 500);
         }
 
-        return response.json({ caption });
+        return sendJson(c, { caption });
     } catch (error) {
         console.error(error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
 
-router.post('/list-native-voices', async (_, response) => {
+router.post('/list-native-voices', (c) => {
     try {
         // Hardcoded Gemini native TTS voices from official documentation
         // Source: https://ai.google.dev/gemini-api/docs/speech-generation#voices
@@ -330,15 +339,16 @@ router.post('/list-native-voices', async (_, response) => {
             { name: 'Sadaltager', voice_id: 'Sadaltager', lang: 'en-US', description: 'Knowledgeable' },
             { name: 'Sulafat', voice_id: 'Sulafat', lang: 'en-US', description: 'Warm' },
         ];
-        return response.json({ voices });
+        return sendJson(c, { voices });
     } catch (error) {
         console.error('Failed to return Google TTS voices:', error);
-        response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/generate-native-tts', async (request, response) => {
+router.post('/generate-native-tts', async (c) => {
     try {
+        const request = googleRequest(c);
         const { text, voice, model } = request.body;
         const { url, headers, apiName, safetySettings } = await getGoogleApiConfig(request, model);
 
@@ -374,7 +384,7 @@ router.post('/generate-native-tts', async (request, response) => {
             const errorText = await result.text();
             console.error(`${apiName} TTS API error: ${result.status} ${result.statusText}`, errorText);
             const errorMessage = JSON.parse(errorText).error?.message || 'TTS generation failed.';
-            return response.status(result.status).json({ error: errorMessage });
+            return sendJson(c, { error: errorMessage }, result.status);
         }
 
         /** @type {any} */
@@ -384,39 +394,28 @@ router.post('/generate-native-tts', async (request, response) => {
         const mimeType = audioPart?.inlineData?.mimeType;
 
         if (!audioData) {
-            return response.status(500).json({ error: 'No audio data found in response' });
+            return sendJson(c, { error: 'No audio data found in response' }, 500);
         }
 
         const audioBuffer = Buffer.from(audioData, 'base64');
 
-        //If the audio is raw PCM, wrap it in a WAV header and send it.
+        // Wrap raw PCM in a WAV header and pass other formats through unchanged.
         if (mimeType && mimeType.toLowerCase().includes('audio/l16')) {
             const rateMatch = mimeType.match(/rate=(\d+)/);
             const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-            const pcmData = audioBuffer;
-
-            // Create a complete, playable WAV file buffer.
-            const wavBuffer = createCompleteWavFile(pcmData, sampleRate);
-
-            // Send the WAV file directly to the browser. This is much faster.
-            response.setHeader('Content-Type', 'audio/wav');
-            return response.send(wavBuffer);
+            return c.body(createCompleteWavFile(audioBuffer, sampleRate), 200, { 'Content-Type': 'audio/wav' });
         }
 
-        // Fallback for any other audio format Google might send in the future.
-        response.setHeader('Content-Type', mimeType || 'application/octet-stream');
-        response.send(audioBuffer);
+        return c.body(audioBuffer, 200, { 'Content-Type': mimeType || 'application/octet-stream' });
     } catch (error) {
         console.error('Google TTS generation failed:', error);
-        if (!response.headersSent) {
-            return response.status(500).json({ error: 'Internal server error during TTS generation' });
-        }
-        return response.end();
+        return sendJson(c, { error: 'Internal server error during TTS generation' }, 500);
     }
 });
 
-router.post('/generate-image', async (request, response) => {
+router.post('/generate-image', async (c) => {
     try {
+        const request = googleRequest(c);
         const model = request.body.model || 'imagen-3.0-generate-002';
         const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'predict');
 
@@ -461,7 +460,7 @@ router.post('/generate-image', async (request, response) => {
         if (!result.ok) {
             const errorText = await result.text();
             console.warn(`${apiName} image generation error: ${result.status} ${result.statusText}`, errorText);
-            return response.status(500).send('Image generation request failed');
+            return send(c, 'Image generation request failed', 500);
         }
 
         /** @type {any} */
@@ -470,30 +469,26 @@ router.post('/generate-image', async (request, response) => {
 
         if (!imagePart) {
             console.warn(`${apiName} image generation error: No image data found in response`);
-            return response.status(500).send('No image data found in response');
+            return send(c, 'No image data found in response', 500);
         }
 
-        return response.send({ image: imagePart });
+        return sendJson(c, { image: imagePart });
     } catch (error) {
         console.error('Google Image generation failed:', error);
-        if (!response.headersSent) {
-            return response.sendStatus(500);
-        }
-        return response.end();
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/generate-video', async (request, response) => {
+router.post('/generate-video', async (c) => {
     try {
-        const signal = disconnectSignal(response);
+        const request = googleRequest(c);
+        const signal = disconnectSignal(c.env.outgoing);
 
         const model = request.body.model || 'veo-3.1-generate-preview';
         const { url, headers, apiName, baseUrl } = await getGoogleApiConfig(request, model, 'predictLongRunning');
         const useVertexAi = request.body.api === 'vertexai';
 
         const isVeo3 = /veo-3/.test(model);
-        const lowerBound = isVeo3 ? 4 : 5;
-        const upperBound = isVeo3 ? 8 : 8;
 
         const requestBody = {
             instances: [
@@ -503,7 +498,7 @@ router.post('/generate-video', async (request, response) => {
             ],
             parameters: {
                 negativePrompt: String(request.body.negative_prompt || ''),
-                durationSeconds: lodash.clamp(Number(request.body.seconds || 6), lowerBound, upperBound),
+                durationSeconds: lodash.clamp(Number(request.body.seconds || 6), isVeo3 ? 4 : 5, 8),
                 aspectRatio: String(request.body.aspect_ratio || '16:9'),
                 personGeneration: 'allow_all',
                 seed: isVeo3 ? Number(request.body.seed ?? Math.floor(Math.random() * 1000000)) : undefined,
@@ -523,7 +518,7 @@ router.post('/generate-video', async (request, response) => {
                 `${apiName} video generation error: ${videoJobResponse.status} ${videoJobResponse.statusText}`,
                 errorText,
             );
-            return response.status(500).send('Video generation request failed');
+            return send(c, 'Video generation request failed', 500);
         }
 
         /** @type {any} */
@@ -532,7 +527,7 @@ router.post('/generate-video', async (request, response) => {
 
         if (!videoJobName) {
             console.warn(`${apiName} video generation error: No job name found in response`);
-            return response.status(500).send('No video job name found in response');
+            return send(c, 'No video job name found in response', 500);
         }
 
         console.debug(`${apiName} video job name:`, videoJobName);
@@ -540,7 +535,7 @@ router.post('/generate-video', async (request, response) => {
         for (let attempt = 0; attempt < 30; attempt++) {
             if (signal.aborted) {
                 console.info(`${apiName} video generation aborted by client`);
-                return response.status(500).send('Video generation aborted by client');
+                return send(c, 'Video generation aborted by client', 500);
             }
 
             await delay(5000 + attempt * 1000);
@@ -564,7 +559,7 @@ router.post('/generate-video', async (request, response) => {
                         `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
                         errorText,
                     );
-                    return response.status(500).send('Video job status request failed');
+                    return send(c, 'Video job status request failed', 500);
                 }
 
                 /** @type {any} */
@@ -577,10 +572,10 @@ router.post('/generate-video', async (request, response) => {
                     if (!videoData) {
                         const pollDataLog = util.inspect(pollData, { depth: 5, colors: true, maxStringLength: 500 });
                         console.warn(`${apiName} video generation error: No video data found in response`, pollDataLog);
-                        return response.status(500).send('No video data found in response');
+                        return send(c, 'No video data found in response', 500);
                     }
 
-                    return response.send({ video: videoData });
+                    return sendJson(c, { video: videoData });
                 }
             } else {
                 const pollUrl = urlJoin(baseUrl, videoJobName);
@@ -595,7 +590,7 @@ router.post('/generate-video', async (request, response) => {
                         `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
                         errorText,
                     );
-                    return response.status(500).send('Video job status request failed');
+                    return send(c, 'Video job status request failed', 500);
                 }
 
                 /** @type {any} */
@@ -610,7 +605,7 @@ router.post('/generate-video', async (request, response) => {
                     if (!videoUri) {
                         const pollDataLog = util.inspect(pollData, { depth: 5, colors: true, maxStringLength: 500 });
                         console.warn(`${apiName} video generation error: No video URI found in response`, pollDataLog);
-                        return response.status(500).send('No video URI found in response');
+                        return send(c, 'No video URI found in response', 500);
                     }
 
                     const videoResponse = await fetch(videoUri, {
@@ -622,21 +617,21 @@ router.post('/generate-video', async (request, response) => {
                         console.warn(
                             `${apiName} video fetch error: ${videoResponse.status} ${videoResponse.statusText}`,
                         );
-                        return response.status(500).send('Video fetch request failed');
+                        return send(c, 'Video fetch request failed', 500);
                     }
 
                     const videoData = await videoResponse.arrayBuffer();
                     const videoBase64 = Buffer.from(videoData).toString('base64');
 
-                    return response.send({ video: videoBase64 });
+                    return sendJson(c, { video: videoBase64 });
                 }
             }
         }
 
         console.warn(`${apiName} video generation error: Job timed out after multiple attempts`);
-        return response.status(500).send('Video generation timed out');
+        return send(c, 'Video generation timed out', 500);
     } catch (error) {
         console.error('Google Video generation failed:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
