@@ -41,6 +41,14 @@ const SOURCES = [
 const REMOVED_SOURCES = ['transformers', 'extras', 'webllm'];
 
 /**
+ * An empty path component would target the entire provider folder.
+ * @param {unknown} id
+ */
+function hasCollectionName(id) {
+    return Boolean(id && sanitize(String(id)));
+}
+
+/**
  * @param {import('../routing.js').Context} c
  * @returns {string | Response} The source or the response explaining its rejection
  */
@@ -385,7 +393,7 @@ async function handleIndexError(c, error) {
         const source = String(body.source);
         const sourceSettings = getSourceSettings(source, c);
 
-        if (collectionId && source) {
+        if (hasCollectionName(collectionId) && source) {
             await withIndex(getUser(c).directories, collectionId, source, sourceSettings, async (index) => {
                 console.warn(`Corrupted index detected at ${index.folderPath}, regenerating...`);
                 await index.deleteIndex();
@@ -406,7 +414,7 @@ export const router = createRouter();
 router.post('/query', async (c) => {
     try {
         const body = getBody(c);
-        if (!body.collectionId || !body.searchText) {
+        if (!hasCollectionName(body.collectionId) || !body.searchText) {
             return sendStatus(c, 400);
         }
 
@@ -442,7 +450,11 @@ router.post('/query-multi', async (c) => {
             return sendStatus(c, 400);
         }
 
-        const collectionIds = body.collectionIds.map((x) => String(x));
+        const collectionIds = body.collectionIds.map(String);
+        if (!collectionIds.every(hasCollectionName)) {
+            return sendStatus(c, 400);
+        }
+
         const searchText = String(body.searchText);
         const topK = Number(body.topK) || 10;
         const threshold = Number(body.threshold) || 0.0;
@@ -470,7 +482,7 @@ router.post('/query-multi', async (c) => {
 router.post('/insert', async (c) => {
     try {
         const body = getBody(c);
-        if (!Array.isArray(body.items) || !body.collectionId) {
+        if (!Array.isArray(body.items) || !hasCollectionName(body.collectionId)) {
             return sendStatus(c, 400);
         }
 
@@ -492,7 +504,7 @@ router.post('/insert', async (c) => {
 router.post('/list', async (c) => {
     try {
         const body = getBody(c);
-        if (!body.collectionId) {
+        if (!hasCollectionName(body.collectionId)) {
             return sendStatus(c, 400);
         }
 
@@ -513,7 +525,7 @@ router.post('/list', async (c) => {
 router.post('/delete', async (c) => {
     try {
         const body = getBody(c);
-        if (!Array.isArray(body.hashes) || !body.collectionId) {
+        if (!Array.isArray(body.hashes) || !hasCollectionName(body.collectionId)) {
             return sendStatus(c, 400);
         }
 
@@ -537,9 +549,10 @@ router.post('/delete', async (c) => {
  * @param {string} [collectionId] Omit to delete every collection
  */
 async function purge(directories, collectionId) {
+    const folder = sanitize(collectionId ?? '');
     await inTurn(directories.vectors, async () => {
         for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
-            const sourcePath = path.join(directories.vectors, source, sanitize(collectionId ?? ''));
+            const sourcePath = path.join(directories.vectors, source, folder);
             if (!fs.existsSync(sourcePath)) {
                 continue;
             }
@@ -563,7 +576,7 @@ router.post('/purge-all', async (c) => {
 router.post('/purge', async (c) => {
     try {
         const { collectionId } = getBody(c);
-        if (!collectionId) {
+        if (!hasCollectionName(collectionId)) {
             return sendStatus(c, 400);
         }
 
