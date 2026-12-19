@@ -3,11 +3,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { Buffer } from 'node:buffer';
 
-import express from 'express';
 import fetch from 'node-fetch';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import { createRouter, getBody, sendStatus } from '../routing.js';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.js';
 import { write } from '../character-card-parser.js';
 import { serverDirectory } from '../server-directory.js';
@@ -377,6 +377,8 @@ function getContentLog(contentLogPath) {
     return contentLogText.split('\n');
 }
 
+/** @typedef {{buffer: Buffer<ArrayBuffer>, fileName: string, fileType: string | null}} ImportedFile */
+
 async function downloadChubLorebook(id) {
     const [lorebooks, creatorName, projectName] = id.split('/');
     const result = await fetch(`https://api.chub.ai/api/${lorebooks}/${creatorName}/${projectName}`, {
@@ -482,7 +484,7 @@ async function downloadChubCharacter(id) {
 /**
  * Downloads a character card from the Pygsite.
  * @param {string} id UUID of the character
- * @returns {Promise<{buffer: Buffer, fileName: string, fileType: string}>}
+ * @returns {Promise<ImportedFile>}
  */
 async function downloadPygmalionCharacter(id) {
     const result = await fetch(`https://server.pygmalion.chat/api/export/character/${id}/v2`);
@@ -716,7 +718,7 @@ function parseRisuUrl(url) {
 /**
  * Download RisuAI character card
  * @param {string} uuid UUID of the character
- * @returns {Promise<{buffer: Buffer, fileName: string, fileType: string}>}
+ * @returns {Promise<ImportedFile>}
  */
 async function downloadRisuCharacter(uuid) {
     const result = await fetch(`https://realm.risuai.net/api/v1/download/png-v3/${uuid}?non_commercial=true`);
@@ -764,7 +766,7 @@ function parsePerchanceSlug(url) {
 /**
  * Download Perchance character card
  * @param {string} slug Slug of the character
- * @returns {Promise<{buffer: Buffer, fileName: string, fileType: string} | null>}
+ * @returns {Promise<ImportedFile | null>}
  */
 async function downloadPerchanceCharacter(slug) {
     // example of slug
@@ -962,21 +964,41 @@ export function isHostWhitelisted(host) {
     return WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES.includes(host);
 }
 
-export const router = express.Router();
+/**
+ * The browser chooses the importer by the custom header and the file extension.
+ * @param {import('../routing.js').Context} c
+ * @param {ImportedFile} file
+ * @param {string} type
+ * @param {string} [fileName]
+ */
+function sendImport(c, file, type, fileName = file.fileName) {
+    let contentType = file.fileType || 'application/octet-stream';
+    // Match the charset Express added when setting a provider's media type.
+    if (/^(text\/|application\/(javascript|json))/.test(contentType) && !/;\s*charset\s*=/.test(contentType)) {
+        contentType += '; charset=utf-8';
+    }
+    return c.body(file.buffer, 200, {
+        'Content-Type': contentType,
+        'Content-Disposition': `attachment; filename="${fileName}"`,
+        'X-Custom-Content-Type': type,
+    });
+}
 
-router.post('/importURL', async (request, response) => {
-    if (!request.body.url) {
-        return response.sendStatus(400);
+export const router = createRouter();
+
+router.post('/importurl', async (c) => {
+    const url = getBody(c).url;
+    if (!url) {
+        return sendStatus(c, 400);
     }
 
     try {
-        const url = request.body.url;
         const host = getHostFromUrl(url);
         let result;
-        let type;
+        let type = 'character';
 
         const isChub = host.includes('chub.ai') || host.includes('characterhub.org');
-        const isJannnyContent = host.includes('janitorai');
+        const isJannyContent = host.includes('janitorai');
         const isPygmalionContent = host.includes('pygmalion.chat');
         const isAICharacterCardsContent = host.includes('aicharactercards.com');
         const isRisu = host.includes('realm.risuai.net');
@@ -986,90 +1008,81 @@ router.post('/importURL', async (request, response) => {
         if (isPygmalionContent) {
             const uuid = getUuidFromUrl(url);
             if (!uuid) {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
 
-            type = 'character';
             result = await downloadPygmalionCharacter(uuid);
-        } else if (isJannnyContent) {
+        } else if (isJannyContent) {
             const uuid = getUuidFromUrl(url);
             if (!uuid) {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
 
-            type = 'character';
             result = await downloadJannyCharacter(uuid);
         } else if (isAICharacterCardsContent) {
             const AICCParsed = parseAICC(url);
             if (!AICCParsed) {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
-            type = 'character';
             result = await downloadAICCCharacter(AICCParsed);
         } else if (isChub) {
             const chubParsed = parseChubUrl(url);
-            type = chubParsed?.type;
 
             if (chubParsed?.type === 'character') {
                 console.info('Downloading chub character:', chubParsed.id);
                 result = await downloadChubCharacter(chubParsed.id);
             } else if (chubParsed?.type === 'lorebook') {
+                type = 'lorebook';
                 console.info('Downloading chub lorebook:', chubParsed.id);
                 result = await downloadChubLorebook(chubParsed.id);
             } else {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
         } else if (isRisu) {
             const uuid = parseRisuUrl(url);
             if (!uuid) {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
 
-            type = 'character';
             result = await downloadRisuCharacter(uuid);
         } else if (isPerchance) {
             const perchanceSlug = parsePerchanceSlug(url);
             if (!perchanceSlug) {
-                return response.sendStatus(404);
+                return sendStatus(c, 404);
             }
-            type = 'character';
             result = await downloadPerchanceCharacter(perchanceSlug);
         } else if (isGeneric) {
             console.info('Downloading from generic url:', url);
-            type = 'character';
             result = await downloadGenericPng(url);
         } else {
             console.error(
-                `Received an import for "${getHostFromUrl(url)}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`,
+                `Received an import for "${host}", but site is not whitelisted. This domain must be added to the config key "whitelistImportDomains" to allow import from this source.`,
             );
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
         if (!result) {
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
-        if (result.fileType) response.set('Content-Type', result.fileType);
-        response.set('Content-Disposition', `attachment; filename="${encodeURI(result.fileName)}"`);
-        response.set('X-Custom-Content-Type', type);
-        return response.send(result.buffer);
+        return sendImport(c, result, type, encodeURI(result.fileName));
     } catch (error) {
         console.error('Importing custom content failed', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/importUUID', async (request, response) => {
-    if (!request.body.url) {
-        return response.sendStatus(400);
+router.post('/importuuid', async (c) => {
+    const uuid = getBody(c).url;
+    if (!uuid) {
+        return sendStatus(c, 400);
     }
 
     try {
-        const uuid = request.body.url;
         let result;
 
-        const isJannny = uuid.includes('_character');
-        const isPygmalion = !isJannny && uuid.length == 36;
+        const isJanny = uuid.includes('_character');
+        const isPygmalion = !isJanny && uuid.length == 36;
         const isAICC = uuid.startsWith('AICC/');
         const isPerchance = isPerchanceUUID(uuid);
         const uuidType = uuid.includes('lorebook') ? 'lorebook' : 'character';
@@ -1077,7 +1090,7 @@ router.post('/importUUID', async (request, response) => {
         if (isPygmalion) {
             console.info('Downloading Pygmalion character:', uuid);
             result = await downloadPygmalionCharacter(uuid);
-        } else if (isJannny) {
+        } else if (isJanny) {
             console.info('Downloading Janitor character:', uuid.split('_')[0]);
             result = await downloadJannyCharacter(uuid.split('_')[0]);
         } else if (isAICC) {
@@ -1088,28 +1101,21 @@ router.post('/importUUID', async (request, response) => {
             console.info('Downloading Perchance character:', uuid);
             const parsedUuid = parsePerchanceSlug(uuid);
             result = await downloadPerchanceCharacter(parsedUuid);
+        } else if (uuidType === 'lorebook') {
+            console.info('Downloading chub lorebook:', uuid);
+            result = await downloadChubLorebook(uuid);
         } else {
-            if (uuidType === 'character') {
-                console.info('Downloading chub character:', uuid);
-                result = await downloadChubCharacter(uuid);
-            } else if (uuidType === 'lorebook') {
-                console.info('Downloading chub lorebook:', uuid);
-                result = await downloadChubLorebook(uuid);
-            } else {
-                return response.sendStatus(404);
-            }
+            console.info('Downloading chub character:', uuid);
+            result = await downloadChubCharacter(uuid);
         }
 
         if (!result) {
             throw new Error('Failed to download content');
         }
 
-        if (result.fileType) response.set('Content-Type', result.fileType);
-        response.set('Content-Disposition', `attachment; filename="${result.fileName}"`);
-        response.set('X-Custom-Content-Type', uuidType);
-        return response.send(result.buffer);
+        return sendImport(c, result, uuidType);
     } catch (error) {
         console.error('Importing custom content failed', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
