@@ -17,7 +17,6 @@
         "**/*.min.css",
         "public/lib/**",
         "public/scripts/extensions/quick-reply/lib/**",
-        "public/scripts/extensions/tts/lib/pcm-processor.js",
         "tests/.cache/**",
         "tests/fixtures/**/*.json",
         "tests/golden/__snapshots__/**"

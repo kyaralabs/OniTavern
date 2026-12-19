@@ -192,6 +192,13 @@ describe('migrateTtsProvider', () => {
         ],
         ['no provider', { currentProvider: '', enabled: true }, { currentProvider: '', enabled: true }, null, false],
         [
+            'Azure, turned off without saved voices',
+            { currentProvider: 'Azure', enabled: false, Azure: {}, VITS: {} },
+            { currentProvider: '', enabled: false },
+            'Azure',
+            true,
+        ],
+        [
             'System, turned on',
             { currentProvider: 'System', enabled: true, System: {} },
             { currentProvider: '', enabled: true },

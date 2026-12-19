@@ -229,10 +229,6 @@ class XTTSTtsProvider {
         await Promise.allSettled([this.fetchTtsVoiceObjects(), this.changeTTSSettings()]);
     }
 
-    async onRefreshClick() {
-        return;
-    }
-
     //#################//
     //  TTS Interfaces //
     //#################//
@@ -248,18 +244,13 @@ class XTTSTtsProvider {
         return match;
     }
 
-    async generateTts(text, voiceId) {
-        const response = await this.fetchTtsGeneration(text, voiceId);
-        return response;
-    }
-
     //###########//
     // API CALLS //
     //###########//
     async fetchTtsVoiceObjects() {
         const response = await fetch(`${this.settings.provider_endpoint}/speakers`);
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${await response.json()}`);
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
         const responseJson = await response.json();
         return responseJson;
@@ -291,7 +282,7 @@ class XTTSTtsProvider {
         return response;
     }
 
-    async fetchTtsGeneration(inputText, voiceId) {
+    async generateTts(inputText, voiceId) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
 
         if (this.settings.streaming) {
@@ -319,10 +310,5 @@ class XTTSTtsProvider {
             throw new Error(`HTTP ${response.status}: ${await response.text()}`);
         }
         return response;
-    }
-
-    // Interface not used by XTTS TTS
-    async fetchTtsFromHistory(history_item_id) {
-        return Promise.resolve(history_item_id);
     }
 }

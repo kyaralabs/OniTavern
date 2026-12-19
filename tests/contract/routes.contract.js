@@ -80,8 +80,6 @@ const bodyOf = (value) => Object.fromEntries(BODY_NAMES.map((name) => [name, val
 const RANDOM = [
     // A token for the clean-up, and a hash of each path, which holds the data folder.
     { routes: /^\/api\/data-maid\/report$/, patterns: [/(?<="(token|hash)":")[0-9a-f]{64}/g] },
-    // A seed, whatever the request gives.
-    { routes: /^\/api\/speech\/pollinations\/generate$/, patterns: [/(?<="seed":)\d+/g] },
     // The answer to HEAD has the length and the hash of a body that did not come, with the time of the sign-in.
     { routes: /^\/api\/users\/me$/, patterns: [] },
 ];

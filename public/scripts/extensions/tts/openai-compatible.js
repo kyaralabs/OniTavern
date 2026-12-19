@@ -1,6 +1,7 @@
-import { event_types, eventSource, getRequestHeaders } from '../../../script.js';
+import { event_types, eventSource } from '../../../script.js';
 import { SECRET_KEYS, secret_state } from '../../secrets.js';
 import { getPreviewString, saveTtsProviderSettings } from './index.js';
+import { requestSpeech } from './openai.js';
 
 export { OpenAICompatibleTtsProvider };
 
@@ -41,11 +42,10 @@ class OpenAICompatibleTtsProvider {
     }
 
     constructor() {
-        this.handler = async function (/** @type {string} */ key) {
+        this.handler = function (/** @type {string} */ key) {
             if (key !== SECRET_KEYS.CUSTOM_OPENAI_TTS) return;
             $('#openai_compatible_tts_key').toggleClass('success', !!secret_state[SECRET_KEYS.CUSTOM_OPENAI_TTS]);
-            await this.onRefreshClick();
-        }.bind(this);
+        };
     }
 
     dispose() {
@@ -117,10 +117,6 @@ class OpenAICompatibleTtsProvider {
         this.voices = await this.fetchTtsVoiceObjects();
     }
 
-    async onRefreshClick() {
-        return;
-    }
-
     async getVoice(voiceName) {
         if (this.voices.length == 0) {
             this.voices = await this.fetchTtsVoiceObjects();
@@ -130,11 +126,6 @@ class OpenAICompatibleTtsProvider {
             throw `TTS Voice name ${voiceName} not found`;
         }
         return match;
-    }
-
-    async generateTts(text, voiceId) {
-        const response = await this.fetchTtsGeneration(text, voiceId);
-        return response;
     }
 
     async fetchTtsVoiceObjects() {
@@ -148,11 +139,7 @@ class OpenAICompatibleTtsProvider {
         this.audioElement.currentTime = 0;
 
         const text = getPreviewString('en-US');
-        const response = await this.fetchTtsGeneration(text, voiceId);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-
+        const response = await this.generateTts(text, voiceId);
         const audio = await response.blob();
         const url = URL.createObjectURL(audio);
         this.audioElement.src = url;
@@ -160,26 +147,15 @@ class OpenAICompatibleTtsProvider {
         this.audioElement.onended = () => URL.revokeObjectURL(url);
     }
 
-    async fetchTtsGeneration(inputText, voiceId) {
+    async generateTts(inputText, voiceId) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
-        const response = await fetch('/api/openai/custom/generate-voice', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify({
-                provider_endpoint: this.settings.provider_endpoint,
-                model: this.settings.model,
-                input: inputText,
-                voice: voiceId,
-                response_format: 'mp3',
-                speed: this.settings.speed,
-            }),
+        return requestSpeech('/api/openai/custom/generate-voice', {
+            provider_endpoint: this.settings.provider_endpoint,
+            model: this.settings.model,
+            input: inputText,
+            voice: voiceId,
+            response_format: 'mp3',
+            speed: this.settings.speed,
         });
-
-        if (!response.ok) {
-            toastr.error(response.statusText, 'TTS Generation Failed');
-            throw new Error(`HTTP ${response.status}: ${await response.text()}`);
-        }
-
-        return response;
     }
 }

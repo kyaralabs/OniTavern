@@ -86,10 +86,6 @@ export class GoogleNativeTtsProvider {
         return match;
     }
 
-    async generateTts(text, voiceId) {
-        return await this.fetchNativeTtsGeneration(text, voiceId);
-    }
-
     async fetchTtsVoiceObjects() {
         try {
             const response = await fetch('/api/google/list-native-voices', {
@@ -138,12 +134,7 @@ export class GoogleNativeTtsProvider {
             const voice = await this.getVoice(id);
             const text = getPreviewString(voice.lang || 'en-US');
 
-            const response = await this.fetchNativeTtsGeneration(text, id);
-
-            if (!response.ok) {
-                // Error is handled inside the fetch function, but we still need to stop here
-                return;
-            }
+            const response = await this.generateTts(text, id);
 
             const audioBlob = await response.blob();
             const url = URL.createObjectURL(audioBlob);
@@ -156,7 +147,7 @@ export class GoogleNativeTtsProvider {
         }
     }
 
-    async fetchNativeTtsGeneration(text, voiceId) {
+    async generateTts(text, voiceId) {
         console.info(`Generating native Google TTS for voice_id ${voiceId}`);
         const useReverseProxy = oai_settings.reverse_proxy && isValidUrl(oai_settings.reverse_proxy);
 

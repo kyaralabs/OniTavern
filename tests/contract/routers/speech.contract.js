@@ -3,16 +3,15 @@ import { describe, expect, test } from 'vitest';
 import { provider } from '../util/outbound.js';
 import { usePair } from '../util/pair.js';
 
-describe('speech: the voices of Pollinations and of ElevenLabs', () => {
+describe('speech: the voices of ElevenLabs', () => {
     const servers = usePair();
     /** What both servers asked the provider, as lines. */
     const asked = async () =>
         (await servers.pair.sameOutbound()).map((request) => `${request.method} ${request.url} ${request.state}`);
     /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>) => Promise<void>} */
-    const giveKeys = async (visitor) => {
-        for (const key of ['api_key_elevenlabs', 'api_key_pollinations']) {
-            await visitor.same({ path: '/api/secrets/write', json: { key, value: `secret of ${key}` } }, 200);
-        }
+    const giveKey = async (visitor) => {
+        const key = 'api_key_elevenlabs';
+        await visitor.same({ path: '/api/secrets/write', json: { key, value: `secret of ${key}` } }, 200);
     };
     const MP3 = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x00, 0xff, 0xfb, 0x90, 0x00, 0x80, 0xfe]);
     /** A sound that is text, so that the form it is sent in can be read. */
@@ -23,72 +22,12 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
         for (const route of ['voices', 'voice-settings', 'synthesize', 'history', 'history-audio', 'voices/add']) {
             await visitor.same({ path: `/api/speech/elevenlabs/${route}`, json: { voiceId: 'v', request: {} } }, 400);
         }
-        await visitor.same({ path: '/api/speech/pollinations/generate', json: { text: 'Hi' } }, 400);
         expect(await asked()).toEqual([]);
-    });
-
-    test('Pollinations: the voices of a model', async () => {
-        const visitor = await servers.open();
-        const models = [
-            { name: 'openai/gpt-audio-mini', aliases: ['openai-audio'], voices: ['alloy', 'nova'] },
-            { name: 'plain', voices: ['one'] },
-            { name: 'mute' },
-        ];
-        servers.pair.answerOutbound(provider({ 'GET /text/models': [200, models] }));
-        const voices = '/api/speech/pollinations/voices';
-        expect((await visitor.same({ path: voices, json: {} }, 200)).json).toEqual(['alloy', 'nova']);
-        expect((await visitor.same({ path: voices, json: { model: 'plain' } }, 200)).json).toEqual(['one']);
-        await visitor.same({ path: voices, json: { model: 'mute' } }, 500);
-        await visitor.same({ path: voices, json: { model: 'no such model' } }, 500);
-        expect(await asked()).toEqual(Array(4).fill('GET https://gen.pollinations.ai/text/models answered'));
-
-        servers.pair.answerOutbound(provider({ 'GET /text/models': [200, { models }] }));
-        await visitor.same({ path: voices, json: {} }, 500);
-        servers.pair.answerOutbound(provider({ 'GET /text/models': [503, []] }));
-        await visitor.same({ path: voices, json: {} }, 500);
-        servers.pair.answerOutbound((request, response) => void response.end('<html>'));
-        await visitor.same({ path: voices, json: {} }, 500);
-    });
-
-    test('Pollinations: a text is said', async () => {
-        const visitor = await servers.open();
-        await giveKeys(visitor);
-        const generate = { path: '/api/speech/pollinations/generate', json: { text: 'Hi', voice: 'nova' } };
-        /** @type {(message: unknown) => void} */
-        const answerWith = (message) =>
-            servers.pair.answerOutbound(provider({ 'POST /v1/chat/completions': [200, { choices: [{ message }] }] }));
-        /** What both servers asked, without the seed, which each makes up, and the length that follows from it. */
-        const askedWithoutSeed = () =>
-            servers.pair.sameOutbound((requests) =>
-                requests.map((request) => ({
-                    ...request,
-                    headers: { ...request.headers, 'content-length': '' },
-                    body: { ...request.body, seed: 0 },
-                })),
-            );
-
-        answerWith({ audio: { data: MP3.toString('base64') } });
-        const said = await visitor.same(generate, 200);
-        expect(said.raw.body).toEqual(MP3);
-        expect(said.headers['content-type']).toEqual(['audio/mpeg']);
-        expect(await askedWithoutSeed()).toMatchObject([
-            {
-                url: 'https://gen.pollinations.ai/v1/chat/completions',
-                headers: { authorization: 'Bearer secret of api_key_pollinations' },
-                body: { model: 'openai-audio', audio: { format: 'mp3', voice: 'nova' } },
-            },
-        ]);
-
-        answerWith({ content: 'No sound.' });
-        await visitor.same(generate, 500);
-        servers.pair.answerOutbound(provider({ 'POST /v1/chat/completions': [402, { error: 'Pay.' }] }));
-        await visitor.same(generate, 500);
-        await askedWithoutSeed();
     });
 
     test('ElevenLabs: what the provider says in JSON is passed on', async () => {
         const visitor = await servers.open();
-        await giveKeys(visitor);
+        await giveKey(visitor);
         const routes = {
             voices: 'GET /v1/voices',
             'voice-settings': 'GET /v1/voices/settings/default',
@@ -120,7 +59,7 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
         ['history-audio', { historyItemId: 'h1' }, 'GET /v1/history/h1/audio'],
     ])('ElevenLabs: the sound of %s comes as the provider sends it', async ([route, json, asks]) => {
         const visitor = await servers.open();
-        await giveKeys(visitor);
+        await giveKey(visitor);
         const request = { path: `/api/speech/elevenlabs/${route}`, json };
         const parts = [MP3.subarray(0, 5), MP3.subarray(5)];
 
@@ -197,7 +136,7 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
 
     test('ElevenLabs: a voice is added from sounds', async () => {
         const visitor = await servers.open();
-        await giveKeys(visitor);
+        await giveKey(visitor);
         const add = '/api/speech/elevenlabs/voices/add';
         const sound = `data:audio/wav;base64,${WAV.toString('base64')}`;
         servers.pair.answerOutbound(provider({ 'POST /v1/voices/add': [200, { voice_id: 'new' }] }));

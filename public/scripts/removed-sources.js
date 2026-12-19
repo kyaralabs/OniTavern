@@ -180,12 +180,25 @@ export function migrateVectorsSource(vectors) {
     return { changed, notice };
 }
 
-/**
- * Text to speech providers that are no longer supported: the ones that ran a model on the server (SpeechT5) or in
- * the browser (Kokoro), the browser's own voices (System), Google Translate's keyless voice, and NovelAI, Coqui and
- * Edge.
- */
-const REMOVED_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Google Translate', 'Novel', 'Coqui', 'Edge'];
+// Older removals only show a notice if TTS was enabled or voices had been assigned.
+const LEGACY_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Google Translate', 'Novel', 'Coqui', 'Edge'];
+const REMOVED_TTS_PROVIDERS = [
+    ...LEGACY_TTS_PROVIDERS,
+    'Azure',
+    'Chutes',
+    'CosyVoice (Unofficial)',
+    'Electron Hub',
+    'GSVI',
+    'GPT-SoVITS-Adapter',
+    'GPT-SoVITS-V2 (Unofficial)',
+    'MiniMax',
+    'Pollinations',
+    'SBVits2',
+    'Silero',
+    'TTS WebUI',
+    'VITS',
+    'Volcengine',
+];
 
 /**
  * Removed providers whose settings are kept, unused: SpeechT5 keeps the speaker embeddings the user uploaded.
@@ -209,8 +222,7 @@ function hasVoices(voiceMap) {
  * Moves text to speech off removed providers, to no provider, and deletes their settings.
  * @param {object} tts `extension_settings.tts`. Changed in place.
  * @returns {{ changed: boolean, removedProvider: string | null, notice: boolean }} Whether anything changed, the
- * removed provider that was selected, if any, and whether to tell the user, because they had text to speech on or
- * had set up voices.
+ * removed provider that was selected, if any, and whether to tell the user.
  */
 export function migrateTtsProvider(tts) {
     let changed = false;
@@ -220,7 +232,10 @@ export function migrateTtsProvider(tts) {
 
     if (REMOVED_TTS_PROVIDERS.includes(tts.currentProvider)) {
         removedProvider = tts.currentProvider;
-        notice = !!tts.enabled || hasVoices(tts[removedProvider]?.voiceMap);
+        notice =
+            !LEGACY_TTS_PROVIDERS.includes(removedProvider) ||
+            !!tts.enabled ||
+            hasVoices(tts[removedProvider]?.voiceMap);
         tts.currentProvider = '';
         changed = true;
     }

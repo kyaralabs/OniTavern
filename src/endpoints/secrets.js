@@ -10,10 +10,14 @@ import { SETTINGS_FILE } from '../constants.js';
 export const SECRETS_FILE = 'secrets.json';
 
 /**
- * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, web search adapters, image sources
+ * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, web search adapters, image and voice providers
  * and the Text Completion types whose servers nothing else calls. Saved values are deleted at startup.
  */
 const REMOVED_SECRET_KEYS = [
+    'api_key_azure_tts',
+    'minimax_group_id',
+    'volcengine_app_id',
+    'volcengine_access_key',
     'api_key_serpapi',
     'api_key_serper',
     'api_key_tavily',
@@ -78,7 +82,6 @@ export const SECRET_KEYS = {
     COHERE: 'api_key_cohere',
     PERPLEXITY: 'api_key_perplexity',
     GROQ: 'api_key_groq',
-    AZURE_TTS: 'api_key_azure_tts',
     CUSTOM_OPENAI_TTS: 'api_key_custom_openai_tts',
     CHUTES: 'api_key_chutes',
     ELECTRONHUB: 'api_key_electronhub',
@@ -89,7 +92,6 @@ export const SECRET_KEYS = {
     FIREWORKS: 'api_key_fireworks',
     VERTEXAI_SERVICE_ACCOUNT: 'vertexai_service_account_json',
     MINIMAX: 'api_key_minimax',
-    MINIMAX_GROUP_ID: 'minimax_group_id',
     MOONSHOT: 'api_key_moonshot',
     COMETAPI: 'api_key_cometapi',
     AZURE_OPENAI: 'api_key_azure_openai',
@@ -97,8 +99,6 @@ export const SECRET_KEYS = {
     SILICONFLOW: 'api_key_siliconflow',
     ELEVENLABS: 'api_key_elevenlabs',
     POLLINATIONS: 'api_key_pollinations',
-    VOLCENGINE_APP_ID: 'volcengine_app_id',
-    VOLCENGINE_ACCESS_KEY: 'volcengine_access_key',
     WORKERS_AI: 'api_key_workers_ai',
 };
 

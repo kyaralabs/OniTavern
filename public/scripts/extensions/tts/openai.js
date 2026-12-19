@@ -59,7 +59,6 @@ class OpenAITtsProvider {
     settings;
     voices = [];
     separator = ' . ';
-    audioElement = document.createElement('audio');
 
     defaultSettings = {
         voiceMap: {},
@@ -230,10 +229,6 @@ class OpenAITtsProvider {
         await this.fetchTtsVoiceObjects();
     }
 
-    async onRefreshClick() {
-        return;
-    }
-
     async getVoice(voiceName) {
         if (!voiceName) {
             throw 'TTS Voice name not provided';
@@ -250,20 +245,11 @@ class OpenAITtsProvider {
         return voice;
     }
 
-    async generateTts(text, voiceId, characterName = null) {
-        const response = await this.fetchTtsGeneration(text, voiceId, characterName);
-        return response;
-    }
-
     async fetchTtsVoiceObjects() {
         return OpenAITtsProvider.voices;
     }
 
-    async previewTtsVoice(_) {
-        return;
-    }
-
-    async fetchTtsGeneration(inputText, voiceId, characterName = null) {
+    async generateTts(inputText, voiceId, characterName = null) {
         console.info(`Generating new TTS for voice_id ${voiceId}`);
 
         const requestBody = {
@@ -280,17 +266,19 @@ class OpenAITtsProvider {
             }
         }
 
-        const response = await fetch('/api/openai/generate-voice', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify(requestBody),
-        });
-
-        if (!response.ok) {
-            toastr.error(response.statusText, 'TTS Generation Failed');
-            throw new Error(`HTTP ${response.status}: ${await response.text()}`);
-        }
-
-        return response;
+        return requestSpeech('/api/openai/generate-voice', requestBody);
     }
+}
+
+export async function requestSpeech(path, body) {
+    const response = await fetch(path, {
+        method: 'POST',
+        headers: getRequestHeaders(),
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        toastr.error(response.statusText, 'TTS Generation Failed');
+        throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+    }
+    return response;
 }

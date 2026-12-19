@@ -38,12 +38,9 @@ import { router as chatCompletionsRouter } from './endpoints/backends/chat-compl
 import { router as koboldRouter } from './endpoints/backends/kobold.js';
 import { router as ollamaRouter } from './endpoints/ollama.js';
 import { router as speechRouter } from './endpoints/speech.js';
-import { router as azureRouter } from './endpoints/azure.js';
-import { router as minimaxRouter } from './endpoints/minimax.js';
 import { router as dataMaidRouter } from './endpoints/data-maid.js';
 import { router as backupsRouter } from './endpoints/backups.js';
 import { router as imageMetadataRouter } from './endpoints/image-metadata.js';
-import { router as volcengineRouter } from './endpoints/volcengine.js';
 
 /**
  * @typedef {object} ServerStartupResult
@@ -102,9 +99,6 @@ export function setupPrivateEndpoints(app) {
     use('/api/backends/kobold', koboldRouter);
     use('/api/backends/chat-completions', chatCompletionsRouter);
     use('/api/speech', speechRouter);
-    use('/api/azure', azureRouter);
-    use('/api/volcengine', volcengineRouter);
-    use('/api/minimax', minimaxRouter);
     use('/api/data-maid', dataMaidRouter);
     use('/api/backups', backupsRouter);
     use('/api/image-metadata', imageMetadataRouter);
