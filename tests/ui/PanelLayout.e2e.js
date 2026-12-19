@@ -357,7 +357,7 @@ test('a chat refresh during close keeps Quick Replies in the chat bar', async ({
     await page.locator('#qr--popoutTrigger').click();
     await page.locator('#qr--popout .popout-close').evaluate(async (button) => {
         const { eventSource, event_types } = await import('/scripts/events.js');
-        button.click();
+        /** @type {HTMLButtonElement} */ (button).click();
         await eventSource.emit(event_types.CHAT_CHANGED);
     });
     await expect(page.locator('#qr--popoutTrigger')).toBeVisible();
