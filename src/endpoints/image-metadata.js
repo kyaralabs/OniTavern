@@ -316,44 +316,6 @@ export function renameMetadata(userDataRoot, oldRelativePath, newRelativePath) {
 }
 
 /**
- * Cleans up orphaned entries from the metadata index.
- * Iterates over all entries and removes those whose files no longer exist.
- * @param {string} userDataRoot - Path to the user data directory root
- * @returns {Promise<string[]>} Array of removed paths
- */
-export async function cleanupOrphanedMetadata(userDataRoot) {
-    const orphanedPaths = await changeIndex(userDataRoot, async (index) => {
-        const orphanedPaths = [];
-
-        for (const relativePath of Object.keys(index.images)) {
-            const fullPath = path.resolve(userDataRoot, relativePath);
-
-            if (!isPathUnderParent(userDataRoot, fullPath)) {
-                orphanedPaths.push(relativePath);
-                delete index.images[relativePath];
-                continue;
-            }
-
-            try {
-                await fs.access(fullPath);
-            } catch {
-                // File doesn't exist, mark for removal
-                orphanedPaths.push(relativePath);
-                delete index.images[relativePath];
-            }
-        }
-
-        return orphanedPaths;
-    });
-
-    if (orphanedPaths.length > 0) {
-        console.log(`[ImageMetadata] Cleaned up ${orphanedPaths.length} orphaned metadata entries`);
-    }
-
-    return orphanedPaths;
-}
-
-/**
  * Creates a new virtual folder.
  * @param {string} userDataRoot
  * @param {string} name
@@ -497,19 +459,6 @@ function internalError(c, message, error) {
     console.error(`[ImageMetadata] ${message}:`, error);
     return sendJson(c, { error: 'Internal server error.' }, 500);
 }
-
-/**
- * POST /api/image-metadata/folders/get
- * List all virtual folders.
- */
-router.post('/folders/get', async (c) => {
-    try {
-        const index = await readMetadataIndex(getUser(c).directories.root);
-        return sendJson(c, index.folders || []);
-    } catch (error) {
-        return internalError(c, 'Folders list error', error);
-    }
-});
 
 /**
  * POST /api/image-metadata/folders/create
@@ -733,19 +682,5 @@ router.post('/all', async (c) => {
         return sendJson(c, index);
     } catch (error) {
         return internalError(c, 'Failed to read metadata index', error);
-    }
-});
-
-/**
- * POST /api/image-metadata/cleanup
- * Clean up orphaned metadata entries (files that no longer exist).
- */
-router.post('/cleanup', async (c) => {
-    try {
-        const userDataRoot = getUser(c).directories.root;
-        const removed = await cleanupOrphanedMetadata(userDataRoot);
-        return sendJson(c, { removed, count: removed.length });
-    } catch (error) {
-        return internalError(c, 'Cleanup error', error);
     }
 });

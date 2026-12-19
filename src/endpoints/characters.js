@@ -1290,57 +1290,6 @@ postInTurn('/edit-avatar', [validateAvatarUrlMiddleware], async function (reques
 });
 
 /**
- * Handle a POST request to edit a character attribute.
- *
- * This function reads the character data from a file, updates the specified attribute,
- * and writes the updated data back to the file.
- *
- * @param {Object} request - The HTTP request object.
- * @param {Object} response - The HTTP response object.
- * @returns {void}
- */
-postInTurn('/edit-attribute', [validateAvatarUrlMiddleware], async function (request, response) {
-    console.debug(request.body);
-    if (!request.body) {
-        console.warn('Error: no response body detected');
-        return response.status(400).send('Error: no response body detected');
-    }
-
-    if (request.body.ch_name === '' || request.body.ch_name === undefined || request.body.ch_name === '.') {
-        console.warn('Error: invalid name.');
-        return response.status(400).send('Error: invalid name.');
-    }
-
-    if (request.body.field === 'json_data') {
-        console.warn('Error: cannot edit json_data field.');
-        return response.status(400).send('Error: cannot edit json_data field.');
-    }
-
-    try {
-        const avatarPath = path.join(request.user.directories.characters, request.body.avatar_url);
-        const charJSON = await readCharacterData(avatarPath);
-        if (typeof charJSON !== 'string') throw new Error('Failed to read character file');
-
-        const char = JSON.parse(charJSON);
-        //check if the field exists
-        if (char[request.body.field] === undefined && char.data[request.body.field] === undefined) {
-            console.warn('Error: invalid field.');
-            response.status(400).send('Error: invalid field.');
-            return;
-        }
-        char[request.body.field] = request.body.value;
-        char.data[request.body.field] = request.body.value;
-        let newCharJSON = JSON.stringify(char);
-        const targetFile = request.body.avatar_url.replace('.png', '');
-        await writeCharacterData(avatarPath, newCharJSON, targetFile, request, { stored: true });
-        return response.sendStatus(200);
-    } catch (err) {
-        console.error('An error occurred, character edit invalidated.', err);
-        return response.sendStatus(500);
-    }
-});
-
-/**
  * Sentinel value that signals a field should be completely removed (unset)
  * from the character card rather than being set to any value. Use this in
  * the merge payload wherever a key should be deleted.

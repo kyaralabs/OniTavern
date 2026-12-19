@@ -162,14 +162,6 @@ describe('a character card that cannot be written', () => {
         });
         expect(bulkMerge).toEqual({ updated: ['Bram.png'], skipped: [], failed: [avatar] });
 
-        const editAttribute = await api.post('/api/characters/edit-attribute', {
-            avatar_url: avatar,
-            ch_name: 'Mira',
-            field: 'creator',
-            value: 'Someone',
-        });
-        expect(editAttribute.status).toBe(500);
-
         expect(fs.readFileSync(cardPath).equals(cardBefore)).toBe(true);
     });
 

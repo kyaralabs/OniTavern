@@ -5,12 +5,7 @@ import { getUntrustedRequestAgent } from '../../src/private-request-filter.js';
 import { mount } from '../../src/routing.js';
 import { listen } from '../util/listen.js';
 
-const fetchMock = vi.hoisted(() => {
-    // secrets.js reads this config value at module load. The env var override takes
-    // precedence over config.yaml, so the search router imports without a config file.
-    process.env.SILLYTAVERN_ALLOWKEYSEXPOSURE = 'false';
-    return vi.fn();
-});
+const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock('node-fetch', () => ({
     default: fetchMock,
 }));
