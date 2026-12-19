@@ -127,19 +127,38 @@ describe('a chat completion from a provider', () => {
         },
     );
 
-    test('direct OpenAI chat streams ask for usage', async () => {
+    const azure = { azure_base_url: 'https://provider.example', azure_deployment_name: 'example' };
+    test.for([
+        { source: 'openai' },
+        { source: 'nanogpt' },
+        { source: 'groq' },
+        { source: 'fireworks' },
+        { source: 'moonshot' },
+        { source: 'chutes' },
+        { source: 'minimax' },
+        { source: 'xai' },
+        { source: 'pollinations', options: { seed: 42 } },
+        { source: 'aimlapi', options: { model: 'openai/gpt-oss-120b' } },
+        { source: 'azure_openai', options: { ...azure, azure_api_version: '2025-04-01-preview' } },
+    ])('$source chat streams ask for usage', async ({ source, options }) => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openai', value: 'test' } }, 200);
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_' + source, value: 'test' } }, 200);
         servers.pair.answerOutbound((request, response) => {
             response.writeHead(200, EVENT_STREAM);
             response.end(PARTS.join(''));
         });
-        await visitor.same(
-            {
-                ...STREAMED,
-                json: { ...STREAMED.json, chat_completion_source: 'openai', model: 'gpt-4o' },
-            },
-            200,
+        const answers = await visitor.send({
+            ...STREAMED,
+            json: { ...STREAMED.json, chat_completion_source: source, model: 'gpt-4o', ...options },
+        });
+        const original = answers.reference.description;
+        expect(original.status).toBe(200);
+        // MiniMax has merged turns since before the reference was recorded.
+        // #127 marks this ineligible for calibration but still shows usage.
+        expect(answers.candidate.description).toEqual(
+            source === 'minimax'
+                ? { ...original, headers: { ...original.headers, 'x-prompt-transformed': ['1'] } }
+                : original,
         );
         const reference = await servers.pair.reference.outbound.takeRequests();
         const candidate = await servers.pair.candidate.outbound.takeRequests();
@@ -147,6 +166,55 @@ describe('a chat completion from a provider', () => {
         const body = { ...reference[0].body, stream_options: { include_usage: true } };
         const headers = { ...reference[0].headers, 'content-length': String(Buffer.byteLength(JSON.stringify(body))) };
         expect(candidate).toEqual([{ ...reference[0], headers, body }]);
+    });
+
+    test.for([
+        { source: 'openai', options: { reverse_proxy: 'https://provider.example' } },
+        { source: 'nanogpt', options: { stream: false } },
+        { source: 'aimlapi', options: { model: 'other-model' } },
+        { source: 'azure_openai', options: { ...azure, azure_api_version: '2024-02-15-preview' } },
+        { source: 'pollinations', options: { pollinations_endpoint: 'anonymous', seed: 42 } },
+    ])('$source leaves requests without documented stream support unchanged', async ({ source, options }) => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_' + source, value: 'test' } }, 200);
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ choices: [] }));
+        });
+        await visitor.same(
+            { ...STREAMED, json: { ...STREAMED.json, chat_completion_source: source, ...options } },
+            200,
+        );
+        expect(await servers.pair.sameOutbound()).toHaveLength(1);
+    });
+
+    test('OpenRouter requests routing metadata without changing middle-out', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openrouter', value: 'test' } }, 200);
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, EVENT_STREAM);
+            response.end(PARTS.join(''));
+        });
+        await visitor.same(
+            {
+                ...STREAMED,
+                json: {
+                    ...STREAMED.json,
+                    chat_completion_source: 'openrouter',
+                    model: 'openai/gpt-4o',
+                    middleout: 'on',
+                },
+            },
+            200,
+        );
+        const reference = await servers.pair.reference.outbound.takeRequests();
+        const candidate = await servers.pair.candidate.outbound.takeRequests();
+        expect(reference).toHaveLength(1);
+        expect(candidate[0].headers['x-openrouter-metadata']).toBe('enabled');
+        expect(candidate[0].body.transforms).toEqual(['middle-out']);
+        expect(candidate).toEqual([
+            { ...reference[0], headers: { ...reference[0].headers, 'x-openrouter-metadata': 'enabled' } },
+        ]);
     });
 
     test('Perplexity flags the merged prompt but still returns usage', async () => {

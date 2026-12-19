@@ -166,6 +166,13 @@ async function isOpenRouterModelCacheable(modelId) {
     }
 }
 
+// Opt in only at endpoints that document stream_options.include_usage.
+// A reverse proxy can speak a stricter dialect than the selected source.
+/** @param {express.Request} request */
+function streamUsage(request) {
+    return request.body.stream && !request.body.reverse_proxy ? { include_usage: true } : undefined;
+}
+
 /**
  * Gets OpenRouter transforms based on the request.
  * @param {import('express').Request} request Express request
@@ -1361,6 +1368,7 @@ async function sendXaiRequest(request, response) {
             temperature: request.body.temperature,
             max_tokens: request.body.max_tokens,
             max_completion_tokens: request.body.max_completion_tokens,
+            stream_options: streamUsage(request),
             stream: request.body.stream,
             presence_penalty: request.body.presence_penalty,
             frequency_penalty: request.body.frequency_penalty,
@@ -1456,6 +1464,18 @@ async function sendAimlapiRequest(request, response) {
                     strict: request.body.json_schema.strict ?? true,
                 },
             };
+        }
+
+        // AI/ML API publishes per-model schemas, not a common streaming contract.
+        if (
+            [
+                'openai/gpt-oss-120b',
+                'deepseek/deepseek-chat',
+                'deepseek-chat',
+                'deepseek/deepseek-chat-v3-0324',
+            ].includes(request.body.model)
+        ) {
+            bodyParams.stream_options = streamUsage(request);
         }
 
         const requestBody = {
@@ -1665,6 +1685,7 @@ async function sendChutesRequest(request, response) {
             model: request.body.model,
             temperature: request.body.temperature,
             max_tokens: request.body.max_tokens,
+            stream_options: streamUsage(request),
             stream: request.body.stream,
             presence_penalty: request.body.presence_penalty,
             frequency_penalty: request.body.frequency_penalty,
@@ -1749,6 +1770,7 @@ async function sendMinimaxRequest(request, response) {
             temperature: request.body.temperature,
             max_tokens:
                 request.body.model === 'M2-her' ? Math.min(request.body.max_tokens, 2048) : request.body.max_tokens,
+            stream_options: streamUsage(request),
             stream: request.body.stream,
             top_p: request.body.top_p,
             stop: request.body.stop,
@@ -1820,6 +1842,10 @@ async function sendAzureOpenAIRequest(request, response) {
         if (Object.hasOwn(request.body, key)) {
             apiRequestBody[key] = request.body[key];
         }
+    }
+
+    if (azure_api_version === '2025-04-01-preview') {
+        apiRequestBody.stream_options = streamUsage(request);
     }
 
     // Handle Structured Output (JSON Mode) by translating the custom `json_schema` object.
@@ -2401,6 +2427,8 @@ router.post('/generate', async function (request, response) {
             Boolean(request.body.model && TEXT_COMPLETION_MODELS.includes(request.body.model)) ||
             typeof request.body.messages === 'string';
 
+        const streamOptions = isTextCompletion ? undefined : streamUsage(request);
+
         if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENAI) {
             apiUrl = new URL(request.body.reverse_proxy || API_OPENAI).toString();
             apiKey = request.body.reverse_proxy
@@ -2408,12 +2436,9 @@ router.post('/generate', async function (request, response) {
                 : readSecret(request.user.directories, SECRET_KEYS.OPENAI, request.body.secret_id);
             headers = {};
             bodyParams = {
+                stream_options: streamOptions,
                 logprobs: request.body.logprobs,
                 top_logprobs: undefined,
-                stream_options:
-                    request.body.stream && !isTextCompletion && !request.body.reverse_proxy
-                        ? { include_usage: true }
-                        : undefined,
             };
 
             // Adjust logprobs params for Chat Completions API, which expects { top_logprobs: number; logprobs: boolean; }
@@ -2432,6 +2457,9 @@ router.post('/generate', async function (request, response) {
             apiKey = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER, request.body.secret_id);
             // OpenRouter needs to pass the Referer and X-Title: https://openrouter.ai/docs#requests
             headers = { ...OPENROUTER_HEADERS };
+            // OpenRouter always returns usage. Routing metadata distinguishes
+            // actual middle-out compression from a configured but unused transform.
+            if (!request.body.enable_web_search) headers['X-OpenRouter-Metadata'] = 'enabled';
             const includeReasoning = Boolean(request.body.include_reasoning);
             bodyParams = {
                 transforms: getOpenRouterTransforms(request),
@@ -2568,7 +2596,7 @@ router.post('/generate', async function (request, response) {
             apiUrl = API_GROQ;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.GROQ, request.body.secret_id);
             headers = {};
-            bodyParams = {};
+            bodyParams = { stream_options: streamOptions };
             if (request.body.json_schema) {
                 bodyParams['response_format'] = {
                     type: 'json_schema',
@@ -2584,7 +2612,7 @@ router.post('/generate', async function (request, response) {
             apiUrl = API_FIREWORKS;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.FIREWORKS, request.body.secret_id);
             headers = {};
-            bodyParams = {};
+            bodyParams = { stream_options: streamOptions };
             if (request.body.reasoning_effort) {
                 bodyParams['reasoning_effort'] = request.body.reasoning_effort;
             }
@@ -2609,7 +2637,7 @@ router.post('/generate', async function (request, response) {
             apiUrl = API_NANOGPT;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.NANOGPT, request.body.secret_id);
             headers = {};
-            bodyParams = {};
+            bodyParams = { stream_options: streamOptions };
             if (request.body.nanogpt_provider) {
                 headers['X-Provider'] = request.body.nanogpt_provider;
             }
@@ -2650,6 +2678,7 @@ router.post('/generate', async function (request, response) {
             headers = {};
             bodyParams = {
                 seed: request.body.seed ?? Math.floor(Math.random() * 99999999),
+                stream_options: isAnonymous ? undefined : streamOptions,
             };
             if (!isAnonymous) {
                 bodyParams['reasoning_effort'] = request.body.reasoning_effort;
@@ -2669,6 +2698,7 @@ router.post('/generate', async function (request, response) {
                 : readSecret(request.user.directories, SECRET_KEYS.MOONSHOT, request.body.secret_id);
             headers = {};
             bodyParams = {
+                stream_options: streamOptions,
                 thinking: {
                     type: request.body.include_reasoning ? 'enabled' : 'disabled',
                 },

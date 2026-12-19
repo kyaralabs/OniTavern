@@ -93,7 +93,6 @@ export function promptEstimate(request) {
         !source ||
         !model ||
         /(?:^|[/:_-])(auto|latest|default|free|or_website)$/i.test(model) ||
-        (source === 'openrouter' && request.middleout !== 'off') ||
         request.custom_include_body ||
         request.custom_exclude_body ||
         request.tools?.length ||

@@ -6,15 +6,24 @@ export function trackPromptUsage(request) {
     const { model, chat_completion_source: source } = request;
     const estimate = promptEstimate(request);
     let ambiguous = false;
+    let routingConfirmed = source !== 'openrouter';
 
     return {
         tokens: 0,
         read(data) {
-            const usage = data.usage ?? data.message?.usage ?? data.delta?.usage;
+            const usage = data.usage ?? data.message?.usage ?? data.delta?.usage ?? data.x_groq?.usage;
             const google = data.usageMetadata;
             const input =
                 usage?.prompt_tokens ?? usage?.input_tokens ?? usage?.tokens?.input_tokens ?? google?.promptTokenCount;
             if (Number.isSafeInteger(input) && input > 0) this.tokens = input;
+
+            // OpenRouter omits no-op stages and strips metadata entirely on
+            // cache replays. In streams it can arrive after the usage count.
+            const route = data.openrouter_metadata;
+            if (source === 'openrouter' && route) {
+                routingConfirmed = route.requested === model && route.strategy === 'direct';
+                if (!routingConfirmed || route.pipeline?.length) ambiguous = true;
+            }
 
             const reported = data.model ?? data.message?.model ?? data.modelVersion;
             // Direct OpenAI often resolves a named model to its dated snapshot.
@@ -26,10 +35,13 @@ export function trackPromptUsage(request) {
             if (
                 (reported && reported !== model && !snapshot) ||
                 usage?.prompt_tokens_details?.cached_tokens ||
+                usage?.prompt_tokens_details?.cache_write_tokens ||
                 usage?.input_tokens_details?.cached_tokens ||
                 usage?.cache_read_input_tokens ||
                 usage?.cache_creation_input_tokens ||
                 usage?.prompt_cache_hit_tokens ||
+                data.x_nanogpt_pricing?.cacheCost ||
+                data.x_nanogpt_pricing?.error ||
                 google?.cachedContentTokenCount ||
                 data.choices?.some((choice) => {
                     const part = choice.delta ?? choice.message;
@@ -47,7 +59,7 @@ export function trackPromptUsage(request) {
                 ambiguous = true;
         },
         learn() {
-            if (!estimate || !this.tokens || ambiguous) return false;
+            if (!estimate || !this.tokens || ambiguous || !routingConfirmed) return false;
             learnTokenRatio(source, model, this.tokens / estimate);
             return true;
         },
