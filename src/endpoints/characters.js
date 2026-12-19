@@ -1702,6 +1702,16 @@ postInTurn('/import', [], async function (request, response) {
     }
 });
 
+/** @param {string} tail The part of the filename after the last underscore */
+function parseCopyNumber(tail) {
+    // Read the digits directly so rounding cannot cause two attempts to use the same filename.
+    if (/^[+-]?\d+$/.test(tail)) return BigInt(tail);
+
+    // Keep the old numbering for names like Mira_1.5, but a bare underscore has no number.
+    const parsed = parseInt(tail);
+    return Number.isFinite(parsed) && !Number.isNaN(Number(tail)) ? BigInt(parsed) : null;
+}
+
 postInTurn('/duplicate', [validateAvatarUrlMiddleware], async function (request, response) {
     try {
         if (!request.body.avatar_url) {
@@ -1709,41 +1719,30 @@ postInTurn('/duplicate', [validateAvatarUrlMiddleware], async function (request,
             console.debug(request.body);
             return response.sendStatus(400);
         }
-        let filename = path.join(request.user.directories.characters, sanitize(request.body.avatar_url));
+        const directory = request.user.directories.characters;
+        const filename = path.join(directory, sanitize(request.body.avatar_url));
         if (!fs.existsSync(filename)) {
             console.error('file for dupe not found', filename);
             return response.sendStatus(404);
         }
-        let suffix = 1;
-        let newFilename = filename;
+        const { name, ext } = path.parse(filename);
+        const separator = name.lastIndexOf('_');
+        const number = separator < 0 ? null : parseCopyNumber(name.slice(separator + 1));
+        const base = number === null ? name : name.slice(0, separator);
+        let suffix = number ?? 0n;
 
-        // If filename ends with a _number, increment the number
-        const nameParts = path.basename(filename, path.extname(filename)).split('_');
-        const lastPart = nameParts[nameParts.length - 1];
-
-        let baseName;
-
-        if (!isNaN(Number(lastPart)) && nameParts.length > 1) {
-            suffix = parseInt(lastPart) + 1;
-            baseName = nameParts.slice(0, -1).join('_'); // construct baseName without suffix
-        } else {
-            baseName = nameParts.join('_'); // original filename is completely the baseName
+        for (;;) {
+            const copy = `${base}_${++suffix}${ext}`;
+            const target = path.join(directory, copy);
+            try {
+                fs.copyFileSync(filename, target, fs.constants.COPYFILE_EXCL);
+            } catch (error) {
+                if (error.code === 'EEXIST') continue;
+                throw error;
+            }
+            console.info(`${filename} was copied to ${target}`);
+            return response.send({ path: copy });
         }
-
-        newFilename = path.join(request.user.directories.characters, `${baseName}_${suffix}${path.extname(filename)}`);
-
-        while (fs.existsSync(newFilename)) {
-            let suffixStr = '_' + suffix;
-            newFilename = path.join(
-                request.user.directories.characters,
-                `${baseName}${suffixStr}${path.extname(filename)}`,
-            );
-            suffix++;
-        }
-
-        fs.copyFileSync(filename, newFilename);
-        console.info(`${filename} was copied to ${newFilename}`);
-        response.send({ path: path.parse(newFilename).base });
     } catch (error) {
         console.error(error);
         return response.send({ error: true });
