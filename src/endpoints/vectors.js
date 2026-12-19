@@ -6,6 +6,7 @@ import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import sanitize from 'sanitize-filename';
 
 import { createRouter, getBody, getQuery, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { createTurns, isPathUnderParent } from '../util.js';
 import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.js';
 import { getOpenAIBatchVector } from '../vectors/openai-vectors.js';
 import { getMakerSuiteBatchVector, getVertexBatchVector } from '../vectors/google-vectors.js';
@@ -192,24 +193,39 @@ function getSourceSettings(source, c) {
     }
 }
 
+// Vectra rewrites index.json in place. Include reads and purges in the same queue, but never wait
+// for an embedding provider in it. A purge can span all of a user's collections and models.
+const inTurn = createTurns();
+
+/** @type {Set<vectra.LocalIndex>} Inserts waiting for embeddings or their turn to write. */
+const pendingInserts = new Set();
+
+/** @param {string} folder */
+function cancelInserts(folder) {
+    // Even a list request can recreate the index before the embedding request finishes.
+    for (const store of pendingInserts) {
+        if (isPathUnderParent(folder, store.folderPath)) pendingInserts.delete(store);
+    }
+}
+
 /**
- * Gets the index for the vector collection
+ * @template T
  * @param {import('../users.js').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {object} sourceSettings - The model for the source
- * @returns {Promise<vectra.LocalIndex>} - The index for the collection
+ * @param {(store: vectra.LocalIndex) => T | Promise<T>} use
  */
-async function getIndex(directories, collectionId, source, sourceSettings) {
-    const model = sourceSettings.model || '';
-    const pathToFile = path.join(directories.vectors, sanitize(source), sanitize(collectionId), sanitize(model));
-    const store = new vectra.LocalIndex(pathToFile);
-
-    if (!(await store.isIndexCreated())) {
-        await store.createIndex();
-    }
-
-    return store;
+function withIndex(directories, collectionId, source, sourceSettings, use) {
+    return inTurn(directories.vectors, async () => {
+        const model = sourceSettings.model || '';
+        const folder = path.join(directories.vectors, sanitize(source), sanitize(collectionId), sanitize(model));
+        const store = new vectra.LocalIndex(folder);
+        if (!(await store.isIndexCreated())) {
+            await store.createIndex();
+        }
+        return use(store);
+    });
 }
 
 /**
@@ -221,24 +237,40 @@ async function getIndex(directories, collectionId, source, sourceSettings) {
  * @param {{ hash: number; text: string; index: number; }[]} items - The items to insert
  */
 async function insertVectorItems(directories, collectionId, source, sourceSettings, items) {
-    const store = await getIndex(directories, collectionId, source, sourceSettings);
+    // As before, create the index or catch a corrupt one before sending any text to the provider.
+    const store = await withIndex(directories, collectionId, source, sourceSettings, async (current) => {
+        await current.getIndexStats();
+        // Vectra caches the first read. Use a fresh instance when our turn to write comes.
+        const next = new vectra.LocalIndex(current.folderPath);
+        pendingInserts.add(next);
+        return next;
+    });
 
-    await store.beginUpdate();
-
-    const batchSize = 10;
-    const vectors = [];
-    for (let offset = 0; offset < items.length; offset += batchSize) {
-        const texts = items.slice(offset, offset + batchSize).map((item) => item.text);
-        vectors.push(...(await getBatchVector(source, sourceSettings, texts, false, directories)));
+    function checkPending() {
+        if (!pendingInserts.has(store)) throw new Error('Vector index was purged during insertion');
     }
 
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const vector = vectors[i];
-        await store.upsertItem({ vector: vector, metadata: { hash: item.hash, text: item.text, index: item.index } });
-    }
+    try {
+        const batchSize = 10;
+        const vectors = [];
+        for (let offset = 0; offset < items.length; offset += batchSize) {
+            const texts = items.slice(offset, offset + batchSize).map((item) => item.text);
+            const batch = await getBatchVector(source, sourceSettings, texts, false, directories);
+            checkPending();
+            vectors.push(...batch);
+        }
 
-    await store.endUpdate();
+        await inTurn(directories.vectors, async () => {
+            checkPending();
+            await store.beginUpdate();
+            for (const [i, metadata] of items.entries()) {
+                await store.upsertItem({ vector: vectors[i], metadata });
+            }
+            await store.endUpdate();
+        });
+    } finally {
+        pendingInserts.delete(store);
+    }
 }
 
 /**
@@ -250,12 +282,10 @@ async function insertVectorItems(directories, collectionId, source, sourceSettin
  * @returns {Promise<number[]>} - The hashes of the items in the collection
  */
 async function getSavedHashes(directories, collectionId, source, sourceSettings) {
-    const store = await getIndex(directories, collectionId, source, sourceSettings);
-
-    const items = await store.listItems();
-    const hashes = items.map((x) => Number(x.metadata.hash));
-
-    return hashes;
+    return withIndex(directories, collectionId, source, sourceSettings, async (store) => {
+        const items = await store.listItems();
+        return items.map((x) => Number(x.metadata.hash));
+    });
 }
 
 /**
@@ -267,16 +297,14 @@ async function getSavedHashes(directories, collectionId, source, sourceSettings)
  * @param {number[]} hashes - The hashes of the items to delete
  */
 async function deleteVectorItems(directories, collectionId, source, sourceSettings, hashes) {
-    const store = await getIndex(directories, collectionId, source, sourceSettings);
-    const items = await store.listItemsByMetadata({ hash: { $in: hashes } });
-
-    await store.beginUpdate();
-
-    for (const item of items) {
-        await store.deleteItem(item.id);
-    }
-
-    await store.endUpdate();
+    await withIndex(directories, collectionId, source, sourceSettings, async (store) => {
+        const items = await store.listItemsByMetadata({ hash: { $in: hashes } });
+        await store.beginUpdate();
+        for (const item of items) {
+            await store.deleteItem(item.id);
+        }
+        await store.endUpdate();
+    });
 }
 
 /**
@@ -291,10 +319,10 @@ async function deleteVectorItems(directories, collectionId, source, sourceSettin
  * @returns {Promise<{hashes: number[], metadata: object[]}>} - The metadata of the items that match the search text
  */
 async function queryCollection(directories, collectionId, source, sourceSettings, searchText, topK, threshold) {
-    const store = await getIndex(directories, collectionId, source, sourceSettings);
+    const folder = await withIndex(directories, collectionId, source, sourceSettings, (store) => store.folderPath);
     const [vector] = await getBatchVector(source, sourceSettings, [searchText], true, directories);
 
-    const result = await store.queryItems(vector, topK);
+    const result = await inTurn(directories.vectors, () => new vectra.LocalIndex(folder).queryItems(vector, topK));
     const metadata = result.filter((x) => x.score >= threshold).map((x) => x.item.metadata);
     const hashes = result.map((x) => Number(x.item.metadata.hash));
     return { metadata, hashes };
@@ -317,8 +345,9 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
     const results = [];
 
     for (const collectionId of collectionIds) {
-        const store = await getIndex(directories, collectionId, source, sourceSettings);
-        const result = await store.queryItems(vector, topK);
+        const result = await withIndex(directories, collectionId, source, sourceSettings, (store) =>
+            store.queryItems(vector, topK),
+        );
         results.push(...result.map((result) => ({ collectionId, result })));
     }
 
@@ -357,17 +386,14 @@ async function handleIndexError(c, error) {
         const sourceSettings = getSourceSettings(source, c);
 
         if (collectionId && source) {
-            const index = await getIndex(getUser(c).directories, collectionId, source, sourceSettings);
-            const exists = await index.isIndexCreated();
-
-            if (exists) {
-                const path = index.folderPath;
-                console.warn(`Corrupted index detected at ${path}, regenerating...`);
+            await withIndex(getUser(c).directories, collectionId, source, sourceSettings, async (index) => {
+                console.warn(`Corrupted index detected at ${index.folderPath}, regenerating...`);
                 await index.deleteIndex();
-                // Keep the full original URL and Express's content negotiation for the redirect.
-                c.env.outgoing.redirect(307, c.env.incoming.originalUrl + '?regenerated=true');
-                return RESPONSE_ALREADY_SENT;
-            }
+                cancelInserts(index.folderPath);
+            });
+            // Keep the full original URL and Express's content negotiation for the redirect.
+            c.env.outgoing.redirect(307, c.env.incoming.originalUrl + '?regenerated=true');
+            return RESPONSE_ALREADY_SENT;
         }
     }
 
@@ -511,14 +537,17 @@ router.post('/delete', async (c) => {
  * @param {string} [collectionId] Omit to delete every collection
  */
 async function purge(directories, collectionId) {
-    for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
-        const sourcePath = path.join(directories.vectors, source, sanitize(collectionId ?? ''));
-        if (!fs.existsSync(sourcePath)) {
-            continue;
+    await inTurn(directories.vectors, async () => {
+        for (const source of [...SOURCES, ...REMOVED_SOURCES]) {
+            const sourcePath = path.join(directories.vectors, source, sanitize(collectionId ?? ''));
+            if (!fs.existsSync(sourcePath)) {
+                continue;
+            }
+            await fs.promises.rm(sourcePath, { recursive: true });
+            cancelInserts(sourcePath);
+            console.info(`Deleted vector ${collectionId === undefined ? 'source store' : 'index'} at ${sourcePath}`);
         }
-        await fs.promises.rm(sourcePath, { recursive: true });
-        console.info(`Deleted vector ${collectionId === undefined ? 'source store' : 'index'} at ${sourcePath}`);
-    }
+    });
 }
 
 router.post('/purge-all', async (c) => {

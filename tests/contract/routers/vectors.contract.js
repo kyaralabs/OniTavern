@@ -145,6 +145,43 @@ describe('vector collections', () => {
         expect((await visitor.same({ path: list, json }, 200)).json).toEqual(items.map((item) => item.hash));
     });
 
+    test.for(['insert', 'purge and reopen'])('a slow embedding respects a concurrent %s', async (operation) => {
+        const visitor = await servers.open();
+        const { pair } = servers;
+        const json = { source: 'ollama', model: 'small', apiUrl: 'http://local.example', collectionId: operation };
+        pair.answerOutbound(async ({ body }, reply, mock) => {
+            if (body.input[0] === east.text) await mock.released;
+            reply.end(JSON.stringify({ embeddings: [[1, 0]] }));
+        });
+
+        const slow = visitor.send({ path: insert, json: { ...json, items: [east] } });
+        try {
+            await Promise.all([pair.reference.outbound.asked(), pair.candidate.outbound.asked()]);
+            if (operation === 'insert') {
+                await visitor.same({ path: insert, json: { ...json, items: [north] }, timeoutMs: 10_000 }, 200);
+            } else {
+                await visitor.same({ path: '/api/vector/purge', json, timeoutMs: 10_000 }, 200);
+                expect((await visitor.same({ path: list, json }, 200)).json).toEqual([]);
+            }
+        } finally {
+            pair.eachSide(({ outbound }) => outbound.release());
+        }
+
+        const finished = await slow;
+        if (operation === 'insert') {
+            visitor.compare(finished, 200);
+        } else {
+            expect(finished.reference.description.status).toBe(200);
+            expect(finished.candidate.description.status).toBe(500);
+        }
+        const saved = await visitor.send({ path: list, json });
+        expect(saved.reference.description.body.json).toEqual([east.hash]);
+        expect(saved.candidate.description.body.json).toEqual(operation === 'insert' ? [north.hash, east.hash] : []);
+        // Remove just the entry that differs so the rest of the index is still compared on disk.
+        const hashes = [operation === 'insert' ? north.hash : east.hash];
+        await visitor.same({ path: remove, json: { ...json, hashes } }, 200);
+    });
+
     test('a broken index redirects once to rebuild with the same POST', async () => {
         const visitor = await servers.open();
         const json = { ...local, collectionId: 'broken' };
