@@ -5,7 +5,6 @@ import { color, urlHostnameToIPv6, getHasIP } from './util.js';
 import { mount } from './routing.js';
 
 // Routers
-import { router as userDataRouter } from './users.js';
 import { router as usersPrivateRouter } from './endpoints/users-private.js';
 import { router as usersAdminRouter } from './endpoints/users-admin.js';
 import { router as imagesRouter } from './endpoints/images.js';
@@ -71,7 +70,6 @@ export function setupPrivateEndpoints(app) {
         app.use(path, typeof router === 'function' ? router : mount(router));
     }
 
-    use('/', userDataRouter);
     use('/api/users', usersPrivateRouter);
     use('/api/users', usersAdminRouter);
     use('/api/images', imagesRouter);

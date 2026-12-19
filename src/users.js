@@ -6,9 +6,8 @@ import os from 'node:os';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
 
-// Express and other dependencies
+// Dependencies
 import storage from 'node-persist';
-import express from 'express';
 import mime from 'mime-types';
 import { ZipArchive } from 'archiver';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
@@ -1016,28 +1015,26 @@ export async function loginPageMiddleware(request, response) {
 }
 
 /**
- * Creates a route handler for serving files from a specific directory.
- * @param {(req: import('express').Request) => string} directoryFn A function that returns the directory path to serve files from
+ * @param {keyof UserDirectoryList} key Directory of the signed-in user to serve files from
  * @returns {import('express').RequestHandler}
  */
-function createRouteHandler(directoryFn) {
-    return async (req, res) => {
+export function serveUserFile(key) {
+    return (req, res) => {
         try {
-            const directory = directoryFn(req);
+            const directory = req.user.directories[key];
             // Express has decoded the path already.
             const filePath = req.params[0];
             const fullPath = path.join(directory, filePath);
             if (!isPathUnderParent(directory, path.resolve(fullPath))) {
                 return res.sendStatus(403);
             }
-            const exists = fs.existsSync(fullPath);
-            if (!exists) {
+            if (!fs.existsSync(fullPath)) {
                 return res.sendStatus(404);
             }
 
             invalidateFirefoxCache(filePath, req, res);
             return res.sendFile(filePath, { root: directory });
-        } catch (error) {
+        } catch {
             return res.sendStatus(500);
         }
     };
@@ -1108,32 +1105,3 @@ export async function getAllEnabledUsers() {
     const users = await getAllUsers();
     return users.filter((x) => x.enabled);
 }
-
-/**
- * Express router for serving files from the user's directories.
- */
-export const router = express.Router();
-router.use(
-    '/backgrounds/*',
-    createRouteHandler((req) => req.user.directories.backgrounds),
-);
-router.use(
-    '/characters/*',
-    createRouteHandler((req) => req.user.directories.characters),
-);
-router.use(
-    '/User%20Avatars/*',
-    createRouteHandler((req) => req.user.directories.avatars),
-);
-router.use(
-    '/assets/*',
-    createRouteHandler((req) => req.user.directories.assets),
-);
-router.use(
-    '/user/images/*',
-    createRouteHandler((req) => req.user.directories.userImages),
-);
-router.use(
-    '/user/files/*',
-    createRouteHandler((req) => req.user.directories.files),
-);

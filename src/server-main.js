@@ -37,6 +37,7 @@ import {
     getSessionCookieAge,
     verifySecuritySettings,
     loginPageMiddleware,
+    serveUserFile,
     migratePublicOverrides,
 } from './users.js';
 
@@ -313,6 +314,14 @@ app.get('/version', async function (_, response) {
     const data = await getVersion();
     response.send(data);
 });
+
+// Match the prefix case-insensitively, but keep the spelling of the file inside each user's directory.
+app.use('/backgrounds/*', serveUserFile('backgrounds'));
+app.use('/characters/*', serveUserFile('characters'));
+app.use('/User%20Avatars/*', serveUserFile('avatars'));
+app.use('/assets/*', serveUserFile('assets'));
+app.use('/user/images/*', serveUserFile('userImages'));
+app.use('/user/files/*', serveUserFile('files'));
 
 setupPrivateEndpoints(app);
 

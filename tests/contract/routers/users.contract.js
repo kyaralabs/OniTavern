@@ -74,6 +74,21 @@ describe('public, private and administrator routes under /api/users', () => {
         }
     });
 
+    test('the same file address serves each account its own copy, even on OPTIONS with CORS off', async () => {
+        const { admin, member, account } = await accounts('reader');
+        const file = { path: '/user/files/note.txt' };
+        servers.pair.eachSide(({ dataRoot }) => {
+            for (const { handle } of [owner, account]) {
+                fs.writeFileSync(path.join(dataRoot, handle, file.path), handle);
+            }
+        });
+        await servers.visitor().same(file, 403);
+        expect((await admin.same(file, 200)).raw.body.toString()).toBe(owner.handle);
+        expect((await member.same(file, 200)).raw.body.toString()).toBe(account.handle);
+        await member.same({ ...file, method: 'OPTIONS' }, 200);
+        await member.same({ path: '/user/files/missing.txt', method: 'OPTIONS' }, 404);
+    });
+
     test('name and avatar changes appear on the profile and the public list', async () => {
         const { admin, member } = await accounts('profile');
         const name = 'Zoë ☂';
