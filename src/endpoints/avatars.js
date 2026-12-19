@@ -10,7 +10,7 @@ import { validateFileName } from '../middleware/validateFileName.js';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import { invalidateThumbnail } from './thumbnails.js';
 import cacheBuster from '../middleware/cacheBuster.js';
-import { inCharactersTurn } from './characters.js';
+import { inTurn } from './characters.js';
 
 export const router = createRouter();
 
@@ -18,15 +18,6 @@ router.post('/get', (c) => {
     const images = getImages(getUser(c).directories.avatars);
     return send(c, images);
 });
-
-/**
- * Makes a route handler take turns with the other changes to the avatars of the user, and with the reset and the purge
- * of that user, which wait for the same turns. Encoding a large upload takes a while, and it must not be written once a
- * later upload, deletion or reset is done.
- * @param {(c: import('hono').Context) => Response | Promise<Response>} handler Route handler
- * @returns {(c: import('hono').Context) => Promise<Response>} The handler, run in turn
- */
-const inTurn = (handler) => (c) => inCharactersTurn(getUser(c).directories.root, () => handler(c));
 
 router.post(
     '/delete',

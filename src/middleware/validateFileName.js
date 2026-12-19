@@ -66,6 +66,3 @@ export function validateFileName(fieldName) {
         await next();
     };
 }
-
-const avatarUrlValidationFunction = getFileNameValidationFunction('avatar_url');
-export default avatarUrlValidationFunction;
