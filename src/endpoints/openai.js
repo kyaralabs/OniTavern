@@ -1,129 +1,154 @@
-import { Buffer } from 'node:buffer';
-
 import fetch from 'node-fetch';
-import express from 'express';
 
 import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.js';
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { setAdditionalHeadersByType } from '../additional-headers.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
-import { POLLINATIONS_ENDPOINT } from '../constants.js';
-import { AIMLAPI_HEADERS, OPENROUTER_HEADERS, SILICONFLOW_ENDPOINT, ZAI_ENDPOINT } from '../constants.js';
+import {
+    AIMLAPI_HEADERS,
+    OPENROUTER_HEADERS,
+    POLLINATIONS_ENDPOINT,
+    SILICONFLOW_ENDPOINT,
+    ZAI_ENDPOINT,
+} from '../constants.js';
 
-export const router = express.Router();
+export const router = createRouter(['/custom']);
 
-router.post('/caption-image', async (request, response) => {
+/**
+ * @param {string} url
+ * @param {string} key
+ * @param {object} body
+ * @param {Record<string, string>} [headers]
+ */
+function postJson(url, key, body, headers = {}) {
+    return fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${key}`,
+            ...headers,
+        },
+        body: JSON.stringify(body),
+    });
+}
+
+router.post('/caption-image', async (c) => {
     try {
+        const input = getBody(c);
+        const { directories } = getUser(c);
+        const { api, reverse_proxy } = input;
         let apiUrl = '';
         let key = '';
-        let headers = {};
-        let bodyParams = {};
+        /** @type {Record<string, string>} */
+        const headers = {};
+        const bodyParams = {};
 
-        if (request.body.api === 'openai' && !request.body.reverse_proxy) {
+        if (api === 'openai' && !reverse_proxy) {
             apiUrl = 'https://api.openai.com/v1/chat/completions';
-            key = readSecret(request.user.directories, SECRET_KEYS.OPENAI);
+            key = readSecret(directories, SECRET_KEYS.OPENAI);
         }
 
-        if (request.body.api === 'xai' && !request.body.reverse_proxy) {
+        if (api === 'xai' && !reverse_proxy) {
             apiUrl = 'https://api.x.ai/v1/chat/completions';
-            key = readSecret(request.user.directories, SECRET_KEYS.XAI);
+            key = readSecret(directories, SECRET_KEYS.XAI);
         }
 
-        if (request.body.api === 'mistral' && !request.body.reverse_proxy) {
+        if (api === 'mistral' && !reverse_proxy) {
             apiUrl = 'https://api.mistral.ai/v1/chat/completions';
-            key = readSecret(request.user.directories, SECRET_KEYS.MISTRALAI);
+            key = readSecret(directories, SECRET_KEYS.MISTRALAI);
         }
 
-        if (request.body.reverse_proxy && request.body.proxy_password) {
-            key = request.body.proxy_password;
+        if (reverse_proxy && input.proxy_password) {
+            key = input.proxy_password;
         }
 
-        if (request.body.api === 'custom') {
-            key = readSecret(request.user.directories, SECRET_KEYS.CUSTOM);
-            mergeObjectWithYaml(bodyParams, request.body.custom_include_body);
-            mergeObjectWithYaml(headers, request.body.custom_include_headers);
+        if (api === 'custom') {
+            key = readSecret(directories, SECRET_KEYS.CUSTOM);
+            mergeObjectWithYaml(bodyParams, input.custom_include_body);
+            mergeObjectWithYaml(headers, input.custom_include_headers);
         }
 
-        if (request.body.api === 'openrouter') {
-            key = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER);
+        if (api === 'openrouter') {
+            key = readSecret(directories, SECRET_KEYS.OPENROUTER);
         }
 
-        if (request.body.api === 'ooba') {
-            key = readSecret(request.user.directories, SECRET_KEYS.OOBA);
+        if (api === 'ooba') {
+            key = readSecret(directories, SECRET_KEYS.OOBA);
             bodyParams.temperature = 0.1;
         }
 
-        if (request.body.api === 'koboldcpp') {
-            key = readSecret(request.user.directories, SECRET_KEYS.KOBOLDCPP);
+        if (api === 'koboldcpp') {
+            key = readSecret(directories, SECRET_KEYS.KOBOLDCPP);
         }
 
-        if (request.body.api === 'llamacpp') {
-            key = readSecret(request.user.directories, SECRET_KEYS.LLAMACPP);
+        if (api === 'llamacpp') {
+            key = readSecret(directories, SECRET_KEYS.LLAMACPP);
         }
 
-        if (request.body.api === 'vllm') {
-            key = readSecret(request.user.directories, SECRET_KEYS.VLLM);
+        if (api === 'vllm') {
+            key = readSecret(directories, SECRET_KEYS.VLLM);
         }
 
-        if (request.body.api === 'aimlapi') {
-            key = readSecret(request.user.directories, SECRET_KEYS.AIMLAPI);
+        if (api === 'aimlapi') {
+            key = readSecret(directories, SECRET_KEYS.AIMLAPI);
         }
 
-        if (request.body.api === 'groq') {
-            key = readSecret(request.user.directories, SECRET_KEYS.GROQ);
+        if (api === 'groq') {
+            key = readSecret(directories, SECRET_KEYS.GROQ);
         }
 
-        if (request.body.api === 'cohere') {
-            key = readSecret(request.user.directories, SECRET_KEYS.COHERE);
+        if (api === 'cohere') {
+            key = readSecret(directories, SECRET_KEYS.COHERE);
         }
 
-        if (request.body.api === 'moonshot' && !request.body.reverse_proxy) {
-            key = readSecret(request.user.directories, SECRET_KEYS.MOONSHOT);
+        if (api === 'moonshot' && !reverse_proxy) {
+            key = readSecret(directories, SECRET_KEYS.MOONSHOT);
         }
 
-        if (request.body.api === 'nanogpt') {
-            key = readSecret(request.user.directories, SECRET_KEYS.NANOGPT);
+        if (api === 'nanogpt') {
+            key = readSecret(directories, SECRET_KEYS.NANOGPT);
         }
 
-        if (request.body.api === 'chutes') {
-            key = readSecret(request.user.directories, SECRET_KEYS.CHUTES);
+        if (api === 'chutes') {
+            key = readSecret(directories, SECRET_KEYS.CHUTES);
         }
 
-        if (request.body.api === 'electronhub') {
-            key = readSecret(request.user.directories, SECRET_KEYS.ELECTRONHUB);
+        if (api === 'electronhub') {
+            key = readSecret(directories, SECRET_KEYS.ELECTRONHUB);
         }
 
-        if (request.body.api === 'zai' && !request.body.reverse_proxy) {
-            key = readSecret(request.user.directories, SECRET_KEYS.ZAI);
+        if (api === 'zai' && !reverse_proxy) {
+            key = readSecret(directories, SECRET_KEYS.ZAI);
         }
 
-        if (request.body.api === 'zai') {
+        if (api === 'zai') {
             bodyParams.max_tokens = 4096; // default is 1024
         }
 
-        if (request.body.api === 'pollinations') {
-            const isAnonymous = request.body.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
-            key = isAnonymous ? 'anonymous' : readSecret(request.user.directories, SECRET_KEYS.POLLINATIONS);
+        if (api === 'pollinations') {
+            const isAnonymous = input.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
+            key = isAnonymous ? 'anonymous' : readSecret(directories, SECRET_KEYS.POLLINATIONS);
             bodyParams.seed = Math.floor(Math.random() * Math.pow(2, 32));
         }
 
-        if (request.body.api === 'workers_ai') {
-            key = readSecret(request.user.directories, SECRET_KEYS.WORKERS_AI);
+        if (api === 'workers_ai') {
+            key = readSecret(directories, SECRET_KEYS.WORKERS_AI);
         }
 
         const noKeyTypes = ['custom', 'ooba', 'koboldcpp', 'vllm', 'llamacpp'];
-        if (!key && !request.body.reverse_proxy && !noKeyTypes.includes(request.body.api)) {
-            console.warn('No key found for API', request.body.api);
-            return response.sendStatus(400);
+        if (!key && !reverse_proxy && !noKeyTypes.includes(api)) {
+            console.warn('No key found for API', api);
+            return sendStatus(c, 400);
         }
 
         const body = {
-            model: request.body.model,
+            model: input.model,
             messages: [
                 {
                     role: 'user',
                     content: [
-                        { type: 'text', text: request.body.prompt },
-                        { type: 'image_url', image_url: { url: request.body.image } },
+                        { type: 'text', text: input.prompt },
+                        { type: 'image_url', image_url: { url: input.image } },
                     ],
                 },
             ],
@@ -138,74 +163,74 @@ router.post('/caption-image', async (request, response) => {
             });
         }
 
-        if (request.body.api === 'custom') {
-            excludeKeysByYaml(body, request.body.custom_exclude_body);
+        if (api === 'custom') {
+            excludeKeysByYaml(body, input.custom_exclude_body);
         }
 
-        if (request.body.api === 'openrouter') {
+        if (api === 'openrouter') {
             apiUrl = 'https://openrouter.ai/api/v1/chat/completions';
             Object.assign(headers, OPENROUTER_HEADERS);
         }
 
-        if (request.body.reverse_proxy) {
-            apiUrl = `${request.body.reverse_proxy}/chat/completions`;
+        if (reverse_proxy) {
+            apiUrl = `${reverse_proxy}/chat/completions`;
         }
 
-        if (request.body.api === 'custom') {
-            apiUrl = `${request.body.server_url}/chat/completions`;
+        if (api === 'custom') {
+            apiUrl = `${input.server_url}/chat/completions`;
         }
 
-        if (request.body.api === 'aimlapi') {
+        if (api === 'aimlapi') {
             apiUrl = 'https://api.aimlapi.com/v1/chat/completions';
             Object.assign(headers, AIMLAPI_HEADERS);
         }
 
-        if (request.body.api === 'groq') {
+        if (api === 'groq') {
             apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
             if (body.messages?.[0]?.role === 'system') {
                 body.messages[0].role = 'user';
             }
         }
 
-        if (request.body.api === 'cohere') {
+        if (api === 'cohere') {
             apiUrl = 'https://api.cohere.ai/v2/chat';
         }
 
-        if (request.body.api === 'pollinations') {
-            const isAnonymous = request.body.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
+        if (api === 'pollinations') {
+            const isAnonymous = input.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
             apiUrl = isAnonymous
                 ? 'https://text.pollinations.ai/v1/chat/completions'
                 : 'https://gen.pollinations.ai/v1/chat/completions';
         }
 
-        if (request.body.api === 'moonshot' && !request.body.reverse_proxy) {
+        if (api === 'moonshot' && !reverse_proxy) {
             apiUrl = 'https://api.moonshot.ai/v1/chat/completions';
         }
 
-        if (request.body.api === 'nanogpt') {
+        if (api === 'nanogpt') {
             apiUrl = 'https://nano-gpt.com/api/v1/chat/completions';
         }
 
-        if (request.body.api === 'chutes') {
+        if (api === 'chutes') {
             apiUrl = 'https://llm.chutes.ai/v1/chat/completions';
         }
 
-        if (request.body.api === 'electronhub') {
+        if (api === 'electronhub') {
             apiUrl = 'https://api.electronhub.ai/v1/chat/completions';
         }
 
-        if (request.body.api === 'zai' && !request.body.reverse_proxy) {
+        if (api === 'zai' && !reverse_proxy) {
             apiUrl =
-                request.body.zai_endpoint === ZAI_ENDPOINT.CODING
+                input.zai_endpoint === ZAI_ENDPOINT.CODING
                     ? 'https://api.z.ai/api/coding/paas/v4/chat/completions'
                     : 'https://api.z.ai/api/paas/v4/chat/completions';
         }
 
         // Handle video inlining for Z.AI
-        if (request.body.api === 'zai' && /data:video\/\w+;base64,/.test(request.body.image)) {
+        if (api === 'zai' && /data:video\/\w+;base64,/.test(input.image)) {
             const message = body.messages.find((msg) => Array.isArray(msg.content));
             if (message) {
-                const imgContent = message.content.find((c) => c.type === 'image_url');
+                const imgContent = message.content.find((part) => part.type === 'image_url');
                 if (imgContent) {
                     imgContent.type = 'video_url';
                     imgContent.video_url = imgContent.image_url;
@@ -214,41 +239,27 @@ router.post('/caption-image', async (request, response) => {
             }
         }
 
-        if (request.body.api === 'workers_ai') {
-            const accountId = String(request.body.workers_ai_account_id || '').trim();
+        if (api === 'workers_ai') {
+            const accountId = String(input.workers_ai_account_id || '').trim();
             if (!accountId) {
-                return response.status(400).send({ error: 'Cloudflare Workers AI Account ID is required' });
+                return send(c, { error: 'Cloudflare Workers AI Account ID is required' }, 400);
             }
             apiUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
         }
 
-        if (['koboldcpp', 'vllm', 'llamacpp', 'ooba'].includes(request.body.api)) {
-            apiUrl = `${trimV1(request.body.server_url)}/v1/chat/completions`;
+        if (['koboldcpp', 'vllm', 'llamacpp', 'ooba'].includes(api)) {
+            apiUrl = `${trimV1(input.server_url)}/v1/chat/completions`;
         }
 
-        setAdditionalHeadersByType(
-            headers,
-            request.body.api_type,
-            apiUrl,
-            request.user.directories,
-            request.body.secret_id,
-        );
+        setAdditionalHeadersByType(headers, input.api_type, apiUrl, directories, input.secret_id);
         console.debug('Multimodal captioning request', body);
 
-        const result = await fetch(apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${key}`,
-                ...headers,
-            },
-            body: JSON.stringify(body),
-        });
+        const result = await postJson(apiUrl, key, body, headers);
 
         if (!result.ok) {
             const text = await result.text();
             console.warn('Multimodal captioning request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         /** @type {any} */
@@ -257,328 +268,200 @@ router.post('/caption-image', async (request, response) => {
         const caption = data?.choices?.[0]?.message?.content ?? data?.message?.content?.[0]?.text;
 
         if (!caption) {
-            return response.status(500).send('No caption found');
+            return send(c, 'No caption found', 500);
         }
 
-        return response.json({ caption });
+        return sendJson(c, { caption });
     } catch (error) {
         console.error(error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
 
-router.post('/generate-voice', async (request, response) => {
+router.post('/generate-voice', (c) => generateVoice(c, false));
+router.post('/custom/generate-voice', (c) => generateVoice(c, true));
+
+/**
+ * @param {import('../routing.js').Context} c
+ * @param {boolean} custom Whether the user supplies the speech endpoint
+ */
+async function generateVoice(c, custom) {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.OPENAI);
-
-        if (!key) {
+        const key = readSecret(getUser(c).directories, custom ? SECRET_KEYS.CUSTOM_OPENAI_TTS : SECRET_KEYS.OPENAI);
+        const body = getBody(c);
+        if (!custom && !key) {
             console.warn('No OpenAI key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
-
+        if (custom && !body.provider_endpoint) {
+            console.warn('No OpenAI-compatible TTS provider endpoint provided');
+            return sendStatus(c, 400);
+        }
+        const url = custom ? body.provider_endpoint : 'https://api.openai.com/v1/audio/speech';
         const requestBody = {
-            input: request.body.text,
-            response_format: 'mp3',
-            voice: request.body.voice ?? 'alloy',
-            speed: request.body.speed ?? 1,
-            model: request.body.model ?? 'tts-1',
+            input: custom ? (body.input ?? '') : body.text,
+            response_format: custom ? (body.response_format ?? 'mp3') : 'mp3',
+            voice: body.voice ?? 'alloy',
+            speed: body.speed ?? 1,
+            model: body.model ?? 'tts-1',
         };
-
-        if (request.body.instructions) {
-            requestBody.instructions = request.body.instructions;
+        if (!custom) {
+            if (body.instructions) requestBody.instructions = body.instructions;
+            console.debug('OpenAI TTS request', requestBody);
         }
-
-        console.debug('OpenAI TTS request', requestBody);
-
-        const result = await fetch('https://api.openai.com/v1/audio/speech', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${key}`,
-            },
-            body: JSON.stringify(requestBody),
-        });
-
+        const result = await postJson(url, key ?? '', requestBody);
         if (!result.ok) {
             const text = await result.text();
             console.warn('OpenAI request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
-        const buffer = await result.arrayBuffer();
-        response.setHeader('Content-Type', 'audio/mpeg');
-        return response.send(Buffer.from(buffer));
+        // Wait for the complete recording so a broken stream can still return an error.
+        const audio = new Uint8Array(await result.arrayBuffer());
+        return c.body(audio, 200, { 'Content-Type': 'audio/mpeg' });
     } catch (error) {
         console.error('OpenAI TTS generation failed', error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
-});
+}
 
-// ElectronHub model list
-router.post('/electronhub/models', async (request, response) => {
+router.post('/electronhub/models', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.ELECTRONHUB);
-
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.ELECTRONHUB);
         if (!key) {
             console.warn('No ElectronHub key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
-
         const result = await fetch('https://api.electronhub.ai/v1/models', {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
+            headers: { Authorization: `Bearer ${key}` },
         });
-
         if (!result.ok) {
             const text = await result.text();
             console.warn('ElectronHub models request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
         /** @type {any} */
         const data = await result.json();
-        const models = data && Array.isArray(data.data) ? data.data : [];
-        return response.json(models);
+        return sendJson(c, Array.isArray(data?.data) ? data.data : []);
     } catch (error) {
         console.error('ElectronHub models fetch failed', error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
 
-router.post('/chutes/models/embedding', async (request, response) => {
+/**
+ * @param {import('../routing.js').Context} c
+ * @param {object} provider
+ * @param {string} provider.name
+ * @param {string} provider.secret
+ * @param {string | (() => string)} provider.url
+ * @param {Record<string, string>} [provider.headers]
+ * @param {(data: any) => any} provider.models
+ */
+async function embeddingModels(c, { name, secret, url, headers, models }) {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.CHUTES);
-
+        const key = readSecret(getUser(c).directories, secret);
         if (!key) {
-            console.warn('No Chutes key found');
-            return response.sendStatus(400);
+            console.warn(`No ${name} key found`);
+            return sendStatus(c, 400);
         }
 
-        const result = await fetch('https://api.chutes.ai/chutes/?template=embedding&include_public=true&limit=999', {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
+        const target = typeof url === 'function' ? url() : url;
+        if (!target) {
+            return sendStatus(c, 400);
+        }
+        const result = await fetch(target, {
+            headers: { Authorization: `Bearer ${key}`, ...headers },
         });
-
         if (!result.ok) {
             const text = await result.text();
-            console.warn('Chutes embedding models request failed', result.statusText, text);
-            return response.status(500).send(text);
+            console.warn(`${name} embedding models request failed`, result.statusText, text);
+            return send(c, text, 500);
         }
 
-        /** @type {any} */
         const data = await result.json();
-
-        if (!Array.isArray(data?.items)) {
-            console.warn('Chutes embedding models response invalid', data);
-            return response.sendStatus(500);
+        const list = models(data);
+        if (!Array.isArray(list)) {
+            console.warn(`${name} embedding models response invalid`, data);
+            return sendStatus(c, 500);
         }
-        return response.json(data.items);
+        return sendJson(c, list);
     } catch (error) {
-        console.error('Chutes embedding models fetch failed', error);
-        response.sendStatus(500);
+        console.error(`${name} embedding models fetch failed`, error);
+        return sendStatus(c, 500);
     }
-});
+}
 
-router.post('/nanogpt/models/embedding', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.NANOGPT);
+router.post('/chutes/models/embedding', (c) =>
+    embeddingModels(c, {
+        name: 'Chutes',
+        secret: SECRET_KEYS.CHUTES,
+        url: 'https://api.chutes.ai/chutes/?template=embedding&include_public=true&limit=999',
+        models: (data) => data?.items,
+    }),
+);
 
-        if (!key) {
-            console.warn('No NanoGPT key found');
-            return response.sendStatus(400);
-        }
+router.post('/nanogpt/models/embedding', (c) =>
+    embeddingModels(c, {
+        name: 'NanoGPT',
+        secret: SECRET_KEYS.NANOGPT,
+        url: 'https://nano-gpt.com/api/v1/embedding-models',
+        headers: { 'Accept-Encoding': 'identity' },
+        models: (data) => data?.data,
+    }),
+);
 
-        const result = await fetch('https://nano-gpt.com/api/v1/embedding-models', {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${key}`,
-                'Accept-Encoding': 'identity',
-            },
-        });
-
-        if (!result.ok) {
-            const text = await result.text();
-            console.warn('NanoGPT embedding models request failed', result.statusText, text);
-            return response.status(500).send(text);
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-
-        if (!Array.isArray(data?.data)) {
-            console.warn('NanoGPT embedding models response invalid', data);
-            return response.sendStatus(500);
-        }
-        return response.json(data.data);
-    } catch (error) {
-        console.error('NanoGPT embedding models fetch failed', error);
-        response.sendStatus(500);
-    }
-});
-
-router.post('/siliconflow/models/embedding', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.SILICONFLOW);
-
-        if (!key) {
-            console.warn('No SiliconFlow key found');
-            return response.sendStatus(400);
-        }
-
-        const apiUrl =
-            request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
+router.post('/siliconflow/models/embedding', (c) =>
+    embeddingModels(c, {
+        name: 'SiliconFlow',
+        secret: SECRET_KEYS.SILICONFLOW,
+        url: () =>
+            getBody(c).siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
                 ? 'https://api.siliconflow.cn/v1/models?type=text&sub_type=embedding'
-                : 'https://api.siliconflow.com/v1/models?type=text&sub_type=embedding';
+                : 'https://api.siliconflow.com/v1/models?type=text&sub_type=embedding',
+        models: (data) => data?.data,
+    }),
+);
 
-        const result = await fetch(apiUrl, {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
+router.post('/workers-ai/models/embedding', (c) =>
+    embeddingModels(c, {
+        name: 'Workers AI',
+        secret: SECRET_KEYS.WORKERS_AI,
+        url: () => {
+            const accountId = String(getBody(c).workers_ai_account_id || '').trim();
+            if (!accountId) {
+                console.warn('No Workers AI account ID found');
+                return '';
+            }
+            return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Embeddings&per_page=100`;
+        },
+        models: (data) => (Array.isArray(data?.result) ? data.result.map((m) => ({ ...m, id: m.name })) : undefined),
+    }),
+);
 
-        if (!result.ok) {
-            const text = await result.text();
-            console.warn('SiliconFlow embedding models request failed', result.statusText, text);
-            return response.status(500).send(text);
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-
-        if (!Array.isArray(data?.data)) {
-            console.warn('SiliconFlow embedding models response invalid', data);
-            return response.sendStatus(500);
-        }
-
-        return response.json(data.data);
-    } catch (error) {
-        console.error('SiliconFlow embedding models fetch failed', error);
-        response.sendStatus(500);
-    }
-});
-
-router.post('/workers-ai/models/embedding', async (request, response) => {
+router.post('/generate-image', async (c) => {
     try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.WORKERS_AI);
-
-        if (!key) {
-            console.warn('No Workers AI key found');
-            return response.sendStatus(400);
-        }
-
-        const accountId = String(request.body.workers_ai_account_id || '').trim();
-        if (!accountId) {
-            console.warn('No Workers AI account ID found');
-            return response.sendStatus(400);
-        }
-
-        const apiUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Embeddings&per_page=100`;
-        const result = await fetch(apiUrl, {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
-
-        if (!result.ok) {
-            const text = await result.text();
-            console.warn('Workers AI embedding models request failed', result.statusText, text);
-            return response.status(500).send(text);
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-
-        if (!Array.isArray(data?.result)) {
-            console.warn('Workers AI embedding models response invalid', data);
-            return response.sendStatus(500);
-        }
-
-        return response.json(data.result.map((m) => ({ ...m, id: m.name })));
-    } catch (error) {
-        console.error('Workers AI embedding models fetch failed', error);
-        response.sendStatus(500);
-    }
-});
-
-router.post('/generate-image', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.OPENAI);
+        const key = readSecret(getUser(c).directories, SECRET_KEYS.OPENAI);
 
         if (!key) {
             console.warn('No OpenAI key found');
-            return response.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        console.debug('OpenAI request', request.body);
-
-        const result = await fetch('https://api.openai.com/v1/images/generations', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${key}`,
-            },
-            body: JSON.stringify(request.body),
-        });
+        const body = getBody(c);
+        console.debug('OpenAI request', body);
+        const result = await postJson('https://api.openai.com/v1/images/generations', key, body);
 
         if (!result.ok) {
             const text = await result.text();
             console.warn('OpenAI request failed', result.statusText, text);
-            return response.status(500).send(text);
+            return send(c, text, 500);
         }
 
         const data = await result.json();
-        return response.json(data);
+        return sendJson(c, data);
     } catch (error) {
         console.error(error);
-        response.status(500).send('Internal server error');
+        return send(c, 'Internal server error', 500);
     }
 });
-
-const custom = express.Router();
-
-custom.post('/generate-voice', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.CUSTOM_OPENAI_TTS);
-        const { input, provider_endpoint, response_format, voice, speed, model } = request.body;
-
-        if (!provider_endpoint) {
-            console.warn('No OpenAI-compatible TTS provider endpoint provided');
-            return response.sendStatus(400);
-        }
-
-        const result = await fetch(provider_endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${key ?? ''}`,
-            },
-            body: JSON.stringify({
-                input: input ?? '',
-                response_format: response_format ?? 'mp3',
-                voice: voice ?? 'alloy',
-                speed: speed ?? 1,
-                model: model ?? 'tts-1',
-            }),
-        });
-
-        if (!result.ok) {
-            const text = await result.text();
-            console.warn('OpenAI request failed', result.statusText, text);
-            return response.status(500).send(text);
-        }
-
-        const buffer = await result.arrayBuffer();
-        response.setHeader('Content-Type', 'audio/mpeg');
-        return response.send(Buffer.from(buffer));
-    } catch (error) {
-        console.error('OpenAI TTS generation failed', error);
-        response.status(500).send('Internal server error');
-    }
-});
-
-router.use('/custom', custom);
