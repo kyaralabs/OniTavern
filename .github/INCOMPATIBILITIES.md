@@ -64,6 +64,8 @@ If a damaged record prevents a text export, `POST /api/chats/export` returns 400
 
 `POST /api/chats/import` now imports each history in a CAI Tools JSON export as a separate chat. SillyTavern rejected nonempty exports. If an imported filename is taken, this route and `POST /api/chats/group/import` advance the timestamp to the next free millisecond. Use the returned filenames or group chat ID. A rejected JSONL header no longer leaves a copy in `_uploads`.
 
+`POST /api/chats/recent` now matches pins by filename and owner. Alongside `file_name`, send the character's avatar filename in `avatar` or the group ID in `group`. In SillyTavern, newer chats with the same filename could push a renamed pin off the welcome screen.
+
 When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/api/sd/comfy/generate` or `/api/sd/comfyrunpod/generate` waits for a picture, and the image host does not answer the request to stop, the server prints a warning and goes on. SillyTavern stopped. A visitor who leaves while `/api/sd/generate` asks the web UI for its options gets no picture started, where SillyTavern started one that nobody waited for. A visitor who leaves before RunPod gives the job its id gets that job cancelled once the id comes, and the server does not ask for its picture. SillyTavern asked RunPod to cancel the job `undefined` and let the real job run.
 
 When a provider cuts its streamed reply in the middle, the server cuts its answer to the browser too: the page stops generating and keeps the text that had come. SillyTavern kept its answer open, and the page showed that it was generating until Stop was pressed.

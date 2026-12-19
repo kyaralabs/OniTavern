@@ -30,6 +30,29 @@ describe('chats', () => {
         expect(recent.json[0]).toMatchObject({ ...pinned, chat_metadata: { world_info: 'Old Atlas' } });
     });
 
+    test('a renamed pin keeps its place ahead of newer chats with the same filename', async () => {
+        const visitor = await servers.open();
+        const pin = { avatar: mira.avatar_url, file_name: 'Journal.jsonl' };
+        const start = Math.ceil(Date.now() / 1000) + 60;
+        servers.pair.eachSide(({ userDirectory }) => {
+            for (const [index, name] of ['Mira', 'Old Tom', 'Vela'].entries()) {
+                const file = path.join(userDirectory, 'chats', name, pin.file_name);
+                fs.writeFileSync(file, JSON.stringify({ name, mes: 'Journal entry' }));
+                const modified = start + index * 10;
+                fs.utimesSync(file, modified, modified);
+            }
+        });
+
+        const route = '/api/chats/recent';
+        const normal = await visitor.same({ path: route, json: { max: 1, pinned: [{ ...pin, group: '' }] } }, 200);
+        expect(normal.json).toMatchObject([pin, { avatar: 'Vela.png' }]);
+
+        // After a rename the browser omits the unused group field. Express then pins all three chats.
+        const { candidate } = await visitor.send({ path: route, json: { max: 1, pinned: [pin] } });
+        expect(candidate.description.status).toBe(200);
+        expect(candidate.description.body?.json).toEqual(normal.json);
+    });
+
     test.for(['character', 'group'])(
         'a %s chat refuses a stale save, then can be overwritten, renamed and deleted',
         async (kind) => {
