@@ -1127,11 +1127,13 @@ router.post('/recent', async (c) => {
         await Promise.allSettled([getCharacterChatFiles(), getGroupChatFiles(), getRootChatFiles()]);
 
         const max = parseInt(body.max ?? Number.MAX_SAFE_INTEGER) + pinnedChats.length;
+        // A rename can omit the unused owner field. Two absent group IDs do not identify the same character.
         const isPinned = (/** @type {ChatFile} */ chatFile) =>
             pinnedChats.some(
                 (p) =>
                     p.file_name === path.basename(chatFile.filePath) &&
-                    (p.avatar === chatFile.pngFile || p.group === chatFile.groupId),
+                    (p.avatar ?? '') === (chatFile.pngFile ?? '') &&
+                    (p.group ?? '') === (chatFile.groupId ?? ''),
             );
         const recentChats = allChatFiles
             .sort((a, b) => {
