@@ -1,5 +1,5 @@
 import { estimateTokenCount, sliceByTokens } from '../lib.js';
-import { getChatCompletionModel } from './openai.js';
+import { getChatCompletionModel, oai_settings } from './openai.js';
 
 // Characters per token. Fitted on the training scenes in tests/fixtures/token-counts.json.
 // A segment gets the first matching rate, so kana must precede Han.
@@ -18,7 +18,8 @@ const options = {
         { pattern: /\p{Script=Hangul}/u, averageCharsPerToken: 0.45 },
         { pattern: /[\p{Script=Hiragana}\p{Script=Katakana}]/u, averageCharsPerToken: 0.8 },
         { pattern: /\p{Script=Han}/u, averageCharsPerToken: 0.7 },
-        { pattern: /[áéíóúñ]/iu, averageCharsPerToken: 1.3 },
+        { pattern: /[äöüß]/iu, averageCharsPerToken: 1.2 },
+        { pattern: /[à-öø-ÿœ]/iu, averageCharsPerToken: 1.7 },
     ],
 };
 
@@ -35,25 +36,104 @@ export function modelFamily(model = getChatCompletionModel()) {
 
 const factors = { openai: 1, claude: 1.05, gemini: 1, mistral: 1.1, open: 1.15, unknown: 1.1 };
 
-export function getTokenCount(text, family = modelFamily()) {
-    return typeof text === 'string' ? Math.ceil(estimateTokenCount(text, options) * factors[family]) : 0;
+const minRatio = 0.25;
+const maxRatio = 2.5;
+
+function correction(source = oai_settings.chat_completion_source, model = getChatCompletionModel()) {
+    const entry = oai_settings.token_estimates?.[JSON.stringify([source, model])];
+    if (
+        Number.isFinite(entry?.ratio) &&
+        entry.ratio >= minRatio &&
+        entry.ratio <= maxRatio &&
+        Number.isSafeInteger(entry.samples) &&
+        entry.samples > 0
+    )
+        return entry;
+    return { ratio: 1, samples: 0 };
 }
 
-// Media is charged separately by Message.addImage etc. Never tokenize data URLs.
-/** @param {{role:string,content?:string | any[], name?:string, tool_calls?:string, reasoning?:string}} message */
-export function messageTokens({ role, content = '', name = '', tool_calls = '', reasoning = '' }) {
+export function tokenFactor(family = modelFamily()) {
+    return factors[family] * correction().ratio;
+}
+
+export function getTokenCount(text, factor = tokenFactor()) {
+    return typeof text === 'string' ? Math.ceil(estimateTokenCount(text, options) * factor) : 0;
+}
+
+export function requestTokens() {
+    return Math.ceil(3 * correction().ratio);
+}
+
+// Apply the ratio to the same subtotal we learned from, including framing.
+// Message.addImage and the other media methods add their costs separately.
+export function messageTokens(message) {
+    return Math.ceil(baseMessageTokens(message, factors[modelFamily()]) * correction().ratio);
+}
+
+/**
+ * @param {{role:string,content?:string | any[], name?:string, tool_calls?:string, reasoning?:string}} message
+ * @param {number} factor
+ */
+function baseMessageTokens({ role, content = '', name = '', tool_calls = '', reasoning = '' }, factor) {
     return (
         3 +
-        getTokenCount(role) +
-        getTokenCount(content) +
-        (name ? 1 + getTokenCount(name) : 0) +
-        getTokenCount(tool_calls) +
-        getTokenCount(reasoning)
+        getTokenCount(role, factor) +
+        getTokenCount(content, factor) +
+        (name ? 1 + getTokenCount(name, factor) : 0) +
+        getTokenCount(tool_calls, factor) +
+        getTokenCount(reasoning, factor)
     );
 }
 
+// Measure the messages actually sent, including a retry's shorter history.
+// The denominator must never include a previously learned correction.
+export function promptEstimate(request) {
+    const { model, messages, chat_completion_source: source } = request;
+    if (
+        !source ||
+        !model ||
+        /(?:^|[/:_-])(auto|latest|default|free|or_website)$/i.test(model) ||
+        (source === 'openrouter' && request.middleout !== 'off') ||
+        request.custom_include_body ||
+        request.custom_exclude_body ||
+        request.tools?.length ||
+        request.json_schema ||
+        request.enable_web_search ||
+        request.request_images ||
+        request.assistant_prefill ||
+        !Array.isArray(messages) ||
+        !messages.length ||
+        messages.some(
+            (m) =>
+                typeof m.content !== 'string' ||
+                (m.name && ['claude', 'makersuite', 'vertexai', 'cohere', 'mistralai', 'xai'].includes(source)) ||
+                m.role === 'tool' ||
+                m.tool_calls ||
+                m.tool_call_id ||
+                m.function_call,
+        )
+    )
+        return 0;
+    const factor = factors[modelFamily(model)];
+    return messages.reduce((total, message) => total + baseMessageTokens(message, factor), 3);
+}
+
+export function learnTokenRatio(source, model, observed) {
+    const { ratio, samples } = correction(source, model);
+    const bounded = Math.min(maxRatio, Math.max(minRatio, observed));
+    // Start at the first observation so even a large script mismatch corrects
+    // immediately. Later answers contribute a quarter of the moving average.
+    oai_settings.token_estimates ??= {};
+    oai_settings.token_estimates[JSON.stringify([source, model])] = {
+        ratio: samples ? 0.75 * ratio + 0.25 * bounded : bounded,
+        samples: samples + 1,
+    };
+}
+
 export function inputBudget(context, response, maximum, family = modelFamily()) {
-    const margin = family === 'unknown' ? 0.15 : 0.12;
+    const { ratio, samples } = correction();
+    const calibrated = samples >= 3 && ratio > minRatio && ratio < maxRatio;
+    const margin = calibrated ? 0.05 : family === 'unknown' ? 0.15 : 0.12;
     const input = Math.max(0, context - response);
     return maximum && context < maximum * (1 - margin) ? input : Math.floor(input * (1 - margin));
 }
@@ -65,7 +145,8 @@ export function trimTokens(text, limit, keepStart) {
     const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text);
     // tokenx can cut inside a grapheme or change a segment's rate. Round inwards
     // and check the actual substring before returning it.
-    for (let budget = Math.ceil(limit / factors[modelFamily()]); budget > 0; budget--) {
+    const factor = tokenFactor();
+    for (let budget = Math.ceil(limit / factor); budget > 0; budget--) {
         const part = keepStart
             ? sliceByTokens(text, 0, budget, options)
             : sliceByTokens(text, -budget, undefined, options);
@@ -76,7 +157,7 @@ export function trimTokens(text, limit, keepStart) {
         const result = keepStart ? text.slice(0, cut) : text.slice(cut);
         const excess = getTokenCount(result) - limit;
         if (excess <= 0) return result;
-        budget -= Math.floor(excess / factors[modelFamily()]);
+        budget -= Math.floor(excess / factor);
     }
     return '';
 }
