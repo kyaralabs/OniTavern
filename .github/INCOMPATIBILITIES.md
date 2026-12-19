@@ -79,6 +79,8 @@ If an embedding provider returns invalid JSON, `POST /api/vector/insert`, `POST 
 
 When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/api/sd/comfy/generate` or `/api/sd/comfyrunpod/generate` waits for a picture, and the image host does not answer the request to stop, the server prints a warning and goes on. SillyTavern stopped. A visitor who leaves while `/api/sd/generate` asks the web UI for its options gets no picture started, where SillyTavern started one that nobody waited for. A visitor who leaves before RunPod gives the job its id gets that job cancelled once the id comes, and the server does not ask for its picture. SillyTavern asked RunPod to cancel the job `undefined` and let the real job run.
 
+`POST /api/openai/caption-image` now honors `reverse_proxy` for Mistral and xAI. Earlier versions could send the picture and proxy password directly to the provider. To use the provider directly, turn off **Allow reverse proxy** in Image Captioning and set the provider's API key.
+
 When a provider cuts its streamed reply in the middle, the server cuts its answer to the browser too: the page stops generating and keeps the text that had come. SillyTavern kept its answer open, and the page showed that it was generating until Stop was pressed.
 
 The Data Bank skips failed downloads and file conversions and counts only saved files. `POST /api/search/visit` expects a single URL string and stops after 30 seconds, after 16 MiB of decoded content, or when the caller disconnects. For larger or slower pages, save it locally and import the file.
