@@ -10,7 +10,6 @@ import {
     sendMessage,
     waitForIdle,
     lastMessage,
-    replyInTurn,
 } from './journey-utils.js';
 
 test('a selected bias preset is retired once and a required user message cannot be silently dropped', async ({
@@ -45,6 +44,22 @@ test('a selected bias preset is retired once and a required user message cannot 
         .toBe(true);
 });
 
+/** @type {import('../util/mock-server.js').ChatHandler} */
+const replyWithUsage = (body, response) => {
+    const usage = { prompt_tokens: 821 };
+    if (body.stream) {
+        const reply = MockServer.startStream(response);
+        reply.send('Success');
+        response.write('data: ' + JSON.stringify({ choices: [], usage }) + '\n\n');
+        reply.end();
+    } else {
+        MockServer.sendJson(response, 200, {
+            ...MockServer.completion('Success', { model: body.model }),
+            usage,
+        });
+    }
+};
+
 for (const stream of [false, true]) {
     test(
         'retries a rejected prompt once without replaying macros, stream=' + stream,
@@ -53,7 +68,7 @@ for (const stream of [false, true]) {
             await openConnectedApp(page);
             await openCharacter(page, SERAPHINA.name);
             mock.chatHandler = (_body, res) => {
-                replyInTurn(mock, ['Success']);
+                mock.chatHandler = replyWithUsage;
                 MockServer.sendJson(res, 400, { error: { message: 'maximum context length exceeded' } });
             };
             await sendMessage(page, 'Are you there? {{incvar::visits}}');
@@ -64,6 +79,27 @@ for (const stream of [false, true]) {
             expect(second.length).toBeLessThan(first.length);
             expect(second.at(-1)).toEqual(first.at(-1));
             expect(second.at(-1).content).toContain('Are you there? 1');
+            const estimate = await page.evaluate(async (messages) => {
+                const { promptEstimate } = await import('/scripts/tokenizers.js');
+                return promptEstimate({ messages, model: 'journey-model', chat_completion_source: 'custom' });
+            }, second);
+            await expect
+                .poll(() => {
+                    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+                    return Object.values(settings.oai_settings.token_estimates ?? {});
+                })
+                .toEqual([{ ratio: 821 / estimate, samples: 1 }]);
+            const description = await page.evaluate(async () => {
+                const { itemizedPrompts } = await import('/scripts/itemized-prompts.js');
+                const { getTokenCount } = await import('/scripts/tokenizers.js');
+                return getTokenCount(itemizedPrompts.at(-1).charDescription, 1.1);
+            });
+            await lastMessage(page).locator('.mes_prompt').dispatchEvent('pointerup');
+            const row = page.getByText('Prompt tokens reported by provider').locator('..');
+            await expect(row).toContainText('821');
+            await expect(page.locator('dialog[open]').getByText('-- Description:').locator('..')).toContainText(
+                String(description),
+            );
         },
     );
 }

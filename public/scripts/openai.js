@@ -72,7 +72,8 @@ import {
     textValueMatcher,
 } from './utils.js';
 import { removeLogitBias } from './removed-sources.js';
-import { getTokenCount, messageTokens, inputBudget, retryBudget } from './tokenizers.js';
+import { trackPromptUsage } from './token-usage.js';
+import { messageTokens, requestTokens, inputBudget, retryBudget } from './tokenizers.js';
 import { isMobile } from './RossAscends-mods.js';
 import { saveLogprobsForActiveMessage } from './logprobs.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
@@ -404,6 +405,7 @@ export const settingsToUpdate = {
 };
 
 const default_settings = {
+    token_estimates: undefined,
     preset_settings_openai: 'Default',
     temp_openai: 1.0,
     freq_pen_openai: 0,
@@ -1255,7 +1257,7 @@ async function populateChatCompletion(
         chatCompletion.add(collection, index);
     };
 
-    chatCompletion.reserveBudget(3); // every reply is primed with <|start|>assistant<|message|>
+    chatCompletion.reserveBudget(requestTokens()); // every reply is primed with <|start|>assistant<|message|>
     // Character and world information
     addToChatCompletion('worldInfoBefore');
     addToChatCompletion('main');
@@ -3261,7 +3263,8 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
     // World Info activation, extension hooks and the user's send.
     function retry(message) {
         const parts = generate_data.messages;
-        const estimate = 3 + parts.reduce((total, part) => total + (promptParts.get(part)?.tokens ?? 0), 0);
+        const estimate =
+            requestTokens() + parts.reduce((total, part) => total + (promptParts.get(part)?.tokens ?? 0), 0);
         const budget = retryBudget(message, estimate, generate_data.max_tokens ?? generate_data.max_completion_tokens);
         if (budget !== null && canRetry && !signal.aborted) {
             canRetry = false;
@@ -3292,6 +3295,13 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
     return request();
 
     async function request() {
+        const usage = trackPromptUsage(generate_data);
+        function finish() {
+            if (signal.aborted || !usage.tokens) return;
+            if (itemized) itemized.reportedPromptTokens = usage.tokens;
+            if (!response.headers.has('X-Prompt-Transformed') && usage.learn()) saveSettingsDebounced();
+        }
+
         const generate_url = '/api/backends/chat-completions/generate';
         const response = await fetch(generate_url, {
             method: 'POST',
@@ -3322,10 +3332,11 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
                 const state = { reasoning: '', images: [], signature: '', toolSignatures: {} };
                 while (true) {
                     const { done, value } = await reader.read();
-                    if (done) return;
-                    const rawData = value.data;
-                    if (rawData === '[DONE]') return;
-                    const parsed = JSON.parse(rawData);
+                    if (done || value.data === '[DONE]') {
+                        finish();
+                        return;
+                    }
+                    const parsed = JSON.parse(value.data);
                     if (parsed.error || parsed.detail || typeof parsed.message === 'string') {
                         await reader.cancel();
                         retry(getChatCompletionErrorMessage(parsed, response));
@@ -3334,6 +3345,8 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
                         return;
                     }
 
+                    usage.read(parsed);
+                    if (parsed.usage && parsed.choices?.length === 0) continue;
                     if (canMultiSwipe && Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
                         const swipeIndex = parsed.choices[0].index - 1;
                         // FIXME: state.reasoning should be an array to support multi-swipe
@@ -3384,6 +3397,8 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
                 return request();
             }
 
+            usage.read(data);
+            finish();
             if (type !== 'quiet') {
                 const logprobs = parseChatCompletionLogprobs(data);
                 // Delay is required to allow the active message to be updated to
@@ -3726,7 +3741,7 @@ class Message {
      */
     setName(name) {
         this.name = name;
-        this.tokens += name ? 1 + getTokenCount(name) : 0;
+        this.tokens = messageTokens({ role: this.role, content: this.content, name });
     }
 
     /**
