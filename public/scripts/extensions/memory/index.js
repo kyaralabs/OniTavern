@@ -1,9 +1,9 @@
+import { toggleDrawerPopout } from '../../popout.js';
 import { getStringHash, debounce, waitUntilCondition, extractAllWords, isTrueBoolean } from '../../utils.js';
 import { getContext, extension_settings, renderExtensionTemplateAsync } from '../../extensions.js';
 import {
     activateSendButtons,
     deactivateSendButtons,
-    animation_duration,
     eventSource,
     event_types,
     extension_prompt_roles,
@@ -16,7 +16,6 @@ import {
     getMaxPromptTokens,
     setExtensionPrompt,
     streamingProcessor,
-    animation_easing,
 } from '../../../script.js';
 import { is_group_generating, selected_group } from '../../group-chats.js';
 import { power_user } from '../../power-user.js';
@@ -796,96 +795,42 @@ function setMemoryContext(value, saveToMessage, index = null) {
     }
 }
 
-function doPopout(e) {
-    const target = e.target;
-    if ($('#summaryExtensionPopout').length === 0) {
-        console.debug('did not see popout yet, creating');
-        const originalHTMLClone = $(target).parent().parent().parent().find('.inline-drawer-content').html();
-        const originalElement = $(target).parent().parent().parent().find('.inline-drawer-content');
-        const controlBarHtml = `<div class="panelControlBar flex-container">
-        <div id="summaryExtensionPopoutClose" class="fa-solid fa-circle-xmark hoverglow dragClose"></div>
-    </div>`;
-        const newElement = $('<div id="summaryExtensionPopout" class="draggable">').css('opacity', 0);
-        const prevSummaryBoxContents = $('#memory_contents').val().toString(); //copy summary box before emptying
-        originalElement.empty();
-        originalElement.html(
-            '<div class="flex-container alignitemscenter justifyCenter wide100p"><small>Currently popped out</small></div>',
-        );
-        newElement.append(controlBarHtml).append(originalHTMLClone);
-        $('#movingDivs').append(newElement);
-        newElement.transition({ opacity: 1, duration: animation_duration, easing: animation_easing });
-        $('#summaryExtensionDrawerContents').addClass('scrollableInnerFull');
-        setMemoryContext(prevSummaryBoxContents, false); //paste prev summary box contents into popout box
-        setupListeners();
-        loadSettings();
-        //setup listener for close button to restore extensions menu
-        $('#summaryExtensionPopoutClose')
-            .off('click')
-            .on('click', function () {
-                $('#summaryExtensionDrawerContents').removeClass('scrollableInnerFull');
-                const summaryPopoutHTML = $('#summaryExtensionDrawerContents');
-                $('#summaryExtensionPopout').fadeOut(animation_duration, () => {
-                    originalElement.empty();
-                    originalElement.append(summaryPopoutHTML);
-                    $('#summaryExtensionPopout').remove();
-                });
-                loadSettings();
-            });
-    } else {
-        console.debug('saw existing popout, removing');
-        $('#summaryExtensionPopout').fadeOut(animation_duration, () => {
-            $('#summaryExtensionPopoutClose').trigger('click');
-        });
-    }
-}
-
 function setupListeners() {
-    //setup shared listeners for popout and regular ext menu
-    $('#memory_restore').off('click').on('click', onMemoryRestoreClick);
-    $('#memory_contents').off('input').on('input', onMemoryContentInput);
-    $('#memory_frozen').off('input').on('input', onMemoryFrozenInput);
-    $('#memory_skipWIAN').off('input').on('input', onMemorySkipWIANInput);
-    $('#memory_prompt_words').off('input').on('input', onMemoryPromptWordsInput);
-    $('#memory_prompt_interval').off('input').on('input', onMemoryPromptIntervalInput);
-    $('#memory_prompt').off('input').on('input', onMemoryPromptInput);
-    $('#memory_force_summarize')
-        .off('click')
-        .on('click', () => forceSummarizeChat(false));
-    $('#memory_template').off('input').on('input', onMemoryTemplateInput);
-    $('#memory_depth').off('input').on('input', onMemoryDepthInput);
-    $('#memory_role').off('input').on('input', onMemoryRoleInput);
-    $('input[name="memory_position"]').off('change').on('change', onMemoryPositionChange);
-    $('#memory_prompt_words_force').off('input').on('input', onMemoryPromptWordsForceInput);
-    $('#memory_prompt_builder_default').off('input').on('input', onMemoryPromptBuilderInput);
-    $('#memory_prompt_builder_raw_blocking').off('input').on('input', onMemoryPromptBuilderInput);
-    $('#memory_prompt_builder_raw_non_blocking').off('input').on('input', onMemoryPromptBuilderInput);
-    $('#memory_prompt_restore').off('click').on('click', onMemoryPromptRestoreClick);
-    $('#memory_prompt_interval_auto').off('click').on('click', onPromptIntervalAutoClick);
-    $('#memory_prompt_words_auto').off('click').on('click', onPromptForceWordsAutoClick);
-    $('#memory_override_response_length').off('input').on('input', onOverrideResponseLengthInput);
-    $('#memory_max_messages_per_request').off('input').on('input', onMaxMessagesPerRequestInput);
-    $('#memory_include_wi_scan').off('input').on('input', onMemoryIncludeWIScanInput);
-    $('#summarySettingsBlockToggle')
-        .off('click')
-        .on('click', function () {
-            $('#summarySettingsBlock').slideToggle(200, 'swing');
-        });
+    $('#memory_restore').on('click', onMemoryRestoreClick);
+    $('#memory_contents').on('input', onMemoryContentInput);
+    $('#memory_frozen').on('input', onMemoryFrozenInput);
+    $('#memory_skipWIAN').on('input', onMemorySkipWIANInput);
+    $('#memory_prompt_words').on('input', onMemoryPromptWordsInput);
+    $('#memory_prompt_interval').on('input', onMemoryPromptIntervalInput);
+    $('#memory_prompt').on('input', onMemoryPromptInput);
+    $('#memory_force_summarize').on('click', () => forceSummarizeChat(false));
+    $('#memory_template').on('input', onMemoryTemplateInput);
+    $('#memory_depth').on('input', onMemoryDepthInput);
+    $('#memory_role').on('input', onMemoryRoleInput);
+    $('input[name="memory_position"]').on('change', onMemoryPositionChange);
+    $('#memory_prompt_words_force').on('input', onMemoryPromptWordsForceInput);
+    $('#memory_prompt_builder_default').on('input', onMemoryPromptBuilderInput);
+    $('#memory_prompt_builder_raw_blocking').on('input', onMemoryPromptBuilderInput);
+    $('#memory_prompt_builder_raw_non_blocking').on('input', onMemoryPromptBuilderInput);
+    $('#memory_prompt_restore').on('click', onMemoryPromptRestoreClick);
+    $('#memory_prompt_interval_auto').on('click', onPromptIntervalAutoClick);
+    $('#memory_prompt_words_auto').on('click', onPromptForceWordsAutoClick);
+    $('#memory_override_response_length').on('input', onOverrideResponseLengthInput);
+    $('#memory_max_messages_per_request').on('input', onMaxMessagesPerRequestInput);
+    $('#memory_include_wi_scan').on('input', onMemoryIncludeWIScanInput);
+    $('#summarySettingsBlockToggle').on('click', function () {
+        $('#summarySettingsBlock').slideToggle(200, 'swing');
+    });
 }
 
 export async function init() {
-    async function addExtensionControls() {
-        const settingsHtml = await renderExtensionTemplateAsync('memory', 'settings', { defaultSettings });
-        $('#summarize_container').append(settingsHtml);
-        setupListeners();
-        $('#summaryExtensionPopoutButton')
-            .off('click')
-            .on('click', function (e) {
-                doPopout(e);
-                e.stopPropagation();
-            });
-    }
-
-    await addExtensionControls();
+    const settingsHtml = await renderExtensionTemplateAsync('memory', 'settings', { defaultSettings });
+    $('#summarize_container').append(settingsHtml);
+    setupListeners();
+    $('#summaryExtensionPopoutButton').on('click', (event) => {
+        event.stopPropagation();
+        toggleDrawerPopout('summaryExtensionPopout', document.getElementById('summaryExtensionDrawerContents'));
+    });
     loadSettings();
     eventSource.on(event_types.CHAT_CHANGED, onChatChanged);
     eventSource.makeLast(event_types.CHARACTER_MESSAGE_RENDERED, onChatEvent);

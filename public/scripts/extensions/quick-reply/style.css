@@ -46,13 +46,8 @@
 #qr--popout {
     display: flex;
     flex-direction: column;
-    padding: 0;
+    padding: 2em 0 0;
     z-index: 31;
-}
-#qr--popout > .qr--header {
-    flex: 0 0 auto;
-    height: 2em;
-    position: relative;
 }
 #qr--popout > .qr--body {
     overflow-y: auto;

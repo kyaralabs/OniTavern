@@ -45,3 +45,9 @@ label[for='memory_frozen'] input {
     flex-direction: column;
     padding-top: 25px;
 }
+
+#summaryExtensionPopout #summaryExtensionDrawerContents {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}

@@ -816,12 +816,10 @@ body .panelControlBar {
     transition: all var(--animation-duration-2x);
 }
 
-.zoomed_avatar .panelControlBar {
-    opacity: 0;
-}
-
-.zoomed_avatar:hover .panelControlBar {
-    opacity: 1;
+@media (hover: hover) {
+    .zoomed_avatar:not(:hover, :focus-within) .panelControlBar {
+        opacity: 0;
+    }
 }
 
 #chat {
@@ -2921,7 +2919,7 @@ input[type='file'] {
     height: unset;
 }
 
-#movingDivs > div {
+#floating-panels > div {
     z-index: 4000;
 }
 
@@ -2968,18 +2966,24 @@ input[type='file'] {
     opacity: 1;
 }
 
-.dragClose {
-    height: 15px;
-    aspect-ratio: 1 / 1;
+.popout-panel > .panelControlBar {
+    min-width: 0;
+}
+
+button.popout-close {
+    background: none;
+    color: inherit;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
     font-size: calc(var(--mainFontSize) * 1.3);
     opacity: 0.5;
-    transition: all var(--animation-duration-2x);
-    filter: drop-shadow(0px 0px 2px black);
+    transition: opacity var(--animation-duration-2x);
+    filter: drop-shadow(0 0 2px black);
     text-shadow: none;
 }
 
-.dragClose:hover {
-    cursor: pointer;
+.popout-close:is(:hover, :focus-visible) {
     opacity: 1;
 }
 
@@ -5500,7 +5504,7 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     transition-behavior: allow-discrete;
 }
 
-#movingDivs > .drawer-content {
+#floating-panels > .drawer-content {
     height: unset;
 }
 
@@ -5586,12 +5590,6 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
 .scrollableInner {
     overflow-x: hidden;
     height: 100%;
-}
-
-.scrollableInnerFull {
-    height: 100%;
-    overflow-y: auto;
-    overflow-x: hidden;
 }
 
 .fillLeft .scrollableInner {
@@ -5764,7 +5762,7 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     color: var(--SmartThemeBodyColor);
 }
 
-.draggable {
+.popout-panel {
     min-width: 100px;
     min-height: 100px;
     max-height: 90vh;
@@ -5804,15 +5802,13 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
 
 .zoomed_avatar_container {
     width: 100%;
-    /* margin-inline: 10px; */
     max-height: 90vh;
     max-width: 90dvh;
 }
 
 .zoomed_avatar img {
-    height: unset !important;
     width: 100%;
-    object-fit: contain !important;
+    object-fit: contain;
     border-radius: 10px;
 }
 
@@ -5838,8 +5834,11 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     height: 100%;
 }
 
+#groupMemberListPopout #rm_group_members_header {
+    padding-right: 32px;
+}
+
 #groupMemberListPopout #rm_group_members {
-    /*     background-color: var(--SmartThemeBlurTintColor); */
     margin: 0;
     padding: 20px 0 0;
 }
@@ -5963,14 +5962,8 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     filter: brightness(1.25);
 }
 
-.draggable img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
 @media screen and (max-width: 1000px) {
-    .draggable {
+    .popout-panel {
         width: 100vw;
         height: 100vh;
         z-index: 9999;

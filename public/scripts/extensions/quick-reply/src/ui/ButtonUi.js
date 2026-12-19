@@ -1,155 +1,61 @@
-import { animation_duration } from '../../../../../script.js';
+import { openPopout } from '../../../../popout.js';
 import { QuickReplySettings } from '../QuickReplySettings.js';
 
 export class ButtonUi {
-    /** @type {QuickReplySettings} */ settings;
+    /** @type {HTMLElement} */ dom;
 
-    /**@type {HTMLElement}*/ dom;
-    /**@type {HTMLElement}*/ popoutDom;
-
-    constructor(/**@type {QuickReplySettings}*/ settings) {
+    constructor(/** @type {QuickReplySettings} */ settings) {
         this.settings = settings;
     }
 
-    render() {
-        if (this.settings.isPopout) {
-            return this.renderPopout();
-        }
-        return this.renderBar();
-    }
-    unrender() {
+    refresh() {
         this.dom?.remove();
-        this.dom = null;
-        this.popoutDom?.remove();
-        this.popoutDom = null;
-    }
-
-    show() {
         if (!this.settings.isEnabled) return;
-        if (this.settings.isPopout) {
-            const popout = this.render();
-            document.body.append(popout);
-            $(popout).fadeIn(animation_duration);
-        } else {
-            const sendForm = document.querySelector('#send_form');
-            if (sendForm.children.length > 0) {
-                sendForm.children[0].insertAdjacentElement('beforebegin', this.render());
-            } else {
-                sendForm.append(this.render());
+
+        let holder = this.settings.isPopout ? this.renderPopout() : this.renderBar();
+        if (this.settings.isCombined) {
+            const buttons = document.createElement('div');
+            buttons.classList.add('qr--buttons');
+            holder.append(buttons);
+            holder = buttons;
+        }
+        for (const config of [this.settings.config, this.settings.chatConfig, this.settings.charConfig]) {
+            for (const link of config?.setList ?? []) {
+                if (link.isVisible) holder.append(link.set.render());
             }
         }
-    }
-    hide() {
-        this.unrender();
-    }
-    refresh() {
-        this.hide();
-        this.show();
     }
 
     renderBar() {
-        if (!this.dom) {
-            let buttonHolder;
-            const root = document.createElement('div');
-            {
-                this.dom = root;
-                buttonHolder = root;
-                root.id = 'qr--bar';
-                root.classList.add('flex-container');
-                root.classList.add('flexGap5');
-                if (this.settings.showPopoutButton) {
-                    root.classList.add('popoutVisible');
-                    const popout = document.createElement('div');
-                    {
-                        popout.id = 'qr--popoutTrigger';
-                        popout.classList.add('menu_button');
-                        popout.classList.add('fa-solid');
-                        popout.classList.add('fa-window-restore');
-                        popout.addEventListener('click', () => {
-                            this.settings.isPopout = true;
-                            this.refresh();
-                            this.settings.save();
-                        });
-                        root.append(popout);
-                    }
-                }
-                if (this.settings.isCombined) {
-                    const buttons = document.createElement('div');
-                    {
-                        buttonHolder = buttons;
-                        buttons.classList.add('qr--buttons');
-                        root.append(buttons);
-                    }
-                }
-                [
-                    ...this.settings.config.setList,
-                    ...(this.settings.chatConfig?.setList ?? []),
-                    ...(this.settings.charConfig?.setList ?? []),
-                ]
-                    .filter((link) => link.isVisible)
-                    .forEach((link) => buttonHolder.append(link.set.render()));
-            }
+        const bar = document.createElement('div');
+        this.dom = bar;
+        bar.id = 'qr--bar';
+        bar.classList.add('flex-container', 'flexGap5');
+        if (this.settings.showPopoutButton) {
+            bar.classList.add('popoutVisible');
+            const trigger = document.createElement('div');
+            trigger.id = 'qr--popoutTrigger';
+            trigger.classList.add('menu_button', 'fa-solid', 'fa-window-restore');
+            trigger.addEventListener('click', () => {
+                this.settings.isPopout = true;
+                this.settings.save();
+            });
+            bar.append(trigger);
         }
-        return this.dom;
+        document.getElementById('send_form').prepend(bar);
+        return bar;
     }
 
     renderPopout() {
-        if (!this.popoutDom) {
-            let buttonHolder;
-            const root = document.createElement('div');
-            {
-                this.popoutDom = root;
-                root.id = 'qr--popout';
-                root.classList.add('qr--popout');
-                root.classList.add('draggable');
-                const head = document.createElement('div');
-                {
-                    head.classList.add('qr--header');
-                    root.append(head);
-                    const controls = document.createElement('div');
-                    {
-                        controls.classList.add('qr--controls');
-                        controls.classList.add('panelControlBar');
-                        controls.classList.add('flex-container');
-                        const close = document.createElement('div');
-                        {
-                            close.classList.add('floating_panel_close');
-                            close.classList.add('fa-solid');
-                            close.classList.add('fa-circle-xmark');
-                            close.classList.add('hoverglow');
-                            close.addEventListener('click', () => {
-                                this.settings.isPopout = false;
-                                this.refresh();
-                                this.settings.save();
-                            });
-                            controls.append(close);
-                        }
-                        head.append(controls);
-                    }
-                }
-                const body = document.createElement('div');
-                {
-                    buttonHolder = body;
-                    body.classList.add('qr--body');
-                    if (this.settings.isCombined) {
-                        const buttons = document.createElement('div');
-                        {
-                            buttonHolder = buttons;
-                            buttons.classList.add('qr--buttons');
-                            body.append(buttons);
-                        }
-                    }
-                    [
-                        ...this.settings.config.setList,
-                        ...(this.settings.chatConfig?.setList ?? []),
-                        ...(this.settings.charConfig?.setList ?? []),
-                    ]
-                        .filter((link) => link.isVisible)
-                        .forEach((link) => buttonHolder.append(link.set.render()));
-                    root.append(body);
-                }
-            }
-        }
-        return this.popoutDom;
+        // Save the close immediately so a concurrent chat refresh sees the bar state.
+        this.dom = openPopout({ id: 'qr--popout', parent: document.body, animate: false });
+        this.dom.addEventListener('close', () => {
+            this.settings.isPopout = false;
+            this.settings.save();
+        });
+        const body = document.createElement('div');
+        body.classList.add('qr--body');
+        this.dom.append(body);
+        return body;
     }
 }
