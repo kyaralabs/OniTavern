@@ -140,17 +140,3 @@ export async function getOpenAIBatchVector(texts, source, directories, model = '
     const vectors = data.data.map((x) => x.embedding);
     return vectors;
 }
-
-/**
- * Gets the vector for the given text from an OpenAI compatible endpoint.
- * @param {string} text - The text to get the vector for
- * @param {string} source - The source of the vector
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
- * @param {string} model - The model to use for the embedding
- * @param {string|null} urlOverride - Optional URL override for the API endpoint
- * @returns {Promise<number[]>} - The vector for the text
- */
-export async function getOpenAIVector(text, source, directories, model = '', urlOverride = null) {
-    const vectors = await getOpenAIBatchVector([text], source, directories, model, urlOverride);
-    return vectors[0];
-}
