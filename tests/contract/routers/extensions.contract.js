@@ -21,7 +21,7 @@ describe('the list of the extensions', () => {
             await visitor.same({ method: 'HEAD', path: '/API/Extensions/Discover/?x=1' }, 200);
             await visitor.same({ method: 'POST', path: discover, json: {} }, 404);
             await visitor.same({ method: 'HEAD', path: '/api/extensions/no-such-route' }, 404);
-            await visitor.same({ method: 'HEAD', path: '/api/moving-ui/save' }, 404);
+            await visitor.same({ method: 'HEAD', path: '/api/themes/save' }, 404);
         });
 
         // An accepted difference: the answer has no ETag any more, so the whole list comes each time.

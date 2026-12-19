@@ -37,6 +37,7 @@ describe('the settings', () => {
         const visitor = await servers.open();
         const got = await to(visitor, 'get')({}, 200);
         expect(JSON.parse(got.json.settings)).toBeTypeOf('object');
+        expect(got.json).not.toHaveProperty('movingUIPresets');
         expect(got.json.openai_setting_names).toEqual(['Golden Preset', 'Legacy 1.9']);
         expect(got.json.world_names).toEqual(['Lumen Atlas', 'Old Atlas', 'Shouting']);
         expect(got.headers['content-type']).toEqual(['application/json; charset=utf-8']);

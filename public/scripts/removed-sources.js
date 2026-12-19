@@ -1,10 +1,25 @@
 /**
- * Upgrades the saved settings of built-in extensions that select a source, classifier or voice provider
- * OniTavern no longer supports.
+ * Upgrades saved settings for features OniTavern no longer supports.
  *
- * Each function changes the extension's saved settings in place and says what changed, so the extension
+ * Each function changes saved settings in place and says what changed, so the caller
  * can save them and tell the user. This module has no imports, so it can be tested on its own.
  */
+
+/**
+ * Drop saved layouts before the browser applies power user settings.
+ * @param {object} settings Saved power_user settings, changed in place.
+ */
+export function migrateMovingUISettings(settings) {
+    const notice = settings.movingUI === true;
+    let changed = false;
+    for (const key of ['movingUI', 'movingUIState', 'movingUIPreset']) {
+        if (Object.hasOwn(settings, key)) {
+            delete settings[key];
+            changed = true;
+        }
+    }
+    return { changed, notice };
+}
 
 /**
  * Retire Translate before loading any extensions, including ones the user has disabled.

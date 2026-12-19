@@ -1,6 +1,4 @@
 import { animation_duration } from '../../../../../script.js';
-import { dragElement } from '../../../../RossAscends-mods.js';
-import { loadMovingUIState } from '../../../../power-user.js';
 import { QuickReplySettings } from '../QuickReplySettings.js';
 
 export class ButtonUi {
@@ -29,10 +27,9 @@ export class ButtonUi {
     show() {
         if (!this.settings.isEnabled) return;
         if (this.settings.isPopout) {
-            document.body.append(this.render());
-            loadMovingUIState();
-            $(this.render()).fadeIn(animation_duration);
-            dragElement($(this.render()));
+            const popout = this.render();
+            document.body.append(popout);
+            $(popout).fadeIn(animation_duration);
         } else {
             const sendForm = document.querySelector('#send_form');
             if (sendForm.children.length > 0) {
@@ -114,18 +111,9 @@ export class ButtonUi {
                         controls.classList.add('qr--controls');
                         controls.classList.add('panelControlBar');
                         controls.classList.add('flex-container');
-                        const drag = document.createElement('div');
-                        {
-                            drag.id = 'qr--popoutheader';
-                            drag.classList.add('fa-solid');
-                            drag.classList.add('fa-grip');
-                            drag.classList.add('drag-grabber');
-                            drag.classList.add('hoverglow');
-                            controls.append(drag);
-                        }
                         const close = document.createElement('div');
                         {
-                            close.classList.add('qr--close');
+                            close.classList.add('floating_panel_close');
                             close.classList.add('fa-solid');
                             close.classList.add('fa-circle-xmark');
                             close.classList.add('hoverglow');

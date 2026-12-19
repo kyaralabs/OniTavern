@@ -99,7 +99,6 @@ POST /api/images/list/contract: empty 403
 POST /api/images/list: empty 403
 POST /api/images/upload: empty 403
 POST /api/minimax/generate-voice: empty 403
-POST /api/moving-ui/save: empty 403
 POST /api/nanogpt/credits: empty 403
 POST /api/nanogpt/models/providers: empty 403
 POST /api/ollama/caption-image: empty 403

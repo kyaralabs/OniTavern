@@ -29,7 +29,7 @@ import {
     deleteMessage,
     settingsReady,
 } from '../script.js';
-import { isMobile, initMovingUI, favsToHotswap } from './RossAscends-mods.js';
+import { favsToHotswap } from './RossAscends-mods.js';
 import { groups, resetSelectedGroup } from './group-chats.js';
 
 import { getTagsList, tag_import_setting, tag_map, tag_sort_mode, tags } from './tags.js';
@@ -44,7 +44,6 @@ import {
     getSanitizedFilename,
     isOdd,
     isTrueBoolean,
-    onlyUnique,
     shuffle,
     sortMoments,
     stringToRange,
@@ -160,9 +159,6 @@ export const power_user = {
     custom_css: '',
 
     waifuMode: false,
-    movingUI: false,
-    movingUIState: {},
-    movingUIPreset: '',
     noShadows: false,
     theme: 'Default (Dark) 1.7.1',
 
@@ -273,7 +269,6 @@ export const power_user = {
 };
 
 let themes = [];
-let movingUIPresets = [];
 
 let browser_has_focus = true;
 const debug_functions = [];
@@ -527,25 +522,6 @@ function peekSpoilerMode() {
     $('#firstMessageWrapper').toggle();
     $('#spoiler_free_desc').toggleClass('flex1');
     $('#creators_note_desc_hidden').toggle();
-}
-
-function switchMovingUI() {
-    $('.drawer-content.maximized').each(function () {
-        $(this).find('.inline-drawer-maximize').trigger('click');
-    });
-    $('body').toggleClass('movingUI', power_user.movingUI);
-    if (power_user.movingUI === true) {
-        initMovingUI();
-        if (power_user.movingUIState) {
-            loadMovingUIState();
-        }
-    } else {
-        if (Object.keys(power_user.movingUIState).length !== 0) {
-            power_user.movingUIState = {};
-            resetMovablePanels();
-            saveSettingsDebounced();
-        }
-    }
 }
 
 function applyNoShadows() {
@@ -971,21 +947,6 @@ function applyTheme(name) {
     console.log('theme applied: ' + name);
 }
 
-async function applyMovingUIPreset(name) {
-    await resetMovablePanels('quiet');
-    const movingUIPreset = movingUIPresets.find((x) => x.name == name);
-
-    if (!movingUIPreset) {
-        return;
-    }
-
-    power_user.movingUIState = movingUIPreset.movingUIState;
-
-    console.log('MovingUI Preset applied: ' + name);
-    loadMovingUIState();
-    saveSettingsDebounced();
-}
-
 /**
  * Register a function to be executed when the debug menu is opened.
  * @param {string} functionId Unique ID for the function.
@@ -1011,7 +972,6 @@ export function applyPowerUserSettings() {
     applyBlurStrength();
     applyShadowWidth();
     applyCustomCSS();
-    switchMovingUI();
     applyNoShadows();
     switchHotswap();
     switchTimer();
@@ -1155,10 +1115,6 @@ export async function loadPowerUserSettings(settings, data) {
         themes = data.themes;
     }
 
-    if (data.movingUIPresets !== undefined) {
-        movingUIPresets = data.movingUIPresets;
-    }
-
     if (typeof power_user.chat_display !== 'number') {
         power_user.chat_display = chat_styles.DEFAULT;
     }
@@ -1221,7 +1177,6 @@ export async function loadPowerUserSettings(settings, data) {
     $('#markdown_escape_strings').val(power_user.markdown_escape_strings);
     $('#fast_ui_mode').prop('checked', power_user.fast_ui_mode);
     $('#waifuMode').prop('checked', power_user.waifuMode);
-    $('#movingUImode').prop('checked', power_user.movingUI);
     $('#noShadowsmode').prop('checked', power_user.noShadows);
     $('#start_reply_with').text(power_user.user_prompt_bias);
     $('#chat-show-reply-prefix-checkbox').prop('checked', power_user.show_user_prompt_bias);
@@ -1341,14 +1296,6 @@ export async function loadPowerUserSettings(settings, data) {
         $('#themes').append(option);
     }
 
-    for (const movingUIPreset of movingUIPresets) {
-        const option = document.createElement('option');
-        option.value = movingUIPreset.name;
-        option.innerText = movingUIPreset.name;
-        option.selected = movingUIPreset.name == power_user.movingUIPreset;
-        $('#movingUIPresets').append(option);
-    }
-
     $(
         `#character_sort_order option[data-order="${power_user.sort_order}"][data-field="${power_user.sort_field}"]`,
     ).prop('selected', true);
@@ -1358,7 +1305,6 @@ export async function loadPowerUserSettings(settings, data) {
     await loadReasoningTemplates(data);
     switchWaifuMode();
     switchSpoilerMode();
-    loadMovingUIState();
     loadCharListState();
     toggleMDHotkeyIconDisplay();
     applyToastrPosition();
@@ -1376,29 +1322,6 @@ function toggleMDHotkeyIconDisplay() {
 
 function loadCharListState() {
     document.body.classList.toggle('charListGrid', power_user.charListGrid);
-}
-
-export function loadMovingUIState() {
-    if (!isMobile() && power_user.movingUIState && power_user.movingUI === true) {
-        console.debug('loading movingUI state');
-        for (var elmntName of Object.keys(power_user.movingUIState)) {
-            var elmntState = power_user.movingUIState[elmntName];
-            try {
-                var elmnt = $('#' + $.escapeSelector(elmntName));
-                if (elmnt.length) {
-                    console.debug(`loading state for ${elmntName}`);
-                    elmnt.css(elmntState);
-                } else {
-                    console.debug(`skipping ${elmntName} because it doesn't exist in the DOM`);
-                }
-            } catch (err) {
-                console.debug(`error occurred while processing ${elmntName}: ${err}`);
-            }
-        }
-    } else {
-        console.debug('skipping movingUI state load');
-        return;
-    }
 }
 
 /**
@@ -1822,141 +1745,6 @@ function getNewTheme(parsed) {
     return theme;
 }
 
-async function saveMovingUI() {
-    const popupResult = await callGenericPopup('Enter a name for the MovingUI Preset:', POPUP_TYPE.INPUT);
-
-    if (!popupResult) {
-        return;
-    }
-
-    const name = await getSanitizedFilename(String(popupResult));
-
-    const movingUIPreset = {
-        name,
-        movingUIState: power_user.movingUIState,
-    };
-    console.log(movingUIPreset);
-
-    const response = await fetch('/api/moving-ui/save', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify(movingUIPreset),
-    });
-
-    if (response.ok) {
-        const movingUIPresetIndex = movingUIPresets.findIndex((x) => x.name == name);
-
-        if (movingUIPresetIndex == -1) {
-            movingUIPresets.push(movingUIPreset);
-            const option = document.createElement('option');
-            option.selected = true;
-            option.value = name;
-            option.innerText = name;
-            $('#movingUIPresets').append(option);
-        } else {
-            movingUIPresets[movingUIPresetIndex] = movingUIPreset;
-            $(`#movingUIPresets option[value="${name}"]`).prop('selected', true);
-        }
-
-        power_user.movingUIPreset = name;
-        saveSettingsDebounced();
-    } else {
-        toastr.error('Failed to save MovingUI state.');
-        console.error('MovingUI could not be saved', response);
-    }
-}
-
-/**
- * Resets the movable styles of the given element to their unset values.
- * @param {string} id Element ID
- */
-export function resetMovableStyles(id) {
-    const panelStyles = ['top', 'left', 'right', 'bottom', 'height', 'width', 'margin'];
-
-    const panel = document.getElementById(id);
-
-    if (panel) {
-        panelStyles.forEach((style) => {
-            panel.style[style] = '';
-        });
-    }
-}
-
-async function resetMovablePanels(type) {
-    const panelIds = [
-        'sheld',
-        'left-nav-panel',
-        'right-nav-panel',
-        'WorldInfo',
-        'floatingPrompt',
-        'expression-holder',
-        'groupMemberListPopout',
-        'summaryExtensionPopout',
-        'gallery',
-        'logprobsViewer',
-    ];
-
-    /**
-     * @type {HTMLElement[]} Generic panels that don't have a known ID
-     */
-    const draggedElements = Array.from(document.querySelectorAll('[data-dragged]'));
-    const allDraggable = panelIds
-        .map((id) => document.getElementById(id))
-        .concat(draggedElements)
-        .filter(onlyUnique);
-
-    const panelStyles = ['top', 'left', 'right', 'bottom', 'height', 'width', 'margin'];
-    allDraggable.forEach((panel) => {
-        if (panel) {
-            $(panel).addClass('resizing');
-            panelStyles.forEach((style) => {
-                panel.style[style] = '';
-            });
-        }
-    });
-
-    /**
-     * @type {HTMLElement[]} Zoomed avatars that are currently being resized
-     */
-    const zoomedAvatars = Array.from(document.querySelectorAll('.zoomed_avatar'));
-    if (zoomedAvatars.length > 0) {
-        zoomedAvatars.forEach((avatar) => {
-            avatar.classList.add('resizing');
-            panelStyles.forEach((style) => {
-                avatar.style[style] = '';
-            });
-        });
-    }
-
-    $('[data-dragged="true"]').removeAttr('data-dragged');
-    await delay(50);
-
-    power_user.movingUIState = {};
-
-    //if user manually resets panels, deselect the current preset
-    if (type !== 'quiet' && type !== 'resize') {
-        power_user.movingUIPreset = 'Default';
-        $('#movingUIPresets option[value="Default"]').prop('selected', true);
-    }
-
-    saveSettingsDebounced();
-    await eventSource.emit(event_types.MOVABLE_PANELS_RESET);
-
-    eventSource.once(event_types.SETTINGS_UPDATED, () => {
-        $('.resizing').removeClass('resizing');
-        //if happening as part of preset application, do it quietly.
-        if (type === 'quiet') {
-            return;
-            //if happening due to resize, tell user.
-        } else if (type === 'resize') {
-            toastr.warning('Panel positions reset due to zoom/resize');
-            //if happening due to manual button press
-        } else {
-            toastr.success('Panel positions reset');
-        }
-    });
-}
-
 /**
  * Finds the ID of the tag with the given name.
  * @param {string} name
@@ -2116,11 +1904,6 @@ async function doDelMode(args, text) {
     return doMesCut(args, range);
 }
 
-function doResetPanels() {
-    $('#movingUIreset').trigger('click');
-    return '';
-}
-
 async function setAvgBG(args) {
     const nameOverride = args?.name ? String(args.name).trim() : '';
     const bgOverride = args?.bg ? String(args.bg).trim() : '';
@@ -2206,28 +1989,6 @@ async function setThemeCallback(_, themeName) {
     power_user.theme = theme.name;
     applyTheme(theme.name);
     $('#themes').val(theme.name);
-    saveSettingsDebounced();
-    return '';
-}
-
-async function setmovingUIPreset(_, text) {
-    // @ts-ignore
-    const fuse = new Fuse(movingUIPresets, {
-        keys: [{ name: 'name', weight: 1 }],
-    });
-
-    const results = fuse.search(text);
-    console.debug('movingUI preset fuzzy search results for ' + text, results);
-    const preset = results[0]?.item;
-
-    if (!preset) {
-        toastr.warning(`Could not find preset with name: ${text}`);
-        return;
-    }
-
-    power_user.movingUIPreset = preset.name;
-    applyMovingUIPreset(preset.name);
-    $('#movingUIPresets').val(preset.name);
     saveSettingsDebounced();
     return '';
 }
@@ -2367,82 +2128,9 @@ jQuery(() => {
         });
     });
 
-    const reportZoomLevelDebounced = debounce(() => {
-        const zoomLevel = parseFloat(Number(window.devicePixelRatio).toFixed(2)) || 1;
-        const winWidth = window.innerWidth;
-        const winHeight = window.innerHeight;
-        const originalWidth = winWidth * zoomLevel;
-        const originalHeight = winHeight * zoomLevel;
-        console.debug(
-            `Window resize: ${coreTruthWinWidth}x${coreTruthWinHeight} -> ${window.innerWidth}x${window.innerHeight}`,
-        );
-        console.debug(
-            `Zoom: ${zoomLevel}, X:${winWidth}, Y:${winHeight}, original: ${originalWidth}x${originalHeight} `,
-        );
-        return zoomLevel;
-    });
-
-    var coreTruthWinWidth = window.innerWidth;
-    var coreTruthWinHeight = window.innerHeight;
-
-    $(window).on('resize', async () => {
+    $(window).on('resize', () => {
         adjustAutocompleteDebounced();
         setHotswapsDebounced();
-
-        if (isMobile()) {
-            return;
-        }
-
-        reportZoomLevelDebounced();
-
-        //attempt to scale movingUI elements naturally across window resizing/zooms
-        //this will still break if the zoom level causes mobile styles to come into play.
-        const scaleY = parseFloat(Number(window.innerHeight / coreTruthWinHeight).toFixed(4));
-        const scaleX = parseFloat(Number(window.innerWidth / coreTruthWinWidth).toFixed(4));
-
-        if (Object.keys(power_user.movingUIState).length > 0) {
-            for (var elmntName of Object.keys(power_user.movingUIState)) {
-                var elmntState = power_user.movingUIState[elmntName];
-                var oldHeight = elmntState.height;
-                var oldWidth = elmntState.width;
-                var oldLeft = elmntState.left;
-                var oldTop = elmntState.top;
-                var oldBottom = elmntState.bottom;
-                var oldRight = elmntState.right;
-                var newHeight, newWidth, newTop, newBottom, newLeft, newRight;
-
-                newHeight = Number(oldHeight * scaleY).toFixed(0);
-                newWidth = Number(oldWidth * scaleX).toFixed(0);
-                newLeft = Number(oldLeft * scaleX).toFixed(0);
-                newTop = Number(oldTop * scaleY).toFixed(0);
-                newBottom = Number(oldBottom * scaleY).toFixed(0);
-                newRight = Number(oldRight * scaleX).toFixed(0);
-                try {
-                    var elmnt = $('#' + $.escapeSelector(elmntName));
-                    if (elmnt.length) {
-                        console.log(`scaling ${elmntName} by ${scaleX}x${scaleY} to ${newWidth}x${newHeight}`);
-                        elmnt.css('height', newHeight);
-                        elmnt.css('width', newWidth);
-                        elmnt.css('inset', `${newTop}px ${newRight}px ${newBottom}px ${newLeft}px`);
-                        power_user.movingUIState[elmntName].height = newHeight;
-                        power_user.movingUIState[elmntName].width = newWidth;
-                        power_user.movingUIState[elmntName].top = newTop;
-                        power_user.movingUIState[elmntName].bottom = newBottom;
-                        power_user.movingUIState[elmntName].left = newLeft;
-                        power_user.movingUIState[elmntName].right = newRight;
-                    } else {
-                        console.log(`skipping ${elmntName} because it doesn't exist in the DOM`);
-                    }
-                } catch (err) {
-                    console.log(`error occurred while processing ${elmntName}: ${err}`);
-                }
-            }
-        } else {
-            console.debug('aborting MUI reset', Object.keys(power_user.movingUIState).length);
-        }
-        saveSettingsDebounced();
-        coreTruthWinWidth = window.innerWidth;
-        coreTruthWinHeight = window.innerHeight;
     });
 
     // Settings that go to settings.json
@@ -2534,19 +2222,11 @@ jQuery(() => {
         applyCustomCSS();
     });
 
-    $('#movingUImode').on('change', function () {
-        power_user.movingUI = $(this).prop('checked');
-        switchMovingUI();
-        saveSettingsDebounced();
-    });
-
     $('#noShadowsmode').on('change', function () {
         power_user.noShadows = $(this).prop('checked');
         applyNoShadows();
         saveSettingsDebounced();
     });
-
-    $('#movingUIreset').on('click', resetMovablePanels);
 
     $('#avatar_style').on('change', function () {
         const value = $(this).find(':selected').val();
@@ -2698,18 +2378,9 @@ jQuery(() => {
         saveSettingsDebounced();
     });
 
-    $('#movingUIPresets').on('change', async function () {
-        console.log('saw MUI preset change');
-        const movingUIPresetSelected = String($(this).find(':selected').val());
-        power_user.movingUIPreset = movingUIPresetSelected;
-        applyMovingUIPreset(movingUIPresetSelected);
-        saveSettingsDebounced();
-    });
-
     $('#ui-preset-save-button').on('click', () => saveTheme());
     $('#ui-preset-update-button').on('click', () => updateTheme());
     $('#ui-preset-delete-button').on('click', () => deleteTheme());
-    $('#movingui-preset-save-button').on('click', saveMovingUI);
 
     $('#never_resize_avatars').on('input', function () {
         power_user.never_resize_avatars = !!$(this).prop('checked');
@@ -3367,14 +3038,6 @@ jQuery(() => {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'resetpanels',
-            callback: doResetPanels,
-            helpString: 'resets UI panels to original state',
-            aliases: ['resetui'],
-        }),
-    );
-    SlashCommandParser.addCommandObject(
-        SlashCommand.fromProps({
             name: 'bgcol',
             callback: setAvgBG,
             namedArgumentList: [
@@ -3522,21 +3185,6 @@ jQuery(() => {
                 </ul>
             </div>
         `,
-        }),
-    );
-    SlashCommandParser.addCommandObject(
-        SlashCommand.fromProps({
-            name: 'movingui',
-            callback: setmovingUIPreset,
-            unnamedArgumentList: [
-                SlashCommandArgument.fromProps({
-                    description: 'name',
-                    typeList: [ARGUMENT_TYPE.STRING],
-                    isRequired: true,
-                    enumProvider: () => movingUIPresets.map((preset) => new SlashCommandEnumValue(preset.name)),
-                }),
-            ],
-            helpString: 'activates a movingUI preset by name',
         }),
     );
     SlashCommandParser.addCommandObject(

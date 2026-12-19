@@ -8,7 +8,6 @@ import { mount } from './routing.js';
 import { router as userDataRouter } from './users.js';
 import { router as usersPrivateRouter } from './endpoints/users-private.js';
 import { router as usersAdminRouter } from './endpoints/users-admin.js';
-import { router as movingUIRouter } from './endpoints/moving-ui.js';
 import { router as imagesRouter } from './endpoints/images.js';
 import { router as quickRepliesRouter } from './endpoints/quick-replies.js';
 import { router as avatarsRouter } from './endpoints/avatars.js';
@@ -75,7 +74,6 @@ export function setupPrivateEndpoints(app) {
     use('/', userDataRouter);
     use('/api/users', usersPrivateRouter);
     use('/api/users', usersAdminRouter);
-    use('/api/moving-ui', movingUIRouter);
     use('/api/images', imagesRouter);
     use('/api/quick-replies', quickRepliesRouter);
     use('/api/avatars', avatarsRouter);

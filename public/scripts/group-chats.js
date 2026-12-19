@@ -19,14 +19,8 @@ import {
     waitUntilCondition,
     uuidv4,
 } from './utils.js';
-import {
-    RA_CountCharTokens,
-    humanizedDateTime,
-    dragElement,
-    favsToHotswap,
-    getMessageTimeStamp,
-} from './RossAscends-mods.js';
-import { power_user, loadMovingUIState, sortEntitiesList } from './power-user.js';
+import { RA_CountCharTokens, humanizedDateTime, favsToHotswap, getMessageTimeStamp } from './RossAscends-mods.js';
+import { power_user, sortEntitiesList } from './power-user.js';
 import { debounce_timeout } from './constants.js';
 
 import {
@@ -2484,22 +2478,13 @@ function stopAutoModeGeneration() {
 }
 
 function doCurMemberListPopout() {
-    //repurposes the zoomed avatar template to server as a floating group member list
     if ($('#groupMemberListPopout').length === 0) {
         console.debug('did not see popout yet, creating');
         const memberListClone = $(this).parent().parent().find('.inline-drawer-content').html();
-        const template = $('#zoomed_avatar_template').html();
         const controlBarHtml = `<div class="panelControlBar flex-container">
-        <div id="groupMemberListPopoutheader" class="fa-solid fa-grip drag-grabber hoverglow"></div>
-        <div id="groupMemberListPopoutClose" class="fa-solid fa-circle-xmark hoverglow"></div>
+        <div id="groupMemberListPopoutClose" class="floating_panel_close fa-solid fa-circle-xmark hoverglow"></div>
     </div>`;
-        const newElement = $(template);
-
-        newElement
-            .attr('id', 'groupMemberListPopout')
-            .removeClass('zoomed_avatar')
-            .addClass('draggable')
-            .empty()
+        const newElement = $('<div id="groupMemberListPopout" class="draggable">')
             .append(controlBarHtml)
             .append(memberListClone);
 
@@ -2507,9 +2492,7 @@ function doCurMemberListPopout() {
         newElement.find('.group_pagination').empty();
 
         $('#movingDivs').append(newElement);
-        loadMovingUIState();
-        $('#groupMemberListPopout').fadeIn(animation_duration);
-        dragElement(newElement);
+        newElement.hide().fadeIn(animation_duration);
         $('#groupMemberListPopoutClose')
             .off('click')
             .on('click', function () {
@@ -2521,10 +2504,7 @@ function doCurMemberListPopout() {
         // Re-add pagination not working in popout
         printGroupMembers();
     } else {
-        console.debug('saw existing popout, removing');
-        $('#groupMemberListPopout').fadeOut(animation_duration, () => {
-            $('#groupMemberListPopout').remove();
-        });
+        $('#groupMemberListPopoutClose').trigger('click');
     }
 }
 

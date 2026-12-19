@@ -99,7 +99,6 @@ POST /api/images/list/contract: empty 200, texts 400, numbers 400, addresses 400
 POST /api/images/list: empty 400, texts 200, numbers 500, addresses 200, no token 403
 POST /api/images/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/minimax/generate-voice: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/moving-ui/save: empty 400, texts 200, numbers 200, addresses 200, no token 403
 POST /api/nanogpt/credits: empty 500 (asked 2), texts 500 (asked 2), numbers 500 (asked 2), addresses 500 (asked 2), no token 403
 POST /api/nanogpt/models/providers: empty 400, texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/ollama/caption-image: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403

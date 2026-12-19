@@ -70,7 +70,6 @@
                 <div id="leftNavDrawerIcon" class="drawer-icon fa-solid fa-sliders fa-fw closedIcon" title="AI Response Configuration" data-i18n="[title]AI Response Configuration"></div>
             </div>
             <div id="left-nav-panel" class="drawer-content fillLeft closedDrawer">
-                <div id="left-nav-panelheader" class="fa-solid fa-grip drag-grabber"></div>
                 <div id="lm_button_panel_pin_div" title="Locked = AI Configuration panel will stay open" data-i18n="[title]AI Configuration panel will stay open">
                     <input type="checkbox" id="lm_button_panel_pin">
                     <label for="lm_button_panel_pin">
@@ -2311,7 +2310,6 @@
                 <div id="WIDrawerIcon" class="drawer-icon fa-solid fa-book-atlas fa-fw closedIcon " title="World Info" data-i18n="[title]World Info"></div>
             </div>
             <div id="WorldInfo" class="drawer-content closedDrawer">
-                <div id="WorldInfoheader" class="fa-solid fa-grip drag-grabber"></div>
                 <div class="flex-container alignitemscenter gap10px">
                     <div id="WI_panel_pin_div" title="Locked = World Editor will stay open" data-i18n="[title]Locked = World Editor will stay open">
                         <input type="checkbox" id="WI_panel_pin">
@@ -2922,31 +2920,6 @@
                                 <input id="restore_user_input" type="checkbox" />
                                 <small data-i18n="Restore User Input">Restore User Input</small>
                             </label>
-                            <div class="flex-container alignItemsCenter">
-                                <label id="movingUIModeCheckBlock" for="movingUImode" class="checkbox_label" title="Allow repositioning certain UI elements by dragging them. PC only, no effect on mobile." data-i18n="[title]Allow repositioning certain UI elements by dragging them. PC only, no effect on mobile">
-                                    <input id="movingUImode" type="checkbox" />
-                                    <small>
-                                        <span data-i18n="Movable UI Panels">MovingUI</span>
-                                        <i class="fa-solid fa-desktop"></i>
-                                    </small>
-                                </label>
-                                <div id="movingUIreset" title="Reset MovingUI panel sizes/locations." class="menu_button margin0" data-i18n="[title]Reset MovingUI panel sizes/locations.">
-                                    <i class=" fa-solid fa-recycle margin-r5"></i>
-                                    <span data-i18n="mui_reset">Reset</span>
-                                </div>
-                            </div>
-                            <div id="MovingUI-presets-block" class="flex-container alignitemscenter">
-                                <div class="flex-container alignItemsFlexEnd">
-                                    <label for="movingUIPresets" title="MovingUI preset. Predefined/saved draggable positions." data-i18n="[title]MovingUI preset. Predefined/saved draggable positions">
-                                        <small data-i18n="MUI Preset">MovingUI Preset:</small>
-                                        <div class="flex-container flexnowrap">
-                                            <select id="movingUIPresets" class="widthNatural flex1 margin0">
-                                            </select>
-                                        </div>
-                                    </label>
-                                    <div id="movingui-preset-save-button" title="Save changes to a new MovingUI preset file." data-i18n="[title]Save movingUI changes to a new file" class="menu_button margin0 fa-solid fa-save"></div>
-                                </div>
-                            </div>
                             <div id="CustomCSS-block" class="flex-container flexFlowColumn">
                                 <h4 class="title_restorable" title="Apply a custom CSS style to all of the ST GUI." data-i18n="[title]Apply a custom CSS style to all of the ST GUI">
                                     <span data-i18n="Custom CSS">Custom CSS</span>
@@ -3582,8 +3555,6 @@
                 </div>
             </div>
             <nav id="right-nav-panel" class="drawer-content closedDrawer fillRight">
-                <div id="right-nav-panelheader" class="fa-solid fa-grip drag-grabber">
-                </div>
                 <div id="CharListButtonAndHotSwaps" class="flex-container flexnowrap">
                     <div class="flexFlowColumn flex-container">
                         <div id="rm_button_panel_pin_div" class="alignitemsflexstart" title="Locked = Character Management panel will stay open" data-i18n="[title]Locked = Character Management panel will stay open">
@@ -3999,13 +3970,12 @@
             <div class="export_format list-group-item" data-format="json">JSON</div>
         </div>
         <div id="zoomed_avatar_template" class="template_element">
-            <div class="zoomed_avatar">
+            <div class="zoomed_avatar draggable">
                 <div class="panelControlBar flex-container">
-                    <div class="fa-fw fa-solid fa-grip drag-grabber"></div>
-                    <div class="fa-fw fa-solid fa-circle-xmark dragClose" id="closeZoom"></div>
+                    <div class="fa-fw fa-solid fa-circle-xmark dragClose"></div>
                 </div>
                 <div class="zoomed_avatar_container">
-                    <img class="zoomed_avatar_img" src="" data-izoomify-url="" data-izoomify-magnify="1.8" data-izoomify-duration="300" alt="">
+                    <img draggable="false" src="" data-izoomify-url="" data-izoomify-magnify="1.8" data-izoomify-duration="300" alt="">
                 </div>
             </div>
         </div>
@@ -4013,7 +3983,6 @@
             <div class="draggable">
                 <div class="dragTitle"></div>
                 <div class="panelControlBar flex-container">
-                    <div class="fa-fw fa-solid fa-grip drag-grabber"></div>
                     <div class="fa-fw fa-solid fa-circle-xmark dragClose"></div>
                 </div>
             </div>
@@ -5306,7 +5275,6 @@
     <div id="movingDivs">
         <div id="floatingPrompt" class="drawer-content flexGap5">
             <div class="panelControlBar flex-container alignItemsBaseline">
-                <div id="floatingPromptheader" class="fa-fw fa-solid fa-grip drag-grabber"></div>
                 <div id="floatingPromptMaximize" class="inline-drawer-maximize">
                     <i class="floating_panel_maximize fa-fw fa-solid fa-window-maximize"></i>
                 </div>
@@ -5454,9 +5422,6 @@
                     <b data-i18n="Token Probabilities">Token Probabilities</b>
                 </div>
                 <div class="logprobs_panel_controls">
-                    <div id="logprobsViewerheader" class="logprobs_panel_control_button drag-grabber">
-                        <i class="custom-drawer-icon fa-solid fa-grip"></i>
-                    </div>
                     <div id="logprobsMaximizeToggle" class="logprobs_panel_control_button inline-drawer-maximize fa-solid">
                         <i class="inline-drawer-icon fa-solid fa-window-maximize"></i>
                     </div>
@@ -5481,7 +5446,6 @@
 
     </div>
     <div id="sheld">
-        <div id="sheldheader" class="fa-solid fa-grip drag-grabber"></div>
         <div id="chat">
         </div>
         <div id="form_sheld">

@@ -14,9 +14,9 @@ import {
     system_message_types,
     this_chid,
 } from '../../../script.js';
-import { dragElement, isMobile } from '../../RossAscends-mods.js';
+import { isMobile } from '../../RossAscends-mods.js';
 import { getContext, extension_settings, ModuleWorkerWrapper, renderExtensionTemplateAsync } from '../../extensions.js';
-import { loadMovingUIState, performFuzzySearch, power_user } from '../../power-user.js';
+import { performFuzzySearch, power_user } from '../../power-user.js';
 import {
     onlyUnique,
     debounce,
@@ -278,9 +278,7 @@ async function visualNovelSetCharacterSprites(vnContainer, spriteFolderName, exp
             const template = $('#expression-holder').clone();
             template.attr('id', `expression-${avatar}`);
             template.attr('data-avatar', avatar);
-            template.find('.drag-grabber').attr('id', `expression-${avatar}header`);
             $('#visual-novel-wrapper').append(template);
-            dragElement($(template[0]));
             template.toggleClass('hidden', !spriteFile);
             img = template.find('img');
             await setImage(img, spriteFile?.imageSrc || '');
@@ -402,20 +400,6 @@ export async function visualNovelUpdateLayers(container) {
 
     images.forEach((current, index) => {
         const element = $(current);
-        const elementID = element.attr('id');
-
-        // skip repositioning of dragged elements
-        if (
-            element.data('dragged') ||
-            (power_user.movingUIState[elementID] &&
-                typeof power_user.movingUIState[elementID] === 'object' &&
-                Object.keys(power_user.movingUIState[elementID]).length > 0)
-        ) {
-            loadMovingUIState();
-            //currentPosition += imagesWidth[index];
-            return;
-        }
-
         const avatar = element.data('avatar');
         const layerIndex = layerIndices.indexOf(avatar);
         element.css('z-index', layerIndex);
@@ -570,7 +554,6 @@ async function moduleWorker({ newChat = false } = {}) {
     if (vnStateChanged) {
         lastMessage = null;
         $('#visual-novel-wrapper').empty();
-        $('#expression-holder').css({ top: '', left: '', right: '', bottom: '', height: '', width: '', margin: '' });
     }
 
     const currentLastMessage = getLastCharacterMessage();
@@ -2209,12 +2192,10 @@ export async function init() {
         const html = `
         <div id="expression-wrapper">
             <div id="expression-holder" class="expression-holder" style="display:none;">
-                <div id="expression-holderheader" class="fa-solid fa-grip drag-grabber"></div>
                 <img id="expression-image" class="expression">
             </div>
         </div>`;
         $('body').append(html);
-        loadMovingUIState();
     }
     function addVisualNovelMode() {
         const html = `
@@ -2299,7 +2280,6 @@ export async function init() {
     const updateFunction = wrapper.update.bind(wrapper);
     setInterval(updateFunction, UPDATE_INTERVAL);
     moduleWorker();
-    dragElement($('#expression-holder'));
     eventSource.on(event_types.CHAT_CHANGED, () => {
         // character changed
         removeExpression();
@@ -2320,7 +2300,6 @@ export async function init() {
 
         updateFunction({ newChat: true });
     });
-    eventSource.on(event_types.MOVABLE_PANELS_RESET, updateVisualNovelModeDebounced);
     eventSource.on(event_types.GROUP_UPDATED, updateVisualNovelModeDebounced);
 
     const localEnumProviders = {

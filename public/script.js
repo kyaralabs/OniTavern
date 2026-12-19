@@ -15,7 +15,6 @@ import {
     humanizedDateTime,
     favsToHotswap,
     getMessageTimeStamp,
-    dragElement,
     isMobile,
     initRossMods,
 } from './scripts/RossAscends-mods.js';
@@ -66,12 +65,10 @@ import {
     fixMarkdown,
     power_user,
     persona_description_positions,
-    loadMovingUIState,
     getCustomStoppingStrings,
     sortEntitiesList,
     registerDebugFunction,
     flushEphemeralStoppingStrings,
-    resetMovableStyles,
     forceCharacterEditorTokenize,
     applyPowerUserSettings,
     generatedTextFiltered,
@@ -207,7 +204,7 @@ import { getRegexedString, regex_placement } from './scripts/extensions/regex/en
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
-import { migrateTranslationSettings } from './scripts/removed-sources.js';
+import { migrateMovingUISettings, migrateTranslationSettings } from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import {
@@ -1645,12 +1642,7 @@ export async function clearChat({ clearData = false } = {}) {
     }
     //This will also remove non '.mes' elements, e.g. '<div id="show_more_messages">Show more messages</div>'.
     chatElement.children().remove();
-    if ($('.zoomed_avatar[forChar]').length) {
-        console.debug('saw avatars to remove');
-        $('.zoomed_avatar[forChar]').remove();
-    } else {
-        console.debug('saw no avatars');
-    }
+    $('.zoomed_avatar[forChar]').remove();
 
     await saveItemizedPrompts(getCurrentChatId());
     itemizedPrompts.length = 0;
@@ -7157,6 +7149,7 @@ export async function getSettings(initLoaderHandle = null) {
         loadOpenAISettings(data, settings.oai_settings ?? settings);
 
         // Load power user settings
+        const layout = migrateMovingUISettings(settings.power_user ?? {});
         await loadPowerUserSettings(settings, data);
 
         // Apply theme toggles from power user settings
@@ -7207,7 +7200,16 @@ export async function getSettings(initLoaderHandle = null) {
                 { timeOut: 15000 },
             );
         }
-        if (translation.changed) {
+        if (layout.notice) {
+            eventSource.once(event_types.APP_READY, () => {
+                toastr.info(
+                    t`MovingUI was removed. Panels and the character sprite are back in their default positions and sizes.`,
+                    '',
+                    { timeOut: 15000 },
+                );
+            });
+        }
+        if (translation.changed || layout.changed) {
             saveSettingsDebounced();
         }
 
@@ -11579,90 +11581,39 @@ jQuery(async function () {
     $(document).on('click', '.inline-drawer-maximize', function () {
         const icon = $(this).find('.inline-drawer-icon, .floating_panel_maximize');
         icon.toggleClass('fa-window-maximize fa-window-restore');
-        const drawerContent = $(this).closest('.drawer-content');
-        drawerContent.toggleClass('maximized');
-        const drawerId = drawerContent.attr('id');
-        resetMovableStyles(drawerId);
+        $(this).closest('.drawer-content').toggleClass('maximized');
     });
 
     $(document).on('click', '.mes .avatar', function () {
         const messageElement = $(this).closest('.mes');
         const thumbURL = $(this).children('img').attr('src');
-        const charsPath = '/characters/';
-        const targetAvatarImg = thumbURL.substring(thumbURL.lastIndexOf('=') + 1);
-        const charname = targetAvatarImg.replace('.png', '');
-        const isValidCharacter = characters.some((x) => x.avatar === decodeURIComponent(targetAvatarImg));
+        const file = thumbURL.substring(thumbURL.lastIndexOf('=') + 1);
+        const current = $('.zoomed_avatar[forChar]');
+        if (current.attr('forChar') === file) {
+            current.find('.dragClose').trigger('click');
+            return;
+        }
+        current.remove();
 
-        // Remove existing zoomed avatars for characters that are not the clicked character when moving UI is not enabled
-        if (!power_user.movingUI) {
-            $('.zoomed_avatar').each(function () {
-                const currentForChar = $(this).attr('forChar');
-                if (currentForChar !== charname && typeof currentForChar !== 'undefined') {
-                    console.debug(`Removing zoomed avatar for character: ${currentForChar}`);
-                    $(this).remove();
-                }
-            });
+        const avatar = decodeURIComponent(file);
+        const isCharacter = characters.some((x) => x.avatar === avatar);
+        let src = thumbURL;
+        if (
+            messageElement.attr('is_user') === 'true' ||
+            (messageElement.attr('is_system') === 'true' && !isCharacter)
+        ) {
+            if (avatar in power_user.personas) src = getUserAvatar(file);
+        } else if (!isDataURL(thumbURL) && !/^\/?img\//.test(thumbURL)) {
+            src = '/characters/' + file;
         }
 
-        const avatarSrc =
-            isDataURL(thumbURL) || /^\/?img\/(?:.+)/.test(thumbURL) ? thumbURL : charsPath + targetAvatarImg;
-        if ($(`.zoomed_avatar[forChar="${charname}"]`).length) {
-            console.debug('removing container as it already existed');
-            $(`.zoomed_avatar[forChar="${charname}"]`).fadeOut(animation_duration, () => {
-                $(`.zoomed_avatar[forChar="${charname}"]`).remove();
-            });
-        } else {
-            console.debug('making new container from template');
-            const template = $('#zoomed_avatar_template').html();
-            const newElement = $(template);
-            newElement.attr('forChar', charname);
-            newElement.attr('id', `zoomFor_${charname}`);
-            newElement.addClass('draggable');
-            newElement.find('.drag-grabber').attr('id', `zoomFor_${charname}header`);
-
-            $('body').append(newElement);
-            newElement.fadeIn(animation_duration);
-            const zoomedAvatarImgElement = $(`.zoomed_avatar[forChar="${charname}"] img`);
-            if (
-                messageElement.attr('is_user') == 'true' ||
-                (messageElement.attr('is_system') == 'true' && !isValidCharacter)
-            ) {
-                //handle user and system avatars
-                const isValidPersona = decodeURIComponent(targetAvatarImg) in power_user.personas;
-                if (isValidPersona) {
-                    const personaSrc = getUserAvatar(targetAvatarImg);
-                    zoomedAvatarImgElement.attr('src', personaSrc);
-                    zoomedAvatarImgElement.attr('data-izoomify-url', personaSrc);
-                } else {
-                    zoomedAvatarImgElement.attr('src', thumbURL);
-                    zoomedAvatarImgElement.attr('data-izoomify-url', thumbURL);
-                }
-            } else if (messageElement.attr('is_user') == 'false') {
-                //handle char avatars
-                zoomedAvatarImgElement.attr('src', avatarSrc);
-                zoomedAvatarImgElement.attr('data-izoomify-url', avatarSrc);
-            }
-            loadMovingUIState();
-            $(`.zoomed_avatar[forChar="${charname}"]`).css('display', 'flex');
-            dragElement(newElement);
-
-            if (power_user.zoomed_avatar_magnification) {
-                $('.zoomed_avatar_container').izoomify();
-            }
-
-            $('.zoomed_avatar, .zoomed_avatar .dragClose').on('click touchend', (e) => {
-                if (e.target.closest('.dragClose')) {
-                    $(`.zoomed_avatar[forChar="${charname}"]`).fadeOut(animation_duration, () => {
-                        $(`.zoomed_avatar[forChar="${charname}"]`).remove();
-                    });
-                }
-            });
-
-            zoomedAvatarImgElement.on('dragstart', (e) => {
-                console.log('saw drag on avatar!');
-                e.preventDefault();
-                return false;
-            });
+        const panel = $($('#zoomed_avatar_template').html()).attr('forChar', file);
+        panel.find('img').attr({ src, 'data-izoomify-url': src });
+        panel.find('.dragClose').one('click', () => panel.fadeOut(animation_duration, () => panel.remove()));
+        $('body').append(panel);
+        panel.hide().fadeIn(animation_duration);
+        if (power_user.zoomed_avatar_magnification) {
+            panel.find('.zoomed_avatar_container').izoomify();
         }
     });
 
