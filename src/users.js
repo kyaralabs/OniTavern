@@ -35,7 +35,7 @@ import { allowKeysExposure, readSecret, writeSecret, SECRETS_FILE } from './endp
 import { serverDirectory } from './server-directory.js';
 import { filterValidIpPatterns, getIpFromRequest } from './express-common.js';
 
-export const KEY_PREFIX = 'user:';
+const KEY_PREFIX = 'user:';
 const AVATAR_PREFIX = 'avatar:';
 const ENABLE_ACCOUNTS = getConfigValue('enableUserAccounts', false, 'boolean');
 const AUTHELIA_AUTH = getConfigValue('sso.autheliaAuth', false, 'boolean');
@@ -620,6 +620,16 @@ export function getUserDirectories(handle) {
 }
 
 /**
+ * Account records in creation order, excluding avatars and other keys in the same store.
+ * @returns {Promise<User[]>}
+ */
+export async function listUserAccounts() {
+    /** @type {User[]} */
+    const users = await storage.values((entry) => entry.key.startsWith(KEY_PREFIX));
+    return users.sort((a, b) => (a.created ?? 0) - (b.created ?? 0));
+}
+
+/**
  * Gets the avatar URL for the provided user.
  * @param {string} handle User handle
  * @returns {Promise<string>} User avatar URL
@@ -865,6 +875,24 @@ async function basicUserLogin(request) {
 }
 
 /**
+ * Change or clear a password. Keep the current session valid only when it belongs to this account.
+ * @param {string} key Storage key of the account being updated
+ * @param {User} user
+ * @param {string} password
+ * @param {import('express').Request['session']} session
+ */
+export async function changeUserPassword(key, user, password, session) {
+    const salt = password ? getPasswordSalt() : '';
+    user.password = password ? getPasswordHash(password, salt) : '';
+    user.salt = salt;
+    await storage.setItem(key, user);
+
+    if (session && session.handle === user.handle) {
+        session.version = getAccountVersion(user);
+    }
+}
+
+/**
  * Gets the account version tag for the provided user.
  * @param {User} user User account object
  * @returns {string} Account version tag
@@ -1013,26 +1041,6 @@ function createRouteHandler(directoryFn) {
             return res.sendStatus(500);
         }
     };
-}
-
-/**
- * Verifies that the current user is an admin.
- * @param {import('express').Request} request Request object
- * @param {import('express').Response} response Response object
- * @param {import('express').NextFunction} next Next function
- * @returns {any}
- */
-export function requireAdminMiddleware(request, response, next) {
-    if (!request.user) {
-        return response.sendStatus(403);
-    }
-
-    if (request.user.profile.admin) {
-        return next();
-    }
-
-    console.warn('Unauthorized access to admin endpoint:', request.originalUrl);
-    return response.sendStatus(403);
 }
 
 /**
