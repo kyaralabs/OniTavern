@@ -81,15 +81,17 @@ describe('the default config, on the golden data', () => {
             ['HEAD', '/no-such-file.js', 404],
             // Out of the public folder.
             ['GET', '/../package.json', 404],
-            ['GET', '/%2e%2e/package.json', 404],
+            ['GET', '/%2e%2e/package.json', 400],
             ['GET', '/..%2fpackage.json', 404],
             ['GET', '/css/../../package.json', 404],
-            ['GET', '/css/%2e%2e/%2e%2e/package.json', 404],
+            ['GET', '/css/%2e%2e/%2e%2e/package.json', 400],
             ['GET', '/scripts/%00', 404],
             ['GET', '/%', 404],
             ['GET', '/login', 302],
             ['GET', '/login?noauto=true', 302],
             ['GET', '/callback', 307],
+            ['HEAD', '/CALLBACK/Open%20Router/?code=one&state=two', 307],
+            ['GET', '/callback/%GG', 400],
             ['GET', '/callback/openrouter?code=abc&state=x%20y', 307],
             ['GET', '/callback/open%20router/extra', 404],
         ])('%s %s', async ([method, target, status]) => {
@@ -152,6 +154,10 @@ describe('the default config, on the golden data', () => {
             expect((await visitor.same({ path: '/api/settings/get', ...unsound }, 403)).body).toEqual(refused.body);
             await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': 'wrong' } }, 403);
             await visitor.same({ path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': '' } }, 403);
+            await visitor.same(
+                { path: '/api/settings/get', json: {}, headers: { 'x-csrf-token': '0'.repeat(64) } },
+                403,
+            );
             // The token of a session is of no use without the cookie of that session.
             await visitor.same({ path: '/api/settings/get', json: {}, cookies: false }, 403);
             // Nor is a token that this server never gave.
@@ -361,6 +367,8 @@ describe('the default config, on the golden data', () => {
             ['POST', '/api/', 404],
             ['POST', '/api/no-such-router/x', 404],
             ['POST', '/api/users/no-such-route', 404],
+            ['GET', '/api/users//me', 200],
+            ['GET', '/api/users///me', 404],
             ['GET', '/api/settings/get', 404],
             ['HEAD', '/api/settings/get', 404],
             ['PUT', '/api/settings/get', 404],
@@ -368,13 +376,14 @@ describe('the default config, on the golden data', () => {
             ['DELETE', '/api/settings/get', 404],
             ['OPTIONS', '/api/settings/get', 204],
             ['OPTIONS', '/', 204],
+            ['OPTIONS', '*', 204],
             ['OPTIONS', '/no-such-file', 204],
             ['POST', '/', 404],
             ['POST', '/index.html', 404],
             ['POST', '/version', 404],
             ['POST', '/csrf-token', 404],
+            ['POST', '/callback/%GG', 400],
             ['POST', '/thumbnail', 404],
-            // The same for a route that Hono answers.
             ['POST', '/api/themes/save', 200],
             ['POST', '/API/Themes/SAVE', 200],
             ['POST', '/api/themes/save/', 200],
@@ -429,9 +438,7 @@ describe('the default config, on the golden data', () => {
             expect(await firstLineOf(reference.url, request)).toBe('HTTP/1.1 200 OK');
         });
 
-        // Express answers what Hono hands back to it. Whatever wrote on the answer after it would fail, and the
-        // server would say so before the line that the second request makes it print.
-        test('what Hono hands back to Express is answered once', async () => {
+        test('an unknown route is answered once, even when the next request fails', async () => {
             const visitor = await servers.open();
             await visitor.same({ path: '/api/themes/no-such-route', json: {} }, 404);
             await visitor.same({ path: '/api/backups/chat/download', json: { name: 'no backup' } }, 400);
@@ -447,6 +454,7 @@ describe('the default config, on the golden data', () => {
             async (host) => {
                 const visitor = await servers.open();
                 await visitor.same({ path: '/api/extensions/discover', headers: { host } }, 400);
+                await visitor.same({ path: '/', headers: { host } }, 400);
             },
         );
 
@@ -496,7 +504,7 @@ describe('the default config, on the golden data', () => {
             ['GET', '/characters/a%23b.png', 200],
             ['GET', '/characters/%', 400],
             ['GET', '/characters/..%2Fsettings.json', 403],
-            ['GET', '/characters/%2e%2e/settings.json', 403],
+            ['GET', '/characters/%2e%2e/settings.json', 400],
             ['GET', '/characters/../settings.json', 403],
             ['GET', '/characters/..%5Csettings.json', 404],
             ['GET', '/characters/%2e%2e%2f%2e%2e%2fconfig.yaml', 403],

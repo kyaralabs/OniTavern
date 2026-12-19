@@ -1,7 +1,7 @@
 import fs, { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 import sanitize from 'sanitize-filename';
-import { createRouter, getBody, getUser, sendDownload, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getBody, getUser, sendFile, sendJson, sendStatus } from '../routing.js';
 import { CHAT_BACKUPS_PREFIX, getChatInfo } from './chats.js';
 
 export const router = createRouter();
@@ -72,7 +72,7 @@ router.post('/chat/download', async (c) => {
             return sendStatus(c, 404);
         }
 
-        return sendDownload(c, filePath);
+        return sendFile(c, path.resolve(filePath), { download: true });
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);

@@ -19,7 +19,7 @@ import bytes from 'bytes';
 import { LOG_LEVELS, CHAT_COMPLETION_SOURCES, MEDIA_REQUEST_TYPE } from './constants.js';
 import { serverDirectory } from './server-directory.js';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
-import { isFirefox } from './express-common.js';
+import { isFirefox } from './http-common.js';
 
 /**
  * Parsed config object.
@@ -717,7 +717,7 @@ export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_T
 
 /**
  * Gives a signal that aborts when the visitor leaves before the answer is complete.
- * @param {import('express').Response} response The answer to the visitor.
+ * @param {import('node:http').ServerResponse} response The answer to the visitor.
  * @returns {AbortSignal} The signal, for the requests made on behalf of the visitor.
  */
 export function disconnectSignal(response) {
@@ -731,9 +731,9 @@ export function disconnectSignal(response) {
 }
 
 /**
- * Pipe a fetch() response to an Express.js Response, including status code.
+ * Pipe a fetch() response to a Node response, including status code.
  * @param {import('node-fetch').Response} from The Fetch API response to pipe from.
- * @param {import('express').Response} to The Express response to pipe to.
+ * @param {import('node:http').ServerResponse} to The Node response to pipe to.
  * @returns {Promise<void>}
  */
 export async function forwardFetchResponse(from, to) {
@@ -1502,8 +1502,8 @@ export function readFirstLine(filePath) {
  * Without this, Firefox ignores updated images even after a refresh.
  * https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control
  * @param {string} file File path
- * @param {import('express').Request} request Request object
- * @param {import('express').Response} response Response object
+ * @param {import('node:http').IncomingMessage} request Request object
+ * @param {import('node:http').ServerResponse} response Response object
  */
 export function invalidateFirefoxCache(file, request, response) {
     const mimeType = isFirefox(request) && mime.lookup(file);

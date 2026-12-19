@@ -1,8 +1,6 @@
-import express from 'express';
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { router } from '../../src/endpoints/search.js';
 import { getUntrustedRequestAgent } from '../../src/private-request-filter.js';
-import { mount } from '../../src/routing.js';
 import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -16,10 +14,7 @@ let baseUrl;
 let close;
 
 beforeAll(async () => {
-    const app = express();
-    app.use(express.json());
-    app.use('/api/search', mount(router));
-    ({ url: baseUrl, close } = await listen(app));
+    ({ url: baseUrl, close } = await listen(router, '/api/search'));
 });
 
 afterAll(() => close());

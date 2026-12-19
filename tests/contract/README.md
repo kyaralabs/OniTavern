@@ -40,34 +40,17 @@ holds these rules. Add one only for a value that is random or a time, never to m
 The requests are sent with `node:http`, not `fetch`: `fetch` follows redirects, decompresses bodies and answers a
 conditional request from its cache, which would hide what the server sent.
 
-## Porting one router to Hono
+## Checking a router
 
-1. Branch from `origin/release`. Add `tests/contract/routers/<name>.contract.js` while the router still uses
-   Express. Run `npx vitest run --config vitest.contract.config.js routers/<name>.contract.js`. Cover each route's
-   success and refusal, including the status and the result that proves the handler did its work.
-2. Follow `routers/speech.contract.js` for providers. Pass `provider` from `../util/outbound.js` a table of replies
-   for success, upstream errors and malformed data. Use `servers.pair.answerOutbound(provider(table))` and inspect
-   what the provider received with `await servers.pair.sameOutbound()`. For changing request IDs or timestamps
-   pass a function to `sameOutbound` that replaces only those values on both sides. The mock covers HTTP/1.
-   For uploads use `formWithFile` from
-   `../util/fixtures.js`. Check file changes with `await servers.pair.sameData()` before another request can undo them.
-3. In the endpoint file, replace `express.Router()` with `createRouter()` from `src/routing.js`. Keep the same
-   export, paths and middleware order. Read the request with `getBody(c)`, `getQuery(c)`, `getUser(c)` and
-   `getUpload(c)`. Return `send(c, value, status)`, `sendJson(c, value, status)` or `sendStatus(c, status)` to
-   match the old response. A number passed to `send` is a status. Use `sendJson` for a JSON number.
-   For bytes use `c.body` with the original content type. Startup mounts the router automatically.
-   If a unit test mounts the router on its own Express app, use `mount(router)` from `src/routing.js` there
-   (see `tests/unit/search-visit.test.js`). The suite reads the Hono mounts with
-   `node tests/contract/print-routes.js --hono-mounts`.
-4. Run the same cases again. Deliberately break a response and a side effect, one at a time, and verify each
-   failure points to the mistake. Try changing a status or content type, dropping a provider field or skipping
-   upload cleanup. Undo the mistakes. Run `npm run test:contract`, `npm run test:unit` (includes the route manifest),
-   `npm run typecheck`, `npm run lint` and `npm run format:check`. Include the proof in the PR against `release`.
+Put its HTTP cases in `tests/contract/routers/<name>.contract.js`. Run them with
+`npx vitest run --config vitest.contract.config.js routers/<name>.contract.js`. Cover successful requests and
+refusals. Check the status and the result that proves the handler did its work. For a provider, compare the
+outbound request as well (see `routers/speech.contract.js`). For uploads use `formWithFile` from
+`util/fixtures.js`. Use `await servers.pair.sameData()` between requests if the second could undo the first.
 
-Leave startup, the bridge, `util/`, `accepted-differences.js`, `reference.json`, the route and answer lists, and
-other routers to their owners. The public, private and admin user routers share `/api/users`. The migration owner
-will move them together because the Hono exceptions apply to the whole mount. If you need a helper or see a
-difference, send the reviewer the request and both responses. Fixes that change behaviour go in separate PRs.
+For a refactor, run the cases before and after the change. Deliberately break a response or a side effect,
+check that the failure points to the mistake, then undo it. A unit test can serve an isolated Hono router
+with `listen(router, prefix)` from `tests/util/listen.js`.
 
 ## Writing a test
 
@@ -156,8 +139,10 @@ with the pattern of that value, and the requests that give the value themselves,
 ## The list of routes
 
 `routes.txt` lists every route with the middleware before it, and `tests/unit/route-manifest.test.js` compares it with
-the app the server builds. After a change that adds, removes or guards a route on purpose:
-`node tests/contract/print-routes.js --write`.
+the routes registered on the running Hono app. The manifest includes the implicit HEAD for each GET. The
+OPTIONS responses derived from the methods at a mount are checked over HTTP with CORS disabled. The suite reads
+the actual mount prefixes with `node tests/contract/print-routes.js --hono-mounts` to scope the API differences.
+After an intentional change to a route or its middleware, run `node tests/contract/print-routes.js --write`.
 
 For an intentional removal, drop the route from both answer lists too. While the reference still serves it, use
 `visitor.send` with a harmless request to assert the old status and the new 404 separately. Compare the candidate

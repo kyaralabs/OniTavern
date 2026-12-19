@@ -5,7 +5,7 @@ import { getConfigValue } from './util.js';
 
 /**
  * Gets the IP address of the client from the request object.
- * @param {import('express').Request} req Request object
+ * @param {import('node:http').IncomingMessage} req Request object
  * @returns {string} IP address of the client
  */
 export function getIpFromRequest(req) {
@@ -26,7 +26,7 @@ export function getIpFromRequest(req) {
 
 /**
  * Get the client IP address from the request headers.
- * @param {import('express').Request} req Express request object
+ * @param {import('node:http').IncomingMessage} req Node request object
  * @returns {string|undefined} The client IP address
  */
 export function getRealOrForwardedIp(req) {
@@ -60,7 +60,7 @@ export function getRealOrForwardedIp(req) {
 /**
  * Gets the IP address of the client, optionally including the real/forwarded IP from headers.
  * Most common use cases: key for rate limiter, logging, etc. where you want to have the real client IP if behind a reverse proxy.
- * @param {import('express').Request} request Request object
+ * @param {import('node:http').IncomingMessage} request Request object
  * @param {boolean} includeHeaderIp Whether to include the real/forwarded IP from headers
  * @returns {string} IP address of the client (will include "forwarded" info if includeHeaderIp is true and headers are present)
  */
@@ -72,7 +72,7 @@ export function getIpAddress(request, includeHeaderIp) {
 
 /**
  * Checks if the request is coming from a Firefox browser.
- * @param {import('express').Request} req Request object
+ * @param {import('node:http').IncomingMessage} req Request object
  * @returns {boolean} True if the request is from Firefox, false otherwise.
  */
 export function isFirefox(req) {
@@ -110,15 +110,15 @@ export function filterValidIpPatterns(entries, formatLog) {
 
 /**
  * Sets the Retry-After header on the response based on the rate limit information.
- * @param {import('express').Response} response Express response object
+ * @param {import('node:http').ServerResponse} response Node response object
  * @param {RateLimiterRes} rateLimit The rate limit information from rate-limiter-flexible
- * @returns {import('express').Response} The response object with the Retry-After header set if applicable
+ * @returns {import('node:http').ServerResponse} The response object with the Retry-After header set if applicable
  */
 export function retryAfter(response, rateLimit) {
     if (response.headersSent || !(rateLimit instanceof RateLimiterRes)) {
         return response;
     }
     const retryAfter = Math.ceil(rateLimit.msBeforeNext / 1000);
-    response.set('Retry-After', retryAfter.toString());
+    response.setHeader('Retry-After', retryAfter.toString());
     return response;
 }

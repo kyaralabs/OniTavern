@@ -29,7 +29,7 @@ export function validateFileName(fieldName) {
         ) {
             console.error('An error occurred while validating the request body', {
                 handle: getUser(c).profile.handle,
-                path: c.env.incoming.originalUrl,
+                path: c.env.incoming.url,
                 field: fieldName,
                 value: body[fieldName],
             });

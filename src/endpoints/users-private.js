@@ -20,7 +20,7 @@ import { SETTINGS_FILE } from '../constants.js';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
 import { inCharactersTurn } from './characters.js';
 import { color, Cache, getConfigValue } from '../util.js';
-import { getIpAddress, retryAfter } from '../express-common.js';
+import { getIpAddress, retryAfter } from '../http-common.js';
 
 const RESET_POINTS = getConfigValue('rateLimiting.accountsResetMaxAttempts', 5, 'number');
 const PREFER_REAL_IP_HEADER = getConfigValue('rateLimiting.preferRealIpHeader', false, 'boolean');

@@ -24,7 +24,7 @@ async function requireAdminMiddleware(c, next) {
     const user = getUser(c);
     if (!user) return sendStatus(c, 403);
     if (!user.profile.admin) {
-        console.warn('Unauthorized access to admin endpoint:', c.env.incoming.originalUrl);
+        console.warn('Unauthorized access to admin endpoint:', c.env.incoming.url);
         return sendStatus(c, 403);
     }
     await next();

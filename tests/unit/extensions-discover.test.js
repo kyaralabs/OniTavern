@@ -19,12 +19,8 @@ describe('extensions discover', () => {
     let close;
 
     beforeAll(async () => {
-        const { default: express } = await import('express');
         const { router } = await import('../../src/endpoints/extensions.js');
-        const { mount } = await import('../../src/routing.js');
-        const app = express();
-        app.use(mount(router));
-        ({ url: baseUrl, close } = await listen(app));
+        ({ url: baseUrl, close } = await listen(router));
     });
 
     afterAll(() => close());

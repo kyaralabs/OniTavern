@@ -1,8 +1,8 @@
-EVERY query expressInit <anonymous> compression responseTime corsMiddleware <anonymous> hostWhitelistMiddleware _cookieSession setUserDataMiddleware
-ALL /User%20Avatars/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
+EVERY [middleware] compression responseTime corsMiddleware whitelistMiddleware hostWhitelistMiddleware session setUserDataMiddleware
 ALL /assets/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 ALL /backgrounds/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 ALL /characters/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
+ALL /user%20avatars/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 ALL /user/files/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 ALL /user/images/* csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 GET / csrfSynchronisedProtection jsonParser urlencodedParser bound #middleware
@@ -10,7 +10,7 @@ GET /api/data-maid/view csrfSynchronisedProtection jsonParser urlencodedParser u
 GET /api/extensions/discover csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware extensionsEnabledFeatureGuard
 GET /api/sprites/get csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 GET /api/users/me csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
-GET /callback/:source? csrfSynchronisedProtection jsonParser urlencodedParser
+GET /callback/:source? csrfSynchronisedProtection jsonParser urlencodedParser decodeCallback
 GET /csrf-token
 GET /lib.js csrfSynchronisedProtection jsonParser urlencodedParser
 GET /login csrfSynchronisedProtection jsonParser urlencodedParser
@@ -21,7 +21,7 @@ HEAD /api/data-maid/view csrfSynchronisedProtection jsonParser urlencodedParser 
 HEAD /api/extensions/discover csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware extensionsEnabledFeatureGuard
 HEAD /api/sprites/get csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 HEAD /api/users/me csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
-HEAD /callback/:source? csrfSynchronisedProtection jsonParser urlencodedParser
+HEAD /callback/:source? csrfSynchronisedProtection jsonParser urlencodedParser decodeCallback
 HEAD /csrf-token
 HEAD /lib.js csrfSynchronisedProtection jsonParser urlencodedParser
 HEAD /login csrfSynchronisedProtection jsonParser urlencodedParser

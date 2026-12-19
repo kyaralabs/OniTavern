@@ -1,7 +1,5 @@
-import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, vi, test } from 'vitest';
 import { router } from '../../src/endpoints/stable-diffusion.js';
-import { mount } from '../../src/routing.js';
 import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());
@@ -18,10 +16,7 @@ describe('ComfyUI generation', () => {
     let close;
 
     beforeAll(async () => {
-        const app = express();
-        app.use(express.json());
-        app.use(mount(router));
-        ({ url: baseUrl, close } = await listen(app));
+        ({ url: baseUrl, close } = await listen(router));
     });
 
     afterAll(() => close());

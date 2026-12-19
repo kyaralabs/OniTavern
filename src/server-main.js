@@ -8,12 +8,10 @@ import http from 'node:http';
 import https from 'node:https';
 
 import cors from 'cors';
-import { csrfSync } from 'csrf-sync';
-import express from 'express';
-import Layer from 'express/lib/router/layer.js';
+import bodyParser from 'body-parser';
+import serveStatic from 'serve-static';
+import vary from 'vary';
 import compression from 'compression';
-import cookieSession from 'cookie-session';
-import multer from 'multer';
 import responseTime from 'response-time';
 import helmet from 'helmet';
 import Negotiator from 'negotiator';
@@ -63,7 +61,22 @@ import {
 import { UPLOADS_DIRECTORY } from './constants.js';
 
 // Routers
-import { mount } from './routing.js';
+import {
+    createRouter,
+    decodeParam,
+    getQuery,
+    listener,
+    mount,
+    nodeMiddleware,
+    page,
+    redirect,
+    requestPath,
+    sendFile,
+    serverError,
+    statusPage,
+} from './routing.js';
+import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
+import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.js';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
 import { checkForNewContent } from './endpoints/content-manager.js';
@@ -90,40 +103,11 @@ if (!cliArgs.enableIPv6 && !cliArgs.enableIPv4) {
 http.globalAgent = new http.Agent({ keepAlive: cliArgs.enableKeepAlive });
 https.globalAgent = new https.Agent({ keepAlive: cliArgs.enableKeepAlive });
 
-// Express 4 does not look at what a handler returns, so a handler that failed after an `await` answered nothing and
-// stopped the server. Such a failure now goes where an error thrown by a handler goes: to the answer 500.
-Layer.prototype.handle_request = function (request, response, next) {
-    if (this.handle.length > 3) {
-        // A handler of errors: it is not for a request that has none.
-        return next();
-    }
-
-    try {
-        Promise.resolve(this.handle(request, response, next)).catch((error) => {
-            if (response.writableEnded) {
-                // The answer is complete. Express would close the connection, which could cut it short.
-                console.error(error);
-            } else {
-                // Express reads no reason as no failure, and 'route' or 'router' as where to go on.
-                next(error instanceof Error ? error : new Error(`A handler failed with ${util.inspect(error)}`));
-            }
-        });
-    } catch (error) {
-        next(error);
-    }
-};
-
-const app = express();
-// The page that Express writes for an error holds the stack of the error, with paths of the server, unless it is
-// told that it runs in production. It then holds the name of the status only. The error is still printed.
-app.set('env', 'production');
-app.use(
-    helmet({
-        contentSecurityPolicy: false,
-    }),
-);
-app.use(compression());
-app.use(responseTime());
+export const app = createRouter();
+app.onError(serverError);
+app.use(nodeMiddleware(helmet({ contentSecurityPolicy: false })));
+app.use(nodeMiddleware(compression()));
+app.use(nodeMiddleware(responseTime()));
 
 // CORS Settings //
 const corsEnabled = getConfigValue('cors.enabled', true, 'boolean');
@@ -150,7 +134,7 @@ if (corsEnabled) {
     if (corsMaxAge !== null && Number.isInteger(corsMaxAge)) {
         corsOptions.maxAge = corsMaxAge;
     }
-    app.use(cors(corsOptions));
+    app.use(nodeMiddleware(cors(corsOptions)));
 }
 
 if (cliArgs.listen && cliArgs.basicAuthMode) {
@@ -169,10 +153,8 @@ if (cliArgs.listen) {
 }
 
 app.use(
-    cookieSession({
+    sessionMiddleware({
         name: getCookieSessionName(),
-        sameSite: 'lax',
-        httpOnly: true,
         maxAge: getSessionCookieAge(),
         secret: getCookieSecret(globalThis.DATA_ROOT),
     }),
@@ -182,74 +164,40 @@ app.use(setUserDataMiddleware);
 
 // CSRF Protection //
 if (!cliArgs.disableCsrf) {
-    const csrfSyncProtection = csrfSync({
-        getTokenFromState: (req) => {
-            if (!req.session) {
-                console.error('(CSRF error) getTokenFromState: Session object not initialized');
-                return;
-            }
-            return req.session.csrfToken;
-        },
-        getTokenFromRequest: (req) => {
-            return req.headers['x-csrf-token']?.toString();
-        },
-        storeTokenInState: (req, token) => {
-            if (!req.session) {
-                console.error('(CSRF error) storeTokenInState: Session object not initialized');
-                return;
-            }
-            req.session.csrfToken = token;
-        },
-        size: 32,
-    });
-
-    app.get('/csrf-token', (req, res) => {
-        res.json({
-            token: csrfSyncProtection.generateToken(req),
-        });
-    });
-
-    // Customize the error message
-    csrfSyncProtection.invalidCsrfTokenError.message = color.red(
-        'Invalid CSRF token. Please refresh the page and try again.',
-    );
-    csrfSyncProtection.invalidCsrfTokenError.stack = undefined;
-
-    app.use(csrfSyncProtection.csrfSynchronisedProtection);
+    app.get('/csrf-token', csrfToken);
+    app.use(csrfSynchronisedProtection);
 } else {
     console.warn('\nCSRF protection is disabled. This will make your server vulnerable to CSRF attacks.\n');
-    app.get('/csrf-token', (req, res) => {
-        res.json({
-            token: 'disabled',
-        });
-    });
+    app.get('/csrf-token', (c) => page(c, JSON.stringify({ token: 'disabled' }), 'application/json; charset=utf-8'));
 }
 
 // A body is parsed only for a visitor who passed the checks above: it can be 500 MB.
-app.use(express.json({ limit: '500mb' }));
-app.use(express.urlencoded({ extended: true, limit: '500mb' }));
+app.use(nodeMiddleware(bodyParser.json({ limit: '500mb' })));
+app.use(nodeMiddleware(bodyParser.urlencoded({ extended: true, limit: '500mb' })));
 
-// Static files
-// Host index page
-app.get('/', cacheBuster.middleware, (request, response) => {
-    if (shouldRedirectToLogin(request)) {
-        const query = request.url.split('?')[1];
-        const redirectUrl = query ? `/login?${query}` : '/login';
-        return response.redirect(redirectUrl);
+const publicRoot = path.join(serverDirectory, 'public');
+app.get('/', cacheBuster.middleware, (c) => {
+    const { incoming } = c.env;
+    if (shouldRedirectToLogin(incoming)) {
+        const query = incoming.url?.split('?')[1];
+        return redirect(c, query ? '/login?' + query : '/login');
     }
-
-    return response.sendFile('index.html', { root: path.join(serverDirectory, 'public') });
+    return sendFile(c, 'index.html', { root: publicRoot });
 });
 
-// Callback endpoint for OAuth PKCE flows (e.g. OpenRouter)
-app.get('/callback/:source?', (request, response) => {
-    const source = request.params.source;
-    const query = request.url.split('?')[1];
-    const searchParams = new URLSearchParams();
-    source && searchParams.set('source', source);
-    query && searchParams.set('query', query);
-    const path = `/?${searchParams.toString()}`;
-    return response.redirect(307, path);
+// Decode before method selection, as a malformed callback used to fail even on POST.
+app.use('/callback/:source?', async function decodeCallback(c, next) {
+    const encoded = requestPath(c.env.incoming).split('/')[2] ?? '';
+    c.set('source', decodeParam(encoded));
+    await next();
+});
+app.get('/callback/:source?', (c) => {
+    const source = c.get('source');
+    const query = c.env.incoming.url?.split('?')[1];
+    const search = new URLSearchParams();
+    if (source) search.set('source', source);
+    if (query) search.set('query', query);
+    return redirect(c, '/?' + search, 307);
 });
 
 // Host login page
@@ -259,69 +207,36 @@ app.get('/login', loginPageMiddleware);
 /** @type {import('./lib-bundle.js').LibBundle | null} Built before the server listens, see preSetupTasks. */
 let libBundle = null;
 // Before the static files, which hold the source of lib.js under the same name.
-app.get('/lib.js', async (request, response, next) => {
-    if (!libBundle) {
-        return response.sendStatus(503);
-    }
-    try {
-        // Sent already compressed: the compression middleware leaves a response with a Content-Encoding alone.
-        // Chosen as that middleware chooses: by the browser's preference, then Brotli first.
-        const encoding = new Negotiator(request).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
-        const { body, etag } = await libBundle.get(encoding);
-        // Added to what Vary holds: with CORS on, `Origin` is already there.
-        response.type('js').set({ 'Cache-Control': 'public, max-age=0', ETag: etag }).vary('Accept-Encoding');
-        if (encoding !== 'identity') {
-            response.set('Content-Encoding', encoding);
-        }
-        response.send(body);
-    } catch (error) {
-        next(error);
-    }
+app.get('/lib.js', async (c) => {
+    if (!libBundle) return statusPage(c, 503);
+    const { incoming, outgoing } = c.env;
+    const encoding = new Negotiator(incoming).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
+    const { body, etag } = await libBundle.get(encoding);
+    outgoing.setHeader('Cache-Control', 'public, max-age=0');
+    vary(outgoing, 'Accept-Encoding');
+    if (encoding !== 'identity') outgoing.setHeader('Content-Encoding', encoding);
+    return page(c, body, 'application/javascript; charset=utf-8', 200, etag);
 });
 app.use(userCssMiddleware);
-app.use(express.static(path.join(serverDirectory, 'public'), {}));
+app.use(nodeMiddleware(serveStatic(publicRoot)));
 
-// Public API
-app.use('/api/users', mount(usersPublicRouter));
-
-// Everything below this line requires authentication
+mount(app, '/api/users', usersPublicRouter);
 app.use(requireLoginMiddleware);
-app.post('/api/ping', (request, response) => {
-    if (request.query.extend && request.session) {
-        request.session.touch = Date.now();
-    }
-
-    response.sendStatus(204);
+app.post('/api/ping', (c) => {
+    const { incoming } = c.env;
+    if (getQuery(c).extend && incoming.session) incoming.session.touch = Date.now();
+    return statusPage(c, 204);
 });
 
-// File uploads
-const uploadsPath = path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY);
-app.use(
-    multer({
-        dest: uploadsPath,
-        // Browsers send file names as UTF-8 without saying so; multer would otherwise read them as Latin-1.
-        defParamCharset: 'utf8',
-        limits: {
-            fieldSize: 500 * 1024 * 1024,
-            // Multer leaves these unlimited. Field names like a[b][c] or a[999999] can exhaust memory.
-            fieldNestingDepth: 10,
-            fieldArrayIndexLimit: 1000,
-        },
-    }).single('avatar'),
-);
+app.use(upload(path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY)));
+app.get('/version', async (c) => page(c, JSON.stringify(await getVersion()), 'application/json; charset=utf-8'));
 
-app.get('/version', async function (_, response) {
-    const data = await getVersion();
-    response.send(data);
-});
-
-// Match the prefix case-insensitively, but keep the spelling of the file inside each user's directory.
-app.use('/backgrounds/*', serveUserFile('backgrounds'));
-app.use('/characters/*', serveUserFile('characters'));
-app.use('/User%20Avatars/*', serveUserFile('avatars'));
-app.use('/assets/*', serveUserFile('assets'));
-app.use('/user/images/*', serveUserFile('userImages'));
-app.use('/user/files/*', serveUserFile('files'));
+app.all('/backgrounds/*', serveUserFile('backgrounds'));
+app.all('/characters/*', serveUserFile('characters'));
+app.all('/user%20avatars/*', serveUserFile('avatars'));
+app.all('/assets/*', serveUserFile('assets'));
+app.all('/user/images/*', serveUserFile('userImages'));
+app.all('/user/files/*', serveUserFile('files'));
 
 setupPrivateEndpoints(app);
 
@@ -536,9 +451,7 @@ async function postSetupTasks(result) {
  */
 function apply404Middleware() {
     const notFoundWebpage = safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'url-not-found.html')) ?? '';
-    app.use((req, res) => {
-        res.status(404).send(notFoundWebpage);
-    });
+    app.notFound((c) => page(c, notFoundWebpage, 'text/html; charset=utf-8', 404));
 }
 
 /**
@@ -563,5 +476,5 @@ initUserStorage(globalThis.DATA_ROOT)
     .then(verifySecuritySettings)
     .then(preSetupTasks)
     .then(apply404Middleware)
-    .then(() => new ServerStartup(app, cliArgs).start())
+    .then(() => new ServerStartup(listener(app), cliArgs).start())
     .then(postSetupTasks);

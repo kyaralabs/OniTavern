@@ -2,12 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 
-import { HTTPException } from 'hono/http-exception';
 import sanitize from 'sanitize-filename';
 
 import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.js';
 import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.js';
-import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, decodeParam, getBody, getUser, requestPath, send, sendStatus } from '../routing.js';
 
 /**
  * @param {import('../routing.js').Context} c The request, to `/list/:folder?`
@@ -15,12 +14,8 @@ import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js'
  * does not give: it matches the address in lower case.
  */
 function getFolderInAddress(c) {
-    const folder = c.env.incoming.path.split('/')[2] ?? '';
-    try {
-        return decodeURIComponent(folder);
-    } catch {
-        throw new HTTPException(400, { message: `Failed to decode param '${folder}'` });
-    }
+    const folder = requestPath(c.env.incoming).split('/').filter(Boolean)[3] ?? '';
+    return decodeParam(folder);
 }
 
 export const router = createRouter();

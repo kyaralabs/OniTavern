@@ -74,7 +74,15 @@ export function settleMiraFirstChat(reference, candidate) {
  * @param {import('./util/describe.js').Description} candidate
  * @returns {boolean} Whether it is the answer of `@hono/node-server` to a request it refuses: 400 and nothing else
  */
-const isRefusal = (candidate) => candidate.status === 400 && candidate.body === '';
+const isRefusal = (candidate) =>
+    candidate.status === 400 &&
+    candidate.statusText === 'Bad Request' &&
+    candidate.body === '' &&
+    isDeepStrictEqual(candidate.headers, {
+        connection: ['close'],
+        date: ['<date>'],
+        'transfer-encoding': ['chunked'],
+    });
 
 /**
  * Account only for the bytes removed from a JSON response whose length was not masked.
@@ -189,7 +197,7 @@ export const ACCEPTED_DIFFERENCES = [
         reason:
             'The answer to HEAD has no length. Hono answers HEAD with the headers of the GET route and no body, ' +
             'and `@hono/node-server` gives a length to a body only. The user decided to use it as it is. A ' +
-            'thumbnail is sent by Express and keeps its length: only the refusal of one has none.',
+            'thumbnail is sent from disk and keeps its length: only the refusal of one has none.',
         routes: new RegExp(`^HEAD (/api/+(${API_MOUNTS})|/thumbnail)(/|$)`, 'i'),
         settle(reference, candidate, request) {
             const isSentThumbnail = /^\/thumbnail/i.test(request.path) && (candidate.status ?? 0) < 400;
@@ -203,7 +211,7 @@ export const ACCEPTED_DIFFERENCES = [
             '`@hono/node-server` refuses a request whose `Host` header is no host, with 400 and no body, before ' +
             'a route runs. Express answered it. No browser sends one; the refusal is a security fix of the ' +
             'adapter, and the user decided to use it as it is.',
-        routes: new RegExp(`^\\w+ /api/+(${API_MOUNTS})(/|$)`, 'i'),
+        routes: /^\w+ \//,
         settle(reference, candidate, request) {
             // A character that no host has: a space, a slash, a letter outside ASCII.
             if (/[^a-z0-9.:[\]-]/i.test(request.headers.host ?? '') && isRefusal(candidate)) {
@@ -214,8 +222,8 @@ export const ACCEPTED_DIFFERENCES = [
     {
         reason:
             '`@hono/node-server` refuses a path with a backslash, or with a segment that is `.` or `..` written ' +
-            'with `%2e`, with 400 and no body. Express found no route for it and answered 404. Same decision.',
-        routes: new RegExp(`^\\w+ /api/+(${API_MOUNTS})/.*(\\\\|/(%2e|\\.%2e|%2e\\.|%2e%2e)(/|$))`, 'i'),
+            'with %2e, with 400 and no body. This applies before routing, including to public and user files.',
+        routes: /^\w+ .*(\\|\/(%2e|\.%2e|%2e\.|%2e%2e)(\/|$))/i,
         settle(reference, candidate) {
             if (isRefusal(candidate)) {
                 takeCandidate(reference, candidate);
