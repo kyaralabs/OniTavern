@@ -10,7 +10,7 @@ import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-
 
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
-describe('renaming and duplicating characters', () => {
+describe('character filenames', () => {
     /** @type {string} */
     let userDir;
     /** @type {Awaited<ReturnType<typeof startServer>>} */
@@ -157,6 +157,61 @@ describe('renaming and duplicating characters', () => {
 
         expect(await rename('Mira.png', 'Vela')).toBe('Vela3.png');
         expect(chatFolder('Vela2')).toEqual([]);
+    });
+
+    test('creation, import and rename keep numbering after the first 10,000 names are taken', async () => {
+        const cards = path.join(userDir, 'characters');
+        const original = fs.readFileSync(path.join(cards, 'Mira.png'));
+        const chats = chatFolder('Mira');
+        for (let i = 1; i < 10000; i++) {
+            fs.writeFileSync(path.join(cards, `Mira${i}.png`), '');
+        }
+
+        const created = await api.post('/api/characters/create', { ch_name: 'Mira' });
+        expect(await created.text()).toBe('Mira10000.png');
+        const form = new FormData();
+        form.set('avatar', new Blob([original]), 'Mira.png');
+        form.set('file_type', 'png');
+        expect(await api.postJson('/api/characters/import', form)).toEqual({ file_name: 'Mira10001' });
+        expect(fs.readFileSync(path.join(cards, 'Mira.png'))).toEqual(original);
+
+        // The new name sanitizes to the old one. Reusing the old path would delete the card.
+        fs.mkdirSync(path.join(userDir, 'chats', 'Mira10002'));
+        expect(await rename('Mira.png', 'Mi/ra')).toBe('Mira10003.png');
+        expect(await chatsOf('Mira10003.png')).toEqual(chats);
+        expect(chatFolder('Mira10002')).toEqual([]);
+        for (const avatar_url of ['Mira10000.png', 'Mira10001.png', 'Mira10003.png']) {
+            expect((await api.postJson('/api/characters/get', { avatar_url })).name).toBe('Mira');
+        }
+    });
+
+    test('BYAF backgrounds and alternate pictures keep numbering instead of replacing null.png', async () => {
+        const images = [
+            [path.join(userDir, 'characters', 'Pip'), 'happy'],
+            [path.join(userDir, 'user', 'images', 'Pip the Puffin'), 'Pip the Puffin_bg'],
+        ];
+        for (const [folder, base] of images) {
+            fs.mkdirSync(folder, { recursive: true });
+            fs.writeFileSync(path.join(folder, 'null.png'), 'keep');
+            for (let i = 1; i <= 1000; i++) {
+                fs.writeFileSync(path.join(folder, `${base} (${i}).png`), '');
+            }
+        }
+        const form = new FormData();
+        form.set('avatar', new Blob([fs.readFileSync(path.join(TEMPLATE, '..', 'imports', 'Pip.byaf'))]), 'Pip.byaf');
+        form.set('file_type', 'byaf');
+        expect(await api.postJson('/api/characters/import', form)).toEqual({ file_name: 'Pip the Puffin' });
+        for (const [folder, base] of images) {
+            expect(fs.readFileSync(path.join(folder, 'null.png'), 'utf8')).toBe('keep');
+            expect(fs.statSync(path.join(folder, `${base} (1001).png`)).size).toBeGreaterThan(0);
+        }
+        const chats = await api.postJson('/api/characters/chats', { avatar_url: 'Pip the Puffin.png', metadata: true });
+        expect(chats).toHaveLength(2);
+        for (const chat of chats) {
+            expect(chat.chat_metadata.chat_backgrounds).toEqual([
+                '/user/images/Pip the Puffin/Pip the Puffin_bg (1001).png',
+            ]);
+        }
     });
 
     test('a new character of that name still takes the chats a deleted one left', async () => {
