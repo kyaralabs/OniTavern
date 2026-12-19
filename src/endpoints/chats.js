@@ -205,37 +205,27 @@ function importAgnaiChat(userName, characterName, jsonData) {
  * @returns {string[]} Converted data
  */
 function importCAIChat(userName, characterName, jsonData) {
-    /**
-     * Converts the chat data to suitable format.
-     * @param {object} history Imported chat data
-     * @returns {object[]} Converted chat data
-     */
-    function convert(history) {
-        const starter = {
-            chat_metadata: {},
-            user_name: 'unused',
-            character_name: 'unused',
-        };
-
-        const historyData = history.msgs.map((msg) => ({
-            name: msg.src.is_human ? userName : characterName,
-            is_user: msg.src.is_human,
-            send_date: new Date().toISOString(),
-            mes: msg.text,
-            extra: {},
-        }));
-
-        return [starter, ...historyData];
-    }
-
-    const newChats = (jsonData.histories.histories ?? []).map((history) =>
-        newChats.push(
-            convert(history)
-                .map((obj) => JSON.stringify(obj))
-                .join('\n'),
-        ),
-    );
-    return newChats;
+    const header = JSON.stringify({ chat_metadata: {}, user_name: 'unused', character_name: 'unused' });
+    return (jsonData.histories.histories ?? []).map((history) => {
+        const lines = [header];
+        if (!Array.isArray(history.msgs)) throw new Error('Missing CAI Tools messages');
+        for (const msg of history.msgs) {
+            const isUser = msg.src?.is_human;
+            if (typeof isUser !== 'boolean' || typeof msg.text !== 'string') {
+                throw new Error('Invalid CAI Tools speaker or message');
+            }
+            lines.push(
+                JSON.stringify({
+                    name: isUser ? userName : characterName,
+                    is_user: isUser,
+                    send_date: new Date().toISOString(),
+                    mes: msg.text,
+                    extra: {},
+                }),
+            );
+        }
+        return lines.join('\n');
+    });
 }
 
 /**
@@ -771,23 +761,44 @@ router.post('/export', validateAvatarUrl, async (c) => {
     }
 });
 
-router.post('/group/import', (c) => {
-    try {
-        const { directories } = getUser(c);
-        const upload = getUpload(c);
+/**
+ * Keep the timestamp format of imported chats, including the IDs of group chats.
+ * Several histories in one upload can arrive in the same millisecond.
+ * @param {string} directory
+ * @param {(string | {path: string})[]} chats Converted JSONL or the original upload to copy byte for byte
+ * @param {string} [characterName] Omitted for group chats
+ */
+function saveImportedChats(directory, chats, characterName) {
+    let time = Date.now();
+    return chats.map((chat) => {
+        let file;
+        do {
+            const stamp = humanizedDateTime(time++);
+            const name = characterName ? `${characterName} - ${stamp} imported` : stamp;
+            file = path.join(directory, name + '.jsonl');
+        } while (fs.lstatSync(file, { throwIfNoEntry: false }));
 
-        if (!upload) {
-            return sendStatus(c, 400);
+        if (typeof chat === 'string') {
+            writeFileAtomicSync(file, chat, 'utf8');
+        } else {
+            fs.copyFileSync(chat.path, file, fs.constants.COPYFILE_EXCL);
         }
+        return path.basename(file);
+    });
+}
 
-        const chatname = humanizedDateTime();
-        const pathToNewFile = path.join(directories.groupChats, `${chatname}.jsonl`);
-        fs.copyFileSync(upload.path, pathToNewFile);
-        fs.unlinkSync(upload.path);
-        return send(c, { res: chatname });
+router.post('/group/import', (c) => {
+    const upload = getUpload(c);
+    if (!upload) return sendStatus(c, 400);
+
+    try {
+        const [file] = saveImportedChats(getUser(c).directories.groupChats, [upload]);
+        return send(c, { res: path.parse(file).name });
     } catch (error) {
         console.error(error);
         return send(c, { error: true });
+    } finally {
+        fs.rmSync(upload.path, { force: true });
     }
 });
 
@@ -806,7 +817,6 @@ router.post('/import', validateAvatarUrl, (c) => {
     const avatarUrl = body.avatar_url.replace('.png', '');
     const characterName = sanitize(body.character_name) || 'Character';
     const userName = sanitize(body.user_name) || 'User';
-    const fileNames = [];
 
     if (!upload) {
         return sendStatus(c, 400);
@@ -818,11 +828,11 @@ router.post('/import', validateAvatarUrl, (c) => {
     }
 
     try {
-        const pathToUpload = upload.path;
-        const data = fs.readFileSync(pathToUpload, 'utf8');
+        const data = fs.readFileSync(upload.path, 'utf8');
+        /** @type {(string | {path: string})[]} */
+        let chats;
 
         if (format === 'json') {
-            fs.unlinkSync(pathToUpload);
             const jsonData = JSON.parse(data);
 
             /** @type {function(string, string, object): string|string[]} */
@@ -849,20 +859,8 @@ router.post('/import', validateAvatarUrl, (c) => {
                 return send(c, { error: true });
             }
 
-            const handleChat = (chat) => {
-                const fileName = `${characterName} - ${humanizedDateTime()} imported.jsonl`;
-                const filePath = path.join(directoryPath, fileName);
-                fileNames.push(fileName);
-                writeFileAtomicSync(filePath, chat, 'utf8');
-            };
-
             const chat = importFunc(userName, characterName, jsonData);
-
-            if (Array.isArray(chat)) {
-                chat.forEach(handleChat);
-            } else {
-                handleChat(chat);
-            }
+            chats = Array.isArray(chat) ? chat : [chat];
         } else {
             const lines = data.split('\n');
             const header = lines[0];
@@ -889,20 +887,15 @@ router.post('/import', validateAvatarUrl, (c) => {
                 console.warn('Failed to flatten Chub Chat data: ', error);
             }
 
-            const fileName = `${characterName} - ${humanizedDateTime()} imported.jsonl`;
-            const filePath = path.join(directoryPath, fileName);
-            fileNames.push(fileName);
-            if (flattenedChat !== data) {
-                writeFileAtomicSync(filePath, flattenedChat, 'utf8');
-            } else {
-                fs.copyFileSync(pathToUpload, filePath);
-            }
-            fs.unlinkSync(pathToUpload);
+            chats = [flattenedChat === data ? upload : flattenedChat];
         }
+        const fileNames = saveImportedChats(directoryPath, chats, characterName);
         return send(c, { res: true, fileNames });
     } catch (error) {
         console.error(error);
         return send(c, { error: true });
+    } finally {
+        fs.rmSync(upload.path, { force: true });
     }
 });
 
