@@ -1,6 +1,5 @@
 /**
- * Starts the real server on a copy of the golden user data folder and renames characters: the thumbnails of the old
- * and the new name, and the chats of the character.
+ * Starts the real server on a copy of the golden data and checks character filenames, thumbnails and chats.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +10,7 @@ import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-
 
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
-describe('renaming a character', () => {
+describe('renaming and duplicating characters', () => {
     /** @type {string} */
     let userDir;
     /** @type {Awaited<ReturnType<typeof startServer>>} */
@@ -31,6 +30,31 @@ describe('renaming a character', () => {
         if (userDir) {
             fs.rmSync(path.dirname(userDir), { recursive: true, force: true });
         }
+    });
+
+    test('duplicating an avatar ending in an underscore skips occupied names and keeps both cards', async () => {
+        const folder = path.join(userDir, 'characters');
+        const source = fs.readFileSync(path.join(folder, 'Mira.png'));
+        const other = fs.readFileSync(path.join(folder, 'Bram.png'));
+        fs.writeFileSync(path.join(folder, 'Mira_.png'), source);
+        fs.writeFileSync(path.join(folder, 'Mira__1.png'), other);
+
+        const duplicate = () => api.postJson('/api/characters/duplicate', { avatar_url: 'Mira_.png' });
+        expect(await duplicate()).toEqual({ path: 'Mira__2.png' });
+        expect(await duplicate()).toEqual({ path: 'Mira__3.png' });
+        expect(fs.readFileSync(path.join(folder, 'Mira__1.png'))).toEqual(other);
+        for (const name of ['Mira_.png', 'Mira__2.png', 'Mira__3.png']) {
+            expect(fs.readFileSync(path.join(folder, name))).toEqual(source);
+        }
+    });
+
+    test('a large copy number increments exactly', async () => {
+        const folder = path.join(userDir, 'characters');
+        const avatar = 'Mira_12345678901234567890.png';
+        fs.copyFileSync(path.join(folder, 'Mira.png'), path.join(folder, avatar));
+
+        const copy = await api.postJson('/api/characters/duplicate', { avatar_url: avatar });
+        expect(copy.path).toBe('Mira_12345678901234567891.png');
     });
 
     /**
