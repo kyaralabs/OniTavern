@@ -354,11 +354,6 @@
         font-size: calc(var(--mainFontSize) * 1.2);
     }
 
-    .drag-grabber,
-    .pull-tab {
-        display: none !important;
-    }
-
     #groupCurrentMemberPopoutButton,
     #summaryExtensionPopoutButton {
         display: none;

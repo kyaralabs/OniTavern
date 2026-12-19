@@ -214,10 +214,6 @@ body {
     min-height: 40px;
 }
 
-body.movingUI ::-webkit-scrollbar-thumb:vertical {
-    border-top: 20px solid transparent;
-}
-
 ::-webkit-scrollbar-thumb:horizontal {
     background-color: var(--grey7070a);
     box-shadow: inset 0 0 0 1px var(--black50a);
@@ -809,33 +805,6 @@ hr {
     width: var(--sheldWidth);
 }
 
-.drag-grabber {
-    position: absolute;
-    /*     width: 20px !important;
-    height: 20px !important; */
-    margin: 0px 5px;
-    color: var(--SmartThemeBodyColor);
-    z-index: 2000;
-    text-align: center;
-    /* border-radius: 5px; */
-    vertical-align: middle;
-    right: 0px;
-    top: 0px;
-    opacity: 0.5;
-    cursor: grab;
-    /* border: 1px solid var(--SmartThemeBorderColor); */
-    cursor: -moz-grab;
-    cursor: -webkit-grab;
-    display: none;
-    filter: drop-shadow(0px 0px 0px black);
-    transition: all var(--animation-duration-2x);
-    font-size: calc(var(--mainFontSize) * 1.3);
-}
-
-.drag-grabber:hover {
-    opacity: 1;
-}
-
 body .panelControlBar {
     position: absolute;
     right: 5px;
@@ -853,27 +822,6 @@ body .panelControlBar {
 
 .zoomed_avatar:hover .panelControlBar {
     opacity: 1;
-}
-
-.panelControlBar .drag-grabber {
-    position: unset;
-}
-
-#sheldheader:active {
-    cursor: grabbing;
-    cursor: -moz-grabbing;
-    cursor: -webkit-grabbing;
-}
-
-.pull-tab {
-    height: 10px;
-    width: 10px;
-    background-color: var(--SmartThemeEmColor);
-    position: absolute;
-    bottom: 0px;
-    right: 0px;
-    pointer-events: none;
-    z-index: 2001;
 }
 
 #chat {
@@ -902,7 +850,7 @@ body .panelControlBar {
     z-index: 30;
 }
 
-/* special case for desktop Safari to allow #sheld resizing */
+/* Spacing below the input on desktop Safari */
 @media only screen and (min-width: 1024px) and (-webkit-min-device-pixel-ratio: 2) and (pointer: fine) {
     #form_sheld {
         margin-bottom: 4px;
@@ -3033,10 +2981,6 @@ input[type='file'] {
 .dragClose:hover {
     cursor: pointer;
     opacity: 1;
-}
-
-#floatingPrompt .drag-grabber {
-    position: unset;
 }
 
 /* ################################################################*/
@@ -5575,18 +5519,13 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     }
 }
 
-body.movingUI .inline-drawer-maximize {
-    display: none;
-}
-
-body:not(.movingUI) .drawer-content.maximized {
+.drawer-content.maximized {
     width: var(--sheldWidth) !important;
     top: var(--topBarBlockSize) !important;
     margin: 0 auto !important;
     right: 0 !important;
 }
 
-/*to prevent draggables from being made too small to see*/
 .fillRight,
 .fillLeft,
 #WorldInfo,
@@ -5832,11 +5771,9 @@ body:not(.movingUI) .drawer-content.maximized {
     max-width: 90vw;
     width: calc((100vw - var(--sheldWidth)) / 2);
     position: absolute;
-    padding: 0;
     filter: drop-shadow(1px 1px 2px var(--black50a));
     z-index: 29;
     overflow: hidden;
-    display: none;
     bottom: 0;
     border-radius: 10px;
     border: 1px solid var(--SmartThemeBorderColor);
@@ -5847,6 +5784,7 @@ body:not(.movingUI) .drawer-content.maximized {
 }
 
 .zoomed_avatar {
+    display: flex;
     /* Max height with 2/3 aspect ratio */
     --maxWidth: calc(90vh * 0.666);
     /* Left gap between the left corner and chat */
@@ -5863,11 +5801,6 @@ body:not(.movingUI) .drawer-content.maximized {
     max-height: 90vh !important;
     align-items: start;
 }
-
-/*why were we force hiding the close button again..?*/
-/* .zoomed_avatar .dragClose {
-    display: none;
-} */
 
 .zoomed_avatar_container {
     width: 100%;
@@ -5896,22 +5829,6 @@ body:not(.movingUI) .drawer-content.maximized {
     /* Firefox */
 }
 
-#groupMemberListPopoutClose {
-    height: 15px;
-    aspect-ratio: 1 / 1;
-    font-size: 20px;
-    opacity: 0.5;
-    transition: all var(--animation-duration-2x);
-}
-
-/* #groupMemberListPopout,
-#summaryExtensionPopout {
-    aspect-ratio: unset;
-    backdrop-filter: blur(var(--SmartThemeBlurStrength));
-    background-color: var(--SmartThemeBlurTintColor);
-    overflow: auto;
-} */
-
 #groupMemberListPopout {
     padding: 0;
     height: 50%;
@@ -5924,8 +5841,7 @@ body:not(.movingUI) .drawer-content.maximized {
 #groupMemberListPopout #rm_group_members {
     /*     background-color: var(--SmartThemeBlurTintColor); */
     margin: 0;
-    padding: 0;
-    padding-top: 20px;
+    padding: 20px 0 0;
 }
 
 .timestamp {
@@ -6053,10 +5969,8 @@ body:not(.movingUI) .drawer-content.maximized {
     object-fit: cover;
 }
 
-/* Jank mobile support for gallery and future draggables */
 @media screen and (max-width: 1000px) {
     .draggable {
-        display: block;
         width: 100vw;
         height: 100vh;
         z-index: 9999;

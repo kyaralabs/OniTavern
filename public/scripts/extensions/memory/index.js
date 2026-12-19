@@ -19,8 +19,7 @@ import {
     animation_easing,
 } from '../../../script.js';
 import { is_group_generating, selected_group } from '../../group-chats.js';
-import { loadMovingUIState, power_user } from '../../power-user.js';
-import { dragElement } from '../../RossAscends-mods.js';
+import { power_user } from '../../power-user.js';
 import { getTokenCountAsync } from '../../tokenizers.js';
 import { debounce_timeout } from '../../constants.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
@@ -799,23 +798,14 @@ function setMemoryContext(value, saveToMessage, index = null) {
 
 function doPopout(e) {
     const target = e.target;
-    //repurposes the zoomed avatar template to server as a floating div
     if ($('#summaryExtensionPopout').length === 0) {
         console.debug('did not see popout yet, creating');
         const originalHTMLClone = $(target).parent().parent().parent().find('.inline-drawer-content').html();
         const originalElement = $(target).parent().parent().parent().find('.inline-drawer-content');
-        const template = $('#zoomed_avatar_template').html();
         const controlBarHtml = `<div class="panelControlBar flex-container">
-        <div id="summaryExtensionPopoutheader" class="fa-solid fa-grip drag-grabber hoverglow"></div>
         <div id="summaryExtensionPopoutClose" class="fa-solid fa-circle-xmark hoverglow dragClose"></div>
     </div>`;
-        const newElement = $(template);
-        newElement
-            .attr('id', 'summaryExtensionPopout')
-            .css('opacity', 0)
-            .removeClass('zoomed_avatar')
-            .addClass('draggable')
-            .empty();
+        const newElement = $('<div id="summaryExtensionPopout" class="draggable">').css('opacity', 0);
         const prevSummaryBoxContents = $('#memory_contents').val().toString(); //copy summary box before emptying
         originalElement.empty();
         originalElement.html(
@@ -828,10 +818,6 @@ function doPopout(e) {
         setMemoryContext(prevSummaryBoxContents, false); //paste prev summary box contents into popout box
         setupListeners();
         loadSettings();
-        loadMovingUIState();
-
-        dragElement(newElement);
-
         //setup listener for close button to restore extensions menu
         $('#summaryExtensionPopoutClose')
             .off('click')

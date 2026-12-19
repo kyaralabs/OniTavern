@@ -145,7 +145,6 @@ router.post('/get', (c) => {
     const world_names = worldFiles.map((item) => path.parse(item).name);
 
     const themes = readAndParseFromDirectory(directories.themes);
-    const movingUIPresets = readAndParseFromDirectory(directories.movingUI);
     const quickReplyPresets = readAndParseFromDirectory(directories.quickreplies);
 
     const reasoning = readAndParseFromDirectory(directories.reasoning);
@@ -156,7 +155,6 @@ router.post('/get', (c) => {
         openai_settings,
         openai_setting_names,
         themes,
-        movingUIPresets,
         quickReplyPresets,
         reasoning,
         enable_extensions: ENABLE_EXTENSIONS,

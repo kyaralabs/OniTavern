@@ -50,6 +50,10 @@
     filter: unset;
 }
 
-.galleryImageDraggable video {
+.gallery-media {
+    padding: 0;
+}
+
+.gallery-media video {
     width: 100%;
 }

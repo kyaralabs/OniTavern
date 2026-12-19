@@ -37,12 +37,12 @@ describe('a handler that fails', () => {
 
     test('a route that Hono answers, whose folder is gone', async () => {
         const visitor = await servers.open();
-        servers.pair.eachSide((side) => fs.rmSync(path.join(side.userDirectory, 'movingUI'), { recursive: true }));
+        servers.pair.eachSide((side) => fs.rmSync(path.join(side.userDirectory, 'themes'), { recursive: true }));
         try {
-            await visitor.same({ path: '/api/moving-ui/save', json: { name: 'x' } }, 500);
+            await visitor.same({ path: '/api/themes/save', json: { name: 'x' } }, 500);
             await visitor.same({ method: 'POST', path: '/api/ping' }, 204);
         } finally {
-            servers.pair.eachSide((side) => fs.mkdirSync(path.join(side.userDirectory, 'movingUI')));
+            servers.pair.eachSide((side) => fs.mkdirSync(path.join(side.userDirectory, 'themes')));
         }
     });
 });

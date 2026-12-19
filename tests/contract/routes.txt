@@ -115,7 +115,6 @@ POST /api/images/folders csrfSynchronisedProtection jsonParser urlencodedParser 
 POST /api/images/list/:folder? csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 POST /api/images/upload csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 POST /api/minimax/generate-voice csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
-POST /api/moving-ui/save csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 POST /api/nanogpt/credits csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 POST /api/nanogpt/models/providers csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware
 POST /api/ollama/caption-image csrfSynchronisedProtection jsonParser urlencodedParser userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware

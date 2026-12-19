@@ -375,36 +375,36 @@ describe('the default config, on the golden data', () => {
             ['POST', '/csrf-token', 404],
             ['POST', '/thumbnail', 404],
             // The same for a route that Hono answers.
-            ['POST', '/api/moving-ui/save', 200],
-            ['POST', '/API/Moving-UI/SAVE', 200],
-            ['POST', '/api/moving-ui/save/', 200],
-            ['POST', '/api/moving-ui/save?x=1&x=2&y[z]=3', 200],
-            ['POST', '/api/moving-ui/save/?x=1', 200],
-            ['POST', '/api/moving-ui/save?x=%', 200],
-            ['POST', '/api//moving-ui/save', 404],
-            ['POST', '/api/moving-ui//save', 200],
-            ['POST', '/api/moving-ui/save//', 404],
-            ['POST', '/api/moving-ui/save/extra', 404],
-            ['POST', '/api/moving-ui/s%61ve', 404],
-            ['POST', '/api/moving-ui%2Fsave', 404],
-            ['POST', '/api/moving-ui/save%20', 404],
-            ['POST', '/api/moving-ui/save%', 404],
-            ['POST', '/api/moving-ui/save;x=1', 404],
-            ['POST', '/api/moving-ui/x/../save', 404],
-            ['POST', '/api/moving-ui/./save', 404],
-            ['POST', '/api/moving-ui/x/%2e%2e/save', 400],
-            ['POST', '/api/moving-ui/save\\', 400],
-            ['POST', '/api/moving-ui/save#x', 200],
-            ['POST', '/api/moving-ui', 404],
-            ['POST', '/api/moving-ui/', 404],
-            ['GET', '/api/moving-ui/save', 404],
-            ['HEAD', '/api/moving-ui/save', 404],
-            ['PUT', '/api/moving-ui/save', 404],
-            ['PATCH', '/api/moving-ui/save', 404],
-            ['DELETE', '/api/moving-ui/save', 404],
-            ['OPTIONS', '/api/moving-ui/save', 204],
-            ['TRACE', '/api/moving-ui/save', 404],
-            ['PROPFIND', '/api/moving-ui/save', 404],
+            ['POST', '/api/themes/save', 200],
+            ['POST', '/API/Themes/SAVE', 200],
+            ['POST', '/api/themes/save/', 200],
+            ['POST', '/api/themes/save?x=1&x=2&y[z]=3', 200],
+            ['POST', '/api/themes/save/?x=1', 200],
+            ['POST', '/api/themes/save?x=%', 200],
+            ['POST', '/api//themes/save', 404],
+            ['POST', '/api/themes//save', 200],
+            ['POST', '/api/themes/save//', 404],
+            ['POST', '/api/themes/save/extra', 404],
+            ['POST', '/api/themes/s%61ve', 404],
+            ['POST', '/api/themes%2Fsave', 404],
+            ['POST', '/api/themes/save%20', 404],
+            ['POST', '/api/themes/save%', 404],
+            ['POST', '/api/themes/save;x=1', 404],
+            ['POST', '/api/themes/x/../save', 404],
+            ['POST', '/api/themes/./save', 404],
+            ['POST', '/api/themes/x/%2e%2e/save', 400],
+            ['POST', '/api/themes/save\\', 400],
+            ['POST', '/api/themes/save#x', 200],
+            ['POST', '/api/themes', 404],
+            ['POST', '/api/themes/', 404],
+            ['GET', '/api/themes/save', 404],
+            ['HEAD', '/api/themes/save', 404],
+            ['PUT', '/api/themes/save', 404],
+            ['PATCH', '/api/themes/save', 404],
+            ['DELETE', '/api/themes/save', 404],
+            ['OPTIONS', '/api/themes/save', 204],
+            ['TRACE', '/api/themes/save', 404],
+            ['PROPFIND', '/api/themes/save', 404],
         ])('%s %s', async ([method, target, status]) => {
             const visitor = await servers.open();
             const json = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method)) ? { name: 'x' } : undefined;
@@ -415,7 +415,7 @@ describe('the default config, on the golden data', () => {
             'a request for the host "%s", to a route that Hono answers',
             async (host) => {
                 const visitor = await servers.open();
-                await visitor.same({ path: '/api/moving-ui/save', json: { name: 'x' }, headers: { host } }, 200);
+                await visitor.same({ path: '/api/themes/save', json: { name: 'x' }, headers: { host } }, 200);
             },
         );
 
@@ -433,7 +433,7 @@ describe('the default config, on the golden data', () => {
         // server would say so before the line that the second request makes it print.
         test('what Hono hands back to Express is answered once', async () => {
             const visitor = await servers.open();
-            await visitor.same({ path: '/api/moving-ui/no-such-route', json: {} }, 404);
+            await visitor.same({ path: '/api/themes/no-such-route', json: {} }, 404);
             await visitor.same({ path: '/api/backups/chat/download', json: { name: 'no backup' } }, 400);
             for (const side of [servers.pair.reference, servers.pair.candidate]) {
                 await expect.poll(() => side.server.readOutput()).toContain('non-chat backup file: no backup');

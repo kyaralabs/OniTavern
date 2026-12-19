@@ -78,6 +78,17 @@ function adjustJsonLength(reference, before) {
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
+        reason: 'The user removed MovingUI. Settings no longer include the list of layouts.',
+        routes: /^POST \/api\/settings\/get\/?$/i,
+        settle(reference) {
+            const settings = reference.body?.json;
+            if (!isDeepStrictEqual(settings?.movingUIPresets, [])) return;
+            const before = Buffer.byteLength(JSON.stringify(settings));
+            delete settings.movingUIPresets;
+            adjustJsonLength(reference, before);
+        },
+    },
+    {
         reason: 'The user removed the built-in Translate extension from the list of available extensions.',
         routes: /^GET \/api\/extensions\/discover\/?$/i,
         settle(reference) {

@@ -18,8 +18,6 @@ import {
     getVideoThumbnail,
     clamp,
 } from '../../utils.js';
-import { loadMovingUIState } from '../../power-user.js';
-import { dragElement } from '../../RossAscends-mods.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
 import { ARGUMENT_TYPE, SlashCommandNamedArgument } from '../../slash-commands/SlashCommandArgument.js';
@@ -36,20 +34,20 @@ const extensionFolderPath = `scripts/extensions/${extensionName}/`;
 let firstTime = true;
 let deleteModeActive = false;
 
-// Remove all draggables associated with the gallery
-$('#movingDivs').on('click', '.dragClose', function () {
-    const relatedId = $(this).data('related-id');
-    if (!relatedId) return;
-    const relatedElement = $(`#movingDivs > .draggable[id="${relatedId}"]`);
-    relatedElement.transition({
-        opacity: 0,
-        duration: animation_duration,
-        easing: animation_easing,
-        complete: () => {
-            relatedElement.remove();
-        },
+function createGalleryPanel() {
+    const panel = $($('#generic_draggable_template').html());
+    panel.find('.dragClose').on('click', () => {
+        panel.transition({
+            opacity: 0,
+            duration: animation_duration,
+            easing: animation_easing,
+            complete: () => {
+                panel.remove();
+            },
+        });
     });
-});
+    return panel;
+}
 
 const CUSTOM_GALLERY_REMOVED_EVENT = 'galleryRemoved';
 
@@ -63,7 +61,7 @@ const mutationObserver = new MutationObserver((mutations) => {
     });
 });
 
-mutationObserver.observe(document.body, {
+mutationObserver.observe(document.getElementById('movingDivs'), {
     childList: true,
     subtree: false,
 });
@@ -277,7 +275,7 @@ async function initGallery(items, url) {
             },
         },
         galleryDisplayMode: 'pagination',
-        fnThumbnailOpen: viewWithDragbox,
+        fnThumbnailOpen: onThumbnailOpen,
         fnThumbnailInit: function (/** @type {JQuery<HTMLElement>} */ $thumbnail, /** @type {{src: string}} */ item) {
             if (!item?.src) return;
             $thumbnail.attr('title', String(item.src).split('/').pop());
@@ -297,16 +295,10 @@ async function initGallery(items, url) {
         // Refresh the gallery
         const newItems = await getGalleryItems(url);
         $('#dragGallery').closest('#gallery').remove();
-        await makeMovable(url);
+        await openGalleryPanel(url);
         await delay(100);
         await initGallery(newItems, url);
     });
-
-    const resizeHandler = function () {
-        gallery.nanogallery2('resize');
-    };
-
-    eventSource.on('resizeUI', resizeHandler);
 
     eventSource.once(event_types.CHAT_CHANGED, function () {
         gallery.closest('#gallery').remove();
@@ -315,7 +307,6 @@ async function initGallery(items, url) {
     eventSource.once(CUSTOM_GALLERY_REMOVED_EVENT, function () {
         gallery.nanogallery2('destroy');
         dragDropHandler.destroy();
-        eventSource.removeListener('resizeUI', resizeHandler);
     });
 
     // Set dropzone height to be the same as the parent
@@ -364,7 +355,7 @@ async function showCharGallery(deleteModeState = false) {
         const items = await getGalleryItems(url);
         // if there already is a gallery, destroy it and place this one in its place
         $('#dragGallery').closest('#gallery').remove();
-        await makeMovable(url);
+        await openGalleryPanel(url);
         await delay(100);
         await initGallery(items, url);
     } catch (err) {
@@ -398,23 +389,9 @@ async function uploadFile(file, url) {
     }
 }
 
-/**
- * Creates a new draggable container based on a template.
- * This function takes a template with the ID 'generic_draggable_template' and clones it.
- * The cloned element has its attributes set, a new child div appended, and is made visible on the body.
- * Additionally, it sets up the element to prevent dragging on its images.
- * @param {string} url - The URL of the image source.
- * @returns {Promise<void>} - Promise representing the completion of the draggable container creation.
- */
-async function makeMovable(url) {
-    console.debug('making new container from template');
-    const id = 'gallery';
-    const template = $('#generic_draggable_template').html();
-    const newElement = $(template);
-    newElement.css({ 'background-color': 'var(--SmartThemeBlurTintColor)', opacity: 0 });
-    newElement.attr('forChar', id);
-    newElement.attr('id', id);
-    newElement.find('.drag-grabber').attr('id', `${id}header`);
+/** @param {string} url Gallery folder */
+async function openGalleryPanel(url) {
+    const newElement = createGalleryPanel().attr('id', 'gallery').css('opacity', 0);
     const dragTitle = newElement.find('.dragTitle');
     dragTitle.addClass('flex-container justifySpaceBetween alignItemsBaseline');
     const titleText = document.createElement('span');
@@ -438,7 +415,6 @@ async function makeMovable(url) {
     sortSelect.addEventListener('change', async () => {
         const selectedOption = sortSelect.options[sortSelect.selectedIndex].value;
         setSortOrder(selectedOption);
-        closeButton.trigger('click');
         await showCharGallery();
     });
 
@@ -471,7 +447,6 @@ async function makeMovable(url) {
                 await uploadFile(file, url);
             }
             // Refresh the gallery
-            closeButton.trigger('click');
             await showCharGallery();
         }
     });
@@ -483,23 +458,13 @@ async function makeMovable(url) {
     // add no-scrollbar class to this element
     newElement.addClass('no-scrollbar');
 
-    // get the close button and set its id and data-related-id
-    const closeButton = newElement.find('.dragClose');
-    closeButton.attr('id', `${id}close`);
-    closeButton.attr('data-related-id', `${id}`);
-
     const topBarElement = document.createElement('div');
     topBarElement.classList.add('flex-container', 'alignItemsCenter');
 
-    const onChangeFolder = async (/** @type {Event} */ e) => {
-        if (e instanceof KeyboardEvent && e.key !== 'Enter') {
-            return;
-        }
-
+    const onChangeFolder = async () => {
         try {
             const newUrl = await getSanitizedFilename(galleryFolderInput.value);
             updateGalleryFolder(newUrl);
-            closeButton.trigger('click');
             await showCharGallery();
             toastr.info(t`Gallery folder changed to ${newUrl}`);
             galleryFolderInput.value = newUrl;
@@ -512,7 +477,6 @@ async function makeMovable(url) {
     const onRestoreFolder = async () => {
         try {
             restoreGalleryFolder();
-            closeButton.trigger('click');
             await showCharGallery();
         } catch (error) {
             console.error('Failed to restore gallery folder:', error);
@@ -526,7 +490,9 @@ async function makeMovable(url) {
     galleryFolderInput.title = t`Enter a folder name to change the gallery folder`;
     galleryFolderInput.value = url;
     galleryFolderInput.classList.add('text_pole', 'gallery-folder-input', 'flex1');
-    galleryFolderInput.addEventListener('keyup', onChangeFolder);
+    galleryFolderInput.addEventListener('keyup', (event) => {
+        if (event.key === 'Enter') onChangeFolder();
+    });
 
     const galleryFolderAccept = document.createElement('div');
     galleryFolderAccept.classList.add('right_menu_button', 'fa-solid', 'fa-check', 'fa-fw');
@@ -565,9 +531,9 @@ async function makeMovable(url) {
                 const filtered = folders.filter((f) => f.toLowerCase().includes(term));
                 o(filtered);
             },
-            select: (e, u) => {
+            select: (_, u) => {
                 galleryFolderInput.value = u.item.value;
-                onChangeFolder(e);
+                onChangeFolder();
             },
             minLength: 0,
         })
@@ -576,23 +542,11 @@ async function makeMovable(url) {
     //add a div for the gallery
     newElement.append('<div id="dragGallery"></div>');
 
-    $('#dragGallery').css('display', 'block');
-
     $('#movingDivs').append(newElement);
-
-    loadMovingUIState();
-    $(`.draggable[forChar="${id}"]`).css('display', 'block');
-    dragElement(newElement);
     newElement.transition({
         opacity: 1,
         duration: animation_duration,
         easing: animation_easing,
-    });
-
-    $(`.draggable[forChar="${id}"] img`).on('dragstart', (e) => {
-        console.log('saw drag on avatar!');
-        e.preventDefault();
-        return false;
     });
 }
 
@@ -649,121 +603,22 @@ function restoreGalleryFolder() {
     context.saveSettingsDebounced();
 }
 
-/**
- * Creates a new draggable image based on a template.
- *
- * This function clones a provided template with the ID 'generic_draggable_template',
- * appends the given image URL, ensures the element has a unique ID,
- * and attaches the element to the body. After appending, it also prevents
- * dragging on the appended image.
- *
- * @param {string} id - A base identifier for the new draggable element.
- * @param {string} url - The URL of the image to be added to the draggable element.
- */
-function makeDragImg(id, url) {
-    // Step 1: Clone the template content
-    const template = document.getElementById('generic_draggable_template');
-
-    if (!(template instanceof HTMLTemplateElement)) {
-        console.error('The element is not a <template> tag');
-        return;
-    }
-
-    const newElement = document.importNode(template.content, true);
-
-    // Step 2: Append the given image
+/** @param {string} url Image or video to show in a separate panel */
+function openGalleryMedia(url) {
     const mediaElement = isVideo(url) ? document.createElement('video') : document.createElement('img');
     mediaElement.src = url;
     if (mediaElement instanceof HTMLVideoElement) {
         mediaElement.controls = true;
         mediaElement.autoplay = true;
-    }
-
-    let uniqueId = `draggable_${id}`;
-    const draggableElem = /** @type {HTMLElement} */ (newElement.querySelector('.draggable'));
-    if (draggableElem) {
-        draggableElem.appendChild(mediaElement);
-
-        // Find a unique id for the draggable element
-
-        let counter = 1;
-        while (document.getElementById(uniqueId)) {
-            uniqueId = `draggable_${id}_${counter}`;
-            counter++;
-        }
-        draggableElem.id = uniqueId;
-
-        // Add the galleryImageDraggable to have unique class
-        draggableElem.classList.add('galleryImageDraggable');
-
-        // Ensure that the newly added element is displayed as block
-        draggableElem.style.display = 'block';
-        //and has no padding unlike other non-zoomed-avatar draggables
-        draggableElem.style.padding = '0';
-
-        // Add an id to the close button
-        // If the close button exists, set related-id
-        const closeButton = /** @type {HTMLElement} */ (draggableElem.querySelector('.dragClose'));
-        if (closeButton) {
-            closeButton.id = `${uniqueId}close`;
-            closeButton.dataset.relatedId = uniqueId;
-        }
-
-        // Find the .drag-grabber and set its matching unique ID
-        const dragGrabber = draggableElem.querySelector('.drag-grabber');
-        if (dragGrabber) {
-            dragGrabber.id = `${uniqueId}header`; // appending _header to make it match the parent's unique ID
-        }
-    }
-
-    // Step 3: Attach it to the movingDivs container
-    document.getElementById('movingDivs').appendChild(newElement);
-
-    // Step 4: Call dragElement and loadMovingUIState
-    const appendedElement = document.getElementById(uniqueId);
-    if (appendedElement) {
-        var elmntName = $(appendedElement);
-        loadMovingUIState();
-        dragElement(elmntName);
-
-        // Prevent dragging the image
-        $(`#${uniqueId} img`).on('dragstart', (e) => {
-            console.log('saw drag on avatar!');
-            e.preventDefault();
-            return false;
-        });
     } else {
-        console.error('Failed to append the template content or retrieve the appended content.');
+        mediaElement.draggable = false;
     }
+    const panel = createGalleryPanel().addClass('gallery-media');
+    $('#movingDivs').append(panel.append(mediaElement));
 }
 
-/**
- * Sanitizes a given ID to ensure it can be used as an HTML ID.
- * This function replaces spaces and non-word characters with dashes.
- * It also removes any non-ASCII characters.
- * @param {string} id - The ID to be sanitized.
- * @returns {string} - The sanitized ID.
- */
-function sanitizeHTMLId(id) {
-    // Replace spaces and non-word characters
-    id = id
-        .replace(/\s+/g, '-')
-        .replace(/[^\x00-\x7F]/g, '-')
-        .replace(/\W/g, '');
-
-    return id;
-}
-
-/**
- * Processes a list of items (containing URLs) and creates a draggable box for the first item.
- *
- * If the provided list of items is non-empty, it takes the URL of the first item,
- * derives an ID from the URL, and uses the makeDragImg function to create
- * a draggable image element based on that ID and URL.
- *
- * @param {Array} items - A list of items where each item has a responsiveURL method that returns a URL.
- */
-function viewWithDragbox(items) {
+/** @param {Array<{responsiveURL: () => string}>} items Selected gallery items */
+function onThumbnailOpen(items) {
     if (items && items.length > 0) {
         const url = items[0].responsiveURL(); // Get the URL of the clicked image/video
         if (deleteModeActive) {
@@ -774,9 +629,7 @@ function viewWithDragbox(items) {
                 deleteGalleryItem(url).then(() => showCharGallery(deleteModeActive));
             });
         } else {
-            // ID should just be the last part of the URL, removing the extension
-            const id = sanitizeHTMLId(url.substring(url.lastIndexOf('/') + 1, url.lastIndexOf('.')));
-            makeDragImg(id, url);
+            openGalleryMedia(url);
         }
     }
 }

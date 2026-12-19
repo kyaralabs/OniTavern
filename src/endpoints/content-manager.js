@@ -44,7 +44,6 @@ export const CONTENT_TYPES = {
     THEME: 'theme',
     WORKFLOW: 'workflow',
     OPENAI_PRESET: 'openai_preset',
-    MOVING_UI: 'moving_ui',
     QUICK_REPLIES: 'quick_replies',
     REASONING: 'reasoning',
     ERROR_PAGE: 'error_page',
@@ -336,8 +335,6 @@ export function getUserTargetByType(type, directories) {
             return directories.comfyWorkflows;
         case CONTENT_TYPES.OPENAI_PRESET:
             return directories.openAI_Settings;
-        case CONTENT_TYPES.MOVING_UI:
-            return directories.movingUI;
         case CONTENT_TYPES.QUICK_REPLIES:
             return directories.quickreplies;
         case CONTENT_TYPES.REASONING:

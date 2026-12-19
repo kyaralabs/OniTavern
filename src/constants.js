@@ -29,7 +29,6 @@ export const USER_DIRECTORY_TEMPLATE = Object.freeze({
     backgrounds: 'backgrounds',
     openAI_Settings: 'OpenAI Settings',
     themes: 'themes',
-    movingUI: 'movingUI',
     quickreplies: 'QuickReplies',
     assets: 'assets',
     comfyWorkflows: 'user/workflows',

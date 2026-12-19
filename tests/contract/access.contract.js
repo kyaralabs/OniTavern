@@ -349,10 +349,10 @@ describe('CORS turned off', () => {
     // The server answers OPTIONS by itself, with the methods of the routes that have the path.
     test.for([
         ['/api/settings/get', 200],
-        ['/api/moving-ui/save', 200],
-        ['/API/Moving-UI/Save/', 200],
-        ['/api/moving-ui/no-such-route', 404],
-        ['/api/moving-ui', 404],
+        ['/api/themes/save', 200],
+        ['/API/Themes/Save/', 200],
+        ['/api/themes/no-such-route', 404],
+        ['/api/themes', 404],
         ['/api/no-such-router/x', 404],
     ])('OPTIONS %s', async ([target, status]) => {
         const visitor = await servers.open();

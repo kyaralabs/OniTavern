@@ -419,6 +419,20 @@
             "added": 942
         }
     ],
+    "settings.json": [
+        {
+            "path": "value.power_user.movingUI",
+            "removed": false
+        },
+        {
+            "path": "value.power_user.movingUIState",
+            "removed": {}
+        },
+        {
+            "path": "value.power_user.movingUIPreset",
+            "removed": "Default"
+        }
+    ],
     "worlds/Old Atlas.json": [
         {
             "path": "format",
