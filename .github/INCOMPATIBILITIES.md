@@ -319,6 +319,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Hosting
 
+- The server no longer prints the request body for `POST /api/sd/generate`. The old `SD WebUI request` debug line could include the WebUI username, password and prompt. Earlier logs are unchanged. Use the existing generation and connection errors for troubleshooting.
+
 - Tokenizers are no longer downloaded. Remove `enableDownloadableTokenizers` from `config.yaml` and its `SILLYTAVERN_ENABLEDOWNLOADABLETOKENIZERS` override. Existing downloads in the data folder's `_cache` are left untouched.
 
 - The YouTube caption scraper and its runtime dependency `html-entities` are gone. Nothing replaces the package at runtime. The old `/api/serpapi/transcript` address has no replacement.
