@@ -705,6 +705,31 @@ router.post('/delete', validateAvatarUrlMiddleware, function (request, response)
     }
 });
 
+/**
+ * @param {string} filename
+ * @returns {Promise<string|null>} The entire transcript, or null if a record cannot be printed.
+ */
+async function exportChatAsText(filename) {
+    const input = fs.createReadStream(filename);
+    try {
+        const lines = readline.createInterface({ input, crlfDelay: Infinity });
+        let result = '';
+        for await (const line of lines) {
+            try {
+                const { is_system, name, mes, extra } = JSON.parse(line);
+                if (is_system || !mes) continue;
+                const message = (extra?.display_text || mes).replace(/\r\n/g, '\n');
+                result += `${name}: ${message}\n\n`;
+            } catch {
+                return null;
+            }
+        }
+        return result;
+    } finally {
+        input.destroy();
+    }
+}
+
 router.post('/export', validateAvatarUrlMiddleware, async function (request, response) {
     if (!request.body.file || (!request.body.avatar_url && request.body.is_group === false)) {
         return response.sendStatus(400);
@@ -716,7 +741,7 @@ router.post('/export', validateAvatarUrlMiddleware, async function (request, res
     if (!request.body.is_group && !isPathUnderParent(request.user.directories.chats, filename)) {
         return response.sendStatus(400);
     }
-    let exportfilename = request.body.exportfilename;
+    const exportfilename = request.body.exportfilename;
     if (!fs.existsSync(filename)) {
         const errorMessage = {
             message: `Could not find JSONL file to export. Source chat file: ${filename}.`,
@@ -725,55 +750,20 @@ router.post('/export', validateAvatarUrlMiddleware, async function (request, res
         return response.status(404).json(errorMessage);
     }
     try {
-        // Short path for JSONL files
-        if (request.body.format === 'jsonl') {
-            try {
-                const rawFile = fs.readFileSync(filename, 'utf8');
-                const successMessage = {
-                    message: `Chat saved to ${exportfilename}`,
-                    result: rawFile,
-                };
-
-                console.info(`Chat exported as ${exportfilename}`);
-                return response.status(200).json(successMessage);
-            } catch (err) {
-                console.error(err);
-                const errorMessage = {
-                    message: `Could not read JSONL file to export. Source chat file: ${filename}.`,
-                };
-                console.error(errorMessage.message);
-                return response.status(500).json(errorMessage);
-            }
+        const result =
+            request.body.format === 'jsonl' ? fs.readFileSync(filename, 'utf8') : await exportChatAsText(filename);
+        if (result === null) {
+            return response.status(400).json({
+                message: 'A chat record could not be read as text. Export as JSONL to keep the original file.',
+            });
         }
-
-        const readStream = fs.createReadStream(filename);
-        const rl = readline.createInterface({
-            input: readStream,
-        });
-        let buffer = '';
-        rl.on('line', (line) => {
-            const data = JSON.parse(line);
-            // Skip non-printable/prompt-hidden messages
-            if (data.is_system) {
-                return;
-            }
-            if (data.mes) {
-                const name = data.name;
-                const message = (data?.extra?.display_text || data?.mes || '').replace(/\r?\n/g, '\n');
-                buffer += `${name}: ${message}\n\n`;
-            }
-        });
-        rl.on('close', () => {
-            const successMessage = {
-                message: `Chat saved to ${exportfilename}`,
-                result: buffer,
-            };
-            console.info(`Chat exported as ${exportfilename}`);
-            return response.status(200).json(successMessage);
-        });
+        console.info(`Chat exported as ${exportfilename}`);
+        return response.json({ message: `Chat saved to ${exportfilename}`, result });
     } catch (err) {
-        console.error('chat export failed.', err);
-        return response.sendStatus(400);
+        console.error('Chat export failed.', err);
+        return response
+            .status(500)
+            .json({ message: `Could not read JSONL file to export. Source chat file: ${filename}.` });
     }
 });
 
@@ -801,6 +791,11 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
     if (!request.body) return response.sendStatus(400);
 
     const format = request.body.file_type;
+    if (request.file && format !== 'json' && format !== 'jsonl') {
+        fs.unlinkSync(request.file.path);
+        return response.sendStatus(400);
+    }
+
     const avatarUrl = request.body.avatar_url.replace('.png', '');
     const characterName = sanitize(request.body.character_name) || 'Character';
     const userName = sanitize(request.body.user_name) || 'User';
@@ -816,7 +811,7 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
     }
 
     try {
-        const pathToUpload = path.join(request.file.destination, request.file.filename);
+        const pathToUpload = request.file.path;
         const data = fs.readFileSync(pathToUpload, 'utf8');
 
         if (format === 'json') {
@@ -861,12 +856,8 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
             } else {
                 handleChat(chat);
             }
-
-            return response.send({ res: true, fileNames });
-        }
-
-        if (format === 'jsonl') {
-            let lines = data.split('\n');
+        } else {
+            const lines = data.split('\n');
             const header = lines[0];
 
             const jsonData = JSON.parse(header);
@@ -900,8 +891,8 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
                 fs.copyFileSync(pathToUpload, filePath);
             }
             fs.unlinkSync(pathToUpload);
-            response.send({ res: true, fileNames });
         }
+        return response.send({ res: true, fileNames });
     } catch (error) {
         console.error(error);
         return response.send({ error: true });

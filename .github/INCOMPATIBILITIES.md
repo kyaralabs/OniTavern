@@ -55,6 +55,10 @@ The page that the server answers when a request fails outside what a route answe
 
 A request that makes a route fail outside its own handling of errors, such as `POST /api/characters/edit`, `POST /api/characters/delete` or `POST /api/chats/export` with a number where the name of a file is expected, is answered with 500 and the server goes on. SillyTavern answered nothing and stopped.
 
+If a damaged record prevents a text export, `POST /api/chats/export` returns 400 with a JSON message. Choose JSONL to download the original chat. A file read error returns 500. Either error could stop the SillyTavern server during text export.
+
+`POST /api/chats/import` returns 400 and discards the upload if `file_type` is missing or unsupported. SillyTavern left the request open. Send `json` or `jsonl`.
+
 When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/api/sd/comfy/generate` or `/api/sd/comfyrunpod/generate` waits for a picture, and the image host does not answer the request to stop, the server prints a warning and goes on. SillyTavern stopped. A visitor who leaves while `/api/sd/generate` asks the web UI for its options gets no picture started, where SillyTavern started one that nobody waited for. A visitor who leaves before RunPod gives the job its id gets that job cancelled once the id comes, and the server does not ask for its picture. SillyTavern asked RunPod to cancel the job `undefined` and let the real job run.
 
 When a provider cuts its streamed reply in the middle, the server cuts its answer to the browser too: the page stops generating and keeps the text that had come. SillyTavern kept its answer open, and the page showed that it was generating until Stop was pressed.
