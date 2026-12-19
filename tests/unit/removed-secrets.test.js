@@ -52,6 +52,23 @@ test('startup removes standalone search keys and keeps shared provider keys', ()
     ).toEqual(shared);
 });
 
+test('startup removes image-only keys and keeps keys used for vectors and chat', () => {
+    const shared = { api_key_togetherai: key('Together AI'), api_key_zai: key('Z.AI') };
+    expect(
+        runCleanUp(
+            {},
+            {
+                ...shared,
+                api_key_stability: key('Stability'),
+                api_key_huggingface: key('Hugging Face'),
+                api_key_bfl: key('BFL'),
+                api_key_falai: key('FAL.AI'),
+                api_key_comfy_runpod: key('RunPod'),
+            },
+        ),
+    ).toEqual(shared);
+});
+
 test('startup removes translation credentials and addresses and keeps other keys', () => {
     const saved = {
         deepl: key('DeepL'),

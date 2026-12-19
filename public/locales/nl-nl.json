@@ -1208,8 +1208,6 @@
     "Important:": "Belangrijk:",
     "sd_auto_auth_warning_1": "voer SD Web UI uit met de",
     "sd_auto_auth_warning_2": "vlag! De server moet toegankelijk zijn vanaf de SillyTavern-hostmachine.",
-    "sd_drawthings_url": "Voorbeeld: {{drawthings_url}}",
-    "sd_drawthings_auth_txt": "voer de DrawThings-app uit met HTTP API-switch ingeschakeld in de gebruikersinterface! De server moet toegankelijk zijn vanaf de SillyTavern-hostmachine.",
     "sd_vlad_url": "Voorbeeld: {{vlad_url}}",
     "The server must be accessible from the SillyTavern host machine.": "De server moet toegankelijk zijn vanaf de SillyTavern-hostmachine.",
     "These settings only apply to DALL-E 3": "Deze instellingen zijn alleen van toepassing op DALL-E 3",

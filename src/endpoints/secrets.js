@@ -10,7 +10,7 @@ import { SETTINGS_FILE } from '../constants.js';
 export const SECRETS_FILE = 'secrets.json';
 
 /**
- * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, web search adapters
+ * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, web search adapters, image sources
  * and the Text Completion types whose servers nothing else calls. Saved values are deleted at startup.
  */
 const REMOVED_SECRET_KEYS = [
@@ -32,6 +32,11 @@ const REMOVED_SECRET_KEYS = [
     'api_key_dreamgen',
     'api_key_featherless',
     'api_key_generic',
+    'api_key_stability',
+    'api_key_huggingface',
+    'api_key_bfl',
+    'api_key_falai',
+    'api_key_comfy_runpod',
 ];
 
 /**
@@ -74,15 +79,10 @@ export const SECRET_KEYS = {
     PERPLEXITY: 'api_key_perplexity',
     GROQ: 'api_key_groq',
     AZURE_TTS: 'api_key_azure_tts',
-    HUGGINGFACE: 'api_key_huggingface',
-    STABILITY: 'api_key_stability',
     CUSTOM_OPENAI_TTS: 'api_key_custom_openai_tts',
     CHUTES: 'api_key_chutes',
     ELECTRONHUB: 'api_key_electronhub',
     NANOGPT: 'api_key_nanogpt',
-    BFL: 'api_key_bfl',
-    COMFY_RUNPOD: 'api_key_comfy_runpod',
-    FALAI: 'api_key_falai',
     DEEPSEEK: 'api_key_deepseek',
     AIMLAPI: 'api_key_aimlapi',
     XAI: 'api_key_xai',

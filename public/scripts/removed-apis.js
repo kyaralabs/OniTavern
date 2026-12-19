@@ -238,6 +238,87 @@ function migrateTextCompletionProfiles(profiles) {
     return changed;
 }
 
+export const REMOVED_IMAGE_SOURCES = [
+    'horde',
+    'novel',
+    'extras',
+    'sdcpp',
+    'aimlapi',
+    'togetherai',
+    'drawthings',
+    'pollinations',
+    'stability',
+    'huggingface',
+    'chutes',
+    'electronhub',
+    'bfl',
+    'falai',
+    'xai',
+    'zai',
+    'workersai',
+];
+
+/**
+ * @param {object} sd Saved Image Generation settings
+ * @param {string[]} notices Messages to show once on load
+ * @returns {boolean} Whether the settings changed
+ */
+function migrateImageSources(sd, notices) {
+    if (!sd || typeof sd !== 'object') return false;
+    let changed = false;
+    const runPod = sd.source === 'comfy' && sd.comfy_type === 'runpod_serverless';
+    if (REMOVED_IMAGE_SOURCES.includes(sd.source) || runPod) {
+        const name = runPod ? 'ComfyUI RunPod' : sd.source;
+        notices.push(
+            `Image generation source "${name}" is no longer supported. Switched to Automatic1111 / Forge (auto).`,
+        );
+        sd.source = 'auto';
+        sd.model = null;
+        sd.sampler = null;
+        sd.scheduler = null;
+        sd.vae = null;
+        changed = true;
+    } else if (
+        (sd.source === 'openai' && /^sora-/.test(sd.model)) ||
+        (sd.source === 'google' && /^veo-/.test(sd.model))
+    ) {
+        notices.push(`Video generation with ${sd.model} is no longer supported. Switched to an image model.`);
+        sd.model = null;
+        changed = true;
+    }
+
+    const removedKeys = [
+        'sdcpp_url',
+        'drawthings_url',
+        'drawthings_auth',
+        'comfy_type',
+        'comfy_runpod_url',
+        'huggingface_model_id',
+        'electronhub_quality',
+        'pollinations_enhance',
+        'stability_style_preset',
+        'bfl_upsampling',
+        'openai_duration',
+        'google_duration',
+        'horde',
+        'horde_nsfw',
+        'horde_sanitize',
+        'horde_karras',
+        'novel_anlas_guard',
+        'novel_sm',
+        'novel_sm_dyn',
+        'novel_decrisper',
+        'novel_variety_boost',
+    ];
+    for (const key of removedKeys) {
+        if (Object.hasOwn(sd, key)) {
+            delete sd[key];
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 /**
  * Changes saved settings that use a removed API to a supported one.
  * @param {object} settings Settings as parsed from settings.json. Changed in place.
@@ -317,6 +398,7 @@ export function migrateRemovedApis(settings) {
 
     const extensionSettings = settings.extension_settings;
     if (extensionSettings && typeof extensionSettings === 'object') {
+        changed = migrateImageSources(extensionSettings.sd, notices) || changed;
         for (const key of REMOVED_EXTENSION_SETTINGS_KEYS) {
             if (Object.hasOwn(extensionSettings, key)) {
                 delete extensionSettings[key];

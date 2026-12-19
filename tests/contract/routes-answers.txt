@@ -73,7 +73,6 @@ POST /api/files/verify: empty 400, texts 400, numbers 400, addresses 400, no tok
 POST /api/google/caption-image: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/google/generate-image: empty 500 (asked 1), texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/google/generate-native-tts: empty 404 (asked 1), texts 500, numbers 500, addresses 404 (asked 1), no token 403
-POST /api/google/generate-video: empty 500 (asked 1), texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/google/list-native-voices: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/groups/all: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/groups/create: empty 200, texts 200, numbers 200, addresses 200, no token 403
@@ -104,7 +103,6 @@ POST /api/openai/custom/generate-voice: empty 400, texts 500, numbers 500, addre
 POST /api/openai/electronhub/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/electronhub/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-image: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/openai/generate-video: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/nanogpt/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/siliconflow/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
@@ -121,11 +119,6 @@ POST /api/presets/restore: empty 500, texts 200, numbers 500, addresses 200, no 
 POST /api/presets/save: empty 500, texts 400, numbers 500, addresses 400, no token 403
 POST /api/quick-replies/delete: empty 400, texts 200, numbers 200, addresses 200, no token 403
 POST /api/quick-replies/save: empty 400, texts 200, numbers 200, addresses 200, no token 403
-POST /api/sd/aimlapi/generate-image: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/aimlapi/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/bfl/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/chutes/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/chutes/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/comfy/delete-workflow: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/sd/comfy/generate: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/comfy/models: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
@@ -137,43 +130,18 @@ POST /api/sd/comfy/schedulers: empty 500, texts 500, numbers 500, addresses 500 
 POST /api/sd/comfy/vaes: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/comfy/workflow: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/sd/comfy/workflows: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/sd/comfyrunpod/generate: empty 500, texts 500, numbers 500, addresses 500, no token 403
-POST /api/sd/comfyrunpod/ping: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/drawthings/generate: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/drawthings/get-model: empty 500, texts 500, numbers 500, addresses 200 (asked 1), no token 403
-POST /api/sd/drawthings/get-upscaler: empty 500, texts 500, numbers 500, addresses 200 (asked 1), no token 403
-POST /api/sd/drawthings/ping: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/electronhub/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/electronhub/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/electronhub/sizes: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/falai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/falai/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/generate: empty 500, texts 500, numbers 500, addresses 500 (asked 2), no token 403
 POST /api/sd/get-model: empty 500, texts 500, numbers 500, addresses 200 (asked 1), no token 403
-POST /api/sd/huggingface/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/models: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/nanogpt/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/nanogpt/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/ping: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/pollinations/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/pollinations/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/samplers: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/schedulers: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/sd-next/upscalers: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/sdcpp/generate: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/sdcpp/models: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/sdcpp/ping: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/sd/set-model: empty 500, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/sd/stability/generate: empty 500, texts 500, numbers 500, addresses 500, no token 403
-POST /api/sd/together/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/together/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/upscalers: empty 500, texts 500, numbers 500, addresses 500 (asked 2), no token 403
 POST /api/sd/vaes: empty 500, texts 500, numbers 500, addresses 500 (asked 2), no token 403
-POST /api/sd/workersai/generate: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/workersai/models: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/xai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/zai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/sd/zai/generate-video: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/search/visit: empty 400, texts 400, numbers 400, addresses 500 (asked 1), no token 403
 POST /api/secrets/delete: empty 400, texts 204, numbers 204, addresses 204, no token 403
 POST /api/secrets/find: empty 400, texts 403, numbers 403, addresses 403, no token 403

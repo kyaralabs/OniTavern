@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { RETIRED_SECRET_KEYS } from './accepted-differences.js';
 import { GOLDEN, keepStartupSnapshot } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 import { REFERENCE_DIRECTORY } from './util/reference.js';
@@ -62,7 +63,9 @@ const QUERY =
         .map((name) => `${name}=contract`)
         .join('&');
 // The keys of the providers, and the addresses that are stored with them.
-const SECRET_KEYS = findInReference(/^ {4}[A-Z0-9_]+: '(\w+)',$/gm, 'secrets.js').filter((key) => !key.startsWith('_'));
+const SECRET_KEYS = findInReference(/^ {4}[A-Z0-9_]+: '(\w+)',$/gm, 'secrets.js').filter(
+    (key) => !key.startsWith('_') && !RETIRED_SECRET_KEYS.includes(key),
+);
 
 /**
  * @param {any} value
@@ -72,18 +75,11 @@ const bodyOf = (value) => Object.fromEntries(BODY_NAMES.map((name) => [name, val
 
 /**
  * What a route makes up at random and puts in what it answers or asks of other machines, as it is written in JSON.
- * `given` names the requests below that give the value themselves: nothing is replaced for those.
- * @type {{ routes: RegExp, patterns: RegExp[], given?: string[] }[]}
+ * @type {{ routes: RegExp, patterns: RegExp[] }[]}
  */
 const RANDOM = [
     // A token for the clean-up, and a hash of each path, which holds the data folder.
     { routes: /^\/api\/data-maid\/report$/, patterns: [/(?<="(token|hash)":")[0-9a-f]{64}/g] },
-    // A seed, unless the request gives a number for it.
-    {
-        routes: /^\/api\/(google\/generate-video|(sd\/pollinations|sd\/together)\/generate)$/,
-        patterns: [/(?<="seed":|seed=)\d+/g],
-        given: ['numbers'],
-    },
     // A seed, whatever the request gives.
     { routes: /^\/api\/speech\/pollinations\/generate$/, patterns: [/(?<="seed":)\d+/g] },
     // The answer to HEAD has the length and the hash of a body that did not come, with the time of the sign-in.
@@ -94,11 +90,10 @@ const OF_THE_BODY = [/(?<="content-length":\[?")\d+/g, /(?<="etag":\[")[^\]]+(?=
 
 /**
  * @param {string} route Path of a route
- * @param {string} name Name of the request sent to it
  * @returns {(<T>(value: T) => T) | undefined} Replaces what the route makes up at random in a value
  */
-function withoutRandom(route, name) {
-    const random = RANDOM.find(({ routes, given }) => routes.test(route) && !given?.includes(name));
+function withoutRandom(route) {
+    const random = RANDOM.find(({ routes }) => routes.test(route));
     return random
         ? (value) =>
               JSON.parse(
@@ -123,7 +118,7 @@ async function answersOf(servers, route, requests) {
     const answers = [];
     for (const [name, request] of Object.entries(requests)) {
         const visitor = await servers.open();
-        const settle = withoutRandom(route, name);
+        const settle = withoutRandom(route);
         const answer = await visitor.same({ ...request, timeoutMs: 5_000, settle });
         const asked = await servers.pair.sameOutbound(settle);
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);

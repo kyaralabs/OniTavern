@@ -147,6 +147,38 @@ The pictures of characters go through that image library too: a picture that is 
 - A stored picture with EXIF data that asks for a turn is turned at its next save, so it stays as Chromium showed it. SillyTavern dropped the EXIF data and left the pixels, so the picture turned back.
 - A `crop` of `null` in the address stores the whole picture encoded as a PNG, where SillyTavern stored a PNG as it was and answered 500 for another format.
 
+### Image Generation
+
+For local models use standard ComfyUI or Automatic1111 / Forge. For hosted models use OpenRouter or NanoGPT. SD.Next, OpenAI and Google image generation also remain available. These removals apply only to image and video generation. Other uses of the same providers, including chat, captions, voices and vectors, still work.
+
+The following POST routes under `/api/sd/` are gone. Each entry in the last column goes after the prefix in the middle column.
+
+| Removed source or server type        | Prefix          | Routes                                          |
+| ------------------------------------ | --------------- | ----------------------------------------------- |
+| stable-diffusion.cpp (`sdcpp`)       | `sdcpp/`        | `ping`, `models`, `generate`                    |
+| Draw Things (`drawthings`)           | `drawthings/`   | `ping`, `get-model`, `get-upscaler`, `generate` |
+| Together AI (`togetherai`)           | `together/`     | `models`, `generate`                            |
+| Pollinations                         | `pollinations/` | `models`, `generate`                            |
+| Stability AI                         | `stability/`    | `generate`                                      |
+| Hugging Face                         | `huggingface/`  | `generate`                                      |
+| Black Forest Labs (BFL)              | `bfl/`          | `generate`                                      |
+| FAL.AI                               | `falai/`        | `models`, `generate`                            |
+| xAI                                  | `xai/`          | `generate`                                      |
+| Z.AI                                 | `zai/`          | `generate`, `generate-video`                    |
+| Chutes                               | `chutes/`       | `models`, `generate`                            |
+| Electron Hub                         | `electronhub/`  | `models`, `sizes`, `generate`                   |
+| AI/ML API                            | `aimlapi/`      | `models`, `generate-image`                      |
+| Workers AI                           | `workersai/`    | `models`, `generate`                            |
+| ComfyUI RunPod (`runpod_serverless`) | `comfyrunpod/`  | `ping`, `generate`                              |
+
+Video generation is gone, including `POST /api/google/generate-video` and `POST /api/openai/generate-video`. ComfyUI workflows must return an image. Video files in their output are skipped. A saved Veo or Sora selection switches to the first image model from the same provider. Existing images and videos still display in chats and the gallery.
+
+`/imagine-source` rejects removed sources. Use `/imagine-source comfy`, `auto`, `openrouter` or `nanogpt` instead. The arguments of `/imagine` are unchanged.
+
+When Image Generation loads a removed source or the RunPod server type, it shows a notice, switches to `auto` and resets the model, sampler, scheduler and VAE. Prompts, styles, workflows and standard ComfyUI URLs stay. The extension drops `sdcpp_url`, `drawthings_url`, `drawthings_auth`, `comfy_type`, `comfy_runpod_url`, `huggingface_model_id`, `electronhub_quality`, `pollinations_enhance`, `stability_style_preset`, `bfl_upsampling`, `openai_duration` and `google_duration` from `extension_settings.sd`.
+
+Save a copy of any keys you still need before upgrading. Startup deletes `api_key_stability`, `api_key_huggingface`, `api_key_bfl`, `api_key_falai` and `api_key_comfy_runpod` from `secrets.json`. The Hugging Face key stays until any pending Text Completion migration has finished. Vector Storage still uses the Together AI key.
+
 ## Slash commands
 
 | Removed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Use instead                                                                                                                                      |
@@ -245,7 +277,7 @@ The pictures of characters go through that image library too: a picture that is 
   - Together AI, InfermaticAI, Featherless, DreamGen and Mancer switch to the Custom source at the service's OpenAI-compatible URL, with the same model. Mancer uses `https://neuro.mancer.tech/oai/v1`; a custom Mancer server URL is not kept.
   - OpenRouter switches to the OpenRouter source with the same model. An unknown type switches to the OpenRouter source.
   - The Text Completion context size, response length and streaming setting (`max_context`, `amount_gen` and `textgenerationwebui_settings.streaming`) are copied to Chat Completion (`openai_max_context`, `openai_max_tokens` and `stream_openai`). Samplers, sampler order, banned tokens, grammar, JSON schema and logit bias are not copied.
-- At startup, the server gives the Custom source the keys Text Completion used. If a user's settings still select Text Completion, the saved keys of the selected type (such as `api_key_tabby`) are copied to `api_key_custom`, keeping which one is active, and the Custom keys saved before are made inactive, so they are not sent to the new server. The key each Text Completion connection profile uses is copied to `api_key_custom` as an inactive key with the same ID, and a profile that named no key gets the ID of its type's active key in `settings.json`. Settings that select KoboldAI Classic get the KoboldCpp keys the same way. Once the browser has saved the migrated settings, the next startup deletes the keys of Text Completion types that nothing else uses: `api_key_mancer`, `api_key_aphrodite`, `api_key_tabby`, `api_key_infermaticai`, `api_key_dreamgen`, `api_key_featherless` and `api_key_generic`. The keys of Text Generation WebUI, vLLM, KoboldCpp, llama.cpp, Together AI, Hugging Face and OpenRouter stay, because captioning, Vector Storage, image generation or Chat Completion use them.
+- At startup, the server gives the Custom source the keys Text Completion used. If a user's settings still select Text Completion, the saved keys of the selected type (such as `api_key_tabby`) are copied to `api_key_custom`, keeping which one is active, and the Custom keys saved before are made inactive, so they are not sent to the new server. The key each Text Completion connection profile uses is copied to `api_key_custom` as an inactive key with the same ID, and a profile that named no key gets the ID of its type's active key in `settings.json`. Settings that select KoboldAI Classic get the KoboldCpp keys the same way. Once the browser has saved the migrated settings, the next startup deletes the keys of Text Completion types that nothing else uses: `api_key_mancer`, `api_key_aphrodite`, `api_key_tabby`, `api_key_infermaticai`, `api_key_dreamgen`, `api_key_featherless`, `api_key_generic` and `api_key_huggingface`. The keys of Text Generation WebUI, vLLM, KoboldCpp, llama.cpp, Together AI and OpenRouter stay, because captioning, Vector Storage or Chat Completion use them.
 - Connection profiles saved for Text Completion (`mode: "tc"`) become Chat Completion profiles: their API becomes `custom` (or `openrouter` for `openrouter-text`), and their server URL ends in `/v1`. Their secret ID stays and now names the copied Custom key. Their preset, system prompt, instruct template, context template and tokenizer are dropped, because Chat Completion does not use them.
 - The Text Completion tokenizers (saved IDs 6 and 9) switch to Best match (99).
 - The `textgenerationwebui_settings` block of `settings.json` is no longer saved, and new users no longer get one. `amount_gen` and `max_context` are no longer read from or saved to `settings.json`, so they disappear from it the next time settings are saved. The Text Completion migration above still copies them when it runs, because it runs before that save.

@@ -1,14 +1,11 @@
 import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import crypto from 'node:crypto';
-import util from 'node:util';
-import urlJoin from 'url-join';
-import lodash from 'lodash';
 
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.js';
-import { delay, disconnectSignal, getConfigValue, trimTrailingSlash } from '../util.js';
+import { getConfigValue, trimTrailingSlash } from '../util.js';
 
 const API_MAKERSUITE = 'https://generativelanguage.googleapis.com';
 const API_VERTEX_AI = 'https://us-central1-aiplatform.googleapis.com';
@@ -166,7 +163,7 @@ export function getProjectIdFromServiceAccount(serviceAccount) {
  * @param {ReturnType<typeof googleRequest>} request
  * @param {string} model Model name to use
  * @param {string} endpoint API endpoint (default: 'generateContent')
- * @returns {Promise<{url: string, headers: object, apiName: string, baseUrl: string, safetySettings: object[]}>} URL, headers, and API name
+ * @returns {Promise<{url: string, headers: object, apiName: string, safetySettings: object[]}>} URL, headers, and API name
  */
 export async function getGoogleApiConfig(request, model, endpoint = 'generateContent') {
     const useVertexAi = request.body.api === 'vertexai';
@@ -237,7 +234,7 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
         headers['x-goog-api-key'] = apiKey;
     }
 
-    return { url, headers, apiName, baseUrl, safetySettings };
+    return { url, headers, apiName, safetySettings };
 }
 
 export const router = createRouter();
@@ -475,163 +472,6 @@ router.post('/generate-image', async (c) => {
         return sendJson(c, { image: imagePart });
     } catch (error) {
         console.error('Google Image generation failed:', error);
-        return sendStatus(c, 500);
-    }
-});
-
-router.post('/generate-video', async (c) => {
-    try {
-        const request = googleRequest(c);
-        const signal = disconnectSignal(c.env.outgoing);
-
-        const model = request.body.model || 'veo-3.1-generate-preview';
-        const { url, headers, apiName, baseUrl } = await getGoogleApiConfig(request, model, 'predictLongRunning');
-        const useVertexAi = request.body.api === 'vertexai';
-
-        const isVeo3 = /veo-3/.test(model);
-
-        const requestBody = {
-            instances: [
-                {
-                    prompt: String(request.body.prompt || ''),
-                },
-            ],
-            parameters: {
-                negativePrompt: String(request.body.negative_prompt || ''),
-                durationSeconds: lodash.clamp(Number(request.body.seconds || 6), isVeo3 ? 4 : 5, 8),
-                aspectRatio: String(request.body.aspect_ratio || '16:9'),
-                personGeneration: 'allow_all',
-                seed: isVeo3 ? Number(request.body.seed ?? Math.floor(Math.random() * 1000000)) : undefined,
-            },
-        };
-
-        console.debug(`${apiName} video generation request:`, model, requestBody);
-        const videoJobResponse = await fetch(url, {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify(requestBody),
-        });
-
-        if (!videoJobResponse.ok) {
-            const errorText = await videoJobResponse.text();
-            console.warn(
-                `${apiName} video generation error: ${videoJobResponse.status} ${videoJobResponse.statusText}`,
-                errorText,
-            );
-            return send(c, 'Video generation request failed', 500);
-        }
-
-        /** @type {any} */
-        const videoJobData = await videoJobResponse.json();
-        const videoJobName = videoJobData?.name;
-
-        if (!videoJobName) {
-            console.warn(`${apiName} video generation error: No job name found in response`);
-            return send(c, 'No video job name found in response', 500);
-        }
-
-        console.debug(`${apiName} video job name:`, videoJobName);
-
-        for (let attempt = 0; attempt < 30; attempt++) {
-            if (signal.aborted) {
-                console.info(`${apiName} video generation aborted by client`);
-                return send(c, 'Video generation aborted by client', 500);
-            }
-
-            await delay(5000 + attempt * 1000);
-
-            if (useVertexAi) {
-                const { url: pollUrl, headers: pollHeaders } = await getGoogleApiConfig(
-                    request,
-                    model,
-                    'fetchPredictOperation',
-                );
-
-                const pollResponse = await fetch(pollUrl, {
-                    method: 'POST',
-                    headers: pollHeaders,
-                    body: JSON.stringify({ operationName: videoJobName }),
-                });
-
-                if (!pollResponse.ok) {
-                    const errorText = await pollResponse.text();
-                    console.warn(
-                        `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
-                        errorText,
-                    );
-                    return send(c, 'Video job status request failed', 500);
-                }
-
-                /** @type {any} */
-                const pollData = await pollResponse.json();
-                const jobDone = pollData?.done;
-                console.debug(`${apiName} video job status attempt ${attempt + 1}: ${jobDone ? 'done' : 'running'}`);
-
-                if (jobDone) {
-                    const videoData = pollData?.response?.videos?.[0]?.bytesBase64Encoded;
-                    if (!videoData) {
-                        const pollDataLog = util.inspect(pollData, { depth: 5, colors: true, maxStringLength: 500 });
-                        console.warn(`${apiName} video generation error: No video data found in response`, pollDataLog);
-                        return send(c, 'No video data found in response', 500);
-                    }
-
-                    return sendJson(c, { video: videoData });
-                }
-            } else {
-                const pollUrl = urlJoin(baseUrl, videoJobName);
-                const pollResponse = await fetch(pollUrl, {
-                    method: 'GET',
-                    headers: headers,
-                });
-
-                if (!pollResponse.ok) {
-                    const errorText = await pollResponse.text();
-                    console.warn(
-                        `${apiName} video job status error: ${pollResponse.status} ${pollResponse.statusText}`,
-                        errorText,
-                    );
-                    return send(c, 'Video job status request failed', 500);
-                }
-
-                /** @type {any} */
-                const pollData = await pollResponse.json();
-                const jobDone = pollData?.done;
-                console.debug(`${apiName} video job status attempt ${attempt + 1}: ${jobDone ? 'done' : 'running'}`);
-
-                if (jobDone) {
-                    const videoUri = pollData?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
-                    console.debug(`${apiName} video URI:`, videoUri);
-
-                    if (!videoUri) {
-                        const pollDataLog = util.inspect(pollData, { depth: 5, colors: true, maxStringLength: 500 });
-                        console.warn(`${apiName} video generation error: No video URI found in response`, pollDataLog);
-                        return send(c, 'No video URI found in response', 500);
-                    }
-
-                    const videoResponse = await fetch(videoUri, {
-                        method: 'GET',
-                        headers: headers,
-                    });
-
-                    if (!videoResponse.ok) {
-                        console.warn(
-                            `${apiName} video fetch error: ${videoResponse.status} ${videoResponse.statusText}`,
-                        );
-                        return send(c, 'Video fetch request failed', 500);
-                    }
-
-                    const videoData = await videoResponse.arrayBuffer();
-                    const videoBase64 = Buffer.from(videoData).toString('base64');
-
-                    return sendJson(c, { video: videoBase64 });
-                }
-            }
-        }
-
-        console.warn(`${apiName} video generation error: Job timed out after multiple attempts`);
-        return send(c, 'Video generation timed out', 500);
-    } catch (error) {
-        console.error('Google Video generation failed:', error);
         return sendStatus(c, 500);
     }
 });

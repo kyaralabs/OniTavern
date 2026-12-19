@@ -1226,8 +1226,6 @@
     "Important:": "중요한:",
     "sd_auto_auth_warning_1": "SD 웹 UI를 실행하세요",
     "sd_auto_auth_warning_2": "Flag! SillyTavern 호스트 시스템에서 서버에 액세스할 수 있어야 합니다.",
-    "sd_drawthings_url": "예: {{drawthings_url}}",
-    "sd_drawthings_auth_txt": "UI에서 HTTP API 스위치가 활성화된 상태에서 DrawThings 앱을 실행하세요! SillyTavern 호스트 시스템에서 서버에 액세스할 수 있어야 합니다.",
     "sd_vlad_url": "예: {{vlad_url}}",
     "The server must be accessible from the SillyTavern host machine.": "SillyTavern 호스트 시스템에서 서버에 액세스할 수 있어야 합니다.",
     "These settings only apply to DALL-E 3": "이 설정은 DALL-E 3에만 적용됩니다.",

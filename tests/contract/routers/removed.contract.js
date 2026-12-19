@@ -5,6 +5,42 @@ describe('routes retired since the reference commit', () => {
     const servers = usePair({ config: { enableDownloadableTokenizers: false } });
 
     test.for([
+        [
+            '/api/google/generate-video',
+            500,
+            'https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-preview:predictLongRunning',
+        ],
+        ['/api/openai/generate-video', 400],
+        ['/api/sd/aimlapi/generate-image', 400],
+        ['/api/sd/aimlapi/models', 400],
+        ['/api/sd/bfl/generate', 400],
+        ['/api/sd/chutes/generate', 400],
+        ['/api/sd/chutes/models', 400],
+        ['/api/sd/comfyrunpod/generate', 400],
+        ['/api/sd/comfyrunpod/ping', 400],
+        ['/api/sd/drawthings/generate', 500],
+        ['/api/sd/drawthings/get-model', 500],
+        ['/api/sd/drawthings/get-upscaler', 500],
+        ['/api/sd/drawthings/ping', 500],
+        ['/api/sd/electronhub/generate', 400],
+        ['/api/sd/electronhub/models', 400],
+        ['/api/sd/electronhub/sizes', 500, 'https://api.electronhub.ai/v1/models/undefined'],
+        ['/api/sd/falai/generate', 400],
+        ['/api/sd/falai/models', 500, 'https://fal.ai/api/models?categories=text-to-image&page=1'],
+        ['/api/sd/huggingface/generate', 400],
+        ['/api/sd/pollinations/generate', 400],
+        ['/api/sd/pollinations/models', 500, 'https://gen.pollinations.ai/image/models'],
+        ['/api/sd/sdcpp/generate', 500],
+        ['/api/sd/sdcpp/models', 500],
+        ['/api/sd/sdcpp/ping', 500],
+        ['/api/sd/stability/generate', 400],
+        ['/api/sd/together/generate', 400],
+        ['/api/sd/together/models', 400],
+        ['/api/sd/workersai/generate', 400],
+        ['/api/sd/workersai/models', 400],
+        ['/api/sd/xai/generate', 400],
+        ['/api/sd/zai/generate', 400],
+        ['/api/sd/zai/generate-video', 400],
         ['/api/backends/chat-completions/bias', 400],
         ['/api/tokenizers/openai/count', 200],
         ...[
@@ -42,11 +78,18 @@ describe('routes retired since the reference commit', () => {
         ['/api/search/searxng', 400],
         ['/api/search/koboldcpp', 400],
         ['/api/search/zai', 400],
-    ])('POST %s answers like a missing route', async ([path, status]) => {
+    ])('POST %s answers like a missing route', async ([path, status, upstream]) => {
         const visitor = await servers.open();
         const { reference, candidate } = await visitor.send({ path: String(path), json: {} });
         expect(reference.description.status).toBe(status);
         expect(candidate.description.status).toBe(404);
+        if (upstream) {
+            // These four retired routes contacted a provider even with no key or request fields.
+            expect(await servers.pair.reference.outbound.takeRequests()).toMatchObject([
+                { url: upstream, state: 'answered' },
+            ]);
+            expect(await servers.pair.candidate.outbound.takeRequests()).toEqual([]);
+        }
         const missing = await visitor.send({ path: String(path) + '-missing', json: {} });
         expect(candidate.description).toEqual(missing.candidate.description);
     });

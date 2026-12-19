@@ -2,6 +2,36 @@ import { describe, expect, test } from 'vitest';
 import { migrateRemovedApis } from '../../public/scripts/removed-apis.js';
 
 describe('migrateRemovedApis', () => {
+    test('only an active RunPod configuration switches away from ComfyUI', () => {
+        for (const type of ['standard', 'runpod_serverless']) {
+            const sd = {
+                source: 'comfy',
+                comfy_type: type,
+                comfy_url: 'http://local',
+                model: 'ink',
+                comfy_workflow: 'My.json',
+            };
+            const settings = { main_api: 'openai', extension_settings: { sd } };
+            const { notices } = migrateRemovedApis(settings);
+            expect(sd).not.toHaveProperty('comfy_type');
+            expect(sd).toMatchObject({ comfy_url: 'http://local', comfy_workflow: 'My.json' });
+            const standard = type === 'standard';
+            expect(sd).toMatchObject(standard ? { source: 'comfy', model: 'ink' } : { source: 'auto', model: null });
+            expect(notices).toHaveLength(standard ? 0 : 1);
+            expect(migrateRemovedApis(settings)).toEqual({ changed: false, notices: [] });
+        }
+    });
+
+    test.for([
+        ['openai', 'sora-2-pro'],
+        ['google', 'veo-3.1-generate-preview'],
+    ])('clears a saved %s video model without changing providers', ([source, model]) => {
+        const sd = { source, model, openai_duration: '8', google_duration: 6, google_api: 'vertexai' };
+        const { notices } = migrateRemovedApis({ main_api: 'openai', extension_settings: { sd } });
+        expect(sd).toEqual({ source, model: null, google_api: 'vertexai' });
+        expect(notices).toEqual([expect.stringContaining(model)]);
+    });
+
     test('moves AI Horde to Chat Completion with OpenRouter', () => {
         const settings = { main_api: 'koboldhorde', oai_settings: { chat_completion_source: 'openai' } };
         const result = migrateRemovedApis(settings);

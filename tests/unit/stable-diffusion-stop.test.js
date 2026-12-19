@@ -14,7 +14,7 @@ import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 const WAIT = { timeout: 5_000 };
 
-describe('a visitor who leaves while a picture is made', () => {
+describe('image generation with a local server', () => {
     /** @type {string} */
     let dataRoot;
     /** @type {Awaited<ReturnType<typeof startServer>>} */
@@ -74,7 +74,6 @@ describe('a visitor who leaves while a picture is made', () => {
     const start = async () => {
         server = await startServer({ dataRoot });
         api = await new ApiClient(server.url).init();
-        await api.postJson('/api/secrets/write', { key: 'api_key_comfy_runpod', value: 'a key' });
     };
 
     beforeAll(async () => {
@@ -109,6 +108,20 @@ describe('a visitor who leaves while a picture is made', () => {
         }
     });
 
+    test('ComfyUI selects the animated image and skips video outputs', async () => {
+        answer = (request, response) => {
+            if (request.url === '/prompt') return json(response, { prompt_id: 'p1' });
+            if (request.url === '/history/p1') {
+                const gifs = [{ filename: 'clip.mp4' }, { filename: 'picture.gif', subfolder: '', type: 'output' }];
+                return json(response, { p1: { status: { status_str: 'success' }, outputs: { node: { gifs } } } });
+            }
+            response.end('image');
+        };
+        const picture = await api.postJson('/api/sd/comfy/generate', { url: hostUrl, prompt: '{"prompt":{}}' });
+        expect(picture.format).toBe('gif');
+        expect(asked.at(-1)).toBe('GET /view?filename=picture.gif&subfolder=&type=output');
+    });
+
     test.for(
         /** @type {[string, string, string, object, string, string][]} */ ([
             [
@@ -126,14 +139,6 @@ describe('a visitor who leaves while a picture is made', () => {
                 { prompt_id: 'p1' },
                 'GET /history/p1',
                 'POST /interrupt',
-            ],
-            [
-                'ComfyUI on RunPod',
-                '/api/sd/comfyrunpod/generate',
-                'POST /run',
-                { id: 'job-5' },
-                'GET /status/job-5',
-                'POST /cancel/job-5',
             ],
         ]),
     )('%s drops the request to stop: the server goes on', async ([, route, begin, begun, draw, stop]) => {
@@ -157,26 +162,6 @@ describe('a visitor who leaves while a picture is made', () => {
         );
         await stillAnswers();
         expect(asked).toEqual([begin, draw, stop]);
-    });
-
-    test('the visitor leaves before RunPod gives the job its id: the server cancels that job, and waits for nothing', async () => {
-        /** @type {http.ServerResponse | undefined} */
-        let run;
-        answer = (request, response) => {
-            if (request.url === '/run') {
-                run = response;
-                visitor.abort();
-            } else {
-                json(response, {});
-            }
-        };
-        await visit('/api/sd/comfyrunpod/generate');
-        await stillAnswers();
-        json(/** @type {http.ServerResponse} */ (run), { id: 'job-5' });
-
-        await vi.waitFor(() => expect(asked).toContain('POST /cancel/job-5'), WAIT);
-        await stillAnswers();
-        expect(asked).toEqual(['POST /run', 'POST /cancel/job-5']);
     });
 
     test('the visitor leaves while the web UI gives its options: the server asks for no picture, and stops nothing', async () => {
