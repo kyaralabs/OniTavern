@@ -134,10 +134,8 @@ async function updateDataBankAttachment(args, value) {
         return '';
     }
 
-    await deleteAttachment(attachment, source, () => {}, false);
     const file = new File([value], attachment.name, { type: 'text/plain' });
-    const url = await uploadFileAttachmentToServer(file, source);
-    return url;
+    return uploadFileAttachmentToServer(file, source, { attachment, source });
 }
 
 /**

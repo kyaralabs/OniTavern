@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { Readable } from 'node:stream';
 
 import fetch from 'node-fetch';
 
@@ -26,71 +27,37 @@ const visitHeaders = {
 };
 
 router.post('/visit', async (c) => {
+    const body = getBody(c);
+    const url = typeof body?.url === 'string' && URL.parse(body.url);
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.port) {
+        return sendStatus(c, 400);
+    }
+
+    // URL.hostname retains the brackets on IPv6 literals.
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (net.isIP(host) || host === 'localhost' || host.endsWith('.localhost')) {
+        return sendStatus(c, 400);
+    }
+
     try {
-        const body = getBody(c);
-        const url = body.url;
-        const html = Boolean(body.html ?? true);
+        // The agent checks resolved addresses on every redirect and pins the connection to the validated IP.
+        const result = await fetch(url.href, {
+            headers: visitHeaders,
+            size: 16 * 1024 * 1024,
+            agent: getUntrustedRequestAgent(),
+            signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(30_000)]),
+        });
 
-        if (!url) {
-            console.error('No url provided for /visit');
-            return sendStatus(c, 400);
-        }
-
-        try {
-            const urlObj = new URL(url);
-
-            // Reject relative URLs
-            if (urlObj.protocol === null || urlObj.host === null) {
-                throw new Error('Invalid URL format');
-            }
-
-            // Reject non-HTTP URLs
-            if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') {
-                throw new Error('Invalid protocol');
-            }
-
-            // Reject URLs with a non-standard port
-            if (urlObj.port !== '') {
-                throw new Error('Invalid port');
-            }
-
-            // Reject IP addresses. A bracketed IPv6 literal keeps its brackets in URL.hostname.
-            const bareHostname = urlObj.hostname.replace(/^\[|\]$/g, '');
-            if (net.isIP(bareHostname) !== 0) {
-                throw new Error('Invalid hostname');
-            }
-
-            // Reject localhost and .localhost domains to prevent SSRF bypass
-            if (urlObj.hostname === 'localhost' || urlObj.hostname.endsWith('.localhost')) {
-                throw new Error('Invalid hostname');
-            }
-        } catch (error) {
-            console.error('Invalid url provided for /visit', url);
-            return sendStatus(c, 400);
-        }
-
-        console.info('Visiting web URL', url);
-
-        // The URL checks above only guard the literal input. The agent enforces the actual network
-        // boundary: it blocks connections to private addresses after DNS resolution, on every redirect
-        // hop, and pins the connection to the validated IP to prevent DNS rebinding.
-        const result = await fetch(url, { headers: visitHeaders, agent: getUntrustedRequestAgent() });
-
-        if (!result.ok) {
-            console.error(`Visit failed ${result.status} ${result.statusText}`);
+        const contentType = String(result.headers.get('content-type'));
+        const html = body.html ?? true;
+        if (!result.ok || (html && !contentType.includes('text/html'))) {
+            if (result.body instanceof Readable) result.body.destroy();
+            console.error('Visit failed', result.status, contentType);
             return sendStatus(c, 500);
         }
 
-        const contentType = String(result.headers.get('content-type'));
-
         if (html) {
-            if (!contentType.includes('text/html')) {
-                console.error(`Visit failed, content-type is ${contentType}, expected text/html`);
-                return sendStatus(c, 500);
-            }
-
-            const text = await result.text();
-            return send(c, text);
+            return send(c, await result.text());
         }
 
         const buffer = await result.arrayBuffer();

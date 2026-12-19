@@ -45,6 +45,7 @@ describe('POST /api/search/visit URL validation', () => {
     const rejectedUrls = [
         ['missing url', undefined],
         ['empty url', ''],
+        ['array instead of a string', ['https://example.com/']],
         ['relative url', '/etc/passwd'],
         ['ftp protocol', 'ftp://example.com/'],
         ['file protocol', 'file:///etc/passwd'],
@@ -85,9 +86,24 @@ describe('POST /api/search/visit URL validation', () => {
                 url,
                 expect.objectContaining({
                     agent: getUntrustedRequestAgent(),
+                    size: 16 * 1024 * 1024,
                 }),
             );
             expect(getUntrustedRequestAgent()).toBeDefined();
         });
+    }
+});
+
+test('the upstream fetch receives a 30-second timeout and reports expiry as a visit failure', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    try {
+        fetchMock.mockImplementationOnce(async (_, { signal }) => {
+            signal?.throwIfAborted();
+            return new Response('No timeout', { headers: { 'Content-Type': 'text/html' } });
+        });
+        expect((await visit('https://example.com/')).status).toBe(500);
+        expect(timeout).toHaveBeenCalledWith(30_000);
+    } finally {
+        timeout.mockRestore();
     }
 });
