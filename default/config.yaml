@@ -279,7 +279,7 @@ whitelistImportDomains:
   - cdn.discordapp.com
   - files.catbox.moe
   - raw.githubusercontent.com
-# API request overrides (for the local servers that captioning, Vector Storage, KoboldCpp transcription and web search call)
+# API request overrides (for the local servers that captioning and Vector Storage call)
 ## Note: host includes the port number if it's not the default (80 or 443)
 ## Format is an array of objects:
 ## - hosts:

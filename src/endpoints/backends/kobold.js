@@ -1,63 +1,10 @@
-import fs from 'node:fs';
 import fetch from 'node-fetch';
 
 import { setAdditionalHeadersByType } from '../../additional-headers.js';
 import { TEXTGEN_TYPES } from '../../constants.js';
-import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 
 export const router = createRouter();
-
-router.post('/transcribe-audio', async (c) => {
-    try {
-        const server = getBody(c).server;
-
-        if (!server) {
-            console.error('Server is not set');
-            return sendStatus(c, 400);
-        }
-
-        const file = getUpload(c);
-        if (!file) {
-            console.error('No audio file found');
-            return sendStatus(c, 400);
-        }
-
-        console.debug('Transcribing audio with KoboldCpp', server);
-
-        const fileBase64 = fs.readFileSync(file.path).toString('base64');
-        fs.unlinkSync(file.path);
-
-        const headers = {};
-        setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, getUser(c).directories);
-
-        const url = new URL(server);
-        url.pathname = '/api/extra/transcribe';
-
-        const result = await fetch(url, {
-            method: 'POST',
-            headers: {
-                ...headers,
-            },
-            body: JSON.stringify({
-                prompt: '',
-                audio_data: fileBase64,
-            }),
-        });
-
-        if (!result.ok) {
-            const text = await result.text();
-            console.error('KoboldCpp request failed', result.statusText, text);
-            return send(c, text, 500);
-        }
-
-        const data = await result.json();
-        console.debug('KoboldCpp transcription response', data);
-        return sendJson(c, data);
-    } catch (error) {
-        console.error('KoboldCpp transcription failed', error);
-        return send(c, 'Internal server error', 500);
-    }
-});
 
 router.post('/embed', async (c) => {
     try {
@@ -68,6 +15,7 @@ router.post('/embed', async (c) => {
             return sendStatus(c, 400);
         }
 
+        /** @type {Record<string, string>} */
         const headers = {};
         setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, getUser(c).directories);
 
@@ -76,9 +24,7 @@ router.post('/embed', async (c) => {
 
         const embeddingsResult = await fetch(embeddingsUrl, {
             method: 'POST',
-            headers: {
-                ...headers,
-            },
+            headers,
             body: JSON.stringify({
                 input: items,
             }),

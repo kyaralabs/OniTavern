@@ -252,14 +252,6 @@
             "fluctuation": 0.1,
             "enabled": false
         },
-        "speech_recognition": {
-            "currentProvider": "None",
-            "messageMode": "append",
-            "messageMappingText": "",
-            "messageMapping": [],
-            "messageMappingEnabled": false,
-            "None": {}
-        },
         "cfg": {
             "global": {
                 "guidance_scale": 1,

@@ -19,7 +19,7 @@ npx vitest run --config vitest.contract.config.js shell # the files whose name m
 The first run makes the checkout of the reference commit and installs its dependencies. `git` fetches the commit if
 the clone does not hold it.
 
-Until the reference includes the removal of Chat Translation and MovingUI, `util/reference.js` removes only the exact retired
+Until the reference includes the removal of Chat Translation, MovingUI and speech recognition, `util/reference.js` removes only the exact retired
 blocks from the pinned `default/config.yaml`, `default/content/index.json` and `default/content/settings.json` before installation is marked
 complete. Other defaults and existing user data still compare in full. On every run it gives both static file
 handlers the same `public/index.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the

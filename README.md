@@ -30,7 +30,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Node.js 24.15 or newer is required, and the Bun and Deno start scripts are gone.
 - The Electron desktop wrapper is gone.
 - Hosting on Android, including through Termux, is not supported.
-- Standalone web search and several unused utility endpoints are gone. Save your SerpApi, Serper and Tavily keys before upgrading. Chat providers still offer their own web search.
+- Standalone web search, speech recognition and several unused utility endpoints are gone. Save your SerpApi, Serper and Tavily keys before upgrading. Chat providers still offer their own web search.
 - The CORS proxy, the Edge and Google Translate TTS providers and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
 - OniTavern no longer runs machine learning models itself: the local models of Character Expressions, Image Captioning and Vector Storage are gone, and so are the System, Kokoro and SpeechT5 voices of text to speech. These features now use an API or a model server you run, such as Ollama or llama.cpp, and start unset on a fresh install.
 - `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.

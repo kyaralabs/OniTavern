@@ -15,7 +15,7 @@ const { commit } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..
 const REFERENCES_ROOT = path.join(CACHE_ROOT, 'reference');
 
 /** Where the checkout of the reference commit is, once {@link prepareReference} has run. */
-export const REFERENCE_DIRECTORY = path.join(REFERENCES_ROOT, commit + '-without-translate-moving-ui');
+export const REFERENCE_DIRECTORY = path.join(REFERENCES_ROOT, commit + '-without-translate-moving-ui-speech');
 
 /**
  * Makes the checkout of the reference commit and installs its dependencies, unless that is done already.
@@ -72,6 +72,18 @@ deepl:
             "internal_language": "en",
             "provider": "google",
             "auto_mode": "none"
+        },
+`,
+    );
+    removeDefault(
+        'default/content/settings.json',
+        `        "speech_recognition": {
+            "currentProvider": "None",
+            "messageMode": "append",
+            "messageMappingText": "",
+            "messageMapping": [],
+            "messageMappingEnabled": false,
+            "None": {}
         },
 `,
     );

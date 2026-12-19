@@ -5,6 +5,13 @@ describe('routes retired since the reference commit', () => {
     const servers = usePair();
 
     test.for([
+        ['/api/openai/transcribe-audio', 400],
+        ['/api/openai/chutes/transcribe-audio', 400],
+        ['/api/openai/groq/transcribe-audio', 400],
+        ['/api/openai/mistral/transcribe-audio', 400],
+        ['/api/openai/zai/transcribe-audio', 400],
+        ['/api/backends/kobold/transcribe-audio', 400],
+        ['/api/speech/elevenlabs/recognize', 400],
         ['/api/backends/chat-completions/process', 400],
         ['/api/characters/edit-attribute', 400],
         ['/api/worldinfo/list', 200],

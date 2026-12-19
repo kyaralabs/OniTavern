@@ -1,9 +1,8 @@
 import { Buffer } from 'node:buffer';
-import fs from 'node:fs';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
-import { createRouter, getBody, getUpload, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { forwardFetchResponse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
@@ -305,49 +304,6 @@ router.post('/elevenlabs/voices/add', async (c) => {
         }
 
         const responseJson = await response.json();
-        return sendJson(c, responseJson);
-    } catch (error) {
-        console.error(error);
-        return sendStatus(c, 500);
-    }
-});
-
-router.post('/elevenlabs/recognize', async (c) => {
-    try {
-        const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
-        if (!apiKey) {
-            console.warn('ElevenLabs API key not found');
-            return sendStatus(c, 400);
-        }
-
-        const file = getUpload(c);
-        if (!file) {
-            console.warn('No audio file found');
-            return sendStatus(c, 400);
-        }
-
-        console.info('Processing audio file with ElevenLabs', file.path);
-        const formData = new FormData();
-        formData.append('file', await fs.openAsBlob(file.path, { type: 'audio/wav' }), 'audio.wav');
-        formData.append('model_id', getBody(c).model);
-
-        const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
-            method: 'POST',
-            headers: {
-                'xi-api-key': apiKey,
-            },
-            body: formData,
-        });
-
-        if (!response.ok) {
-            const text = await response.text();
-            console.warn(`ElevenLabs speech recognition failed: HTTP ${response.status} - ${text}`);
-            return sendStatus(c, 500);
-        }
-
-        fs.unlinkSync(file.path);
-        const responseJson = await response.json();
-        console.debug('ElevenLabs speech recognition response:', responseJson);
         return sendJson(c, responseJson);
     } catch (error) {
         console.error(error);

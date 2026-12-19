@@ -29,7 +29,6 @@ POST /api/backends/chat-completions/multimodal-models/workers_ai: empty 200, tex
 POST /api/backends/chat-completions/multimodal-models/xai: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/backends/chat-completions/status: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/kobold/embed: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/backends/kobold/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backgrounds/all: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/backgrounds/delete: empty 500, texts 400, numbers 500, addresses 400, no token 403
 POST /api/backgrounds/folders: empty 200, texts 200, numbers 200, addresses 200, no token 403
@@ -102,20 +101,15 @@ POST /api/ollama/download: empty 400, texts 500, numbers 500, addresses 500 (ask
 POST /api/openai/caption-image: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/openai/chutes/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/chutes/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/openai/chutes/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/openai/custom/generate-voice: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/openai/electronhub/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/electronhub/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-image: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-video: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/openai/groq/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/openai/mistral/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/openai/nanogpt/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/siliconflow/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/openai/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/openai/workers-ai/models/embedding: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/openai/zai/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/openrouter/credits: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openrouter/image/generate: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openrouter/models/embedding: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
@@ -199,7 +193,6 @@ POST /api/settings/restore-snapshot: empty 400, texts 400, numbers 500, addresse
 POST /api/settings/save: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/speech/elevenlabs/history: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/speech/elevenlabs/history-audio: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/speech/elevenlabs/recognize: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/speech/elevenlabs/synthesize: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/speech/elevenlabs/voice-settings: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/speech/elevenlabs/voices: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403

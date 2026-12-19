@@ -23,7 +23,6 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
         for (const route of ['voices', 'voice-settings', 'synthesize', 'history', 'history-audio', 'voices/add']) {
             await visitor.same({ path: `/api/speech/elevenlabs/${route}`, json: { voiceId: 'v', request: {} } }, 400);
         }
-        await visitor.same({ path: '/api/speech/elevenlabs/recognize', form: new FormData() }, 400);
         await visitor.same({ path: '/api/speech/pollinations/generate', json: { text: 'Hi' } }, 400);
         expect(await asked()).toEqual([]);
     });
@@ -214,37 +213,10 @@ describe('speech: the voices of Pollinations and of ElevenLabs', () => {
         await visitor.same({ path: add, json }, 500);
     });
 
-    test('ElevenLabs: a sound is written down', async () => {
-        const visitor = await servers.open();
-        await giveKeys(visitor);
-        const recognize = '/api/speech/elevenlabs/recognize';
-        /** @type {() => FormData} */
-        const sound = () => {
-            const form = new FormData();
-            form.set('model', 'scribe_v1');
-            form.set('avatar', new Blob([WAV]), 'sound.wav');
-            return form;
-        };
-
-        servers.pair.answerOutbound(provider({ 'POST /v1/speech-to-text': [200, { text: 'Hi' }] }));
-        expect((await visitor.same({ path: recognize, form: sound() }, 200)).json).toEqual({ text: 'Hi' });
-        const [first] = await servers.pair.sameOutbound();
-        expect(first.body).toContain('name="model_id"\r\n\r\nscribe_v1');
-        expect(first.body).toContain(WAV.toString());
-
-        const noSound = new FormData();
-        noSound.set('model', 'scribe_v1');
-        await visitor.same({ path: recognize, form: noSound }, 400);
-        await visitor.same({ path: recognize, json: { model: 'scribe_v1' } }, 400);
-        servers.pair.answerOutbound(provider({ 'POST /v1/speech-to-text': [500, { detail: 'No.' }] }));
-        await visitor.same({ path: recognize, form: sound() }, 500);
-    });
-
     // Requests that ask the provider nothing, so that the server which has the route asks as little as the other.
     test('a doubled slash after the name of the provider reaches no route', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/api/speech//elevenlabs/recognize', json: {} }, 400);
-        await visitor.same({ path: '/api/speech/elevenlabs//recognize', json: {} }, 404);
+        await visitor.same({ path: '/api/speech//elevenlabs/history-audio', json: {} }, 400);
         await visitor.same({ path: '/api/speech/elevenlabs//history-audio', json: {} }, 404);
     });
 });
