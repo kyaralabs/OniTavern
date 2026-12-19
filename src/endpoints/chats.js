@@ -4,12 +4,12 @@ import path from 'node:path';
 import readline from 'node:readline';
 import process from 'node:process';
 
-import express from 'express';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import _ from 'lodash';
 
-import validateAvatarUrlMiddleware from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 import {
     getConfigValue,
     humanizedDateTime,
@@ -523,7 +523,8 @@ export async function getChatInfo(pathToFile, additionalData = {}, withMetadata 
     });
 }
 
-export const router = express.Router();
+export const router = createRouter();
+const validateAvatarUrl = validateFileName('avatar_url');
 
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error
 class IntegrityMismatchError extends Error {
@@ -562,46 +563,49 @@ export async function trySaveChat(chatData, filePath, skipIntegrityCheck = false
     getBackupFunction(handle, cardName)(backupDirectory, cardName, jsonlData);
 }
 
-router.post('/save', validateAvatarUrlMiddleware, async function (request, response) {
+/** @param {import('../routing.js').Context} c */
+function groupChatFile(c) {
+    const id = getBody(c)?.id;
+    return id ? path.join(getUser(c).directories.groupChats, sanitize(`${id}.jsonl`)) : null;
+}
+
+/**
+ * @param {import('../routing.js').Context} c
+ * @param {boolean} group Whether the route saves a group chat
+ */
+async function saveChat(c, group) {
     try {
-        const handle = request.user.profile.handle;
-        const cardName = String(request.body.avatar_url).replace('.png', '');
-        const chatData = request.body.chat;
-        const chatFileName = `${String(request.body.file_name)}.jsonl`;
-        const chatFilePath = path.join(request.user.directories.chats, cardName, sanitize(chatFileName));
-        if (!isPathUnderParent(request.user.directories.chats, chatFilePath)) {
-            return response.sendStatus(400);
+        const body = getBody(c);
+        const { directories, profile } = getUser(c);
+        const name = group ? String(body?.id) : String(body.avatar_url).replace('.png', '');
+        const file = group
+            ? groupChatFile(c)
+            : path.join(directories.chats, name, sanitize(`${String(body.file_name)}.jsonl`));
+        if (!file || (!group && !isPathUnderParent(directories.chats, file))) {
+            return sendStatus(c, 400);
+        }
+        if (!Array.isArray(body.chat)) {
+            return send(c, { error: "The request's body.chat is not an array." }, 400);
         }
 
-        if (Array.isArray(chatData)) {
-            await trySaveChat(
-                chatData,
-                chatFilePath,
-                request.body.force,
-                handle,
-                cardName,
-                request.user.directories.backups,
-            );
-            return response.send({ ok: true });
-        } else {
-            return response.status(400).send({ error: "The request's body.chat is not an array." });
-        }
+        await trySaveChat(body.chat, file, body.force, profile.handle, name, directories.backups);
+        return send(c, { ok: true });
     } catch (error) {
         if (error instanceof IntegrityMismatchError) {
             console.error(error.message);
-            return response.status(400).send({ error: 'integrity' });
+            return send(c, { error: 'integrity' }, 400);
         }
         console.error(error);
-        return response
-            .status(500)
-            .send({ error: 'An error has occurred, see the console logs for more information.' });
+        return send(c, { error: 'An error has occurred, see the console logs for more information.' }, 500);
     }
-});
+}
+
+router.post('/save', validateAvatarUrl, (c) => saveChat(c, false));
 
 /**
  * Gets the chat as an object.
  * @param {string} chatFilePath The full chat file path.
- * @returns {Array}} If the chatFilePath cannot be read, this will return [].
+ * @returns {Array} If the chatFilePath cannot be read, this will return [].
  */
 export function getChatData(chatFilePath) {
     let chatData = [];
@@ -618,90 +622,87 @@ export function getChatData(chatFilePath) {
     return chatData;
 }
 
-router.post('/get', validateAvatarUrlMiddleware, function (request, response) {
+router.post('/get', validateAvatarUrl, (c) => {
     try {
-        const dirName = String(request.body.avatar_url).replace('.png', '');
-        const directoryPath = path.join(request.user.directories.chats, dirName);
-        if (!isPathUnderParent(request.user.directories.chats, directoryPath)) {
-            return response.sendStatus(400);
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        const dirName = String(body.avatar_url).replace('.png', '');
+        const directoryPath = path.join(directories.chats, dirName);
+        if (!isPathUnderParent(directories.chats, directoryPath)) {
+            return sendStatus(c, 400);
         }
-        const chatDirExists = fs.existsSync(directoryPath);
-
-        //if no chat dir for the character is found, make one with the character name
-        if (!chatDirExists) {
+        if (!fs.existsSync(directoryPath)) {
             fs.mkdirSync(directoryPath);
-            return response.send({});
+            return send(c, {});
         }
 
-        if (!request.body.file_name) {
-            return response.send({});
+        if (!body.file_name) {
+            return send(c, {});
         }
 
-        const chatFileName = `${String(request.body.file_name)}.jsonl`;
+        const chatFileName = `${String(body.file_name)}.jsonl`;
         const chatFilePath = path.join(directoryPath, sanitize(chatFileName));
 
-        return response.send(getChatData(chatFilePath));
+        return send(c, getChatData(chatFilePath));
     } catch (error) {
         console.error(error);
-        return response.send({});
+        return send(c, {});
     }
 });
 
-router.post('/rename', validateAvatarUrlMiddleware, async function (request, response) {
+router.post('/rename', validateAvatarUrl, (c) => {
     try {
-        if (!request.body || !request.body.original_file || !request.body.renamed_file) {
-            return response.sendStatus(400);
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        if (!body?.original_file || !body.renamed_file) {
+            return sendStatus(c, 400);
         }
 
-        const pathToFolder = request.body.is_group
-            ? request.user.directories.groupChats
-            : path.join(request.user.directories.chats, String(request.body.avatar_url).replace('.png', ''));
-        if (!request.body.is_group && !isPathUnderParent(request.user.directories.chats, pathToFolder)) {
-            return response.sendStatus(400);
+        const pathToFolder = body.is_group
+            ? directories.groupChats
+            : path.join(directories.chats, String(body.avatar_url).replace('.png', ''));
+        if (!body.is_group && !isPathUnderParent(directories.chats, pathToFolder)) {
+            return sendStatus(c, 400);
         }
-        const pathToOriginalFile = path.join(pathToFolder, sanitize(request.body.original_file));
-        const pathToRenamedFile = path.join(pathToFolder, sanitize(request.body.renamed_file));
+        const pathToOriginalFile = path.join(pathToFolder, sanitize(body.original_file));
+        const pathToRenamedFile = path.join(pathToFolder, sanitize(body.renamed_file));
         const sanitizedFileName = path.parse(pathToRenamedFile).name;
         console.debug('Old chat name', pathToOriginalFile);
         console.debug('New chat name', pathToRenamedFile);
 
         if (!fs.existsSync(pathToOriginalFile) || fs.existsSync(pathToRenamedFile)) {
             console.error('Either Source or Destination files are not available');
-            return response.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         fs.copyFileSync(pathToOriginalFile, pathToRenamedFile);
         fs.unlinkSync(pathToOriginalFile);
         console.info('Successfully renamed chat file.');
-        return response.send({ ok: true, sanitizedFileName });
+        return send(c, { ok: true, sanitizedFileName });
     } catch (error) {
         console.error('Error renaming chat file:', error);
-        return response.status(500).send({ error: true });
+        return send(c, { error: true }, 500);
     }
 });
 
-router.post('/delete', validateAvatarUrlMiddleware, function (request, response) {
+router.post('/delete', validateAvatarUrl, (c) => {
     try {
-        if (!path.extname(request.body.chatfile)) {
-            request.body.chatfile += '.jsonl';
+        const body = getBody(c);
+        const { directories } = getUser(c);
+        const dirName = String(body.avatar_url).replace('.png', '');
+        const chatFileName = path.extname(body.chatfile) ? body.chatfile : `${body.chatfile}.jsonl`;
+        const chatFilePath = path.join(directories.chats, dirName, sanitize(chatFileName));
+        if (!isPathUnderParent(directories.chats, chatFilePath)) {
+            return sendStatus(c, 400);
         }
-
-        const dirName = String(request.body.avatar_url).replace('.png', '');
-        const chatFileName = String(request.body.chatfile);
-        const chatFilePath = path.join(request.user.directories.chats, dirName, sanitize(chatFileName));
-        if (!isPathUnderParent(request.user.directories.chats, chatFilePath)) {
-            return response.sendStatus(400);
-        }
-        //Return success if the file was deleted.
         if (tryDeleteFile(chatFilePath)) {
-            return response.send({ ok: true });
-        } else {
-            console.error('The chat file was not deleted.');
-            return response.sendStatus(400);
+            return send(c, { ok: true });
         }
+        console.error('The chat file was not deleted.');
+        return sendStatus(c, 400);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
@@ -730,88 +731,94 @@ async function exportChatAsText(filename) {
     }
 }
 
-router.post('/export', validateAvatarUrlMiddleware, async function (request, response) {
-    if (!request.body.file || (!request.body.avatar_url && request.body.is_group === false)) {
-        return response.sendStatus(400);
+router.post('/export', validateAvatarUrl, async (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    if (!body.file || (!body.avatar_url && body.is_group === false)) {
+        return sendStatus(c, 400);
     }
-    const pathToFolder = request.body.is_group
-        ? request.user.directories.groupChats
-        : path.join(request.user.directories.chats, String(request.body.avatar_url).replace('.png', ''));
-    const filename = path.join(pathToFolder, sanitize(request.body.file));
-    if (!request.body.is_group && !isPathUnderParent(request.user.directories.chats, filename)) {
-        return response.sendStatus(400);
+    const pathToFolder = body.is_group
+        ? directories.groupChats
+        : path.join(directories.chats, String(body.avatar_url).replace('.png', ''));
+    const filename = path.join(pathToFolder, sanitize(body.file));
+    if (!body.is_group && !isPathUnderParent(directories.chats, filename)) {
+        return sendStatus(c, 400);
     }
-    const exportfilename = request.body.exportfilename;
+    const exportfilename = body.exportfilename;
     if (!fs.existsSync(filename)) {
         const errorMessage = {
             message: `Could not find JSONL file to export. Source chat file: ${filename}.`,
         };
         console.error(errorMessage.message);
-        return response.status(404).json(errorMessage);
+        return sendJson(c, errorMessage, 404);
     }
     try {
-        const result =
-            request.body.format === 'jsonl' ? fs.readFileSync(filename, 'utf8') : await exportChatAsText(filename);
+        const result = body.format === 'jsonl' ? fs.readFileSync(filename, 'utf8') : await exportChatAsText(filename);
         if (result === null) {
-            return response.status(400).json({
-                message: 'A chat record could not be read as text. Export as JSONL to keep the original file.',
-            });
+            return sendJson(
+                c,
+                {
+                    message: 'A chat record could not be read as text. Export as JSONL to keep the original file.',
+                },
+                400,
+            );
         }
         console.info(`Chat exported as ${exportfilename}`);
-        return response.json({ message: `Chat saved to ${exportfilename}`, result });
+        return sendJson(c, { message: `Chat saved to ${exportfilename}`, result });
     } catch (err) {
         console.error('Chat export failed.', err);
-        return response
-            .status(500)
-            .json({ message: `Could not read JSONL file to export. Source chat file: ${filename}.` });
+        return sendJson(c, { message: `Could not read JSONL file to export. Source chat file: ${filename}.` }, 500);
     }
 });
 
-router.post('/group/import', function (request, response) {
+router.post('/group/import', (c) => {
     try {
-        const filedata = request.file;
+        const { directories } = getUser(c);
+        const upload = getUpload(c);
 
-        if (!filedata) {
-            return response.sendStatus(400);
+        if (!upload) {
+            return sendStatus(c, 400);
         }
 
         const chatname = humanizedDateTime();
-        const pathToUpload = path.join(filedata.destination, filedata.filename);
-        const pathToNewFile = path.join(request.user.directories.groupChats, `${chatname}.jsonl`);
-        fs.copyFileSync(pathToUpload, pathToNewFile);
-        fs.unlinkSync(pathToUpload);
-        return response.send({ res: chatname });
+        const pathToNewFile = path.join(directories.groupChats, `${chatname}.jsonl`);
+        fs.copyFileSync(upload.path, pathToNewFile);
+        fs.unlinkSync(upload.path);
+        return send(c, { res: chatname });
     } catch (error) {
         console.error(error);
-        return response.send({ error: true });
+        return send(c, { error: true });
     }
 });
 
-router.post('/import', validateAvatarUrlMiddleware, function (request, response) {
-    if (!request.body) return response.sendStatus(400);
+router.post('/import', validateAvatarUrl, (c) => {
+    const body = getBody(c);
+    const { directories } = getUser(c);
+    const upload = getUpload(c);
+    if (!body) return sendStatus(c, 400);
 
-    const format = request.body.file_type;
-    if (request.file && format !== 'json' && format !== 'jsonl') {
-        fs.unlinkSync(request.file.path);
-        return response.sendStatus(400);
+    const format = body.file_type;
+    if (upload && format !== 'json' && format !== 'jsonl') {
+        fs.unlinkSync(upload.path);
+        return sendStatus(c, 400);
     }
 
-    const avatarUrl = request.body.avatar_url.replace('.png', '');
-    const characterName = sanitize(request.body.character_name) || 'Character';
-    const userName = sanitize(request.body.user_name) || 'User';
+    const avatarUrl = body.avatar_url.replace('.png', '');
+    const characterName = sanitize(body.character_name) || 'Character';
+    const userName = sanitize(body.user_name) || 'User';
     const fileNames = [];
 
-    if (!request.file) {
-        return response.sendStatus(400);
+    if (!upload) {
+        return sendStatus(c, 400);
     }
 
-    const directoryPath = path.join(request.user.directories.chats, avatarUrl);
-    if (!isPathUnderParent(request.user.directories.chats, directoryPath)) {
-        return response.sendStatus(400);
+    const directoryPath = path.join(directories.chats, avatarUrl);
+    if (!isPathUnderParent(directories.chats, directoryPath)) {
+        return sendStatus(c, 400);
     }
 
     try {
-        const pathToUpload = request.file.path;
+        const pathToUpload = upload.path;
         const data = fs.readFileSync(pathToUpload, 'utf8');
 
         if (format === 'json') {
@@ -839,7 +846,7 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
             } else {
                 // Unknown format
                 console.error('Incorrect chat format .json');
-                return response.send({ error: true });
+                return send(c, { error: true });
             }
 
             const handleChat = (chat) => {
@@ -868,7 +875,7 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
                 jsonData.chat_metadata !== undefined
             )) {
                 console.error('Incorrect chat format .jsonl');
-                return response.send({ error: true });
+                return send(c, { error: true });
             }
 
             // Do a tiny bit of work to import Chub Chat data
@@ -892,109 +899,56 @@ router.post('/import', validateAvatarUrlMiddleware, function (request, response)
             }
             fs.unlinkSync(pathToUpload);
         }
-        return response.send({ res: true, fileNames });
+        return send(c, { res: true, fileNames });
     } catch (error) {
         console.error(error);
-        return response.send({ error: true });
+        return send(c, { error: true });
     }
 });
 
-router.post('/group/get', (request, response) => {
-    if (!request.body || !request.body.id) {
-        return response.sendStatus(400);
-    }
-
-    const id = request.body.id;
-    const chatFilePath = path.join(request.user.directories.groupChats, sanitize(`${id}.jsonl`));
-
-    return response.send(getChatData(chatFilePath));
+router.post('/group/get', (c) => {
+    const file = groupChatFile(c);
+    return file ? send(c, getChatData(file)) : sendStatus(c, 400);
 });
 
-router.post('/group/info', async (request, response) => {
+router.post('/group/info', async (c) => {
     try {
-        if (!request.body || !request.body.id) {
-            return response.sendStatus(400);
-        }
-
-        const id = request.body.id;
-        const chatFilePath = path.join(request.user.directories.groupChats, sanitize(`${id}.jsonl`));
-
-        const chatInfo = await getChatInfo(chatFilePath);
-        return response.send(chatInfo);
+        const file = groupChatFile(c);
+        return file ? send(c, await getChatInfo(file)) : sendStatus(c, 400);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/group/delete', (request, response) => {
+router.post('/group/delete', (c) => {
     try {
-        if (!request.body || !request.body.id) {
-            return response.sendStatus(400);
+        const file = groupChatFile(c);
+        if (!file) return sendStatus(c, 400);
+        if (tryDeleteFile(file)) {
+            return send(c, { ok: true });
         }
-
-        const id = request.body.id;
-        const chatFilePath = path.join(request.user.directories.groupChats, sanitize(`${id}.jsonl`));
-
-        //Return success if the file was deleted.
-        if (tryDeleteFile(chatFilePath)) {
-            return response.send({ ok: true });
-        } else {
-            console.error('The group chat file was not deleted.');
-            return response.sendStatus(400);
-        }
+        console.error('The group chat file was not deleted.');
+        return sendStatus(c, 400);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/group/save', async function (request, response) {
+router.post('/group/save', (c) => saveChat(c, true));
+
+router.post('/search', validateAvatarUrl, async (c) => {
     try {
-        if (!request.body || !request.body.id) {
-            return response.sendStatus(400);
-        }
-
-        const id = request.body.id;
-        const handle = request.user.profile.handle;
-        const chatFilePath = path.join(request.user.directories.groupChats, sanitize(`${id}.jsonl`));
-        const chatData = request.body.chat;
-
-        if (Array.isArray(chatData)) {
-            await trySaveChat(
-                chatData,
-                chatFilePath,
-                request.body.force,
-                handle,
-                String(id),
-                request.user.directories.backups,
-            );
-            return response.send({ ok: true });
-        } else {
-            return response.status(400).send({ error: "The request's body.chat is not an array." });
-        }
-    } catch (error) {
-        if (error instanceof IntegrityMismatchError) {
-            console.error(error.message);
-            return response.status(400).send({ error: 'integrity' });
-        }
-        console.error(error);
-        return response
-            .status(500)
-            .send({ error: 'An error has occurred, see the console logs for more information.' });
-    }
-});
-
-router.post('/search', validateAvatarUrlMiddleware, async function (request, response) {
-    try {
-        const { query, avatar_url, group_id } = request.body;
+        const { directories } = getUser(c);
+        const { query, avatar_url, group_id } = getBody(c);
 
         /** @type {string[]} */
         let chatFiles = [];
 
         if (group_id) {
             // Find group's chat IDs first
-            const groupDir = path.join(request.user.directories.groups);
+            const groupDir = directories.groups;
             const groupFiles = fs.readdirSync(groupDir).filter((file) => path.extname(file) === '.json');
 
             let targetGroup;
@@ -1011,21 +965,21 @@ router.post('/search', validateAvatarUrlMiddleware, async function (request, res
             }
 
             if (!Array.isArray(targetGroup?.chats)) {
-                return response.send([]);
+                return send(c, []);
             }
 
             // Find group chat files for given group ID
-            const groupChatsDir = path.join(request.user.directories.groupChats);
+            const groupChatsDir = directories.groupChats;
             chatFiles = targetGroup.chats
                 .map((chatId) => path.join(groupChatsDir, `${chatId}.jsonl`))
                 .filter((fileName) => fs.existsSync(fileName));
         } else {
             // Regular character chat directory
             const character_name = avatar_url.replace('.png', '');
-            const directoryPath = path.join(request.user.directories.chats, character_name);
+            const directoryPath = path.join(directories.chats, character_name);
 
             if (!fs.existsSync(directoryPath)) {
-                return response.send([]);
+                return send(c, []);
             }
 
             chatFiles = fs
@@ -1095,29 +1049,31 @@ router.post('/search', validateAvatarUrlMiddleware, async function (request, res
             }
         }
 
-        return response.send(results);
+        return send(c, results);
     } catch (error) {
         console.error('Chat search error:', error);
-        return response.status(500).json({ error: 'Search failed' });
+        return sendJson(c, { error: 'Search failed' }, 500);
     }
 });
 
-router.post('/recent', async function (request, response) {
+router.post('/recent', async (c) => {
     try {
+        const body = getBody(c);
+        const { directories } = getUser(c);
         /** @typedef {{pngFile?: string, groupId?: string, filePath: string, mtime: number}} ChatFile */
         /** @type {ChatFile[]} */
         const allChatFiles = [];
         /** @typedef {{file_name: string, avatar?: string, group?: string}} PinnedChat */
         /** @type {PinnedChat[]} */
-        const pinnedChats = Array.isArray(request.body.pinned) ? request.body.pinned : [];
+        const pinnedChats = Array.isArray(body.pinned) ? body.pinned : [];
 
         const getCharacterChatFiles = async () => {
-            const pngDirents = await fs.promises.readdir(request.user.directories.characters, { withFileTypes: true });
+            const pngDirents = await fs.promises.readdir(directories.characters, { withFileTypes: true });
             const pngFiles = pngDirents.filter((e) => e.isFile() && path.extname(e.name) === '.png').map((e) => e.name);
 
             for (const pngFile of pngFiles) {
                 const chatsDirectory = pngFile.replace('.png', '');
-                const pathToChats = path.join(request.user.directories.chats, chatsDirectory);
+                const pathToChats = path.join(directories.chats, chatsDirectory);
                 if (!fs.existsSync(pathToChats)) {
                     continue;
                 }
@@ -1136,20 +1092,20 @@ router.post('/recent', async function (request, response) {
         };
 
         const getGroupChatFiles = async () => {
-            const groupDirents = await fs.promises.readdir(request.user.directories.groups, { withFileTypes: true });
+            const groupDirents = await fs.promises.readdir(directories.groups, { withFileTypes: true });
             const groups = groupDirents
                 .filter((e) => e.isFile() && path.extname(e.name) === '.json')
                 .map((e) => e.name);
 
             for (const group of groups) {
                 try {
-                    const groupPath = path.join(request.user.directories.groups, group);
+                    const groupPath = path.join(directories.groups, group);
                     const groupContents = await fs.promises.readFile(groupPath, 'utf8');
                     const groupData = JSON.parse(groupContents);
 
                     if (Array.isArray(groupData.chats)) {
                         for (const chat of groupData.chats) {
-                            const filePath = path.join(request.user.directories.groupChats, `${chat}.jsonl`);
+                            const filePath = path.join(directories.groupChats, `${chat}.jsonl`);
                             if (!fs.existsSync(filePath)) {
                                 continue;
                             }
@@ -1165,11 +1121,11 @@ router.post('/recent', async function (request, response) {
         };
 
         const getRootChatFiles = async () => {
-            const dirents = await fs.promises.readdir(request.user.directories.chats, { withFileTypes: true });
+            const dirents = await fs.promises.readdir(directories.chats, { withFileTypes: true });
             const chatFiles = dirents.filter((e) => e.isFile() && path.extname(e.name) === '.jsonl').map((e) => e.name);
 
             for (const file of chatFiles) {
-                const filePath = path.join(request.user.directories.chats, file);
+                const filePath = path.join(directories.chats, file);
                 const stats = await fs.promises.stat(filePath);
                 allChatFiles.push({ filePath, mtime: stats.mtimeMs });
             }
@@ -1177,7 +1133,7 @@ router.post('/recent', async function (request, response) {
 
         await Promise.allSettled([getCharacterChatFiles(), getGroupChatFiles(), getRootChatFiles()]);
 
-        const max = parseInt(request.body.max ?? Number.MAX_SAFE_INTEGER) + pinnedChats.length;
+        const max = parseInt(body.max ?? Number.MAX_SAFE_INTEGER) + pinnedChats.length;
         const isPinned = (/** @type {ChatFile} */ chatFile) =>
             pinnedChats.some(
                 (p) =>
@@ -1196,7 +1152,7 @@ router.post('/recent', async function (request, response) {
             })
             .slice(0, max);
         const jsonFilesPromise = recentChats.map((file) => {
-            const withMetadata = !!request.body.metadata;
+            const withMetadata = !!body.metadata;
             return file.groupId
                 ? getChatInfo(file.filePath, { group: file.groupId }, withMetadata)
                 : getChatInfo(file.filePath, { avatar: file.pngFile }, withMetadata);
@@ -1207,9 +1163,9 @@ router.post('/recent', async function (request, response) {
             .map((x) => x.value);
         const validFiles = chatData.filter((i) => i.file_name);
 
-        return response.send(validFiles);
+        return send(c, validFiles);
     } catch (error) {
         console.error(error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
