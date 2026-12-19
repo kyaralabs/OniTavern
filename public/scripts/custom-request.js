@@ -3,6 +3,7 @@ import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '
 import { extractReasoningFromData } from './reasoning.js';
 import {
     getStreamingReply,
+    getChatCompletionErrorMessage,
     tryParseStreamingError,
     createGenerationParameters,
     settingsToUpdate,
@@ -120,7 +121,7 @@ export class ChatCompletionService {
         if (!data.stream) {
             const json = await response.json();
             if (!response.ok || json.error) {
-                throw new Error(String(json.error?.message || 'Response not OK'));
+                throw new Error(getChatCompletionErrorMessage(json, response));
             }
 
             if (!extractData) {
@@ -229,9 +230,6 @@ export class ChatCompletionService {
 
         // apply preset overrides
         preset = { ...preset, ...overridePreset };
-
-        // Fix any fields before converting to settings
-        preset.bias_preset_selected = preset.bias_presets !== undefined ? preset.bias_preset_selected : undefined; // presets might have bias_preset_selected but not bias_presets, but settings need both or neither.
 
         // Convert from preset to ChatCompletionSettings
         const settings = structuredClone(oai_settings);

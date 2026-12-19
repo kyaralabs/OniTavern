@@ -139,3 +139,4 @@ export {
     gzip,
     sha256,
 };
+export { estimateTokenCount, sliceByTokens } from 'tokenx';

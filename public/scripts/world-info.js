@@ -65,7 +65,7 @@ import { extension_settings, getContext } from './extensions.js';
 import { NOTE_MODULE_NAME, metadata_keys, shouldWIAddPrompt } from './authors-note.js';
 import { isMobile } from './RossAscends-mods.js';
 import { FILTER_TYPES, FilterHelper } from './filters.js';
-import { getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { power_user } from './power-user.js';
 import { getTagKeyForEntity } from './tags.js';
 import { debounce_timeout, GENERATION_TYPE_TRIGGERS } from './constants.js';
@@ -3982,8 +3982,8 @@ export async function getWorldEntry(name, data, entry) {
 
         // Content
         const counter = editTemplate.find('.world_entry_form_token_counter');
-        const countTokensDebounced = debounce(async function (counter, value) {
-            const numberOfTokens = await getTokenCountAsync(value);
+        const countTokensDebounced = debounce(function (counter, value) {
+            const numberOfTokens = getTokenCount(value);
             $(counter).text(numberOfTokens);
         }, debounce_timeout.relaxed);
         const contentInputId = `world_entry_content_${entry.uid}`;
@@ -5485,7 +5485,7 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         }
 
         let newContent = '';
-        const textToScanTokens = await getTokenCountAsync(allActivatedText);
+        const textToScanTokens = getTokenCount(allActivatedText);
 
         filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanState, timedEffects);
 
@@ -5536,7 +5536,7 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
             entry.content = substituteParams(entry.content);
             newContent += `${entry.content}\n`;
 
-            if (!entry.ignoreBudget && textToScanTokens + (await getTokenCountAsync(newContent)) >= budget) {
+            if (!entry.ignoreBudget && textToScanTokens + getTokenCount(newContent) >= budget) {
                 if (!token_budget_overflowed) {
                     console.debug('[WI] --- BUDGET OVERFLOW CHECK ---');
                     if (world_info_overflow_alert) {

@@ -4,7 +4,7 @@ import { t } from './i18n.js';
 import { callGenericPopup, Popup, POPUP_RESULT, POPUP_TYPE } from './popup.js';
 import { power_user } from './power-user.js';
 import { isMobile } from './RossAscends-mods.js';
-import { getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { addLongPressEvent, clamp, copyText, timestampToMoment } from './utils.js';
 import {
     chat,
@@ -148,7 +148,7 @@ async function openSwipePicker(messageId) {
                 const swipeInfo = Array.isArray(message.swipe_info) ? message.swipe_info[index] : null;
                 const sendDate = swipeInfo?.send_date ? timestampToMoment(swipeInfo.send_date).format('lll') : '';
                 const previewText = swipeText.replace(/\s+/g, ' ').trim();
-                const tokenCount = swipeInfo?.extra?.token_count ?? (await getTokenCountAsync(swipeText, 0));
+                const tokenCount = swipeInfo?.extra?.token_count ?? getTokenCount(swipeText);
                 const canDeleteSwipe = canDeleteSwipeFromPicker(index);
                 const swipeDetails = [];
 

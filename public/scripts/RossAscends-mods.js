@@ -25,9 +25,9 @@ import { power_user, send_on_enter_options } from './power-user.js';
 import { selected_group, is_group_generating, openGroupById } from './group-chats.js';
 import { getTagKeyForEntity, applyTagsOnCharacterSelect } from './tags.js';
 import { SECRET_KEYS, secret_state } from './secrets.js';
-import { debounce, getStringHash, isValidUrl } from './utils.js';
+import { debounce, isValidUrl } from './utils.js';
 import { chat_completion_sources, oai_settings, POLLINATIONS_ENDPOINT } from './openai.js';
-import { getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { debounce_timeout, SWIPE_SOURCE } from './constants.js';
 
 import { Popup } from './popup.js';
@@ -49,7 +49,6 @@ var SelectedCharacterTab = document.getElementById('rm_button_selected_ch');
 
 var connection_made = false;
 var retry_delay = 500;
-let counterNonce = Date.now();
 
 const observerConfig = { childList: true, subtree: true };
 const countTokensDebounced = debounce(RA_CountCharTokens, debounce_timeout.relaxed);
@@ -203,18 +202,12 @@ $('#character_popup').on('input', function () {
     countTokensDebounced();
 });
 //function:
-export async function RA_CountCharTokens() {
-    counterNonce = Date.now();
-    const counterNonceLocal = counterNonce;
+export function RA_CountCharTokens() {
     let total_tokens = 0;
     let permanent_tokens = 0;
 
     const tokenCounters = document.querySelectorAll('[data-token-counter]');
     for (const tokenCounter of tokenCounters) {
-        if (counterNonceLocal !== counterNonce) {
-            return;
-        }
-
         const counter = $(tokenCounter);
         const input = $(document.getElementById(counter.data('token-counter')));
         const isPermanent = counter.data('token-permanent') === true;
@@ -225,31 +218,10 @@ export async function RA_CountCharTokens() {
             continue;
         }
 
-        if (!value) {
-            input.data('last-value-hash', '');
-            counter.text(0);
-            continue;
-        }
-
-        const valueHash = getStringHash(value);
-
-        if (input.data('last-value-hash') === valueHash) {
-            total_tokens += Number(counter.text());
-            permanent_tokens += isPermanent ? Number(counter.text()) : 0;
-        } else {
-            // We substitute macro for existing characters, but not for the character being created
-            const valueToCount = menu_type === 'create' ? value : substituteParams(value);
-            const tokens = await getTokenCountAsync(valueToCount);
-
-            if (counterNonceLocal !== counterNonce) {
-                return;
-            }
-
-            counter.text(tokens);
-            total_tokens += tokens;
-            permanent_tokens += isPermanent ? tokens : 0;
-            input.data('last-value-hash', valueHash);
-        }
+        const tokens = getTokenCount(value && menu_type !== 'create' ? substituteParams(value) : value);
+        counter.text(tokens);
+        total_tokens += tokens;
+        if (isPermanent) permanent_tokens += tokens;
     }
 
     // Warn if total tokens exceeds the limit of half the max context

@@ -67,13 +67,12 @@ import {
     isDataURL,
     isUuid,
     isValidUrl,
-    parseJsonFile,
     resetScrollHeight,
     stringFormat,
     textValueMatcher,
-    uuidv4,
 } from './utils.js';
-import { countTokensOpenAIAsync, getTokenizerModel } from './tokenizers.js';
+import { removeLogitBias } from './removed-sources.js';
+import { getTokenCount, messageTokens, inputBudget, retryBudget } from './tokenizers.js';
 import { isMobile } from './RossAscends-mods.js';
 import { saveLogprobsForActiveMessage } from './logprobs.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
@@ -101,7 +100,6 @@ export {
     setOpenAIMessageExamples,
     setupChatCompletionPromptManager,
     sendOpenAIRequest,
-    TokenHandler,
     IdentifierNotFoundError,
     Message,
     MessageCollection,
@@ -121,19 +119,9 @@ const default_new_chat_prompt = '[Start a new Chat]';
 const default_new_group_chat_prompt = '[Start a new group chat. Group members: {{group}}]';
 const default_new_example_chat_prompt = '[Example Chat]';
 const default_continue_nudge_prompt = '[Continue your last message without repeating its original content.]';
-const default_bias = 'Default (none)';
 const default_personality_format = '{{personality}}';
 const default_scenario_format = '{{scenario}}';
 const default_group_nudge_prompt = '[Write the next reply only as {{char}}.]';
-const default_bias_presets = {
-    [default_bias]: [],
-    'Anti-bond': [
-        { id: '22154f79-dd98-41bc-8e34-87015d6a0eaf', text: ' bond', value: -50 },
-        { id: '8ad2d5c4-d8ef-49e4-bc5e-13e7f4690e0f', text: ' future', value: -50 },
-        { id: '52a4b280-0956-4940-ac52-4111f83e4046', text: ' bonding', value: -50 },
-        { id: 'e63037c7-c9d1-4724-ab2d-7756008b433b', text: ' connection', value: -25 },
-    ],
-};
 
 const max_2k = 2047;
 const max_4k = 4095;
@@ -183,7 +171,6 @@ const textCompletionModels = [
     'code-search-ada-code-001',
 ];
 
-let biasCache = undefined;
 export let model_list = [];
 
 export const chat_completion_sources = {
@@ -376,7 +363,6 @@ export const settingsToUpdate = {
     new_group_chat_prompt: ['#newgroupchat_prompt_textarea', 'new_group_chat_prompt', false, false],
     new_example_chat_prompt: ['#newexamplechat_prompt_textarea', 'new_example_chat_prompt', false, false],
     continue_nudge_prompt: ['#continue_nudge_prompt_textarea', 'continue_nudge_prompt', false, false],
-    bias_preset_selected: ['#openai_logit_bias_preset', 'bias_preset_selected', false, false],
     reverse_proxy: ['#openai_reverse_proxy', 'reverse_proxy', false, true],
     wi_format: ['#wi_format_textarea', 'wi_format', false, false],
     scenario_format: ['#scenario_format_textarea', 'scenario_format', false, false],
@@ -438,8 +424,6 @@ const default_settings = {
     new_group_chat_prompt: default_new_group_chat_prompt,
     new_example_chat_prompt: default_new_example_chat_prompt,
     continue_nudge_prompt: default_continue_nudge_prompt,
-    bias_preset_selected: default_bias,
-    bias_presets: default_bias_presets,
     wi_format: default_wi_format,
     group_nudge_prompt: default_group_nudge_prompt,
     scenario_format: default_scenario_format,
@@ -743,8 +727,6 @@ function setupChatCompletionPromptManager(openAiSettings) {
         }
     };
 
-    promptManager.tokenHandler = tokenHandler;
-
     promptManager.init(configuration, openAiSettings);
     promptManager.render(false);
 
@@ -920,8 +902,16 @@ async function populationInjectionPrompts(prompts, messages) {
  * @param type
  * @param cyclePrompt
  */
-async function populateChatHistory(messages, prompts, chatCompletion, type = null, cyclePrompt = null) {
+async function populateChatHistory(
+    messages,
+    prompts,
+    chatCompletion,
+    type = null,
+    cyclePrompt = null,
+    messageExamples = [],
+) {
     if (!prompts.has('chatHistory')) {
+        populateDialogueExamples(prompts, chatCompletion, messageExamples);
         return;
     }
 
@@ -929,14 +919,14 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
 
     // Reserve budget for new chat message
     const newChat = selected_group ? oai_settings.new_group_chat_prompt : oai_settings.new_chat_prompt;
-    const newChatMessage = await Message.createAsync('system', substituteParams(newChat), 'newMainChat');
+    const newChatMessage = new Message('system', substituteParams(newChat), 'newMainChat');
     chatCompletion.reserveBudget(newChatMessage);
 
     // Reserve budget for group nudge
     let groupNudgeMessage = null;
     const noGroupNudgeTypes = ['impersonate'];
     if (selected_group && prompts.has('groupNudge') && !noGroupNudgeTypes.includes(type)) {
-        groupNudgeMessage = await Message.fromPromptAsync(prompts.get('groupNudge'));
+        groupNudgeMessage = Message.fromPrompt(prompts.get('groupNudge'));
         chatCompletion.reserveBudget(groupNudgeMessage);
     }
 
@@ -956,18 +946,18 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         if (continueMessageIndex >= 0) {
             const continueMessage = messages.splice(continueMessageIndex, 1)[0];
             const prompt = new Prompt(continueMessage);
-            const chatMessage = await Message.fromPromptAsync(promptManager.preparePrompt(prompt));
+            const chatMessage = Message.fromPrompt(promptManager.preparePrompt(prompt));
             continueMessageCollection.add(chatMessage);
         }
         const continueNudgePrompt = new Prompt(promptObject);
         const preparedNudgePrompt = promptManager.preparePrompt(continueNudgePrompt);
-        const continueNudgeMessage = await Message.fromPromptAsync(preparedNudgePrompt);
+        const continueNudgeMessage = Message.fromPrompt(preparedNudgePrompt);
         continueMessageCollection.add(continueNudgeMessage);
         chatCompletion.reserveBudget(continueMessageCollection);
     }
 
     const lastChatPrompt = messages[messages.length - 1];
-    const message = await Message.createAsync('user', oai_settings.send_if_empty, 'emptyUserMessageReplacement');
+    const message = new Message('user', oai_settings.send_if_empty, 'emptyUserMessageReplacement');
     if (
         lastChatPrompt &&
         lastChatPrompt.role === 'assistant' &&
@@ -989,19 +979,27 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
 
     // Insert chat messages as long as there is budget available
     const chatPool = [...messages].reverse();
+    // Fit depth-zero injections and the latest user turn before pinned examples.
+    const newest = chatPool.findIndex((message) => !message.injected);
+    const requiredEnd = chatPool[newest]?.role === 'user' ? newest : -1;
+    let examplesPending = true;
     for (let index = 0; index < chatPool.length; index++) {
+        if (index > requiredEnd && power_user.pin_examples && examplesPending) {
+            populateDialogueExamples(prompts, chatCompletion, messageExamples);
+            examplesPending = false;
+        }
         const chatPrompt = chatPool[index];
 
         // We do not want to mutate the prompt
         const prompt = new Prompt(chatPrompt);
         prompt.identifier = `chatHistory-${messages.length - index}`;
-        const chatMessage = await Message.fromPromptAsync(promptManager.preparePrompt(prompt));
+        const chatMessage = Message.fromPrompt(promptManager.preparePrompt(prompt));
 
         if (promptManager.serviceSettings.names_behavior === character_names_behavior.COMPLETION && prompt.name) {
             const messageName = promptManager.isValidName(prompt.name)
                 ? prompt.name
                 : promptManager.sanitizeName(prompt.name);
-            await chatMessage.setName(messageName);
+            chatMessage.setName(messageName);
         }
 
         /**
@@ -1094,20 +1092,12 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
                 }
                 return clone;
             });
-            const toolCallMessage = await Message.createAsync(
-                chatMessage.role,
-                undefined,
-                'toolCall-' + chatMessage.identifier,
-            );
-            const toolResultMessages = await Promise.all(
-                invocations
-                    .slice()
-                    .reverse()
-                    .map((invocation) =>
-                        Message.createAsync('tool', invocation.result || '[No content]', invocation.id),
-                    ),
-            );
-            await toolCallMessage.setToolCalls(invocations, includeSignature, includeToolReasoning);
+            const toolCallMessage = new Message(chatMessage.role, undefined, 'toolCall-' + chatMessage.identifier);
+            const toolResultMessages = invocations
+                .slice()
+                .reverse()
+                .map((invocation) => new Message('tool', invocation.result || '[No content]', invocation.id));
+            toolCallMessage.setToolCalls(invocations, includeSignature, includeToolReasoning);
             if (chatCompletion.canAffordAll([toolCallMessage, ...toolResultMessages])) {
                 for (const resultMessage of toolResultMessages) {
                     chatCompletion.insertAtStart(resultMessage, 'chatHistory');
@@ -1124,12 +1114,16 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
             chatMessage.signature = chatPrompt.signature;
         }
 
-        if (chatCompletion.canAfford(chatMessage)) {
+        if (index <= requiredEnd) chatCompletion.checkTokenBudget(chatMessage, 'your latest message');
+        if (index <= requiredEnd || chatCompletion.canAfford(chatMessage)) {
+            chatMessage.optionalHistory = index > requiredEnd && !chatPrompt.injected;
             chatCompletion.insertAtStart(chatMessage, 'chatHistory');
         } else {
             break;
         }
     }
+
+    if (examplesPending) populateDialogueExamples(prompts, chatCompletion, messageExamples);
 
     // Insert and free new chat
     chatCompletion.freeBudget(newChatMessage);
@@ -1155,18 +1149,14 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
  * @param {ChatCompletion} chatCompletion - An instance of ChatCompletion class that will be populated with the prompts.
  * @param {Object[]} messageExamples - Array containing all message examples.
  */
-async function populateDialogueExamples(prompts, chatCompletion, messageExamples) {
+function populateDialogueExamples(prompts, chatCompletion, messageExamples) {
     if (!prompts.has('dialogueExamples')) {
         return;
     }
 
     chatCompletion.add(new MessageCollection('dialogueExamples'), prompts.index('dialogueExamples'));
     if (Array.isArray(messageExamples) && messageExamples.length) {
-        const newExampleChat = await Message.createAsync(
-            'system',
-            substituteParams(oai_settings.new_example_chat_prompt),
-            'newChat',
-        );
+        const newExampleChat = new Message('system', substituteParams(oai_settings.new_example_chat_prompt), 'newChat');
         for (const dialogue of [...messageExamples]) {
             const dialogueIndex = messageExamples.indexOf(dialogue);
             const chatMessages = [];
@@ -1177,8 +1167,8 @@ async function populateDialogueExamples(prompts, chatCompletion, messageExamples
                 const content = prompt.content || '';
                 const identifier = `dialogueExamples ${dialogueIndex}-${promptIndex}`;
 
-                const chatMessage = await Message.createAsync(role, content, identifier);
-                await chatMessage.setName(prompt.name);
+                const chatMessage = new Message(role, content, identifier);
+                chatMessage.setName(prompt.name);
                 chatMessages.push(chatMessage);
             }
 
@@ -1249,7 +1239,7 @@ async function populateChatCompletion(
     { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples },
 ) {
     // Helper function for preparing a prompt, that already exists within the prompt collection, for completion
-    const addToChatCompletion = async (source, target = null) => {
+    const addToChatCompletion = (source, target = null) => {
         // We need the prompts array to determine a position for the source.
         if (false === prompts.has(source)) return;
 
@@ -1267,31 +1257,31 @@ async function populateChatCompletion(
 
         const index = target ? prompts.index(target) : prompts.index(source);
         const collection = new MessageCollection(source);
-        const message = await Message.fromPromptAsync(prompt);
+        const message = Message.fromPrompt(prompt);
         collection.add(message);
         chatCompletion.add(collection, index);
     };
 
     chatCompletion.reserveBudget(3); // every reply is primed with <|start|>assistant<|message|>
     // Character and world information
-    await addToChatCompletion('worldInfoBefore');
-    await addToChatCompletion('main');
-    await addToChatCompletion('worldInfoAfter');
-    await addToChatCompletion('charDescription');
-    await addToChatCompletion('charPersonality');
-    await addToChatCompletion('scenario');
-    await addToChatCompletion('personaDescription');
+    addToChatCompletion('worldInfoBefore');
+    addToChatCompletion('main');
+    addToChatCompletion('worldInfoAfter');
+    addToChatCompletion('charDescription');
+    addToChatCompletion('charPersonality');
+    addToChatCompletion('scenario');
+    addToChatCompletion('personaDescription');
 
     // Collection of control prompts that will always be positioned last
     chatCompletion.setOverriddenPrompts(prompts.overriddenPrompts);
     const controlPrompts = new MessageCollection('controlPrompts');
 
-    const impersonateMessage = (await Message.fromPromptAsync(prompts.get('impersonate'))) ?? null;
+    const impersonateMessage = Message.fromPrompt(prompts.get('impersonate')) ?? null;
     if (type === 'impersonate') controlPrompts.add(impersonateMessage);
 
     // Add quiet prompt to control prompts
     // This should always be last, even in control prompts. Add all further control prompts BEFORE this prompt
-    const quietPromptMessage = (await Message.fromPromptAsync(prompts.get('quietPrompt'))) ?? null;
+    const quietPromptMessage = Message.fromPrompt(prompts.get('quietPrompt')) ?? null;
     if (quietPromptMessage && quietPromptMessage.content) {
         if (isImageInliningSupported() && quietImage) {
             await quietPromptMessage.addImage(quietImage);
@@ -1318,18 +1308,18 @@ async function populateChatCompletion(
         }, []);
 
     for (const identifier of [...systemPrompts, ...userRelativePrompts]) {
-        await addToChatCompletion(identifier);
+        addToChatCompletion(identifier);
     }
 
     // Add enhance definition instruction
-    if (prompts.has('enhanceDefinitions')) await addToChatCompletion('enhanceDefinitions');
+    if (prompts.has('enhanceDefinitions')) addToChatCompletion('enhanceDefinitions');
 
     // Bias
-    if (bias && bias.trim().length) await addToChatCompletion('bias');
+    if (bias && bias.trim().length) addToChatCompletion('bias');
 
-    const injectToMain = async (/** @type {Prompt} */ prompt, /** @type {string|number} */ position) => {
+    const injectToMain = (/** @type {Prompt} */ prompt, /** @type {string|number} */ position) => {
         if (chatCompletion.has('main')) {
-            const message = await Message.fromPromptAsync(prompt);
+            const message = Message.fromPrompt(prompt);
             chatCompletion.insert(message, 'main', position);
         } else {
             // Convert the relative prompt to an injection and place it relative to main prompt
@@ -1355,23 +1345,21 @@ async function populateChatCompletion(
         if (prompts.has(key)) {
             const prompt = prompts.get(key);
             if (prompt.position) {
-                await injectToMain(prompt, prompt.position);
+                injectToMain(prompt, prompt.position);
             }
         }
     }
 
     // Other relative extension prompts
     for (const prompt of prompts.collection.filter((p) => p.extension && p.position)) {
-        await injectToMain(prompt, prompt.position);
+        injectToMain(prompt, prompt.position);
     }
 
     // Pre-allocation of tokens for tool data
     if (ToolManager.canPerformToolCalls(type)) {
         const toolData = {};
         await ToolManager.registerFunctionToolsOpenAI(toolData);
-        const toolMessage = [{ role: 'user', content: JSON.stringify(toolData) }];
-        const toolTokens = await tokenHandler.countAsync(toolMessage);
-        chatCompletion.reserveBudget(toolTokens);
+        chatCompletion.reserveBudget(messageTokens({ role: 'user', content: JSON.stringify(toolData) }));
     }
 
     // Displace the message to be continued from its original position before performing in-chat injections
@@ -1384,10 +1372,8 @@ async function populateChatCompletion(
         const assistantPrefill =
             isAssistantRole && supportsAssistantPrefill ? substituteParams(oai_settings.assistant_prefill) : '';
         const messageContent = [assistantPrefill, chatMessage.content].filter((x) => x).join('\n\n');
-        const continueMessage = await Message.createAsync(chatMessage.role, messageContent, 'continuePrefill');
-        chatMessage.name &&
-            namesInCompletion &&
-            (await continueMessage.setName(promptManager.sanitizeName(chatMessage.name)));
+        const continueMessage = new Message(chatMessage.role, messageContent, 'continuePrefill');
+        chatMessage.name && namesInCompletion && continueMessage.setName(promptManager.sanitizeName(chatMessage.name));
         controlPrompts.add(continueMessage);
         chatCompletion.reserveBudget(continueMessage);
     }
@@ -1395,14 +1381,7 @@ async function populateChatCompletion(
     // Add in-chat injections
     messages = await populationInjectionPrompts(absolutePrompts, messages);
 
-    // Decide whether dialogue examples should always be added
-    if (power_user.pin_examples) {
-        await populateDialogueExamples(prompts, chatCompletion, messageExamples);
-        await populateChatHistory(messages, prompts, chatCompletion, type, cyclePrompt);
-    } else {
-        await populateChatHistory(messages, prompts, chatCompletion, type, cyclePrompt);
-        await populateDialogueExamples(prompts, chatCompletion, messageExamples);
-    }
+    await populateChatHistory(messages, prompts, chatCompletion, type, cyclePrompt, messageExamples);
 
     chatCompletion.freeBudget(controlPrompts);
     if (controlPrompts.collection.length) chatCompletion.add(controlPrompts);
@@ -1625,7 +1604,7 @@ async function preparePromptsForChatCompletion({
  * @param {object[]} content.messages - An array of messages to be used as chat history.
  * @param {string[]} content.messageExamples - An array of messages to be used as dialogue examples.
  * @param dryRun - Whether this is a live call or not.
- * @returns {Promise<(any[]|boolean)[]>} An array where the first element is the prepared chat and the second element is a boolean flag.
+ * @returns {Promise<[any[], object | false]>} Prepared chat and counts by prompt.
  */
 export async function prepareOpenAIMessages(
     {
@@ -1686,9 +1665,8 @@ export async function prepareOpenAIMessages(
         });
     } catch (error) {
         if (error instanceof TokenBudgetExceededError) {
-            toastr.error(t`Mandatory prompts exceed the context size.`);
-            chatCompletion.log('Mandatory prompts exceed the context size.');
-            promptManager.error = t`Not enough free tokens for mandatory prompts. Raise your token limit or disable custom prompts.`;
+            promptManager.error = error.message;
+            if (!dryRun) toastr.error(error.message, undefined, { escapeHtml: true });
         } else if (error instanceof InvalidCharacterNameError) {
             toastr.warning(t`An error occurred while counting tokens: Invalid character name`);
             chatCompletion.log('Invalid character name');
@@ -1702,12 +1680,13 @@ export async function prepareOpenAIMessages(
             chatCompletion.log(error.stack);
             chatCompletion.log('----------------------------------------------------');
         }
+        if (!dryRun) throw error;
     } finally {
         // Pass chat completion to prompt manager for inspection
         promptManager.setChatCompletion(chatCompletion);
 
         if (oai_settings.squash_system_messages && dryRun == false) {
-            await chatCompletion.squashSystemMessages();
+            chatCompletion.squashSystemMessages();
         }
 
         // All information is up-to-date, render.
@@ -1722,7 +1701,7 @@ export async function prepareOpenAIMessages(
     openai_messages_count =
         chat.filter((x) => !x?.tool_calls && ['user', 'assistant', 'tool'].includes(x?.role)).length || 0;
 
-    return [chat, promptManager.tokenHandler.counts];
+    return [chat, promptManager.tokenCounts];
 }
 
 /**
@@ -1734,10 +1713,17 @@ export async function prepareOpenAIMessages(
  * @param {Response} response Fetch response
  * @returns {string} Error message to display and throw
  */
-function getChatCompletionErrorMessage(data, response) {
+export function getChatCompletionErrorMessage(data, response) {
     const error = data?.error ?? data?.detail?.error;
     const message = typeof error === 'string' ? error : error?.message || error?.code || error?.type;
-    return String(message || (!response.ok && response.statusText) || t`Unknown error`);
+    return String(
+        message ||
+            data?.message ||
+            (typeof data?.detail === 'string' && data.detail) ||
+            (typeof data === 'string' && data) ||
+            (!response.ok && response.statusText) ||
+            t`Unknown error`,
+    );
 }
 
 /**
@@ -1748,35 +1734,19 @@ function getChatCompletionErrorMessage(data, response) {
  * @param {boolean?} [options.quiet=false] Suppress toast messages
  */
 export function tryParseStreamingError(response, decoded, { quiet = false } = {}) {
+    let data;
     try {
-        const data = JSON.parse(decoded);
-
-        if (!data) {
-            return;
-        }
-
-        checkQuotaError(data, { quiet });
-        checkModerationError(data, { quiet });
-
-        // these do not throw correctly (equiv to Error("[object Object]"))
-        // if trying to fix "[object Object]" displayed to users, start here
-
-        if (data.error) {
-            !quiet && toastr.error(getChatCompletionErrorMessage(data, response), 'Chat Completion API');
-            throw new Error(data);
-        }
-
-        if (data.message) {
-            !quiet && toastr.error(data.message, 'Chat Completion API');
-            throw new Error(data);
-        }
-
-        if (data.detail) {
-            !quiet && toastr.error(getChatCompletionErrorMessage(data, response), 'Chat Completion API');
-            throw new Error(data);
-        }
+        data = JSON.parse(decoded);
     } catch {
-        // No JSON. Do nothing.
+        if (response.ok) return;
+        data = decoded;
+    }
+    checkQuotaError(data, { quiet });
+    checkModerationError(data, { quiet });
+    if (!response.ok || data?.error || data?.detail || typeof data?.message === 'string') {
+        const message = getChatCompletionErrorMessage(data, response);
+        if (!quiet) toastr.error(message, 'Chat Completion API', { escapeHtml: true });
+        throw new Error(message);
     }
 }
 
@@ -1794,11 +1764,10 @@ function checkQuotaError(data, { quiet = false } = {}) {
     }
 
     if (data.quota_error) {
+        if (!quiet && data.error?.message) toastr.error(data.error.message, 'Quota exceeded', { escapeHtml: true });
         !quiet && renderTemplateAsync('quotaError').then((html) => Popup.show.text('Quota Error', html));
 
-        // this does not throw correctly (equiv to Error("[object Object]"))
-        // if trying to fix "[object Object]" displayed to users, start here
-        throw new Error(data);
+        throw new Error(data.error?.message || data.message || 'Quota exceeded');
     }
 }
 
@@ -2915,16 +2884,6 @@ export async function createGenerationParameters(settings, model, type, messages
         chat_completion_sources.CHUTES,
     ];
 
-    // Sources that support logit bias
-    const logitBiasSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.OPENROUTER,
-        chat_completion_sources.ELECTRONHUB,
-        chat_completion_sources.CHUTES,
-        chat_completion_sources.CUSTOM,
-    ];
-
     // Sources that support "n" parameter for multi-swipe
     const multiswipeSources = [
         chat_completion_sources.OPENAI,
@@ -2945,21 +2904,6 @@ export async function createGenerationParameters(settings, model, type, messages
         !noMultiSwipeTypes.includes(type) &&
         multiswipeSources.includes(settings.chat_completion_source);
 
-    let logit_bias = {};
-    if (
-        settings.bias_preset_selected &&
-        logitBiasSources.includes(settings.chat_completion_source) &&
-        Array.isArray(settings.bias_presets[settings.bias_preset_selected]) &&
-        settings.bias_presets[settings.bias_preset_selected].length
-    ) {
-        logit_bias = biasCache || (await calculateLogitBias());
-        biasCache = logit_bias;
-    }
-
-    if (Object.keys(logit_bias).length === 0) {
-        logit_bias = undefined;
-    }
-
     const generate_data = {
         type: type,
         messages: messages,
@@ -2970,7 +2914,6 @@ export async function createGenerationParameters(settings, model, type, messages
         top_p: Number(settings.top_p_openai),
         max_tokens: settings.openai_max_tokens,
         stream: stream,
-        logit_bias: logit_bias,
         stop: getCustomStoppingStrings(openai_max_stop_strings),
         chat_completion_source: settings.chat_completion_source,
         n: canMultiSwipe ? settings.n : undefined,
@@ -3018,10 +2961,9 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.logprobs = 5;
     }
 
-    // Remove logit bias/logprobs/stop-strings if not supported by the model
+    // Remove logprobs/stop-strings if not supported by the model
     const isVision = (m) => ['gpt', 'vision'].every((x) => typeof m === 'string' && m.includes(x));
     if (gptSources.includes(settings.chat_completion_source) && isVision(model)) {
-        delete generate_data.logit_bias;
         delete generate_data.stop;
         delete generate_data.logprobs;
     }
@@ -3111,7 +3053,6 @@ export async function createGenerationParameters(settings, model, type, messages
     // https://console.groq.com/docs/openai
     if (settings.chat_completion_source === chat_completion_sources.GROQ) {
         delete generate_data.logprobs;
-        delete generate_data.logit_bias;
         delete generate_data.top_logprobs;
         delete generate_data.n;
     }
@@ -3186,7 +3127,6 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.seed = settings.seed >= 1 ? Number(settings.seed) : undefined;
         generate_data.top_p = Math.max(Number(settings.top_p_openai), 0.001);
         delete generate_data.n;
-        delete generate_data.logit_bias;
     }
 
     // https://docs.nano-gpt.com/api-reference/endpoint/chat-completion#temperature-&-nucleus
@@ -3224,7 +3164,6 @@ export async function createGenerationParameters(settings, model, type, messages
         delete generate_data.logprobs;
         delete generate_data.top_logprobs;
         delete generate_data.stop;
-        delete generate_data.logit_bias;
         delete generate_data.temperature;
         delete generate_data.top_p;
         delete generate_data.frequency_penalty;
@@ -3252,14 +3191,12 @@ export async function createGenerationParameters(settings, model, type, messages
         } else if (/gpt-5\.(1|2|3|4)/.test(model) && !/chat-latest/.test(model) && !generate_data.reasoning_effort) {
             delete generate_data.frequency_penalty;
             delete generate_data.presence_penalty;
-            delete generate_data.logit_bias;
             delete generate_data.stop;
         } else {
             delete generate_data.temperature;
             delete generate_data.top_p;
             delete generate_data.frequency_penalty;
             delete generate_data.presence_penalty;
-            delete generate_data.logit_bias;
             delete generate_data.stop;
         }
     }
@@ -3296,6 +3233,8 @@ export async function createGenerationParameters(settings, model, type, messages
     return { generate_data, stream, canMultiSwipe };
 }
 
+const promptParts = new WeakMap();
+
 /**
  * Send a chat completion request to backend
  * @param {string} type Request type (impersonate, quiet, continue, etc)
@@ -3305,7 +3244,7 @@ export async function createGenerationParameters(settings, model, type, messages
  * @returns {Promise<unknown>}
  * @throws {Error}
  */
-async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } = {}) {
+async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, itemized = null, depth = 0 } = {}) {
     // Provide default abort signal
     if (!signal) {
         signal = new AbortController().signal;
@@ -3321,75 +3260,136 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
     );
     await eventSource.emit(event_types.CHAT_COMPLETION_SETTINGS_READY, generate_data);
 
-    const generate_url = '/api/backends/chat-completions/generate';
-    const response = await fetch(generate_url, {
-        method: 'POST',
-        body: JSON.stringify(generate_data),
-        headers: getRequestHeaders(),
-        signal: signal,
-    });
+    let canRetry = !depth && !generate_data.messages.some((m) => m.tool_calls || m.role === 'tool');
 
-    if (!response.ok) {
-        tryParseStreamingError(response, await response.text());
-        throw new Error(`Got response status ${response.status}`);
-    }
-    if (stream) {
-        const eventStream = getEventSourceStream();
-        response.body.pipeThrough(eventStream);
-        const reader = eventStream.readable.getReader();
-        return async function* streamData() {
-            let text = '';
-            const swipes = [];
-            const toolCalls = [];
-            const state = { reasoning: '', images: [], signature: '', toolSignatures: {} };
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) return;
-                const rawData = value.data;
-                if (rawData === '[DONE]') return;
-                tryParseStreamingError(response, rawData);
-                const parsed = JSON.parse(rawData);
-
-                if (canMultiSwipe && Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
-                    const swipeIndex = parsed.choices[0].index - 1;
-                    // FIXME: state.reasoning should be an array to support multi-swipe
-                    swipes[swipeIndex] =
-                        (swipes[swipeIndex] || '') + getStreamingReply(parsed, state, { overrideShowThoughts: false });
-                } else {
-                    text += getStreamingReply(parsed, state);
+    // Retry only the transport. Re-entering Generate would replay macros,
+    // World Info activation, extension hooks and the user's send.
+    function retry(message) {
+        const parts = generate_data.messages;
+        const estimate = 3 + parts.reduce((total, part) => total + (promptParts.get(part)?.tokens ?? 0), 0);
+        const budget = retryBudget(message, estimate, generate_data.max_tokens ?? generate_data.max_completion_tokens);
+        if (budget !== null && canRetry && !signal.aborted) {
+            canRetry = false;
+            let removed = 0;
+            const shorter = parts.filter((part) => {
+                const info = promptParts.get(part);
+                if (!info?.optional || estimate - removed <= budget) return true;
+                removed += info.tokens;
+                return false;
+            });
+            if (removed) {
+                generate_data.messages = shorter;
+                if (itemized) {
+                    itemized.rawPrompt = shorter;
+                    itemized.oaiConversationTokens -= removed;
+                    itemized.oaiTotalTokens -= removed;
                 }
-
-                ToolManager.parseToolCalls(toolCalls, parsed, state.toolSignatures);
-
-                yield {
-                    text,
-                    swipes: swipes,
-                    logprobs: parseChatCompletionLogprobs(parsed),
-                    toolCalls: toolCalls,
-                    state: state,
-                };
+                toastr.info(message, t`Retrying without older messages`, { escapeHtml: true });
+                return;
             }
-        };
-    } else {
-        const data = await response.json();
-
-        checkQuotaError(data);
-        checkModerationError(data);
-
-        if (data.error) {
-            const message = getChatCompletionErrorMessage(data, response);
-            toastr.error(message, t`API returned an error`);
-            throw new Error(message);
         }
+        toastr.error(message, budget === null ? t`API returned an error` : t`Lower the context size and try again`, {
+            escapeHtml: true,
+        });
+        throw new Error(message);
+    }
 
-        if (type !== 'quiet') {
-            const logprobs = parseChatCompletionLogprobs(data);
-            // Delay is required to allow the active message to be updated to
-            // the one we are generating (happens right after sendOpenAIRequest)
-            delay(1).then(() => saveLogprobsForActiveMessage(logprobs, null));
+    return request();
+
+    async function request() {
+        const generate_url = '/api/backends/chat-completions/generate';
+        const response = await fetch(generate_url, {
+            method: 'POST',
+            body: JSON.stringify(generate_data),
+            headers: getRequestHeaders(),
+            signal: signal,
+        });
+
+        if (!response.ok) {
+            const text = await response.text();
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch {
+                data = text;
+            }
+            retry(getChatCompletionErrorMessage(data, response));
+            return request();
         }
+        if (stream) {
+            const eventStream = getEventSourceStream();
+            response.body.pipeThrough(eventStream);
+            const reader = eventStream.readable.getReader();
+            return async function* streamData() {
+                let text = '';
+                const swipes = [];
+                const toolCalls = [];
+                const state = { reasoning: '', images: [], signature: '', toolSignatures: {} };
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) return;
+                    const rawData = value.data;
+                    if (rawData === '[DONE]') return;
+                    const parsed = JSON.parse(rawData);
+                    if (parsed.error || parsed.detail || typeof parsed.message === 'string') {
+                        await reader.cancel();
+                        retry(getChatCompletionErrorMessage(parsed, response));
+                        const next = await request();
+                        yield* next();
+                        return;
+                    }
 
-        return data;
+                    if (canMultiSwipe && Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
+                        const swipeIndex = parsed.choices[0].index - 1;
+                        // FIXME: state.reasoning should be an array to support multi-swipe
+                        swipes[swipeIndex] =
+                            (swipes[swipeIndex] || '') +
+                            getStreamingReply(parsed, state, { overrideShowThoughts: false });
+                    } else {
+                        text += getStreamingReply(parsed, state);
+                    }
+
+                    ToolManager.parseToolCalls(toolCalls, parsed, state.toolSignatures);
+                    if (
+                        text ||
+                        state.reasoning ||
+                        state.images.length ||
+                        swipes.some(Boolean) ||
+                        toolCalls.length ||
+                        parsed?.choices?.[0]?.delta?.tool_calls ||
+                        parsed?.content_block?.type === 'tool_use'
+                    )
+                        canRetry = false;
+
+                    yield {
+                        text,
+                        swipes: swipes,
+                        logprobs: parseChatCompletionLogprobs(parsed),
+                        toolCalls: toolCalls,
+                        state: state,
+                    };
+                }
+            };
+        } else {
+            const data = await response.json();
+
+            checkQuotaError(data);
+            checkModerationError(data);
+
+            if (data.error || data.detail) {
+                retry(getChatCompletionErrorMessage(data, response));
+                return request();
+            }
+
+            if (type !== 'quiet') {
+                const logprobs = parseChatCompletionLogprobs(data);
+                // Delay is required to allow the active message to be updated to
+                // the one we are generating (happens right after sendOpenAIRequest)
+                delay(1).then(() => saveLogprobsForActiveMessage(logprobs, null));
+            }
+
+            return data;
+        }
     }
 }
 
@@ -3620,88 +3620,6 @@ function parseOpenAITextLogprobs(logprobs) {
     });
 }
 
-async function calculateLogitBias() {
-    const body = JSON.stringify(oai_settings.bias_presets[oai_settings.bias_preset_selected]);
-    let result;
-
-    try {
-        const reply = await fetch(`/api/backends/chat-completions/bias?model=${getTokenizerModel()}`, {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body,
-        });
-
-        result = await reply.json();
-    } catch (err) {
-        result = {};
-        console.error(err);
-    }
-    return result;
-}
-
-class TokenHandler {
-    /**
-     * @param {(messages: object[] | object, full?: boolean) => Promise<number>} countTokenAsyncFn Function to count tokens
-     */
-    constructor(countTokenAsyncFn) {
-        this.countTokenAsyncFn = countTokenAsyncFn;
-        this.counts = {
-            start_chat: 0,
-            prompt: 0,
-            bias: 0,
-            nudge: 0,
-            jailbreak: 0,
-            impersonate: 0,
-            examples: 0,
-            conversation: 0,
-        };
-    }
-
-    getCounts() {
-        return this.counts;
-    }
-
-    resetCounts() {
-        Object.keys(this.counts).forEach((key) => (this.counts[key] = 0));
-    }
-
-    setCounts(counts) {
-        this.counts = counts;
-    }
-
-    uncount(value, type) {
-        this.counts[type] -= value;
-    }
-
-    /**
-     * Count tokens for a message or messages.
-     * @param {object|any[]} messages Messages to count tokens for
-     * @param {boolean} [full] Count full tokens
-     * @param {string} [type] Identifier for the token count
-     * @returns {Promise<number>} The token count
-     */
-    async countAsync(messages, full, type) {
-        const token_count = await this.countTokenAsyncFn(messages, full);
-        this.counts[type] += token_count;
-
-        return token_count;
-    }
-
-    getTokensForIdentifier(identifier) {
-        return this.counts[identifier] ?? 0;
-    }
-
-    getTotal() {
-        return Object.values(this.counts).reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
-    }
-
-    log() {
-        console.table({ ...this.counts, total: this.getTotal() });
-    }
-}
-
-const tokenHandler = new TokenHandler(countTokensOpenAIAsync);
-
 // Thrown by ChatCompletion when a requested prompt couldn't be found.
 class IdentifierNotFoundError extends Error {
     constructor(identifier) {
@@ -3713,7 +3631,11 @@ class IdentifierNotFoundError extends Error {
 // Thrown by ChatCompletion when the token budget is unexpectedly exceeded
 class TokenBudgetExceededError extends Error {
     constructor(identifier = '') {
-        super(`Token budged exceeded. Message: ${identifier}`);
+        super(
+            'The required prompt (' +
+                identifier +
+                ') exceeds the configured context. Increase context or shorten the prompt.',
+        );
         this.name = 'TokenBudgetExceeded';
     }
 }
@@ -3731,6 +3653,7 @@ class InvalidCharacterNameError extends Error {
  */
 class Message {
     static tokensPerImage = 85;
+    optionalHistory = false;
 
     /** @type {number} */
     tokens;
@@ -3754,7 +3677,6 @@ class Message {
      * @param {string} role - The role of the entity creating the message.
      * @param {string} content - The actual content of the message.
      * @param {string} identifier - A unique identifier for the message.
-     * @private Don't use this constructor directly. Use createAsync instead.
      */
     constructor(role, content, identifier) {
         this.identifier = identifier;
@@ -3766,24 +3688,7 @@ class Message {
             this.role = 'system';
         }
 
-        this.tokens = 0;
-    }
-
-    /**
-     * Create a new Message instance.
-     * @param {string} role
-     * @param {string} content
-     * @param {string} identifier
-     * @returns {Promise<Message>} Message instance
-     */
-    static async createAsync(role, content, identifier) {
-        const message = new Message(role, content, identifier);
-
-        if (typeof message.content === 'string' && message.content.length > 0) {
-            message.tokens = await tokenHandler.countAsync({ role: message.role, content: message.content });
-        }
-
-        return message;
+        this.tokens = content ? messageTokens({ role: this.role, content }) : 0;
     }
 
     /**
@@ -3791,9 +3696,8 @@ class Message {
      * @param {import('./tool-calling.js').ToolInvocation[]} invocations - The tool invocations to reconstruct the message from.
      * @param {boolean} includeSignature Whether to include the signature in the tool calls.
      * @param {boolean} includeReasoning Whether to include plaintext reasoning fallback.
-     * @returns {Promise<void>}
      */
-    async setToolCalls(invocations, includeSignature, includeReasoning = false) {
+    setToolCalls(invocations, includeSignature, includeReasoning = false) {
         this.tool_calls = invocations.map((i) => ({
             id: i.id,
             type: 'function',
@@ -3806,7 +3710,7 @@ class Message {
         const fallbackReasoning =
             invocations.find((i) => typeof i.reasoning === 'string' && i.reasoning.length > 0)?.reasoning || null;
         this.reasoning = includeReasoning ? fallbackReasoning : null;
-        this.tokens = await tokenHandler.countAsync({
+        this.tokens = messageTokens({
             role: this.role,
             tool_calls: JSON.stringify(this.tool_calls),
             ...(this.reasoning ? { reasoning: this.reasoning } : {}),
@@ -3816,11 +3720,10 @@ class Message {
     /**
      * Add a name to the message.
      * @param {string} name Name to set for the message.
-     * @returns {Promise<void>}
      */
-    async setName(name) {
+    setName(name) {
         this.name = name;
-        this.tokens = await tokenHandler.countAsync({ role: this.role, content: this.content, name: this.name });
+        this.tokens += name ? 1 + getTokenCount(name) : 0;
     }
 
     /**
@@ -4006,13 +3909,13 @@ class Message {
     }
 
     /**
-     * Create a new Message instance from a prompt asynchronously.
+     * Create a new Message instance from a prompt.
      * @static
      * @param {Object} prompt - The prompt object.
-     * @returns {Promise<Message>} A new instance of Message.
+     * @returns {Message} A new instance of Message.
      */
-    static fromPromptAsync(prompt) {
-        return Message.createAsync(prompt.role, prompt.content, prompt.identifier);
+    static fromPrompt(prompt) {
+        return new Message(prompt.role, prompt.content, prompt.identifier);
     }
 
     /**
@@ -4047,27 +3950,6 @@ class MessageCollection {
 
         this.collection.push(...items);
         this.identifier = identifier;
-    }
-
-    /**
-     * Get chat in the format of {role, name, content, tool_calls}.
-     * @returns {Array} Array of objects with role, name, and content properties.
-     */
-    getChat() {
-        return this.collection.reduce((acc, message) => {
-            if (message.content || message.tool_calls) {
-                acc.push({
-                    role: message.role,
-                    content: message.content,
-                    ...(message.name && { name: message.name }),
-                    ...(message.tool_calls && { tool_calls: message.tool_calls }),
-                    ...(message.role === 'tool' && { tool_call_id: message.identifier }),
-                    ...(message.signature && { signature: message.signature }),
-                    ...(message.reasoning && { reasoning: message.reasoning }),
-                });
-            }
-            return acc;
-        }, []);
     }
 
     /**
@@ -4141,9 +4023,8 @@ class MessageCollection {
 export class ChatCompletion {
     /**
      * Combines consecutive system messages into one if they have no name attached.
-     * @returns {Promise<void>}
      */
-    async squashSystemMessages() {
+    squashSystemMessages() {
         const excludeList = ['newMainChat', 'newChat', 'groupNudge'];
         this.messages.collection = this.messages.flatten();
 
@@ -4162,8 +4043,9 @@ export class ChatCompletion {
 
             if (shouldSquash(message)) {
                 if (lastMessage && shouldSquash(lastMessage)) {
+                    lastMessage.optionalHistory = lastMessage.optionalHistory && message.optionalHistory;
                     lastMessage.content += '\n' + message.content;
-                    lastMessage.tokens = await tokenHandler.countAsync({
+                    lastMessage.tokens = messageTokens({
                         role: lastMessage.role,
                         content: lastMessage.content,
                     });
@@ -4210,7 +4092,8 @@ export class ChatCompletion {
         this.log(`Prompt tokens: ${context}`);
         this.log(`Completion tokens: ${response}`);
 
-        this.tokenBudget = context - response;
+        this.tokenBudget = getInputBudget(response);
+        this.margin = context - response - this.tokenBudget;
 
         this.log(`Token budget: ${this.tokenBudget}`);
     }
@@ -4347,23 +4230,20 @@ export class ChatCompletion {
      */
     getChat() {
         const chat = [];
-        for (let item of this.messages.collection) {
-            if (item instanceof MessageCollection) {
-                chat.push(...item.getChat());
-            } else if (item instanceof Message && (item.content || item.tool_calls)) {
-                const message = {
-                    role: item.role,
-                    content: item.content,
-                    ...(item.name ? { name: item.name } : {}),
-                    ...(item.tool_calls ? { tool_calls: item.tool_calls } : {}),
-                    ...(item.role === 'tool' ? { tool_call_id: item.identifier } : {}),
-                    ...(item.signature ? { signature: item.signature } : {}),
-                    ...(item.reasoning ? { reasoning: item.reasoning } : {}),
-                };
-                chat.push(message);
-            } else {
-                this.log(`Skipping invalid or empty message in collection: ${JSON.stringify(item)}`);
-            }
+        for (const item of this.messages.flatten()) {
+            if (!item.content && !item.tool_calls) continue;
+            const message = {
+                role: item.role,
+                content: item.content,
+                ...(item.name ? { name: item.name } : {}),
+                ...(item.tool_calls ? { tool_calls: item.tool_calls } : {}),
+                ...(item.role === 'tool' ? { tool_call_id: item.identifier } : {}),
+                ...(item.signature ? { signature: item.signature } : {}),
+                ...(item.reasoning ? { reasoning: item.reasoning } : {}),
+            };
+            // Keep fitting metadata out of the wire format and saved chat.
+            promptParts.set(message, { tokens: item.tokens, optional: item.optionalHistory });
+            chat.push(message);
         }
         return chat;
     }
@@ -4425,7 +4305,7 @@ export class ChatCompletion {
      * @param {string} identifier - The identifier of the message.
      */
     checkTokenBudget(message, identifier) {
-        if (!this.canAfford(message)) {
+        if (message.getTokens() > this.tokenBudget + this.margin) {
             throw new TokenBudgetExceededError(identifier);
         }
     }
@@ -4623,6 +4503,7 @@ function loadOpenAISettings(data, settings) {
     openai_settings = data.openai_settings;
     openai_settings.forEach(function (item, i) {
         openai_settings[i] = JSON.parse(item);
+        removeLogitBias(openai_settings[i]);
     });
 
     $('#settings_preset_openai').empty();
@@ -4678,24 +4559,6 @@ function loadOpenAISettings(data, settings) {
     // Don't display Service Account JSON in textarea - it's stored in backend secrets
     $('#vertexai_service_account_json').val('');
     updateVertexAIServiceAccountStatus();
-
-    $('#openai_logit_bias_preset').empty();
-    for (const preset of Object.keys(oai_settings.bias_presets)) {
-        // Backfill missing IDs
-        if (Array.isArray(oai_settings.bias_presets[preset])) {
-            oai_settings.bias_presets[preset].forEach((bias) => {
-                if (bias && !bias.id) {
-                    bias.id = uuidv4();
-                }
-            });
-        }
-        const option = document.createElement('option');
-        option.innerText = preset;
-        option.value = preset;
-        option.selected = preset === oai_settings.bias_preset_selected;
-        $('#openai_logit_bias_preset').append(option);
-    }
-    $('#openai_logit_bias_preset').trigger('change');
 
     setNamesBehaviorControls();
     setContinuePostfixControls();
@@ -4943,142 +4806,8 @@ async function saveOpenAIPreset(name, settings, triggerUi = true) {
     }
 }
 
-function onLogitBiasPresetChange() {
-    const value = String($('#openai_logit_bias_preset').find(':selected').val());
-    const preset = oai_settings.bias_presets[value];
-
-    if (!Array.isArray(preset)) {
-        console.error('Preset not found');
-        return;
-    }
-
-    oai_settings.bias_preset_selected = value;
-    const list = $('.openai_logit_bias_list');
-    list.empty();
-
-    for (const entry of preset) {
-        if (entry) {
-            createLogitBiasListItem(entry);
-        }
-    }
-
-    // Check if a sortable instance exists
-    if (list.sortable('instance') !== undefined) {
-        // Destroy the instance
-        list.sortable('destroy');
-    }
-
-    // Make the list sortable
-    list.sortable({
-        delay: getSortableDelay(),
-        handle: '.drag-handle',
-        stop: function () {
-            const order = [];
-            list.children().each(function () {
-                order.unshift($(this).data('id'));
-            });
-            preset.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-            console.log('Logit bias reordered:', preset);
-            saveSettingsDebounced();
-        },
-    });
-
-    biasCache = undefined;
-    saveSettingsDebounced();
-}
-
-function createNewLogitBiasEntry() {
-    const entry = { id: uuidv4(), text: '', value: 0 };
-    oai_settings.bias_presets[oai_settings.bias_preset_selected].push(entry);
-    biasCache = undefined;
-    createLogitBiasListItem(entry);
-    saveSettingsDebounced();
-}
-
-function createLogitBiasListItem(entry) {
-    if (!entry.id) {
-        entry.id = uuidv4();
-    }
-    const id = entry.id;
-    const template = $('#openai_logit_bias_template .openai_logit_bias_form').clone();
-    template.data('id', id);
-    template
-        .find('.openai_logit_bias_text')
-        .val(entry.text)
-        .on('input', function () {
-            entry.text = String($(this).val());
-            biasCache = undefined;
-            saveSettingsDebounced();
-        });
-    template
-        .find('.openai_logit_bias_value')
-        .val(entry.value)
-        .on('input', function () {
-            const min = Number($(this).attr('min'));
-            const max = Number($(this).attr('max'));
-            let value = Number($(this).val());
-
-            if (value < min) {
-                $(this).val(min);
-                value = min;
-            }
-
-            if (value > max) {
-                $(this).val(max);
-                value = max;
-            }
-
-            entry.value = value;
-            biasCache = undefined;
-            saveSettingsDebounced();
-        });
-    template.find('.openai_logit_bias_remove').on('click', function () {
-        $(this).closest('.openai_logit_bias_form').remove();
-        const preset = oai_settings.bias_presets[oai_settings.bias_preset_selected];
-        const index = preset.findIndex((item) => item.id === id);
-        if (index >= 0) {
-            preset.splice(index, 1);
-        }
-        onLogitBiasPresetChange();
-    });
-    $('.openai_logit_bias_list').prepend(template);
-}
-
-async function createNewLogitBiasPreset() {
-    const name = await Popup.show.input(t`Preset name:`, null);
-
-    if (!name) {
-        return;
-    }
-
-    if (name in oai_settings.bias_presets) {
-        toastr.error(t`Preset name should be unique.`);
-        return;
-    }
-
-    oai_settings.bias_preset_selected = name;
-    oai_settings.bias_presets[name] = [];
-
-    addLogitBiasPresetOption(name);
-    saveSettingsDebounced();
-}
-
-function addLogitBiasPresetOption(name) {
-    const option = document.createElement('option');
-    option.innerText = name;
-    option.value = name;
-    option.selected = true;
-
-    $('#openai_logit_bias_preset').append(option);
-    $('#openai_logit_bias_preset').trigger('change');
-}
-
 function onImportPresetClick() {
     $('#openai_preset_import_file').trigger('click');
-}
-
-function onLogitBiasPresetImportClick() {
-    $('#openai_logit_bias_import_file').trigger('click');
 }
 
 async function onPresetImportFileChange(e) {
@@ -5095,6 +4824,7 @@ async function onPresetImportFileChange(e) {
 
     try {
         presetBody = JSON.parse(importedFile);
+        removeLogitBias(presetBody);
     } catch (err) {
         toastr.error(t`Invalid file`);
         return;
@@ -5214,57 +4944,6 @@ async function onExportPresetClick() {
     download(presetJsonString, presetFileName, 'application/json');
 }
 
-async function onLogitBiasPresetImportFileChange(e) {
-    const file = e.target.files[0];
-
-    if (!file || file.type !== 'application/json') {
-        return;
-    }
-
-    const name = file.name.replace(/\.[^/.]+$/, '');
-    const importedFile = await parseJsonFile(file);
-    e.target.value = '';
-
-    if (name in oai_settings.bias_presets) {
-        toastr.error(t`Preset name should be unique.`);
-        return;
-    }
-
-    if (!Array.isArray(importedFile)) {
-        toastr.error(t`Invalid logit bias preset file.`);
-        return;
-    }
-
-    const validEntries = [];
-
-    for (const entry of importedFile) {
-        if (typeof entry == 'object' && entry !== null) {
-            if (Object.hasOwn(entry, 'text') && Object.hasOwn(entry, 'value')) {
-                if (!entry.id) {
-                    entry.id = uuidv4();
-                }
-                validEntries.push(entry);
-            }
-        }
-    }
-
-    oai_settings.bias_presets[name] = validEntries;
-    oai_settings.bias_preset_selected = name;
-
-    addLogitBiasPresetOption(name);
-    saveSettingsDebounced();
-}
-
-function onLogitBiasPresetExportClick() {
-    if (!oai_settings.bias_preset_selected || Object.keys(oai_settings.bias_presets).length === 0) {
-        return;
-    }
-
-    const presetJsonString = JSON.stringify(oai_settings.bias_presets[oai_settings.bias_preset_selected], null, 4);
-    const presetFileName = `${oai_settings.bias_preset_selected}.json`;
-    download(presetJsonString, presetFileName, 'application/json');
-}
-
 async function onDeletePresetClick() {
     const confirm = await callGenericPopup(
         t`Delete the preset? This action is irreversible and your current settings will be overwritten.`,
@@ -5301,27 +4980,6 @@ async function onDeletePresetClick() {
         await eventSource.emit(event_types.PRESET_DELETED, { apiId: 'openai', name: nameToDelete });
     }
 
-    saveSettingsDebounced();
-}
-
-async function onLogitBiasPresetDeleteClick() {
-    const value = await callGenericPopup(t`Delete the preset?`, POPUP_TYPE.CONFIRM);
-
-    if (!value) {
-        return;
-    }
-
-    $(`#openai_logit_bias_preset option[value="${oai_settings.bias_preset_selected}"]`).remove();
-    delete oai_settings.bias_presets[oai_settings.bias_preset_selected];
-    oai_settings.bias_preset_selected = null;
-
-    if (Object.keys(oai_settings.bias_presets).length) {
-        oai_settings.bias_preset_selected = Object.keys(oai_settings.bias_presets)[0];
-        $(`#openai_logit_bias_preset option[value="${oai_settings.bias_preset_selected}"]`).prop('selected', true);
-        $('#openai_logit_bias_preset').trigger('change');
-    }
-
-    biasCache = undefined;
     saveSettingsDebounced();
 }
 
@@ -5401,12 +5059,46 @@ function onSettingsPresetChange() {
                 $('#nanogpt_provider').trigger('change');
             }
 
-            $('#openai_logit_bias_preset').trigger('change');
-
             saveSettingsDebounced();
             await eventSource.emit(event_types.OAI_PRESET_CHANGED_AFTER);
             await eventSource.emit(event_types.PRESET_CHANGED, { apiId: 'openai', name: presetName });
         });
+}
+
+function getClaudeMaximum(model) {
+    if (/^claude-(sonnet-4-5|sonnet-4-6|sonnet-5|opus-4-6|opus-4-7|opus-4-8|opus-5|fable)/.test(model)) return max_1mil;
+    return /^claude-(3|opus|haiku|sonnet)/.test(model) ? max_200k : null;
+}
+
+// A slider's fallback or unlocked maximum is not a provider limit.
+function modelMaximum() {
+    const model = getChatCompletionModel();
+    if (!model) return null;
+    const record = model_list.find((item) => item.id === model);
+    const limit =
+        record?.inputTokenLimit ??
+        record?.context_length ??
+        record?.max_context_length ??
+        record?.context_window ??
+        record?.info?.contextLength ??
+        record?.tokens;
+    if (Number(limit) > 0) return Number(limit);
+    switch (oai_settings.chat_completion_source) {
+        case chat_completion_sources.OPENAI:
+        case chat_completion_sources.AZURE_OPENAI:
+            return getMaxContextOpenAI(model);
+        case chat_completion_sources.CLAUDE:
+            return getClaudeMaximum(model);
+        case chat_completion_sources.VERTEXAI:
+        case chat_completion_sources.MAKERSUITE:
+            return getGeminiMaxContext(model, false);
+        default:
+            return null;
+    }
+}
+
+export function getInputBudget(response = oai_settings.openai_max_tokens) {
+    return inputBudget(oai_settings.openai_max_context, response, modelMaximum());
 }
 
 /**
@@ -5415,10 +5107,6 @@ function onSettingsPresetChange() {
  * @returns {number} Maximum context size in tokens
  */
 function getMaxContextOpenAI(value) {
-    if (oai_settings.max_context_unlocked) {
-        return unlocked_max;
-    }
-
     /** @type {[RegExp, number][]} */
     const contextMap = [
         [/^gpt-6-astra/, max_1050k],
@@ -5446,8 +5134,7 @@ function getMaxContextOpenAI(value) {
         }
     }
 
-    // Safe default for most modern models
-    return max_128k;
+    return null;
 }
 
 /**
@@ -5487,7 +5174,7 @@ function getGeminiMaxContext(model, isUnlocked) {
         }
     }
 
-    return max_128k;
+    return null;
 }
 
 /**
@@ -5799,7 +5486,6 @@ function getNanoGptMaxContext(model, isUnlocked) {
 }
 
 async function onModelChange() {
-    biasCache = undefined;
     let value = String($(this).val() || '');
 
     // Skip setting the context size for sources that get it from external APIs
@@ -6026,7 +5712,7 @@ async function onModelChange() {
             oai_settings.chat_completion_source,
         )
     ) {
-        const contextSize = getGeminiMaxContext(value, oai_settings.max_context_unlocked);
+        const contextSize = getGeminiMaxContext(value, oai_settings.max_context_unlocked) ?? max_128k;
         const maxTemp = getGeminiMaxTemp(value);
         $('#openai_max_context').attr('max', contextSize);
         oai_settings.temp_openai = Math.min(maxTemp, oai_settings.temp_openai);
@@ -6069,12 +5755,8 @@ async function onModelChange() {
     if (oai_settings.chat_completion_source == chat_completion_sources.CLAUDE) {
         if (oai_settings.max_context_unlocked) {
             $('#openai_max_context').attr('max', unlocked_max);
-        } else if (/^claude-(sonnet-4-5|sonnet-4-6|sonnet-5|opus-4-6|opus-4-7|opus-4-8|opus-5|fable)/.test(value)) {
-            $('#openai_max_context').attr('max', max_1mil);
-        } else if (/^claude-(3|opus|haiku|sonnet)/.test(value)) {
-            $('#openai_max_context').attr('max', max_200k);
         } else {
-            $('#openai_max_context').attr('max', max_200k);
+            $('#openai_max_context').attr('max', getClaudeMaximum(value) ?? max_200k);
         }
 
         oai_settings.openai_max_context = Math.min(
@@ -6094,7 +5776,10 @@ async function onModelChange() {
             oai_settings.chat_completion_source,
         )
     ) {
-        $('#openai_max_context').attr('max', getMaxContextOpenAI(value));
+        $('#openai_max_context').attr(
+            'max',
+            oai_settings.max_context_unlocked ? unlocked_max : (getMaxContextOpenAI(value) ?? max_128k),
+        );
         oai_settings.openai_max_context = Math.min(
             oai_settings.openai_max_context,
             Number($('#openai_max_context').attr('max')),
@@ -7913,15 +7598,8 @@ export function initOpenAI() {
     $('#settings_preset_openai').on('change', onSettingsPresetChange);
     $('#new_oai_preset').on('click', onNewPresetClick);
     $('#delete_oai_preset').on('click', onDeletePresetClick);
-    $('#openai_logit_bias_preset').on('change', onLogitBiasPresetChange);
-    $('#openai_logit_bias_new_preset').on('click', createNewLogitBiasPreset);
-    $('#openai_logit_bias_new_entry').on('click', createNewLogitBiasEntry);
-    $('#openai_logit_bias_import_file').on('input', onLogitBiasPresetImportFileChange);
     $('#openai_preset_import_file').on('input', onPresetImportFileChange);
     $('#export_oai_preset').on('click', onExportPresetClick);
-    $('#openai_logit_bias_import_preset').on('click', onLogitBiasPresetImportClick);
-    $('#openai_logit_bias_export_preset').on('click', onLogitBiasPresetExportClick);
-    $('#openai_logit_bias_delete_preset').on('click', onLogitBiasPresetDeleteClick);
     $('#import_oai_preset').on('click', onImportPresetClick);
     $('#openai_proxy_access_key_show').on('click', onProxyAccessKeyShowClick);
     $('#customize_additional_parameters').on('click', onCustomizeParametersClick);

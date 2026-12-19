@@ -62,6 +62,25 @@ describe('a chat completion from a provider', () => {
         });
     });
 
+    test('Claude keeps the provider error on a non-streaming rejection', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_claude', value: 'test' } }, 200);
+        const error = { error: { message: 'prompt is too long', type: 'invalid_request_error' } };
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(400, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(error));
+        });
+        const { reference, candidate } = await visitor.send({
+            ...GENERATE,
+            json: { ...GENERATE.json, chat_completion_source: 'claude', model: 'claude-sonnet-5' },
+        });
+        expect(reference.description.status).toBe(500);
+        expect(reference.description.body?.json).toEqual({ error: true });
+        expect(candidate.description.status).toBe(500);
+        expect(candidate.description.body?.json).toEqual(error);
+        expect(await servers.pair.sameOutbound()).toHaveLength(1);
+    });
+
     test('OpenRouter gets the web search plugin in the chat request', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openrouter', value: 'test' } }, 200);

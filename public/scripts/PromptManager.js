@@ -2,9 +2,9 @@
 
 import { DOMPurify } from '../lib.js';
 
-import { event_types, eventSource, is_send_press, substituteParams } from '../script.js';
+import { getMaxPromptTokens, event_types, eventSource, is_send_press, substituteParams } from '../script.js';
 import { is_group_generating } from './group-chats.js';
-import { Message, MessageCollection, TokenHandler } from './openai.js';
+import { Message, MessageCollection } from './openai.js';
 import { power_user } from './power-user.js';
 import { debounce, waitUntilCondition, escapeHtml, uuidv4 } from './utils.js';
 import { debounce_timeout } from './constants.js';
@@ -369,8 +369,8 @@ class PromptManager {
         // Message collection of the most recent chatcompletion
         this.messages = null;
 
-        // The current token handler instance
-        this.tokenHandler = null;
+        // Counts by prompt identifier
+        this.tokenCounts = {};
 
         // Token usage of last dry run
         this.tokenUsage = 0;
@@ -440,11 +440,6 @@ class PromptManager {
      */
     init(moduleConfiguration, serviceSettings) {
         this.configuration = Object.assign(this.configuration, moduleConfiguration);
-        this.tokenHandler =
-            this.tokenHandler ||
-            new TokenHandler(() => {
-                throw new Error('Token handler not set');
-            });
         this.serviceSettings = serviceSettings;
         this.containerElement = document.getElementById(this.configuration.containerIdentifier);
 
@@ -458,7 +453,7 @@ class PromptManager {
             const promptID = event.target.closest('.' + this.configuration.prefix + 'prompt_manager_prompt').dataset
                 .pmIdentifier;
             const promptOrderEntry = this.getPromptOrderEntry(this.activeCharacter, promptID);
-            const counts = this.tokenHandler.getCounts();
+            const counts = this.tokenCounts;
 
             counts[promptID] = null;
             promptOrderEntry.enabled = !promptOrderEntry.enabled;
@@ -1028,10 +1023,6 @@ class PromptManager {
             let prompt = this.getPromptById(update.identifier);
             if (prompt) Object.assign(prompt, update);
         });
-    }
-
-    getTokenHandler() {
-        return this.tokenHandler;
     }
 
     isPromptDisabledForActiveCharacter(identifier) {
@@ -1767,18 +1758,17 @@ class PromptManager {
     }
 
     /**
-     * Populates the token handler
+     * Collects counts for the itemized prompt
      *
      * @param {import('./openai.js').MessageCollection} messages
      */
     populateTokenCounts(messages) {
-        this.tokenHandler.resetCounts();
-        const counts = this.tokenHandler.getCounts();
+        const counts = (this.tokenCounts = {});
         messages.getCollection().forEach((message) => {
             counts[message.identifier] = message.getTokens();
         });
 
-        this.tokenUsage = this.tokenHandler.getTotal();
+        this.tokenUsage = messages.getTokens();
 
         this.log('Updated token usage with ' + this.tokenUsage);
     }
@@ -1877,13 +1867,13 @@ class PromptManager {
             const enabledClass = listEntry.enabled ? '' : `${prefix}prompt_manager_prompt_disabled`;
             const draggableClass = `${prefix}prompt_manager_prompt_draggable`;
             const markerClass = prompt.marker ? `${prefix}prompt_manager_marker` : '';
-            const tokens = this.tokenHandler?.getCounts()[prompt.identifier] ?? 0;
+            const tokens = this.tokenCounts[prompt.identifier] ?? 0;
 
             // Warn the user if the chat history goes below certain token thresholds.
             let warningClass = '';
             let warningTitle = '';
 
-            const tokenBudget = this.serviceSettings.openai_max_context - this.serviceSettings.openai_max_tokens;
+            const tokenBudget = getMaxPromptTokens();
             if (this.tokenUsage > tokenBudget * 0.8 && 'chatHistory' === prompt.identifier) {
                 const warningThreshold = this.configuration.warningTokenThreshold;
                 const dangerThreshold = this.configuration.dangerTokenThreshold;

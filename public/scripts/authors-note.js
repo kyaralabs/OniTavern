@@ -12,7 +12,7 @@ import {
 import { selected_group } from './group-chats.js';
 import { extension_settings, getContext, saveMetadataDebounced } from './extensions.js';
 import { getCharaFilename, debounce, delay } from './utils.js';
-import { getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { debounce_timeout } from './constants.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
@@ -133,15 +133,15 @@ function updateSettings() {
 }
 
 const setMainPromptTokenCounterDebounced = debounce(
-    async (value) => $('#extension_floating_prompt_token_counter').text(await getTokenCountAsync(value)),
+    (value) => $('#extension_floating_prompt_token_counter').text(getTokenCount(value)),
     debounce_timeout.relaxed,
 );
 const setCharaPromptTokenCounterDebounced = debounce(
-    async (value) => $('#extension_floating_chara_token_counter').text(await getTokenCountAsync(value)),
+    (value) => $('#extension_floating_chara_token_counter').text(getTokenCount(value)),
     debounce_timeout.relaxed,
 );
 const setDefaultPromptTokenCounterDebounced = debounce(
-    async (value) => $('#extension_floating_default_token_counter').text(await getTokenCountAsync(value)),
+    (value) => $('#extension_floating_default_token_counter').text(getTokenCount(value)),
     debounce_timeout.relaxed,
 );
 
@@ -467,7 +467,7 @@ function onANMenuItemClick() {
     $('#options').stop().fadeOut(animation_duration);
 }
 
-async function onChatChanged() {
+function onChatChanged() {
     loadSettings();
     setFloatingPrompt();
     const context = getContext();
@@ -475,9 +475,7 @@ async function onChatChanged() {
     // Disable the chara note if in a group
     $('#extension_floating_chara').prop('disabled', !!context.groupId);
 
-    const tokenCounter1 = chat_metadata[metadata_keys.prompt]
-        ? await getTokenCountAsync(chat_metadata[metadata_keys.prompt])
-        : 0;
+    const tokenCounter1 = chat_metadata[metadata_keys.prompt] ? getTokenCount(chat_metadata[metadata_keys.prompt]) : 0;
     $('#extension_floating_prompt_token_counter').text(tokenCounter1);
 
     let tokenCounter2;
@@ -485,15 +483,13 @@ async function onChatChanged() {
         const charaNote = extension_settings.note.chara.find((e) => e.name === getCharaFilename());
 
         if (charaNote) {
-            tokenCounter2 = await getTokenCountAsync(charaNote.prompt);
+            tokenCounter2 = getTokenCount(charaNote.prompt);
         }
     }
 
     $('#extension_floating_chara_token_counter').text(tokenCounter2 || 0);
 
-    const tokenCounter3 = extension_settings.note.default
-        ? await getTokenCountAsync(extension_settings.note.default)
-        : 0;
+    const tokenCounter3 = extension_settings.note.default ? getTokenCount(extension_settings.note.default) : 0;
     $('#extension_floating_default_token_counter').text(tokenCounter3);
 }
 

@@ -23,7 +23,7 @@ import {
     this_chid,
 } from '../script.js';
 import { power_user } from './power-user.js';
-import { getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import {
     PAGINATION_TEMPLATE,
     clearInfoBlock,
@@ -657,9 +657,9 @@ export async function convertCharacterToPersona(characterId = null) {
 /**
  * Counts the number of tokens in a persona description.
  */
-const countPersonaDescriptionTokens = debounce(async () => {
+const countPersonaDescriptionTokens = debounce(() => {
     const description = String($('#persona_description').val());
-    const count = await getTokenCountAsync(description);
+    const count = getTokenCount(description);
     $('#persona_description_token_count').text(String(count));
 }, debounce_timeout.relaxed);
 

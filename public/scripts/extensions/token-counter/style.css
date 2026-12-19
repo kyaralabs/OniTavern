@@ -1,11 +1,3 @@
-#tokenized_chunks_display > code {
-    color: black;
-    text-shadow: none;
-    padding: 2px;
-    display: inline-block;
-}
-
-#token_counter_textarea,
-#token_counter_ids {
+#token_counter_textarea {
     field-sizing: content;
 }

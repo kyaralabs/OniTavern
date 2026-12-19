@@ -19,7 +19,7 @@ import {
 } from '../../../script.js';
 import { is_group_generating, selected_group } from '../../group-chats.js';
 import { power_user } from '../../power-user.js';
-import { getTokenCountAsync } from '../../tokenizers.js';
+import { getTokenCount } from '../../tokenizers.js';
 import { debounce_timeout } from '../../constants.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
@@ -135,14 +135,14 @@ function loadSettings() {
     $('#memory_include_wi_scan').prop('checked', extension_settings.memory.scan).trigger('input');
 }
 
-async function onPromptForceWordsAutoClick() {
+function onPromptForceWordsAutoClick() {
     const context = getContext();
     const maxPromptLength = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     const chat = context.chat;
     const allMessages = chat.filter((m) => !m.is_system && m.mes).map((m) => m.mes);
     const messagesWordCount = allMessages.map((m) => extractAllWords(m)).flat().length;
     const averageMessageWordCount = messagesWordCount / allMessages.length;
-    const tokensPerWord = (await getTokenCountAsync(allMessages.join('\n'))) / messagesWordCount;
+    const tokensPerWord = getTokenCount(allMessages.join('\n')) / messagesWordCount;
     const wordsPerToken = 1 / tokensPerWord;
     const maxPromptLengthWords = Math.round(maxPromptLength * wordsPerToken);
     // How many words should pass so that messages will start be dropped out of context;
@@ -174,17 +174,17 @@ async function onPromptForceWordsAutoClick() {
     $('#memory_prompt_words_force').val(extension_settings.memory.promptForceWords).trigger('input');
 }
 
-async function onPromptIntervalAutoClick() {
+function onPromptIntervalAutoClick() {
     const context = getContext();
     const maxPromptLength = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     const chat = context.chat;
     const allMessages = chat.filter((m) => !m.is_system && m.mes).map((m) => m.mes);
     const messagesWordCount = allMessages.map((m) => extractAllWords(m)).flat().length;
-    const messagesTokenCount = await getTokenCountAsync(allMessages.join('\n'));
+    const messagesTokenCount = getTokenCount(allMessages.join('\n'));
     const tokensPerWord = messagesTokenCount / messagesWordCount;
     const averageMessageTokenCount = messagesTokenCount / allMessages.length;
     const targetSummaryTokens = Math.round(extension_settings.memory.promptWords * tokensPerWord);
-    const promptTokens = await getTokenCountAsync(extension_settings.memory.prompt);
+    const promptTokens = getTokenCount(extension_settings.memory.prompt);
     const promptAllowance = maxPromptLength - promptTokens - targetSummaryTokens;
     const maxMessagesPerSummary = extension_settings.memory.maxMessagesPerRequest || 0;
     const averageMessagesPerPrompt = Math.floor(promptAllowance / averageMessageTokenCount);
@@ -611,7 +611,7 @@ async function summarizeChatMain(context, force, skipWIAN) {
                 deactivateSendButtons();
             }
 
-            const { rawPrompt, lastUsedIndex } = await getRawSummaryPrompt(context, prompt);
+            const { rawPrompt, lastUsedIndex } = getRawSummaryPrompt(context, prompt);
 
             if (lastUsedIndex === null || lastUsedIndex === -1) {
                 if (force) {
@@ -655,9 +655,9 @@ async function summarizeChatMain(context, force, skipWIAN) {
  * Get the raw summarization prompt from the chat context.
  * @param {object} context ST context
  * @param {string} prompt Summarization system prompt
- * @returns {Promise<{rawPrompt: string, lastUsedIndex: number}>} Raw summarization prompt
+ * @returns {{rawPrompt: string, lastUsedIndex: number}} Raw summarization prompt
  */
-async function getRawSummaryPrompt(context, prompt) {
+function getRawSummaryPrompt(context, prompt) {
     /**
      * Get the memory string from the chat buffer.
      * @param {boolean} includeSystem Include prompt into the memory string
@@ -686,7 +686,6 @@ async function getRawSummaryPrompt(context, prompt) {
     const latestSummaryIndex = getIndexOfLatestChatSummary(chat);
     chat.pop(); // We always exclude the last message from the buffer
     const chatBuffer = [];
-    const PADDING = 64;
     const PROMPT_SIZE = getMaxPromptTokens(extension_settings.memory.overrideResponseLength);
     let latestUsedMessage = null;
 
@@ -704,7 +703,7 @@ async function getRawSummaryPrompt(context, prompt) {
         const entry = `${message.name}:\n${message.mes}`;
         chatBuffer.push(entry);
 
-        const tokens = await getTokenCountAsync(getMemoryString(true), PADDING);
+        const tokens = getTokenCount(getMemoryString(true));
 
         if (tokens > PROMPT_SIZE) {
             chatBuffer.pop();

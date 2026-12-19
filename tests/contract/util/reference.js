@@ -15,7 +15,10 @@ const { commit } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..
 const REFERENCES_ROOT = path.join(CACHE_ROOT, 'reference');
 
 /** Where the checkout of the reference commit is, once {@link prepareReference} has run. */
-export const REFERENCE_DIRECTORY = path.join(REFERENCES_ROOT, commit + '-without-translate-moving-ui-speech');
+export const REFERENCE_DIRECTORY = path.join(
+    REFERENCES_ROOT,
+    commit + '-without-translate-moving-ui-speech-tokenizers',
+);
 
 /**
  * Makes the checkout of the reference commit and installs its dependencies, unless that is done already.
@@ -24,7 +27,7 @@ export const REFERENCE_DIRECTORY = path.join(REFERENCES_ROOT, commit + '-without
 export default function prepareReference() {
     installReference();
     // Exercise both static file handlers on the same inputs, including on a warm checkout.
-    for (const file of ['public/index.html', 'public/script.js', 'public/locales/fr-fr.json']) {
+    for (const file of ['public/index.html', 'public/lib.js', 'public/script.js', 'public/locales/fr-fr.json']) {
         fs.copyFileSync(path.join(REPO_ROOT, file), path.join(REFERENCE_DIRECTORY, file));
     }
 }
@@ -101,6 +104,61 @@ deepl:
         "type": "moving_ui"
     },
 `,
+    );
+    removeDefault(
+        'default/config.yaml',
+        `# Additional model tokenizers can be downloaded on demand.
+# Disabling will fallback to another locally available tokenizer.
+enableDownloadableTokenizers: true
+`,
+    );
+    removeDefault(
+        'default/content/settings.json',
+        `        "token_padding": 64,
+`,
+    );
+    removeDefault(
+        'default/content/settings.json',
+        `        "bias_preset_selected": "Default (none)",
+        "bias_presets": {
+            "Default (none)": [],
+            "Anti-bond": [
+                {
+                    "id": "22154f79-dd98-41bc-8e34-87015d6a0eaf",
+                    "text": " bond",
+                    "value": -50
+                },
+                {
+                    "id": "8ad2d5c4-d8ef-49e4-bc5e-13e7f4690e0f",
+                    "text": " future",
+                    "value": -50
+                },
+                {
+                    "id": "52a4b280-0956-4940-ac52-4111f83e4046",
+                    "text": " bonding",
+                    "value": -50
+                },
+                {
+                    "id": "e63037c7-c9d1-4724-ab2d-7756008b433b",
+                    "text": " connection",
+                    "value": -25
+                }
+            ]
+        },
+`,
+    );
+    removeDefault(
+        'default/content/presets/openai/Default.json',
+        `    "bias_preset_selected": "Default (none)",
+`,
+    );
+    const bundle = path.join(REFERENCE_DIRECTORY, 'src/lib-bundle.js');
+    const original = fs.readFileSync(bundle, 'utf8');
+    const anchor = "            platform: 'browser',";
+    if (!original.includes(anchor)) throw new Error('Expected browser bundle configuration');
+    fs.writeFileSync(
+        bundle,
+        original.replace(anchor, anchor + "\n            supported: { 'logical-assignment': false },"),
     );
     fs.writeFileSync(installed, '');
 }

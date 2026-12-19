@@ -165,3 +165,19 @@ test.describe('prompt snapshots', () => {
         });
     }
 });
+
+test('a required prompt that cannot fit stops the group queue', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (s) => {
+        s.oai_settings.openai_max_context = 4096;
+    });
+    await openGoldenApp(page);
+    await page.evaluate(async () => {
+        const { openGroupById } = await import('/scripts/group-chats.js');
+        await openGroupById('1735689600000');
+    });
+    await sendMessage(page, 'word '.repeat(4500));
+    await expect(page.locator('.toast-error').filter({ hasText: 'your latest message' })).toBeVisible();
+    await page.waitForFunction(async () => !(await import('/scripts/group-chats.js')).is_group_generating);
+    await expect(page.locator('#send_but')).toBeVisible();
+    expect(mock.generations).toHaveLength(0);
+});
