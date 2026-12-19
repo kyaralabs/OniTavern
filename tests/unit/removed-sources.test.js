@@ -2,10 +2,22 @@ import { describe, expect, test } from 'vitest';
 import {
     migrateCaptionSource,
     migrateExpressionsApi,
+    migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
     migrateTtsProvider,
     migrateVectorsSource,
 } from '../../public/scripts/removed-sources.js';
+
+test.each([
+    ['None', false],
+    ['Whisper', true],
+])('speech recognition with provider %s is retired once without changing narration', (currentProvider, notice) => {
+    const tts = { currentProvider: 'ElevenLabs' };
+    const settings = { speech_recognition: { currentProvider, messageMode: 'append' }, tts };
+    expect(migrateSpeechRecognitionSettings(settings)).toEqual({ changed: true, notice });
+    expect(settings).toEqual({ tts });
+    expect(migrateSpeechRecognitionSettings(settings)).toEqual({ changed: false, notice: false });
+});
 
 describe('migrateTranslationSettings', () => {
     test.each([

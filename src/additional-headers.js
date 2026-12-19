@@ -3,7 +3,7 @@ import { SECRET_KEYS, readSecret } from './endpoints/secrets.js';
 import { getConfigValue } from './util.js';
 
 /**
- * Secret keys of the local servers that Vector Storage, Image Captioning and KoboldCpp transcription call.
+ * Secret keys of the local servers that Vector Storage and Image Captioning call.
  * Their saved key is sent as a bearer token.
  */
 const SECRET_KEYS_BY_TYPE = {
@@ -12,34 +12,8 @@ const SECRET_KEYS_BY_TYPE = {
     [TEXTGEN_TYPES.KOBOLDCPP]: SECRET_KEYS.KOBOLDCPP,
 };
 
-export function getOverrideHeaders(urlHost) {
-    const requestOverrides = getConfigValue('requestOverrides', []);
-    const overrideHeaders = requestOverrides?.find((e) => e.hosts?.includes(urlHost))?.headers;
-    if (overrideHeaders && urlHost) {
-        return overrideHeaders;
-    } else {
-        return {};
-    }
-}
-
 /**
- * Sets additional headers for the request.
- * @param {import('express').Request} request Original request body
- * @param {object} args New request arguments
- * @param {string|null} server API server for new request
- */
-export function setAdditionalHeaders(request, args, server) {
-    setAdditionalHeadersByType(
-        args.headers,
-        request.body.api_type,
-        server,
-        request.user.directories,
-        request.body.secret_id,
-    );
-}
-
-/**
- *
+ * Adds the local provider key and any per-host header overrides.
  * @param {object} requestHeaders Request headers
  * @param {string} type API type
  * @param {string|null} server API server for new request
@@ -49,20 +23,14 @@ export function setAdditionalHeaders(request, args, server) {
 export function setAdditionalHeadersByType(requestHeaders, type, server, directories, secretId = null) {
     const secretKey = SECRET_KEYS_BY_TYPE[type];
     const apiKey = secretKey ? readSecret(directories, secretKey, secretId) : '';
-    const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
-
-    if (typeof server === 'string' && server.length > 0) {
-        try {
-            const url = new URL(server);
-            const overrideHeaders = getOverrideHeaders(url.host);
-
-            if (overrideHeaders && Object.keys(overrideHeaders).length > 0) {
-                Object.assign(headers, overrideHeaders);
-            }
-        } catch {
-            // Do nothing
-        }
+    if (apiKey) {
+        requestHeaders.Authorization = `Bearer ${apiKey}`;
     }
 
-    Object.assign(requestHeaders, headers);
+    const host = server && URL.parse(server)?.host;
+    if (host) {
+        const overrides = getConfigValue('requestOverrides', []);
+        const match = Array.isArray(overrides) && overrides.find((entry) => entry?.hosts?.includes?.(host));
+        Object.assign(requestHeaders, match?.headers);
+    }
 }

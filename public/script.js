@@ -204,7 +204,11 @@ import { getRegexedString, regex_placement } from './scripts/extensions/regex/en
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
-import { migrateMovingUISettings, migrateTranslationSettings } from './scripts/removed-sources.js';
+import {
+    migrateMovingUISettings,
+    migrateSpeechRecognitionSettings,
+    migrateTranslationSettings,
+} from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import {
@@ -7192,7 +7196,16 @@ export async function getSettings(initLoaderHandle = null) {
         // power_user.experimental_macro_engine
         initMacros();
 
-        const translation = migrateTranslationSettings(settings.extension_settings ?? {});
+        const savedExtensions = settings.extension_settings ?? {};
+        const speech = migrateSpeechRecognitionSettings(savedExtensions);
+        if (speech.notice) {
+            toastr.info(
+                t`Speech recognition is no longer available. Transcribe audio separately and paste the text into chat.`,
+                t`Speech recognition removed`,
+                { timeOut: 15000 },
+            );
+        }
+        const translation = migrateTranslationSettings(savedExtensions);
         if (translation.notice) {
             toastr.info(
                 t`Chat Translation was removed. Messages are now sent and shown as written. You can ask the chat model to reply in your language.`,
@@ -7209,7 +7222,7 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        if (translation.changed || layout.changed) {
+        if (speech.changed || translation.changed || layout.changed) {
             saveSettingsDebounced();
         }
 

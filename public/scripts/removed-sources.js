@@ -22,6 +22,20 @@ export function migrateMovingUISettings(settings) {
 }
 
 /**
+ * @param {object} settings Saved extension settings, changed in place.
+ * @returns {{ changed: boolean, notice: boolean }} Only a selected provider needs a notice.
+ */
+export function migrateSpeechRecognitionSettings(settings) {
+    if (!Object.hasOwn(settings, 'speech_recognition')) {
+        return { changed: false, notice: false };
+    }
+
+    const provider = settings.speech_recognition?.currentProvider;
+    delete settings.speech_recognition;
+    return { changed: true, notice: Boolean(provider && provider !== 'None') };
+}
+
+/**
  * Retire Translate before loading any extensions, including ones the user has disabled.
  * @param {object} settings Saved extension settings, changed in place.
  * @returns {{ changed: boolean, notice: boolean }} Only automatic translation needs a notice.

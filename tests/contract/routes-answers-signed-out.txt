@@ -29,7 +29,6 @@ POST /api/backends/chat-completions/multimodal-models/workers_ai: empty 403
 POST /api/backends/chat-completions/multimodal-models/xai: empty 403
 POST /api/backends/chat-completions/status: empty 403
 POST /api/backends/kobold/embed: empty 403
-POST /api/backends/kobold/transcribe-audio: empty 403
 POST /api/backgrounds/all: empty 403
 POST /api/backgrounds/delete: empty 403
 POST /api/backgrounds/folders: empty 403
@@ -102,20 +101,15 @@ POST /api/ollama/download: empty 403
 POST /api/openai/caption-image: empty 403
 POST /api/openai/chutes/generate-voice: empty 403
 POST /api/openai/chutes/models/embedding: empty 403
-POST /api/openai/chutes/transcribe-audio: empty 403
 POST /api/openai/custom/generate-voice: empty 403
 POST /api/openai/electronhub/generate-voice: empty 403
 POST /api/openai/electronhub/models: empty 403
 POST /api/openai/generate-image: empty 403
 POST /api/openai/generate-video: empty 403
 POST /api/openai/generate-voice: empty 403
-POST /api/openai/groq/transcribe-audio: empty 403
-POST /api/openai/mistral/transcribe-audio: empty 403
 POST /api/openai/nanogpt/models/embedding: empty 403
 POST /api/openai/siliconflow/models/embedding: empty 403
-POST /api/openai/transcribe-audio: empty 403
 POST /api/openai/workers-ai/models/embedding: empty 403
-POST /api/openai/zai/transcribe-audio: empty 403
 POST /api/openrouter/credits: empty 403
 POST /api/openrouter/image/generate: empty 403
 POST /api/openrouter/models/embedding: empty 403
@@ -199,7 +193,6 @@ POST /api/settings/restore-snapshot: empty 403
 POST /api/settings/save: empty 403
 POST /api/speech/elevenlabs/history: empty 403
 POST /api/speech/elevenlabs/history-audio: empty 403
-POST /api/speech/elevenlabs/recognize: empty 403
 POST /api/speech/elevenlabs/synthesize: empty 403
 POST /api/speech/elevenlabs/voice-settings: empty 403
 POST /api/speech/elevenlabs/voices: empty 403
