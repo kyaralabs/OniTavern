@@ -25,16 +25,22 @@ import { Hono } from 'hono';
  */
 
 /**
+ * @param {string[]} [nestedMounts] Prefixes where Express used to mount a second router
  * @returns {Router} A router for the routes of one file. Its paths are written in lower case.
  */
-export function createRouter() {
+export function createRouter(nestedMounts = []) {
     /** @type {Router} */
     const router = new Hono({
         // The path a route is matched on, as Express matched it: no letter case, one slash at the end or none,
         // and an escape such as %65 is not the letter it stands for. Two slashes at the end stay, and match no
         // route: without one of them they would be the root.
         getPath(_request, options) {
-            const path = options?.env?.incoming.path.toLowerCase() ?? '/';
+            let path = options?.env?.incoming.path.toLowerCase() ?? '/';
+            // Express could consume one trailing slash with the mount, leaving the next for the route.
+            const mount = nestedMounts.find((prefix) => path.startsWith(prefix + '//'));
+            if (mount) {
+                path = mount + path.slice(mount.length + 1);
+            }
             return path.replace(/([^/])\/$/, '$1');
         },
     });
@@ -159,9 +165,7 @@ function sendBody(c, body, status, type) {
     // Fetch accepts only 200–599. For a missing value, end without a write so compression also sees
     // that there is no body before it decides which headers to send.
     if (status < 200 || status > 599 || body === undefined) {
-        if (!(status >= 100 && status < 1000)) {
-            throw new RangeError(`Invalid HTTP status: ${status}`);
-        }
+        // Let Node reject an invalid status. Provider error handlers return its error code and message.
         const { outgoing } = c.env;
         outgoing.statusCode = status;
         if (typeof body === 'string') headers['Content-Length'] = String(Buffer.byteLength(body));
@@ -181,7 +185,7 @@ function sendBody(c, body, status, type) {
  * @param {number} [status]
  * @returns {Response}
  */
-export function send(c, value, status = 200) {
+export function send(c, value, status = c.env.outgoing.statusCode) {
     if (typeof value === 'number') {
         return sendBody(c, STATUS_CODES[value], value, PLAIN_TEXT);
     }
@@ -201,7 +205,9 @@ export function send(c, value, status = 200) {
  * @returns {Response}
  */
 export function sendJson(c, value, status = 200) {
-    return sendBody(c, JSON.stringify(value), status, 'application/json; charset=utf-8');
+    // A numeric send can set the type before Node rejects its status. The error reply keeps that type.
+    const type = c.env.outgoing.getHeader('Content-Type') ?? 'application/json; charset=utf-8';
+    return sendBody(c, JSON.stringify(value), status, String(type));
 }
 
 /**

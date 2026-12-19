@@ -763,31 +763,27 @@ describe('addOpenRouterSignatures', () => {
 
 describe('getPromptNames', () => {
     test('extracts names from request body', () => {
-        const request = { body: { char_name: 'Bot', user_name: 'User', group_names: ['Alice', 'Bob'] } };
-        const names = mod.getPromptNames(/** @type {any} */ (request));
+        const names = mod.getPromptNames({ char_name: 'Bot', user_name: 'User', group_names: ['Alice', 'Bob'] });
         expect(names.charName).toBe('Bot');
         expect(names.userName).toBe('User');
         expect(names.groupNames).toEqual(['Alice', 'Bob']);
     });
 
     test('defaults to empty strings and array when missing', () => {
-        const request = { body: {} };
-        const names = mod.getPromptNames(/** @type {any} */ (request));
+        const names = mod.getPromptNames({});
         expect(names.charName).toBe('');
         expect(names.userName).toBe('');
         expect(names.groupNames).toEqual([]);
     });
 
     test('startsWithGroupName checks message prefix', () => {
-        const request = { body: { char_name: '', user_name: '', group_names: ['Alice', 'Bob'] } };
-        const names = mod.getPromptNames(/** @type {any} */ (request));
+        const names = mod.getPromptNames({ char_name: '', user_name: '', group_names: ['Alice', 'Bob'] });
         expect(names.startsWithGroupName('Alice: hello')).toBe(true);
         expect(names.startsWithGroupName('Charlie: hello')).toBe(false);
     });
 
     test('coerces non-string group_names to strings', () => {
-        const request = { body: { group_names: [123, null] } };
-        const names = mod.getPromptNames(/** @type {any} */ (request));
+        const names = mod.getPromptNames({ group_names: [123, null] });
         expect(names.groupNames).toEqual(['123', 'null']);
     });
 });

@@ -43,14 +43,14 @@ const enableThoughtSignatures = !!getConfigValue('gemini.thoughtSignatures', tru
 
 /**
  * Extracts the character name, user name, and group member names from the request.
- * @param {import('express').Request} request Express request object
+ * @param {{char_name?: unknown, user_name?: unknown, group_names?: unknown}} body
  * @returns {PromptNames} Prompt names
  */
-export function getPromptNames(request) {
+export function getPromptNames(body) {
     return {
-        charName: String(request.body.char_name || ''),
-        userName: String(request.body.user_name || ''),
-        groupNames: Array.isArray(request.body.group_names) ? request.body.group_names.map(String) : [],
+        charName: String(body.char_name || ''),
+        userName: String(body.user_name || ''),
+        groupNames: Array.isArray(body.group_names) ? body.group_names.map(String) : [],
         startsWithGroupName: function (message) {
             return this.groupNames.some((name) => message.startsWith(`${name}: `));
         },
