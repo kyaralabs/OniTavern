@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
+
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { color, getConfigValue, uuidv4 } from '../util.js';
 import { SETTINGS_FILE } from '../constants.js';
 
@@ -666,139 +667,130 @@ export function migrateFlatSecrets(directoriesList) {
     }
 }
 
-export const router = express.Router();
+export const router = createRouter();
 
-router.post('/write', (request, response) => {
+/** @param {import('../routing.js').Context} c */
+function managerFor(c) {
+    return new SecretManager(getUser(c).directories);
+}
+
+router.post('/write', (c) => {
     try {
-        const { key, value, label } = request.body;
+        const { key, value, label } = getBody(c);
 
         if (!key || typeof value !== 'string') {
-            return response.status(400).send('Invalid key or value');
+            return send(c, 'Invalid key or value', 400);
         }
 
-        const manager = new SecretManager(request.user.directories);
-        const id = manager.writeSecret(key, value, label);
+        const id = managerFor(c).writeSecret(key, value, label);
 
-        return response.send({ id });
+        return send(c, { id });
     } catch (error) {
         console.error('Error writing secret:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/read', (request, response) => {
+router.post('/read', (c) => {
     try {
-        const manager = new SecretManager(request.user.directories);
-        const state = manager.getSecretState();
-        return response.send(state);
+        return send(c, managerFor(c).getSecretState());
     } catch (error) {
         console.error('Error reading secret state:', error);
-        return response.send({});
+        return send(c, {});
     }
 });
 
-router.post('/view', (request, response) => {
+router.post('/view', (c) => {
     try {
         if (!allowKeysExposure) {
             console.error('secrets.json could not be viewed unless allowKeysExposure in config.yaml is set to true');
-            return response.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
-        const secrets = getAllSecrets(request.user.directories);
-
-        if (!secrets) {
-            return response.sendStatus(404);
-        }
-
-        return response.send(secrets);
+        return send(c, getAllSecrets(getUser(c).directories));
     } catch (error) {
         console.error('Error viewing secrets:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/find', (request, response) => {
+router.post('/find', (c) => {
     try {
-        const { key, id } = request.body;
+        const { key, id } = getBody(c);
 
         if (!key) {
-            return response.status(400).send('Key is required');
+            return send(c, 'Key is required', 400);
         }
 
         if (!allowKeysExposure && !EXPORTABLE_KEYS.includes(key)) {
             console.error('Cannot fetch secrets unless allowKeysExposure in config.yaml is set to true');
-            return response.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
-        const manager = new SecretManager(request.user.directories);
+        const manager = managerFor(c);
         const state = manager.getSecretState();
 
         if (!state[key]) {
-            return response.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
         const secretValue = manager.readSecret(key, id);
-        return response.send({ value: secretValue });
+        return send(c, { value: secretValue });
     } catch (error) {
         console.error('Error finding secret:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/delete', (request, response) => {
+router.post('/delete', (c) => {
     try {
-        const { key, id } = request.body;
+        const { key, id } = getBody(c);
 
         if (!key) {
-            return response.status(400).send('Key and ID are required');
+            return send(c, 'Key and ID are required', 400);
         }
 
-        const manager = new SecretManager(request.user.directories);
-        manager.deleteSecret(key, id);
+        managerFor(c).deleteSecret(key, id);
 
-        return response.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error('Error deleting secret:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/rotate', (request, response) => {
+router.post('/rotate', (c) => {
     try {
-        const { key, id } = request.body;
+        const { key, id } = getBody(c);
 
         if (!key || !id) {
-            return response.status(400).send('Key and ID are required');
+            return send(c, 'Key and ID are required', 400);
         }
 
-        const manager = new SecretManager(request.user.directories);
-        manager.rotateSecret(key, id);
+        managerFor(c).rotateSecret(key, id);
 
-        return response.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error('Error rotating secret:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/rename', (request, response) => {
+router.post('/rename', (c) => {
     try {
-        const { key, id, label } = request.body;
+        const { key, id, label } = getBody(c);
 
         if (!key || !id || !label) {
-            return response.status(400).send('Key, ID, and label are required');
+            return send(c, 'Key, ID, and label are required', 400);
         }
 
-        const manager = new SecretManager(request.user.directories);
-        manager.renameSecret(key, id, label);
+        managerFor(c).renameSecret(key, id, label);
 
-        return response.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error('Error renaming secret:', error);
-        return response.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/settings', async (_request, response) => {
-    return response.send({ allowKeysExposure });
-});
+router.post('/settings', (c) => send(c, { allowKeysExposure }));
