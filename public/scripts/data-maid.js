@@ -251,10 +251,10 @@ class DataMaidDialog {
                 }
 
                 const hashes = items.map((item) => item.hash).filter((hash) => hash);
-                await this.delete(hashes);
-
-                categoryElement.remove();
-                this.displayEmptyPlaceholder();
+                if (await this.delete(hashes)) {
+                    categoryElement.remove();
+                    this.displayEmptyPlaceholder();
+                }
             });
         });
         categoryElement.querySelectorAll('.dataMaidItemDelete').forEach((button) => {
@@ -341,16 +341,17 @@ class DataMaidDialog {
             const response = await fetch('/api/data-maid/delete', {
                 method: 'POST',
                 headers: getRequestHeaders(),
-                body: JSON.stringify({ hashes: hashes, token: this.token }),
+                body: JSON.stringify({ hashes, token: this.token }),
             });
 
-            if (!response.ok) {
+            if (response.status !== 204) {
                 throw new Error(`Error deleting item: ${response.statusText}`);
             }
 
             return true;
         } catch (error) {
             console.error('Error deleting item:', error);
+            toastr.error(t`Data Maid could not delete the selection. Scan again to refresh the list.`);
             return false;
         }
     }

@@ -11,19 +11,6 @@ import { SETTINGS_FILE } from '../constants.js';
 const sha256 = (str) => crypto.createHash('sha256').update(str).digest('hex');
 
 /**
- * @typedef {object} DataMaidRawReport
- * @property {string[]} images - List of loose user images
- * @property {string[]} files - List of loose user files
- * @property {string[]} chats - List of loose character chats
- * @property {string[]} groupChats - List of loose group chats
- * @property {string[]} avatarThumbnails - List of loose avatar thumbnails
- * @property {string[]} backgroundThumbnails - List of loose background thumbnails
- * @property {string[]} personaThumbnails - List of loose persona thumbnails
- * @property {string[]} chatBackups - List of chat backups
- * @property {string[]} settingsBackups - List of settings backups
- */
-
-/**
  * @typedef {object} DataMaidSanitizedRecord - The entry excluding the sensitive paths.
  * @property {string} name - The name of the file.
  * @property {string} hash - The SHA-256 hash of the file path.
@@ -78,9 +65,9 @@ const sha256 = (str) => crypto.createHash('sha256').update(str).digest('hex');
  */
 
 /**
- * @typedef {object} DataMaidTokenEntry
- * @property {string} handle - The user's handle or identifier.
- * @property {{path: string, hash: string}[]} paths - The list of file paths and their hashes that can be cleaned up.
+ * @typedef {keyof DataMaidSanitizedReport} Category
+ * @typedef {{path: string, category: Category, size?: number, mtime?: number}} ScannedFile
+ * @typedef {{handle: string, paths: Map<string, ScannedFile>}} DataMaidTokenEntry
  */
 
 /**
@@ -103,66 +90,67 @@ export class DataMaidService {
         this.directories = directories;
     }
 
-    /**
-     * Generates a report of loose user data.
-     * @returns {Promise<DataMaidRawReport>} A report containing lists of loose user data.
-     */
+    // The report can show partial results after a read error. Deletion needs a complete reference check.
+    #referenceReadFailed = false;
+
+    /** @type {Record<Category, () => Promise<string[]>>} */
+    #collect = {
+        images: () => this.#collectImages(),
+        files: () => this.#collectFiles(),
+        chats: () => this.#collectChats(),
+        groupChats: () => this.#collectGroupChats(),
+        avatarThumbnails: () => this.#collectAvatarThumbnails(),
+        backgroundThumbnails: () => this.#collectBackgroundThumbnails(),
+        personaThumbnails: () => this.#collectPersonaThumbnails(),
+        chatBackups: () => this.#collectChatBackups(),
+        settingsBackups: () => this.#collectSettingsBackups(),
+    };
+
+    /** Keep the paths private and remember the same size and time the user sees. */
     async generateReport() {
-        /** @type {DataMaidRawReport} */
-        const report = {
-            images: await this.#collectImages(),
-            files: await this.#collectFiles(),
-            chats: await this.#collectChats(),
-            groupChats: await this.#collectGroupChats(),
-            avatarThumbnails: await this.#collectAvatarThumbnails(),
-            backgroundThumbnails: await this.#collectBackgroundThumbnails(),
-            personaThumbnails: await this.#collectPersonaThumbnails(),
-            chatBackups: await this.#collectChatBackups(),
-            settingsBackups: await this.#collectSettingsBackups(),
-        };
-
-        return report;
+        const report = /** @type {DataMaidSanitizedReport} */ ({});
+        /** @type {Map<string, ScannedFile>} */
+        const paths = new Map();
+        for (const category of /** @type {Category[]} */ (Object.keys(this.#collect))) {
+            const files = await this.#collect[category]();
+            const withParent = category === 'images' || category === 'chats';
+            report[category] = await Promise.all(
+                files.map(async (file) => {
+                    const stat = fs.existsSync(file) ? await fs.promises.stat(file) : null;
+                    const hash = sha256(file);
+                    const size = stat?.size;
+                    const mtime = stat?.mtimeMs;
+                    paths.set(hash, { path: file, category, size, mtime });
+                    return {
+                        name: path.basename(file),
+                        hash,
+                        parent: withParent ? path.basename(path.dirname(file)) : undefined,
+                        size,
+                        mtime,
+                    };
+                }),
+            );
+        }
+        return { report, token: DataMaidService.generateToken(this.handle, paths) };
     }
 
     /**
-     * Sanitizes a record by hashing the file name and removing sensitive information.
-     * Additionally, adds metadata like size and modification time.
-     * @param {string} name The file or directory name to sanitize.
-     * @param {boolean} withParent If the model should include the parent directory name.
-     * @returns {Promise<DataMaidSanitizedRecord>} A sanitized record with the file name, hash, parent directory name, size, and modification time.
+     * Reuse the scan rules once per selected category. A file can gain a reference
+     * without changing on disk, or change on disk and still be loose.
+     * @param {ScannedFile[]} files
      */
-    async #sanitizeRecord(name, withParent) {
-        const stat = fs.existsSync(name) ? await fs.promises.stat(name) : null;
-        return {
-            name: path.basename(name),
-            hash: sha256(name),
-            parent: withParent ? path.basename(path.dirname(name)) : void 0,
-            size: stat?.size,
-            mtime: stat?.mtimeMs,
-        };
-    }
+    async stillLoose(files) {
+        const loose = new Set();
+        for (const category of new Set(files.map((file) => file.category))) {
+            for (const file of await this.#collect[category]()) {
+                loose.add(file);
+            }
+        }
 
-    /**
-     * Sanitizes the report by hashing the file paths and removing sensitive information.
-     * @param {DataMaidRawReport} report - The raw report containing loose user data.
-     * @returns {Promise<DataMaidSanitizedReport>} A sanitized report with sensitive paths removed.
-     */
-    async sanitizeReport(report) {
-        const sanitizedReport = {
-            images: await Promise.all(report.images.map((i) => this.#sanitizeRecord(i, true))),
-            files: await Promise.all(report.files.map((i) => this.#sanitizeRecord(i, false))),
-            chats: await Promise.all(report.chats.map((i) => this.#sanitizeRecord(i, true))),
-            groupChats: await Promise.all(report.groupChats.map((i) => this.#sanitizeRecord(i, false))),
-            avatarThumbnails: await Promise.all(report.avatarThumbnails.map((i) => this.#sanitizeRecord(i, false))),
-            backgroundThumbnails: await Promise.all(
-                report.backgroundThumbnails.map((i) => this.#sanitizeRecord(i, false)),
-            ),
-            personaThumbnails: await Promise.all(report.personaThumbnails.map((i) => this.#sanitizeRecord(i, false))),
-            chatBackups: await Promise.all(report.chatBackups.map((i) => this.#sanitizeRecord(i, false))),
-            settingsBackups: await Promise.all(report.settingsBackups.map((i) => this.#sanitizeRecord(i, false))),
-        };
-
-        return sanitizedReport;
+        return (
+            !this.#referenceReadFailed &&
+            files.every((file) => loose.has(file.path) && isPathUnderParent(this.directories.root, file.path))
+        );
     }
 
     /**
@@ -284,30 +272,31 @@ export class DataMaidService {
                 }
             }
             const pathToSettings = path.join(this.directories.root, SETTINGS_FILE);
-            if (fs.existsSync(pathToSettings)) {
-                try {
-                    const settingsContent = await fs.promises.readFile(pathToSettings, 'utf-8');
-                    const settings = tryParse(settingsContent);
-                    if (Array.isArray(settings?.extension_settings?.attachments)) {
-                        for (const file of settings.extension_settings.attachments) {
+            try {
+                const settingsContent = await fs.promises.readFile(pathToSettings, 'utf-8');
+                const settings = tryParse(settingsContent);
+                if (Array.isArray(settings?.extension_settings?.attachments)) {
+                    for (const file of settings.extension_settings.attachments) {
+                        if (file?.url) {
+                            knownFiles.add(file.url);
+                        }
+                    }
+                }
+                if (typeof settings?.extension_settings?.character_attachments === 'object') {
+                    for (const files of Object.values(settings.extension_settings.character_attachments)) {
+                        if (!Array.isArray(files)) {
+                            continue;
+                        }
+                        for (const file of files) {
                             if (file?.url) {
                                 knownFiles.add(file.url);
                             }
                         }
                     }
-                    if (typeof settings?.extension_settings?.character_attachments === 'object') {
-                        for (const files of Object.values(settings.extension_settings.character_attachments)) {
-                            if (!Array.isArray(files)) {
-                                continue;
-                            }
-                            for (const file of files) {
-                                if (file?.url) {
-                                    knownFiles.add(file.url);
-                                }
-                            }
-                        }
-                    }
-                } catch (error) {
+                }
+            } catch (error) {
+                if (error.code !== 'ENOENT') {
+                    this.#referenceReadFailed = true;
                     console.error('[Data Maid] Error reading settings file:', error);
                 }
             }
@@ -391,6 +380,7 @@ export class DataMaidService {
                             }
                         }
                     } catch (error) {
+                        this.#referenceReadFailed = true;
                         console.error(`[Data Maid] Error parsing group chat file ${file.name}:`, error);
                     }
                 }
@@ -581,6 +571,7 @@ export class DataMaidService {
 
             return allChats;
         } catch (error) {
+            this.#referenceReadFailed = true;
             console.error('[Data Maid] Error parsing chats:', error);
             return [];
         }
@@ -616,6 +607,7 @@ export class DataMaidService {
                             allMetadata.push(...Object.values(groupData.past_metadata).filter(filterFn));
                         }
                     } catch (error) {
+                        this.#referenceReadFailed = true;
                         console.error(`[Data Maid] Error parsing group chat file ${file.name}:`, error);
                     }
                 }
@@ -654,6 +646,7 @@ export class DataMaidService {
 
             return allMetadata;
         } catch (error) {
+            this.#referenceReadFailed = true;
             console.error('[Data Maid] Error parsing chats:', error);
             return [];
         }
@@ -671,6 +664,7 @@ export class DataMaidService {
             const chatData = content.split('\n').map(tryParse).filter(Boolean);
             return chatData;
         } catch (error) {
+            this.#referenceReadFailed = true;
             console.error(`[Data Maid] Error reading chat file ${filePath}:`, error);
             return [];
         }
@@ -680,10 +674,10 @@ export class DataMaidService {
      * Generates a unique token for the user to clean up their data.
      * Replaces any existing token for the same user.
      * @param {string} handle - The user's handle or identifier.
-     * @param {DataMaidRawReport} report - The report containing loose user data.
+     * @param {Map<string, ScannedFile>} paths - Files by the hashes in this report.
      * @returns {string} A unique token.
      */
-    static generateToken(handle, report) {
+    static generateToken(handle, paths) {
         // Remove any existing token for this user
         for (const [token, entry] of this.TOKENS.entries()) {
             if (entry.handle === handle) {
@@ -692,14 +686,7 @@ export class DataMaidService {
         }
 
         const token = crypto.randomBytes(32).toString('hex');
-        const tokenEntry = {
-            handle,
-            paths: Object.values(report)
-                .filter((v) => Array.isArray(v))
-                .flat()
-                .map((x) => ({ path: x, hash: sha256(x) })),
-        };
-        this.TOKENS.set(token, tokenEntry);
+        this.TOKENS.set(token, { handle, paths });
         return token;
     }
 }
@@ -723,12 +710,7 @@ router.post('/report', async (c) => {
         }
 
         const dataMaid = new DataMaidService(user.profile.handle, user.directories);
-        const rawReport = await dataMaid.generateReport();
-
-        const report = await dataMaid.sanitizeReport(rawReport);
-        const token = DataMaidService.generateToken(user.profile.handle, rawReport);
-
-        return sendJson(c, { report, token });
+        return sendJson(c, await dataMaid.generateReport());
     } catch (error) {
         console.error('[Data Maid] Error generating data maid report:', error);
         return sendStatus(c, 500);
@@ -780,7 +762,7 @@ router.get('/view', async (c) => {
             return sendStatus(c, 403);
         }
 
-        const fileEntry = paths.find((entry) => entry.hash === hash);
+        const fileEntry = paths.get(hash);
         if (!fileEntry) {
             return sendStatus(c, 404);
         }
@@ -821,23 +803,26 @@ router.post('/delete', async (c) => {
             return sendStatus(c, 403);
         }
 
-        for (const hash of hashes) {
-            const fileEntry = paths.find((entry) => entry.hash === hash);
-            if (!fileEntry) {
-                continue;
-            }
+        const selected = Array.from(new Set(hashes), (hash) => paths.get(hash)).filter((file) => file !== undefined);
+        const dataMaid = new DataMaidService(user.profile.handle, user.directories);
+        if (!(await dataMaid.stillLoose(selected))) {
+            return sendStatus(c, 409);
+        }
+        // While checking references, another scan or closing the dialog can retire this token.
+        if (!getReportPaths(token, user.profile.handle)) {
+            return sendStatus(c, 403);
+        }
 
-            if (!isPathUnderParent(user.directories.root, fileEntry.path)) {
-                console.warn('[Data Maid] Attempted deletion of a file outside of the user directory:', fileEntry.path);
-                continue;
+        // Keep the last check and the unlinks in one turn so another request cannot
+        // edit or attach a later file while the first one is being deleted.
+        for (const file of selected) {
+            const stat = fs.lstatSync(file.path, { throwIfNoEntry: false });
+            if (!stat?.isFile() || stat.size !== file.size || stat.mtimeMs !== file.mtime) {
+                return sendStatus(c, 409);
             }
-
-            const pathToFile = fileEntry.path;
-            if (!fs.existsSync(pathToFile)) {
-                continue;
-            }
-
-            await fs.promises.unlink(pathToFile);
+        }
+        for (const file of selected) {
+            fs.unlinkSync(file.path);
         }
 
         return sendStatus(c, 204);

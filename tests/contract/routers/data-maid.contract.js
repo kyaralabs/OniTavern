@@ -74,13 +74,17 @@ describe('Data Maid', () => {
         expect(note.headers['content-type']).toEqual(['text/plain']);
         expect(note.text).toBe('A loose note ☂');
 
-        for (let attempt = 0; attempt < 2; attempt++) {
-            await visitor.same(({ name }) => {
-                const { token, report } = results[name];
-                const hash = report.images[0].hash;
-                return { path: base + '/delete', json: { token, hashes: ['unknown', hash, hash] } };
-            }, 204);
-        }
+        /** @param {{ name: 'reference' | 'candidate' }} side */
+        const remove = ({ name }) => {
+            const { token, report } = results[name];
+            const hash = report.images[0].hash;
+            return { path: base + '/delete', json: { token, hashes: ['unknown', hash, hash] } };
+        };
+        await visitor.same(remove, 204);
+        // A retry refers to a file that has disappeared since the scan.
+        const retry = await visitor.send(remove);
+        expect(retry.reference.description.status).toBe(204);
+        expect(retry.candidate.description.status).toBe(409);
         await visitor.same(({ name }) => ({ path: image(name) }), 404);
         servers.pair.eachSide(({ userDirectory }) => {
             expect(fs.existsSync(path.join(userDirectory, picture))).toBe(false);
