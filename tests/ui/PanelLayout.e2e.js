@@ -18,6 +18,22 @@ const panels = [
     'zoomFor_default_Seraphina',
 ];
 
+/** @param {import('@playwright/test').Page} page */
+async function selectSeraphina(page) {
+    await page.evaluate(async () => {
+        const { characters, selectCharacterById } = await import('/script.js');
+        await selectCharacterById(characters.findIndex((character) => character.name === 'Seraphina'));
+    });
+}
+
+/** @param {import('@playwright/test').Page} page @param {string} name */
+async function setExpression(page, name) {
+    await page.evaluate(async (name) => {
+        const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
+        await executeSlashCommandsWithOptions('/expression-set ' + name);
+    }, name);
+}
+
 test('saved MovingUI positions are discarded and panels still open and close', async ({ page, server }) => {
     test.slow();
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -68,7 +84,7 @@ test('saved MovingUI positions are discarded and panels still open and close', a
     async function check(selector, [left, width, top, minHeight, maxHeight = minHeight]) {
         const panel = page.locator(selector);
         await expect(panel).toBeVisible();
-        await expect(panel).toHaveCSS('resize', 'none');
+        await expect(panel).toHaveCSS('resize', selector === '#expression-holder' ? 'both' : 'none');
         const inline = await panel.evaluate((el) =>
             ['top', 'right', 'bottom', 'left', 'width', 'height', 'margin'].filter((key) =>
                 el.style.getPropertyValue(key),
@@ -96,10 +112,7 @@ test('saved MovingUI positions are discarded and panels still open and close', a
         await check(panel, bounds);
         await close(panel, button);
     }
-    await page.evaluate(async () => {
-        const { characters, selectCharacterById } = await import('/script.js');
-        await selectCharacterById(characters.findIndex((character) => character.name === 'Seraphina'));
-    });
+    await selectSeraphina(page);
     await page.locator('#chat .mes .avatar').first().click();
     await check('body > .zoomed_avatar', [0, 400, -1, 600, 610]);
     await close('body > .zoomed_avatar', 'body > .zoomed_avatar .dragClose');
@@ -133,15 +146,10 @@ test('saved MovingUI positions are discarded and panels still open and close', a
         await check(panel, bounds);
         await close(panel, closeButton);
     }
-    const expression = (/** @type {string} */ name) =>
-        page.evaluate(async (name) => {
-            const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-            await executeSlashCommandsWithOptions('/expression-set ' + name);
-        }, name);
-    await expression('joy');
+    await setExpression(page, 'joy');
     await expect(page.locator('#expression-image')).toHaveAttribute('src', /joy\.png/);
     await check('#expression-holder', [0, 400, -1, 600, 610]);
-    await expression('#reset');
+    await setExpression(page, '#reset');
     await expect(page.locator('#expression-image')).toHaveAttribute('src', '');
     await page.locator('#show_gallery_wand_button').dispatchEvent('click');
     await check('#gallery', [0, 400, -1, 290, 430]);
@@ -163,4 +171,38 @@ test('saved MovingUI positions are discarded and panels still open and close', a
 
     await openApp(page);
     await expect(page.getByText(/MovingUI was removed/)).toHaveCount(0);
+});
+
+test('the native sprite grip resizes the sprite only for the current session', async ({ page, server }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = false;
+        s.power_user.reduced_motion = true;
+        s.extension_settings.memory.promptInterval = 0;
+    });
+
+    const sprite = page.locator('#expression-holder');
+    async function showSprite() {
+        await openApp(page);
+        await selectSeraphina(page);
+        await setExpression(page, 'joy');
+        await expect(page.locator('#expression-image')).toHaveAttribute('src', /joy\.png/);
+        await page.locator('#expression-image').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
+        return sprite.evaluate((el) => el.getBoundingClientRect().toJSON());
+    }
+
+    const initial = await showSprite();
+    await page.mouse.move(initial.right - 4, initial.bottom - 4);
+    await page.mouse.down();
+    await page.mouse.move(initial.right - 84, initial.bottom - 84, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => sprite.evaluate((el) => el.clientWidth)).toBeLessThan(initial.width - 50);
+    await expect.poll(() => sprite.evaluate((el) => el.clientHeight)).toBeLessThan(initial.height - 50);
+    await page.evaluate(async () => {
+        const { saveSettings } = await import('/script.js');
+        await saveSettings();
+    });
+    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+    expect(settings.power_user).not.toHaveProperty('movingUIState.expression-holder');
+    expect(await showSprite()).toEqual(initial);
 });

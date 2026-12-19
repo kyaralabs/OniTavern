@@ -149,7 +149,7 @@ The pictures of characters go through that image library too: a picture that is 
 
 ## Data and settings
 
-- User Settings no longer has the MovingUI switch, layout picker, Reset or Save buttons. Panels and the character sprite have fixed positions and sizes in the default layout. You can still open and close pop-outs.
+- User Settings no longer has the MovingUI switch, layout picker, Reset or Save buttons. Panels use their default positions and sizes. You can still open and close pop-outs. The character sprite stays in its default position. You can resize it for the current session, but its size is no longer saved.
   - On load the browser drops `power_user.movingUI`, `power_user.movingUIState` and `power_user.movingUIPreset`. If MovingUI was on, you see a one-time notice.
   - Saved layouts stay unused on disk in each user's `movingUI/` folder. New accounts get neither that folder nor `presets/moving-ui/Default.json`. Old installations no longer move `public/movingUI/` into the default account.
 

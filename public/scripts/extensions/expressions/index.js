@@ -554,6 +554,8 @@ async function moduleWorker({ newChat = false } = {}) {
     if (vnStateChanged) {
         lastMessage = null;
         $('#visual-novel-wrapper').empty();
+        // Clear the native resize grip's inline dimensions before cloning sprites for the new mode.
+        $('#expression-holder').css({ width: '', height: '' });
     }
 
     const currentLastMessage = getLastCharacterMessage();
