@@ -80,6 +80,51 @@ test.describe('Translate Input', () => {
         });
     }
 
+    // DeepLX sends a long draft in parts of at most 1,500 characters: this one in two.
+    const LONG_DRAFT = 'Bonjour, comment allez-vous ? '.repeat(60) + 'Bonne soirée.';
+
+    /**
+     * Switches Translate Input to DeepLX and answers each part of a long draft in turn, with 500 for `null`.
+     * @param {import('@playwright/test').Page} page
+     * @param {(string|null)[]} replies
+     */
+    async function answerLongDraft(page, replies) {
+        await page.locator('#translation_provider').evaluate((select) => {
+            /** @type {HTMLSelectElement} */ (select).value = 'deeplx';
+            select.dispatchEvent(new Event('change'));
+        });
+        let request = 0;
+        await page.route('**/api/translate/deeplx', (route) => {
+            const reply = replies[request++];
+            return route.fulfill({ status: reply === null ? 500 : 200, body: reply ?? 'Internal Server Error' });
+        });
+    }
+
+    test('replaces a long draft with the translation of all its parts', async ({ page }) => {
+        await answerLongDraft(page, ['Hello ', 'Good evening']);
+
+        await translateDraft(page, LONG_DRAFT);
+
+        await expect(page.locator('#send_textarea')).toHaveValue('Hello Good evening');
+        await expect(page.locator('#toast-container .toast-warning, #toast-container .toast-error')).toHaveCount(0);
+    });
+
+    for (const { name, replies } of [
+        { name: 'empty for its first part', replies: ['', 'Good evening'] },
+        { name: 'only spaces for a later part', replies: ['Hello ', '   '] },
+        { name: 'failed for a later part', replies: ['Hello ', null] },
+    ]) {
+        test(`keeps a long draft when the translation is ${name}`, async ({ page }) => {
+            await answerLongDraft(page, replies);
+
+            await translateDraft(page, LONG_DRAFT);
+
+            await expect(page.locator('#toast-container .toast-error')).toHaveCount(1);
+            await expect(page.locator('#toast-container .toast-info')).toHaveCount(0);
+            await expect(page.locator('#send_textarea')).toHaveValue(LONG_DRAFT);
+        });
+    }
+
     test('keeps a draft changed while it was being translated', async ({ page }) => {
         /** @type {(value?: unknown) => void} */
         let answer = () => {};
