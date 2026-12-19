@@ -203,6 +203,7 @@ import { registerPromptManagerMigration } from './scripts/PromptManager.js';
 import { getRegexedString, regex_placement } from './scripts/extensions/regex/engine.js';
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
+import { openPopout } from './scripts/popout.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
 import {
     migrateMovingUISettings,
@@ -11603,7 +11604,7 @@ jQuery(async function () {
         const file = thumbURL.substring(thumbURL.lastIndexOf('=') + 1);
         const current = $('.zoomed_avatar[forChar]');
         if (current.attr('forChar') === file) {
-            current.find('.dragClose').trigger('click');
+            current.find('.popout-close').trigger('click');
             return;
         }
         current.remove();
@@ -11620,11 +11621,9 @@ jQuery(async function () {
             src = '/characters/' + file;
         }
 
-        const panel = $($('#zoomed_avatar_template').html()).attr('forChar', file);
+        const panel = $(openPopout({ className: 'zoomed_avatar', parent: document.body }));
+        panel.attr('forChar', file).append($('#zoomed_avatar_template').html());
         panel.find('img').attr({ src, 'data-izoomify-url': src });
-        panel.find('.dragClose').one('click', () => panel.fadeOut(animation_duration, () => panel.remove()));
-        $('body').append(panel);
-        panel.hide().fadeIn(animation_duration);
         if (power_user.zoomed_avatar_magnification) {
             panel.find('.zoomed_avatar_container').izoomify();
         }

@@ -1,12 +1,4 @@
-import {
-    eventSource,
-    this_chid,
-    characters,
-    getRequestHeaders,
-    event_types,
-    animation_duration,
-    animation_easing,
-} from '../../../script.js';
+import { eventSource, this_chid, characters, getRequestHeaders, event_types } from '../../../script.js';
 import { groups, selected_group } from '../../group-chats.js';
 import {
     loadFileToDocument,
@@ -24,6 +16,7 @@ import { ARGUMENT_TYPE, SlashCommandNamedArgument } from '../../slash-commands/S
 import { DragAndDropHandler } from '../../dragdrop.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { t, translate } from '../../i18n.js';
+import { openPopout, removePopout } from '../../popout.js';
 import { Popup } from '../../popup.js';
 import { deleteMediaFromServer } from '../../chats.js';
 import { MEDIA_REQUEST_TYPE, VIDEO_EXTENSIONS } from '../../constants.js';
@@ -31,40 +24,9 @@ import { MEDIA_REQUEST_TYPE, VIDEO_EXTENSIONS } from '../../constants.js';
 const isVideo = (/** @type {string} */ url) => VIDEO_EXTENSIONS.some((ext) => new RegExp(`.${ext}$`, 'i').test(url));
 const extensionName = 'gallery';
 const extensionFolderPath = `scripts/extensions/${extensionName}/`;
-let firstTime = true;
-let deleteModeActive = false;
-
-function createGalleryPanel() {
-    const panel = $($('#generic_draggable_template').html());
-    panel.find('.dragClose').on('click', () => {
-        panel.transition({
-            opacity: 0,
-            duration: animation_duration,
-            easing: animation_easing,
-            complete: () => {
-                panel.remove();
-            },
-        });
-    });
-    return panel;
-}
-
-const CUSTOM_GALLERY_REMOVED_EVENT = 'galleryRemoved';
-
-const mutationObserver = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-        mutation.removedNodes.forEach((node) => {
-            if (node instanceof HTMLElement && node.tagName === 'DIV' && node.id === 'gallery') {
-                eventSource.emit(CUSTOM_GALLERY_REMOVED_EVENT);
-            }
-        });
-    });
-});
-
-mutationObserver.observe(document.getElementById('movingDivs'), {
-    childList: true,
-    subtree: false,
-});
+let galleryRequest = 0;
+/** @type {Promise<void>} */
+let galleryResources;
 
 const SORT = Object.freeze({
     NAME_ASC: { value: 'nameAsc', field: 'name', order: 'asc', label: t`Name (A-Z)` },
@@ -209,24 +171,18 @@ function getSortOrder() {
 }
 
 /**
- * Initializes a gallery using the provided items and sets up the drag-and-drop functionality.
- * It uses the nanogallery2 library to display the items and also initializes
- * event listeners to handle drag-and-drop of files onto the gallery.
- *
- * @param {Array<Object>} items - An array of objects representing the items to display in the gallery.
- * @param {string} url - The URL to use when a file is dropped onto the gallery for uploading.
- * @returns {Promise<void>} - Promise representing the completion of the gallery initialization.
+ * @param {HTMLElement} panel
+ * @param {object[]} items
+ * @param {Function} onOpen
  */
-async function initGallery(items, url) {
+async function initGallery(panel, items, onOpen) {
     // Exposed defaults for future tweaking
     const thumbnailHeight = 150;
     const paginationVisiblePages = 5;
     const paginationMaxLinesPerPage = 2;
     const galleryMaxRows = clamp(Math.floor((window.innerHeight * 0.9 - 75) / thumbnailHeight), 1, 10);
 
-    const nonce = `nonce-${Math.random().toString(36).substring(2, 15)}`;
-    const gallery = $('#dragGallery');
-    gallery.addClass(nonce);
+    const gallery = $(panel).find('#gallery-items');
     gallery.nanogallery2({
         items: items,
         thumbnailWidth: 'auto',
@@ -275,102 +231,52 @@ async function initGallery(items, url) {
             },
         },
         galleryDisplayMode: 'pagination',
-        fnThumbnailOpen: onThumbnailOpen,
+        fnThumbnailOpen: onOpen,
         fnThumbnailInit: function (/** @type {JQuery<HTMLElement>} */ $thumbnail, /** @type {{src: string}} */ item) {
             if (!item?.src) return;
             $thumbnail.attr('title', String(item.src).split('/').pop());
         },
     });
 
-    const dragDropHandler = new DragAndDropHandler(`#dragGallery.${nonce}`, async (files) => {
-        if (!Array.isArray(files) || files.length === 0) {
-            return;
-        }
+    panel.addEventListener('close', () => gallery.nanogallery2('destroy'), { once: true });
 
-        // Upload each file
-        for (const file of files) {
-            await uploadFile(file, url);
-        }
-
-        // Refresh the gallery
-        const newItems = await getGalleryItems(url);
-        $('#dragGallery').closest('#gallery').remove();
-        await openGalleryPanel(url);
-        await delay(100);
-        await initGallery(newItems, url);
-    });
-
-    eventSource.once(event_types.CHAT_CHANGED, function () {
-        gallery.closest('#gallery').remove();
-    });
-
-    eventSource.once(CUSTOM_GALLERY_REMOVED_EVENT, function () {
-        gallery.nanogallery2('destroy');
-        dragDropHandler.destroy();
-    });
-
-    // Set dropzone height to be the same as the parent
-    gallery.css('height', gallery.parent().css('height'));
-
-    //let images populate first
+    // Let thumbnails populate before measuring the final layout.
     await delay(100);
-    //unset the height (which must be getting set by the gallery library at some point)
-    gallery.css('height', 'unset');
-    //force a resize to make images display correctly
-    gallery.nanogallery2('resize');
+    if (panel.isConnected) gallery.nanogallery2('resize');
 }
 
-/**
- * Displays a character gallery using the nanogallery2 library.
- *
- * This function takes care of:
- * - Loading necessary resources for the gallery on the first invocation.
- * - Preparing gallery items based on the character or group selection.
- * - Handling the drag-and-drop functionality for image upload.
- * - Displaying the gallery in a popup.
- * - Cleaning up resources when the gallery popup is closed.
- *
- * @returns {Promise<void>} - Promise representing the completion of the gallery display process.
- */
-async function showCharGallery(deleteModeState = false) {
-    // Load necessary files if it's the first time calling the function
-    if (firstTime) {
-        await loadFileToDocument(`${extensionFolderPath}nanogallery2.woff.min.css`, 'css');
-        await loadFileToDocument(`${extensionFolderPath}jquery.nanogallery2.min.js`, 'js');
-        firstTime = false;
-        toastr.info(
-            'Images can also be found in the folder `user/images`',
-            'Drag and drop images onto the gallery to upload them',
-            { timeOut: 6000 },
-        );
-    }
+async function loadGalleryResources() {
+    await loadFileToDocument(`${extensionFolderPath}nanogallery2.woff.min.css`, 'css');
+    await loadFileToDocument(`${extensionFolderPath}jquery.nanogallery2.min.js`, 'js');
+    toastr.info(
+        'Images can also be found in the folder `user/images`',
+        'Drag and drop images onto the gallery to upload them',
+        { timeOut: 6000 },
+    );
+}
 
+async function showCharGallery(deleteMode = false) {
+    const request = ++galleryRequest;
+    const url = selected_group || getGalleryFolder(characters[this_chid]);
     try {
-        deleteModeActive = deleteModeState;
-        let url = selected_group || this_chid;
-        if (!selected_group && this_chid !== undefined) {
-            url = getGalleryFolder(characters[this_chid]);
-        }
-
-        const items = await getGalleryItems(url);
-        // if there already is a gallery, destroy it and place this one in its place
-        $('#dragGallery').closest('#gallery').remove();
-        await openGalleryPanel(url);
-        await delay(100);
-        await initGallery(items, url);
+        galleryResources ??= loadGalleryResources().catch((error) => {
+            galleryResources = undefined;
+            throw error;
+        });
+        const [items, folders] = await Promise.all([getGalleryItems(url), getGalleryFolders(), galleryResources]);
+        // A later request, chat change or close supersedes this one.
+        const previous = document.getElementById('gallery');
+        if (request !== galleryRequest || previous?.inert) return;
+        removePopout(previous);
+        await openGalleryPanel(url, folders, items, deleteMode);
     } catch (err) {
         console.error(err);
     }
 }
 
 /**
- * Uploads a given file to a specified URL.
- * Once the file is uploaded, it provides a success message using toastr,
- * destroys the existing gallery, fetches the latest items, and reinitializes the gallery.
- *
- * @param {File} file - The file object to be uploaded.
- * @param {string} url - The URL indicating where the file should be uploaded.
- * @returns {Promise<void>} - Promise representing the completion of the file upload and gallery refresh.
+ * @param {File} file
+ * @param {string} url Gallery folder
  */
 async function uploadFile(file, url) {
     try {
@@ -389,14 +295,20 @@ async function uploadFile(file, url) {
     }
 }
 
-/** @param {string} url Gallery folder */
-async function openGalleryPanel(url) {
-    const newElement = createGalleryPanel().attr('id', 'gallery').css('opacity', 0);
-    const dragTitle = newElement.find('.dragTitle');
-    dragTitle.addClass('flex-container justifySpaceBetween alignItemsBaseline');
+/**
+ * @param {string} url Gallery folder
+ * @param {string[]} folders
+ * @param {object[]} items
+ * @param {boolean} deleteMode
+ */
+async function openGalleryPanel(url, folders, items, deleteMode) {
+    const panel = openPopout({ id: 'gallery', className: 'no-scrollbar' });
+    panel.addEventListener('close', () => galleryRequest++, { once: true });
+    const header = document.createElement('div');
+    header.className = 'gallery-header flex-container justifySpaceBetween alignItemsBaseline';
     const titleText = document.createElement('span');
     titleText.textContent = t`Image Gallery`;
-    dragTitle.append(titleText);
+    header.append(titleText);
 
     // Create a container for the controls
     const controlsContainer = document.createElement('div');
@@ -413,8 +325,7 @@ async function openGalleryPanel(url) {
     }
 
     sortSelect.addEventListener('change', async () => {
-        const selectedOption = sortSelect.options[sortSelect.selectedIndex].value;
-        setSortOrder(selectedOption);
+        setSortOrder(sortSelect.value);
         await showCharGallery();
     });
 
@@ -432,31 +343,23 @@ async function openGalleryPanel(url) {
     fileInput.type = 'file';
     fileInput.accept = 'image/*,video/*';
     fileInput.multiple = true;
-    fileInput.style.display = 'none';
+    fileInput.hidden = true;
 
     // Trigger file input when the button is clicked
     addImageButton.addEventListener('click', () => {
         fileInput.click();
     });
 
-    // Handle file selection
-    fileInput.addEventListener('change', async () => {
-        const files = fileInput.files;
-        if (files.length > 0) {
-            for (const file of files) {
-                await uploadFile(file, url);
-            }
-            // Refresh the gallery
-            await showCharGallery();
-        }
-    });
-
+    /** @param {File[]} files */
+    async function uploadFiles(files) {
+        if (!files.length) return;
+        for (const file of files) await uploadFile(file, url);
+        if (panel.isConnected && !panel.inert) await showCharGallery();
+    }
+    fileInput.addEventListener('change', () => uploadFiles(Array.from(fileInput.files)));
     controlsContainer.appendChild(addImageButton);
-    dragTitle.append(controlsContainer);
-    newElement.append(fileInput); // Append hidden file input to the main element
-
-    // add no-scrollbar class to this element
-    newElement.addClass('no-scrollbar');
+    header.append(controlsContainer);
+    panel.append(header, fileInput);
 
     const topBarElement = document.createElement('div');
     topBarElement.classList.add('flex-container', 'alignItemsCenter');
@@ -464,10 +367,10 @@ async function openGalleryPanel(url) {
     const onChangeFolder = async () => {
         try {
             const newUrl = await getSanitizedFilename(galleryFolderInput.value);
+            if (!panel.isConnected || panel.inert) return;
             updateGalleryFolder(newUrl);
             await showCharGallery();
             toastr.info(t`Gallery folder changed to ${newUrl}`);
-            galleryFolderInput.value = newUrl;
         } catch (error) {
             console.error('Failed to change gallery folder:', error);
             toastr.error(error?.message || t`Unknown error`, t`Failed to change gallery folder`);
@@ -501,12 +404,12 @@ async function openGalleryPanel(url) {
 
     const galleryDeleteMode = document.createElement('div');
     galleryDeleteMode.classList.add('right_menu_button', 'fa-solid', 'fa-trash', 'fa-fw');
-    galleryDeleteMode.classList.toggle('warning', deleteModeActive);
+    galleryDeleteMode.classList.toggle('warning', deleteMode);
     galleryDeleteMode.title = t`Delete mode`;
     galleryDeleteMode.addEventListener('click', () => {
-        deleteModeActive = !deleteModeActive;
-        galleryDeleteMode.classList.toggle('warning', deleteModeActive);
-        if (deleteModeActive) {
+        deleteMode = !deleteMode;
+        galleryDeleteMode.classList.toggle('warning', deleteMode);
+        if (deleteMode) {
             toastr.info(t`Delete mode is ON. Click on images you want to delete.`);
         }
     });
@@ -520,10 +423,9 @@ async function openGalleryPanel(url) {
     topBarElement.appendChild(galleryFolderAccept);
     topBarElement.appendChild(galleryDeleteMode);
     topBarElement.appendChild(galleryFolderRestore);
-    newElement.append(topBarElement);
+    panel.append(topBarElement);
 
     // Populate the gallery folder input with a list of available folders
-    const folders = await getGalleryFolders();
     $(galleryFolderInput)
         .autocomplete({
             source: (i, o) => {
@@ -539,15 +441,12 @@ async function openGalleryPanel(url) {
         })
         .on('focus', () => $(galleryFolderInput).autocomplete('search', ''));
 
-    //add a div for the gallery
-    newElement.append('<div id="dragGallery"></div>');
-
-    $('#movingDivs').append(newElement);
-    newElement.transition({
-        opacity: 1,
-        duration: animation_duration,
-        easing: animation_easing,
-    });
+    const grid = document.createElement('div');
+    grid.id = 'gallery-items';
+    panel.append(grid);
+    const drop = new DragAndDropHandler('#gallery-items', uploadFiles);
+    panel.addEventListener('close', () => drop.destroy(), { once: true });
+    await initGallery(panel, items, (selection) => onThumbnailOpen(panel, selection, deleteMode));
 }
 
 /**
@@ -613,24 +512,24 @@ function openGalleryMedia(url) {
     } else {
         mediaElement.draggable = false;
     }
-    const panel = createGalleryPanel().addClass('gallery-media');
-    $('#movingDivs').append(panel.append(mediaElement));
+    openPopout({ className: 'gallery-media' }).append(mediaElement);
 }
 
-/** @param {Array<{responsiveURL: () => string}>} items Selected gallery items */
-function onThumbnailOpen(items) {
-    if (items && items.length > 0) {
-        const url = items[0].responsiveURL(); // Get the URL of the clicked image/video
-        if (deleteModeActive) {
-            Popup.show.confirm(t`Are you sure you want to delete this image?`, url).then(async (confirmed) => {
-                if (!confirmed) {
-                    return;
-                }
-                deleteGalleryItem(url).then(() => showCharGallery(deleteModeActive));
-            });
-        } else {
-            openGalleryMedia(url);
-        }
+/**
+ * @param {HTMLElement} panel
+ * @param {Array<{responsiveURL: () => string}>} items
+ * @param {boolean} deleteMode
+ */
+async function onThumbnailOpen(panel, items, deleteMode) {
+    if (!items?.length || !panel.isConnected) return;
+    const url = items[0].responsiveURL();
+    if (!deleteMode) {
+        openGalleryMedia(url);
+        return;
+    }
+    if (await Popup.show.confirm(t`Are you sure you want to delete this image?`, url)) {
+        await deleteGalleryItem(url);
+        if (panel.isConnected) await showCharGallery(true);
     }
 }
 
@@ -712,6 +611,10 @@ function addGalleryWandButton() {
 // On extension load, ensure the settings are initialized
 export async function init() {
     initSettings();
+    eventSource.on(event_types.CHAT_CHANGED, () => {
+        galleryRequest++;
+        removePopout(document.getElementById('gallery'));
+    });
     eventSource.on(event_types.CHARACTER_RENAMED, (oldAvatar, newAvatar) => {
         const context = SillyTavern.getContext();
         const galleryFolder = context.extensionSettings.gallery.folders[oldAvatar];

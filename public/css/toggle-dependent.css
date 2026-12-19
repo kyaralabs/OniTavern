@@ -434,7 +434,6 @@ body.waifuMode .zoomed_avatar {
     filter: drop-shadow(2px 2px 2px #51515199);
     z-index: 29;
     overflow: hidden;
-    display: none;
     left: 0;
     right: 0;
     margin: 0 auto;

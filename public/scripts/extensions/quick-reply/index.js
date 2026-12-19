@@ -189,7 +189,7 @@ export async function init() {
     document.querySelector('#qr_container').append(await manager.render());
 
     buttons = new ButtonUi(settings);
-    buttons.show();
+    buttons.refresh();
     settings.onSave = () => buttons.refresh();
 
     globalThis.executeQuickReplyByName = async (name, args = {}, options = {}) => {

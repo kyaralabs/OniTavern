@@ -1051,7 +1051,7 @@ export function initRossMods() {
             }
 
             const drawers = $('.drawer-content:visible').not(
-                '#WorldInfo, #left-nav-panel, #right-nav-panel, #movingDivs > div',
+                '#WorldInfo, #left-nav-panel, #right-nav-panel, #floating-panels > div',
             );
             if (drawers.length) {
                 drawers.parent().find('.drawer-icon').trigger('click');
@@ -1073,9 +1073,9 @@ export function initRossMods() {
                 return;
             }
 
-            const popout = $('#movingDivs > .draggable:visible').last();
+            const popout = $('#floating-panels > .popout-panel:visible').last();
             if (popout.length) {
-                popout.find('.floating_panel_close, .dragClose').trigger('click');
+                popout.find('.popout-close').trigger('click');
                 return;
             }
 
@@ -1089,7 +1089,7 @@ export function initRossMods() {
                 return;
             }
             // Use the close control so Quick Replies returns to the chat bar and saves its state.
-            $('body > .draggable:visible').last().find('.floating_panel_close, .dragClose').trigger('click');
+            $('body > .popout-panel:visible').last().find('.popout-close').trigger('click');
         }
 
         if (event.ctrlKey && /^[1-9]$/.test(event.key)) {

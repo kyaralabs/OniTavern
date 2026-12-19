@@ -1,3 +1,4 @@
+import { toggleDrawerPopout } from './popout.js';
 import { Fuse } from '../lib.js';
 
 import {
@@ -72,7 +73,6 @@ import {
     createLazyFields,
     depth_prompt_depth_default,
     loadItemizedPrompts,
-    animation_duration,
     depth_prompt_role_default,
     shouldAutoContinue,
     unshallowCharacter,
@@ -1653,11 +1653,22 @@ function getGroupCharacters({ doFilter = false, onlyMembers = false } = {}) {
 }
 
 function printGroupCandidates() {
-    const storageKey = 'GroupCandidates_PerPage';
+    printGroupList(false);
+}
+
+function printGroupMembers() {
+    printGroupList(true);
+}
+
+/** @param {boolean} onlyMembers */
+function printGroupList(onlyMembers) {
+    const storageKey = onlyMembers ? 'GroupMembers_PerPage' : 'GroupCandidates_PerPage';
+    const list = $(onlyMembers ? '#rm_group_members' : '#rm_group_add_members');
+    const pagination = $(onlyMembers ? '#rm_group_members_pagination' : '#rm_group_add_members_pagination');
     const pageSize = Number(accountStorage.getItem(storageKey)) || 5;
     const sizeChangerOptions = [5, 10, 25, 50, 100, 200, 500, 1000];
-    $('#rm_group_add_members_pagination').pagination({
-        dataSource: getGroupCharacters({ doFilter: true, onlyMembers: false }),
+    pagination.pagination({
+        dataSource: getGroupCharacters({ doFilter: true, onlyMembers }),
         pageRange: 1,
         position: 'top',
         showPageNumbers: false,
@@ -1673,45 +1684,12 @@ function printGroupCandidates() {
             paginationDropdownChangeHandler(e, size);
         },
         callback: function (data) {
-            $('#rm_group_add_members').empty();
+            list.empty();
             for (const i of data) {
-                $('#rm_group_add_members').append(getGroupCharacterBlock(i.item));
+                list.append(getGroupCharacterBlock(i.item));
             }
-            localizePagination($('#rm_group_add_members_pagination'));
+            localizePagination(pagination);
         },
-    });
-}
-
-function printGroupMembers() {
-    const storageKey = 'GroupMembers_PerPage';
-    $('.rm_group_members_pagination').each(function () {
-        let that = this;
-        const pageSize = Number(accountStorage.getItem(storageKey)) || 5;
-        const sizeChangerOptions = [5, 10, 25, 50, 100, 200, 500, 1000];
-        $(this).pagination({
-            dataSource: getGroupCharacters({ doFilter: true, onlyMembers: true }),
-            pageRange: 1,
-            position: 'top',
-            showPageNumbers: false,
-            prevText: '<',
-            nextText: '>',
-            formatNavigator: PAGINATION_TEMPLATE,
-            showNavigator: true,
-            showSizeChanger: true,
-            formatSizeChanger: renderPaginationDropdown(pageSize, sizeChangerOptions),
-            pageSize,
-            afterSizeSelectorChange: function (e, size) {
-                accountStorage.setItem(storageKey, e.target.value);
-                paginationDropdownChangeHandler(e, size);
-            },
-            callback: function (data) {
-                $('.rm_group_members').empty();
-                for (const i of data) {
-                    $('.rm_group_members').append(getGroupCharacterBlock(i.item));
-                }
-                localizePagination($(that));
-            },
-        });
     });
 }
 
@@ -2477,37 +2455,6 @@ function stopAutoModeGeneration() {
     $('#rm_group_automode').prop('checked', false);
 }
 
-function doCurMemberListPopout() {
-    if ($('#groupMemberListPopout').length === 0) {
-        console.debug('did not see popout yet, creating');
-        const memberListClone = $(this).parent().parent().find('.inline-drawer-content').html();
-        const controlBarHtml = `<div class="panelControlBar flex-container">
-        <div id="groupMemberListPopoutClose" class="floating_panel_close fa-solid fa-circle-xmark hoverglow"></div>
-    </div>`;
-        const newElement = $('<div id="groupMemberListPopout" class="draggable">')
-            .append(controlBarHtml)
-            .append(memberListClone);
-
-        // Remove pagination from popout
-        newElement.find('.group_pagination').empty();
-
-        $('#movingDivs').append(newElement);
-        newElement.hide().fadeIn(animation_duration);
-        $('#groupMemberListPopoutClose')
-            .off('click')
-            .on('click', function () {
-                $('#groupMemberListPopout').fadeOut(animation_duration, () => {
-                    $('#groupMemberListPopout').remove();
-                });
-            });
-
-        // Re-add pagination not working in popout
-        printGroupMembers();
-    } else {
-        $('#groupMemberListPopoutClose').trigger('click');
-    }
-}
-
 jQuery(() => {
     if (!CSS.supports('field-sizing', 'content')) {
         $(document).on('input', '#rm_group_chats_block .autoSetHeight', function () {
@@ -2534,7 +2481,10 @@ jQuery(() => {
         onHideMutedSpritesClick(value);
     });
     $('#send_textarea').on('keyup', onSendTextareaInput);
-    $('#groupCurrentMemberPopoutButton').on('click', doCurMemberListPopout);
+    $('#groupCurrentMemberPopoutButton').on('click', (event) => {
+        event.stopPropagation();
+        toggleDrawerPopout('groupMemberListPopout', document.getElementById('currentGroupMembers'));
+    });
     $('#rm_group_chat_name').on('input', onGroupNameInput);
     $('#rm_group_delete').off().on('click', onDeleteGroupClick);
     $('#group_favorite_button').on('click', onFavoriteGroupClick);

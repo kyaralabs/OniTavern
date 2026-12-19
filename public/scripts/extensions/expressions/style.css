@@ -1,19 +1,11 @@
-.expression-helper {
-    display: inline-block;
-    height: 100%;
-    vertical-align: middle;
-}
-
-#expression-wrapper {
+#expression-wrapper,
+#visual-novel-wrapper {
     display: flex;
     height: calc(100vh - var(--topBarBlockSize));
     width: 100vw;
 }
 
 #visual-novel-wrapper {
-    display: flex;
-    height: calc(100vh - var(--topBarBlockSize));
-    width: 100vw;
     overflow: hidden;
 }
 
@@ -28,10 +20,6 @@
     display: none !important;
     visibility: hidden !important;
 }
-
-/*#visual-novel-wrapper img.expression {
-    object-fit: cover;
-}*/
 
 .expression-holder {
     min-width: 100px;
@@ -85,7 +73,7 @@ img.expression.default {
     margin-top: 50px;
 }
 
-.expression-clone {
+.expression-previous {
     position: absolute;
 }
 

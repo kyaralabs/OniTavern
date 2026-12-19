@@ -24,44 +24,20 @@ export class DragAndDropHandler {
 
         this.noAnimation = noAnimation;
 
-        this.init();
-    }
-
-    /**
-     * Destroy the drag and drop functionality
-     */
-    destroy() {
-        if (this.selector === 'body') {
-            $(document.body).off('dragover', this.handleDragOver.bind(this));
-            $(document.body).off('dragleave', this.handleDragLeave.bind(this));
-            $(document.body).off('drop', this.handleDrop.bind(this));
-        } else {
-            $(document.body).off('dragover', this.selector, this.handleDragOver.bind(this));
-            $(document.body).off('dragleave', this.selector, this.handleDragLeave.bind(this));
-            $(document.body).off('drop', this.selector, this.handleDrop.bind(this));
-        }
-
-        $(this.selector).remove('drop_target no_animation');
-    }
-
-    /**
-     * Initialize the drag and drop functionality
-     * Automatically called on construction
-     * @private
-     */
-    init() {
-        if (this.selector === 'body') {
-            $(document.body).on('dragover', this.handleDragOver.bind(this));
-            $(document.body).on('dragleave', this.handleDragLeave.bind(this));
-            $(document.body).on('drop', this.handleDrop.bind(this));
-        } else {
-            $(document.body).on('dragover', this.selector, this.handleDragOver.bind(this));
-            $(document.body).on('dragleave', this.selector, this.handleDragLeave.bind(this));
-            $(document.body).on('drop', this.selector, this.handleDrop.bind(this));
-        }
-
+        this.handlers = {
+            dragover: this.handleDragOver.bind(this),
+            dragleave: this.handleDragLeave.bind(this),
+            drop: this.handleDrop.bind(this),
+        };
+        $(document.body).on(this.handlers, selector === 'body' ? undefined : selector);
         $(this.selector).addClass('drop_target');
         if (this.noAnimation) $(this.selector).addClass('no_animation');
+    }
+
+    destroy() {
+        clearTimeout(this.dragLeaveTimeout);
+        $(document.body).off(this.handlers, this.selector === 'body' ? undefined : this.selector);
+        $(this.selector).removeClass('drop_target dragover no_animation');
     }
 
     /**

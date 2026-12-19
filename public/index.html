@@ -3882,8 +3882,8 @@
                                     <div class="rm_tag_controls">
                                         <div class="tags rm_tag_filter"></div>
                                     </div>
-                                    <div id="rm_group_members_pagination" class="rm_group_members_pagination group_pagination"></div>
-                                    <div id="rm_group_members" class="rm_group_members overflowYAuto flex-container" group_empty_text="Group is empty." data-i18n="[group_empty_text]Group is empty."></div>
+                                    <div id="rm_group_members_pagination" class="group_pagination"></div>
+                                    <div id="rm_group_members" class="overflowYAuto flex-container" group_empty_text="Group is empty." data-i18n="[group_empty_text]Group is empty."></div>
                                 </div>
                             </div>
                         </div>
@@ -3969,21 +3969,15 @@
             <div class="export_format list-group-item" data-format="png">PNG</div>
             <div class="export_format list-group-item" data-format="json">JSON</div>
         </div>
-        <div id="zoomed_avatar_template" class="template_element">
-            <div class="zoomed_avatar draggable">
-                <div class="panelControlBar flex-container">
-                    <div class="fa-fw fa-solid fa-circle-xmark dragClose"></div>
-                </div>
-                <div class="zoomed_avatar_container">
-                    <img draggable="false" src="" data-izoomify-url="" data-izoomify-magnify="1.8" data-izoomify-duration="300" alt="">
-                </div>
+        <template id="zoomed_avatar_template">
+            <div class="zoomed_avatar_container">
+                <img draggable="false" data-izoomify-magnify="1.8" data-izoomify-duration="300" alt="">
             </div>
-        </div>
-        <template id="generic_draggable_template">
-            <div class="draggable">
-                <div class="dragTitle"></div>
+        </template>
+        <template id="popout_template">
+            <div class="popout-panel">
                 <div class="panelControlBar flex-container">
-                    <div class="fa-fw fa-solid fa-circle-xmark dragClose"></div>
+                    <button type="button" class="popout-close fa-solid fa-circle-xmark"></button>
                 </div>
             </div>
         </template>
@@ -5272,7 +5266,7 @@
             </div>
         </div>
     </div>
-    <div id="movingDivs">
+    <div id="floating-panels">
         <div id="floatingPrompt" class="drawer-content flexGap5">
             <div class="panelControlBar flex-container alignItemsBaseline">
                 <div id="floatingPromptMaximize" class="inline-drawer-maximize">
