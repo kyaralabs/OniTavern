@@ -1121,7 +1121,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "스크래핑할 미디어위키의 기본 URL을 입력하세요.",
     "Don't include the page name!": "페이지 이름을 포함하지 마세요!",
     "Enter web URLs to scrape (one per line):": "스크랩할 웹 URL을 입력하세요(한 줄에 하나씩):",
-    "Enter a video URL to download its transcript.": "스크립트를 다운로드하려면 동영상 URL 또는 ID를 입력하세요.",
     "Expression API": "표현\n엑스트라\nAPI",
     "ext_sum_current_summary": "현재 요약:",
     "ext_sum_restore_previous": "이전 복원",

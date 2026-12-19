@@ -175,7 +175,6 @@ POST /api/sd/workersai/models: empty 400, texts 500 (asked 1), numbers 500 (aske
 POST /api/sd/xai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/zai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/zai/generate-video: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/search/transcript: empty 400, texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/search/visit: empty 400, texts 400, numbers 400, addresses 500 (asked 1), no token 403
 POST /api/secrets/delete: empty 400, texts 204, numbers 204, addresses 204, no token 403
 POST /api/secrets/find: empty 400, texts 403, numbers 403, addresses 403, no token 403

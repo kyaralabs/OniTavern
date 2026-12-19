@@ -1105,7 +1105,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "スクレイピングする MediaWiki のベース URL を入力します。",
     "Don't include the page name!": "ページ名を含めないでください。",
     "Enter web URLs to scrape (one per line):": "スクレイピングする Web URL を入力します (1 行に 1 つずつ):",
-    "Enter a video URL to download its transcript.": "ビデオの URL または ID を入力して、そのトランスクリプトをダウンロードします。",
     "Expression API": "ローカル\nエクストラ\nLLM",
     "ext_sum_with": "要約:",
     "ext_sum_main_api": "メインAPI",

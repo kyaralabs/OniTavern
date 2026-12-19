@@ -1115,7 +1115,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "ใส่ URL หลักของ MediaWiki ที่จะดึงข้อมูล",
     "Don't include the page name!": "อย่าใส่ชื่อหน้า!",
     "Enter web URLs to scrape (one per line):": "ใส่ URL เว็บที่จะดึงข้อมูล (หนึ่ง URL ต่อบรรทัด):",
-    "Enter a video URL to download its transcript.": "ใส่ URL วิดีโอเพื่อดาวน์โหลดสคริปต์",
     "Expression API": "Expression API",
     "ext_sum_with": "สรุปด้วย:",
     "ext_sum_main_api": "API หลัก",

@@ -1729,7 +1729,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "输入要抓取的 MediaWiki 的基本 URL。",
     "Don't include the page name!": "不要包含页面名称！",
     "Enter web URLs to scrape (one per line):": "输入要抓取的网址（每行一个）：",
-    "Enter a video URL to download its transcript.": "输入视频 URL 或 ID 即可下载其字幕。",
     "Generate Caption": "生成图片描述",
     "Image Captioning": "图片描述",
     "Source": "来源",

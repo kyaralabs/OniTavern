@@ -64,7 +64,6 @@
         "highlight.js": "^11.11.1",
         "hono": "5.0.3",
         "host-validation-middleware": "^0.1.1",
-        "html-entities": "^2.6.0",
         "image-size": "^2.3.0",
         "ip-matching": "^2.1.2",
         "ipaddr.js": "^2.2.0",

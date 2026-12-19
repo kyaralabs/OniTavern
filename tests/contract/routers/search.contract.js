@@ -16,81 +16,8 @@ const page =
         response.end(body);
     };
 
-describe('video transcripts and pages', () => {
+describe('visiting web pages', () => {
     const servers = usePair();
-    /** What both servers asked the provider, as lines. */
-    const asked = async () =>
-        (await servers.pair.sameOutbound()).map((request) => `${request.method} ${request.url} ${request.state}`);
-
-    test('missing video ID or page URL', async () => {
-        const visitor = await servers.open();
-        await visitor.same({ path: '/api/search/transcript', json: { lang: 'en' } }, 400);
-        await visitor.same({ path: '/api/search/visit', json: { html: true } }, 400);
-        expect(await asked()).toEqual([]);
-    });
-
-    test('a transcript of a video, in the language asked for', async () => {
-        const visitor = await servers.open();
-        const transcript = '/api/search/transcript';
-        const tracks = [
-            { baseUrl: 'https://www.youtube.com/api/timedtext?v=abc&lang=en', languageCode: 'en' },
-            { baseUrl: 'https://www.youtube.com/api/timedtext?v=abc&lang=fr', languageCode: 'fr' },
-        ];
-        const captions = { playerCaptionsTracklistRenderer: { captionTracks: tracks } };
-        const video = `<html>"captions":${JSON.stringify(captions)},"videoDetails":{"videoId":"abc"}</html>`;
-        const xml =
-            '<?xml version="1.0"?><transcript><text start="0.5" dur="1.2">Hello &amp;amp; welcome</text>' +
-            '<text start="2" dur="1">Zo&amp;#235; &amp;#9730;</text></transcript>';
-        servers.pair.answerOutbound(
-            provider({ 'GET /watch': page(200, video), 'GET /api/timedtext': page(200, xml, 'text/xml') }),
-        );
-
-        const text = await visitor.same({ path: transcript, json: { id: 'abc' } }, 200);
-        expect(text.text).toBe('Hello & welcome Zoë ☂');
-        expect(text.headers['content-type']).toEqual(['text/html; charset=utf-8']);
-        expect(
-            (await visitor.same({ path: transcript, json: { id: 'abc', lang: 'fr', json: true } }, 200)).json,
-        ).toEqual({ transcript: 'Hello & welcome Zoë ☂', html: video });
-        const requests = await servers.pair.sameOutbound();
-        expect(requests.map((request) => request.url)).toEqual([
-            'https://www.youtube.com/watch?v=abc',
-            'https://www.youtube.com/api/timedtext?v=abc&lang=en',
-            'https://www.youtube.com/watch?v=abc',
-            'https://www.youtube.com/api/timedtext?v=abc&lang=fr',
-        ]);
-        expect(requests[0].headers).not.toHaveProperty('accept-language');
-        expect(requests[3].headers).toMatchObject({
-            'accept-language': 'fr',
-            'user-agent': expect.stringContaining('Chrome/123.0.0.0'),
-        });
-
-        // A language the video has not, and a transcript the provider does not give.
-        await visitor.same({ path: transcript, json: { id: 'abc', lang: 'de' } }, 500);
-        expect(await asked()).toEqual(['GET https://www.youtube.com/watch?v=abc answered']);
-        servers.pair.answerOutbound(
-            provider({ 'GET /watch': page(200, video), 'GET /api/timedtext': page(404, 'Gone') }),
-        );
-        await visitor.same({ path: transcript, json: { id: 'abc' } }, 500);
-        expect(await asked()).toHaveLength(2);
-    });
-
-    test.for([
-        ['a video with no captions', '<html>"playabilityStatus":{}</html>'],
-        ['a video that is not there', '<html></html>'],
-        ['a page that asks for a captcha', '<div class="g-recaptcha"></div>'],
-        ['captions that are not JSON', '"captions":{not JSON},"videoDetails'],
-        ['captions with no tracks', '"captions":{"playerCaptionsTracklistRenderer":{}},"videoDetails'],
-    ])('a transcript of %s fails, or gives the page as JSON', async ([, video]) => {
-        const visitor = await servers.open();
-        const transcript = '/api/search/transcript';
-        servers.pair.answerOutbound(provider({ 'GET /watch': page(200, video) }));
-        await visitor.same({ path: transcript, json: { id: 'abc' } }, 500);
-        expect((await visitor.same({ path: transcript, json: { id: 'abc', json: 1 } }, 200)).json).toEqual({
-            html: video,
-            transcript: '',
-        });
-        expect(await asked()).toHaveLength(2);
-    });
 
     test('a page is visited, as a page or as it comes', async () => {
         const visitor = await servers.open();
@@ -136,6 +63,7 @@ describe('video transcripts and pages', () => {
 
     test('an address that is not of a public web page is not visited', async () => {
         const visitor = await servers.open();
+        await visitor.same({ path: '/api/search/visit', json: { html: true } }, 400);
         for (const url of [
             'not an address',
             '/relative',
@@ -150,6 +78,6 @@ describe('video transcripts and pages', () => {
         ]) {
             await visitor.same({ path: '/api/search/visit', json: { url } }, 400);
         }
-        expect(await asked()).toEqual([]);
+        expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 });

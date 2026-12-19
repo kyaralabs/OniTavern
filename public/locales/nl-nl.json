@@ -1101,7 +1101,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Voer een basis-URL in van de MediaWiki die u wilt schrapen.",
     "Don't include the page name!": "Vermeld de paginanaam niet!",
     "Enter web URLs to scrape (one per line):": "Voer web-URL's in om te schrapen (één per regel):",
-    "Enter a video URL to download its transcript.": "Voer een video-URL of ID in om het transcript ervan te downloaden.",
     "Expression API": "Lokaal\nExtra's\nLLM",
     "ext_sum_with": "Samenvatten met:",
     "ext_sum_main_api": "Hoofd-API",

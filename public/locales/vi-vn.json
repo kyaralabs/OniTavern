@@ -1103,7 +1103,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Nhập URL cơ sở của MediaWiki để thu thập.",
     "Don't include the page name!": "Không bao gồm tên trang!",
     "Enter web URLs to scrape (one per line):": "Nhập URL web để cạo (một URL trên mỗi dòng):",
-    "Enter a video URL to download its transcript.": "Nhập URL hoặc ID video để tải xuống bản ghi của nó.",
     "Expression API": "Địa phương\nTiện ích bổ sung\nLLM",
     "ext_sum_with": "Tóm tắt với:",
     "ext_sum_main_api": "API chính",

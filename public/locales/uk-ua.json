@@ -1103,7 +1103,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Введіть базову URL-адресу MediaWiki, яку потрібно отримати.",
     "Don't include the page name!": "Не вказуйте назву сторінки!",
     "Enter web URLs to scrape (one per line):": "Введіть URL-адреси веб-сторінок для сканування (по одній на рядок):",
-    "Enter a video URL to download its transcript.": "Введіть URL-адресу або ідентифікатор відео, щоб завантажити його текст.",
     "Expression API": "Місцевий\nДодатково\nмагістр права",
     "ext_sum_with": "Підсумуйте за допомогою:",
     "ext_sum_main_api": "Основний API",
