@@ -171,7 +171,7 @@ function isServerEncoded(chunks) {
  * the ones it has.
  * @param {Chunk[]} allChunks PNG chunks
  * @param {string} data Character data to write
- * @returns {Buffer} PNG image buffer with metadata
+ * @returns {Buffer<ArrayBuffer>} PNG image buffer with metadata
  */
 function encodeWithCard(allChunks, data) {
     const chunks = allChunks.filter((chunk) => !isCardChunk(chunk));
@@ -200,7 +200,7 @@ function encodeWithCard(allChunks, data) {
  * Writes Character metadata to a PNG image buffer. Every chunk but the card stays as it is.
  * @param {Buffer} image PNG image buffer
  * @param {string} data Character data to write
- * @returns {Buffer} PNG image buffer with metadata
+ * @returns {Buffer<ArrayBuffer>} PNG image buffer with metadata
  */
 export const write = (image, data) => {
     const chunks = extract(new Uint8Array(image));

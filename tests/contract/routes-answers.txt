@@ -65,8 +65,8 @@ POST /api/chats/recent: empty 200, texts 200, numbers 200, addresses 200, no tok
 POST /api/chats/rename: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/chats/save: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/chats/search: empty 500, texts 200, numbers 200, addresses 400, no token 403
-POST /api/content/importURL: empty 400, texts 404, numbers 404, addresses 404, no token 403
-POST /api/content/importUUID: empty 400, texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
+POST /api/content/importurl: empty 400, texts 404, numbers 404, addresses 404, no token 403
+POST /api/content/importuuid: empty 400, texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
 POST /api/data-maid/delete: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/data-maid/finalize: empty 400, texts 403, numbers 403, addresses 403, no token 403
 POST /api/data-maid/report: empty 200, texts 200, numbers 200, addresses 200, no token 403
