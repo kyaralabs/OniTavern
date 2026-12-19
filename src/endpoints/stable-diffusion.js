@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import express from 'express';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
@@ -11,7 +11,235 @@ import mime from 'mime-types';
 
 import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
-import { getFileNameValidationFunction } from '../middleware/validateFileName.js';
+import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { validateFileName } from '../middleware/validateFileName.js';
+
+const images = createRouter();
+
+images.onError((error, c) => {
+    console.error(error);
+    return sendStatus(c, 500);
+});
+
+/**
+ * WebUI uses an absolute API path, preserving any query parameters on the supplied URL.
+ * @param {{url: string, auth: string}} body
+ * @param {string} operation
+ * @param {{method: 'POST', body?: string, signal?: AbortSignal}} [options]
+ */
+function webUI(body, operation, options) {
+    const url = new URL(body.url);
+    url.pathname = '/sdapi/v1/' + operation;
+    return fetch(url, {
+        ...options,
+        headers: {
+            Authorization: getBasicAuthHeader(body.auth),
+            ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+    });
+}
+
+/**
+ * @param {{url: string, auth: string}} body
+ * @param {string} operation
+ * @returns {Promise<any>}
+ */
+async function webUIList(body, operation) {
+    const result = await webUI(body, operation);
+    if (!result.ok) {
+        throw new Error('SD WebUI returned an error.');
+    }
+    return result.json();
+}
+
+/**
+ * @param {{url: string, auth: string}} body
+ * @param {string} operation
+ * @returns {Promise<string[]>}
+ */
+async function webUINames(body, operation) {
+    const data = await webUIList(body, operation);
+    return data.map((x) => x.name);
+}
+
+images.post('/ping', async (c) => {
+    const result = await webUI(getBody(c), 'options');
+    if (!result.ok) {
+        throw new Error('SD WebUI returned an error.');
+    }
+    return sendStatus(c, 200);
+});
+
+images.post('/upscalers', async (c) => {
+    const body = getBody(c);
+    const [names, latent] = await Promise.all([
+        webUINames(body, 'upscalers'),
+        webUINames(body, 'latent-upscale-modes'),
+    ]);
+
+    // WebUI lists "None" first, then latent upscalers, then the rest.
+    names.splice(1, 0, ...latent);
+    return send(c, names);
+});
+
+images.post('/sd-next/upscalers', async (c) => {
+    const names = await webUINames(getBody(c), 'upscalers');
+    // SD.Next has no endpoint for latent upscalers.
+    names.splice(
+        1,
+        0,
+        'Latent',
+        'Latent (antialiased)',
+        'Latent (bicubic)',
+        'Latent (bicubic antialiased)',
+        'Latent (nearest)',
+        'Latent (nearest-exact)',
+    );
+    return send(c, names);
+});
+
+images.post('/vaes', async (c) => {
+    const body = getBody(c);
+    const results = await Promise.allSettled([webUIList(body, 'sd-vae'), webUIList(body, 'sd-modules')]);
+    const data = results.find((r) => r.status === 'fulfilled')?.value;
+    if (!Array.isArray(data)) {
+        throw new Error('SD WebUI returned an error.');
+    }
+    return send(
+        c,
+        data.map((x) => x.model_name),
+    );
+});
+
+images.post('/samplers', async (c) => send(c, await webUINames(getBody(c), 'samplers')));
+images.post('/schedulers', async (c) => send(c, await webUINames(getBody(c), 'schedulers')));
+
+images.post('/models', async (c) => {
+    const data = await webUIList(getBody(c), 'sd-models');
+    return send(
+        c,
+        data.map((x) => ({ value: x.title, text: x.title })),
+    );
+});
+
+images.post('/get-model', async (c) => {
+    const result = await webUI(getBody(c), 'options');
+    const data = /** @type {any} */ (await result.json());
+    return send(c, data.sd_model_checkpoint);
+});
+
+images.post('/set-model', async (c) => {
+    const body = getBody(c);
+    const result = await webUI(body, 'options', {
+        method: 'POST',
+        body: JSON.stringify({ sd_model_checkpoint: body.model }),
+    });
+    if (!result.ok) {
+        throw new Error('SD WebUI returned an error.');
+    }
+
+    const MAX_ATTEMPTS = 10;
+    const CHECK_INTERVAL = 2000;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const response = await webUI(body, 'progress');
+        const progressState = /** @type {any} */ (await response.json());
+        const progress = progressState.progress;
+        const jobCount = progressState.state.job_count;
+        if (progress === 0 && jobCount === 0) {
+            break;
+        }
+
+        console.info(`Waiting for SD WebUI to finish model loading... Progress: ${progress}; Job count: ${jobCount}`);
+        await delay(CHECK_INTERVAL);
+    }
+    return sendStatus(c, 200);
+});
+
+images.post('/generate', async (c) => {
+    const body = getBody(c);
+    const signal = disconnectSignal(c.env.outgoing);
+    try {
+        const options = await webUI(body, 'options');
+        if (options.ok) {
+            const data = /** @type {any} */ (await options.json());
+            if (!('forge_preset' in data)) {
+                _.unset(body, 'override_settings.forge_additional_modules');
+            }
+        }
+    } catch (error) {
+        console.error('SD WebUI failed to get options:', error);
+    }
+
+    // Leaving during the options check must not interrupt another visitor's generation.
+    if (signal.aborted) {
+        return RESPONSE_ALREADY_SENT;
+    }
+    signal.addEventListener('abort', () => {
+        webUI(body, 'interrupt', { method: 'POST' }).catch((error) =>
+            console.warn('SD WebUI failed to interrupt:', error.message),
+        );
+    });
+
+    console.debug('SD WebUI request:', body);
+    const result = await webUI(body, 'txt2img', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal,
+    });
+    if (!result.ok) {
+        const text = await result.text();
+        throw new Error('SD WebUI returned an error.', { cause: text });
+    }
+    return send(c, await result.json());
+});
+
+/**
+ * @param {{ url: string }} body
+ * @returns {Promise<any>}
+ */
+async function comfyInfo(body) {
+    const result = await fetch(new URL(urlJoin(body.url, '/object_info')));
+    if (!result.ok) {
+        throw new Error('ComfyUI returned an error.');
+    }
+    return result.json();
+}
+
+images.post('/comfy/ping', async (c) => {
+    const result = await fetch(new URL(urlJoin(getBody(c).url, '/system_stats')));
+    if (!result.ok) {
+        throw new Error('ComfyUI returned an error.');
+    }
+    return sendStatus(c, 200);
+});
+
+images.post('/comfy/samplers', async (c) => {
+    const data = await comfyInfo(getBody(c));
+    return send(c, data.KSampler.input.required.sampler_name[0]);
+});
+
+images.post('/comfy/models', async (c) => {
+    const data = await comfyInfo(getBody(c));
+    const models = [
+        ...data.CheckpointLoaderSimple.input.required.ckpt_name[0].map((it) => ({ value: it, text: it })),
+        ...data.UNETLoader.input.required.unet_name[0].map((it) => ({ value: it, text: `UNet: ${it}` })),
+        ...(data.UnetLoaderGGUF?.input.required.unet_name[0].map((it) => ({ value: it, text: `GGUF: ${it}` })) ?? []),
+    ];
+    for (const model of models) {
+        model.text = model.text.replace(/\.[^.]*$/, '').replace(/_/g, ' ');
+    }
+    return send(c, models);
+});
+
+images.post('/comfy/schedulers', async (c) => {
+    const data = await comfyInfo(getBody(c));
+    return send(c, data.KSampler.input.required.scheduler[0]);
+});
+
+images.post('/comfy/vaes', async (c) => {
+    const data = await comfyInfo(getBody(c));
+    return send(c, data.VAELoader.input.required.vae_name[0]);
+});
 
 /**
  * Gets the comfy workflows.
@@ -25,580 +253,55 @@ function getComfyWorkflows(directories) {
         .sort(Intl.Collator().compare);
 }
 
-export const router = express.Router();
+images.post('/comfy/workflows', (c) => send(c, getComfyWorkflows(getUser(c).directories)));
 
-router.post('/ping', async (request, response) => {
-    try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/options';
+/** @param {import('../routing.js').Context} c */
+function workflowPath(c) {
+    return path.join(getUser(c).directories.comfyWorkflows, sanitize(String(getBody(c).file_name)));
+}
 
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        return response.sendStatus(200);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
+images.post('/comfy/workflow', (c) => {
+    let filePath = workflowPath(c);
+    if (!fs.existsSync(filePath)) {
+        filePath = path.join(getUser(c).directories.comfyWorkflows, 'Default_Comfy_Workflow.json');
     }
+    const data = fs.readFileSync(filePath, 'utf8');
+    return send(c, JSON.stringify(data));
 });
 
-router.post('/upscalers', async (request, response) => {
-    try {
-        async function getUpscalerModels() {
-            const url = new URL(request.body.url);
-            url.pathname = '/sdapi/v1/upscalers';
-
-            const result = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    Authorization: getBasicAuthHeader(request.body.auth),
-                },
-            });
-
-            if (!result.ok) {
-                throw new Error('SD WebUI returned an error.');
-            }
-
-            /** @type {any} */
-            const data = await result.json();
-            return data.map((x) => x.name);
-        }
-
-        async function getLatentUpscalers() {
-            const url = new URL(request.body.url);
-            url.pathname = '/sdapi/v1/latent-upscale-modes';
-
-            const result = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    Authorization: getBasicAuthHeader(request.body.auth),
-                },
-            });
-
-            if (!result.ok) {
-                throw new Error('SD WebUI returned an error.');
-            }
-
-            /** @type {any} */
-            const data = await result.json();
-            return data.map((x) => x.name);
-        }
-
-        const [upscalers, latentUpscalers] = await Promise.all([getUpscalerModels(), getLatentUpscalers()]);
-
-        // 0 = None, then Latent Upscalers, then Upscalers
-        upscalers.splice(1, 0, ...latentUpscalers);
-
-        return response.send(upscalers);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
+images.post('/comfy/save-workflow', (c) => {
+    writeFileAtomicSync(workflowPath(c), getBody(c).workflow, 'utf8');
+    return send(c, getComfyWorkflows(getUser(c).directories));
 });
 
-router.post('/vaes', async (request, response) => {
-    try {
-        const autoUrl = new URL(request.body.url);
-        autoUrl.pathname = '/sdapi/v1/sd-vae';
-        const forgeUrl = new URL(request.body.url);
-        forgeUrl.pathname = '/sdapi/v1/sd-modules';
-
-        const requestInit = {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        };
-        const results = await Promise.allSettled([
-            fetch(autoUrl, requestInit).then((r) => (r.ok ? r.json() : Promise.reject(r.statusText))),
-            fetch(forgeUrl, requestInit).then((r) => (r.ok ? r.json() : Promise.reject(r.statusText))),
-        ]);
-
-        const data = results.find((r) => r.status === 'fulfilled')?.value;
-
-        if (!Array.isArray(data)) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        const names = data.map((x) => x.model_name);
-        return response.send(names);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
+images.post('/comfy/delete-workflow', (c) => {
+    const filePath = workflowPath(c);
+    if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
     }
+    return sendStatus(c, 200);
 });
 
-router.post('/samplers', async (request, response) => {
+images.post('/comfy/generate', async (c) => {
     try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/samplers';
-
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        const names = data.map((x) => x.name);
-        return response.send(names);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/schedulers', async (request, response) => {
-    try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/schedulers';
-
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        const names = data.map((x) => x.name);
-        return response.send(names);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/models', async (request, response) => {
-    try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/sd-models';
-
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        const models = data.map((x) => ({ value: x.title, text: x.title }));
-        return response.send(models);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/get-model', async (request, response) => {
-    try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/options';
-
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-        /** @type {any} */
-        const data = await result.json();
-        return response.send(data.sd_model_checkpoint);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/set-model', async (request, response) => {
-    try {
-        async function getProgress() {
-            const url = new URL(request.body.url);
-            url.pathname = '/sdapi/v1/progress';
-
-            const result = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    Authorization: getBasicAuthHeader(request.body.auth),
-                },
-            });
-            return await result.json();
-        }
-
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/options';
-
-        const options = {
-            sd_model_checkpoint: request.body.model,
-        };
-
-        const result = await fetch(url, {
-            method: 'POST',
-            body: JSON.stringify(options),
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        const MAX_ATTEMPTS = 10;
-        const CHECK_INTERVAL = 2000;
-
-        for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            /** @type {any} */
-            const progressState = await getProgress();
-
-            const progress = progressState.progress;
-            const jobCount = progressState.state.job_count;
-            if (progress === 0.0 && jobCount === 0) {
-                break;
-            }
-
-            console.info(
-                `Waiting for SD WebUI to finish model loading... Progress: ${progress}; Job count: ${jobCount}`,
-            );
-            await delay(CHECK_INTERVAL);
-        }
-
-        return response.sendStatus(200);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/generate', async (request, response) => {
-    try {
-        const signal = disconnectSignal(response);
-        try {
-            const optionsUrl = new URL(request.body.url);
-            optionsUrl.pathname = '/sdapi/v1/options';
-            const optionsResult = await fetch(optionsUrl, {
-                headers: { Authorization: getBasicAuthHeader(request.body.auth) },
-            });
-            if (optionsResult.ok) {
-                const optionsData = /** @type {any} */ (await optionsResult.json());
-                const isForge = 'forge_preset' in optionsData;
-
-                if (!isForge) {
-                    _.unset(request.body, 'override_settings.forge_additional_modules');
-                }
-            }
-        } catch (error) {
-            console.error('SD WebUI failed to get options:', error);
-        }
-
-        // The visitor left before the picture was asked for: ask for none, and leave alone what the web UI draws.
-        if (signal.aborted) {
-            return;
-        }
-        signal.addEventListener('abort', () => {
-            const interruptUrl = new URL(request.body.url);
-            interruptUrl.pathname = '/sdapi/v1/interrupt';
-            fetch(interruptUrl, {
-                method: 'POST',
-                headers: { Authorization: getBasicAuthHeader(request.body.auth) },
-            }).catch((error) => console.warn('SD WebUI failed to interrupt:', error.message));
-        });
-
-        console.debug('SD WebUI request:', request.body);
-        const txt2imgUrl = new URL(request.body.url);
-        txt2imgUrl.pathname = '/sdapi/v1/txt2img';
-        const result = await fetch(txt2imgUrl, {
-            method: 'POST',
-            body: JSON.stringify(request.body),
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-            signal,
-        });
-
-        if (!result.ok) {
-            const text = await result.text();
-            throw new Error('SD WebUI returned an error.', { cause: text });
-        }
-
-        const data = await result.json();
-        return response.send(data);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-router.post('/sd-next/upscalers', async (request, response) => {
-    try {
-        const url = new URL(request.body.url);
-        url.pathname = '/sdapi/v1/upscalers';
-
-        const result = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: getBasicAuthHeader(request.body.auth),
-            },
-        });
-
-        if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
-        }
-
-        // Vlad doesn't provide Latent Upscalers in the API, so we have to hardcode them here
-        const latentUpscalers = [
-            'Latent',
-            'Latent (antialiased)',
-            'Latent (bicubic)',
-            'Latent (bicubic antialiased)',
-            'Latent (nearest)',
-            'Latent (nearest-exact)',
-        ];
-
-        /** @type {any} */
-        const data = await result.json();
-        const names = data.map((x) => x.name);
-
-        // 0 = None, then Latent Upscalers, then Upscalers
-        names.splice(1, 0, ...latentUpscalers);
-
-        return response.send(names);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-const comfy = express.Router();
-
-comfy.post('/ping', async (request, response) => {
-    try {
-        const url = new URL(urlJoin(request.body.url, '/system_stats'));
-
-        const result = await fetch(url);
-        if (!result.ok) {
-            throw new Error('ComfyUI returned an error.');
-        }
-
-        return response.sendStatus(200);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/samplers', async (request, response) => {
-    try {
-        const url = new URL(urlJoin(request.body.url, '/object_info'));
-
-        const result = await fetch(url);
-        if (!result.ok) {
-            throw new Error('ComfyUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        return response.send(data.KSampler.input.required.sampler_name[0]);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/models', async (request, response) => {
-    try {
-        const url = new URL(urlJoin(request.body.url, '/object_info'));
-
-        const result = await fetch(url);
-        if (!result.ok) {
-            throw new Error('ComfyUI returned an error.');
-        }
-        /** @type {any} */
-        const data = await result.json();
-
-        const ckpts =
-            data.CheckpointLoaderSimple.input.required.ckpt_name[0].map((it) => ({ value: it, text: it })) || [];
-        const unets =
-            data.UNETLoader.input.required.unet_name[0].map((it) => ({ value: it, text: `UNet: ${it}` })) || [];
-
-        // load list of GGUF unets from diffusion_models if the loader node is available
-        const ggufs =
-            data.UnetLoaderGGUF?.input.required.unet_name[0].map((it) => ({ value: it, text: `GGUF: ${it}` })) || [];
-        const models = [...ckpts, ...unets, ...ggufs];
-
-        // make the display names of the models somewhat presentable
-        models.forEach((it) => (it.text = it.text.replace(/\.[^.]*$/, '').replace(/_/g, ' ')));
-
-        return response.send(models);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/schedulers', async (request, response) => {
-    try {
-        const url = new URL(urlJoin(request.body.url, '/object_info'));
-
-        const result = await fetch(url);
-        if (!result.ok) {
-            throw new Error('ComfyUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        return response.send(data.KSampler.input.required.scheduler[0]);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/vaes', async (request, response) => {
-    try {
-        const url = new URL(urlJoin(request.body.url, '/object_info'));
-
-        const result = await fetch(url);
-        if (!result.ok) {
-            throw new Error('ComfyUI returned an error.');
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-        return response.send(data.VAELoader.input.required.vae_name[0]);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/workflows', async (request, response) => {
-    try {
-        const data = getComfyWorkflows(request.user.directories);
-        return response.send(data);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/workflow', async (request, response) => {
-    try {
-        let filePath = path.join(request.user.directories.comfyWorkflows, sanitize(String(request.body.file_name)));
-        if (!fs.existsSync(filePath)) {
-            filePath = path.join(request.user.directories.comfyWorkflows, 'Default_Comfy_Workflow.json');
-        }
-        const data = fs.readFileSync(filePath, { encoding: 'utf-8' });
-        return response.send(JSON.stringify(data));
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/save-workflow', async (request, response) => {
-    try {
-        const filePath = path.join(request.user.directories.comfyWorkflows, sanitize(String(request.body.file_name)));
-        writeFileAtomicSync(filePath, request.body.workflow, 'utf8');
-        const data = getComfyWorkflows(request.user.directories);
-        return response.send(data);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post('/delete-workflow', async (request, response) => {
-    try {
-        const filePath = path.join(request.user.directories.comfyWorkflows, sanitize(String(request.body.file_name)));
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-        }
-        return response.sendStatus(200);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
-    }
-});
-
-comfy.post(
-    '/rename-workflow',
-    getFileNameValidationFunction('old_name'),
-    getFileNameValidationFunction('new_name'),
-    async (request, response) => {
-        try {
-            const oldName = sanitize(String(request.body.old_name));
-            const newName = sanitize(String(request.body.new_name));
-
-            if (path.extname(oldName).toLowerCase() !== '.json' || path.extname(newName).toLowerCase() !== '.json') {
-                return response.status(400).send('Only JSON workflow files are allowed');
-            }
-
-            const oldPath = path.join(request.user.directories.comfyWorkflows, oldName);
-            const newPath = path.join(request.user.directories.comfyWorkflows, newName);
-
-            if (!fs.existsSync(oldPath)) {
-                return response.status(404).send('Workflow not found');
-            }
-
-            if (fs.existsSync(newPath)) {
-                return response.status(409).send('A workflow with that name already exists');
-            }
-
-            fs.renameSync(oldPath, newPath);
-            return response.sendStatus(204);
-        } catch (error) {
-            console.error('ComfyUI workflow rename failed', error);
-            return response.sendStatus(500);
-        }
-    },
-);
-
-comfy.post('/generate', async (request, response) => {
-    try {
+        const body = getBody(c);
         let item;
-        const url = new URL(urlJoin(request.body.url, '/prompt'));
+        const url = new URL(urlJoin(body.url, '/prompt'));
 
-        const signal = disconnectSignal(response);
+        const signal = disconnectSignal(c.env.outgoing);
         signal.addEventListener('abort', () => {
             if (!item) {
-                const interruptUrl = new URL(urlJoin(request.body.url, '/interrupt'));
+                const interruptUrl = new URL(urlJoin(body.url, '/interrupt'));
                 fetch(interruptUrl, {
                     method: 'POST',
-                    headers: { Authorization: getBasicAuthHeader(request.body.auth) },
+                    headers: { Authorization: getBasicAuthHeader(body.auth) },
                 }).catch((error) => console.warn('ComfyUI failed to interrupt:', error.message));
             }
         });
 
         const promptResult = await fetch(url, {
             method: 'POST',
-            body: request.body.prompt,
+            body: body.prompt,
         });
         if (!promptResult.ok) {
             const text = await promptResult.text();
@@ -608,7 +311,7 @@ comfy.post('/generate', async (request, response) => {
         /** @type {any} */
         const data = await promptResult.json();
         const id = data.prompt_id;
-        const historyUrl = new URL(urlJoin(request.body.url, `/history/${id}`));
+        const historyUrl = new URL(urlJoin(body.url, `/history/${id}`));
         while (true) {
             const result = await fetch(historyUrl, { signal });
             if (!result.ok) {
@@ -641,7 +344,7 @@ comfy.post('/generate', async (request, response) => {
         if (!imgInfo) {
             throw new Error('ComfyUI did not return any recognizable outputs.');
         }
-        const imgUrl = new URL(urlJoin(request.body.url, '/view'));
+        const imgUrl = new URL(urlJoin(body.url, '/view'));
         imgUrl.search = `?filename=${imgInfo.filename}&subfolder=${imgInfo.subfolder}&type=${imgInfo.type}`;
         const imgResponse = await fetch(imgUrl);
         if (!imgResponse.ok) {
@@ -649,95 +352,94 @@ comfy.post('/generate', async (request, response) => {
         }
         const format = path.extname(imgInfo.filename).slice(1).toLowerCase() || 'png';
         const imgBuffer = await imgResponse.arrayBuffer();
-        return response.send({ format: format, data: Buffer.from(imgBuffer).toString('base64') });
+        return send(c, { format, data: Buffer.from(imgBuffer).toString('base64') });
     } catch (error) {
         console.error('ComfyUI error:', error);
-        response.status(500).send(error.message);
-        return response;
+        return send(c, error.message, 500);
     }
 });
 
-const nanogpt = express.Router();
-
-nanogpt.post('/models', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.NANOGPT);
-
-        if (!key) {
-            console.warn('NanoGPT key not found.');
-            return response.sendStatus(400);
-        }
-
-        const modelsResponse = await fetch('https://nano-gpt.com/api/models', {
-            method: 'GET',
-            headers: {
-                'x-api-key': key,
-                'Content-Type': 'application/json',
-            },
-        });
-
-        if (!modelsResponse.ok) {
-            console.warn('NanoGPT returned an error.');
-            return response.sendStatus(500);
-        }
-
-        /** @type {any} */
-        const data = await modelsResponse.json();
-        const imageModels = data?.models?.image;
-
-        if (!imageModels || typeof imageModels !== 'object') {
-            console.warn('NanoGPT returned invalid data.');
-            return response.sendStatus(500);
-        }
-
-        const models = Object.values(imageModels).map((x) => ({ value: x.model, text: x.name }));
-        return response.send(models);
-    } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
+/**
+ * @param {import('../routing.js').Context} c
+ * @param {'models' | 'generate-image'} operation
+ */
+async function nanoGPT(c, operation) {
+    const key = readSecret(getUser(c).directories, SECRET_KEYS.NANOGPT);
+    if (!key) {
+        console.warn('NanoGPT key not found.');
+        return sendStatus(c, 400);
     }
-});
 
-nanogpt.post('/generate', async (request, response) => {
-    try {
-        const key = readSecret(request.user.directories, SECRET_KEYS.NANOGPT);
+    const generate = operation === 'generate-image';
+    if (generate) {
+        console.debug('NanoGPT request:', getBody(c));
+    }
+    const result = await fetch('https://nano-gpt.com/api/' + operation, {
+        method: generate ? 'POST' : 'GET',
+        body: generate ? JSON.stringify(getBody(c)) : undefined,
+        headers: {
+            'x-api-key': key,
+            'Content-Type': 'application/json',
+        },
+    });
+    if (!result.ok) {
+        console.warn('NanoGPT returned an error.');
+        return sendStatus(c, 500);
+    }
 
-        if (!key) {
-            console.warn('NanoGPT key not found.');
-            return response.sendStatus(400);
-        }
-
-        console.debug('NanoGPT request:', request.body);
-
-        const result = await fetch('https://nano-gpt.com/api/generate-image', {
-            method: 'POST',
-            body: JSON.stringify(request.body),
-            headers: {
-                'x-api-key': key,
-                'Content-Type': 'application/json',
-            },
-        });
-
-        if (!result.ok) {
-            console.warn('NanoGPT returned an error.');
-            return response.sendStatus(500);
-        }
-
-        /** @type {any} */
-        const data = await result.json();
-
+    const data = /** @type {any} */ (await result.json());
+    if (generate) {
         const image = data?.data?.[0]?.b64_json;
-        if (!image) {
-            console.warn('NanoGPT returned invalid data.');
-            return response.sendStatus(500);
+        if (image) {
+            return send(c, { image });
+        }
+    } else {
+        const imageModels = data?.models?.image;
+        if (imageModels && typeof imageModels === 'object') {
+            return send(
+                c,
+                Object.values(imageModels).map((x) => ({ value: x.model, text: x.name })),
+            );
+        }
+    }
+
+    console.warn('NanoGPT returned invalid data.');
+    return sendStatus(c, 500);
+}
+
+images.post('/nanogpt/models', (c) => nanoGPT(c, 'models'));
+images.post('/nanogpt/generate', (c) => nanoGPT(c, 'generate-image'));
+
+export const router = createRouter(['/comfy', '/nanogpt']);
+router.route('/', images);
+
+// Validation failures go to the server's error page. Only the rename itself returns a plain-text 500.
+router.post('/comfy/rename-workflow', validateFileName('old_name'), validateFileName('new_name'), (c) => {
+    try {
+        const body = getBody(c);
+        const { comfyWorkflows } = getUser(c).directories;
+        const oldName = sanitize(String(body.old_name));
+        const newName = sanitize(String(body.new_name));
+
+        if (path.extname(oldName).toLowerCase() !== '.json' || path.extname(newName).toLowerCase() !== '.json') {
+            return send(c, 'Only JSON workflow files are allowed', 400);
         }
 
-        return response.send({ image });
+        const oldPath = path.join(comfyWorkflows, oldName);
+        const newPath = path.join(comfyWorkflows, newName);
+
+        if (!fs.existsSync(oldPath)) {
+            return send(c, 'Workflow not found', 404);
+        }
+
+        if (fs.existsSync(newPath)) {
+            return send(c, 'A workflow with that name already exists', 409);
+        }
+
+        fs.renameSync(oldPath, newPath);
+        return sendStatus(c, 204);
     } catch (error) {
-        console.error(error);
-        return response.sendStatus(500);
+        console.error('ComfyUI workflow rename failed', error);
+        return sendStatus(c, 500);
     }
 });
-
-router.use('/comfy', comfy);
-router.use('/nanogpt', nanogpt);
