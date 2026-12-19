@@ -235,11 +235,9 @@ describe('golden data', { shuffle: false }, () => {
             }
         }
 
-        const worlds = await api.postJson('/api/worldinfo/list');
-        expect(worlds.map((w) => w.file_id)).toEqual(['Lumen Atlas', 'Old Atlas']);
-        for (const world of worlds) {
-            const data = await api.postJson('/api/worldinfo/get', { name: world.file_id });
-            expect(data).toEqual(startupState[`worlds/${world.file_id}.json`].value);
+        for (const name of settings.world_names) {
+            const data = await api.postJson('/api/worldinfo/get', { name });
+            expect(data).toEqual(startupState[`worlds/${name}.json`].value);
         }
 
         const avatars = await api.postJson('/api/avatars/get');
@@ -275,9 +273,9 @@ describe('golden data', { shuffle: false }, () => {
             expect((await api.post('/api/quick-replies/save', preset)).status).toBe(200);
         }
 
-        for (const world of await api.postJson('/api/worldinfo/list')) {
-            const data = await api.postJson('/api/worldinfo/get', { name: world.file_id });
-            await api.postJson('/api/worldinfo/edit', { name: world.file_id, data });
+        for (const name of settings.world_names) {
+            const data = await api.postJson('/api/worldinfo/get', { name });
+            await api.postJson('/api/worldinfo/edit', { name, data });
         }
 
         /** @type {Record<string, any>} */

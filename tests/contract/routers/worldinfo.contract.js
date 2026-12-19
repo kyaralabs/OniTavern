@@ -17,24 +17,12 @@ describe('the worlds', () => {
             const folder = path.join(side.userDirectory, 'worlds');
             fs.writeFileSync(path.join(folder, 'Broken.json'), '{"entries":');
             fs.writeFileSync(path.join(folder, 'A list.json'), '[1,"two",null]');
-            fs.writeFileSync(path.join(folder, 'Capitals.JSON'), '{}');
             fs.writeFileSync(path.join(folder, 'A text.json'), '"<b>text</b>"');
             fs.writeFileSync(path.join(folder, 'Nothing.json'), 'null');
             fs.writeFileSync(path.join(folder, 'True.json'), 'true');
             fs.writeFileSync(path.join(folder, 'A number.json'), '404');
-            fs.writeFileSync(path.join(folder, 'Named.json'), JSON.stringify({ ...world, extensions: 'no object' }));
-            fs.writeFileSync(path.join(folder, 'note.txt'), 'No world.');
             fs.mkdirSync(path.join(folder, 'A folder.json'));
         });
-    });
-
-    test('the list', async () => {
-        const visitor = await servers.open();
-        const list = await to(visitor, 'list')({}, 200);
-        expect(list.json).toContainEqual({ file_id: 'Named', name: 'Named inside', extensions: {} });
-        expect(list.json).toContainEqual({ file_id: 'Broken', name: 'Broken', extensions: {} });
-        expect(list.json).toContainEqual({ file_id: 'Capitals', name: 'Capitals', extensions: {} });
-        expect(list.json.map((/** @type {{ file_id: string }} */ file) => file.file_id)).not.toContain('note');
     });
 
     test('a world is read, whatever its file holds', async () => {

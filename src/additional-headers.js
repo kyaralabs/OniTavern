@@ -3,7 +3,7 @@ import { SECRET_KEYS, readSecret } from './endpoints/secrets.js';
 import { getConfigValue } from './util.js';
 
 /**
- * Secret keys of the local servers that Vector Storage, KoboldCpp transcription and web search call.
+ * Secret keys of the local servers that Vector Storage, Image Captioning and KoboldCpp transcription call.
  * Their saved key is sent as a bearer token.
  */
 const SECRET_KEYS_BY_TYPE = {

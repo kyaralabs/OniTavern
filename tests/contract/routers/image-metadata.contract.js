@@ -67,7 +67,7 @@ describe('image metadata and background folders', () => {
         );
         await change('/update', { name: 'Summer' });
         await change('/update', { thumbnailFile: 'hill.png' });
-        await visitor.same({ path: folders + '/get', json: {} }, 200);
+        await visitor.same({ path: '/api/backgrounds/folders', json: {} }, 200);
 
         // Reading the picture fills in its metadata. Its folder must still be the one the gallery just made.
         await visitor.same({ path: base, json: { paths: [hill, 'characters/Mira.png'], type: 'bg' } }, 200);
@@ -99,18 +99,6 @@ describe('image metadata and background folders', () => {
         }
     });
 
-    test('cleanup removes stale entries and leaves the existing picture', async () => {
-        const visitor = await servers.open();
-        const removed = ['backgrounds/gone.png', '../outside.png'];
-        const images = Object.fromEntries([ivy, ...removed].map((file) => [file, { folderIds: [] }]));
-        servers.pair.eachSide(({ userDirectory }) => {
-            fs.writeFileSync(path.join(userDirectory, index), JSON.stringify({ version: 1, images, folders: [] }));
-        });
-        const cleanup = { path: base + '/cleanup', json: {} };
-        expect((await visitor.same(cleanup, 200)).json).toEqual({ removed, count: 2 });
-        expect((await visitor.same(cleanup, 200)).json.count).toBe(0);
-    });
-
     test('an unreadable index', async () => {
         const visitor = await servers.open();
         servers.pair.eachSide(({ userDirectory }) => {
@@ -119,9 +107,7 @@ describe('image metadata and background folders', () => {
             fs.mkdirSync(file);
         });
         try {
-            for (const route of ['/all', '/cleanup', '/folders/get']) {
-                await visitor.same({ path: base + route, json: {} }, 500);
-            }
+            await visitor.same({ path: base + '/all', json: {} }, 500);
         } finally {
             servers.pair.eachSide(({ userDirectory }) => fs.rmdirSync(path.join(userDirectory, index)));
         }

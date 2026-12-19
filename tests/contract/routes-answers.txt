@@ -27,7 +27,6 @@ POST /api/backends/chat-completions/multimodal-models/nanogpt: empty 200 (asked 
 POST /api/backends/chat-completions/multimodal-models/pollinations: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/backends/chat-completions/multimodal-models/workers_ai: empty 200, texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/backends/chat-completions/multimodal-models/xai: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
-POST /api/backends/chat-completions/process: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/chat-completions/status: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/kobold/embed: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/backends/kobold/transcribe-audio: empty 400, texts 400, numbers 400, addresses 400, no token 403
@@ -45,7 +44,6 @@ POST /api/characters/create: empty 500, texts 200, numbers 500, addresses 400, n
 POST /api/characters/delete: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/characters/duplicate: empty 400, texts 404, numbers 200, addresses 400, no token 403
 POST /api/characters/edit: empty 400, texts 200, numbers 500, addresses 400, no token 403
-POST /api/characters/edit-attribute: empty 400, texts 500, numbers 500, addresses 400, no token 403
 POST /api/characters/edit-avatar: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/characters/export: empty 400, texts 404, numbers 500, addresses 400, no token 403
 POST /api/characters/get: empty 500, texts 404, numbers 500, addresses 400, no token 403
@@ -85,11 +83,9 @@ POST /api/groups/delete: empty 400, texts 200, numbers 200, addresses 400, no to
 POST /api/groups/edit: empty 400, texts 200, numbers 200, addresses 400, no token 403
 POST /api/image-metadata/: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/image-metadata/all: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/image-metadata/cleanup: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/image-metadata/folders/assign: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/image-metadata/folders/create: empty 400, texts 200, numbers 400, addresses 200, no token 403
 POST /api/image-metadata/folders/delete: empty 400, texts 404, numbers 400, addresses 404, no token 403
-POST /api/image-metadata/folders/get: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/image-metadata/folders/set-thumbnails: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/image-metadata/folders/unassign: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/image-metadata/folders/update: empty 400, texts 404, numbers 400, addresses 404, no token 403
@@ -185,14 +181,8 @@ POST /api/sd/workersai/models: empty 400, texts 500 (asked 1), numbers 500 (aske
 POST /api/sd/xai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/zai/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sd/zai/generate-video: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/search/koboldcpp: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/search/searxng: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/search/serpapi: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/search/serper: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/search/tavily: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/search/transcript: empty 400, texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/search/visit: empty 400, texts 400, numbers 400, addresses 500 (asked 1), no token 403
-POST /api/search/zai: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/secrets/delete: empty 400, texts 204, numbers 204, addresses 204, no token 403
 POST /api/secrets/find: empty 400, texts 403, numbers 403, addresses 403, no token 403
 POST /api/secrets/read: empty 200, texts 200, numbers 200, addresses 200, no token 403
@@ -285,4 +275,3 @@ POST /api/worldinfo/delete: empty 400, texts 500, numbers 500, addresses 500, no
 POST /api/worldinfo/edit: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/worldinfo/get: empty 400, texts 200, numbers 200, addresses 200, no token 403
 POST /api/worldinfo/import: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/worldinfo/list: empty 200, texts 200, numbers 200, addresses 200, no token 403

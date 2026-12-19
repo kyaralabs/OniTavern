@@ -338,7 +338,7 @@ describe('the pictures of a user', () => {
                 folder = await api.postJson('/api/image-metadata/folders/create', { name: 'Made meanwhile' });
             });
 
-            expect(await api.postJson('/api/image-metadata/folders/get', {})).toContainEqual(folder);
+            expect((await api.postJson('/api/backgrounds/folders', {})).folders).toContainEqual(folder);
             expect(answer['backgrounds/read.png']).toMatchObject({ aspectRatio: 1.3333 });
         });
 
@@ -443,7 +443,7 @@ describe('the pictures of a user', () => {
             fs.mkdirSync(indexPath);
 
             try {
-                expect((await api.post('/api/image-metadata/folders/get', {})).status).toBe(500);
+                expect((await api.post('/api/image-metadata/all', {})).status).toBe(500);
             } finally {
                 fs.rmdirSync(indexPath);
                 fs.renameSync(`${indexPath}.kept`, indexPath);
