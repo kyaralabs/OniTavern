@@ -180,7 +180,6 @@ images.post('/generate', async (c) => {
         );
     });
 
-    console.debug('SD WebUI request:', body);
     const result = await webUI(body, 'txt2img', {
         method: 'POST',
         body: JSON.stringify(body),

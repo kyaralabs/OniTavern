@@ -13,6 +13,7 @@ import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-
 
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 const WAIT = { timeout: 5_000 };
+const AUTH = 'visitor:test-image-host-password';
 
 describe('image generation with a local server', () => {
     /** @type {string} */
@@ -52,7 +53,7 @@ describe('image generation with a local server', () => {
         const error = await fetch(`${server.url}${route}`, {
             method: 'POST',
             headers: { 'X-CSRF-Token': api.token, Cookie: api.cookie, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: hostUrl, prompt: '{"prompt":{}}' }),
+            body: JSON.stringify({ url: hostUrl, auth: AUTH, prompt: '{"prompt":{}}' }),
             signal: visitor.signal,
         }).then(
             (response) => new Error(`The server answered ${response.status}.`),
@@ -162,6 +163,7 @@ describe('image generation with a local server', () => {
         );
         await stillAnswers();
         expect(asked).toEqual([begin, draw, stop]);
+        expect(server.readOutput().slice(printed)).not.toContain(AUTH);
     });
 
     test('the visitor leaves while the web UI gives its options: the server asks for no picture, and stops nothing', async () => {
