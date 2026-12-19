@@ -143,6 +143,7 @@ test('continuing a translated reply keeps the translation of unchanged reasoning
         Object.assign(message.extra, {
             display_text: 'Reposez-vous.',
             reasoning: 'Offer comfort.',
+            reasoning_duration: 1234,
             reasoning_display_text: 'La rassurer.',
         });
         context.updateMessageBlock(context.chat.length - 1, message);
@@ -156,5 +157,6 @@ test('continuing a translated reply keeps the translation of unchanged reasoning
     const extra = await page.evaluate(() => window.SillyTavern.getContext().chat.at(-1).extra);
     expect(extra).not.toHaveProperty('display_text');
     expect(extra.reasoning).toBe('Offer comfort.');
+    expect(extra.reasoning_duration).toBe(1234);
     expect(extra.reasoning_display_text).toBe('La rassurer.');
 });

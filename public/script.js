@@ -6021,7 +6021,7 @@ export async function saveReply({
         lastMessage.extra.api = getGeneratingApi();
         lastMessage.extra.model = getGeneratingModel();
         lastMessage.extra.reasoning = reasoning;
-        lastMessage.extra.reasoning_duration = null;
+        if (!lastMessage.extra.reasoning_display_text) lastMessage.extra.reasoning_duration = null;
         lastMessage.extra.reasoning_signature = reasoningSignature;
         await processImageAttachment(lastMessage, { imageUrls });
         if (power_user.message_token_count_enabled) {

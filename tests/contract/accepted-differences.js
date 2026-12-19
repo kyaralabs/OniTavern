@@ -18,7 +18,6 @@
 import { STATUS_CODES } from 'node:http';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
-import express from 'express';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 
 /** The ETag that Express gives a body: its length, then a hash of it. */
@@ -97,17 +96,11 @@ export const ACCEPTED_DIFFERENCES = [
         settle(reference) {
             const state = reference.body?.json;
             if (!state) return;
-            const original = JSON.stringify(state);
-            const before = Buffer.byteLength(original);
+            const before = Buffer.byteLength(JSON.stringify(state));
             for (const key of ['deepl', 'libre', 'libre_url', 'lingva_url', 'oneringtranslator_url', 'deeplx_url']) {
                 delete state[key];
             }
             adjustJsonLength(reference, before);
-            const etag = reference.headers?.etag;
-            const makeEtag = express().get('etag fn');
-            if (etag && etag[0] === makeEtag(original)) {
-                etag[0] = makeEtag(JSON.stringify(state));
-            }
         },
     },
     {
