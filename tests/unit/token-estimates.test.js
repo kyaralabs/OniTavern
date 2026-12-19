@@ -169,11 +169,12 @@ test('ambiguous reports remain visible without training', () => {
     for (const [changes, frame] of [
         [{ model: 'openrouter/auto' }, {}],
         [{ model: null }, {}],
-        [{ chat_completion_source: 'openrouter', middleout: 'on' }, {}],
         [{ messages: [{ role: 'user', content: [{ type: 'image_url' }] }] }, {}],
         [{ tools: [{}] }, {}],
         [{}, { model: 'other' }],
         [{}, { usage: { cache_read_input_tokens: 50 } }],
+        [{}, { usage: { prompt_tokens_details: { cache_write_tokens: 50 } } }],
+        [{}, { x_nanogpt_pricing: { cacheCost: 0.001 } }],
         [{}, { usage: { prompt_tokens_details: { cached_tokens: 10 } } }],
         [{}, { usageMetadata: { cachedContentTokenCount: 50 } }],
         [{}, { choices: [{ delta: { tool_calls: [{}] } }] }],
@@ -187,4 +188,38 @@ test('ambiguous reports remain visible without training', () => {
         expect(usage.learn()).toBe(false);
     }
     expect(settings.token_estimates).toEqual({});
+});
+
+test('OpenRouter can learn with middle-out enabled only when the router confirms an unmodified prompt', () => {
+    const model = 'openai/gpt-4o';
+    const sent = { ...request, model, chat_completion_source: 'openrouter', middleout: 'on' };
+    const direct = { requested: model, strategy: 'direct' };
+    const frame = { model, usage: { prompt_tokens: 12 } };
+    const plain = trackPromptUsage(sent);
+    plain.read({ ...frame, openrouter_metadata: direct });
+    expect(plain.learn()).toBe(true);
+    for (const metadata of [
+        undefined, // cache replay
+        { ...direct, strategy: 'fallback' },
+        { ...direct, requested: 'openrouter/auto' },
+        { ...direct, pipeline: [{ type: 'context_compression' }] },
+        { ...direct, pipeline: [{ type: 'guardrail' }] },
+    ]) {
+        const streamed = trackPromptUsage(sent);
+        streamed.read(frame);
+        streamed.read({ openrouter_metadata: metadata });
+        expect(streamed.tokens).toBe(12);
+        expect(streamed.learn()).toBe(false);
+    }
+    const streamed = trackPromptUsage(sent);
+    streamed.read(frame);
+    streamed.read({ openrouter_metadata: { ...direct, pipeline: [] } });
+    expect(streamed.learn()).toBe(true);
+});
+
+test('Groq final frames can carry usage under x_groq', () => {
+    const usage = trackPromptUsage({ ...request, chat_completion_source: 'groq' });
+    usage.read({ x_groq: { usage: { prompt_tokens: 17 } } });
+    expect(usage.tokens).toBe(17);
+    expect(usage.learn()).toBe(true);
 });
