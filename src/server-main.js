@@ -12,7 +12,7 @@ import bodyParser from 'body-parser';
 import serveStatic from 'serve-static';
 import vary from 'vary';
 import compression from 'compression';
-import responseTime from 'response-time';
+import onHeaders from 'on-headers';
 import helmet from 'helmet';
 import Negotiator from 'negotiator';
 import open, { apps } from 'open';
@@ -107,7 +107,17 @@ export const app = createRouter();
 app.onError(serverError);
 app.use(nodeMiddleware(helmet({ contentSecurityPolicy: false })));
 app.use(nodeMiddleware(compression()));
-app.use(nodeMiddleware(responseTime()));
+app.use(async function responseTime(c, next) {
+    const start = performance.now();
+    const { outgoing } = c.env;
+    // Files and streams can send headers before their handler returns.
+    onHeaders(outgoing, () => {
+        if (!outgoing.getHeader('X-Response-Time')) {
+            outgoing.setHeader('X-Response-Time', (performance.now() - start).toFixed(3) + 'ms');
+        }
+    });
+    await next();
+});
 
 // CORS Settings //
 const corsEnabled = getConfigValue('cors.enabled', true, 'boolean');

@@ -202,7 +202,7 @@ export async function describeExchange(exchange, side, options = {}) {
                 case 'last-modified':
                     return '<date>';
                 case 'x-response-time':
-                    return '<time>';
+                    return value.replace(/^\d+\.\d{3}ms$/, '<time>');
                 case 'set-cookie':
                     // Node caches Date and can still send the previous second. Both servers run on this
                     // machine, so use the client's clock when the headers arrived, before reading the body.
