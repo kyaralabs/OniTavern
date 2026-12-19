@@ -19,6 +19,12 @@ npx vitest run --config vitest.contract.config.js shell # the files whose name m
 The first run makes the checkout of the reference commit and installs its dependencies. `git` fetches the commit if
 the clone does not hold it.
 
+Until the reference includes the removal of Chat Translation, `util/reference.js` removes only the exact retired
+blocks from the pinned `default/config.yaml` and `default/content/settings.json` before installation is marked
+complete. Other defaults and existing user data still compare in full. On every run it gives both static file
+handlers the same `public/index.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
+servers deliver the files, including their bytes and cache headers, independently of edits to the UI.
+
 ## What is compared
 
 - The status and its text, every header, and the body: JSON as a value, anything else by its text or its bytes. A
@@ -42,15 +48,13 @@ conditional request from its cache, which would hide what the server sent.
 2. Follow `routers/speech.contract.js` for providers. Pass `provider` from `../util/outbound.js` a table of replies
    for success, upstream errors and malformed data. Use `servers.pair.answerOutbound(provider(table))` and inspect
    what the provider received with `await servers.pair.sameOutbound()`. For changing request IDs or timestamps
-   such as Google's and Yandex's, pass a function to `sameOutbound` that replaces only those values on both sides.
-   The mock covers HTTP/1. For Bing's HTTP/2 client, test refusal before it contacts the provider.
+   pass a function to `sameOutbound` that replaces only those values on both sides. The mock covers HTTP/1.
    For uploads use `formWithFile` from
    `../util/fixtures.js`. Check file changes with `await servers.pair.sameData()` before another request can undo them.
 3. In the endpoint file, replace `express.Router()` with `createRouter()` from `src/routing.js`. Keep the same
    export, paths and middleware order. Read the request with `getBody(c)`, `getQuery(c)`, `getUser(c)` and
    `getUpload(c)`. Return `send(c, value, status)`, `sendJson(c, value, status)` or `sendStatus(c, status)` to
-   match the old response. Use `sendText(c, value)` when the route set `text/plain` before calling `send`.
-   A number passed to `send` or `sendText` is a status. Use `sendJson` for a JSON number.
+   match the old response. A number passed to `send` is a status. Use `sendJson` for a JSON number.
    For bytes use `c.body` with the original content type. Startup mounts the router automatically.
    If a unit test mounts the router on its own Express app, use `mount(router)` from `src/routing.js` there
    (see `tests/unit/search-visit.test.js`). The suite reads the Hono mounts with
@@ -101,7 +105,7 @@ on.
 
 Each server is started with `util/outbound-preload.js`, which sends every HTTP request it makes (`node-fetch`,
 `http`, `https`, `fetch`) to a mock in the test process, one for each server, and refuses any other new connection
-of a socket, such as the HTTP/2 one of the Bing translation library. So no request of the server leaves the machine.
+of a socket, including HTTP/2 connections. So no request of the server leaves the machine.
 What the preload does not see can still leave: a DNS lookup, which the server makes for a host name in its whitelist,
 UDP, and a program that is not Node, such as the `git` that the server asks for its version.
 
@@ -137,8 +141,8 @@ pull request that comes after it.
 `routes.contract.js` sends each route of `routes.txt` under `/api/` a few requests that need no knowledge of the
 route: an empty body, a body where every name the routes read is a text, a number, then an address, and an empty
 body without the CSRF token. A second pair of servers, with accounts on, gets an empty body from a visitor who has
-not signed in. This says that each route is there, is guarded the same and refuses or accepts the same, and for 115
-routes, what they ask of their provider. It does not replace cases written for a router: most routes need a body
+not signed in. This says that each route is there, is guarded the same and refuses or accepts the same, and, for routes that reach a
+provider, what they ask of it. It does not replace cases written for a router: most routes need a body
 that makes sense to do their work.
 
 `routes-answers.txt` and `routes-answers-signed-out.txt` hold the status of each of these requests, and `asked` with
@@ -154,3 +158,8 @@ with the pattern of that value, and the requests that give the value themselves,
 `routes.txt` lists every route with the middleware before it, and `tests/unit/route-manifest.test.js` compares it with
 the app the server builds. After a change that adds, removes or guards a route on purpose:
 `node tests/contract/print-routes.js --write`.
+
+For an intentional removal, drop the route from both answer lists too. While the reference still serves it, use
+`visitor.send` with a harmless request to assert the old status and the new 404 separately. Compare the candidate
+response with a nonexistent sibling route where possible. See `routers/translate.contract.js`. This keeps the
+exception local to that request. Retire the comparison when the reference moves past the removal.

@@ -17,6 +17,8 @@
 
 import { STATUS_CODES } from 'node:http';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
+import express from 'express';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 
 /** The ETag that Express gives a body: its length, then a hash of it. */
@@ -62,8 +64,52 @@ export function settleMiraFirstChat(reference, candidate) {
  */
 const isRefusal = (candidate) => candidate.status === 400 && candidate.body === '';
 
+/**
+ * Account only for the bytes removed from a JSON response whose length was not masked.
+ * @param {import('./util/describe.js').Description} reference
+ * @param {number} before
+ */
+function adjustJsonLength(reference, before) {
+    const length = reference.headers?.['content-length'];
+    if (length?.[0] === String(before)) {
+        length[0] = String(Buffer.byteLength(JSON.stringify(reference.body.json)));
+    }
+}
+
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
+    {
+        reason: 'The user removed the built-in Translate extension from the list of available extensions.',
+        routes: /^GET \/api\/extensions\/discover\/?$/i,
+        settle(reference) {
+            const list = reference.body?.json;
+            if (!Array.isArray(list)) return;
+            const index = list.findIndex((entry) => isDeepStrictEqual(entry, { name: 'translate', type: 'system' }));
+            if (index < 0) return;
+            const before = Buffer.byteLength(JSON.stringify(list));
+            list.splice(index, 1);
+            adjustJsonLength(reference, before);
+        },
+    },
+    {
+        reason: 'The user removed Translate and its six secret keys.',
+        routes: /^POST \/api\/secrets\/read$/i,
+        settle(reference) {
+            const state = reference.body?.json;
+            if (!state) return;
+            const original = JSON.stringify(state);
+            const before = Buffer.byteLength(original);
+            for (const key of ['deepl', 'libre', 'libre_url', 'lingva_url', 'oneringtranslator_url', 'deeplx_url']) {
+                delete state[key];
+            }
+            adjustJsonLength(reference, before);
+            const etag = reference.headers?.etag;
+            const makeEtag = express().get('etag fn');
+            if (etag && etag[0] === makeEtag(original)) {
+                etag[0] = makeEtag(JSON.stringify(state));
+            }
+        },
+    },
     {
         reason:
             'The reference wrote June as 6 instead of 06 in an ISO date, so the first chat with Mira had ' +
@@ -199,15 +245,12 @@ export const ACCEPTED_DIFFERENCES = [
             if (!Array.isArray(sprites)) return;
 
             // Only the paths change. Count bytes in the JSON, where a backslash itself takes two bytes.
-            const length = reference.headers?.['content-length'];
             const before = Buffer.byteLength(JSON.stringify(sprites));
             for (const sprite of sprites) {
                 const [, file = sprite.path, time = ''] = /^(.*?)(\?t=\d+)?$/.exec(sprite.path) ?? [];
                 sprite.path = file.replace(/[%#?\\]/g, (character) => encodeURIComponent(character)) + time;
             }
-            if (length?.[0] === String(before)) {
-                length[0] = String(Buffer.byteLength(JSON.stringify(sprites)));
-            }
+            adjustJsonLength(reference, before);
         },
     },
 ];

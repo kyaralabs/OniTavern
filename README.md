@@ -22,6 +22,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
+- The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
 - The deprecated `/qrset` slash command is gone.
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.
 - The Docker Compose service and container are named `onitavern`, and the image is built from this repository.

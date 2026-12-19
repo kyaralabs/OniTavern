@@ -2,9 +2,39 @@ import { describe, expect, test } from 'vitest';
 import {
     migrateCaptionSource,
     migrateExpressionsApi,
+    migrateTranslationSettings,
     migrateTtsProvider,
     migrateVectorsSource,
 } from '../../public/scripts/removed-sources.js';
+
+describe('migrateTranslationSettings', () => {
+    test.each([
+        ['none', false],
+        ['inputs', true],
+        ['responses', true],
+        ['both', true],
+        ['unknown', false],
+        [undefined, false],
+    ])('saved mode %s', (auto_mode, notice) => {
+        const settings = {
+            translate: { auto_mode, provider: 'google' },
+            expressions: { api: 2, translate: true },
+            tts: { currentProvider: 'ElevenLabs', narrate_translated_only: true },
+            vectors: { source: 'ollama', translate_files: false },
+        };
+        expect(migrateTranslationSettings(settings)).toEqual({ changed: true, notice });
+        expect(settings).toEqual({
+            expressions: { api: 2 },
+            tts: { currentProvider: 'ElevenLabs' },
+            vectors: { source: 'ollama' },
+        });
+        expect(migrateTranslationSettings(settings)).toEqual({ changed: false, notice: false });
+    });
+
+    test('a fresh install needs no save or notice', () => {
+        expect(migrateTranslationSettings({})).toEqual({ changed: false, notice: false });
+    });
+});
 
 describe('migrateExpressionsApi', () => {
     test.each([

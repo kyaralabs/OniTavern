@@ -254,14 +254,6 @@ POST /api/tokenizers/qwen2/decode: empty 403
 POST /api/tokenizers/qwen2/encode: empty 403
 POST /api/tokenizers/yi/decode: empty 403
 POST /api/tokenizers/yi/encode: empty 403
-POST /api/translate/bing: empty 403
-POST /api/translate/deepl: empty 403
-POST /api/translate/deeplx: empty 403
-POST /api/translate/google: empty 403
-POST /api/translate/libre: empty 403
-POST /api/translate/lingva: empty 403
-POST /api/translate/onering: empty 403
-POST /api/translate/yandex: empty 403
 POST /api/users/backup: empty 403
 POST /api/users/change-avatar: empty 403
 POST /api/users/change-name: empty 403

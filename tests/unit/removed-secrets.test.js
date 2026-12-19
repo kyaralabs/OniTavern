@@ -37,6 +37,19 @@ function runCleanUp(settings, saved) {
 
 const key = (value) => [{ id: `id-${value}`, value, label: value, active: true }];
 
+test('startup removes translation credentials and addresses and keeps other keys', () => {
+    const saved = {
+        deepl: key('DeepL'),
+        libre: key('LibreTranslate'),
+        libre_url: key('Libre URL'),
+        lingva_url: key('Lingva'),
+        oneringtranslator_url: key('OneRing'),
+        deeplx_url: key('DeepLX'),
+        api_key_openai: key('OpenAI'),
+    };
+    expect(runCleanUp({}, saved)).toEqual({ api_key_openai: key('OpenAI') });
+});
+
 describe('startup clean-up of Text Completion secrets', () => {
     test('copies the key of the selected Text Completion type to the Custom source', () => {
         const result = runCleanUp(

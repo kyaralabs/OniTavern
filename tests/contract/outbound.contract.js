@@ -352,16 +352,3 @@ describe('a picture or a video from a machine that makes it', () => {
         expect(await asked()).toEqual(['POST /api/paas/v4/videos/generations dropped']);
     });
 });
-
-describe('a provider that is not asked over HTTP/1', () => {
-    const servers = usePair();
-
-    test('the Bing translation, over HTTP/2, is refused its connection: nothing leaves the machine', async () => {
-        const visitor = await servers.open();
-        await visitor.same({ path: '/api/translate/bing', json: { text: 'Hello', lang: 'fr' } }, 500);
-        expect(await servers.pair.sameOutbound()).toEqual([]);
-        servers.pair.eachSide((side) => {
-            expect(side.server.readOutput()).toContain('A server under test may not connect to bing.com:443');
-        });
-    });
-});

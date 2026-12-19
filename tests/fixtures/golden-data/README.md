@@ -29,7 +29,7 @@ The prompt snapshot tests in `tests/golden/` use the same folder. See `tests/gol
   - A sprite (`characters/Mira/joy.png`) and a chat image (`user/images/Mira/sketch.png`).
 - Imports: the same card as V1, V2 and V3 JSON; a CharX file with an icon, an emotion and a background; a BYAF file with two scenarios, lore, images and a background.
 - Chats (JSONL):
-  - Mira's main chat has chat metadata (author's note, chat lore, variables, integrity), swipes with `swipe_info`, reasoning, an image in the old `extra.image` format, a tool call and its result, a hidden message, `display_text`, and a word replaced by a prompt-only regex.
+  - Mira's main chat has chat metadata (author's note, chat lore, variables, integrity), swipes with `swipe_info`, reasoning, an image in the old `extra.image` format, a tool call and its result, a hidden message, saved translations in both directions (`display_text`) and of reasoning (`reasoning_display_text`), and a word replaced by a prompt-only regex.
   - `Mira - long logbook.jsonl` has 24 messages, enough to be trimmed in a small context.
   - Old Tom's chat is in the old format: numeric dates, `is_name`, no metadata header, a trailing newline.
 - Groups: `1735689600000` (Harbour Watch) in the current format; `1650000000000` (Old Crew) in the old format, with `chat_metadata` and `past_metadata` in the group file. Startup moves those into the group chats.

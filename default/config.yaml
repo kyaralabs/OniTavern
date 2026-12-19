@@ -309,10 +309,6 @@ openai:
   # Example: "Perform the instructions to the best of your ability.\n" (for LLaVA)
   # Not used in image inlining mode
   captionSystemPrompt: ''
-# -- DEEPL TRANSLATION CONFIGURATION --
-deepl:
-  # Available options: default, more, less, prefer_more, prefer_less
-  formality: default
 # -- MISTRAL API CONFIGURATION --
 mistral:
   # Enables prefilling of the reply with the last assistant message in the prompt

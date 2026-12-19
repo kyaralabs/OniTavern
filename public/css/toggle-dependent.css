@@ -9,7 +9,6 @@ body.tts .mes[is_system='true'] .mes_narrate {
 }
 
 body.sd .sd_message_gen,
-body.translate .mes_translate,
 body.tts .mes_narrate {
     display: inline-block;
 }

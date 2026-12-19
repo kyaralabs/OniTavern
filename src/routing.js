@@ -194,19 +194,6 @@ export function send(c, value, status = 200) {
 }
 
 /**
- * Like `send` with text/plain set first. A provider can return a number (a status) or an object
- * (encoded as JSON but still sent as plain text) where a string was expected.
- * @param {Context} c
- * @param {unknown} value
- * @returns {Response}
- */
-export function sendText(c, value) {
-    if (typeof value === 'number') return send(c, value);
-    const body = typeof value === 'string' || value == null ? value : JSON.stringify(value);
-    return sendBody(c, body, 200, PLAIN_TEXT);
-}
-
-/**
  * Answers with a value as JSON, as `json` of Express did.
  * @param {Context} c
  * @param {unknown} value

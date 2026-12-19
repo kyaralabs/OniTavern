@@ -86,7 +86,6 @@ const RANDOM = [
     },
     // A seed, whatever the request gives.
     { routes: /^\/api\/speech\/pollinations\/generate$/, patterns: [/(?<="seed":)\d+/g] },
-    { routes: /^\/api\/translate\/yandex$/, patterns: [/(?<=ucid=)[0-9a-f]{32}/g] },
     // The answer to HEAD has the length and the hash of a body that did not come, with the time of the sign-in.
     { routes: /^\/api\/users\/me$/, patterns: [] },
 ];

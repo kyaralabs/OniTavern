@@ -101,7 +101,6 @@ const settings = {
 
     // For files
     enabled_files: false,
-    translate_files: false,
     size_threshold: 10,
     chunk_size: 5000,
     chunk_count: 2,
@@ -704,12 +703,6 @@ async function vectorizeFile(fileText, fileName, collectionId, chunkSize, overla
     let toast = jQuery();
 
     try {
-        if (settings.translate_files && typeof globalThis.translate === 'function') {
-            console.log(`Vectors: Translating file ${fileName} to English...`);
-            const translatedText = await globalThis.translate(fileText, 'en');
-            fileText = translatedText;
-        }
-
         const batchSize = getBatchSize();
         const toastBody = $('<span>').text('This may take a while. Please wait...');
         toast = toastr.info(toastBody, `Ingesting file ${escapeHtml(fileName)}`, {
@@ -2060,14 +2053,6 @@ export async function init() {
         .val(settings.file_depth_role_db)
         .on('input', () => {
             settings.file_depth_role_db = Number($('#vectors_file_depth_role_db').val());
-            Object.assign(extension_settings.vectors, settings);
-            saveSettingsDebounced();
-        });
-
-    $('#vectors_translate_files')
-        .prop('checked', settings.translate_files)
-        .on('input', () => {
-            settings.translate_files = !!$('#vectors_translate_files').prop('checked');
             Object.assign(extension_settings.vectors, settings);
             saveSettingsDebounced();
         });

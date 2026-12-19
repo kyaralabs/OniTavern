@@ -983,7 +983,9 @@ function registerReasoningSlashCommands() {
                     message.extra = {};
                 }
 
-                message.extra.reasoning = String(value ?? '');
+                const reasoning = String(value ?? '');
+                if (reasoning !== message.extra.reasoning) delete message.extra.reasoning_display_text;
+                message.extra.reasoning = reasoning;
                 message.extra.reasoning_type = ReasoningType.Manual;
                 await saveChatConditional();
 
@@ -1274,6 +1276,9 @@ function setReasoningEventHandlers() {
      */
     function updateReasoningFromValue(message, value) {
         const reasoning = getRegexedString(value, regex_placement.REASONING, { isEdit: true });
+        if (reasoning !== message.extra.reasoning) {
+            delete message.extra.reasoning_display_text;
+        }
         message.extra.reasoning = reasoning;
         message.extra.reasoning_type = message.extra.reasoning_type ? ReasoningType.Edited : ReasoningType.Manual;
     }
@@ -1448,6 +1453,7 @@ function setReasoningEventHandlers() {
             return;
         }
         message.extra.reasoning = '';
+        delete message.extra.reasoning_display_text;
         delete message.extra.reasoning_type;
         delete message.extra.reasoning_duration;
         await saveChatConditional();
@@ -1659,6 +1665,7 @@ function registerReasoningAppEvents() {
 
         // If reasoning was found, add it to the message
         if (parsedReasoning.reasoning) {
+            delete message.extra.reasoning_display_text;
             message.extra.reasoning = getRegexedString(parsedReasoning.reasoning, regex_placement.REASONING);
             message.extra.reasoning_type = ReasoningType.Parsed;
         }

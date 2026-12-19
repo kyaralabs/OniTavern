@@ -254,14 +254,6 @@ POST /api/tokenizers/qwen2/decode: empty 200 (asked 1), texts 200, numbers 200, 
 POST /api/tokenizers/qwen2/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/tokenizers/yi/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/tokenizers/yi/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/translate/bing: empty 400, texts TIMEOUT, numbers 500, addresses 500, no token 403
-POST /api/translate/deepl: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/translate/deeplx: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/translate/google: empty 400, texts 500, numbers 500, addresses 500, no token 403
-POST /api/translate/libre: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/translate/lingva: empty 400, texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
-POST /api/translate/onering: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/translate/yandex: empty 400, texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
 POST /api/users/backup: empty 400, texts 404, numbers 400, addresses 404, no token 403
 POST /api/users/change-avatar: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/users/change-name: empty 400, texts 404, numbers 404, addresses 404, no token 403

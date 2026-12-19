@@ -146,7 +146,6 @@ export const extension_settings = {
         /** @type {string[]} */
         custom: [],
         showDefault: false,
-        translate: false,
         /** @type {string} */
         fallback_expression: undefined,
         /** @type {string} */
@@ -175,7 +174,6 @@ export const extension_settings = {
         character_prompts: {},
         character_negative_prompts: {},
     },
-    translate: {},
     objective: {},
     quickReply: {},
     randomizer: {

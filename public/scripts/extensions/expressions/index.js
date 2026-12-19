@@ -1116,13 +1116,9 @@ export async function getExpressionLabel(
         return extension_settings.expressions.fallback_expression;
     }
 
-    // No classifier: the fallback expression will be used. Return before translating, which can cost money.
+    // No classifier: the fallback expression will be used.
     if (expressionsApi === EXPRESSION_API.none) {
         return '';
-    }
-
-    if (extension_settings.expressions.translate && typeof globalThis.translate === 'function') {
-        text = await globalThis.translate(text, 'en');
     }
 
     text = sampleClassifyText(text);
@@ -2233,12 +2229,6 @@ export async function init() {
         $('#expressions_container').append(template);
         $('#expression_override_button').on('click', onClickExpressionOverrideButton);
         $('#expression_upload_pack_button').on('click', onClickExpressionUploadPackButton);
-        $('#expression_translate')
-            .prop('checked', extension_settings.expressions.translate)
-            .on('input', function () {
-                extension_settings.expressions.translate = !!$(this).prop('checked');
-                saveSettingsDebounced();
-            });
         $('#expressions_allow_multiple')
             .prop('checked', extension_settings.expressions.allowMultiple)
             .on('input', function () {

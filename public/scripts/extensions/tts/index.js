@@ -718,9 +718,7 @@ async function processTtsQueue() {
     }
 
     // Process unsegmented job (first time processing)
-    let text = extension_settings.tts.narrate_translated_only
-        ? currentTtsJob?.extra?.display_text || currentTtsJob.mes
-        : currentTtsJob.mes;
+    let text = currentTtsJob.mes;
 
     // Substitute macros
     text = substituteParams(text);
@@ -977,7 +975,6 @@ function loadSettings() {
     $('#tts_auto_generation').prop('checked', extension_settings.tts.auto_generation);
     $('#tts_periodic_auto_generation').prop('checked', extension_settings.tts.periodic_auto_generation);
     $('#tts_narrate_by_paragraphs').prop('checked', extension_settings.tts.narrate_by_paragraphs);
-    $('#tts_narrate_translated_only').prop('checked', extension_settings.tts.narrate_translated_only);
     $('#tts_narrate_user').prop('checked', extension_settings.tts.narrate_user);
     $('#tts_pass_asterisks').prop('checked', extension_settings.tts.pass_asterisks);
     $('#tts_skip_codeblocks').prop('checked', extension_settings.tts.skip_codeblocks);
@@ -1072,11 +1069,6 @@ function onNarrateUserClick() {
 
 function onNarrateQuotedClick() {
     extension_settings.tts.narrate_quoted_only = !!$('#tts_narrate_quoted').prop('checked');
-    saveSettingsDebounced();
-}
-
-function onNarrateTranslatedOnlyClick() {
-    extension_settings.tts.narrate_translated_only = !!$('#tts_narrate_translated_only').prop('checked');
     saveSettingsDebounced();
 }
 
@@ -1283,11 +1275,6 @@ async function onMessageEvent(messageId, lastCharIndex) {
 
     // We're currently swiping. Don't generate voice
     if (!message || message.mes === '...' || message.mes === '') {
-        return;
-    }
-
-    // Don't generate if message doesn't have a display text
-    if (extension_settings.tts.narrate_translated_only && !message?.extra?.display_text) {
         return;
     }
 
@@ -1693,7 +1680,6 @@ export async function init() {
         $('#tts_enabled').on('click', onEnableClick);
         $('#tts_narrate_dialogues').on('click', onNarrateDialoguesClick);
         $('#tts_narrate_quoted').on('click', onNarrateQuotedClick);
-        $('#tts_narrate_translated_only').on('click', onNarrateTranslatedOnlyClick);
         $('#tts_skip_codeblocks').on('click', onSkipCodeblocksClick);
         $('#tts_skip_tags').on('click', onSkipTagsClick);
         $('#tts_pass_asterisks').on('click', onPassAsterisksClick);
