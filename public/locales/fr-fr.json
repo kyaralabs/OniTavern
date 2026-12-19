@@ -1036,7 +1036,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Entrez une URL de base du MediaWiki à récupérer.",
     "Don't include the page name!": "N'incluez pas le nom de la page !",
     "Enter web URLs to scrape (one per line):": "Entrez les URL Web à récupérer (une par ligne) :",
-    "Enter a video URL to download its transcript.": "Saisissez l'URL de la vidéo pour télécharger sa transcription.",
     "ext_sum_with": "Résumez avec :",
     "ext_sum_main_api": "API principale",
     "ext_sum_current_summary": "Résumé actuel :",

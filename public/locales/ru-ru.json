@@ -1318,7 +1318,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Enter a base URL of the MediaWiki to scrape.",
     "Don't include the page name!": "Don't include the page name!",
     "Enter web URLs to scrape (one per line):": "Enter web URLs to scrape (one per line):",
-    "Enter a video URL to download its transcript.": "Enter a video URL or ID to download its transcript.",
     "Expression API": "Local\nExtras\nLLM",
     "Trigger a summary update right now.": "Сгенерировать пересказ прямо сейчас.",
     "ext_regex_title": "Regex",

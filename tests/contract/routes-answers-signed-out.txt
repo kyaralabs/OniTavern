@@ -175,7 +175,6 @@ POST /api/sd/workersai/models: empty 403
 POST /api/sd/xai/generate: empty 403
 POST /api/sd/zai/generate: empty 403
 POST /api/sd/zai/generate-video: empty 403
-POST /api/search/transcript: empty 403
 POST /api/search/visit: empty 403
 POST /api/secrets/delete: empty 403
 POST /api/secrets/find: empty 403

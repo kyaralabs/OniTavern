@@ -1103,7 +1103,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Sláðu inn grunnslóð MediaWiki til að skafa.",
     "Don't include the page name!": "Ekki láta síðuheitið fylgja með!",
     "Enter web URLs to scrape (one per line):": "Sláðu inn vefslóðir til að skafa (ein í hverja línu):",
-    "Enter a video URL to download its transcript.": "Sláðu inn slóð myndbands eða auðkenni til að hlaða niður afriti þess.",
     "Expression API": "Staðbundið\nAukahlutir\nLLM",
     "ext_sum_with": "Dragðu saman með:",
     "ext_sum_main_api": "Aðal API",

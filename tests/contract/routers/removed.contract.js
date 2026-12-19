@@ -17,6 +17,7 @@ describe('routes retired since the reference commit', () => {
         ['/api/worldinfo/list', 200],
         ['/api/image-metadata/folders/get', 200],
         ['/api/image-metadata/cleanup', 200],
+        ['/api/search/transcript', 400],
         ['/api/search/serpapi', 400],
         ['/api/search/serper', 400],
         ['/api/search/tavily', 400],

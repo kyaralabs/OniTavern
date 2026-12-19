@@ -1103,7 +1103,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "輸入要抓取的 MediaWiki 的基礎 URL。",
     "Don't include the page name!": "不要包括頁面名稱！",
     "Enter web URLs to scrape (one per line):": "輸入要抓取的網頁 URL（每行一個）：",
-    "Enter a video URL to download its transcript.": "輸入影片 URL 來下載其文字記錄。",
     "Expression API": "表達 API",
     "Fallback Expression": "回退表達式",
     "ext_sum_title": "聊天摘要",

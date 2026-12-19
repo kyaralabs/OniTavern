@@ -49,7 +49,7 @@ import {
 } from './utils.js';
 import { extension_settings, renderExtensionTemplateAsync, saveMetadataDebounced } from './extensions.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
-import { ScraperManager } from './scrapers.js';
+import { dataBankScrapers } from './scrapers.js';
 import { DragAndDropHandler } from './dragdrop.js';
 import { renderTemplateAsync } from './templates.js';
 import { t } from './i18n.js';
@@ -1401,7 +1401,7 @@ async function openAttachmentManager() {
     /**
      * Renders buttons for the attachment manager.
      */
-    async function renderButtons() {
+    function renderButtons() {
         const sources = {
             [ATTACHMENT_SOURCE.GLOBAL]: '.globalAttachmentsTitle',
             [ATTACHMENT_SOURCE.CHARACTER]: '.characterAttachmentsTitle',
@@ -1409,16 +1409,15 @@ async function openAttachmentManager() {
         };
 
         const modal = template.find('.actionButtonsModal').hide();
-        const scrapers = ScraperManager.getDataBankScrapers();
 
-        for (const scraper of scrapers) {
+        for (const scraper of dataBankScrapers) {
             const buttonTemplate = template.find('.actionButtonTemplate .actionButton').clone();
             buttonTemplate.find('.actionButtonIcon').addClass(scraper.iconClass);
             buttonTemplate.find('.actionButtonText').text(scraper.name);
             buttonTemplate.attr('title', scraper.description);
             buttonTemplate.on('click', () => {
                 const target = modal.attr('data-attachment-manager-target');
-                runScraper(scraper.id, target, renderAttachments);
+                runScraper(scraper, target, renderAttachments);
             });
             modal.append(buttonTemplate);
         }
@@ -1622,7 +1621,7 @@ async function openAttachmentManager() {
         });
     });
 
-    const cleanupFn = await renderButtons();
+    const cleanupFn = renderButtons();
     await verifyAttachments();
     await renderAttachments();
     await callGenericPopup(template, POPUP_TYPE.TEXT, '', {
@@ -1659,15 +1658,15 @@ function getAvailableTargets() {
 
 /**
  * Runs a known scraper on a source and saves the result as an attachment.
- * @param {string} scraperId Id of the scraper
+ * @param {import('./scrapers.js').Scraper} scraper Source selected in the Data Bank
  * @param {string} target Target for the attachment
  * @param {function} callback Callback function
  * @returns {Promise<void>} A promise that resolves when the source is scraped.
  */
-async function runScraper(scraperId, target, callback) {
+async function runScraper(scraper, target, callback) {
     try {
-        console.log(`Running scraper ${scraperId} for ${target}`);
-        const files = await ScraperManager.runDataBankScraper(scraperId);
+        console.log(`Running scraper ${scraper.id} for ${target}`);
+        const files = await scraper.scrape();
 
         if (!Array.isArray(files)) {
             console.warn('Scraping returned nothing');
@@ -1684,7 +1683,7 @@ async function runScraper(scraperId, target, callback) {
             await uploadFileAttachmentToServer(file, target);
         }
 
-        toastr.success(t`Scraped ${files.length} files from ${scraperId} to ${target}.`, t`Data Bank`);
+        toastr.success(t`Scraped ${files.length} files from ${scraper.id} to ${target}.`, t`Data Bank`);
         callback();
     } catch (error) {
         console.error('Scraping failed', error);

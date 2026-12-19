@@ -1105,7 +1105,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "أدخل عنوان URL الأساسي لـ MediaWiki المراد استخراجه.",
     "Don't include the page name!": "لا تقم بتضمين اسم الصفحة!",
     "Enter web URLs to scrape (one per line):": "أدخل عناوين URL للويب المراد استخراجها (واحد لكل سطر):",
-    "Enter a video URL to download its transcript.": "أدخل عنوان URL أو معرف الفيديو لتنزيل النص الخاص به.",
     "Expression API": "محلي\nإضافات\nماجستير",
     "ext_sum_with": "تلخيص مع:",
     "ext_sum_main_api": "واجهة برمجة التطبيقات الرئيسية",

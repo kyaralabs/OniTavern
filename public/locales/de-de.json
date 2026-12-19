@@ -1105,7 +1105,6 @@
     "Enter a base URL of the MediaWiki to scrape.": "Geben Sie eine Basis-URL des zu scrapenden MediaWiki ein.",
     "Don't include the page name!": "Geben Sie den Seitennamen nicht an!",
     "Enter web URLs to scrape (one per line):": "Geben Sie die zu scrapenden Web-URLs ein (eine pro Zeile):",
-    "Enter a video URL to download its transcript.": "Geben Sie eine Video-URL oder -ID ein, um das Transkript herunterzuladen.",
     "Expression API": "Lokal\nExtras\nLLM",
     "ext_sum_with": "Zusammenfassen mit:",
     "ext_sum_main_api": "Haupt-API",
