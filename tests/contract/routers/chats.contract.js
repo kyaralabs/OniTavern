@@ -33,7 +33,8 @@ describe('chats', () => {
     test('a renamed pin keeps its place ahead of newer chats with the same filename', async () => {
         const visitor = await servers.open();
         const pin = { avatar: mira.avatar_url, file_name: 'Journal.jsonl' };
-        const start = Math.ceil(Date.now() / 1000) + 60;
+        // Keep all three newer than the copied chats and outside the one-minute window for "now".
+        const start = Math.floor(Date.now() / 1000) + 86_400;
         servers.pair.eachSide(({ userDirectory }) => {
             for (const [index, name] of ['Mira', 'Old Tom', 'Vela'].entries()) {
                 const file = path.join(userDirectory, 'chats', name, pin.file_name);
