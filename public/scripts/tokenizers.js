@@ -84,8 +84,9 @@ export function trimTokens(text, limit, keepStart) {
 // Convert the provider's observed overrun to the same units as our estimate.
 export function retryBudget(error, estimate, response) {
     const message = error.replace(/(\d),(?=\d{3}\b)/g, '$1');
+    if (/rate limit|tokens per min|requests per min/i.test(message)) return null;
     if (
-        !/context_length_exceeded|(?:maximum|max) context length|context (?:window|length|size|limit).*(?:exceed|too (?:long|large))|(?:prompt|input|request|messages?).*(?:too (?:long|large)|exceeds?.*(?:token|context))|too many (?:input )?tokens/i.test(
+        !/context_length_exceeded|(?:maximum|max) context length|exceed(?:ed|s)? (?:the )?(?:available |maximum )?context|context (?:window|length|size|limit).*(?:exceed|too (?:long|large))|(?:prompt|input|request|messages?).*(?:too (?:long|large)|exceeds?.*(?:token|context))|too many (?:input )?tokens/i.test(
             message,
         )
     )

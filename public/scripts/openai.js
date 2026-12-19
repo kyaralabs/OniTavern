@@ -901,6 +901,7 @@ async function populationInjectionPrompts(prompts, messages) {
  * @param {ChatCompletion} chatCompletion - An instance of ChatCompletion class that will be populated with the prompts.
  * @param type
  * @param cyclePrompt
+ * @param {object[]} messageExamples
  */
 async function populateChatHistory(
     messages,
@@ -981,7 +982,13 @@ async function populateChatHistory(
     const chatPool = [...messages].reverse();
     // Fit depth-zero injections and the latest user turn before pinned examples.
     const newest = chatPool.findIndex((message) => !message.injected);
-    const requiredEnd = chatPool[newest]?.role === 'user' ? newest : -1;
+    // Subsequent group members and tool continuations still need the user turn.
+    const requiredEnd =
+        (selected_group && type === 'normal') || chatPool[newest]?.invocations
+            ? chatPool.findIndex((m) => !m.injected && m.role === 'user')
+            : chatPool[newest]?.role === 'user'
+              ? newest
+              : -1;
     let examplesPending = true;
     for (let index = 0; index < chatPool.length; index++) {
         if (index > requiredEnd && power_user.pin_examples && examplesPending) {
@@ -1098,7 +1105,7 @@ async function populateChatHistory(
                 .reverse()
                 .map((invocation) => new Message('tool', invocation.result || '[No content]', invocation.id));
             toolCallMessage.setToolCalls(invocations, includeSignature, includeToolReasoning);
-            if (chatCompletion.canAffordAll([toolCallMessage, ...toolResultMessages])) {
+            if (index <= requiredEnd || chatCompletion.canAffordAll([toolCallMessage, ...toolResultMessages])) {
                 for (const resultMessage of toolResultMessages) {
                     chatCompletion.insertAtStart(resultMessage, 'chatHistory');
                 }
@@ -3356,7 +3363,15 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
                         state.images.length ||
                         swipes.some(Boolean) ||
                         toolCalls.length ||
-                        parsed?.choices?.[0]?.delta?.tool_calls ||
+                        parsed?.choices?.some(
+                            (choice) =>
+                                choice.delta?.tool_calls ||
+                                choice.delta?.function_call ||
+                                choice.delta?.reasoning ||
+                                choice.delta?.reasoning_content,
+                        ) ||
+                        parsed?.delta?.thinking ||
+                        parsed?.candidates?.some((candidate) => candidate.content?.parts?.length) ||
                         parsed?.content_block?.type === 'tool_use'
                     )
                         canRetry = false;
@@ -4317,6 +4332,11 @@ export class ChatCompletion {
      */
     reserveBudget(message) {
         const tokens = typeof message === 'number' ? message : message.getTokens();
+        if (tokens > this.tokenBudget + this.margin) {
+            throw new TokenBudgetExceededError(
+                typeof message === 'number' ? 'request overhead or tools' : message.identifier,
+            );
+        }
         this.decreaseTokenBudgetBy(tokens);
     }
 

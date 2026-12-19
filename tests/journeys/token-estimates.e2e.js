@@ -10,6 +10,7 @@ import {
     sendMessage,
     waitForIdle,
     lastMessage,
+    replyInTurn,
 } from './journey-utils.js';
 
 test('a selected bias preset is retired once and a required user message cannot be silently dropped', async ({
@@ -52,13 +53,8 @@ for (const stream of [false, true]) {
             await openConnectedApp(page);
             await openCharacter(page, SERAPHINA.name);
             mock.chatHandler = (_body, res) => {
-                if (mock.generations.length === 1) {
-                    MockServer.sendJson(res, 400, { error: { message: 'maximum context length exceeded' } });
-                } else if (stream) {
-                    const reply = MockServer.startStream(res);
-                    reply.send('Success');
-                    reply.end();
-                } else MockServer.sendJson(res, 200, MockServer.completion('Success'));
+                replyInTurn(mock, ['Success']);
+                MockServer.sendJson(res, 400, { error: { message: 'maximum context length exceeded' } });
             };
             await sendMessage(page, 'Are you there? {{incvar::visits}}');
             await expect(lastMessage(page).locator('.mes_text')).toHaveText('Success');

@@ -19,21 +19,14 @@ async function doTokenCounter() {
     }, debounce_timeout.relaxed);
     dialog.find('#token_counter_textarea').on('input', () => countDebounced());
 
-    callGenericPopup(dialog, POPUP_TYPE.TEXT, '', { wide: true, large: true, allowVerticalScrolling: true });
+    callGenericPopup(dialog, POPUP_TYPE.TEXT, '', { wide: true, allowVerticalScrolling: true });
 }
 
 function doCount() {
-    // get all of the messages in the chat
-    const context = getContext();
-    const messages = context.chat.filter((x) => x.mes && !x.is_system).map((x) => x.mes);
-
-    //concat all the messages into a single string
-    const allMessages = messages.join(' ');
-
-    console.debug('All messages:', allMessages);
-
-    //toastr success with the token count of the chat
-    const count = getTokenCount(allMessages);
+    const messages = getContext()
+        .chat.filter((x) => x.mes && !x.is_system)
+        .map((x) => x.mes);
+    const count = getTokenCount(messages.join(' '));
     toastr.success(`Estimated tokens: ${count}`);
     return count;
 }
