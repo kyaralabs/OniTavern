@@ -255,8 +255,8 @@ async function insertVectorItems(directories, collectionId, source, sourceSettin
         const vectors = [];
         for (let offset = 0; offset < items.length; offset += batchSize) {
             const texts = items.slice(offset, offset + batchSize).map((item) => item.text);
-            // Discard a late provider error too. It must not trigger recovery on a replacement index.
-            const batch = await getBatchVector(source, sourceSettings, texts, false, directories).finally(checkPending);
+            const batch = await getBatchVector(source, sourceSettings, texts, false, directories);
+            checkPending();
             vectors.push(...batch);
         }
 
