@@ -81,6 +81,97 @@ describe('a chat completion from a provider', () => {
         expect(await servers.pair.sameOutbound()).toHaveLength(1);
     });
 
+    test.for([
+        {
+            source: 'claude',
+            model: 'claude-sonnet-5',
+            answer: { content: [{ type: 'text', text: 'Hello' }] },
+            original: { content: [{ type: 'text', text: 'Hello' }] },
+            metadata: { model: 'claude-sonnet-5', usage: { input_tokens: 42 } },
+        },
+        {
+            source: 'makersuite',
+            model: 'gemini-3.7-flash',
+            answer: { candidates: [{ content: { parts: [{ text: 'Hello' }] } }] },
+            original: { responseContent: { parts: [{ text: 'Hello' }] } },
+            metadata: { modelVersion: 'gemini-3.7-flash', usageMetadata: { promptTokenCount: 42 } },
+        },
+    ])(
+        '$source preserves usage and model alongside the wrapped reply',
+        async ({ source, model, answer, original, metadata }) => {
+            const visitor = await servers.open();
+            await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_' + source, value: 'test' } }, 200);
+            servers.pair.answerOutbound((request, response) => {
+                response.writeHead(200, { 'content-type': 'application/json' });
+                response.end(JSON.stringify({ ...answer, ...metadata }));
+            });
+            const { reference, candidate } = await visitor.send({
+                ...GENERATE,
+                json: { ...GENERATE.json, chat_completion_source: source, model },
+            });
+            const reply = { choices: [{ message: { content: 'Hello' } }], ...original };
+            expect(reference.description.status).toBe(200);
+            expect(candidate.description.status).toBe(200);
+            expect(reference.description.body?.json).toEqual(reply);
+            expect(candidate.description.body?.json).toEqual({ ...reply, ...metadata });
+            expect(candidate.description.headers?.['x-prompt-transformed']).toBeUndefined();
+
+            // Continue rewrites the final assistant role without changing the number of turns.
+            const messages = [...GENERATE.json.messages, { role: 'assistant', content: 'Once upon' }];
+            const continued = await visitor.send({
+                ...GENERATE,
+                json: { ...GENERATE.json, chat_completion_source: source, model, messages },
+            });
+            expect(continued.candidate.description.headers?.['x-prompt-transformed']).toEqual(['1']);
+            expect(await servers.pair.sameOutbound()).toHaveLength(2);
+        },
+    );
+
+    test('direct OpenAI chat streams ask for usage', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openai', value: 'test' } }, 200);
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, EVENT_STREAM);
+            response.end(PARTS.join(''));
+        });
+        await visitor.same(
+            {
+                ...STREAMED,
+                json: { ...STREAMED.json, chat_completion_source: 'openai', model: 'gpt-4o' },
+            },
+            200,
+        );
+        const reference = await servers.pair.reference.outbound.takeRequests();
+        const candidate = await servers.pair.candidate.outbound.takeRequests();
+        expect(reference).toHaveLength(1);
+        const body = { ...reference[0].body, stream_options: { include_usage: true } };
+        const headers = { ...reference[0].headers, 'content-length': String(Buffer.byteLength(JSON.stringify(body))) };
+        expect(candidate).toEqual([{ ...reference[0], headers, body }]);
+    });
+
+    test('Perplexity flags the merged prompt but still returns usage', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_perplexity', value: 'test' } }, 200);
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ choices: [], usage: { prompt_tokens: 32 } }));
+        });
+        const { reference, candidate } = await visitor.send({
+            ...GENERATE,
+            json: {
+                ...GENERATE.json,
+                chat_completion_source: 'perplexity',
+                model: 'sonar',
+                messages: [...GENERATE.json.messages, ...GENERATE.json.messages],
+            },
+        });
+        expect(candidate.description).toEqual({
+            ...reference.description,
+            headers: { ...reference.description.headers, 'x-prompt-transformed': ['1'] },
+        });
+        expect((await servers.pair.sameOutbound())[0].body.messages).toHaveLength(1);
+    });
+
     test('OpenRouter gets the web search plugin in the chat request', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openrouter', value: 'test' } }, 200);

@@ -1,18 +1,33 @@
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import samples from '../fixtures/token-counts.json' with { type: 'json' };
-import { getTokenCount, messageTokens, inputBudget, retryBudget, trimTokens } from '../../public/scripts/tokenizers.js';
+import { trackPromptUsage } from '../../public/scripts/token-usage.js';
+import {
+    tokenFactor,
+    getTokenCount,
+    messageTokens,
+    requestTokens,
+    inputBudget,
+    retryBudget,
+    trimTokens,
+} from '../../public/scripts/tokenizers.js';
 
 vi.mock('../../public/lib.js', () => import('tokenx'));
-vi.mock('../../public/scripts/openai.js', () => ({ getChatCompletionModel: () => 'gpt-4o' }));
+const settings = vi.hoisted(() => ({ chat_completion_source: 'openai', token_estimates: {} }));
+vi.mock('../../public/scripts/openai.js', () => ({ getChatCompletionModel: () => 'gpt-4o', oai_settings: settings }));
+afterEach(() => {
+    settings.token_estimates = {};
+});
 
 // Exact counts from the pre-removal tiktoken, SentencePiece and web-tokenizers
-// packages. Scenes 0-1 trained the rates and scenes 2-3 measure them. The old
+// packages. Only rows marked train were used to fit rates. The old
 // Claude and Gemma files are proxies, not current Claude or Gemini tokenizers.
 test('estimates stay stable across scripts, prompt formats and model families', () => {
     const families = ['openai', 'claude', 'gemini', 'mistral', 'open', 'unknown'];
     let low = 0;
-    for (const { text, train, ref, expected } of samples) {
-        const estimates = families.map((family) => getTokenCount(text, family));
+    const latin = new Map();
+    const scenes = new Map();
+    for (const { lang, scene, text, train, ref, expected } of samples) {
+        const estimates = families.map((family) => getTokenCount(text, tokenFactor(family)));
         expect(estimates).toEqual(expected);
         if (!train) {
             const exact = [
@@ -27,10 +42,35 @@ test('estimates stay stable across scripts, prompt formats and model families', 
                 ref.jamba,
             ];
             const indices = [0, 0, 1, 2, 3, 4, 4, 4, 4];
-            low += exact.filter((count, i) => estimates[indices[i]] < count).length;
+            const counts = indices.map((i) => estimates[i]);
+            if (['es', 'fr', 'pt', 'de'].includes(lang)) {
+                const errors = latin.get(lang) ?? [];
+                const key = lang + '/' + scene;
+                const totals = scenes.get(key) ?? exact.map(() => [3, 3]);
+                exact.forEach((value, i) => {
+                    errors.push(Math.abs(counts[i] / value - 1));
+                    // Count each scene as a request of user turns, with framing on both sides.
+                    totals[i][0] += counts[i] + 4;
+                    totals[i][1] += value + 4;
+                });
+                latin.set(lang, errors);
+                scenes.set(key, totals);
+            } else {
+                low += exact.filter((count, i) => counts[i] < count).length;
+            }
         }
     }
     expect(low).toBeLessThanOrEqual(118);
+    // Compare the reserve to a whole conversation, since a single short
+    // sentence can swing by more than 12% in either direction.
+    expect(latin.size).toBe(4);
+    for (const errors of latin.values()) {
+        errors.sort((a, b) => a - b);
+        expect(errors[Math.floor(errors.length / 2)]).toBeLessThanOrEqual(0.25);
+    }
+    for (const totals of scenes.values()) {
+        for (const [estimate, exact] of totals) expect(estimate).toBeGreaterThanOrEqual(inputBudget(exact, 0, null));
+    }
 });
 
 test('counts role, name and framing without treating media as text', () => {
@@ -69,4 +109,82 @@ test('slices stay within budget even when the cut changes a segment rate', () =>
             }
         }
     }
+});
+
+const request = {
+    chat_completion_source: 'openai',
+    model: 'gpt-4o',
+    messages: [{ role: 'user', content: 'one two three' }],
+};
+
+test('learns per model from uncorrected requests, once per successful answer', () => {
+    // 3 request + 3 message + 1 role + 3 text = 10 tokens, even after learning.
+    const text = 'word '.repeat(100);
+    for (let i = 0; i < 3; i++) {
+        const usage = trackPromptUsage(request);
+        usage.read({ model: 'gpt-4o-2024-08-06', usage: { prompt_tokens: 5 } });
+        expect(usage.learn()).toBe(true);
+        expect(getTokenCount(text)).toBe(50);
+        expect(inputBudget(1000, 0, null)).toBe(i < 2 ? 880 : 950);
+    }
+    const usage = trackPromptUsage(request);
+    usage.read({ usage: { prompt_tokens: 15 } });
+    usage.learn();
+    expect(getTokenCount(text)).toBe(75);
+    expect(getTokenCount(trimTokens(text, 60, false))).toBeLessThanOrEqual(60);
+    settings.chat_completion_source = 'custom';
+    expect(getTokenCount(text)).toBe(100);
+    settings.chat_completion_source = 'openai';
+});
+
+test.each([
+    [1, 25],
+    [1000, 250],
+])('clamps a report of %i and keeps the full reserve', (tokens, expected) => {
+    for (let i = 0; i < 3; i++) {
+        const usage = trackPromptUsage(request);
+        usage.read({ usage: { prompt_tokens: tokens } });
+        usage.learn();
+    }
+    expect(getTokenCount('word '.repeat(100))).toBe(expected);
+    expect(messageTokens({ role: 'user', content: 'hi', name: 'Jo' })).toBe(Math.ceil((7 * expected) / 100));
+    expect(requestTokens()).toBe(Math.ceil((3 * expected) / 100));
+    expect(inputBudget(1000, 0, null)).toBe(880);
+});
+
+test('Claude start and Gemini final frames retain input usage even when output usage follows', () => {
+    const claude = trackPromptUsage({ ...request, chat_completion_source: 'claude', model: 'claude-sonnet-5' });
+    claude.read({ message: { usage: { input_tokens: 360 } } });
+    claude.read({ usage: { output_tokens: 40 } });
+    expect(claude.tokens).toBe(360);
+    expect(claude.learn()).toBe(true);
+    const gemini = trackPromptUsage({ ...request, chat_completion_source: 'makersuite', model: 'gemini-3-pro' });
+    gemini.read({ usageMetadata: { promptTokenCount: 123 } });
+    expect(gemini.learn()).toBe(true);
+    expect(gemini.tokens).toBe(123);
+    expect(getTokenCount('one two three')).toBe(3);
+});
+
+test('ambiguous reports remain visible without training', () => {
+    for (const [changes, frame] of [
+        [{ model: 'openrouter/auto' }, {}],
+        [{ model: null }, {}],
+        [{ chat_completion_source: 'openrouter', middleout: 'on' }, {}],
+        [{ messages: [{ role: 'user', content: [{ type: 'image_url' }] }] }, {}],
+        [{ tools: [{}] }, {}],
+        [{}, { model: 'other' }],
+        [{}, { usage: { cache_read_input_tokens: 50 } }],
+        [{}, { usage: { prompt_tokens_details: { cached_tokens: 10 } } }],
+        [{}, { usageMetadata: { cachedContentTokenCount: 50 } }],
+        [{}, { choices: [{ delta: { tool_calls: [{}] } }] }],
+        [{}, { content_block: { type: 'tool_use' } }],
+        [{}, { responseContent: { parts: [{ functionCall: {} }] } }],
+    ]) {
+        const usage = trackPromptUsage({ ...request, ...changes });
+        usage.read(frame);
+        usage.read({ usage: { prompt_tokens: 42 } });
+        expect(usage.tokens).toBe(42);
+        expect(usage.learn()).toBe(false);
+    }
+    expect(settings.token_estimates).toEqual({});
 });

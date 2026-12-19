@@ -107,28 +107,33 @@ export async function clearItemizedPrompts() {
 }
 
 export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
+    // The answer itself can change the learned rate. Keep this breakdown
+    // at the rate used to fit the request, even after switching models.
+    const prompt = itemizedPrompts[thisPromptSet];
+    const count = (text) => getTokenCount(text, prompt.tokenFactor);
     const params = {
-        charDescriptionTokens: getTokenCount(itemizedPrompts[thisPromptSet].charDescription),
-        charPersonalityTokens: getTokenCount(itemizedPrompts[thisPromptSet].charPersonality),
-        scenarioTextTokens: getTokenCount(itemizedPrompts[thisPromptSet].scenarioText),
-        userPersonaStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].userPersona),
-        worldInfoStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].worldInfoString),
-        allAnchorsTokens: getTokenCount(itemizedPrompts[thisPromptSet].allAnchors),
-        summarizeStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].summarizeString),
-        authorsNoteStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].authorsNoteString),
-        beforeScenarioAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].beforeScenarioAnchor),
-        afterScenarioAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].afterScenarioAnchor),
-        zeroDepthAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].zeroDepthAnchor), // TODO: unused
-        thisPrompt_padding: itemizedPrompts[thisPromptSet].padding ?? 0,
-        this_main_api: itemizedPrompts[thisPromptSet].main_api,
-        chatInjects: getTokenCount(itemizedPrompts[thisPromptSet].chatInjects),
-        chatVectorsStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].chatVectorsString),
-        dataBankVectorsStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].dataBankVectorsString),
+        charDescriptionTokens: count(prompt.charDescription),
+        charPersonalityTokens: count(prompt.charPersonality),
+        scenarioTextTokens: count(prompt.scenarioText),
+        userPersonaStringTokens: count(prompt.userPersona),
+        worldInfoStringTokens: count(prompt.worldInfoString),
+        allAnchorsTokens: count(prompt.allAnchors),
+        summarizeStringTokens: count(prompt.summarizeString),
+        authorsNoteStringTokens: count(prompt.authorsNoteString),
+        beforeScenarioAnchorTokens: count(prompt.beforeScenarioAnchor),
+        afterScenarioAnchorTokens: count(prompt.afterScenarioAnchor),
+        zeroDepthAnchorTokens: count(prompt.zeroDepthAnchor), // TODO: unused
+        thisPrompt_padding: prompt.padding ?? 0,
+        this_main_api: prompt.main_api,
+        chatInjects: count(prompt.chatInjects),
+        chatVectorsStringTokens: count(prompt.chatVectorsString),
+        dataBankVectorsStringTokens: count(prompt.dataBankVectorsString),
+        reportedPromptTokens: prompt.reportedPromptTokens,
         modelUsed: chat[incomingMesId]?.extra?.model,
         apiUsed: chat[incomingMesId]?.extra?.api,
-        presetName: itemizedPrompts[thisPromptSet].presetName || t`(Unknown)`,
-        messagesCount: String(itemizedPrompts[thisPromptSet].messagesCount ?? ''),
-        examplesCount: String(itemizedPrompts[thisPromptSet].examplesCount ?? ''),
+        presetName: prompt.presetName || t`(Unknown)`,
+        messagesCount: String(prompt.messagesCount ?? ''),
+        examplesCount: String(prompt.examplesCount ?? ''),
     };
 
     if (params.apiUsed) {
@@ -149,20 +154,19 @@ export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
         //for OAI API
         //console.log('-- Counting OAI Tokens');
 
-        //params.finalPromptTokens = itemizedPrompts[thisPromptSet].oaiTotalTokens;
-        params.oaiMainTokens = itemizedPrompts[thisPromptSet].oaiMainTokens;
-        params.oaiStartTokens = itemizedPrompts[thisPromptSet].oaiStartTokens;
-        params.ActualChatHistoryTokens = itemizedPrompts[thisPromptSet].oaiConversationTokens;
-        params.examplesStringTokens = itemizedPrompts[thisPromptSet].oaiExamplesTokens;
+        params.oaiMainTokens = prompt.oaiMainTokens;
+        params.oaiStartTokens = prompt.oaiStartTokens;
+        params.ActualChatHistoryTokens = prompt.oaiConversationTokens;
+        params.examplesStringTokens = prompt.oaiExamplesTokens;
         params.oaiPromptTokens =
-            itemizedPrompts[thisPromptSet].oaiPromptTokens -
+            prompt.oaiPromptTokens -
             (params.afterScenarioAnchorTokens + params.beforeScenarioAnchorTokens) +
             params.examplesStringTokens;
-        params.oaiBiasTokens = itemizedPrompts[thisPromptSet].oaiBiasTokens;
-        params.oaiJailbreakTokens = itemizedPrompts[thisPromptSet].oaiJailbreakTokens;
-        params.oaiNudgeTokens = itemizedPrompts[thisPromptSet].oaiNudgeTokens;
-        params.oaiImpersonateTokens = itemizedPrompts[thisPromptSet].oaiImpersonateTokens;
-        params.oaiNsfwTokens = itemizedPrompts[thisPromptSet].oaiNsfwTokens;
+        params.oaiBiasTokens = prompt.oaiBiasTokens;
+        params.oaiJailbreakTokens = prompt.oaiJailbreakTokens;
+        params.oaiNudgeTokens = prompt.oaiNudgeTokens;
+        params.oaiImpersonateTokens = prompt.oaiImpersonateTokens;
+        params.oaiNsfwTokens = prompt.oaiNsfwTokens;
         params.finalPromptTokens =
             params.oaiStartTokens +
             params.oaiPromptTokens +
@@ -180,7 +184,7 @@ export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
             params.beforeScenarioAnchorTokens +
             params.afterScenarioAnchorTokens;
         // Max context size - max completion tokens
-        params.thisPrompt_max_context = itemizedPrompts[thisPromptSet].this_max_context ?? getMaxPromptTokens();
+        params.thisPrompt_max_context = prompt.this_max_context ?? getMaxPromptTokens();
 
         //console.log('-- applying % on OAI tokens');
         params.oaiStartTokensPercentage = ((params.oaiStartTokens / params.finalPromptTokens) * 100).toFixed(2);
@@ -199,7 +203,7 @@ export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
             100
         ).toFixed(2);
         params.allAnchorsTokensPercentage = ((params.allAnchorsTokens / params.finalPromptTokens) * 100).toFixed(2);
-        params.selectedTokenizer = itemizedPrompts[thisPromptSet].tokenizer || 'tokenx (estimate)';
+        params.selectedTokenizer = prompt.tokenizer || 'tokenx (estimate)';
         params.oaiSystemTokens =
             params.oaiImpersonateTokens +
             params.oaiJailbreakTokens +
@@ -211,17 +215,16 @@ export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
     } else {
         //for non-OAI APIs
         //console.log('-- Counting non-OAI Tokens');
-        params.finalPromptTokens = getTokenCount(itemizedPrompts[thisPromptSet].finalPrompt);
-        params.storyStringTokens =
-            getTokenCount(itemizedPrompts[thisPromptSet].storyString) - params.worldInfoStringTokens;
-        params.examplesStringTokens = getTokenCount(itemizedPrompts[thisPromptSet].examplesString);
-        params.mesSendStringTokens = getTokenCount(itemizedPrompts[thisPromptSet].mesSendString);
+        params.finalPromptTokens = count(prompt.finalPrompt);
+        params.storyStringTokens = count(prompt.storyString) - params.worldInfoStringTokens;
+        params.examplesStringTokens = count(prompt.examplesString);
+        params.mesSendStringTokens = count(prompt.mesSendString);
         params.ActualChatHistoryTokens =
             params.mesSendStringTokens -
             (params.allAnchorsTokens - (params.beforeScenarioAnchorTokens + params.afterScenarioAnchorTokens)) +
             params.thisPrompt_padding;
-        params.instructionTokens = getTokenCount(itemizedPrompts[thisPromptSet].instruction);
-        params.promptBiasTokens = getTokenCount(itemizedPrompts[thisPromptSet].promptBias);
+        params.instructionTokens = count(prompt.instruction);
+        params.promptBiasTokens = count(prompt.promptBias);
 
         params.totalTokensInPrompt =
             params.storyStringTokens + //chardefs total
@@ -233,7 +236,7 @@ export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
             //zeroDepthAnchorTokens +           //same as above, even if AN not on 0 depth
             params.promptBiasTokens; //{{}}
         //- thisPrompt_padding;  //not sure this way of calculating is correct, but the math results in same value as 'finalPrompt'
-        params.thisPrompt_max_context = itemizedPrompts[thisPromptSet].this_max_context;
+        params.thisPrompt_max_context = prompt.this_max_context;
         params.thisPrompt_actual = params.thisPrompt_max_context - params.thisPrompt_padding;
 
         //console.log('-- applying % on non-OAI tokens');

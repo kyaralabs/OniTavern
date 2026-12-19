@@ -15,9 +15,8 @@
     </div>
 </div>
 
-<span class="tokenItemizingSubclass" data-i18n="Only the white numbers really matter. All numbers are estimates. Grey color items may not have been included in the context due to certain prompt format settings.">
-    Only the white numbers really matter. All numbers are estimates.
-    Grey color items may not have been included in the context due to certain prompt format settings.
+<span class="tokenItemizingSubclass" data-i18n="The breakdown is estimated. Grey items may have been left out of the prompt.">
+    The breakdown is estimated. Grey items may have been left out of the prompt.
 </span>
 <hr>
 <div class="justifyLeft">
@@ -137,9 +136,15 @@
     <hr>
     <div class="wide100p flex-container flexFlowColumns">
         <div class="flex-container wide100p">
-            <div class="flex1"><span data-i18n="Total Tokens in Prompt:">Total Tokens in Prompt:</span></div>
-            <div class="">{{finalPromptTokens}}</div>
+            <div class="flex1"><span data-i18n="Estimated prompt tokens">Estimated prompt tokens</span></div>
+            <div>{{finalPromptTokens}}</div>
         </div>
+        {{#if reportedPromptTokens}}
+        <div class="flex-container wide100p">
+            <div class="flex1" data-i18n="Prompt tokens reported by provider">Prompt tokens reported by provider</div>
+            <div>{{reportedPromptTokens}}</div>
+        </div>
+        {{/if}}
         <div class="flex-container wide100p">
             <div class="flex1"><span data-i18n="Max Context">Max Context</span>&nbsp;<small data-i18n="(Context Size - Response Length)">(Context Size - Response Length)</small>:</div>
             <div class="">{{thisPrompt_max_context}}</div>

@@ -215,6 +215,42 @@ function setJsonObjectFormat(bodyParams, messages, jsonSchema) {
 }
 
 /**
+ * Mark rewritten prompts before sending JSON or SSE. Their usage is for display only.
+ * @param {express.Request} request
+ * @param {express.Response} response
+ * @param {string} type
+ */
+function processMessages(request, response, type) {
+    response.setHeader('X-Prompt-Transformed', '1');
+    return postProcessPrompt(request.body.messages, type, getPromptNames(request));
+}
+
+/**
+ * @param {any[]} messages
+ * @returns {string[]}
+ */
+function promptRoles(messages) {
+    return Array.isArray(messages) ? messages.map((message) => message.role) : [];
+}
+
+/**
+ * Converters mutate the input. Compare against the original roles after
+ * conversion to catch both merged turns and prefills rewritten as user input.
+ * @param {express.Response} response
+ * @param {string[]} roles
+ * @param {any[]} messages
+ * @param {number} [systems] Leading system blocks sent separately
+ */
+function checkPromptRoles(response, roles, messages, systems = 0) {
+    if (
+        roles.length !== messages.length + systems ||
+        messages.some(({ role }, i) => roles[i + systems] !== (role === 'model' ? 'assistant' : role))
+    ) {
+        response.setHeader('X-Prompt-Transformed', '1');
+    }
+}
+
+/**
  * Sends a request to Claude API.
  * @param {express.Request} request Express request
  * @param {express.Response} response Express response
@@ -237,6 +273,7 @@ async function sendClaudeRequest(request, response) {
         const betaHeaders = ['output-128k-2025-02-19', 'context-1m-2025-08-07'];
         const useTools = Array.isArray(request.body.tools) && request.body.tools.length > 0;
         const useSystemPrompt = Boolean(request.body.use_sysprompt);
+        const roles = promptRoles(request.body.messages);
         const convertedPrompt = convertClaudeMessages(
             request.body.messages,
             request.body.assistant_prefill,
@@ -434,6 +471,8 @@ async function sendClaudeRequest(request, response) {
             convertedPrompt.messages[convertedPrompt.messages.length - 1].role = 'user';
         }
 
+        checkPromptRoles(response, roles, convertedPrompt.messages, convertedPrompt.systemPrompt.length);
+
         // Verbosity = 'effort' (same values as OpenAI) - only if not already set by adaptive thinking
         if (useVerbosity && request.body.verbosity && !requestBody.output_config?.effort) {
             betaHeaders.push('effort-2025-11-24');
@@ -479,7 +518,12 @@ async function sendClaudeRequest(request, response) {
             console.debug('Claude response:', generateResponseJson);
 
             // Wrap it back to OAI format + save the original content
-            const reply = { choices: [{ message: { content: responseText } }], content: generateResponseJson.content };
+            const reply = {
+                choices: [{ message: { content: responseText } }],
+                content: generateResponseJson.content,
+                model: generateResponseJson.model,
+                usage: generateResponseJson.usage,
+            };
             return response.send(reply);
         }
     } catch (error) {
@@ -616,7 +660,9 @@ async function sendMakerSuiteRequest(request, response) {
         const useSystemPrompt = !enableImageModality && !isGemma3 && request.body.use_sysprompt;
 
         const tools = [];
+        const roles = promptRoles(request.body.messages);
         const prompt = convertGooglePrompt(request.body.messages, model, useSystemPrompt, getPromptNames(request));
+        checkPromptRoles(response, roles, prompt.contents, prompt.system_instruction.parts.length);
         const safetySettings = [...GEMINI_SAFETY, ...(useVertexAi ? VERTEX_SAFETY : [])];
 
         if (Array.isArray(request.body.tools) && request.body.tools.length > 0 && !enableImageModality && !isGemma3) {
@@ -854,7 +900,12 @@ async function sendMakerSuiteRequest(request, response) {
             }
 
             // Wrap it back to OAI format (responseContent includes thought signatures in parts array)
-            const reply = { choices: [{ message: { content: responseText } }], responseContent };
+            const reply = {
+                choices: [{ message: { content: responseText } }],
+                responseContent,
+                modelVersion: generateResponseJson.modelVersion,
+                usageMetadata: generateResponseJson.usageMetadata,
+            };
             return response.send(reply);
         }
     } catch (error) {
@@ -892,6 +943,7 @@ async function sendAI21Request(request, response) {
         };
         request.body.messages.push(message);
     }
+    response.setHeader('X-Prompt-Transformed', '1');
     const convertedPrompt = convertAI21Messages(request.body.messages, getPromptNames(request));
     const body = {
         messages: convertedPrompt,
@@ -961,7 +1013,9 @@ async function sendMistralAIRequest(request, response) {
     }
 
     try {
+        const roles = promptRoles(request.body.messages);
         const messages = convertMistralMessages(request.body.messages, getPromptNames(request));
+        checkPromptRoles(response, roles, messages);
         const signal = disconnectSignal(response);
 
         const requestBody = {
@@ -1182,7 +1236,7 @@ async function sendDeepSeekRequest(request, response) {
         }
 
         const processedMessages = addAssistantPrefix(
-            postProcessPrompt(request.body.messages, PROMPT_PROCESSING_TYPE.SEMI_TOOLS, getPromptNames(request)),
+            processMessages(request, response, PROMPT_PROCESSING_TYPE.SEMI_TOOLS),
             bodyParams.tools,
             'prefix',
         );
@@ -1680,11 +1734,7 @@ async function sendMinimaxRequest(request, response) {
     try {
         // MiniMax does not allow consecutive messages with the same role.
         // Merge them into a single message to avoid "invalid chat setting (2013)".
-        const messages = postProcessPrompt(
-            request.body.messages,
-            PROMPT_PROCESSING_TYPE.MERGE_TOOLS,
-            getPromptNames(request),
-        );
+        const messages = processMessages(request, response, PROMPT_PROCESSING_TYPE.MERGE_TOOLS);
 
         let bodyParams = {};
 
@@ -2304,11 +2354,7 @@ router.post('/generate', async function (request, response) {
         const postProcessingType = request.body.custom_prompt_post_processing;
         if (Array.isArray(request.body.messages) && postProcessingType) {
             console.info('Applying custom prompt post-processing of type', postProcessingType);
-            request.body.messages = postProcessPrompt(
-                request.body.messages,
-                postProcessingType,
-                getPromptNames(request),
-            );
+            request.body.messages = processMessages(request, response, postProcessingType);
         }
 
         if (request.body.json_schema?.value) {
@@ -2364,6 +2410,10 @@ router.post('/generate', async function (request, response) {
             bodyParams = {
                 logprobs: request.body.logprobs,
                 top_logprobs: undefined,
+                stream_options:
+                    request.body.stream && !isTextCompletion && !request.body.reverse_proxy
+                        ? { include_usage: true }
+                        : undefined,
             };
 
             // Adjust logprobs params for Chat Completions API, which expects { top_logprobs: number; logprobs: boolean; }
@@ -2505,11 +2555,7 @@ router.post('/generate', async function (request, response) {
             bodyParams = {
                 reasoning_effort: request.body.reasoning_effort,
             };
-            request.body.messages = postProcessPrompt(
-                request.body.messages,
-                PROMPT_PROCESSING_TYPE.STRICT,
-                getPromptNames(request),
-            );
+            request.body.messages = processMessages(request, response, PROMPT_PROCESSING_TYPE.STRICT);
             if (request.body.json_schema) {
                 bodyParams['response_format'] = {
                     type: 'json_schema',
@@ -2734,6 +2780,7 @@ router.post('/generate', async function (request, response) {
             bodyParams['stop'] = request.body.stop;
         }
 
+        if (isTextCompletion) response.setHeader('X-Prompt-Transformed', '1');
         const textPrompt = isTextCompletion ? convertTextCompletionPrompt(request.body.messages) : '';
         const endpointUrl =
             isTextCompletion && request.body.chat_completion_source !== CHAT_COMPLETION_SOURCES.OPENROUTER

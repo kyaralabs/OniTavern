@@ -214,7 +214,7 @@ import {
 } from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
-import { getTokenCount } from './scripts/tokenizers.js';
+import { getTokenCount, tokenFactor } from './scripts/tokenizers.js';
 import {
     user_avatar,
     getUserAvatars,
@@ -4859,6 +4859,7 @@ export async function Generate(
             userPersona:
                 power_user.persona_description_position == persona_description_positions.IN_PROMPT ? persona || '' : '',
             tokenizer: 'tokenx (estimate)',
+            tokenFactor: tokenFactor(),
             presetName: getPresetManager()?.getSelectedPresetName() || '',
             messagesCount: oaiMessages.length,
             examplesCount: oaiMessageExamples.length,
@@ -7245,9 +7246,13 @@ export async function getSettings(initLoaderHandle = null) {
             );
         }
         if (bias.notice) {
-            toastr.info(
-                t`Logit bias was removed. Use prompt instructions, regex scripts or your server's banned strings instead.`,
-            );
+            eventSource.once(event_types.APP_READY, () => {
+                toastr.info(
+                    t`Logit bias was removed. Use prompt instructions, regex scripts or your server's banned strings instead.`,
+                    '',
+                    { timeOut: 15000 },
+                );
+            });
         }
         if (layout.notice) {
             eventSource.once(event_types.APP_READY, () => {
