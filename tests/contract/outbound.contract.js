@@ -233,10 +233,8 @@ describe('a chat completion from a provider', () => {
                 messages: [...GENERATE.json.messages, ...GENERATE.json.messages],
             },
         });
-        expect(candidate.description).toEqual({
-            ...reference.description,
-            headers: { ...reference.description.headers, 'x-prompt-transformed': ['1'] },
-        });
+        reference.description.headers = { ...reference.description.headers, 'x-prompt-transformed': ['1'] };
+        visitor.compare({ reference, candidate }, 200);
         expect((await servers.pair.sameOutbound())[0].body.messages).toHaveLength(1);
     });
 

@@ -2,7 +2,7 @@
 import { createHmac } from 'node:crypto';
 import process from 'node:process';
 import util from 'node:util';
-import express from 'express';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import urlJoin from 'url-join';
 
@@ -56,7 +56,7 @@ import {
     cachingSystemPromptForOpenRouter,
     addOpenRouterSignatures,
 } from '../../prompt-converters.js';
-
+import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 import { readSecret, SECRET_KEYS } from '../secrets.js';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
 import { getCookieSecret } from '../../users.js';
@@ -166,16 +166,72 @@ async function isOpenRouterModelCacheable(modelId) {
     }
 }
 
+/**
+ * @typedef {import('../../routing.js').Context} Context
+ * @typedef {ReturnType<typeof chatRequest>} ChatRequest
+ */
+
+/** @param {Context} c */
+function chatRequest(c) {
+    return { user: getUser(c), body: getBody(c) };
+}
+
+/**
+ * The Node response belongs to the stream from here on, including when the client stops it.
+ * @param {Context} c
+ * @param {import('node-fetch').Response} upstream
+ */
+async function streamReply(c, upstream) {
+    await forwardFetchResponse(upstream, c.env.outgoing);
+    return RESPONSE_ALREADY_SENT;
+}
+
+/**
+ * Providers that return their own JSON directly use HTTP 500 for an upstream rejection.
+ * @param {Context} c
+ * @param {import('node-fetch').Response} upstream
+ * @param {string} name
+ */
+async function sendProviderReply(c, upstream, name) {
+    if (getBody(c).stream) {
+        return streamReply(c, upstream);
+    }
+    if (!upstream.ok) {
+        const text = await upstream.text();
+        if (['Electron Hub', 'Chutes', 'MiniMax'].includes(name)) {
+            console.warn(name + ' returned error: ', text);
+        } else {
+            console.warn(name + ' API returned error: ' + upstream.status + ' ' + upstream.statusText + ' ' + text);
+        }
+        return send(c, tryParse(text) ?? { error: text }, 500);
+    }
+    const data = await upstream.json();
+    console.debug(name + ' response:', data);
+    return send(c, data);
+}
+
+/**
+ * A failed connection or unreadable reply here has always returned 200 with an error flag.
+ * @param {Context} c
+ */
+function providerFailure(c) {
+    if (!c.env.outgoing.headersSent) {
+        return send(c, { error: true });
+    }
+    c.env.outgoing.end();
+    return RESPONSE_ALREADY_SENT;
+}
+
 // Opt in only at endpoints that document stream_options.include_usage.
 // A reverse proxy can speak a stricter dialect than the selected source.
-/** @param {express.Request} request */
+/** @param {ChatRequest} request */
 function streamUsage(request) {
     return request.body.stream && !request.body.reverse_proxy ? { include_usage: true } : undefined;
 }
 
 /**
  * Gets OpenRouter transforms based on the request.
- * @param {import('express').Request} request Express request
+ * @param {ChatRequest} request
  * @returns {string[] | undefined} OpenRouter transforms
  */
 function getOpenRouterTransforms(request) {
@@ -191,7 +247,7 @@ function getOpenRouterTransforms(request) {
 
 /**
  * Gets OpenRouter plugins based on the request.
- * @param {import('express').Request} request
+ * @param {ChatRequest} request
  * @returns {any[]} OpenRouter plugins
  */
 function getOpenRouterPlugins(request) {
@@ -223,13 +279,13 @@ function setJsonObjectFormat(bodyParams, messages, jsonSchema) {
 
 /**
  * Mark rewritten prompts before sending JSON or SSE. Their usage is for display only.
- * @param {express.Request} request
- * @param {express.Response} response
+ * @param {ChatRequest} request
+ * @param {Context} c
  * @param {string} type
  */
-function processMessages(request, response, type) {
-    response.setHeader('X-Prompt-Transformed', '1');
-    return postProcessPrompt(request.body.messages, type, getPromptNames(request));
+function processMessages(request, c, type) {
+    c.env.outgoing.setHeader('X-Prompt-Transformed', '1');
+    return postProcessPrompt(request.body.messages, type, getPromptNames(request.body));
 }
 
 /**
@@ -243,26 +299,26 @@ function promptRoles(messages) {
 /**
  * Converters mutate the input. Compare against the original roles after
  * conversion to catch both merged turns and prefills rewritten as user input.
- * @param {express.Response} response
+ * @param {Context} c
  * @param {string[]} roles
  * @param {any[]} messages
  * @param {number} [systems] Leading system blocks sent separately
  */
-function checkPromptRoles(response, roles, messages, systems = 0) {
+function checkPromptRoles(c, roles, messages, systems = 0) {
     if (
         roles.length !== messages.length + systems ||
         messages.some(({ role }, i) => roles[i + systems] !== (role === 'model' ? 'assistant' : role))
     ) {
-        response.setHeader('X-Prompt-Transformed', '1');
+        c.env.outgoing.setHeader('X-Prompt-Transformed', '1');
     }
 }
 
 /**
  * Sends a request to Claude API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendClaudeRequest(request, response) {
+async function sendClaudeRequest(request, c) {
     const apiUrl = new URL(request.body.reverse_proxy || API_CLAUDE).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
@@ -271,11 +327,11 @@ async function sendClaudeRequest(request, response) {
 
     if (!apiKey) {
         console.warn(color.red(`Claude API key is missing.\n${divider}`));
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
     try {
-        const signal = disconnectSignal(response);
+        const signal = disconnectSignal(c.env.outgoing);
         const additionalHeaders = {};
         const betaHeaders = ['output-128k-2025-02-19', 'context-1m-2025-08-07'];
         const useTools = Array.isArray(request.body.tools) && request.body.tools.length > 0;
@@ -286,7 +342,7 @@ async function sendClaudeRequest(request, response) {
             request.body.assistant_prefill,
             useSystemPrompt,
             useTools,
-            getPromptNames(request),
+            getPromptNames(request.body),
         );
         // Unanchored to also match prefixed ids passed through proxies, e.g. 'anthropic/claude-fable-5'
         const isFableModel = /claude-fable/.test(request.body.model);
@@ -478,7 +534,7 @@ async function sendClaudeRequest(request, response) {
             convertedPrompt.messages[convertedPrompt.messages.length - 1].role = 'user';
         }
 
-        checkPromptRoles(response, roles, convertedPrompt.messages, convertedPrompt.systemPrompt.length);
+        checkPromptRoles(c, roles, convertedPrompt.messages, convertedPrompt.systemPrompt.length);
 
         // Verbosity = 'effort' (same values as OpenAI) - only if not already set by adaptive thinking
         if (useVerbosity && request.body.verbosity && !requestBody.output_config?.effort) {
@@ -506,8 +562,7 @@ async function sendClaudeRequest(request, response) {
         });
 
         if (request.body.stream) {
-            // Pipe remote SSE stream to Express response
-            await forwardFetchResponse(generateResponse, response);
+            return await streamReply(c, generateResponse);
         } else {
             if (!generateResponse.ok) {
                 const generateResponseText = await generateResponse.text();
@@ -516,7 +571,7 @@ async function sendClaudeRequest(request, response) {
                         `Claude API returned error: ${generateResponse.status} ${generateResponse.statusText}\n${generateResponseText}\n${divider}`,
                     ),
                 );
-                return response.status(500).send(tryParse(generateResponseText) ?? { error: generateResponseText });
+                return send(c, tryParse(generateResponseText) ?? { error: generateResponseText }, 500);
             }
 
             /** @type {any} */
@@ -531,22 +586,20 @@ async function sendClaudeRequest(request, response) {
                 model: generateResponseJson.model,
                 usage: generateResponseJson.usage,
             };
-            return response.send(reply);
+            return send(c, reply);
         }
     } catch (error) {
         console.error(color.red(`Error communicating with Claude: ${error}\n${divider}`));
-        if (!response.headersSent) {
-            return response.status(500).send({ error: true });
-        }
+        return c.env.outgoing.headersSent ? RESPONSE_ALREADY_SENT : send(c, { error: true }, 500);
     }
 }
 
 /**
  * Sends a request to Google AI API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendMakerSuiteRequest(request, response) {
+async function sendMakerSuiteRequest(request, c) {
     const useVertexAi = request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.VERTEXAI;
     const apiName = useVertexAi ? 'Google Vertex AI' : 'Google AI Studio';
     let apiUrl;
@@ -565,7 +618,7 @@ async function sendMakerSuiteRequest(request, response) {
             console.debug(`Using Vertex AI authentication type: ${authType}`);
         } catch (error) {
             console.warn(`${apiName} authentication failed: ${error.message}`);
-            return response.status(400).send({ error: true, message: error.message });
+            return send(c, { error: true, message: error.message }, 400);
         }
     } else {
         apiUrl = new URL(request.body.reverse_proxy || API_MAKERSUITE);
@@ -575,7 +628,7 @@ async function sendMakerSuiteRequest(request, response) {
 
         if (!request.body.reverse_proxy && !apiKey) {
             console.warn(`${apiName} API key is missing.`);
-            return response.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         authHeader = `Bearer ${apiKey}`;
@@ -668,8 +721,8 @@ async function sendMakerSuiteRequest(request, response) {
 
         const tools = [];
         const roles = promptRoles(request.body.messages);
-        const prompt = convertGooglePrompt(request.body.messages, model, useSystemPrompt, getPromptNames(request));
-        checkPromptRoles(response, roles, prompt.contents, prompt.system_instruction.parts.length);
+        const prompt = convertGooglePrompt(request.body.messages, model, useSystemPrompt, getPromptNames(request.body));
+        checkPromptRoles(c, roles, prompt.contents, prompt.system_instruction.parts.length);
         const safetySettings = [...GEMINI_SAFETY, ...(useVertexAi ? VERTEX_SAFETY : [])];
 
         if (Array.isArray(request.body.tools) && request.body.tools.length > 0 && !enableImageModality && !isGemma3) {
@@ -787,7 +840,7 @@ async function sendMakerSuiteRequest(request, response) {
     console.debug(`${apiName} request:`, body);
 
     try {
-        const signal = disconnectSignal(response);
+        const signal = disconnectSignal(c.env.outgoing);
 
         const apiVersion = getConfigValue('gemini.apiVersion', 'v1beta');
         const responseType = stream ? 'streamGenerateContent' : 'generateContent';
@@ -820,7 +873,7 @@ async function sendMakerSuiteRequest(request, response) {
                 );
                 if (!serviceAccountJson) {
                     console.warn('Vertex AI Service Account JSON is missing.');
-                    return response.status(400).send({ error: true });
+                    return send(c, { error: true }, 400);
                 }
 
                 let projectId;
@@ -829,7 +882,7 @@ async function sendMakerSuiteRequest(request, response) {
                     projectId = getProjectIdFromServiceAccount(serviceAccount);
                 } catch (error) {
                     console.error('Failed to extract project ID from Service Account JSON:', error);
-                    return response.status(400).send({ error: true });
+                    return send(c, { error: true }, 400);
                 }
                 const region = request.body.vertexai_region || 'us-central1';
                 // Handle global region differently - no region prefix in hostname
@@ -856,15 +909,7 @@ async function sendMakerSuiteRequest(request, response) {
         });
 
         if (stream) {
-            try {
-                // Pipe remote SSE stream to Express response
-                await forwardFetchResponse(generateResponse, response);
-            } catch (error) {
-                console.error('Error forwarding streaming response:', error);
-                if (!response.headersSent) {
-                    return response.status(500).send({ error: true });
-                }
-            }
+            return await streamReply(c, generateResponse);
         } else {
             if (!generateResponse.ok) {
                 const errorText = await generateResponse.text();
@@ -872,7 +917,7 @@ async function sendMakerSuiteRequest(request, response) {
                     `${apiName} API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
                 const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
+                return send(c, errorJson, 500);
             }
 
             /** @type {any} */
@@ -885,7 +930,7 @@ async function sendMakerSuiteRequest(request, response) {
                 if (generateResponseJson?.promptFeedback?.blockReason) {
                     message += `\nPrompt was blocked due to : ${generateResponseJson.promptFeedback.blockReason}`;
                 }
-                return response.send({ error: { message } });
+                return send(c, { error: { message } });
             }
 
             const responseContent = candidates[0].content ?? candidates[0].output;
@@ -903,7 +948,7 @@ async function sendMakerSuiteRequest(request, response) {
             if (!responseText && !functionCall && !inlineData) {
                 let message = `${apiName} Candidate text empty`;
                 console.warn(message, generateResponseJson);
-                return response.send({ error: { message } });
+                return send(c, { error: { message } });
             }
 
             // Wrap it back to OAI format (responseContent includes thought signatures in parts array)
@@ -913,32 +958,28 @@ async function sendMakerSuiteRequest(request, response) {
                 modelVersion: generateResponseJson.modelVersion,
                 usageMetadata: generateResponseJson.usageMetadata,
             };
-            return response.send(reply);
+            return send(c, reply);
         }
     } catch (error) {
         console.error(`Error communicating with ${apiName} API:`, error);
-        if (!response.headersSent) {
-            return response.status(500).send({ error: true });
-        }
+        return c.env.outgoing.headersSent ? RESPONSE_ALREADY_SENT : send(c, { error: true }, 500);
     }
 }
 
 /**
  * Sends a request to AI21 API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendAI21Request(request, response) {
-    if (!request.body) return response.sendStatus(400);
-
+async function sendAI21Request(request, c) {
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.AI21, request.body.secret_id);
     if (!apiKey) {
         console.warn('AI21 API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
     const bodyParams = {};
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
     // Hack to support JSON schema
     if (request.body.json_schema) {
         bodyParams.response_format = {
@@ -950,8 +991,8 @@ async function sendAI21Request(request, response) {
         };
         request.body.messages.push(message);
     }
-    response.setHeader('X-Prompt-Transformed', '1');
-    const convertedPrompt = convertAI21Messages(request.body.messages, getPromptNames(request));
+    c.env.outgoing.setHeader('X-Prompt-Transformed', '1');
+    const convertedPrompt = convertAI21Messages(request.body.messages, getPromptNames(request.body));
     const body = {
         messages: convertedPrompt,
         model: request.body.model,
@@ -978,37 +1019,19 @@ async function sendAI21Request(request, response) {
 
     try {
         const generateResponse = await fetch(API_AI21 + '/chat/completions', options);
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `AI21 API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('AI21 response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'AI21');
     } catch (error) {
         console.error('Error communicating with AI21 API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to MistralAI API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendMistralAIRequest(request, response) {
+async function sendMistralAIRequest(request, c) {
     const apiUrl = new URL(request.body.reverse_proxy || API_MISTRAL).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
@@ -1016,14 +1039,14 @@ async function sendMistralAIRequest(request, response) {
 
     if (!apiKey) {
         console.warn('MistralAI API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
     try {
         const roles = promptRoles(request.body.messages);
-        const messages = convertMistralMessages(request.body.messages, getPromptNames(request));
-        checkPromptRoles(response, roles, messages);
-        const signal = disconnectSignal(response);
+        const messages = convertMistralMessages(request.body.messages, getPromptNames(request.body));
+        checkPromptRoles(c, roles, messages);
+        const signal = disconnectSignal(c.env.outgoing);
 
         const requestBody = {
             model: request.body.model,
@@ -1069,47 +1092,29 @@ async function sendMistralAIRequest(request, response) {
         console.debug('MisralAI request:', requestBody);
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `MistralAI API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('MistralAI response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'MistralAI');
     } catch (error) {
         console.error('Error communicating with MistralAI API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to Cohere API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendCohereRequest(request, response) {
+async function sendCohereRequest(request, c) {
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.COHERE, request.body.secret_id);
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     if (!apiKey) {
         console.warn('Cohere API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
     try {
-        const convertedHistory = convertCohereMessages(request.body.messages, getPromptNames(request));
+        const convertedHistory = convertCohereMessages(request.body.messages, getPromptNames(request.body));
         const tools = [];
 
         if (Array.isArray(request.body.tools) && request.body.tools.length > 0) {
@@ -1164,39 +1169,20 @@ async function sendCohereRequest(request, response) {
 
         const apiUrl = API_COHERE_V2 + '/chat';
 
-        if (request.body.stream) {
-            const stream = await fetch(apiUrl, config);
-            await forwardFetchResponse(stream, response);
-        } else {
-            const generateResponse = await fetch(apiUrl, config);
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `Cohere API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('Cohere response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        const generateResponse = await fetch(apiUrl, config);
+        return await sendProviderReply(c, generateResponse, 'Cohere');
     } catch (error) {
         console.error('Error communicating with Cohere API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to DeepSeek API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendDeepSeekRequest(request, response) {
+async function sendDeepSeekRequest(request, c) {
     const apiUrl = new URL(request.body.reverse_proxy || API_DEEPSEEK).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
@@ -1204,10 +1190,10 @@ async function sendDeepSeekRequest(request, response) {
 
     if (!apiKey && !request.body.reverse_proxy) {
         console.warn('DeepSeek API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         let bodyParams = {};
@@ -1243,7 +1229,7 @@ async function sendDeepSeekRequest(request, response) {
         }
 
         const processedMessages = addAssistantPrefix(
-            processMessages(request, response, PROMPT_PROCESSING_TYPE.SEMI_TOOLS),
+            processMessages(request, c, PROMPT_PROCESSING_TYPE.SEMI_TOOLS),
             bodyParams.tools,
             'prefix',
         );
@@ -1282,37 +1268,19 @@ async function sendDeepSeekRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `DeepSeek API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('DeepSeek response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'DeepSeek');
     } catch (error) {
         console.error('Error communicating with DeepSeek API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to XAI API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendXaiRequest(request, response) {
+async function sendXaiRequest(request, c) {
     const apiUrl = new URL(request.body.reverse_proxy || API_XAI).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
@@ -1320,10 +1288,10 @@ async function sendXaiRequest(request, response) {
 
     if (!apiKey && !request.body.reverse_proxy) {
         console.warn('xAI API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         let bodyParams = {};
@@ -1359,7 +1327,7 @@ async function sendXaiRequest(request, response) {
 
         const processedMessages = (request.body.messages = convertXAIMessages(
             request.body.messages,
-            getPromptNames(request),
+            getPromptNames(request.body),
         ));
 
         const requestBody = {
@@ -1392,46 +1360,28 @@ async function sendXaiRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `xAI API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('xAI response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'xAI');
     } catch (error) {
         console.error('Error communicating with xAI API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to AI/ML API.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendAimlapiRequest(request, response) {
+async function sendAimlapiRequest(request, c) {
     const apiUrl = API_AIMLAPI;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.AIMLAPI, request.body.secret_id);
 
     if (!apiKey) {
         console.warn('AI/ML API key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         let bodyParams = {};
@@ -1507,46 +1457,28 @@ async function sendAimlapiRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn(
-                    `AI/ML API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
-                );
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('AI/ML API response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'AI/ML API');
     } catch (error) {
         console.error('Error communicating with AI/ML API: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to Electron Hub.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendElectronHubRequest(request, response) {
+async function sendElectronHubRequest(request, c) {
     const apiUrl = API_ELECTRONHUB;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.ELECTRONHUB, request.body.secret_id);
 
     if (!apiKey) {
         console.warn('Electron Hub key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         let bodyParams = {};
@@ -1616,44 +1548,28 @@ async function sendElectronHubRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn('Electron Hub returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('Electron Hub response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'Electron Hub');
     } catch (error) {
         console.error('Error communicating with Electron Hub: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to Chutes.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendChutesRequest(request, response) {
+async function sendChutesRequest(request, c) {
     const apiUrl = API_CHUTES;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.CHUTES, request.body.secret_id);
 
     if (!apiKey) {
         console.warn('Chutes key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         let bodyParams = {};
@@ -1713,49 +1629,33 @@ async function sendChutesRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn('Chutes returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('Chutes response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'Chutes');
     } catch (error) {
         console.error('Error communicating with Chutes: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
  * Sends a request to MiniMax.
- * @param {express.Request} request Express request
- * @param {express.Response} response Express response
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendMinimaxRequest(request, response) {
+async function sendMinimaxRequest(request, c) {
     const apiUrl = request.body.minimax_endpoint === MINIMAX_ENDPOINT.CN ? API_MINIMAX_CN : API_MINIMAX;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.MINIMAX, request.body.secret_id);
 
     if (!apiKey) {
         console.warn('MiniMax key is missing.');
-        return response.status(400).send({ error: true });
+        return send(c, { error: true }, 400);
     }
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         // MiniMax does not allow consecutive messages with the same role.
         // Merge them into a single message to avoid "invalid chat setting (2013)".
-        const messages = processMessages(request, response, PROMPT_PROCESSING_TYPE.MERGE_TOOLS);
+        const messages = processMessages(request, c, PROMPT_PROCESSING_TYPE.MERGE_TOOLS);
 
         let bodyParams = {};
 
@@ -1791,44 +1691,32 @@ async function sendMinimaxRequest(request, response) {
 
         const generateResponse = await fetch(apiUrl + '/chat/completions', config);
 
-        if (request.body.stream) {
-            await forwardFetchResponse(generateResponse, response);
-        } else {
-            if (!generateResponse.ok) {
-                const errorText = await generateResponse.text();
-                console.warn('MiniMax returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: errorText };
-                return response.status(500).send(errorJson);
-            }
-            const generateResponseJson = await generateResponse.json();
-            console.debug('MiniMax response:', generateResponseJson);
-            return response.send(generateResponseJson);
-        }
+        return await sendProviderReply(c, generateResponse, 'MiniMax');
     } catch (error) {
         console.error('Error communicating with MiniMax: ', error);
-        if (!response.headersSent) {
-            response.send({ error: true });
-        } else {
-            response.end();
-        }
+        return providerFailure(c);
     }
 }
 
 /**
- * @param {express.Request} request Express request object (contains request.body with all generate_data)
- * @param {express.Response} response Express response object
+ * @param {ChatRequest} request
+ * @param {Context} c
  */
-async function sendAzureOpenAIRequest(request, response) {
+async function sendAzureOpenAIRequest(request, c) {
     // 1. GATHER & VALIDATE SETTINGS
     const { azure_base_url, azure_deployment_name, azure_api_version } = request.body;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.AZURE_OPENAI, request.body.secret_id);
     if (!azure_base_url || !azure_deployment_name || !azure_api_version || !apiKey) {
-        return response.status(400).send({
-            error: {
-                message:
-                    'Azure OpenAI configuration is incomplete. Please provide Base URL, Deployment Name, API Version, and API Key in the connection settings.',
+        return send(
+            c,
+            {
+                error: {
+                    message:
+                        'Azure OpenAI configuration is incomplete. Please provide Base URL, Deployment Name, API Version, and API Key in the connection settings.',
+                },
             },
-        });
+            400,
+        );
     }
 
     // 2. PREPARE THE REQUEST
@@ -1873,7 +1761,7 @@ async function sendAzureOpenAIRequest(request, response) {
           request.body.reasoning_effort)
         : undefined;
 
-    const signal = disconnectSignal(response);
+    const signal = disconnectSignal(c.env.outgoing);
 
     const config = {
         method: 'POST',
@@ -1891,27 +1779,27 @@ async function sendAzureOpenAIRequest(request, response) {
         const fetchResponse = await fetch(endpointUrl, config);
 
         if (request.body.stream) {
-            return await forwardFetchResponse(fetchResponse, response);
+            return await streamReply(c, fetchResponse);
         }
 
         if (fetchResponse.ok) {
             /** @type {any} */
             const json = await fetchResponse.json();
             console.debug('Azure OpenAI response:', json);
-            return response.send(json);
+            return send(c, json);
         }
 
         const text = await fetchResponse.text();
         const data = tryParse(text) || {
             error: { message: text || fetchResponse.statusText || 'Unknown error occurred' },
         };
-        return response.status(500).send(data);
+        return send(c, data, 500);
     } catch (error) {
         const message =
             error.name === 'AbortError'
                 ? 'Request was aborted by the client.'
                 : error.message || 'An unknown network error occurred.';
-        return response.status(500).send({ error: { message, ...error } });
+        return send(c, { error: { message, ...error } }, 500);
     }
 }
 
@@ -1943,11 +1831,12 @@ const TEXT_COMPLETION_MODELS = [
     'code-search-ada-code-001',
 ];
 
-export const router = express.Router();
+export const router = createRouter(['/multimodal-models']);
 
-router.post('/status', async function (request, statusResponse) {
+router.post('/status', async (c) => {
+    const request = chatRequest(c);
     try {
-        if (!request.body) return statusResponse.sendStatus(400);
+        if (!request.body) return sendStatus(c, 400);
 
         let apiUrl = '';
         let apiKey = '';
@@ -2082,14 +1971,14 @@ router.post('/status', async function (request, statusResponse) {
                         'Available Fireworks models:',
                         models.map((m) => m.id),
                     );
-                    return statusResponse.send({ data: models });
+                    return send(c, { data: models });
                 } else {
                     console.warn('Fireworks models endpoint failed:', response.status, response.statusText);
-                    return statusResponse.send({ error: true, data: { data: [] } });
+                    return send(c, { error: true, data: { data: [] } });
                 }
             } catch (error) {
                 console.error('Error fetching Fireworks models:', error);
-                return statusResponse.send({ error: true, data: { data: [] } });
+                return send(c, { error: true, data: { data: [] } });
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MAKERSUITE) {
             apiKey = request.body.reverse_proxy
@@ -2104,7 +1993,7 @@ router.post('/status', async function (request, statusResponse) {
 
             if (!apiKey && !request.body.reverse_proxy) {
                 console.warn('Google AI Studio API key is missing.');
-                return statusResponse.status(400).send({ error: true });
+                return send(c, { error: true }, 400);
             }
 
             try {
@@ -2113,15 +2002,15 @@ router.post('/status', async function (request, statusResponse) {
                     'Available Google AI Studio models:',
                     models.map((m) => m.id),
                 );
-                return statusResponse.send({ data: models });
+                return send(c, { data: models });
             } catch (error) {
                 if (error instanceof GoogleModelsHttpError) {
                     console.warn('Google AI Studio models endpoint failed:', error.status, error.statusText);
-                    return statusResponse.send({ error: true, bypass: true, data: { data: [] } });
+                    return send(c, { error: true, bypass: true, data: { data: [] } });
                 }
 
                 console.error('Error fetching Google AI Studio models:', error);
-                return statusResponse.send({ error: true, bypass: true, data: { data: [] } });
+                return send(c, { error: true, bypass: true, data: { data: [] } });
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.AZURE_OPENAI) {
             const { azure_base_url, azure_deployment_name, azure_api_version } = request.body;
@@ -2130,7 +2019,7 @@ router.post('/status', async function (request, statusResponse) {
             // 1) Validate configuration from the frontend
             if (!apiKey || !azure_base_url || !azure_deployment_name || !azure_api_version) {
                 console.warn('Azure OpenAI status check failed: missing config from frontend.');
-                return statusResponse.status(400).send({ error: true, message: 'Azure configuration is incomplete.' });
+                return send(c, { error: true, message: 'Azure configuration is incomplete.' }, 400);
             }
             // 2) Build URLs using the URL API for consistency and robustness.
             const modelsUrl = new URL('/openai/models', azure_base_url);
@@ -2171,7 +2060,7 @@ router.post('/status', async function (request, statusResponse) {
 
                     const defaultMessage = `Azure Models endpoint error: ${apiConfigTest.statusText}`;
                     const message = azureStatusErrorMap[apiConfigTest.status] ?? defaultMessage;
-                    return statusResponse.status(apiConfigTest.status).send({ error: true, message });
+                    return send(c, { error: true, message }, apiConfigTest.status);
                 }
 
                 // ---- B) POST /chat/completions: verify deployment + read underlying model ID ----
@@ -2200,17 +2089,15 @@ router.post('/status', async function (request, statusResponse) {
                     console.warn('Azure status check succeeded but could not find a model ID in the response.');
                     console.debug('Azure Response Body:', modelResponse);
                     // Keep a benign success to avoid UX disruption in the UI
-                    return statusResponse.send({ data: [] });
+                    return send(c, { data: [] });
                 }
 
                 console.info(color.green('Azure OpenAI connection successful. Detected model:'), modelId);
                 // Consistent response format: always an array of { id }
-                return statusResponse.send({ data: [{ id: modelId }] });
+                return send(c, { data: [{ id: modelId }] });
             } catch (error) {
                 console.error('Azure OpenAI status check connection error:', error);
-                return statusResponse
-                    .status(500)
-                    .send({ error: true, message: 'Failed to connect to the Azure endpoint.' });
+                return send(c, { error: true, message: 'Failed to connect to the Azure endpoint.' }, 500);
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.SILICONFLOW) {
             const defaultApiUrl =
@@ -2224,14 +2111,14 @@ router.post('/status', async function (request, statusResponse) {
 
             if (!apiKey) {
                 console.warn('Cloudflare Workers AI API key is missing.');
-                return statusResponse.status(400).send({ error: true });
+                return send(c, { error: true }, 400);
             }
 
             try {
                 const accountId = String(request.body.workers_ai_account_id || '').trim();
                 if (!accountId) {
                     console.warn('Cloudflare Workers AI Account ID is missing.');
-                    return statusResponse.status(400).send({ error: true });
+                    return send(c, { error: true }, 400);
                 }
 
                 const modelsUrl = new URL(`${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/models/search`);
@@ -2256,18 +2143,18 @@ router.post('/status', async function (request, statusResponse) {
                         'Available Cloudflare Workers AI models:',
                         models.map((m) => m.id),
                     );
-                    return statusResponse.send({ data: models });
+                    return send(c, { data: models });
                 } else {
                     console.warn('Cloudflare Workers AI models endpoint failed:', response.status, response.statusText);
-                    return statusResponse.status(response.status).send({ error: true });
+                    return send(c, { error: true }, response.status);
                 }
             } catch (error) {
                 console.error('Error fetching Cloudflare Workers AI models:', error);
-                return statusResponse.status(500).send({ error: true });
+                return send(c, { error: true }, 500);
             }
         } else {
             console.warn('This chat completion source is not supported yet.');
-            return statusResponse.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         if (
@@ -2276,7 +2163,7 @@ router.post('/status', async function (request, statusResponse) {
             request.body.chat_completion_source !== CHAT_COMPLETION_SOURCES.CUSTOM
         ) {
             console.warn('Chat Completion API key is missing.');
-            return statusResponse.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         const modelsUrl = new URL(urlJoin(apiUrl, '/models'));
@@ -2317,70 +2204,74 @@ router.post('/status', async function (request, statusResponse) {
                     });
             }
 
-            statusResponse.send(data);
-
-            if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COHERE && Array.isArray(data?.models)) {
-                data.data = data.models.map((model) => ({ id: model.name, ...model }));
-            }
-
-            if (
-                request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER &&
-                Array.isArray(data?.data)
-            ) {
-                let models = [];
-
-                data.data.forEach((model) => {
-                    const context_length = model.context_length;
-                    const tokens_dollar = Number(1 / (1000 * model.pricing?.prompt));
-                    const tokens_rounded = (Math.round(tokens_dollar * 1000) / 1000).toFixed(0);
-                    models[model.id] = {
-                        tokens_per_dollar: tokens_rounded + 'k',
-                        context_length: context_length,
-                    };
-                });
-
-                console.info('Available OpenRouter models:', models);
-            } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MISTRALAI) {
-                const models = data?.data;
-                console.info(models);
-            } else {
-                const models = data?.data;
-
-                if (Array.isArray(models)) {
-                    const modelIds = models
-                        .filter((x) => x && typeof x === 'object')
-                        .map((x) => x.id)
-                        .sort();
-                    console.info('Available models:', modelIds);
-                } else {
-                    console.warn('Chat Completion endpoint did not return a list of models.');
+            // Express sent the result before logging. Even malformed model metadata must leave it intact.
+            const reply = send(c, data);
+            try {
+                if (
+                    request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COHERE &&
+                    Array.isArray(data?.models)
+                ) {
+                    data.data = data.models.map((model) => ({ id: model.name, ...model }));
                 }
+
+                if (
+                    request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER &&
+                    Array.isArray(data?.data)
+                ) {
+                    let models = [];
+
+                    data.data.forEach((model) => {
+                        const context_length = model.context_length;
+                        const tokens_dollar = Number(1 / (1000 * model.pricing?.prompt));
+                        const tokens_rounded = (Math.round(tokens_dollar * 1000) / 1000).toFixed(0);
+                        models[model.id] = {
+                            tokens_per_dollar: tokens_rounded + 'k',
+                            context_length: context_length,
+                        };
+                    });
+
+                    console.info('Available OpenRouter models:', models);
+                } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MISTRALAI) {
+                    const models = data?.data;
+                    console.info(models);
+                } else {
+                    const models = data?.data;
+
+                    if (Array.isArray(models)) {
+                        const modelIds = models
+                            .filter((x) => x && typeof x === 'object')
+                            .map((x) => x.id)
+                            .sort();
+                        console.info('Available models:', modelIds);
+                    } else {
+                        console.warn('Chat Completion endpoint did not return a list of models.');
+                    }
+                }
+            } catch (error) {
+                console.error(error);
             }
+            return reply;
         } else {
             console.error(
                 'Chat Completion status check failed. Either Access Token is incorrect or API endpoint is down.',
             );
-            statusResponse.send({ error: true, data: { data: [] } });
+            return send(c, { error: true, data: { data: [] } });
         }
     } catch (e) {
         console.error(e);
-
-        if (!statusResponse.headersSent) {
-            statusResponse.send({ error: true });
-        } else {
-            statusResponse.end();
-        }
+        return send(c, { error: true });
     }
 });
 
-router.post('/generate', async function (request, response) {
+router.post('/generate', async (c) => {
+    const request = chatRequest(c);
     try {
-        if (!request.body) return response.status(400).send({ error: true });
+        if (!request.body) return send(c, { error: true }, 400);
 
         const postProcessingType = request.body.custom_prompt_post_processing;
         if (Array.isArray(request.body.messages) && postProcessingType) {
             console.info('Applying custom prompt post-processing of type', postProcessingType);
-            request.body.messages = processMessages(request, response, postProcessingType);
+            request.body.messages = processMessages(request, c, postProcessingType);
         }
 
         if (request.body.json_schema?.value) {
@@ -2392,31 +2283,30 @@ router.post('/generate', async function (request, response) {
 
         switch (request.body.chat_completion_source) {
             case CHAT_COMPLETION_SOURCES.CLAUDE:
-                return await sendClaudeRequest(request, response);
+                return await sendClaudeRequest(request, c);
             case CHAT_COMPLETION_SOURCES.AI21:
-                return await sendAI21Request(request, response);
+                return await sendAI21Request(request, c);
             case CHAT_COMPLETION_SOURCES.MAKERSUITE:
-                return await sendMakerSuiteRequest(request, response);
             case CHAT_COMPLETION_SOURCES.VERTEXAI:
-                return await sendMakerSuiteRequest(request, response);
+                return await sendMakerSuiteRequest(request, c);
             case CHAT_COMPLETION_SOURCES.MISTRALAI:
-                return await sendMistralAIRequest(request, response);
+                return await sendMistralAIRequest(request, c);
             case CHAT_COMPLETION_SOURCES.COHERE:
-                return await sendCohereRequest(request, response);
+                return await sendCohereRequest(request, c);
             case CHAT_COMPLETION_SOURCES.DEEPSEEK:
-                return await sendDeepSeekRequest(request, response);
+                return await sendDeepSeekRequest(request, c);
             case CHAT_COMPLETION_SOURCES.AIMLAPI:
-                return await sendAimlapiRequest(request, response);
+                return await sendAimlapiRequest(request, c);
             case CHAT_COMPLETION_SOURCES.XAI:
-                return await sendXaiRequest(request, response);
+                return await sendXaiRequest(request, c);
             case CHAT_COMPLETION_SOURCES.CHUTES:
-                return await sendChutesRequest(request, response);
+                return await sendChutesRequest(request, c);
             case CHAT_COMPLETION_SOURCES.MINIMAX:
-                return await sendMinimaxRequest(request, response);
+                return await sendMinimaxRequest(request, c);
             case CHAT_COMPLETION_SOURCES.ELECTRONHUB:
-                return await sendElectronHubRequest(request, response);
+                return await sendElectronHubRequest(request, c);
             case CHAT_COMPLETION_SOURCES.AZURE_OPENAI:
-                return await sendAzureOpenAIRequest(request, response);
+                return await sendAzureOpenAIRequest(request, c);
         }
 
         let apiUrl;
@@ -2583,7 +2473,7 @@ router.post('/generate', async function (request, response) {
             bodyParams = {
                 reasoning_effort: request.body.reasoning_effort,
             };
-            request.body.messages = processMessages(request, response, PROMPT_PROCESSING_TYPE.STRICT);
+            request.body.messages = processMessages(request, c, PROMPT_PROCESSING_TYPE.STRICT);
             if (request.body.json_schema) {
                 bodyParams['response_format'] = {
                     type: 'json_schema',
@@ -2746,7 +2636,7 @@ router.post('/generate', async function (request, response) {
             const accountId = String(request.body.workers_ai_account_id || '').trim();
             if (!accountId) {
                 console.warn('Cloudflare Workers AI Account ID is missing.');
-                return response.status(400).send({ error: true });
+                return send(c, { error: true }, 400);
             }
             apiUrl = `${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/v1`;
             headers = {};
@@ -2761,7 +2651,7 @@ router.post('/generate', async function (request, response) {
             }
         } else {
             console.warn('This chat completion source is not supported yet.');
-            return response.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         // A few of OpenAIs reasoning models support reasoning effort
@@ -2802,7 +2692,7 @@ router.post('/generate', async function (request, response) {
             request.body.chat_completion_source !== CHAT_COMPLETION_SOURCES.CUSTOM
         ) {
             console.warn('OpenAI API key is missing.');
-            return response.status(400).send({ error: true });
+            return send(c, { error: true }, 400);
         }
 
         // Add custom stop sequences
@@ -2810,14 +2700,14 @@ router.post('/generate', async function (request, response) {
             bodyParams['stop'] = request.body.stop;
         }
 
-        if (isTextCompletion) response.setHeader('X-Prompt-Transformed', '1');
+        if (isTextCompletion) c.env.outgoing.setHeader('X-Prompt-Transformed', '1');
         const textPrompt = isTextCompletion ? convertTextCompletionPrompt(request.body.messages) : '';
         const endpointUrl =
             isTextCompletion && request.body.chat_completion_source !== CHAT_COMPLETION_SOURCES.OPENROUTER
                 ? `${apiUrl}/completions`
                 : `${apiUrl}/chat/completions`;
 
-        const signal = disconnectSignal(response);
+        const signal = disconnectSignal(c.env.outgoing);
 
         if (!isTextCompletion && Array.isArray(request.body.tools) && request.body.tools.length > 0) {
             bodyParams['tools'] = request.body.tools;
@@ -2875,14 +2765,14 @@ router.post('/generate', async function (request, response) {
 
         if (request.body.stream) {
             console.info('Streaming request in progress');
-            return await forwardFetchResponse(fetchResponse, response);
+            return await streamReply(c, fetchResponse);
         }
 
         if (fetchResponse.ok) {
             /** @type {any} */
             const json = await fetchResponse.json();
             console.debug('Chat Completion response:', json);
-            return response.send(json);
+            return send(c, json);
         } else {
             const responseText = await fetchResponse.text();
             const errorData = tryParse(responseText);
@@ -2898,13 +2788,7 @@ router.post('/generate', async function (request, response) {
             const quota_error = fetchResponse.status === 429 && errorData?.error?.type === 'insufficient_quota';
             console.error('Chat completion request error: ', message, responseText);
 
-            if (!response.headersSent) {
-                response.send({ error: { message }, quota_error: quota_error });
-            } else if (!response.writableEnded) {
-                response.write(responseText);
-            } else {
-                response.end();
-            }
+            return send(c, { error: { message }, quota_error });
         }
     } catch (error) {
         console.error('Generation failed', error);
@@ -2913,264 +2797,133 @@ router.post('/generate', async function (request, response) {
                 ? `Connection refused: ${error.message}`
                 : error.message || 'Unknown error occurred';
 
-        if (!response.headersSent) {
-            response.status(502).send({ error: { message, ...error } });
-        } else {
-            response.end();
+        if (!c.env.outgoing.headersSent) {
+            return send(c, { error: { message, ...error } }, 502);
         }
+        c.env.outgoing.end();
+        return RESPONSE_ALREADY_SENT;
     }
 });
 
-const multimodalModels = express.Router();
-
-multimodalModels.post('/pollinations', async (_req, res) => {
+/**
+ * Return an empty list for missing credentials or a refusal. A broken response is a 500
+ * unless the provider's list is optional.
+ * @param {Context} c
+ * @param {string | (() => string)} url
+ * @param {(data: any) => string[]} select
+ * @param {string} [secret]
+ */
+async function listVisionModels(c, url, select, secret) {
     try {
-        const response = await fetch('https://gen.pollinations.ai/models');
-
+        const key = secret && readSecret(getUser(c).directories, secret);
+        const target = typeof url === 'function' ? url() : url;
+        if ((secret && !key) || !target) {
+            return sendJson(c, []);
+        }
+        const response = await fetch(target, key ? { headers: { Authorization: 'Bearer ' + key } } : undefined);
         if (!response.ok) {
-            return res.json([]);
+            return sendJson(c, []);
         }
-
-        /** @type {any} */
-        const data = await response.json();
-
-        if (!Array.isArray(data)) {
-            return res.json([]);
-        }
-
-        const multimodalModels = data
-            .filter((m) => Array.isArray(m?.input_modalities))
-            .filter((m) => m.input_modalities.includes('image'))
-            .map((m) => m.name);
-        return res.json(multimodalModels);
+        return sendJson(c, select(await response.json()));
     } catch (error) {
         console.error(error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
-});
+}
 
-multimodalModels.post('/aimlapi', async (_req, res) => {
-    try {
-        const response = await fetch('https://api.aimlapi.com/v1/models');
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-
-        if (!Array.isArray(data?.data)) {
-            return res.json([]);
-        }
-
-        const multimodalModels = data.data
-            .filter((m) => m?.features?.includes('openai/chat-completion.vision'))
-            .map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/nanogpt', async (_req, res) => {
-    try {
-        const response = await fetch('https://nano-gpt.com/api/v1/models?detailed=true');
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-
-        if (!Array.isArray(data?.data)) {
-            return res.json([]);
-        }
-
-        const multimodalModels = data.data.filter((m) => m?.capabilities?.vision).map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/electronhub', async (_req, res) => {
-    try {
-        const response = await fetch('https://api.electronhub.ai/v1/models');
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-        const multimodalModels = data.data.filter((m) => m.metadata?.vision).map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/chutes', async (req, res) => {
-    try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.CHUTES);
-
-        if (!key) {
-            return res.json([]);
-        }
-
-        const response = await fetch('https://llm.chutes.ai/v1/models', {
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        const data = await response.json();
-
-        const modelsData = /** @type {{object: string, data: Array<{id: string, input_modalities?: string[]}>}} */ (
-            data
-        );
-        const multimodalModels = modelsData.data.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/mistral', async (req, res) => {
-    try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.MISTRALAI);
-
-        if (!key) {
-            return res.json([]);
-        }
-
-        const response = await fetch('https://api.mistral.ai/v1/models', {
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-        const multimodalModels = data.data.filter((m) => m.capabilities?.vision).map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/xai', async (req, res) => {
-    try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.XAI);
-
-        if (!key) {
-            return res.json([]);
-        }
-
-        // xAI's /models endpoint doesn't return modality info, so we must use /language-models instead
-        const response = await fetch('https://api.x.ai/v1/language-models', {
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-        const multimodalModels = data.models.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id);
-        if (!multimodalModels.includes('grok-4-0709')) {
-            // The endpoint says it doesn't support images, but it does
-            multimodalModels.push('grok-4-0709');
-        }
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/moonshot', async (req, res) => {
-    try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.MOONSHOT);
-
-        if (!key) {
-            return res.json([]);
-        }
-
-        const response = await fetch('https://api.moonshot.ai/v1/models', {
-            headers: {
-                Authorization: `Bearer ${key}`,
-            },
-        });
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-
-        const multimodalModels = data.data.filter((m) => m.supports_image_in).map((m) => m.id);
-        return res.json(multimodalModels);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
-
-multimodalModels.post('/workers_ai', async (req, res) => {
-    try {
-        const key = readSecret(req.user.directories, SECRET_KEYS.WORKERS_AI);
-        const accountId = String(req.body.workers_ai_account_id || '').trim();
-
-        if (!key || !accountId) {
-            return res.json([]);
-        }
-
-        const apiUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Generation&per_page=1000`;
-        const response = await fetch(apiUrl, {
-            method: 'GET',
-            headers: { Authorization: 'Bearer ' + key },
-        });
-
-        if (!response.ok) {
-            return res.json([]);
-        }
-
-        /** @type {any} */
-        const data = await response.json();
-        const models = Array.isArray(data?.result)
-            ? data.result
-                  .filter(
-                      (m) =>
-                          Array.isArray(m.properties) &&
-                          m.properties.some((p) => p.property_id === 'vision' && p.value === 'true'),
-                  )
+router.post('/multimodal-models/pollinations', (c) =>
+    listVisionModels(c, 'https://gen.pollinations.ai/models', (data) =>
+        Array.isArray(data)
+            ? data
+                  .filter((m) => Array.isArray(m?.input_modalities) && m.input_modalities.includes('image'))
                   .map((m) => m.name)
-            : [];
-        return res.json(models);
-    } catch (error) {
-        console.error(error);
-        return res.sendStatus(500);
-    }
-});
+            : [],
+    ),
+);
 
-router.use('/multimodal-models', multimodalModels);
+router.post('/multimodal-models/aimlapi', (c) =>
+    listVisionModels(c, API_AIMLAPI + '/models', (data) =>
+        Array.isArray(data?.data)
+            ? data.data.filter((m) => m?.features?.includes('openai/chat-completion.vision')).map((m) => m.id)
+            : [],
+    ),
+);
+
+router.post('/multimodal-models/nanogpt', (c) =>
+    listVisionModels(c, API_NANOGPT + '/models?detailed=true', (data) =>
+        Array.isArray(data?.data) ? data.data.filter((m) => m?.capabilities?.vision).map((m) => m.id) : [],
+    ),
+);
+
+router.post('/multimodal-models/electronhub', (c) =>
+    listVisionModels(c, API_ELECTRONHUB + '/models', (data) =>
+        data.data.filter((m) => m.metadata?.vision).map((m) => m.id),
+    ),
+);
+
+router.post('/multimodal-models/chutes', (c) =>
+    listVisionModels(
+        c,
+        API_CHUTES + '/models',
+        (data) => data.data.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id),
+        SECRET_KEYS.CHUTES,
+    ),
+);
+
+router.post('/multimodal-models/mistral', (c) =>
+    listVisionModels(
+        c,
+        API_MISTRAL + '/models',
+        (data) => data.data.filter((m) => m.capabilities?.vision).map((m) => m.id),
+        SECRET_KEYS.MISTRALAI,
+    ),
+);
+
+router.post('/multimodal-models/xai', (c) =>
+    // Only the language models endpoint lists input modalities.
+    listVisionModels(
+        c,
+        API_XAI + '/language-models',
+        (data) => {
+            const models = data.models.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id);
+            // The endpoint says this model doesn't support images, but it does.
+            if (!models.includes('grok-4-0709')) {
+                models.push('grok-4-0709');
+            }
+            return models;
+        },
+        SECRET_KEYS.XAI,
+    ),
+);
+
+router.post('/multimodal-models/moonshot', (c) =>
+    listVisionModels(
+        c,
+        API_MOONSHOT + '/models',
+        (data) => data.data.filter((m) => m.supports_image_in).map((m) => m.id),
+        SECRET_KEYS.MOONSHOT,
+    ),
+);
+
+router.post('/multimodal-models/workers_ai', (c) =>
+    listVisionModels(
+        c,
+        () => {
+            const accountId = String(getBody(c).workers_ai_account_id || '').trim();
+            return accountId
+                ? `${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Generation&per_page=1000`
+                : '';
+        },
+        (data) =>
+            Array.isArray(data?.result)
+                ? data.result
+                      .filter(
+                          (m) =>
+                              Array.isArray(m.properties) &&
+                              m.properties.some((p) => p.property_id === 'vision' && p.value === 'true'),
+                      )
+                      .map((m) => m.name)
+                : [],
+        SECRET_KEYS.WORKERS_AI,
+    ),
+);
