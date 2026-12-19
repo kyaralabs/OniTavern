@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import express from 'express';
 import mime from 'mime-types';
+import { createRouter, getBody, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
 import { getSettingsBackupFilePrefix } from '../settings-snapshots.js';
 import { CHAT_BACKUPS_PREFIX } from './chats.js';
 import { isPathUnderParent, tryParse } from '../util.js';
@@ -704,149 +704,145 @@ export class DataMaidService {
     }
 }
 
-export const router = express.Router();
+/**
+ * @param {string} token
+ * @param {string} handle
+ */
+function getReportPaths(token, handle) {
+    const entry = DataMaidService.TOKENS.get(token);
+    return entry && entry.handle === handle ? entry.paths : undefined;
+}
 
-router.post('/report', async (req, res) => {
+export const router = createRouter();
+
+router.post('/report', async (c) => {
     try {
-        if (!req.user || !req.user.directories) {
-            return res.sendStatus(403);
+        const user = getUser(c);
+        if (!user?.directories) {
+            return sendStatus(c, 403);
         }
 
-        const dataMaid = new DataMaidService(req.user.profile.handle, req.user.directories);
+        const dataMaid = new DataMaidService(user.profile.handle, user.directories);
         const rawReport = await dataMaid.generateReport();
 
         const report = await dataMaid.sanitizeReport(rawReport);
-        const token = DataMaidService.generateToken(req.user.profile.handle, rawReport);
+        const token = DataMaidService.generateToken(user.profile.handle, rawReport);
 
-        return res.json({ report, token });
+        return sendJson(c, { report, token });
     } catch (error) {
         console.error('[Data Maid] Error generating data maid report:', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/finalize', async (req, res) => {
+router.post('/finalize', (c) => {
     try {
-        if (!req.user || !req.user.directories) {
-            return res.sendStatus(403);
+        const user = getUser(c);
+        if (!user?.directories) {
+            return sendStatus(c, 403);
         }
 
-        if (!req.body.token) {
-            return res.sendStatus(400);
+        const { token: value } = getBody(c);
+        if (!value) {
+            return sendStatus(c, 400);
         }
 
-        const token = req.body.token.toString();
-        if (!DataMaidService.TOKENS.has(token)) {
-            return res.sendStatus(403);
+        const token = value.toString();
+        if (!getReportPaths(token, user.profile.handle)) {
+            return sendStatus(c, 403);
         }
 
-        const tokenEntry = DataMaidService.TOKENS.get(token);
-        if (!tokenEntry || tokenEntry.handle !== req.user.profile.handle) {
-            return res.sendStatus(403);
-        }
-
-        // Remove the token after finalization
         DataMaidService.TOKENS.delete(token);
-        return res.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error('[Data Maid] Error finalizing the token:', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.get('/view', async (req, res) => {
+router.get('/view', async (c) => {
     try {
-        if (!req.user || !req.user.directories) {
-            return res.sendStatus(403);
+        const user = getUser(c);
+        if (!user?.directories) {
+            return sendStatus(c, 403);
         }
 
-        if (!req.query.token || !req.query.hash) {
-            return res.sendStatus(400);
+        const query = getQuery(c);
+        if (!query.token || !query.hash) {
+            return sendStatus(c, 400);
         }
 
-        const token = req.query.token.toString();
-        const hash = req.query.hash.toString();
+        const token = query.token.toString();
+        const hash = query.hash.toString();
 
-        if (!DataMaidService.TOKENS.has(token)) {
-            return res.sendStatus(403);
+        const paths = getReportPaths(token, user.profile.handle);
+        if (!paths) {
+            return sendStatus(c, 403);
         }
 
-        const tokenEntry = DataMaidService.TOKENS.get(token);
-        if (!tokenEntry || tokenEntry.handle !== req.user.profile.handle) {
-            return res.sendStatus(403);
-        }
-
-        const fileEntry = tokenEntry.paths.find((entry) => entry.hash === hash);
+        const fileEntry = paths.find((entry) => entry.hash === hash);
         if (!fileEntry) {
-            return res.sendStatus(404);
+            return sendStatus(c, 404);
         }
 
-        if (!isPathUnderParent(req.user.directories.root, fileEntry.path)) {
+        if (!isPathUnderParent(user.directories.root, fileEntry.path)) {
             console.warn('[Data Maid] Attempted access to a file outside of the user directory:', fileEntry.path);
-            return res.sendStatus(403);
+            return sendStatus(c, 403);
         }
 
         const pathToFile = fileEntry.path;
-        const fileExists = fs.existsSync(pathToFile);
-
-        if (!fileExists) {
-            return res.sendStatus(404);
+        if (!fs.existsSync(pathToFile)) {
+            return sendStatus(c, 404);
         }
 
         const fileBuffer = await fs.promises.readFile(pathToFile);
         const mimeType = mime.lookup(pathToFile) || 'text/plain';
-        res.setHeader('Content-Type', mimeType);
-        return res.send(fileBuffer);
+        return c.body(fileBuffer, 200, { 'Content-Type': mimeType });
     } catch (error) {
         console.error('[Data Maid] Error viewing file:', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
 
-router.post('/delete', async (req, res) => {
+router.post('/delete', async (c) => {
     try {
-        if (!req.user || !req.user.directories) {
-            return res.sendStatus(403);
+        const user = getUser(c);
+        if (!user?.directories) {
+            return sendStatus(c, 403);
         }
 
-        const { token, hashes } = req.body;
+        const { token, hashes } = getBody(c);
         if (!token || !Array.isArray(hashes) || hashes.length === 0) {
-            return res.sendStatus(400);
+            return sendStatus(c, 400);
         }
 
-        if (!DataMaidService.TOKENS.has(token)) {
-            return res.sendStatus(403);
-        }
-
-        const tokenEntry = DataMaidService.TOKENS.get(token);
-        if (!tokenEntry || tokenEntry.handle !== req.user.profile.handle) {
-            return res.sendStatus(403);
+        const paths = getReportPaths(token, user.profile.handle);
+        if (!paths) {
+            return sendStatus(c, 403);
         }
 
         for (const hash of hashes) {
-            const fileEntry = tokenEntry.paths.find((entry) => entry.hash === hash);
+            const fileEntry = paths.find((entry) => entry.hash === hash);
             if (!fileEntry) {
                 continue;
             }
 
-            if (!isPathUnderParent(req.user.directories.root, fileEntry.path)) {
+            if (!isPathUnderParent(user.directories.root, fileEntry.path)) {
                 console.warn('[Data Maid] Attempted deletion of a file outside of the user directory:', fileEntry.path);
                 continue;
             }
 
             const pathToFile = fileEntry.path;
-            const fileExists = fs.existsSync(pathToFile);
-
-            if (!fileExists) {
+            if (!fs.existsSync(pathToFile)) {
                 continue;
             }
 
             await fs.promises.unlink(pathToFile);
         }
 
-        return res.sendStatus(204);
+        return sendStatus(c, 204);
     } catch (error) {
         console.error('[Data Maid] Error deleting files:', error);
-        return res.sendStatus(500);
+        return sendStatus(c, 500);
     }
 });
