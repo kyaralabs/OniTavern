@@ -50,15 +50,15 @@ describe('vector collections', () => {
 
     test('a multi-collection search ranks matches across collections before grouping them', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: insert, json: { ...local, collectionId: 'a', items: [both, north] } }, 200);
+        await visitor.same({ path: insert, json: { ...local, collectionId: 'a?', items: [both, north] } }, 200);
         await visitor.same({ path: insert, json: { ...local, collectionId: 'b', items: [east] } }, 200);
-        const json = { ...local, collectionIds: ['a', 'b'], searchText: 'ask' };
+        const json = { ...local, collectionIds: ['a?', 'b'], searchText: 'ask' };
         const best = await visitor.same({ path: multi, json: { ...json, topK: 1 } }, 200);
         expect(best.json).toEqual({ b: { hashes: [11], metadata: [east] } });
         const matches = await visitor.same({ path: multi, json: { ...json, threshold: 0.5 } }, 200);
         expect(matches.json).toEqual({
             b: { hashes: [11], metadata: [east] },
-            a: { hashes: [33], metadata: [both] },
+            'a?': { hashes: [33], metadata: [both] },
         });
     });
 
@@ -205,6 +205,35 @@ describe('vector collections', () => {
             expect(redirect.headers.location).toEqual([retry]);
             expect((await visitor.same({ path: retry, json }, 200)).json).toEqual([]);
         }
+    });
+
+    test('purging a chat named only with dots leaves other collections intact', async () => {
+        const visitor = await servers.open();
+        const keep = { ...local, collectionId: 'Keep' };
+        await visitor.same({ path: insert, json: { ...keep, items: [east] } }, 200);
+
+        const purge = await visitor.send({ path: '/api/vector/purge', json: { collectionId: '...' } });
+        expect(purge.reference.description.status).toBe(200);
+        expect(purge.candidate.description.status).toBe(400);
+        const saved = await visitor.send({ path: list, json: keep });
+        expect(saved.reference.description.body.json).toEqual([]);
+        expect(saved.candidate.description.body.json).toEqual([east.hash]);
+        await visitor.same({ path: '/api/vector/purge-all', json: {} }, 200);
+    });
+
+    test('a collection without a folder name cannot use the provider directory as its index', async () => {
+        const visitor = await servers.open();
+        const json = { ...local, collectionId: '...', items: [east], hashes: [east.hash], searchText: 'ask' };
+        for (const route of [insert, list, query, multi, remove]) {
+            const body = route === multi ? { ...local, collectionIds: ['valid', '...'], searchText: 'ask' } : json;
+            const { reference, candidate } = await visitor.send({ path: route, json: body });
+            expect(reference.description.status).toBe(200);
+            expect(candidate.description.status).toBe(400);
+        }
+        const folder = path.join(servers.pair.candidate.userDirectory, 'vectors', local.source);
+        expect(fs.existsSync(path.join(folder, local.model))).toBe(false);
+        expect(fs.existsSync(path.join(folder, 'valid'))).toBe(false);
+        await visitor.same({ path: '/api/vector/purge-all', json: {} }, 200);
     });
 
     test('purge removes all models of one collection, purge-all also removes retired sources', async () => {
