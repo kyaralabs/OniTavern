@@ -14,8 +14,6 @@ POST /api/assets/get: empty 200, texts 200, numbers 200, addresses 200, no token
 POST /api/avatars/delete: empty 500, texts 404, numbers 500, addresses 400, no token 403
 POST /api/avatars/get: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/avatars/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/azure/generate: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/azure/list: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/backends/chat-completions/generate: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/chat-completions/multimodal-models/aimlapi: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/backends/chat-completions/multimodal-models/chutes: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
@@ -91,16 +89,13 @@ POST /api/images/folders: empty 200, texts 200, numbers 200, addresses 200, no t
 POST /api/images/list/contract: empty 200, texts 400, numbers 400, addresses 400, no token 403
 POST /api/images/list: empty 400, texts 200, numbers 500, addresses 200, no token 403
 POST /api/images/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/minimax/generate-voice: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/nanogpt/credits: empty 500 (asked 2), texts 500 (asked 2), numbers 500 (asked 2), addresses 500 (asked 2), no token 403
 POST /api/nanogpt/models/providers: empty 400, texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/ollama/caption-image: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/ollama/download: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/openai/caption-image: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/openai/chutes/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/chutes/models/embedding: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/custom/generate-voice: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
-POST /api/openai/electronhub/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/electronhub/models: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-image: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/openai/generate-voice: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
@@ -163,8 +158,6 @@ POST /api/speech/elevenlabs/synthesize: empty 400, texts 500 (asked 1), numbers 
 POST /api/speech/elevenlabs/voice-settings: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/speech/elevenlabs/voices: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/speech/elevenlabs/voices/add: empty 500 (asked 1), texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
-POST /api/speech/pollinations/generate: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/speech/pollinations/voices: empty 500 (asked 1), texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/sprites/delete: empty 400, texts 404, numbers 404, addresses 404, no token 403
 POST /api/sprites/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/sprites/upload-zip: empty 400, texts 400, numbers 400, addresses 400, no token 403
@@ -200,7 +193,6 @@ POST /api/vector/purge: empty 400, texts 200, numbers 200, addresses 200, no tok
 POST /api/vector/purge-all: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/vector/query: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/vector/query-multi: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/volcengine/generate-voice: empty 400, texts 500, numbers 500, addresses 500 (asked 1), no token 403
 POST /api/worldinfo/delete: empty 400, texts 500, numbers 500, addresses 500, no token 403
 POST /api/worldinfo/edit: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/worldinfo/get: empty 400, texts 200, numbers 200, addresses 200, no token 403

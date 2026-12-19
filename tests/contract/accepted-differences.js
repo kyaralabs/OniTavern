@@ -22,6 +22,10 @@ import escapeRegExp from 'lodash/escapeRegExp.js';
 
 // Leave these unset in the route probes. Only null entries may differ in the reference response.
 export const RETIRED_SECRET_KEYS = [
+    'api_key_azure_tts',
+    'minimax_group_id',
+    'volcengine_app_id',
+    'volcengine_access_key',
     'api_key_stability',
     'api_key_huggingface',
     'api_key_bfl',
@@ -111,7 +115,7 @@ export const ACCEPTED_DIFFERENCES = [
         },
     },
     {
-        reason: 'Retired translation, search and image providers no longer have secret keys.',
+        reason: 'Retired translation, search, image and voice providers no longer have secret keys.',
         routes: /^POST \/api\/secrets\/read$/i,
         settle(reference) {
             const state = reference.body?.json;
@@ -174,7 +178,7 @@ export const ACCEPTED_DIFFERENCES = [
         reason:
             'A router that was mounted in another is gone: its routes are routes of the outer one. A doubled ' +
             'slash where it was mounted reached its routes, and reaches no route now. Only a mistake writes one.',
-        routes: /^\w+ \/api\/speech\/(elevenlabs|pollinations)\/\//i,
+        routes: /^\w+ \/api\/speech\/elevenlabs\/\//i,
         settle(reference, candidate) {
             if (candidate.status === 404) {
                 takeCandidate(reference, candidate);

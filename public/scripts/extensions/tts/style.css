@@ -1,4 +1,3 @@
-@import './css/minimax-tts.css';
 @import './css/openai-tts.css';
 
 .voice_preview {
@@ -43,12 +42,6 @@
     align-items: baseline;
     column-gap: 5px;
     flex-wrap: wrap;
-}
-
-.tts_custom_voices {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
 }
 
 .at-settings-row {

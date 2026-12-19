@@ -3,7 +3,7 @@
 // When you fix errors, lower the ceiling to the count this script prints.
 import { getTypeErrors } from './tsc-errors.js';
 
-const BROWSER_ERROR_CEILING = 994;
+const BROWSER_ERROR_CEILING = 986;
 
 /**
  * Runs tsc on the browser code and compares its error count with the ceiling.

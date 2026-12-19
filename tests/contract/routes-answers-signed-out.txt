@@ -14,8 +14,6 @@ POST /api/assets/get: empty 403
 POST /api/avatars/delete: empty 403
 POST /api/avatars/get: empty 403
 POST /api/avatars/upload: empty 403
-POST /api/azure/generate: empty 403
-POST /api/azure/list: empty 403
 POST /api/backends/chat-completions/generate: empty 403
 POST /api/backends/chat-completions/multimodal-models/aimlapi: empty 403
 POST /api/backends/chat-completions/multimodal-models/chutes: empty 403
@@ -91,16 +89,13 @@ POST /api/images/folders: empty 403
 POST /api/images/list/contract: empty 403
 POST /api/images/list: empty 403
 POST /api/images/upload: empty 403
-POST /api/minimax/generate-voice: empty 403
 POST /api/nanogpt/credits: empty 403
 POST /api/nanogpt/models/providers: empty 403
 POST /api/ollama/caption-image: empty 403
 POST /api/ollama/download: empty 403
 POST /api/openai/caption-image: empty 403
-POST /api/openai/chutes/generate-voice: empty 403
 POST /api/openai/chutes/models/embedding: empty 403
 POST /api/openai/custom/generate-voice: empty 403
-POST /api/openai/electronhub/generate-voice: empty 403
 POST /api/openai/electronhub/models: empty 403
 POST /api/openai/generate-image: empty 403
 POST /api/openai/generate-voice: empty 403
@@ -163,8 +158,6 @@ POST /api/speech/elevenlabs/synthesize: empty 403
 POST /api/speech/elevenlabs/voice-settings: empty 403
 POST /api/speech/elevenlabs/voices: empty 403
 POST /api/speech/elevenlabs/voices/add: empty 403
-POST /api/speech/pollinations/generate: empty 403
-POST /api/speech/pollinations/voices: empty 403
 POST /api/sprites/delete: empty 403
 POST /api/sprites/upload: empty 403
 POST /api/sprites/upload-zip: empty 403
@@ -200,7 +193,6 @@ POST /api/vector/purge: empty 403
 POST /api/vector/purge-all: empty 403
 POST /api/vector/query: empty 403
 POST /api/vector/query-multi: empty 403
-POST /api/volcengine/generate-voice: empty 403
 POST /api/worldinfo/delete: empty 403
 POST /api/worldinfo/edit: empty 403
 POST /api/worldinfo/get: empty 403

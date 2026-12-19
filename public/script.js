@@ -211,6 +211,7 @@ import {
     migrateMovingUISettings,
     migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
+    migrateTtsProvider,
 } from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
@@ -7229,6 +7230,16 @@ export async function getSettings(initLoaderHandle = null) {
         initMacros();
 
         const savedExtensions = settings.extension_settings ?? {};
+        const tts = migrateTtsProvider(savedExtensions.tts ?? {});
+        if (tts.notice) {
+            eventSource.once(event_types.APP_READY, () => {
+                toastr.info(
+                    t`The TTS provider ${tts.removedProvider} is no longer available. Choose another provider in the TTS settings to hear messages again.`,
+                    t`TTS`,
+                    { timeOut: 0, extendedTimeOut: 0, closeButton: true, onclick: openTtsSettings },
+                );
+            });
+        }
         const speech = migrateSpeechRecognitionSettings(savedExtensions);
         if (speech.notice) {
             toastr.info(
@@ -7263,7 +7274,7 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        if (speech.changed || translation.changed || layout.changed || bias.changed || hadPadding) {
+        if (tts.changed || speech.changed || translation.changed || layout.changed || bias.changed || hadPadding) {
             saveSettingsDebounced();
         }
 
@@ -7285,6 +7296,21 @@ export async function getSettings(initLoaderHandle = null) {
     }
     settingsReady = true;
     await eventSource.emit(event_types.SETTINGS_LOADED);
+}
+
+/**
+ * Opens the Extensions panel at the TTS settings.
+ */
+function openTtsSettings() {
+    if (!$('#extensions-settings-button .drawer-content').hasClass('openDrawer')) {
+        $('#extensions-settings-button .drawer-toggle').trigger('click');
+    }
+
+    if (!$('#tts_settings .inline-drawer-content').is(':visible')) {
+        $('#tts_settings .inline-drawer-toggle').trigger('click');
+    }
+
+    $('#tts_settings')[0]?.scrollIntoView({ block: 'start' });
 }
 
 //MARK: saveSettings()

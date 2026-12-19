@@ -10,7 +10,7 @@ Exported for use in extension index.js, and added to providers list in index.js
 
 1. generateTts(text, voiceId)
 2. fetchTtsVoiceObjects()
-3. onRefreshClick()
+3. getVoice(voiceName)
 4. checkReady()
 5. loadSettings(settingsObject)
 6. settings field
@@ -22,12 +22,13 @@ Exported for use in extension index.js, and added to providers list in index.js
 2. separator field
 3. processText(text)
 4. dispose()
+5. onRefreshClick()
 
 # Requirement Descriptions
 
 ### generateTts(text, voiceId)
 
-Must return `audioData.type in ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/webm']`
+Returns a response with an `audio/*` content type or a streaming URL.
 Must take text to be rendered and the voiceId to identify the voice to be used
 
 ### fetchTtsVoiceObjects()
@@ -37,7 +38,7 @@ Used by the TTS extension to get a list of voice objects from the provider.
 Must return an list of voice objects representing the available voices.
 
 1. name: a friendly user facing name to assign to characters. Shows in dropdown list next to user.
-2. voice_id: the provider specific id of the voice used in fetchTtsGeneration() call
+2. voice_id: the provider specific id of the voice used in generateTts() call
 3. preview_url: a URL to a local audio file that will be used to sample voices
 4. lang: OPTIONAL language string
 
@@ -47,13 +48,13 @@ Required.
 Must return a single voice object matching the provided voiceName. The voice object must have the following at least:
 
 1. name: a friendly user facing name to assign to characters. Shows in dropdown list next to user.
-2. voice_id: the provider specific id of the voice used in fetchTtsGeneration() call
+2. voice_id: the provider specific id of the voice used in generateTts() call
 3. preview_url: a URL to a local audio file that will be used to sample voices
 4. lang: OPTIONAL language indicator
 
 ### onRefreshClick()
 
-Required.
+Optional.
 Users click this button to reconnect/reinit the selected provider.
 Responds to the user clicking the refresh button, which is intended to re-initialize the Provider into a working state, like retrying connections or checking if everything is loaded.
 
@@ -93,7 +94,7 @@ Defines the string of characters used to introduce separation between between th
 ### processText(text)
 
 Optional.
-A function applied to the input text before passing it to the TTS generator. Can be async.
+A function applied to the input text before passing it to the TTS generator. Returns the processed text synchronously.
 
 ### dispose()
 

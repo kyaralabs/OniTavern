@@ -69,6 +69,27 @@ test('startup removes image-only keys and keeps keys used for vectors and chat',
     ).toEqual(shared);
 });
 
+test('startup removes voice-only secrets and keeps shared provider keys', () => {
+    const shared = {
+        api_key_minimax: key('MiniMax'),
+        api_key_chutes: key('Chutes'),
+        api_key_electronhub: key('Electron Hub'),
+        api_key_pollinations: key('Pollinations'),
+    };
+    expect(
+        runCleanUp(
+            {},
+            {
+                ...shared,
+                api_key_azure_tts: key('Azure TTS'),
+                minimax_group_id: key('Group'),
+                volcengine_app_id: key('App'),
+                volcengine_access_key: key('Access'),
+            },
+        ),
+    ).toEqual(shared);
+});
+
 test('startup removes translation credentials and addresses and keeps other keys', () => {
     const saved = {
         deepl: key('DeepL'),

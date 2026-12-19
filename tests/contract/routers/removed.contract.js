@@ -5,6 +5,14 @@ describe('routes retired since the reference commit', () => {
     const servers = usePair({ config: { enableDownloadableTokenizers: false } });
 
     test.for([
+        ['/api/azure/list', 403],
+        ['/api/azure/generate', 403],
+        ['/api/minimax/generate-voice', 400],
+        ['/api/volcengine/generate-voice', 403],
+        ['/api/openai/chutes/generate-voice', 400],
+        ['/api/openai/electronhub/generate-voice', 400],
+        ['/api/speech/pollinations/generate', 400],
+        ['/api/speech/pollinations/voices', 500, 'https://gen.pollinations.ai/text/models'],
         [
             '/api/google/generate-video',
             500,
@@ -84,7 +92,7 @@ describe('routes retired since the reference commit', () => {
         expect(reference.description.status).toBe(status);
         expect(candidate.description.status).toBe(404);
         if (upstream) {
-            // These four retired routes contacted a provider even with no key or request fields.
+            // These retired routes contacted a provider even with no key or request fields.
             expect(await servers.pair.reference.outbound.takeRequests()).toMatchObject([
                 { url: upstream, state: 'answered' },
             ]);

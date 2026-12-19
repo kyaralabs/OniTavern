@@ -86,7 +86,139 @@ async function selectProvider(page, provider) {
     }, provider);
 }
 
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {string} endpoint
+ */
+async function speak(page, endpoint) {
+    await page.route('**' + endpoint, (route) => route.fulfill({ body: SILENCE, contentType: 'audio/mpeg' }));
+    await openApp(page);
+    const speech = page.waitForRequest('**' + endpoint);
+    await page.evaluate(async () => {
+        const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
+        await executeSlashCommandsWithOptions('/speak voice=Seraphina Hello there');
+    });
+    const request = await speech;
+    expect(request.method()).toBe('POST');
+    return request.postDataJSON();
+}
+
 test.describe('TTS provider switch', () => {
+    test('a removed provider leaves one notice, the other settings and saved voices', async ({ page, server }) => {
+        const kept = {
+            playback_rate: 1.25,
+            skip_codeblocks: true,
+            OpenAI: voiceMap('Alloy'),
+            ElevenLabs: voiceMap('Oliver'),
+        };
+        saveSettings(server, { ...kept, currentProvider: 'Azure', Azure: voiceMap('Jenny'), Silero: {} }, false);
+        await openApp(page);
+        await expect(page.locator('#tts_provider')).toHaveValue('');
+        await expect(page.locator('.toast').filter({ hasText: 'Azure' })).toHaveCount(1);
+        const saved = () =>
+            JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8')).extension_settings.tts;
+        await expect.poll(saved).toMatchObject({ ...kept, enabled: true, auto_generation: true, currentProvider: '' });
+        expect(saved()).not.toHaveProperty('Azure');
+        expect(saved()).not.toHaveProperty('Silero');
+        await openApp(page);
+        await expect(page.locator('.toast').filter({ hasText: 'Azure' })).toHaveCount(0);
+    });
+
+    test('/speak uses a named character outside the chat with OpenAI Compatible', async ({ page, server }) => {
+        const endpoint = 'http://localhost:9000/v1/audio/speech';
+        saveSettings(
+            server,
+            {
+                currentProvider: 'OpenAI Compatible',
+                auto_generation: false,
+                'OpenAI Compatible': {
+                    voiceMap: { Seraphina: 'nova' },
+                    provider_endpoint: endpoint,
+                    model: 'local',
+                    speed: 1.2,
+                },
+            },
+            false,
+        );
+        const body = await speak(page, '/api/openai/custom/generate-voice');
+        expect(body).toEqual({
+            provider_endpoint: endpoint,
+            model: 'local',
+            input: 'Hello there',
+            voice: 'nova',
+            speed: 1.2,
+            response_format: 'mp3',
+        });
+    });
+
+    test('/speak uses the ElevenLabs segment voice when the default is disabled', async ({ page, server }) => {
+        saveSettings(
+            server,
+            {
+                currentProvider: 'ElevenLabs',
+                auto_generation: false,
+                multi_voice_enabled: true,
+                ElevenLabs: {
+                    voiceMap: { '[Default Voice]': 'disabled', 'Seraphina (Other text)': 'Oliver' },
+                    model: 'eleven_multilingual_v2',
+                },
+            },
+            false,
+        );
+        await page.route('**/api/speech/elevenlabs/voices', (route) =>
+            route.fulfill({ json: { voices: [{ voice_id: 'oliver-id', name: 'Oliver' }] } }),
+        );
+        await page.route('**/api/speech/elevenlabs/history', (route) => route.fulfill({ json: { history: [] } }));
+        const body = await speak(page, '/api/speech/elevenlabs/synthesize');
+        expect(body).toMatchObject({
+            voiceId: 'oliver-id',
+            request: { text: 'Hello there', model_id: 'eleven_multilingual_v2' },
+        });
+    });
+
+    test('unknown and disabled /speak voices leave pending narration alone', async ({ page, server }) => {
+        saveSettings(
+            server,
+            {
+                currentProvider: 'OpenAI',
+                auto_generation: false,
+                multi_voice_enabled: true,
+                pass_asterisks: true,
+                OpenAI: { voiceMap: { '[Default Voice]': 'disabled', 'Seraphina (Other text)': 'Alloy' } },
+            },
+            false,
+        );
+        const requests = await recordVoiceRequests(page);
+        await openApp(page);
+        await page.evaluate(async () => {
+            const { eventSource, event_types } = await import('/script.js');
+            eventSource.once(event_types.TTS_AUDIO_READY, ({ text }) => (document.body.dataset.spoken = text));
+            const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
+            await executeSlashCommandsWithOptions(
+                '/speak voice=Seraphina First line | /speak voice=Missing Second line | /speak voice=Seraphina *Action*',
+            );
+        });
+        await expect(page.locator('.toast').filter({ hasText: 'Missing' })).toBeVisible();
+        await expect(page.locator('.toast').filter({ hasText: 'disabled' })).toBeVisible();
+        await expect(page.locator('body')).toHaveAttribute('data-spoken', 'First line');
+        expect(requests).toEqual([['/api/openai/generate-voice', 'First line']]);
+    });
+
+    test('an unavailable XTTSv2 voice list leaves the provider offline until reload', async ({ page, server }) => {
+        const endpoint = 'http://localhost:9000';
+        saveSettings(server, { currentProvider: 'XTTSv2', XTTSv2: { provider_endpoint: endpoint } }, false);
+        await page.route(endpoint + '/set_tts_settings', (route) => route.fulfill({ json: {} }));
+        await page.route(endpoint + '/speakers', (route) => route.fulfill({ status: 503, json: {} }));
+        await openApp(page);
+        await expect(page.locator('#tts_status')).toContainText('HTTP 503');
+        await page.route(endpoint + '/speakers', (route) =>
+            route.fulfill({ json: [{ name: 'Nova', voice_id: 'nova' }] }),
+        );
+        await page.locator('#tts_refresh').dispatchEvent('click');
+        await expect(page.locator('#tts_status')).toHaveText('TTS Provider Loaded');
+        await expect(page.locator('#tts_voicemap_block select').first()).toContainText('Nova');
+    });
+
     test('None narrates nothing, and the next provider reads only what comes after it', async ({ page, server }) => {
         // System is gone: these settings switch to None as they load. Streaming narrates by paragraph.
         saveSettings(
