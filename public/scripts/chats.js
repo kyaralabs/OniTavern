@@ -38,6 +38,7 @@ import {
     extractTextFromEpub,
     getBase64Async,
     getStringHash,
+    uuidv4,
     humanFileSize,
     saveBase64AsFile,
     download,
@@ -272,9 +273,7 @@ export async function getFileAttachment(url) {
  * @returns {Promise<boolean>} True if file is valid, false otherwise.
  */
 async function validateFile(file) {
-    const fileText = await file.text();
     const isMedia = file.type.startsWith('image/') || file.type.startsWith('video/') || file.type.startsWith('audio/');
-    const isBinary = /^[\x00-\x08\x0E-\x1F\x7F-\xFF]*$/.test(fileText);
 
     if (!isMedia && file.size > fileSizeLimit) {
         toastr.error(t`File is too big. Maximum size is ${humanFileSize(fileSizeLimit)}.`);
@@ -286,8 +285,7 @@ async function validateFile(file) {
         return false;
     }
 
-    // If file is binary
-    if (isBinary && !isMedia && !isConvertible(file.type)) {
+    if (!isMedia && !isConvertible(file.type) && /^[\x00-\x08\x0E-\x1F\x7F-\xFF]*$/.test(await file.text())) {
         toastr.error(t`Binary files are not supported. Select a text file or image.`);
         return false;
     }
@@ -1120,7 +1118,8 @@ async function openFilePopup(attachment) {
  * @param {function} callback Callback function
  */
 async function editAttachment(attachment, source, callback) {
-    const originalFileText = attachment.text || (await getFileAttachment(attachment.url));
+    const originalFileText = attachment.text ?? (await getFileAttachment(attachment.url));
+    if (originalFileText === undefined) return;
     const template = $(await renderExtensionTemplateAsync('attachments', 'notepad'));
 
     let editedFileText = originalFileText;
@@ -1154,11 +1153,8 @@ async function editAttachment(attachment, source, callback) {
         return;
     }
 
-    const nullCallback = () => {};
-    await deleteAttachment(attachment, source, nullCallback, false);
     const file = new File([editedFileText], editedFileName, { type: 'text/plain' });
-    await uploadFileAttachmentToServer(file, source);
-
+    await uploadFileAttachmentToServer(file, source, { attachment, source });
     callback();
 }
 
@@ -1240,10 +1236,11 @@ async function moveAttachment(attachment, source, callback) {
         return;
     }
 
+    const destination = attachmentList(selectedTarget);
     const content = await getFileAttachment(attachment.url);
+    if (content === undefined || !isCurrentDestination(selectedTarget, destination)) return;
     const file = new File([content], attachment.name, { type: 'text/plain' });
-    await deleteAttachment(attachment, source, () => {}, false);
-    await uploadFileAttachmentToServer(file, selectedTarget);
+    await uploadFileAttachmentToServer(file, selectedTarget, { attachment, source });
     callback();
 }
 
@@ -1264,24 +1261,11 @@ export async function deleteAttachment(attachment, source, callback, confirm = t
         }
     }
 
-    ensureAttachmentsExist();
-
-    switch (source) {
-        case 'global':
-            extension_settings.attachments = extension_settings.attachments.filter((a) => a.url !== attachment.url);
-            saveSettingsDebounced();
-            break;
-        case 'chat':
-            chat_metadata.attachments = chat_metadata.attachments.filter((a) => a.url !== attachment.url);
-            saveMetadataDebounced();
-            break;
-        case 'character':
-            extension_settings.character_attachments[characters[this_chid]?.avatar] =
-                extension_settings.character_attachments[characters[this_chid]?.avatar].filter(
-                    (a) => a.url !== attachment.url,
-                );
-            break;
-    }
+    const list = attachmentList(source);
+    const index = list?.indexOf(attachment) ?? -1;
+    if (index < 0) return;
+    list.splice(index, 1);
+    saveAttachmentList(source);
 
     if (
         Array.isArray(extension_settings.disabled_attachments) &&
@@ -1511,7 +1495,9 @@ async function openAttachmentManager() {
             console.log('File upload cancelled');
             return;
         }
+        const destination = attachmentList(selectedTarget);
         for (const file of files) {
+            if (!isCurrentDestination(selectedTarget, destination)) break;
             await uploadFileAttachmentToServer(file, selectedTarget);
         }
         renderAttachments();
@@ -1665,26 +1651,18 @@ function getAvailableTargets() {
  */
 async function runScraper(scraper, target, callback) {
     try {
-        console.log(`Running scraper ${scraper.id} for ${target}`);
+        const destination = attachmentList(target);
         const files = await scraper.scrape();
-
-        if (!Array.isArray(files)) {
-            console.warn('Scraping returned nothing');
-            return;
-        }
-
-        if (files.length === 0) {
-            console.warn('Scraping returned no files');
-            toastr.info(t`No files were scraped.`, t`Data Bank`);
-            return;
-        }
-
+        let count = 0;
         for (const file of files) {
-            await uploadFileAttachmentToServer(file, target);
+            if (!isCurrentDestination(target, destination)) break;
+            if (await uploadFileAttachmentToServer(file, target)) count++;
         }
 
-        toastr.success(t`Scraped ${files.length} files from ${scraper.id} to ${target}.`, t`Data Bank`);
-        callback();
+        if (count) {
+            toastr.success(count === 1 ? t`Imported one file.` : t`Imported ${count} files.`, t`Data Bank`);
+            callback();
+        }
     } catch (error) {
         console.error('Scraping failed', error);
         toastr.error(t`Check browser console for details.`, t`Scraping failed`);
@@ -1695,65 +1673,94 @@ async function runScraper(scraper, target, callback) {
  * Uploads a file attachment to the server.
  * @param {File} file File to upload
  * @param {string} target Target for the attachment
+ * @param {{ attachment: FileAttachment, source: string }} [previous] Original to retire after an edit or move
  * @returns {Promise<string>} Path to the uploaded file
  */
-export async function uploadFileAttachmentToServer(file, target) {
-    const isValid = await validateFile(file);
+export async function uploadFileAttachmentToServer(file, target, previous) {
+    const list = attachmentList(target);
+    if (!list) return;
 
-    if (!isValid) {
+    let base64Data;
+    try {
+        if (!(await validateFile(file))) return;
+
+        const text = isConvertible(file.type) ? await converters[file.type](file) : await file.text();
+        base64Data = convertTextToBase64(text);
+    } catch (error) {
+        toastr.error(String(error), t`Could not convert file`);
+        console.error('Could not convert file', error);
         return;
     }
 
-    let base64Data = await getBase64Async(file);
-    const slug = getStringHash(file.name);
-    const uniqueFileName = `${Date.now()}_${slug}.txt`;
-
-    if (isConvertible(file.type)) {
-        try {
-            const converter = converters[file.type];
-            const fileText = await converter(file);
-            base64Data = convertTextToBase64(fileText);
-        } catch (error) {
-            toastr.error(String(error), t`Could not convert file`);
-            console.error('Could not convert file', error);
-        }
-    } else {
-        const fileText = await file.text();
-        base64Data = convertTextToBase64(fileText);
-    }
-
-    const fileUrl = await uploadFileAttachment(uniqueFileName, base64Data);
+    const fileUrl = await uploadFileAttachment(`${uuidv4()}.txt`, base64Data);
     const convertedSize = Math.round(base64Data.length * 0.75);
 
     if (!fileUrl) {
         return;
     }
 
-    const attachment = {
+    // The user can change chats or characters while the upload is pending.
+    if (
+        list !== attachmentList(target) ||
+        (previous && !attachmentList(previous.source)?.includes(previous.attachment))
+    ) {
+        await deleteFileFromServer(fileUrl);
+        toastr.warning(t`The attachment list changed. Please try again.`, t`Data Bank`);
+        return;
+    }
+
+    list.push({
         url: fileUrl,
         size: convertedSize,
         name: file.name,
         created: Date.now(),
-    };
+    });
+    saveAttachmentList(target);
 
-    ensureAttachmentsExist();
-
-    switch (target) {
-        case ATTACHMENT_SOURCE.GLOBAL:
-            extension_settings.attachments.push(attachment);
-            saveSettingsDebounced();
-            break;
-        case ATTACHMENT_SOURCE.CHAT:
-            chat_metadata.attachments.push(attachment);
-            saveMetadataDebounced();
-            break;
-        case ATTACHMENT_SOURCE.CHARACTER:
-            extension_settings.character_attachments[characters[this_chid]?.avatar].push(attachment);
-            saveSettingsDebounced();
-            break;
+    if (previous) {
+        if (isAttachmentDisabled(previous.attachment)) {
+            extension_settings.disabled_attachments.push(fileUrl);
+        }
+        await deleteAttachment(previous.attachment, previous.source, () => {}, false);
     }
 
     return fileUrl;
+}
+
+/**
+ * A download or batch can span a chat switch before the next upload even starts.
+ * @param {string} target Attachment source
+ * @param {FileAttachment[]} list Destination at the start of the operation
+ */
+function isCurrentDestination(target, list) {
+    if (list && list === attachmentList(target)) return true;
+    toastr.warning(t`The attachment list changed. Please try again.`, t`Data Bank`);
+    return false;
+}
+
+/** @param {string} source Attachment source */
+function saveAttachmentList(source) {
+    if (source === ATTACHMENT_SOURCE.CHAT) {
+        saveMetadataDebounced();
+    } else {
+        saveSettingsDebounced();
+    }
+}
+
+/**
+ * @param {string} source Attachment source
+ * @returns {FileAttachment[] | undefined} The live list, or undefined if the target is unavailable
+ */
+function attachmentList(source) {
+    ensureAttachmentsExist();
+    switch (source) {
+        case ATTACHMENT_SOURCE.GLOBAL:
+            return extension_settings.attachments;
+        case ATTACHMENT_SOURCE.CHAT:
+            return chat_metadata.attachments;
+        case ATTACHMENT_SOURCE.CHARACTER:
+            return extension_settings.character_attachments?.[characters[this_chid]?.avatar];
+    }
 }
 
 function ensureAttachmentsExist() {
@@ -1803,22 +1810,7 @@ export function getDataBankAttachments(includeDisabled = false) {
  * @returns {FileAttachment[]} List of attachments
  */
 export function getDataBankAttachmentsForSource(source, includeDisabled = true) {
-    ensureAttachmentsExist();
-
-    function getBySource() {
-        switch (source) {
-            case ATTACHMENT_SOURCE.GLOBAL:
-                return extension_settings.attachments ?? [];
-            case ATTACHMENT_SOURCE.CHAT:
-                return chat_metadata.attachments ?? [];
-            case ATTACHMENT_SOURCE.CHARACTER:
-                return extension_settings.character_attachments?.[characters[this_chid]?.avatar] ?? [];
-        }
-
-        return [];
-    }
-
-    return getBySource().filter((x) => includeDisabled || !isAttachmentDisabled(x));
+    return (attachmentList(source) ?? []).filter((x) => includeDisabled || !isAttachmentDisabled(x));
 }
 
 /**

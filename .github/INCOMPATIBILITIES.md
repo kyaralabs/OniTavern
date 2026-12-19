@@ -68,6 +68,10 @@ When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/a
 
 When a provider cuts its streamed reply in the middle, the server cuts its answer to the browser too: the page stops generating and keeps the text that had come. SillyTavern kept its answer open, and the page showed that it was generating until Stop was pressed.
 
+The Data Bank skips failed downloads and file conversions and counts only saved files. `POST /api/search/visit` expects a single URL string and stops after 30 seconds, after 16 MiB of decoded content, or when the caller disconnects. For larger or slower pages, save it locally and import the file.
+
+Data Bank edits, moves and `/db-update` keep the original file if the replacement fails and preserve its disabled state on success. If you switch chats or characters during an update, retry it in the original Data Bank. New Data Bank files use unique IDs in their paths to avoid collisions when saving files with the same name. Use the returned URL. Existing paths stay valid.
+
 If an asset host cuts the download short, `POST /api/assets/download` now returns 500 and discards the partial file. SillyTavern left the request open. Simultaneous downloads with the same filename now use separate temporary files in `assets/temp/` so one request cannot install another's unfinished copy.
 
 The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User%20Avatars/…`, `/assets/…`, `/user/images/…`, `/user/files/…`) is decoded once, where SillyTavern decoded it twice. A file with `%` in its name is now served at its encoded name (`100%25.png` for `100%.png`), where SillyTavern answered 500. An address that was encoded twice (`My%2520File.png` for `My File.png`) no longer finds the file: encode it once.
