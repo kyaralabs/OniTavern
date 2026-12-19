@@ -91,13 +91,23 @@ export const ACCEPTED_DIFFERENCES = [
         },
     },
     {
-        reason: 'The user removed Translate and its six secret keys.',
+        reason: 'Translate and the standalone search adapters no longer have secret keys.',
         routes: /^POST \/api\/secrets\/read$/i,
         settle(reference) {
             const state = reference.body?.json;
             if (!state) return;
             const before = Buffer.byteLength(JSON.stringify(state));
-            for (const key of ['deepl', 'libre', 'libre_url', 'lingva_url', 'oneringtranslator_url', 'deeplx_url']) {
+            for (const key of [
+                'deepl',
+                'libre',
+                'libre_url',
+                'lingva_url',
+                'oneringtranslator_url',
+                'deeplx_url',
+                'api_key_serpapi',
+                'api_key_serper',
+                'api_key_tavily',
+            ]) {
                 delete state[key];
             }
             adjustJsonLength(reference, before);

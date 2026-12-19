@@ -10,10 +10,13 @@ import { SETTINGS_FILE } from '../constants.js';
 export const SECRETS_FILE = 'secrets.json';
 
 /**
- * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, and the Text Completion
- * types whose servers nothing else calls. Saved values are deleted at startup.
+ * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, web search adapters
+ * and the Text Completion types whose servers nothing else calls. Saved values are deleted at startup.
  */
 const REMOVED_SECRET_KEYS = [
+    'api_key_serpapi',
+    'api_key_serper',
+    'api_key_tavily',
     'deepl',
     'libre',
     'libre_url',
@@ -60,7 +63,6 @@ export const SECRET_KEYS = {
     AI21: 'api_key_ai21',
     MAKERSUITE: 'api_key_makersuite',
     VERTEXAI: 'api_key_vertexai',
-    SERPAPI: 'api_key_serpapi',
     TOGETHERAI: 'api_key_togetherai',
     MISTRALAI: 'api_key_mistralai',
     CUSTOM: 'api_key_custom',
@@ -75,7 +77,6 @@ export const SECRET_KEYS = {
     HUGGINGFACE: 'api_key_huggingface',
     STABILITY: 'api_key_stability',
     CUSTOM_OPENAI_TTS: 'api_key_custom_openai_tts',
-    TAVILY: 'api_key_tavily',
     CHUTES: 'api_key_chutes',
     ELECTRONHUB: 'api_key_electronhub',
     NANOGPT: 'api_key_nanogpt',
@@ -83,7 +84,6 @@ export const SECRET_KEYS = {
     COMFY_RUNPOD: 'api_key_comfy_runpod',
     FALAI: 'api_key_falai',
     DEEPSEEK: 'api_key_deepseek',
-    SERPER: 'api_key_serper',
     AIMLAPI: 'api_key_aimlapi',
     XAI: 'api_key_xai',
     FIREWORKS: 'api_key_fireworks',

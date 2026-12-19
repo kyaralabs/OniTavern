@@ -119,18 +119,13 @@ describe('the stored picture of a saved card', () => {
         }
     });
 
-    /**
-     * Saves a card without changing it: its name is set to the name that it has.
-     * @param {string} fileName Name of the file of the character, without its extension
-     * @returns {Promise<Response>}
-     */
-    const save = (fileName) =>
-        api.post('/api/characters/edit-attribute', {
-            avatar_url: `${fileName}.png`,
-            ch_name: fileName,
-            field: 'name',
-            value: JSON.parse(read(fs.readFileSync(path.join(charactersDir, `${fileName}.png`)))).name,
-        });
+    /** @param {string} fileName Name of the character file without its extension */
+    const save = async (fileName) => {
+        // Bulk mode keeps the file name out of the card itself.
+        const avatars = [`${fileName}.png`];
+        const result = await api.postJson('/api/characters/merge-attributes', { avatars, data: {} });
+        expect(result.updated).toEqual(avatars);
+    };
 
     // Each is Wren's picture with one more thing, for which SillyTavern kept the file whole. The image library
     // reads them all.
@@ -198,9 +193,8 @@ describe('the stored picture of a saved card', () => {
         const before = Buffer.from(encode(chunks));
         fs.writeFileSync(cardPath, before);
 
-        const response = await save(name);
+        await save(name);
 
-        expect(response.status).toBe(200);
         const after = fs.readFileSync(cardPath);
         expect(await decode(after)).toEqual(await decode(before));
         expect(JSON.parse(read(after))).toEqual(JSON.parse(read(before)));
@@ -231,9 +225,8 @@ describe('the stored picture of a saved card', () => {
         fs.writeFileSync(cardPath, before);
         await expect(sharp(before, { failOn: 'truncated' }).raw().toBuffer()).rejects.toThrow();
 
-        const response = await save(name);
+        await save(name);
 
-        expect(response.status).toBe(200);
         const after = fs.readFileSync(cardPath);
         expect(readAllButCard(after)).toEqual(readAllButCard(before));
         expect(JSON.parse(read(after))).toEqual(JSON.parse(read(before)));
@@ -286,7 +279,7 @@ describe('the stored picture of a saved card', () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         const upload = await api.post('/api/characters/edit-avatar', form);
 
-        expect((await saving).status).toBe(200);
+        await saving;
         expect(upload.status).toBe(200);
         expect(await sharp(fs.readFileSync(cardPath)).metadata()).toMatchObject({ width: 40, height: 60 });
     });
@@ -299,11 +292,10 @@ describe('the stored picture of a saved card', () => {
         fs.writeFileSync(cardPath, Buffer.from(encode(chunks)));
         /** @param {string} field Field of the card @returns {Promise<Response>} */
         const change = (field) =>
-            api.post('/api/characters/edit-attribute', {
-                avatar_url: 'Slow.png',
-                ch_name: 'Slow',
-                field,
-                value: `a new ${field}`,
+            api.post('/api/characters/merge-attributes', {
+                avatar: 'Slow.png',
+                [field]: `a new ${field}`,
+                data: { [field]: `a new ${field}` },
             });
 
         const first = change('personality');
@@ -370,7 +362,7 @@ describe('the stored picture of a saved card', () => {
             const cardPath = path.join(charactersDir, 'Glint.png');
             expect(readAllButCard(fs.readFileSync(cardPath))).toEqual(readAllButCard(animation));
 
-            expect((await save('Glint')).status).toBe(200);
+            await save('Glint');
             expect(readAllButCard(fs.readFileSync(cardPath))).toEqual(readAllButCard(animation));
         });
 
@@ -494,12 +486,7 @@ describe('a reset of the account', () => {
             expect((await api.post('/api/users/reset-step1', {})).status).toBe(204);
             const code = /reset code is: (\S+)/.exec(server.readOutput())?.[1];
 
-            const saving = api.post('/api/characters/edit-attribute', {
-                avatar_url: 'Large.png',
-                ch_name: 'Large',
-                field: 'name',
-                value: 'Large',
-            });
+            const saving = api.post('/api/characters/merge-attributes', { avatar: 'Large.png' });
             await new Promise((resolve) => setTimeout(resolve, 20));
             const reset = await api.post('/api/users/reset-step2', { code });
 

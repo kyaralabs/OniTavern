@@ -37,6 +37,21 @@ function runCleanUp(settings, saved) {
 
 const key = (value) => [{ id: `id-${value}`, value, label: value, active: true }];
 
+test('startup removes standalone search keys and keeps shared provider keys', () => {
+    const shared = { api_key_zai: key('Z.AI'), api_key_koboldcpp: key('KoboldCpp') };
+    expect(
+        runCleanUp(
+            {},
+            {
+                ...shared,
+                api_key_serpapi: key('SerpApi'),
+                api_key_serper: key('Serper'),
+                api_key_tavily: key('Tavily'),
+            },
+        ),
+    ).toEqual(shared);
+});
+
 test('startup removes translation credentials and addresses and keeps other keys', () => {
     const saved = {
         deepl: key('DeepL'),

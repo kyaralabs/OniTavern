@@ -62,6 +62,33 @@ describe('a chat completion from a provider', () => {
         });
     });
 
+    test('OpenRouter gets the web search plugin in the chat request', async () => {
+        const visitor = await servers.open();
+        await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_openrouter', value: 'test' } }, 200);
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify({ choices: [] }));
+        });
+        await visitor.same(
+            {
+                path: GENERATE.path,
+                json: {
+                    chat_completion_source: 'openrouter',
+                    model: 'openai/gpt-4o',
+                    messages: GENERATE.json.messages,
+                    enable_web_search: true,
+                },
+            },
+            200,
+        );
+        expect(await servers.pair.sameOutbound()).toMatchObject([
+            {
+                url: 'https://openrouter.ai/api/v1/chat/completions',
+                body: { plugins: [{ id: 'web' }] },
+            },
+        ]);
+    });
+
     test('a streamed reply comes part by part, as the provider sends it', async () => {
         const visitor = await servers.open();
         servers.pair.answerOutbound(async (request, response, mock) => {

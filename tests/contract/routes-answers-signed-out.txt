@@ -27,7 +27,6 @@ POST /api/backends/chat-completions/multimodal-models/nanogpt: empty 403
 POST /api/backends/chat-completions/multimodal-models/pollinations: empty 403
 POST /api/backends/chat-completions/multimodal-models/workers_ai: empty 403
 POST /api/backends/chat-completions/multimodal-models/xai: empty 403
-POST /api/backends/chat-completions/process: empty 403
 POST /api/backends/chat-completions/status: empty 403
 POST /api/backends/kobold/embed: empty 403
 POST /api/backends/kobold/transcribe-audio: empty 403
@@ -45,7 +44,6 @@ POST /api/characters/create: empty 403
 POST /api/characters/delete: empty 403
 POST /api/characters/duplicate: empty 403
 POST /api/characters/edit: empty 403
-POST /api/characters/edit-attribute: empty 403
 POST /api/characters/edit-avatar: empty 403
 POST /api/characters/export: empty 403
 POST /api/characters/get: empty 403
@@ -85,11 +83,9 @@ POST /api/groups/delete: empty 403
 POST /api/groups/edit: empty 403
 POST /api/image-metadata/: empty 403
 POST /api/image-metadata/all: empty 403
-POST /api/image-metadata/cleanup: empty 403
 POST /api/image-metadata/folders/assign: empty 403
 POST /api/image-metadata/folders/create: empty 403
 POST /api/image-metadata/folders/delete: empty 403
-POST /api/image-metadata/folders/get: empty 403
 POST /api/image-metadata/folders/set-thumbnails: empty 403
 POST /api/image-metadata/folders/unassign: empty 403
 POST /api/image-metadata/folders/update: empty 403
@@ -186,14 +182,8 @@ POST /api/sd/workersai/models: empty 403
 POST /api/sd/xai/generate: empty 403
 POST /api/sd/zai/generate: empty 403
 POST /api/sd/zai/generate-video: empty 403
-POST /api/search/koboldcpp: empty 403
-POST /api/search/searxng: empty 403
-POST /api/search/serpapi: empty 403
-POST /api/search/serper: empty 403
-POST /api/search/tavily: empty 403
 POST /api/search/transcript: empty 403
 POST /api/search/visit: empty 403
-POST /api/search/zai: empty 403
 POST /api/secrets/delete: empty 403
 POST /api/secrets/find: empty 403
 POST /api/secrets/read: empty 403
@@ -286,4 +276,3 @@ POST /api/worldinfo/delete: empty 403
 POST /api/worldinfo/edit: empty 403
 POST /api/worldinfo/get: empty 403
 POST /api/worldinfo/import: empty 403
-POST /api/worldinfo/list: empty 403
