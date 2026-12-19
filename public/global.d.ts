@@ -211,14 +211,6 @@ declare global {
         }
     }
 
-    /**
-     * Translates a text to a target language using a translation provider.
-     * @param text Text to translate
-     * @param lang Target language
-     * @param provider Translation provider
-     */
-    function translate(text: string, lang: string, provider?: string | null): Promise<string>;
-
     type ColorPickerEvent = Omit<JQuery.ChangeEvent<HTMLElement>, 'detail'> & {
         detail: {
             rgba: string;

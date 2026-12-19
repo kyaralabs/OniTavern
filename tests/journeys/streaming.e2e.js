@@ -6,6 +6,8 @@ import { test, expect } from '../util/e2e-fixtures.js';
 import {
     SERAPHINA,
     connectToMock,
+    chooseOption,
+    replyInTurn,
     holdStream,
     lastMessage,
     messages,
@@ -108,4 +110,53 @@ test('stopping a streamed reply keeps the part received, and ends the request', 
             { user: true, mes: 'Go on.' },
             { user: false, mes: 'Older than memory.' },
         ]);
+});
+
+test('continuing a translated reply keeps the translation of unchanged reasoning', async ({ page, mock }) => {
+    replyInTurn(mock, ['Rest now.', 'Drink your tea.']);
+    await sendMessage(page, 'Thanks.');
+    const reply = lastMessage(page);
+    await expect(reply.locator('.mes_text')).toHaveText('Rest now.');
+    await waitForIdle(page);
+
+    await page.evaluate(async () => {
+        const context = window.SillyTavern.getContext();
+        const message = context.chat.at(-1);
+        const { regex_placement } = await import('/scripts/extensions/regex/engine.js');
+        context.extensionSettings.regex = [
+            {
+                id: crypto.randomUUID(),
+                scriptName: 'Expand reasoning once',
+                disabled: false,
+                markdownOnly: false,
+                runOnEdit: false,
+                substituteRegex: 0,
+                minDepth: null,
+                maxDepth: null,
+                findRegex: '/comfort/g',
+                replaceString: 'offer comfort',
+                placement: [regex_placement.REASONING],
+                promptOnly: false,
+                trimStrings: [],
+            },
+        ];
+        Object.assign(message.extra, {
+            display_text: 'Reposez-vous.',
+            reasoning: 'Offer comfort.',
+            reasoning_duration: 1234,
+            reasoning_display_text: 'La rassurer.',
+        });
+        context.updateMessageBlock(context.chat.length - 1, message);
+        await context.saveChat();
+    });
+    await expect(reply.locator('.mes_text')).toHaveText('Reposez-vous.');
+    await chooseOption(page, 'Continue');
+    await expect(reply.locator('.mes_text')).toHaveText('Rest now. Drink your tea.');
+    await waitForIdle(page);
+    await expect(reply.locator('.mes_reasoning')).toHaveText('La rassurer.');
+    const extra = await page.evaluate(() => window.SillyTavern.getContext().chat.at(-1).extra);
+    expect(extra).not.toHaveProperty('display_text');
+    expect(extra.reasoning).toBe('Offer comfort.');
+    expect(extra.reasoning_duration).toBe(1234);
+    expect(extra.reasoning_display_text).toBe('La rassurer.');
 });

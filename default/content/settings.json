@@ -210,12 +210,6 @@
             },
             "character_prompts": {}
         },
-        "translate": {
-            "target_language": "en",
-            "internal_language": "en",
-            "provider": "google",
-            "auto_mode": "none"
-        },
         "objective": {
             "customPrompts": {
                 "default": {

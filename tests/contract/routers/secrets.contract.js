@@ -59,14 +59,6 @@ describe('secrets with the default settings', () => {
         expect((await visitor.same(read, 200)).json[key]).toBeNull();
     });
 
-    test('the translation extension can look up its saved URL', async () => {
-        const visitor = await servers.open();
-        const url = { key: 'libre_url', value: 'https://libre.test/translate' };
-        await visitor.same({ path: base + '/write', json: url }, 200);
-        const found = await visitor.same({ path: base + '/find', json: { key: url.key } }, 200);
-        expect(found.json).toEqual({ value: url.value });
-    });
-
     test('missing fields and an invalid value', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: base + '/write', json: { key, value: 42 } }, 400);

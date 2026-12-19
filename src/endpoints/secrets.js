@@ -10,10 +10,16 @@ import { SETTINGS_FILE } from '../constants.js';
 export const SECRETS_FILE = 'secrets.json';
 
 /**
- * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, and the Text Completion
+ * Secret keys of APIs that are no longer supported: AI Horde, NovelAI, Translate, and the Text Completion
  * types whose servers nothing else calls. Saved values are deleted at startup.
  */
 const REMOVED_SECRET_KEYS = [
+    'deepl',
+    'libre',
+    'libre_url',
+    'lingva_url',
+    'oneringtranslator_url',
+    'deeplx_url',
     'api_key_horde',
     'api_key_novel',
     'api_key_mancer',
@@ -50,14 +56,8 @@ export const SECRET_KEYS = {
     VLLM: 'api_key_vllm',
     OPENAI: 'api_key_openai',
     CLAUDE: 'api_key_claude',
-    DEEPL: 'deepl',
-    LIBRE: 'libre',
-    LIBRE_URL: 'libre_url',
-    LINGVA_URL: 'lingva_url',
     OPENROUTER: 'api_key_openrouter',
     AI21: 'api_key_ai21',
-    ONERING_URL: 'oneringtranslator_url',
-    DEEPLX_URL: 'deeplx_url',
     MAKERSUITE: 'api_key_makersuite',
     VERTEXAI: 'api_key_vertexai',
     SERPAPI: 'api_key_serpapi',
@@ -126,14 +126,6 @@ export const SECRET_KEYS = {
  * @typedef {{[key: string]: SecretValue[]}} SecretKeys
  * @typedef {{[key: string]: string}} FlatSecretKeys
  */
-
-// These are the keys that are safe to expose, even if allowKeysExposure is false
-const EXPORTABLE_KEYS = [
-    SECRET_KEYS.LIBRE_URL,
-    SECRET_KEYS.LINGVA_URL,
-    SECRET_KEYS.ONERING_URL,
-    SECRET_KEYS.DEEPLX_URL,
-];
 
 export const allowKeysExposure = !!getConfigValue('allowKeysExposure', false, 'boolean');
 
@@ -205,12 +197,11 @@ export class SecretManager {
     /**
      * Masks a secret value with asterisks in the middle
      * @param {string} value The secret value to mask
-     * @param {string} key The secret key
      * @returns {string} A masked version of the value for peeking
      */
-    getMaskedValue(value, key) {
+    getMaskedValue(value) {
         // No masking if exposure is allowed
-        if (allowKeysExposure || EXPORTABLE_KEYS.includes(key)) {
+        if (allowKeysExposure) {
             return value;
         }
         const threshold = 10;
@@ -384,7 +375,7 @@ export class SecretManager {
             if (value && Array.isArray(value) && value.length > 0) {
                 state[key] = value.map((secret) => ({
                     id: secret.id,
-                    value: this.getMaskedValue(secret.value, key),
+                    value: this.getMaskedValue(secret.value),
                     label: secret.label,
                     active: secret.active,
                 }));
@@ -722,7 +713,7 @@ router.post('/find', (c) => {
             return send(c, 'Key is required', 400);
         }
 
-        if (!allowKeysExposure && !EXPORTABLE_KEYS.includes(key)) {
+        if (!allowKeysExposure) {
             console.error('Cannot fetch secrets unless allowKeysExposure in config.yaml is set to true');
             return sendStatus(c, 403);
         }

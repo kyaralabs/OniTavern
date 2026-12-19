@@ -293,6 +293,12 @@ describe('golden data', { shuffle: false }, () => {
             }
         }
 
+        // A chat with saved translations in both directions, including translated reasoning.
+        const translatedChat = 'chats/Mira/Mira - 2025-06-01@18h30m00s.jsonl';
+        expect(fs.readFileSync(path.join(userDir, translatedChat))).toEqual(
+            fs.readFileSync(path.join(TEMPLATE, translatedChat)),
+        );
+
         // Zoë's card has only the V1-era subset of the V2 fields, so the V2 validator refuses to write it back.
         // SillyTavern 1.19.1 does the same. The UI saves it through /api/characters/edit, which fills the fields in.
         expect(mergeResults).toEqual({

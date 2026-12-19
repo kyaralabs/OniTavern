@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
-import { openGoldenApp, restoreGoldenData, sendMessage } from './golden-utils.js';
+import { openCharacter, openGoldenApp, restoreGoldenData, sendMessage } from './golden-utils.js';
 
 const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'default/content/settings.json'), 'utf8'));
 
@@ -22,29 +22,6 @@ const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'defaul
  * @property {string} message Message sent by the user
  * @property {number} [requests] Number of generation requests the message causes (more than one in a group)
  */
-
-/**
- * Opens a character, then one of its chats, or a new chat if `chat` is null.
- * @param {import('@playwright/test').Page} page
- * @param {string} avatar Character file name
- * @param {string|null} [chat] Chat file name without extension. The character's last chat if undefined.
- */
-async function openCharacter(page, avatar, chat) {
-    await page.evaluate(
-        async ({ avatar, chat }) => {
-            const script = await import('/script.js');
-            const id = script.characters.findIndex((x) => x.avatar === avatar);
-            if (id < 0) throw new Error(`Character ${avatar} is not loaded`);
-            await script.selectCharacterById(id);
-            if (chat === null) {
-                await script.doNewChat();
-            } else if (chat !== undefined) {
-                await script.openCharacterChat(chat);
-            }
-        },
-        { avatar, chat },
-    );
-}
 
 /**
  * Applies a Chat Completion preset like picking it in the preset list does.

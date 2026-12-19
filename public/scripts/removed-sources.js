@@ -6,6 +6,29 @@
  * can save them and tell the user. This module has no imports, so it can be tested on its own.
  */
 
+/**
+ * Retire Translate before loading any extensions, including ones the user has disabled.
+ * @param {object} settings Saved extension settings, changed in place.
+ * @returns {{ changed: boolean, notice: boolean }} Only automatic translation needs a notice.
+ */
+export function migrateTranslationSettings(settings) {
+    const notice = ['responses', 'inputs', 'both'].includes(settings.translate?.auto_mode);
+    let changed = false;
+    for (const [section, key] of [
+        [settings, 'translate'],
+        [settings.expressions, 'translate'],
+        [settings.tts, 'narrate_translated_only'],
+        [settings.vectors, 'translate_files'],
+    ]) {
+        if (section && Object.hasOwn(section, key)) {
+            delete section[key];
+            changed = true;
+        }
+    }
+
+    return { changed, notice };
+}
+
 /** The Character Expressions classifier API that classifies nothing, as saved in `extension_settings.expressions.api`. */
 const EXPRESSIONS_API_NONE = 99;
 

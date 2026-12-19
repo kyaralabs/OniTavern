@@ -207,6 +207,7 @@ import { getRegexedString, regex_placement } from './scripts/extensions/regex/en
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
+import { migrateTranslationSettings } from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import {
@@ -3784,9 +3785,12 @@ class StreamingProcessor {
     }
 
     async onStartStreaming(text) {
-        const continueOnReasoning = !!(this.type === 'continue' && this.promptReasoning.prefixReasoning);
+        // A saved translation belongs to the original reasoning, before prompt-only regexes.
+        const extra = chat.at(-1)?.extra;
+        const reasoning = extra?.reasoning_display_text ? extra.reasoning : this.promptReasoning.prefixReasoning;
+        const continueOnReasoning = Boolean(this.type === 'continue' && reasoning);
         if (continueOnReasoning) {
-            this.reasoningHandler.initContinue(this.promptReasoning);
+            this.reasoningHandler.initContinue(this.promptReasoning, reasoning);
         }
 
         let messageId = -1;
@@ -3795,7 +3799,12 @@ class StreamingProcessor {
             this.sendTextarea.value = '';
             this.sendTextarea.dispatchEvent(new Event('input', { bubbles: true }));
         } else {
-            await saveReply({ type: this.type, getMessage: text, fromStreaming: true });
+            await saveReply({
+                type: this.type,
+                getMessage: text,
+                fromStreaming: true,
+                reasoning: this.reasoningHandler.reasoning,
+            });
             messageId = chat.length - 1;
             await this.#checkDomElements(messageId, continueOnReasoning);
             this.markUIGenStarted();
@@ -3851,6 +3860,9 @@ class StreamingProcessor {
             if (!chat[messageId].extra) {
                 chat[messageId].extra = {};
             }
+            if (isContinue && mesChanged) {
+                delete chat[messageId].extra.display_text;
+            }
             chat[messageId].extra.time_to_first_token = this.timeToFirstToken;
 
             // Update reasoning
@@ -3879,7 +3891,7 @@ class StreamingProcessor {
             }
 
             const formattedText = messageFormatting(
-                processedText,
+                chat[messageId].extra.display_text ?? processedText,
                 chat[messageId].name,
                 chat[messageId].is_system,
                 chat[messageId].is_user,
@@ -6000,6 +6012,8 @@ export async function saveReply({
         console.debug('Trying to append.');
         oldMessage = lastMessage.mes;
         lastMessage.title = title;
+        if (getMessage) delete lastMessage.extra.display_text;
+        if (reasoning !== lastMessage.extra.reasoning) delete lastMessage.extra.reasoning_display_text;
         lastMessage.mes += getMessage;
         lastMessage.gen_started = generation_started;
         lastMessage.gen_finished = generationFinished;
@@ -6007,7 +6021,7 @@ export async function saveReply({
         lastMessage.extra.api = getGeneratingApi();
         lastMessage.extra.model = getGeneratingModel();
         lastMessage.extra.reasoning = reasoning;
-        lastMessage.extra.reasoning_duration = null;
+        if (!lastMessage.extra.reasoning_display_text) lastMessage.extra.reasoning_duration = null;
         lastMessage.extra.reasoning_signature = reasoningSignature;
         await processImageAttachment(lastMessage, { imageUrls });
         if (power_user.message_token_count_enabled) {
@@ -6021,6 +6035,8 @@ export async function saveReply({
     } else if (type === 'appendFinal') {
         oldMessage = lastMessage.mes;
         console.debug('Trying to appendFinal.');
+        if (getMessage !== lastMessage.mes) delete lastMessage.extra.display_text;
+        if (reasoning) delete lastMessage.extra.reasoning_display_text;
         lastMessage.title = title;
         lastMessage.mes = getMessage;
         lastMessage.gen_started = generation_started;
@@ -7183,6 +7199,18 @@ export async function getSettings(initLoaderHandle = null) {
         // power_user.experimental_macro_engine
         initMacros();
 
+        const translation = migrateTranslationSettings(settings.extension_settings ?? {});
+        if (translation.notice) {
+            toastr.info(
+                t`Chat Translation was removed. Messages are now sent and shown as written. You can ask the chat model to reply in your language.`,
+                t`Automatic translation stopped`,
+                { timeOut: 15000 },
+            );
+        }
+        if (translation.changed) {
+            saveSettingsDebounced();
+        }
+
         if (data.enable_extensions) {
             await loadExtensionSettings(settings);
             await eventSource.emit(event_types.EXTENSION_SETTINGS_LOADED);
@@ -7303,6 +7331,10 @@ function updateMessage(div) {
     text = substituteParams(text);
     if (bias) {
         text = removeMacros(text);
+    }
+    // A saved translation belongs to the text it was made for.
+    if (text !== mes.mes) {
+        delete mes.extra.display_text;
     }
     mes.mes = text;
     if (mes.swipe_id !== undefined) {
@@ -7426,7 +7458,7 @@ export async function messageEdit(editMessageId) {
  * @param {number} [messageId=this_edit_mes_id]
  */
 async function messageEditCancel(messageId = this_edit_mes_id) {
-    let text = chat[messageId].mes;
+    const text = chat[messageId].extra?.display_text ?? chat[messageId].mes;
     let thisMesDiv;
     // If this is the button then select it's parent. Otherwise, select by messageId.
     if (this?.classList?.contains('mes_edit_cancel')) {
@@ -7528,10 +7560,10 @@ async function messageEditDone(div) {
         return;
     }
 
-    let { mesBlock, text, mes, bias } = updateMessage(div);
+    const { mesBlock, mes, bias } = updateMessage(div);
 
     await eventSource.emit(event_types.MESSAGE_EDITED, this_edit_mes_id);
-    text = chat[this_edit_mes_id]?.mes ?? text;
+    const text = mes.extra?.display_text ?? mes.mes;
     mesBlock.find('.mes_text').empty();
     mesBlock.find('.mes_edit_buttons').css('display', 'none');
     mesBlock.find('.mes_buttons').css('display', '');
@@ -9334,6 +9366,7 @@ export async function swipe(
         if (message.extra && typeof message.extra === 'object') {
             delete message.extra.memory;
             delete message.extra.display_text;
+            delete message.extra.reasoning_display_text;
             delete message.extra.media;
             delete message.extra.inline_image;
             delete message.extra.files;

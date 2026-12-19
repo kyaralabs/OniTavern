@@ -322,9 +322,10 @@ export class ReasoningHandler {
     /**
      * Sets the reasoning state when continuing a prompt.
      * @param {PromptReasoning} promptReasoning Prompt reasoning object
+     * @param {string} reasoning Reasoning to continue in the chat.
      */
-    initContinue(promptReasoning) {
-        this.reasoning = promptReasoning.prefixReasoning;
+    initContinue(promptReasoning, reasoning) {
+        this.reasoning = reasoning;
         this.state = promptReasoning.prefixIncomplete ? ReasoningState.None : ReasoningState.Done;
         this.startTime = this.initialTime;
         this.endTime = promptReasoning.prefixDuration
@@ -425,14 +426,14 @@ export class ReasoningHandler {
         }
 
         reasoning = allowReset ? (reasoning ?? this.reasoning) : reasoning || this.reasoning;
-        reasoning = trimSpaces(reasoning);
-
-        // Ensure the chat extra exists
-        if (!chat[messageId].extra) {
-            chat[messageId].extra = {};
+        const extra = (chat[messageId].extra ??= {});
+        // Continuing only the reply must not apply reasoning regexes again to an already translated block.
+        if (extra.reasoning_display_text && reasoning === extra.reasoning) {
+            this.reasoningDisplayText = extra.reasoning_display_text;
+            return false;
         }
-        const extra = chat[messageId].extra;
 
+        reasoning = trimSpaces(reasoning);
         const reasoningChanged = extra.reasoning !== reasoning;
         this.reasoning = getRegexedString(reasoning ?? '', regex_placement.REASONING);
 
@@ -442,7 +443,10 @@ export class ReasoningHandler {
                 : ReasoningType.Model;
 
         if (persist) {
-            // Build and save the reasoning data to message extras
+            if (extra.reasoning !== this.reasoning) {
+                delete extra.reasoning_display_text;
+            }
+            this.reasoningDisplayText = extra.reasoning_display_text ?? null;
             extra.reasoning = this.reasoning;
             extra.reasoning_duration = this.getDuration();
             extra.reasoning_type =
@@ -983,7 +987,9 @@ function registerReasoningSlashCommands() {
                     message.extra = {};
                 }
 
-                message.extra.reasoning = String(value ?? '');
+                const reasoning = String(value ?? '');
+                if (reasoning !== message.extra.reasoning) delete message.extra.reasoning_display_text;
+                message.extra.reasoning = reasoning;
                 message.extra.reasoning_type = ReasoningType.Manual;
                 await saveChatConditional();
 
@@ -1274,6 +1280,9 @@ function setReasoningEventHandlers() {
      */
     function updateReasoningFromValue(message, value) {
         const reasoning = getRegexedString(value, regex_placement.REASONING, { isEdit: true });
+        if (reasoning !== message.extra.reasoning) {
+            delete message.extra.reasoning_display_text;
+        }
         message.extra.reasoning = reasoning;
         message.extra.reasoning_type = message.extra.reasoning_type ? ReasoningType.Edited : ReasoningType.Manual;
     }
@@ -1448,6 +1457,7 @@ function setReasoningEventHandlers() {
             return;
         }
         message.extra.reasoning = '';
+        delete message.extra.reasoning_display_text;
         delete message.extra.reasoning_type;
         delete message.extra.reasoning_duration;
         await saveChatConditional();
@@ -1659,6 +1669,7 @@ function registerReasoningAppEvents() {
 
         // If reasoning was found, add it to the message
         if (parsedReasoning.reasoning) {
+            delete message.extra.reasoning_display_text;
             message.extra.reasoning = getRegexedString(parsedReasoning.reasoning, regex_placement.REASONING);
             message.extra.reasoning_type = ReasoningType.Parsed;
         }
