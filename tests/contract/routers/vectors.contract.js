@@ -74,6 +74,26 @@ describe('vector collections', () => {
         expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 
+    test('invalid JSON from the embedding provider leaves a healthy index intact', async () => {
+        const visitor = await servers.open();
+        const json = { source: 'ollama', model: 'small', apiUrl: 'http://local.example', collectionId: 'healthy' };
+        servers.pair.answerOutbound(provider({ 'POST /api/embed': [200, { embeddings: [[1, 0]] }] }));
+        await visitor.same({ path: insert, json: { ...json, items: [east] } }, 200);
+
+        servers.pair.answerOutbound((_, reply) => void reply.end('{"embeddings":'));
+        const { reference, candidate } = await visitor.send({ path: query, json: { ...json, searchText: 'ask' } });
+        expect(reference.description.status).toBe(307);
+        expect(reference.description.headers.location).toEqual([query + '?regenerated=true']);
+        expect(candidate.description.status).toBe(500);
+        expect(candidate.exchange.body.toString()).toBe('Internal Server Error');
+
+        const saved = await visitor.send({ path: list, json });
+        expect(saved.reference.description.body.json).toEqual([]);
+        expect(saved.candidate.description.body.json).toEqual([east.hash]);
+        // Remove the entry lost by the reference so the remaining files are compared as usual.
+        await visitor.same({ path: remove, json: { ...json, hashes: [east.hash] } }, 200);
+    });
+
     test('Studio and Vertex get the signed-in user’s Google settings for insertion and search', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/api/secrets/write', json: { key: 'api_key_makersuite', value: 'studio' } }, 200);
