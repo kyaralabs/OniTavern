@@ -1,12 +1,12 @@
 import { DiffMatchPatch, DOMPurify, localforage } from '../lib.js';
-import { chat, event_types, eventSource, getCurrentChatId, reloadCurrentChat } from '../script.js';
+import { getMaxPromptTokens, chat, event_types, eventSource, getCurrentChatId, reloadCurrentChat } from '../script.js';
 import { t } from './i18n.js';
-import { oai_settings } from './openai.js';
+
 import { Popup, POPUP_TYPE } from './popup.js';
-import { power_user, registerDebugFunction } from './power-user.js';
+import { registerDebugFunction } from './power-user.js';
 import { isMobile } from './RossAscends-mods.js';
 import { renderTemplateAsync } from './templates.js';
-import { getFriendlyTokenizerName, getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { copyText } from './utils.js';
 
 let PromptArrayItemForRawPromptDisplay;
@@ -106,24 +106,24 @@ export async function clearItemizedPrompts() {
     }
 }
 
-export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
+export function itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId) {
     const params = {
-        charDescriptionTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].charDescription),
-        charPersonalityTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].charPersonality),
-        scenarioTextTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].scenarioText),
-        userPersonaStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].userPersona),
-        worldInfoStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].worldInfoString),
-        allAnchorsTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].allAnchors),
-        summarizeStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].summarizeString),
-        authorsNoteStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].authorsNoteString),
-        beforeScenarioAnchorTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].beforeScenarioAnchor),
-        afterScenarioAnchorTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].afterScenarioAnchor),
-        zeroDepthAnchorTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].zeroDepthAnchor), // TODO: unused
-        thisPrompt_padding: itemizedPrompts[thisPromptSet].padding,
+        charDescriptionTokens: getTokenCount(itemizedPrompts[thisPromptSet].charDescription),
+        charPersonalityTokens: getTokenCount(itemizedPrompts[thisPromptSet].charPersonality),
+        scenarioTextTokens: getTokenCount(itemizedPrompts[thisPromptSet].scenarioText),
+        userPersonaStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].userPersona),
+        worldInfoStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].worldInfoString),
+        allAnchorsTokens: getTokenCount(itemizedPrompts[thisPromptSet].allAnchors),
+        summarizeStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].summarizeString),
+        authorsNoteStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].authorsNoteString),
+        beforeScenarioAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].beforeScenarioAnchor),
+        afterScenarioAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].afterScenarioAnchor),
+        zeroDepthAnchorTokens: getTokenCount(itemizedPrompts[thisPromptSet].zeroDepthAnchor), // TODO: unused
+        thisPrompt_padding: itemizedPrompts[thisPromptSet].padding ?? 0,
         this_main_api: itemizedPrompts[thisPromptSet].main_api,
-        chatInjects: await getTokenCountAsync(itemizedPrompts[thisPromptSet].chatInjects),
-        chatVectorsStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].chatVectorsString),
-        dataBankVectorsStringTokens: await getTokenCountAsync(itemizedPrompts[thisPromptSet].dataBankVectorsString),
+        chatInjects: getTokenCount(itemizedPrompts[thisPromptSet].chatInjects),
+        chatVectorsStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].chatVectorsString),
+        dataBankVectorsStringTokens: getTokenCount(itemizedPrompts[thisPromptSet].dataBankVectorsString),
         modelUsed: chat[incomingMesId]?.extra?.model,
         apiUsed: chat[incomingMesId]?.extra?.api,
         presetName: itemizedPrompts[thisPromptSet].presetName || t`(Unknown)`,
@@ -180,7 +180,7 @@ export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMes
             params.beforeScenarioAnchorTokens +
             params.afterScenarioAnchorTokens;
         // Max context size - max completion tokens
-        params.thisPrompt_max_context = oai_settings.openai_max_context - oai_settings.openai_max_tokens;
+        params.thisPrompt_max_context = itemizedPrompts[thisPromptSet].this_max_context ?? getMaxPromptTokens();
 
         //console.log('-- applying % on OAI tokens');
         params.oaiStartTokensPercentage = ((params.oaiStartTokens / params.finalPromptTokens) * 100).toFixed(2);
@@ -199,7 +199,7 @@ export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMes
             100
         ).toFixed(2);
         params.allAnchorsTokensPercentage = ((params.allAnchorsTokens / params.finalPromptTokens) * 100).toFixed(2);
-        params.selectedTokenizer = getFriendlyTokenizerName().tokenizerName;
+        params.selectedTokenizer = itemizedPrompts[thisPromptSet].tokenizer || 'tokenx (estimate)';
         params.oaiSystemTokens =
             params.oaiImpersonateTokens +
             params.oaiJailbreakTokens +
@@ -211,17 +211,17 @@ export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMes
     } else {
         //for non-OAI APIs
         //console.log('-- Counting non-OAI Tokens');
-        params.finalPromptTokens = await getTokenCountAsync(itemizedPrompts[thisPromptSet].finalPrompt);
+        params.finalPromptTokens = getTokenCount(itemizedPrompts[thisPromptSet].finalPrompt);
         params.storyStringTokens =
-            (await getTokenCountAsync(itemizedPrompts[thisPromptSet].storyString)) - params.worldInfoStringTokens;
-        params.examplesStringTokens = await getTokenCountAsync(itemizedPrompts[thisPromptSet].examplesString);
-        params.mesSendStringTokens = await getTokenCountAsync(itemizedPrompts[thisPromptSet].mesSendString);
+            getTokenCount(itemizedPrompts[thisPromptSet].storyString) - params.worldInfoStringTokens;
+        params.examplesStringTokens = getTokenCount(itemizedPrompts[thisPromptSet].examplesString);
+        params.mesSendStringTokens = getTokenCount(itemizedPrompts[thisPromptSet].mesSendString);
         params.ActualChatHistoryTokens =
             params.mesSendStringTokens -
             (params.allAnchorsTokens - (params.beforeScenarioAnchorTokens + params.afterScenarioAnchorTokens)) +
-            power_user.token_padding;
-        params.instructionTokens = await getTokenCountAsync(itemizedPrompts[thisPromptSet].instruction);
-        params.promptBiasTokens = await getTokenCountAsync(itemizedPrompts[thisPromptSet].promptBias);
+            params.thisPrompt_padding;
+        params.instructionTokens = getTokenCount(itemizedPrompts[thisPromptSet].instruction);
+        params.promptBiasTokens = getTokenCount(itemizedPrompts[thisPromptSet].promptBias);
 
         params.totalTokensInPrompt =
             params.storyStringTokens + //chardefs total
@@ -248,8 +248,7 @@ export async function itemizedParams(itemizedPrompts, thisPromptSet, incomingMes
             100
         ).toFixed(2);
         params.allAnchorsTokensPercentage = ((params.allAnchorsTokens / params.totalTokensInPrompt) * 100).toFixed(2);
-        params.selectedTokenizer =
-            itemizedPrompts[thisPromptSet]?.tokenizer || getFriendlyTokenizerName().tokenizerName;
+        params.selectedTokenizer = itemizedPrompts[thisPromptSet]?.tokenizer || 'tokenx (estimate)';
     }
     return params;
 }
@@ -288,7 +287,7 @@ export async function promptItemize(itemizedPrompts, requestedMesId) {
         return null;
     }
 
-    const params = await itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId);
+    const params = itemizedParams(itemizedPrompts, thisPromptSet, incomingMesId);
     const flatten = (rawPrompt) => (Array.isArray(rawPrompt) ? rawPrompt.map((x) => x.content).join('\n') : rawPrompt);
 
     const template =

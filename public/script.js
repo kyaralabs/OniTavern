@@ -79,6 +79,7 @@ import {
     setOpenAIMessageExamples,
     setOpenAIMessages,
     setupChatCompletionPromptManager,
+    getInputBudget,
     prepareOpenAIMessages,
     sendOpenAIRequest,
     loadOpenAISettings,
@@ -206,19 +207,14 @@ import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scri
 import { openPopout } from './scripts/popout.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
 import {
+    removeLogitBias,
     migrateMovingUISettings,
     migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
 } from './scripts/removed-sources.js';
 import { migrateRemovedApis } from './scripts/removed-apis.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
-import {
-    getFriendlyTokenizerName,
-    getTokenCount,
-    getTokenCountAsync,
-    initTokenizers,
-    saveTokenCache,
-} from './scripts/tokenizers.js';
+import { getTokenCount } from './scripts/tokenizers.js';
 import {
     user_avatar,
     getUserAvatars,
@@ -782,7 +778,11 @@ async function firstLoadInit() {
     await getUserAvatars(true, user_avatar);
     await getCharacters();
     await getBackgrounds();
-    await initTokenizers();
+    // Retire the old per-chat token cache without opening a new database.
+    if (!localStorage.getItem('tokenCacheDropped')) {
+        const removal = indexedDB.deleteDatabase('SillyTavern_ChatCompletions');
+        removal.onsuccess = () => localStorage.setItem('tokenCacheDropped', 'true');
+    }
     initBackgrounds();
     initAuthorsNote();
     await initPersonas();
@@ -3867,7 +3867,7 @@ class StreamingProcessor {
             // Token count update.
             const tokenCountText = this.reasoningHandler.reasoning + processedText;
             const currentTokenCount =
-                isFinal && power_user.message_token_count_enabled ? await getTokenCountAsync(tokenCountText, 0) : 0;
+                isFinal && power_user.message_token_count_enabled ? getTokenCount(tokenCountText) : 0;
             if (currentTokenCount) {
                 chat[messageId].extra.token_count = currentTokenCount;
                 if (this.messageTokenCounterDom instanceof HTMLElement) {
@@ -4798,7 +4798,7 @@ export async function Generate(
             messageExamples: oaiMessageExamples,
         },
         dryRun,
-    );
+    ).catch(onError);
     const generate_data = { prompt: prompt };
 
     // counts will return false if the user has not enabled the token breakdown feature
@@ -4854,12 +4854,11 @@ export async function Generate(
             charPersonality: personality,
             scenarioText: scenario,
             this_max_context: this_max_context,
-            padding: power_user.token_padding,
             main_api: main_api,
             instruction: '',
             userPersona:
                 power_user.persona_description_position == persona_description_positions.IN_PROMPT ? persona || '' : '',
-            tokenizer: getFriendlyTokenizerName().tokenizerName || '',
+            tokenizer: 'tokenx (estimate)',
             presetName: getPresetManager()?.getSelectedPresetName() || '',
             messagesCount: oaiMessages.length,
             examplesCount: oaiMessageExamples.length,
@@ -4890,7 +4889,11 @@ export async function Generate(
                 streamingProcessor.firstMessageText = '';
             }
 
-            streamingProcessor.generator = await sendStreamingRequest(type, generate_data, { jsonSchema });
+            streamingProcessor.generator = await sendStreamingRequest(type, generate_data, {
+                jsonSchema,
+                itemized: additionalPromptStuff,
+                depth,
+            });
 
             hideSwipeButtons();
             let getMessage = await streamingProcessor.generate();
@@ -4973,7 +4976,11 @@ export async function Generate(
                 });
             }
         } else {
-            return await sendGenerationRequest(type, generate_data, { jsonSchema });
+            return await sendGenerationRequest(type, generate_data, {
+                jsonSchema,
+                itemized: additionalPromptStuff,
+                depth,
+            });
         }
     }
 
@@ -5142,6 +5149,7 @@ export async function Generate(
     /**
      * Exception handler for finishGenerating
      * @param {Error|object} exception Error or response JSON
+     * @returns {never}
      * @throws {Error|object} Re-throws the exception
      */
     function onError(exception) {
@@ -5371,7 +5379,7 @@ export async function sendMessageAsUser(
     };
 
     if (power_user.message_token_count_enabled) {
-        message.extra.token_count = await getTokenCountAsync(message.mes, 0);
+        message.extra.token_count = getTokenCount(message.mes);
     }
 
     // Lock user avatar to a persona.
@@ -5433,7 +5441,7 @@ export function getMaxPromptTokens(overrideResponseLength = null) {
         overrideResponseLength = null;
     }
 
-    return getMaxContextTokens() - (overrideResponseLength || getMaxResponseTokens());
+    return getInputBudget(overrideResponseLength || getMaxResponseTokens());
 }
 
 function parseTokenCounts(counts, thisPromptBits) {
@@ -5446,18 +5454,18 @@ function parseTokenCounts(counts, thisPromptBits) {
             .filter((x) => !Number.isNaN(x))
             .reduce((acc, val) => acc + val, 0);
     }
-    const total = getSum(Object.values(counts));
+    const total = getSum(...Object.values(counts));
 
     thisPromptBits.push({
-        oaiStartTokens: counts?.start + counts?.controlPrompts || 0,
+        oaiStartTokens: getSum(counts.start, counts.controlPrompts),
         oaiPromptTokens:
             getSum(counts?.prompt, counts?.charDescription, counts?.charPersonality, counts?.scenario) || 0,
         oaiBiasTokens: counts?.bias || 0,
         oaiNudgeTokens: counts?.nudge || 0,
         oaiJailbreakTokens: counts?.jailbreak || 0,
         oaiImpersonateTokens: counts?.impersonate || 0,
-        oaiExamplesTokens: counts?.dialogueExamples + counts?.examples || 0,
-        oaiConversationTokens: counts?.conversation + counts?.chatHistory || 0,
+        oaiExamplesTokens: getSum(counts.dialogueExamples, counts.examples),
+        oaiConversationTokens: getSum(counts.conversation, counts.chatHistory),
         oaiNsfwTokens: counts?.nsfw || 0,
         oaiMainTokens: counts?.main || 0,
         oaiTotalTokens: total,
@@ -5561,6 +5569,8 @@ function setInContextMessages(msgInContextCount, type) {
 
 /**
  * @typedef {object} AdditionalRequestOptions
+ * @property {object} [itemized]
+ * @property {number} [depth]
  * @property {JsonSchema} [jsonSchema]
  */
 
@@ -6013,7 +6023,7 @@ export async function saveReply({
             await processImageAttachment(lastMessage, { imageUrls });
             if (power_user.message_token_count_enabled) {
                 const tokenCountText = (reasoning || '') + lastMessage.mes;
-                lastMessage.extra.token_count = await getTokenCountAsync(tokenCountText, 0);
+                lastMessage.extra.token_count = getTokenCount(tokenCountText);
             }
             const chat_id = chat.length - 1;
             !fromStreaming && (await eventSource.emit(event_types.MESSAGE_RECEIVED, chat_id, type));
@@ -6040,7 +6050,7 @@ export async function saveReply({
         await processImageAttachment(lastMessage, { imageUrls });
         if (power_user.message_token_count_enabled) {
             const tokenCountText = (reasoning || '') + lastMessage.mes;
-            lastMessage.extra.token_count = await getTokenCountAsync(tokenCountText, 0);
+            lastMessage.extra.token_count = getTokenCount(tokenCountText);
         }
         const chat_id = chat.length - 1;
         !fromStreaming && (await eventSource.emit(event_types.MESSAGE_RECEIVED, chat_id, type));
@@ -6064,7 +6074,7 @@ export async function saveReply({
         // We don't know if the reasoning duration extended, so we don't update it here on purpose.
         if (power_user.message_token_count_enabled) {
             const tokenCountText = (reasoning || '') + lastMessage.mes;
-            lastMessage.extra.token_count = await getTokenCountAsync(tokenCountText, 0);
+            lastMessage.extra.token_count = getTokenCount(tokenCountText);
         }
         const chat_id = chat.length - 1;
         !fromStreaming && (await eventSource.emit(event_types.MESSAGE_RECEIVED, chat_id, type));
@@ -6093,7 +6103,7 @@ export async function saveReply({
 
         if (power_user.message_token_count_enabled) {
             const tokenCountText = (reasoning || '') + newMessage.mes;
-            newMessage.extra.token_count = await getTokenCountAsync(tokenCountText, 0);
+            newMessage.extra.token_count = getTokenCount(tokenCountText);
         }
 
         if (selected_group) {
@@ -7168,6 +7178,9 @@ export async function getSettings(initLoaderHandle = null) {
         refreshSwipeButtons();
 
         // OpenAI
+        const bias = removeLogitBias(settings.oai_settings ?? settings);
+        const hadPadding = Object.hasOwn(settings.power_user ?? {}, 'token_padding');
+        if (hadPadding) delete settings.power_user.token_padding;
         loadOpenAISettings(data, settings.oai_settings ?? settings);
 
         // Load power user settings
@@ -7231,6 +7244,11 @@ export async function getSettings(initLoaderHandle = null) {
                 { timeOut: 15000 },
             );
         }
+        if (bias.notice) {
+            toastr.info(
+                t`Logit bias was removed. Use prompt instructions, regex scripts or your server's banned strings instead.`,
+            );
+        }
         if (layout.notice) {
             eventSource.once(event_types.APP_READY, () => {
                 toastr.info(
@@ -7240,7 +7258,7 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        if (speech.changed || translation.changed || layout.changed) {
+        if (speech.changed || translation.changed || layout.changed || bias.changed || hadPadding) {
             saveSettingsDebounced();
         }
 
@@ -8652,8 +8670,6 @@ export async function saveChatConditional() {
             await saveChat();
         }
 
-        // Save token and prompts cache to IndexedDB storage
-        saveTokenCache();
         saveItemizedPrompts(getCurrentChatId());
     } catch (error) {
         console.error('Error saving chat', error);
@@ -9594,7 +9610,7 @@ export async function swipe(
                 }
 
                 const tokenCountText = (chat[mesId]?.extra?.reasoning || '') + chat[mesId].mes;
-                const tokenCount = await getTokenCountAsync(tokenCountText, 0);
+                const tokenCount = getTokenCount(tokenCountText);
                 chat[mesId].extra.token_count = tokenCount;
                 thisMesDiv.find('.tokenCounterDisplay').text(`${tokenCount}t`);
             }
@@ -10320,7 +10336,7 @@ function addDebugFunctions() {
             }
 
             const tokenCountText = (message?.extra?.reasoning || '') + message.mes;
-            message.extra.token_count = await getTokenCountAsync(tokenCountText, 0);
+            message.extra.token_count = getTokenCount(tokenCountText);
         }
 
         await saveChatConditional();

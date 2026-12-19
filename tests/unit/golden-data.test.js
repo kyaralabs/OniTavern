@@ -12,7 +12,7 @@ import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import extract from 'png-chunks-extract';
 
-import { migrateMovingUISettings } from '../../public/scripts/removed-sources.js';
+import { migrateMovingUISettings, removeLogitBias } from '../../public/scripts/removed-sources.js';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 import { diffDataStates, expectJsonSnapshot, normalizeVolatile, readDataState } from '../util/data-state.js';
 
@@ -46,7 +46,8 @@ const STARTUP_CHANGES = {
  * What exactly changes is in expected/roundtrip-changes.json.
  */
 const ROUNDTRIP_CHANGES = {
-    'settings.json': 'the browser drops the three retired MovingUI settings',
+    'settings.json': 'the browser drops MovingUI, token padding and logit bias',
+    'OpenAI Settings/Golden Preset.json': 'the browser drops logit bias from presets',
     // merge-attributes merges its request body, {avatar}, into the card, so the legacy `avatar` field ('none')
     // becomes the file name. It reads the ccv3 chunk when there is one, and writes the same data to both chunks.
     'characters/Mira.png': 'avatar field set to the file name; a ccv3 chunk is added',
@@ -259,13 +260,17 @@ describe('golden data', { shuffle: false }, () => {
         expect(roundtrip.settings).toBe(settings.settings);
         const saved = JSON.parse(roundtrip.settings);
         expect(migrateMovingUISettings(saved.power_user)).toEqual({ changed: true, notice: false });
+        expect(removeLogitBias(saved.oai_settings)).toEqual({ changed: true, notice: false });
+        delete saved.power_user.token_padding;
         await api.postJson('/api/settings/save', saved);
 
         for (const [index, name] of settings.openai_setting_names.entries()) {
+            const preset = JSON.parse(settings.openai_settings[index]);
+            removeLogitBias(preset);
             await api.postJson('/api/presets/save', {
                 apiId: 'openai',
                 name,
-                preset: JSON.parse(settings.openai_settings[index]),
+                preset,
             });
         }
 

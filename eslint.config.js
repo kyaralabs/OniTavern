@@ -11,7 +11,6 @@ export default [
             'public/scripts/extensions/third-party/**',
             'public/scripts/extensions/quick-reply/lib/**',
             'public/scripts/extensions/tts/lib/pcm-processor.js',
-            'src/tokenizers/**',
             'plugins/**',
             'backups/**',
             'data/**',

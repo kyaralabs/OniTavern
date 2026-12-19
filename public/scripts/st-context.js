@@ -100,7 +100,7 @@ import {
 import { SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { tag_map, tags, importTags } from './tags.js';
-import { tokenizers, getTextTokens, getTokenCount, getTokenCountAsync, getTokenizerModel } from './tokenizers.js';
+import { getTokenCount } from './tokenizers.js';
 import { ToolManager } from './tool-calling.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { timestampToMoment, uuidv4, importFromExternalUrl } from './utils.js';
@@ -166,11 +166,7 @@ export function getContext() {
         sendStreamingRequest,
         sendGenerationRequest,
         stopGeneration,
-        tokenizers,
-        getTextTokens,
-        /** @deprecated Use getTokenCountAsync instead */
         getTokenCount,
-        getTokenCountAsync,
         extensionPrompts: extension_prompts,
         setExtensionPrompt,
         updateChatMetadata,
@@ -221,7 +217,6 @@ export function getContext() {
         mainApi: main_api,
         extensionSettings: extension_settings,
         ModuleWorkerWrapper,
-        getTokenizerModel,
         generateQuietPrompt,
         generateRaw,
         generateRawData,

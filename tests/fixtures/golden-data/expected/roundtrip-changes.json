@@ -1,4 +1,10 @@
 {
+    "OpenAI Settings/Golden Preset.json": [
+        {
+            "path": "value.bias_preset_selected",
+            "removed": "Default (none)"
+        }
+    ],
     "OpenAI Settings/Legacy 1.9.json": [
         {
             "path": "format",
@@ -421,6 +427,10 @@
     ],
     "settings.json": [
         {
+            "path": "value.power_user.token_padding",
+            "removed": 64
+        },
+        {
             "path": "value.power_user.movingUI",
             "removed": false
         },
@@ -431,6 +441,38 @@
         {
             "path": "value.power_user.movingUIPreset",
             "removed": "Default"
+        },
+        {
+            "path": "value.oai_settings.bias_preset_selected",
+            "removed": "Default (none)"
+        },
+        {
+            "path": "value.oai_settings.bias_presets",
+            "removed": {
+                "Default (none)": [],
+                "Anti-bond": [
+                    {
+                        "id": "<uuid>",
+                        "text": " bond",
+                        "value": -50
+                    },
+                    {
+                        "id": "<uuid>",
+                        "text": " future",
+                        "value": -50
+                    },
+                    {
+                        "id": "<uuid>",
+                        "text": " bonding",
+                        "value": -50
+                    },
+                    {
+                        "id": "<uuid>",
+                        "text": " connection",
+                        "value": -25
+                    }
+                ]
+            }
         }
     ],
     "worlds/Old Atlas.json": [

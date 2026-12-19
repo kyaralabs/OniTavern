@@ -7,6 +7,7 @@
  * See golden/README.md.
  */
 import fs from 'node:fs';
+import { MockServer } from '../util/mock-server.js';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
@@ -164,4 +165,37 @@ test.describe('prompt snapshots', () => {
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
         });
     }
+});
+
+test('a required prompt that cannot fit stops the group queue', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (s) => {
+        s.oai_settings.openai_max_context = 4096;
+    });
+    await openGoldenApp(page);
+    await page.evaluate(async () => {
+        const { openGroupById } = await import('/scripts/group-chats.js');
+        await openGroupById('1735689600000');
+    });
+    await sendMessage(page, 'word '.repeat(4500));
+    await expect(page.locator('.toast-error').filter({ hasText: 'your latest message' })).toBeVisible();
+    await page.waitForFunction(async () => !(await import('/scripts/group-chats.js')).is_group_generating);
+    await expect(page.locator('#send_but')).toBeVisible();
+    expect(mock.generations).toHaveLength(0);
+});
+
+test('a historical tool exchange stays intact on the only retry', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url);
+    await openGoldenApp(page);
+    await openCharacter(page, 'Mira.png', 'Mira - 2025-06-01@18h30m00s');
+    mock.chatHandler = (_body, res) =>
+        MockServer.sendJson(res, 400, { error: { message: 'maximum context length exceeded' } });
+    await sendMessage(page, 'Has the tide turned?');
+    await expect(page.locator('.toast-error').filter({ hasText: 'Lower the context size' })).toBeVisible();
+    expect(mock.generations).toHaveLength(2);
+    const [first, second] = mock.generations.map((r) => r.body.messages);
+    expect(second.length).toBeLessThan(first.length);
+    const call = second.findIndex((m) => m.tool_calls);
+    expect(call).toBeGreaterThanOrEqual(0);
+    expect(second[call + 1].tool_call_id).toBe(second[call].tool_calls[0].id);
+    expect(second.at(-1)).toEqual(first.at(-1));
 });

@@ -251,7 +251,6 @@ export const AZURE_OPENAI_KEYS = [
     'max_tokens',
     'max_completion_tokens',
     'stream',
-    'logit_bias',
     'stop',
     'n',
     'logprobs',

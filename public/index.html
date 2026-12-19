@@ -875,46 +875,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="range-block m-t-1" data-source="openai,aimlapi,openrouter,custom,electronhub,azure_openai,chutes">
-                                    <div id="logit_bias_openai" class="range-block-title openai_restorable" data-i18n="Logit Bias">
-                                        Logit Bias
-                                    </div>
-                                    <div class="toggle-description justifyLeft">
-                                        <span data-i18n="Helps to ban or reenforce the usage of certain words">Helps to ban or reinforce the usage of certain tokens.</span>
-                                        <span data-i18n="Confirm token parsing with">Confirm token parsing with</span>
-                                        <a target="_blank" href="https://platform.openai.com/tokenizer/" data-i18n="Tokenizer">Tokenizer</a>.
-                                    </div>
-                                    <div class="openai_logit_bias_preset_form">
-                                        <select id="openai_logit_bias_preset">
-                                        </select>
-                                        <i title="New preset" id="openai_logit_bias_new_preset" class="menu_button fa-solid fa-plus" data-i18n="[title]New preset"></i>
-                                        <i title="Import preset" id="openai_logit_bias_import_preset" class="menu_button fa-solid fa-file-import" data-i18n="[title]Import preset"></i>
-                                        <i title="Export preset" id="openai_logit_bias_export_preset" class="menu_button fa-solid fa-file-export" data-i18n="[title]Export preset"></i>
-                                        <i title="Delete preset" id="openai_logit_bias_delete_preset" class="menu_button fa-solid fa-trash-can" data-i18n="[title]Delete preset"></i>
-                                        <input id="openai_logit_bias_import_file" type="file" accept=".json" hidden />
-                                    </div>
-                                    <div class="inline-drawer wide100p">
-                                        <div class="inline-drawer-toggle inline-drawer-header">
-                                            <b data-i18n="View / Edit bias preset">View / Edit bias preset</b>
-                                            <div class="fa-solid fa-circle-chevron-down inline-drawer-icon down"></div>
-                                        </div>
-                                        <div class="inline-drawer-content">
-                                            <div id="openai_logit_bias_new_entry" class="menu_button wide100p flex-container justifyCenter" data-i18n="Add bias entry">
-                                                Add bias entry
-                                            </div>
-                                            <div class="openai_logit_bias_list" no_items_text="No items" data-i18n="[no_items_text]openai_logit_bias_no_items"></div>
-                                            <div class="m-t-1">
-                                                <small>
-                                                    <i class="fa-solid fa-lightbulb"></i>
-                                                    &nbsp;
-                                                    <span data-i18n="Most tokens have a leading space.">
-                                                        Most tokens have a leading space.
-                                                    </span>
-                                                </small>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
                                 <div class="range-block m-b-1">
                                     <div id="completion_prompt_manager"></div>
                                 </div>
@@ -983,7 +943,7 @@
                                     </span>
                                     <br>
                                 </div>
-                                <div class="openai_logit_bias_preset_form">
+                                <div class="openai_preset_form">
                                     <select id="openai_proxy_preset">
                                     </select>
                                     <i id="save_proxy" class="menu_button fa-solid fa-save" title="Save Proxy" data-i18n="[title]Save Proxy"></i>
@@ -2183,17 +2143,6 @@
                             </label>
                         </div>
 
-                        <!-- Token padding still matters: getTokenCountAsync() in scripts/tokenizers.js estimates any count asked with this padding. -->
-                        <div name="tokenizerSettingsBlock">
-                            <div class="range-block flex-container flexnowrap" name="tokenPaddingBlock">
-                                <div class="range-block-title justifyLeft">
-                                    <small data-i18n="Token Padding">
-                                        Token Padding
-                                    </small>
-                                </div>
-                                <input id="token_padding" class="text_pole textarea_compact" type="number" min="-2048" max="2048" step="1" />
-                            </div>
-                        </div>
                     </div>
                     <div id="SystemPromptColumn" class="flex-container flexNoGap flexFlowColumn flex1">
                         <div>
@@ -4797,14 +4746,6 @@
                 <span class="tag_name"></span>
                 <i class="fa-solid fa-circle-xmark tag_remove"></i>
             </span>
-        </div>
-        <div id="openai_logit_bias_template" class="template_element">
-            <div class="openai_logit_bias_form">
-                <span class="drag-handle">☰</span>
-                <input class="openai_logit_bias_text text_pole" data-i18n="[placeholder]Text or token ids" placeholder="Text or [token ids]" />
-                <input class="openai_logit_bias_value text_pole" type="number" min="-100" value="0" max="100" />
-                <i class="menu_button fa-solid fa-xmark openai_logit_bias_remove"></i>
-            </div>
         </div>
         <div id="completion_prompt_manager_popup" class="drawer-content" style="display:none;">
             <div id="completion_prompt_manager_popup_inspect">

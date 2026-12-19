@@ -16,7 +16,6 @@ POST /api/avatars/get: empty 200, texts 200, numbers 200, addresses 200, no toke
 POST /api/avatars/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/azure/generate: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
 POST /api/azure/list: empty 400, texts 500 (asked 1), numbers 500 (asked 1), addresses 500 (asked 1), no token 403
-POST /api/backends/chat-completions/bias: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/chat-completions/generate: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/backends/chat-completions/multimodal-models/aimlapi: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
 POST /api/backends/chat-completions/multimodal-models/chutes: empty 200 (asked 1), texts 200 (asked 1), numbers 200 (asked 1), addresses 200 (asked 1), no token 403
@@ -206,35 +205,6 @@ POST /api/stats/recreate: empty 200, texts 200, numbers 200, addresses 200, no t
 POST /api/stats/update: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/themes/delete: empty 400, texts 404, numbers 404, addresses 404, no token 403
 POST /api/themes/save: empty 400, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/claude/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/claude/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/command-a/decode: empty 200 (asked 1), texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/command-a/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/command-r/decode: empty 200 (asked 1), texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/command-r/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/deepseek/decode: empty 200 (asked 1), texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/deepseek/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/gemma/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/gemma/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/gpt2/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/gpt2/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/jamba/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/jamba/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/llama/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/llama/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/llama3/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/llama3/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/mistral/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/mistral/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/nemo/decode: empty 200 (asked 1), texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/nemo/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/openai/count: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/openai/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/openai/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/qwen2/decode: empty 200 (asked 1), texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/qwen2/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/yi/decode: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/tokenizers/yi/encode: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/users/backup: empty 400, texts 404, numbers 400, addresses 404, no token 403
 POST /api/users/change-avatar: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/users/change-name: empty 400, texts 404, numbers 404, addresses 404, no token 403

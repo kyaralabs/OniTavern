@@ -296,9 +296,6 @@ extensions:
   # Enable UI extensions
   enabled: true
 
-# Additional model tokenizers can be downloaded on demand.
-# Disabling will fallback to another locally available tokenizer.
-enableDownloadableTokenizers: true
 # -- OPENAI CONFIGURATION --
 # A placeholder message to use in strict prompt post-processing mode when the prompt doesn't start with a user message
 promptPlaceholder: '[Start a new chat]'

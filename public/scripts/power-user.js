@@ -106,7 +106,6 @@ export const persona_description_positions = _persona_description_positions;
 
 export const power_user = {
     charListGrid: false,
-    token_padding: 64,
     collapse_newlines: false,
     pin_examples: false,
     strip_examples: false,
@@ -1204,7 +1203,6 @@ export async function loadPowerUserSettings(settings, data) {
     $(`#chat_display option[value=${power_user.chat_display}]`).prop('selected', true).trigger('change');
     $(`#toastr_position option[value=${power_user.toastr_position}]`).prop('selected', true).trigger('change');
     $('#chat_width_slider').val(power_user.chat_width);
-    $('#token_padding').val(power_user.token_padding);
     $('#aux_field').val(power_user.aux_field);
     $('#tag_import_setting').val(power_user.tag_import_setting);
 
@@ -2510,11 +2508,6 @@ jQuery(() => {
     $('#allow_name2_display').on('input', function () {
         power_user.allow_name2_display = !!$(this).prop('checked');
         reloadCurrentChat();
-        saveSettingsDebounced();
-    });
-
-    $('#token_padding').on('input', function () {
-        power_user.token_padding = Number($(this).val());
         saveSettingsDebounced();
     });
 

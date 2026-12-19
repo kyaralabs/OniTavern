@@ -235,3 +235,12 @@ export function migrateTtsProvider(tts) {
 
     return { changed, removedProvider, notice };
 }
+
+/** Strip retired Chat Completion settings from the active settings or a preset. */
+export function removeLogitBias(settings) {
+    const selected = settings.bias_preset_selected;
+    const changed = Object.hasOwn(settings, 'bias_presets') || Object.hasOwn(settings, 'bias_preset_selected');
+    delete settings.bias_presets;
+    delete settings.bias_preset_selected;
+    return { changed, notice: Boolean(selected && selected !== 'Default (none)') };
+}

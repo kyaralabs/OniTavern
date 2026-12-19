@@ -31,6 +31,7 @@ test.describe('/lib.js', () => {
             css: 'object',
             default: 'object',
             droll: 'object',
+            estimateTokenCount: 'function',
             gzip: 'function',
             gzipSync: 'function',
             hljs: 'object',
@@ -43,6 +44,7 @@ test.describe('/lib.js', () => {
             seedrandom: 'function',
             sha256: 'function',
             showdown: 'object',
+            sliceByTokens: 'function',
             slideToggle: 'function',
             yaml: 'object',
         });

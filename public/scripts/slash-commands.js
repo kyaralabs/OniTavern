@@ -97,7 +97,7 @@ import {
     playMessageSound,
     power_user,
 } from './power-user.js';
-import { decodeTextTokens, getFriendlyTokenizerName, getTextTokens, getTokenCountAsync } from './tokenizers.js';
+import { getTokenCount, trimTokens } from './tokenizers.js';
 import {
     debounce,
     delay,
@@ -3070,14 +3070,14 @@ export function initDefaultSlashCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'tokens',
-            callback: async (_, text) => {
+            callback: (_, text) => {
                 if (text instanceof SlashCommandClosure || Array.isArray(text))
                     throw new Error(t`Unnamed argument cannot be a closure for command /tokens`);
-                return String(await getTokenCountAsync(text));
+                return String(getTokenCount(text));
             },
             returns: t`number of tokens`,
             unnamedArgumentList: [new SlashCommandArgument(t`text`, [ARGUMENT_TYPE.STRING], true)],
-            helpString: t`Counts the number of tokens in the provided text.`,
+            helpString: t`Estimates the number of tokens in the provided text.`,
         }),
     );
     SlashCommandParser.addCommandObject(
@@ -4122,7 +4122,7 @@ function trimEndCallback(_, value) {
     return trimToEndSentence(value);
 }
 
-async function trimTokensCallback(arg, value) {
+function trimTokensCallback(arg, value) {
     if (!value) {
         console.warn('WARN: No argument provided for /trimtokens command');
         return '';
@@ -4139,36 +4139,7 @@ async function trimTokensCallback(arg, value) {
         return '';
     }
 
-    const direction = arg.direction || 'end';
-    const tokenCount = await getTokenCountAsync(value);
-
-    // Token count is less than the limit, do nothing
-    if (tokenCount <= limit) {
-        return value;
-    }
-
-    const { tokenizerName, tokenizerId } = getFriendlyTokenizerName();
-    console.debug('Requesting tokenization for /trimtokens command', tokenizerName);
-
-    try {
-        const textTokens = getTextTokens(tokenizerId, value);
-
-        if (!Array.isArray(textTokens) || !textTokens.length) {
-            console.warn('WARN: No tokens returned for /trimtokens command, falling back to estimation');
-            const percentage = limit / tokenCount;
-            const trimIndex = Math.floor(value.length * percentage);
-            const trimmedText =
-                direction === 'start' ? value.substring(trimIndex) : value.substring(0, value.length - trimIndex);
-            return trimmedText;
-        }
-
-        const sliceTokens = direction === 'start' ? textTokens.slice(0, limit) : textTokens.slice(-limit);
-        const { text } = decodeTextTokens(tokenizerId, sliceTokens);
-        return text;
-    } catch (error) {
-        console.warn('WARN: Tokenization failed for /trimtokens command, returning original', error);
-        return value;
-    }
+    return trimTokens(value, limit, arg.direction === 'start');
 }
 
 /**
@@ -6765,7 +6736,7 @@ function setPromptEntryCallback(args, targetState) {
 
     identifiersList.forEach((promptID) => {
         const promptOrderEntry = promptManager.getPromptOrderEntry(promptManager.activeCharacter, promptID);
-        const counts = promptManager.tokenHandler.getCounts();
+        const counts = promptManager.tokenCounts;
 
         counts[promptID] = null;
         promptOrderEntry.enabled = getPromptOrderEntryState(promptOrderEntry);

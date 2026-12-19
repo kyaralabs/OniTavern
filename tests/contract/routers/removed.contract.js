@@ -2,9 +2,27 @@ import { describe, expect, test } from 'vitest';
 import { usePair } from '../util/pair.js';
 
 describe('routes retired since the reference commit', () => {
-    const servers = usePair();
+    const servers = usePair({ config: { enableDownloadableTokenizers: false } });
 
     test.for([
+        ['/api/backends/chat-completions/bias', 400],
+        ['/api/tokenizers/openai/count', 200],
+        ...[
+            'openai',
+            'gpt2',
+            'llama',
+            'llama3',
+            'gemma',
+            'mistral',
+            'jamba',
+            'claude',
+            'yi',
+            'qwen2',
+            'command-a',
+            'command-r',
+            'nemo',
+            'deepseek',
+        ].flatMap((model) => ['encode', 'decode'].map((action) => ['/api/tokenizers/' + model + '/' + action, 200])),
         ['/api/openai/transcribe-audio', 400],
         ['/api/openai/chutes/transcribe-audio', 400],
         ['/api/openai/groq/transcribe-audio', 400],

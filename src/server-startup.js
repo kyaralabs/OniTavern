@@ -14,7 +14,6 @@ import { router as themesRouter } from './endpoints/themes.js';
 import { router as openAiRouter } from './endpoints/openai.js';
 import { router as googleRouter } from './endpoints/google.js';
 import { router as anthropicRouter } from './endpoints/anthropic.js';
-import { router as tokenizersRouter } from './endpoints/tokenizers.js';
 import { router as presetsRouter } from './endpoints/presets.js';
 import { router as secretsRouter } from './endpoints/secrets.js';
 import { router as thumbnailRouter } from './endpoints/thumbnails.js';
@@ -79,7 +78,6 @@ export function setupPrivateEndpoints(app) {
     use('/api/openai', openAiRouter);
     use('/api/google', googleRouter);
     use('/api/anthropic', anthropicRouter);
-    use('/api/tokenizers', tokenizersRouter);
     use('/api/presets', presetsRouter);
     use('/api/secrets', secretsRouter);
     use('/thumbnail', thumbnailRouter);

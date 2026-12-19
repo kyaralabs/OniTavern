@@ -58,15 +58,6 @@ import {
 } from '../../prompt-converters.js';
 
 import { readSecret, SECRET_KEYS } from '../secrets.js';
-import {
-    getTokenizerModel,
-    getSentencepiceTokenizer,
-    getTiktokenTokenizer,
-    sentencepieceTokenizers,
-    TEXT_COMPLETION_MODELS,
-    webTokenizers,
-    getWebTokenizer,
-} from '../tokenizers.js';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
 import { getCookieSecret } from '../../users.js';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.js';
@@ -479,7 +470,7 @@ async function sendClaudeRequest(request, response) {
                         `Claude API returned error: ${generateResponse.status} ${generateResponse.statusText}\n${generateResponseText}\n${divider}`,
                     ),
                 );
-                return response.status(500).send({ error: true });
+                return response.status(500).send(tryParse(generateResponseText) ?? { error: generateResponseText });
             }
 
             /** @type {any} */
@@ -827,7 +818,7 @@ async function sendMakerSuiteRequest(request, response) {
                 console.warn(
                     `${apiName} API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
 
@@ -936,7 +927,7 @@ async function sendAI21Request(request, response) {
                 console.warn(
                     `AI21 API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1025,7 +1016,7 @@ async function sendMistralAIRequest(request, response) {
                 console.warn(
                     `MistralAI API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1122,7 +1113,7 @@ async function sendCohereRequest(request, response) {
                 console.warn(
                     `Cohere API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1238,7 +1229,7 @@ async function sendDeepSeekRequest(request, response) {
                 console.warn(
                     `DeepSeek API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1347,7 +1338,7 @@ async function sendXaiRequest(request, response) {
                 console.warn(
                     `xAI API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1450,7 +1441,7 @@ async function sendAimlapiRequest(request, response) {
                 console.warn(
                     `AI/ML API returned error: ${generateResponse.status} ${generateResponse.statusText} ${errorText}`,
                 );
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1533,7 +1524,6 @@ async function sendElectronHubRequest(request, response) {
             frequency_penalty: request.body.frequency_penalty,
             top_p: request.body.top_p,
             top_k: request.body.top_k,
-            logit_bias: request.body.logit_bias,
             seed: request.body.seed,
             ...bodyParams,
         };
@@ -1558,7 +1548,7 @@ async function sendElectronHubRequest(request, response) {
             if (!generateResponse.ok) {
                 const errorText = await generateResponse.text();
                 console.warn('Electron Hub returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1631,7 +1621,6 @@ async function sendChutesRequest(request, response) {
             seed: request.body.seed,
             stop: request.body.stop,
             reasoning_effort: request.body.reasoning_effort,
-            logit_bias: request.body.logit_bias,
             ...bodyParams,
         };
 
@@ -1655,7 +1644,7 @@ async function sendChutesRequest(request, response) {
             if (!generateResponse.ok) {
                 const errorText = await generateResponse.text();
                 console.warn('Chutes returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1736,7 +1725,7 @@ async function sendMinimaxRequest(request, response) {
             if (!generateResponse.ok) {
                 const errorText = await generateResponse.text();
                 console.warn('MiniMax returned error: ', errorText);
-                const errorJson = tryParse(errorText) ?? { error: true };
+                const errorJson = tryParse(errorText) ?? { error: errorText };
                 return response.status(500).send(errorJson);
             }
             const generateResponseJson = await generateResponse.json();
@@ -1837,7 +1826,9 @@ async function sendAzureOpenAIRequest(request, response) {
         }
 
         const text = await fetchResponse.text();
-        const data = tryParse(text) || { error: { message: fetchResponse.statusText || 'Unknown error occurred' } };
+        const data = tryParse(text) || {
+            error: { message: text || fetchResponse.statusText || 'Unknown error occurred' },
+        };
         return response.status(500).send(data);
     } catch (error) {
         const message =
@@ -1847,6 +1838,34 @@ async function sendAzureOpenAIRequest(request, response) {
         return response.status(500).send({ error: { message, ...error } });
     }
 }
+
+const TEXT_COMPLETION_MODELS = [
+    'gpt-3.5-turbo-instruct',
+    'gpt-3.5-turbo-instruct-0914',
+    'text-davinci-003',
+    'text-davinci-002',
+    'text-davinci-001',
+    'text-curie-001',
+    'text-babbage-001',
+    'text-ada-001',
+    'code-davinci-002',
+    'code-davinci-001',
+    'code-cushman-002',
+    'code-cushman-001',
+    'text-davinci-edit-001',
+    'code-davinci-edit-001',
+    'text-embedding-ada-002',
+    'text-similarity-davinci-001',
+    'text-similarity-curie-001',
+    'text-similarity-babbage-001',
+    'text-similarity-ada-001',
+    'text-search-davinci-doc-001',
+    'text-search-curie-doc-001',
+    'text-search-babbage-doc-001',
+    'text-search-ada-doc-001',
+    'code-search-babbage-code-001',
+    'code-search-ada-code-001',
+];
 
 export const router = express.Router();
 
@@ -2275,89 +2294,6 @@ router.post('/status', async function (request, statusResponse) {
         } else {
             statusResponse.end();
         }
-    }
-});
-
-router.post('/bias', async function (request, response) {
-    if (!request.body || !Array.isArray(request.body)) return response.sendStatus(400);
-
-    try {
-        const result = {};
-        const model = getTokenizerModel(String(request.query.model || ''));
-
-        // no bias for claude
-        if (model == 'claude') {
-            return response.send(result);
-        }
-
-        let encodeFunction;
-
-        if (sentencepieceTokenizers.includes(model)) {
-            const tokenizer = getSentencepiceTokenizer(model);
-            const instance = await tokenizer?.get();
-            if (!instance) {
-                console.error('Tokenizer not initialized:', model);
-                return response.send({});
-            }
-            encodeFunction = (text) => new Uint32Array(instance.encodeIds(text));
-        } else if (webTokenizers.includes(model)) {
-            const tokenizer = getWebTokenizer(model);
-            const instance = await tokenizer?.get();
-            if (!instance) {
-                console.warn('Tokenizer not initialized:', model);
-                return response.send({});
-            }
-            encodeFunction = (text) => new Uint32Array(instance.encode(text));
-        } else {
-            const tokenizer = getTiktokenTokenizer(model);
-            encodeFunction = tokenizer.encode.bind(tokenizer);
-        }
-
-        for (const entry of request.body) {
-            if (!entry || !entry.text) {
-                continue;
-            }
-
-            try {
-                const tokens = getEntryTokens(entry.text, encodeFunction);
-
-                for (const token of tokens) {
-                    result[token] = entry.value;
-                }
-            } catch {
-                console.warn('Tokenizer failed to encode:', entry.text);
-            }
-        }
-
-        // not needed for cached tokenizers
-        //tokenizer.free();
-        return response.send(result);
-
-        /**
-         * Gets tokenids for a given entry
-         * @param {string} text Entry text
-         * @param {(string) => Uint32Array} encode Function to encode text to token ids
-         * @returns {Uint32Array} Array of token ids
-         */
-        function getEntryTokens(text, encode) {
-            // Get raw token ids from JSON array
-            if (text.trim().startsWith('[') && text.trim().endsWith(']')) {
-                try {
-                    const json = JSON.parse(text);
-                    if (Array.isArray(json) && json.every((x) => typeof x === 'number')) {
-                        return new Uint32Array(json);
-                    }
-                } catch {
-                    // ignore
-                }
-            }
-
-            // Otherwise, get token ids from tokenizer
-            return encode(text);
-        }
-    } catch (error) {
-        console.error(error);
-        return response.send({});
     }
 });
 
@@ -2835,7 +2771,6 @@ router.post('/generate', async function (request, response) {
             top_p: request.body.top_p,
             top_k: request.body.top_k,
             stop: isTextCompletion === false ? request.body.stop : undefined,
-            logit_bias: request.body.logit_bias,
             seed: request.body.seed,
             n: request.body.n,
             ...bodyParams,
@@ -2880,6 +2815,7 @@ router.post('/generate', async function (request, response) {
             const message =
                 (typeof providerError === 'string' ? providerError : providerError?.message) ||
                 errorData?.message ||
+                (!errorData && responseText) ||
                 fetchResponse.statusText ||
                 'Unknown error occurred';
             const quota_error = fetchResponse.status === 429 && errorData?.error?.type === 'insufficient_quota';
