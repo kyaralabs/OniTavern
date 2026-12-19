@@ -66,7 +66,7 @@ function readSource(c) {
  * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
  * @returns {Promise<number[][]>} - The array of vectors for the texts
  */
-async function getBatchVector(source, sourceSettings, texts, isQuery, directories) {
+async function requestEmbeddings(source, sourceSettings, texts, isQuery, directories) {
     switch (source) {
         case 'nomicai':
             return getNomicAIBatchVector(texts, source, directories);
@@ -102,6 +102,19 @@ async function getBatchVector(source, sourceSettings, texts, isQuery, directorie
             return texts.map((text) => sourceSettings.embeddings[text]);
         default:
             throw new Error(`Unknown vector source ${source}`);
+    }
+}
+
+// Only a local index parse error should trigger index recovery.
+/** @type {typeof requestEmbeddings} */
+async function getBatchVector(...args) {
+    try {
+        return await requestEmbeddings(...args);
+    } catch (error) {
+        if (error instanceof SyntaxError) {
+            throw new Error('Invalid JSON from the embedding provider', { cause: error });
+        }
+        throw error;
     }
 }
 
