@@ -2,6 +2,7 @@
  * Add all the libraries that you want to expose to the client here.
  * The server bundles them with esbuild and serves the bundle as /lib.js (src/lib-bundle.js).
  */
+import { estimateTokenCount, sliceByTokens } from 'tokenx';
 import lodash from 'lodash';
 import Fuse from 'fuse.js';
 import DOMPurify from 'dompurify';
@@ -110,6 +111,8 @@ export default {
     gzipSync,
     gzip,
     sha256,
+    estimateTokenCount,
+    sliceByTokens,
 };
 
 export {
@@ -138,5 +141,6 @@ export {
     gzipSync,
     gzip,
     sha256,
+    estimateTokenCount,
+    sliceByTokens,
 };
-export { estimateTokenCount, sliceByTokens } from 'tokenx';

@@ -957,17 +957,6 @@ async function populateChatHistory(
         chatCompletion.reserveBudget(continueMessageCollection);
     }
 
-    const lastChatPrompt = messages[messages.length - 1];
-    const message = new Message('user', oai_settings.send_if_empty, 'emptyUserMessageReplacement');
-    if (
-        lastChatPrompt &&
-        lastChatPrompt.role === 'assistant' &&
-        oai_settings.send_if_empty &&
-        chatCompletion.canAfford(message)
-    ) {
-        chatCompletion.insert(message, 'chatHistory');
-    }
-
     const imageInlining = isImageInliningSupported();
     const videoInlining = isVideoInliningSupported();
     const audioInlining = isAudioInliningSupported();
@@ -980,21 +969,18 @@ async function populateChatHistory(
 
     // Insert chat messages as long as there is budget available
     const chatPool = [...messages].reverse();
-    // Fit depth-zero injections and the latest user turn before pinned examples.
-    const newest = chatPool.findIndex((message) => !message.injected);
-    // Subsequent group members and tool continuations still need the user turn.
-    const requiredEnd =
-        (selected_group && type === 'normal') || chatPool[newest]?.invocations
-            ? chatPool.findIndex((m) => !m.injected && m.role === 'user')
-            : chatPool[newest]?.role === 'user'
-              ? newest
-              : -1;
-    let examplesPending = true;
-    for (let index = 0; index < chatPool.length; index++) {
-        if (index > requiredEnd && power_user.pin_examples && examplesPending) {
-            populateDialogueExamples(prompts, chatCompletion, messageExamples);
-            examplesPending = false;
+    // Protect the most recent user turn, including newer group replies, tool
+    // results and injections. Only then spend spare budget on optional prompts.
+    const requiredEnd = chatPool.findIndex((m) => !m.injected && m.role === 'user');
+    for (let index = 0; index <= chatPool.length; index++) {
+        if (index === requiredEnd + 1) {
+            if (chatPool[0]?.role === 'assistant' && oai_settings.send_if_empty) {
+                const replacement = new Message('user', oai_settings.send_if_empty, 'emptyUserMessageReplacement');
+                if (chatCompletion.canAfford(replacement)) chatCompletion.insertAtEnd(replacement, 'chatHistory');
+            }
+            if (power_user.pin_examples) populateDialogueExamples(prompts, chatCompletion, messageExamples);
         }
+        if (index === chatPool.length) break;
         const chatPrompt = chatPool[index];
 
         // We do not want to mutate the prompt
@@ -1130,7 +1116,7 @@ async function populateChatHistory(
         }
     }
 
-    if (examplesPending) populateDialogueExamples(prompts, chatCompletion, messageExamples);
+    if (!power_user.pin_examples) populateDialogueExamples(prompts, chatCompletion, messageExamples);
 
     // Insert and free new chat
     chatCompletion.freeBudget(newChatMessage);
@@ -3267,7 +3253,9 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
     );
     await eventSource.emit(event_types.CHAT_COMPLETION_SETTINGS_READY, generate_data);
 
-    let canRetry = !depth && !generate_data.messages.some((m) => m.tool_calls || m.role === 'tool');
+    // Historical tool pairs are never marked optional. A live tool
+    // continuation has already had side effects and must not retry.
+    let canRetry = !depth;
 
     // Retry only the transport. Re-entering Generate would replay macros,
     // World Info activation, extension hooks and the user's send.
