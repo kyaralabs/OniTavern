@@ -34,7 +34,7 @@ import { toCardPicture } from '../images.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import { importRisuSprites } from './sprites.ts';
 import { getUserDirectories } from '../users.ts';
-import { getChatInfo } from './chats.js';
+import { getChatInfo } from './chats.ts';
 import { ByafParser } from '../byaf.ts';
 import { CharXParser, persistCharXAssets } from '../charx.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';
