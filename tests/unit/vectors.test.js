@@ -52,3 +52,14 @@ test('multi-search can group matches under a collection named constructor', asyn
     });
     expect(matches).toEqual({ [collectionId]: { hashes: [item.hash], metadata: [item] } });
 });
+
+test('deleting a listed hash removes every matching vector, including hashes stored as strings', async () => {
+    const collection = { ...local, collectionId: 'mixed-hashes' };
+    const items = [11, '11', '012', 13].map((hash, index) => ({ ...item, hash, index }));
+    expect((await api.post('/api/vector/insert', { ...collection, items })).status).toBe(200);
+    expect(await api.postJson('/api/vector/list', collection)).toEqual([11, 11, 12, 13]);
+
+    const response = await api.post('/api/vector/delete', { ...collection, hashes: [11, '12'] });
+    expect(response.status).toBe(200);
+    expect(await api.postJson('/api/vector/list', collection)).toEqual([13]);
+});

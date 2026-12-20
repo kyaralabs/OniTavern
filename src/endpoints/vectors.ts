@@ -282,13 +282,15 @@ async function deleteVectorItems(
     directories: UserDirectoryList,
     collectionId: string,
     settings: SourceSettings,
-    hashes: number[],
+    hashes: ReadonlySet<number>,
 ) {
     await withIndex(directories, collectionId, settings, async (store) => {
-        const items = await store.listItemsByMetadata({ hash: { $in: hashes } });
+        const items = await store.listItems<VectorItem>();
         await store.beginUpdate();
         for (const item of items) {
-            await store.deleteItem(item.id);
+            // Match the numeric hashes returned by list and query, including older string values.
+            const { hash } = item.metadata;
+            if (hashes.has(typeof hash === 'string' ? Number(hash) : hash)) await store.deleteItem(item.id);
         }
         await store.endUpdate();
     });
@@ -447,7 +449,7 @@ router.post('/list', async (c) => {
 router.post('/delete', async (c) => {
     const body = getBody<'POST /api/vector/delete'>(c);
     return withCollection(c, body, async (collectionId, settings) => {
-        const hashes = body.hashes.map(Number);
+        const hashes = new Set(body.hashes.map(Number));
         await deleteVectorItems(getUser(c).directories, collectionId, settings, hashes);
         return sendStatus(c, 200);
     });
