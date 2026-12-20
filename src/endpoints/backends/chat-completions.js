@@ -60,7 +60,7 @@ import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../.
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
 import { getCookieSecret } from '../../users.ts';
-import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.js';
+import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';
 
 const API_OPENAI = 'https://api.openai.com/v1';
 const API_CLAUDE = 'https://api.anthropic.com/v1';

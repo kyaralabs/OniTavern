@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 
-import { createRouter, getBody, send, sendStatus } from '../routing.js';
+import { createRouter, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { trimV1 } from '../util.ts';
 
 /**
@@ -11,18 +12,18 @@ export const router = createRouter();
 
 router.post('/download', async function (c) {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/ollama/download'>(c);
         if (!body.name || !body.api_server) return sendStatus(c, 400);
 
         const name = body.name;
-        const url = String(body.api_server).replace(/\/$/, '');
+        const url = body.api_server.replace(/\/$/, '');
         console.debug('Pulling Ollama model:', name);
 
         const fetchResponse = await fetch(`${url}/api/pull`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                name: name,
+                name,
                 stream: false,
             }),
         });
@@ -42,7 +43,7 @@ router.post('/download', async function (c) {
 
 router.post('/caption-image', async function (c) {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/ollama/caption-image'>(c);
         if (!body.server_url || !body.model) {
             return sendStatus(c, 400);
         }
@@ -67,8 +68,7 @@ router.post('/caption-image', async function (c) {
             return send(c, { error: true }, 500);
         }
 
-        /** @type {any} */
-        const data = await fetchResponse.json();
+        const data = (await fetchResponse.json()) as { response?: string } | null;
         console.debug('Ollama caption response:', data);
 
         const caption = data?.response || '';

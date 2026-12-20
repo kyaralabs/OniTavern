@@ -2,12 +2,16 @@ import fetch from 'node-fetch';
 
 const GOOGLE_MODELS_PAGE_SIZE = 1000;
 
+type GoogleModel = {
+    name?: string;
+    supportedGenerationMethods?: string[];
+};
+
 export class GoogleModelsHttpError extends Error {
-    /**
-     * @param {number} status HTTP status code
-     * @param {string} statusText HTTP status text
-     */
-    constructor(status, statusText) {
+    readonly status: number;
+    readonly statusText: string;
+
+    constructor(status: number, statusText: string) {
         super(`Google AI Studio models endpoint returned ${status} ${statusText}`.trim());
         this.name = 'GoogleModelsHttpError';
         this.status = status;
@@ -16,30 +20,20 @@ export class GoogleModelsHttpError extends Error {
 }
 
 export class GoogleModelsResponseError extends Error {
-    /**
-     * @param {string} message Error message
-     * @param {ErrorOptions} [options] Error options
-     */
-    constructor(message, options) {
+    constructor(message: string, options?: ErrorOptions) {
         super(message, options);
         this.name = 'GoogleModelsResponseError';
     }
 }
 
-/**
- * Fetches every page of Google AI Studio models and converts supported models.
- *
- * @param {string | URL} modelsUrl Google AI Studio models endpoint
- * @param {typeof fetch} [fetchImpl] Fetch implementation
- * @returns {Promise<object[]>} Models that support content generation
- */
-export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
+/** Fetches every page of Google AI Studio models and converts supported models. */
+export async function fetchGoogleModels(modelsUrl: string | URL, fetchImpl: typeof fetch = fetch) {
     const requestUrl = new URL(modelsUrl);
     requestUrl.searchParams.set('pageSize', String(GOOGLE_MODELS_PAGE_SIZE));
     requestUrl.searchParams.delete('pageToken');
 
-    const models = [];
-    const pageTokens = new Set();
+    const models: GoogleModel[] = [];
+    const pageTokens = new Set<string>();
     let pageNumber = 1;
 
     while (true) {
@@ -59,7 +53,7 @@ export async function fetchGoogleModels(modelsUrl, fetchImpl = fetch) {
 
         let data;
         try {
-            data = /** @type {{ models?: unknown, nextPageToken?: unknown } | null} */ (await response.json());
+            data = (await response.json()) as { models?: GoogleModel[]; nextPageToken?: unknown } | null;
         } catch (cause) {
             throw new GoogleModelsResponseError(`Failed to parse Google AI Studio models page ${pageNumber}.`, {
                 cause,
