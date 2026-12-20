@@ -4,7 +4,7 @@ import type { UserDirectoryList } from '../users.ts';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 import { OPENROUTER_HEADERS } from '../constants.ts';
 
-const SOURCES = {
+export const OPENAI_VECTOR_SOURCES = {
     togetherai: {
         secretKey: SECRET_KEYS.TOGETHERAI,
         url: 'https://api.together.xyz/v1',
@@ -56,12 +56,12 @@ const SOURCES = {
 /** Gets the vector for the given text batch from an OpenAI compatible endpoint. */
 export async function getOpenAIBatchVector(
     texts: string[],
-    source: keyof typeof SOURCES,
+    source: keyof typeof OPENAI_VECTOR_SOURCES,
     directories: UserDirectoryList,
     model = '',
     urlOverride: string | null = null,
 ): Promise<number[][]> {
-    const config = SOURCES[source];
+    const config = OPENAI_VECTOR_SOURCES[source];
 
     const key = readSecret(directories, config.secretKey);
 

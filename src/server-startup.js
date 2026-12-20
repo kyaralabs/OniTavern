@@ -30,7 +30,7 @@ import { router as settingsRouter } from './endpoints/settings.ts';
 import { router as backgroundsRouter } from './endpoints/backgrounds.js';
 import { router as spritesRouter } from './endpoints/sprites.js';
 import { router as stableDiffusionRouter } from './endpoints/stable-diffusion.ts';
-import { router as vectorsRouter } from './endpoints/vectors.js';
+import { router as vectorsRouter } from './endpoints/vectors.ts';
 import { router as searchRouter } from './endpoints/search.ts';
 import { router as openRouterRouter } from './endpoints/openrouter.ts';
 import { router as nanogptRouter } from './endpoints/nanogpt.ts';

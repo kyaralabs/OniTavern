@@ -2,6 +2,8 @@ import fetch from 'node-fetch';
 import type { UserDirectoryList } from '../users.ts';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 
+export const NOMIC_MODEL = 'nomic-embed-text-v1.5';
+
 export async function getNomicAIBatchVector(texts: string[], directories: UserDirectoryList): Promise<number[][]> {
     const key = readSecret(directories, SECRET_KEYS.NOMICAI);
 
@@ -18,7 +20,7 @@ export async function getNomicAIBatchVector(texts: string[], directories: UserDi
         },
         body: JSON.stringify({
             texts,
-            model: 'nomic-embed-text-v1.5',
+            model: NOMIC_MODEL,
         }),
     });
 
