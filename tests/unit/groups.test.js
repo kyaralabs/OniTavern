@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { router as groupsRouter } from '../../src/endpoints/groups.ts';
 import { listen } from '../util/listen.js';
 
-describe('POST /api/groups/create', () => {
+describe('Group chats', () => {
     /** @type {string} */
     let groupsDir;
+    /** @type {string} */
+    let groupChats;
     /** @type {string} */
     let baseUrl;
     /** @type {() => Promise<void>} */
@@ -15,10 +17,12 @@ describe('POST /api/groups/create', () => {
 
     beforeAll(async () => {
         groupsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'st-groups-'));
+        groupChats = path.join(groupsDir, 'chats');
+        fs.mkdirSync(groupChats);
         ({ url: baseUrl, close } = await listen(
             groupsRouter,
             '/groups',
-            /** @type {any} */ ({ directories: { groups: groupsDir } }),
+            /** @type {import('../../src/routing.js').Visitor} */ ({ directories: { groups: groupsDir, groupChats } }),
         ));
     });
 
@@ -27,9 +31,11 @@ describe('POST /api/groups/create', () => {
         fs.rmSync(groupsDir, { recursive: true, force: true });
     });
 
+    /** @typedef {{id: string, hideMutedSprites?: boolean}} Group */
+
     /**
      * @param {object} body What the group editor sends
-     * @returns {Promise<{ answer: any, saved: any }>} The group the server answers, and the one it stored
+     * @returns {Promise<{ answer: Group, saved: Group }>} The group the server answers, and the one it stored
      */
     async function create(body) {
         const response = await fetch(`${baseUrl}/groups/create`, {
@@ -55,5 +61,27 @@ describe('POST /api/groups/create', () => {
         const { answer, saved } = await create({ name: 'Group' });
         expect(answer).not.toHaveProperty('hideMutedSprites');
         expect(saved).not.toHaveProperty('hideMutedSprites');
+    });
+
+    test('the group list counts chats with numeric IDs in the size and last activity', async () => {
+        const chats = ['older', 1650000000001];
+        const { answer } = await create({ name: 'Old Crew', chats });
+        const older = path.join(groupChats, 'older.jsonl');
+        const latest = path.join(groupChats, '1650000000001.jsonl');
+        fs.writeFileSync(older, '{"mes":"Hello"}');
+        fs.writeFileSync(latest, '{"mes":"Hi"}');
+        fs.utimesSync(older, 1700000000, 1700000000);
+        fs.utimesSync(latest, 1700000100, 1700000100);
+
+        const response = await fetch(`${baseUrl}/groups/all`, { method: 'POST' });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toContainEqual(
+            expect.objectContaining({
+                id: answer.id,
+                chats,
+                chat_size: fs.statSync(older).size + fs.statSync(latest).size,
+                date_last_chat: fs.statSync(latest).mtimeMs,
+            }),
+        );
     });
 });
