@@ -3,7 +3,7 @@ import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { ZipArchive } from 'archiver';
 
-import { ByafParser } from '../../src/byaf.js';
+import { ByafParser } from '../../src/byaf.ts';
 import { getArrayBufferSlice } from '../../src/util.js';
 
 // The parser reads the default avatar from a repo-root-relative path

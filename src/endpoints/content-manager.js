@@ -9,9 +9,9 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { createRouter, getBody, sendStatus } from '../routing.js';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.js';
-import { write } from '../character-card-parser.js';
+import { write } from '../character-card-parser.ts';
 import { serverDirectory } from '../server-directory.js';
-import { toCardPicture } from '../images.js';
+import { toCardPicture } from '../images.ts';
 import { DEFAULT_AVATAR_PATH } from '../constants.js';
 
 const contentDirectory = path.join(serverDirectory, 'default/content');
@@ -434,7 +434,7 @@ async function downloadChubCharacter(id) {
     const metadata = await result.json();
     const { definition, topics } = metadata.node;
 
-    /** @type {TavernCardV2} */
+    /** @type {import('../types/spec-v2.ts').TavernCardV2} */
     const characterCard = {
         data: {
             name: definition.name,

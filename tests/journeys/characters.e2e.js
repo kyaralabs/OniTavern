@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
-import { read as readCardPng } from '../../src/character-card-parser.js';
+import { read as readCardPng } from '../../src/character-card-parser.ts';
 import { connectToMock, lastMessage, messages, openConnectedApp } from './journey-utils.js';
 
 const CARD_FILE = path.join(REPO_ROOT, 'tests', 'fixtures', 'journeys', 'Marlow.json');

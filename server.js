@@ -17,7 +17,7 @@ process.chdir(serverDirectory);
 // The server cannot work without its image library, so a machine on which it cannot run is told so now, and not
 // at the first upload.
 try {
-    const { checkImages } = await import('./src/images.js');
+    const { checkImages } = await import('./src/images.ts');
     console.log(`Image library: ${await checkImages()}.`);
 } catch (error) {
     console.error(

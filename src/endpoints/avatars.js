@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { avatarToPng } from '../images.js';
+import { avatarToPng } from '../images.ts';
 import { getImages, tryParse } from '../util.js';
 import { validateFileName } from '../middleware/validateFileName.js';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';

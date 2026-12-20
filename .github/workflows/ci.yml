@@ -124,7 +124,7 @@ jobs:
           tags: onitavern:ci
       # The image runs on musl, for which the image library has a build of its own.
       - run: |
-          docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.js').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
+          docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.ts').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
       - name: Start the production image and fetch the browser bundle
         run: |
           container=$(docker run -d onitavern:ci)

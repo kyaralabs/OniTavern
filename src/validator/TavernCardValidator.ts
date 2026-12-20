@@ -1,35 +1,27 @@
+const V1_FIELDS = ['name', 'description', 'personality', 'scenario', 'first_mes', 'mes_example'];
+
 /**
  * Validates the data structure of character cards.
- * Supported specs: V1, V2
+ * Supported specs: V1, V2, V3
  * Up to: 8083fb3
- *
  * @link https://github.com/malfoyslastname/character-card-spec-v2
  */
 export class TavernCardValidator {
-    /**
-     * @type {string|null}
-     */
-    #lastValidationError = null;
+    #lastValidationError: string | null = null;
 
-    constructor(card) {
+    card: Record<string, unknown>;
+
+    constructor(card: Record<string, unknown>) {
         this.card = card;
     }
 
-    /**
-     * Field that caused the validation to fail
-     *
-     * @returns {null|string}
-     */
-    get lastValidationError() {
+    /** Field that caused the validation to fail */
+    get lastValidationError(): null | string {
         return this.#lastValidationError;
     }
 
-    /**
-     * Validate against V1 or V2 spec.
-     *
-     * @returns {number|boolean} - false when neither V1 nor V2 spec were matched. Specification version number otherwise.
-     */
-    validate() {
+    /** Returns the first matching specification version, or false if none matches. */
+    validate(): 1 | 2 | 3 | false {
         this.#lastValidationError = null;
 
         if (this.validateV1()) {
@@ -47,40 +39,24 @@ export class TavernCardValidator {
         return false;
     }
 
-    /**
-     * Validate against V1 specification
-     *
-     * @returns {this is string[]}
-     */
-    validateV1() {
-        const requiredFields = ['name', 'description', 'personality', 'scenario', 'first_mes', 'mes_example'];
-        return requiredFields.every((field) => {
-            if (!Object.hasOwn(this.card, field)) {
-                this.#lastValidationError = field;
+    #hasFields(value: unknown, fields: string[], prefix = ''): value is Record<string, unknown> {
+        for (const field of fields) {
+            if (typeof value !== 'object' || value === null || !Object.hasOwn(value, field)) {
+                this.#lastValidationError = prefix + field;
                 return false;
             }
-            return true;
-        });
+        }
+        return true;
     }
 
-    /**
-     * Validate against V2 specification
-     *
-     * @returns {false|boolean|*}
-     */
+    validateV1() {
+        return this.#hasFields(this.card, V1_FIELDS);
+    }
+
     validateV2() {
-        return (
-            this.#validateSpecV2() &&
-            this.#validateSpecVersionV2() &&
-            this.#validateDataV2() &&
-            this.#validateCharacterBookV2()
-        );
+        return this.#validateSpecV2() && this.#validateSpecVersionV2() && this.#validateDataV2();
     }
 
-    /**
-     * Validate against V3 specification
-     * @returns {boolean}
-     */
     validateV3() {
         return this.#validateSpecV3() && this.#validateSpecVersionV3() && this.#validateDataV3();
     }
@@ -110,12 +86,7 @@ export class TavernCardValidator {
         }
 
         const requiredFields = [
-            'name',
-            'description',
-            'personality',
-            'scenario',
-            'first_mes',
-            'mes_example',
+            ...V1_FIELDS,
             'creator_notes',
             'system_prompt',
             'post_history_instructions',
@@ -125,40 +96,19 @@ export class TavernCardValidator {
             'character_version',
             'extensions',
         ];
-        const isAllRequiredFieldsPresent = requiredFields.every((field) => {
-            if (!Object.hasOwn(data, field)) {
-                this.#lastValidationError = `data.${field}`;
-                return false;
-            }
-            return true;
-        });
-
         return (
-            isAllRequiredFieldsPresent &&
+            this.#hasFields(data, requiredFields, 'data.') &&
             Array.isArray(data.alternate_greetings) &&
             Array.isArray(data.tags) &&
-            typeof data.extensions === 'object'
+            typeof data.extensions === 'object' &&
+            this.#validateCharacterBookV2(data.character_book)
         );
     }
 
-    #validateCharacterBookV2() {
-        const characterBook = this.card.data.character_book;
-
-        if (!characterBook) {
-            return true;
-        }
-
-        const requiredFields = ['extensions', 'entries'];
-        const isAllRequiredFieldsPresent = requiredFields.every((field) => {
-            if (!Object.hasOwn(characterBook, field)) {
-                this.#lastValidationError = `data.character_book.${field}`;
-                return false;
-            }
-            return true;
-        });
-
+    #validateCharacterBookV2(characterBook: unknown) {
+        if (!characterBook) return true;
         return (
-            isAllRequiredFieldsPresent &&
+            this.#hasFields(characterBook, ['extensions', 'entries'], 'data.character_book.') &&
             Array.isArray(characterBook.entries) &&
             typeof characterBook.extensions === 'object'
         );

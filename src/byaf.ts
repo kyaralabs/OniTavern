@@ -3,31 +3,65 @@ import path from 'node:path';
 import urlJoin from 'url-join';
 import { DEFAULT_AVATAR_PATH } from './constants.js';
 import { extractFileFromZipBuffer } from './util.js';
+import type { CharacterBook, TavernCardV2 } from './types/spec-v2.ts';
+
+type ByafManifest = {
+    characters: string[];
+    scenarios: string[];
+    author?: { name: string; backyardURL: string };
+};
+
+type ByafCharacter = {
+    name: string;
+    displayName: string;
+    isNSFW: boolean;
+    persona: string;
+    loreItems: { key: string; value: string }[];
+    images: { path: string; label: string }[];
+};
+
+type ByafMessage = { createdAt: string; text: string };
+type ByafHumanMessage = ByafMessage & { type: 'human' };
+type ByafAiMessage = { type: 'ai'; outputs: (ByafMessage & { activeTimestamp: string })[] };
+
+export type ByafScenario = {
+    title?: string;
+    model?: string;
+    formattingInstructions?: string;
+    minP?: number;
+    minPEnabled?: boolean;
+    temperature?: number;
+    repeatPenalty?: number;
+    repeatLastN?: number;
+    topK?: number;
+    topP?: number;
+    exampleMessages?: { text: string }[];
+    canDeleteExampleMessages?: boolean;
+    firstMessages?: { text: string }[];
+    narrative?: string;
+    promptTemplate?: 'general' | 'ChatML' | 'Llama3' | 'Gemma2' | 'CommandR' | 'MistralInstruct' | null;
+    grammar?: string | null;
+    messages?: (ByafAiMessage | ByafHumanMessage)[];
+    backgroundImage?: string;
+};
+
+type ByafChatBackground = { name: string; data: Buffer; paths: string[] };
+type ByafImage = { filename: string; image: Buffer; label: string };
 
 /**
  * A parser for BYAF (Backyard Archive Format) files.
  */
 export class ByafParser {
-    /**
-     * @param {ArrayBufferLike} data BYAF ZIP buffer
-     */
-    #data;
+    readonly #data: ArrayBufferLike;
 
-    /**
-     * Creates an instance of ByafParser.
-     * @param {ArrayBufferLike} data BYAF ZIP buffer
-     */
-    constructor(data) {
+    constructor(data: ArrayBufferLike) {
         this.#data = data;
     }
 
     /**
      * Replaces known macros in a string.
-     * @param {string} [str] String to process
-     * @returns {string} String with macros replaced
-     * @private
      */
-    static replaceMacros(str) {
+    private static replaceMacros(str?: string): string {
         return String(str || '')
             .replace(/#{user}:/gi, '{{user}}:')
             .replace(/#{character}:/gi, '{{char}}:')
@@ -37,11 +71,8 @@ export class ByafParser {
 
     /**
      * Formats example messages for a character.
-     * @param {ByafExampleMessage[]} [examples] Array of example objects
-     * @returns {string} Formatted example messages
-     * @private
      */
-    static formatExampleMessages(examples) {
+    private static formatExampleMessages(examples?: ByafScenario['exampleMessages']): string {
         if (!Array.isArray(examples)) {
             return '';
         }
@@ -60,11 +91,8 @@ export class ByafParser {
 
     /**
      * Formats alternate greetings for a character.
-     * @param {Partial<ByafScenario>[]} [scenarios] Array of scenario objects
-     * @returns {string[]} Formatted alternate greetings
-     * @private
      */
-    formatAlternateGreetings(scenarios) {
+    private formatAlternateGreetings(scenarios?: ByafScenario[]): string[] {
         if (!Array.isArray(scenarios)) {
             return [];
         }
@@ -73,7 +101,7 @@ export class ByafParser {
         if (scenarios.length <= 1) {
             return [];
         }
-        const greetings = new Set();
+        const greetings = new Set<string>();
         const firstScenarioFirstMessage = scenarios?.[0]?.firstMessages?.[0]?.text;
         for (const scenario of scenarios
             .slice(1)
@@ -90,17 +118,14 @@ export class ByafParser {
 
     /**
      * Converts character book items to a structured format.
-     * @param {ByafLoreItem[]} items Array of key-value pairs
-     * @returns {CharacterBook|undefined} Converted character book or undefined if invalid
-     * @private
+     * @returns Converted character book or undefined if invalid
      */
-    convertCharacterBook(items) {
+    private convertCharacterBook(items: ByafCharacter['loreItems']): CharacterBook | undefined {
         if (!Array.isArray(items) || items.length === 0) {
             return undefined;
         }
 
-        /** @type {CharacterBook} */
-        const book = {
+        const book: CharacterBook = {
             entries: [],
             extensions: {},
         };
@@ -126,11 +151,10 @@ export class ByafParser {
 
     /**
      * Extracts a character object from BYAF buffer.
-     * @param {ByafManifest} manifest BYAF manifest
-     * @returns {Promise<{character:ByafCharacter,characterPath:string}>} Character object
-     * @private
      */
-    async getCharacterFromManifest(manifest) {
+    private async getCharacterFromManifest(
+        manifest: ByafManifest,
+    ): Promise<{ character: ByafCharacter; characterPath: string }> {
         const charactersArray = manifest?.characters;
 
         if (!Array.isArray(charactersArray)) {
@@ -168,11 +192,8 @@ export class ByafParser {
 
     /**
      * Extracts all scenario objects from BYAF buffer.
-     * @param {ByafManifest} manifest BYAF manifest
-     * @returns {Promise<Partial<ByafScenario>[]>} Scenarios array
-     * @private
      */
-    async getScenariosFromManifest(manifest) {
+    private async getScenariosFromManifest(manifest: ByafManifest): Promise<ByafScenario[]> {
         const scenariosArray = manifest?.scenarios;
 
         if (!Array.isArray(scenariosArray) || scenariosArray.length === 0) {
@@ -180,19 +201,18 @@ export class ByafParser {
             return [{}];
         }
 
-        const scenarios = [];
+        const scenarios: ByafScenario[] = [];
 
         for (const scenarioPath of scenariosArray) {
             const scenarioBuffer = await extractFileFromZipBuffer(this.#data, scenarioPath);
             if (!scenarioBuffer) {
                 console.warn('Warning: failed to extract BYAF scenario JSON');
+                continue;
             }
-            if (scenarioBuffer) {
-                try {
-                    scenarios.push(JSON.parse(scenarioBuffer.toString()));
-                } catch (error) {
-                    console.warn('Warning: BYAF scenario is not a valid JSON', error);
-                }
+            try {
+                scenarios.push(JSON.parse(scenarioBuffer.toString()));
+            } catch (error) {
+                console.warn('Warning: BYAF scenario is not a valid JSON', error);
             }
         }
 
@@ -206,12 +226,8 @@ export class ByafParser {
 
     /**
      * Extracts all character icon images from BYAF buffer.
-     * @param {ByafCharacter} character Character object
-     * @param {string} characterPath Path to the character in the BYAF manifest
-     * @return {Promise<{filename: string, image: Buffer, label: string}[]>} Image buffer
-     * @private
      */
-    async getCharacterImages(character, characterPath) {
+    private async getCharacterImages(character: ByafCharacter, characterPath: string): Promise<ByafImage[]> {
         const defaultAvatarBuffer = await fsPromises.readFile(DEFAULT_AVATAR_PATH);
         const characterImages = character?.images;
 
@@ -220,7 +236,7 @@ export class ByafParser {
             return [{ filename: '', image: defaultAvatarBuffer, label: '' }];
         }
 
-        const imageBuffers = [];
+        const imageBuffers: ByafImage[] = [];
         for (const image of characterImages) {
             const imagePath = image?.path;
             if (!imagePath) {
@@ -246,13 +262,12 @@ export class ByafParser {
 
     /**
      * Formats BYAF data as a character card.
-     * @param {ByafManifest} manifest BYAF manifest
-     * @param {ByafCharacter} character Character object
-     * @param {Partial<ByafScenario>[]} scenarios Scenarios array
-     * @return {TavernCardV2} Character card object
-     * @private
      */
-    getCharacterCard(manifest, character, scenarios) {
+    private getCharacterCard(
+        manifest: ByafManifest,
+        character: ByafCharacter,
+        scenarios: ByafScenario[],
+    ): TavernCardV2 & { create_date: string } {
         return {
             spec: 'chara_card_v2',
             spec_version: '2.0',
@@ -273,20 +288,17 @@ export class ByafParser {
                 character_version: '',
                 extensions: { ...(character?.displayName && { display_name: character?.displayName }) }, // Preserve display name unmodified using extensions. "display_name" is not used by SillyTavern currently.
             },
-            // @ts-ignore Non-standard spec extension
             create_date: new Date().toISOString(),
         };
     }
     /**
      * Gets chat backgrounds from BYAF data mapped to their respective scenarios.
-     * @param {ByafCharacter} character Character object
-     * @param {Partial<ByafScenario>[]} scenarios Scenarios array
-     * @returns {Promise<Array<ByafChatBackground>>} Chat backgrounds
-     * @private
      */
-    async getChatBackgrounds(character, scenarios) {
-        // Implementation for extracting chat backgrounds from BYAF data
-        const backgrounds = [];
+    private async getChatBackgrounds(
+        character: ByafCharacter,
+        scenarios: ByafScenario[],
+    ): Promise<Array<ByafChatBackground>> {
+        const backgrounds: ByafChatBackground[] = [];
         let i = 1;
         for (const scenario of scenarios) {
             const bgImagePath = scenario?.backgroundImage;
@@ -311,10 +323,8 @@ export class ByafParser {
 
     /**
      * Gets the manifest from the BYAF data.
-     * @returns {Promise<ByafManifest>} Parsed manifest
-     * @private
      */
-    async getManifest() {
+    private async getManifest(): Promise<ByafManifest> {
         const manifestBuffer = await extractFileFromZipBuffer(this.#data, 'manifest.json');
         if (!manifestBuffer) {
             throw new Error('Failed to extract manifest.json from BYAF file');
@@ -328,23 +338,21 @@ export class ByafParser {
         return manifest;
     }
 
-    /**
-     * Imports a chat from BYAF format.
-     * @param {Partial<ByafScenario>} scenario Scenario object
-     * @param {string} userName User name
-     * @param {string} characterName Character name
-     * @param {Array<ByafChatBackground>} chatBackgrounds Chat backgrounds
-     * @returns {string} Chat data
-     */
-    static getChatFromScenario(scenario, userName, characterName, chatBackgrounds) {
+    /** Imports a chat from BYAF format. */
+    static getChatFromScenario(
+        scenario: ByafScenario,
+        userName: string,
+        characterName: string,
+        chatBackgrounds: Array<ByafChatBackground>,
+    ): string {
         const chatStartDate =
             scenario?.messages?.length == 0
                 ? new Date().toISOString()
                 : scenario?.messages?.filter((m) => 'createdAt' in m)[0].createdAt;
         const chatBackground =
             chatBackgrounds.find((bg) => bg.paths.includes(scenario?.backgroundImage || ''))?.name || '';
-        /** @type {object[]} */
-        const chat = [
+
+        const chat: object[] = [
             {
                 user_name: 'unused',
                 character_name: 'unused',
@@ -370,77 +378,43 @@ export class ByafParser {
                 },
             },
         ];
-        // Add the first message IF it exists.
-        if (
-            scenario?.firstMessages?.length &&
-            scenario?.firstMessages?.length > 0 &&
-            scenario?.firstMessages?.[0]?.text
-        ) {
+        const greeting = scenario?.firstMessages?.[0]?.text;
+        if (scenario?.firstMessages?.length && scenario.firstMessages.length > 0 && greeting) {
+            chat.push({ name: characterName, is_user: false, send_date: chatStartDate, mes: greeting });
+        }
+
+        function appendMessage(message: ByafHumanMessage | ByafAiMessage) {
+            if (message.type === 'human') {
+                chat.push({ name: userName, is_user: true, send_date: Number(message.createdAt), mes: message.text });
+                return;
+            }
+
+            const newest = message.outputs.reduce((a, b) =>
+                new Date(a.activeTimestamp) >= new Date(b.activeTimestamp) ? a : b,
+            );
+            const swipes = message.outputs.map((output) => output.text);
             chat.push({
                 name: characterName,
                 is_user: false,
-                send_date: chatStartDate,
-                mes: scenario?.firstMessages?.[0]?.text || '',
+                send_date: Number(newest.createdAt),
+                mes: newest.text,
+                swipes,
+                swipe_id: swipes.indexOf(newest.text),
             });
         }
 
-        const sortByTimestamp = (newest, curr) => {
-            const aTime = new Date(newest.activeTimestamp);
-            const bTime = new Date(curr.activeTimestamp);
-            return aTime >= bTime ? newest : curr;
-        };
-
-        const getNewestAiMessage = (message) => {
-            return message.outputs.reduce(sortByTimestamp);
-        };
-        const getSwipesForAiMessage = (aiMessage) => {
-            return aiMessage.outputs.map((output) => output.text);
-        };
-
         const userMessages = scenario?.messages?.filter((msg) => msg.type === 'human');
         const characterMessages = scenario?.messages?.filter((msg) => msg.type === 'ai');
-        /**
-         * Reorders messages by interleaving user and character messages so that they are in correct chronological order.
-         * This is only needed to import old chats from Backyard AI that were incorrectly imported by an earlier version
-         * that completely messed up the order of messages. Backyard AI Windows frontend never supported creation of chats
-         * with which were ordered like this in the first place, so for most users this is desired functionality.
-         */
+        // Some older Backyard AI chats group messages by speaker. Interleave them only when
+        // both speakers have the same number of messages. Otherwise preserve the archive order.
         if (userMessages && characterMessages && userMessages.length === characterMessages.length) {
-            // Only do the reordering if there are equal numbers of user and character messages, otherwise just import in existing order, because it's probably correct already.
             for (let i = 0; i < userMessages.length; i++) {
-                chat.push({
-                    name: userName,
-                    is_user: true,
-                    send_date: Number(userMessages[i]?.createdAt),
-                    mes: userMessages[i]?.text,
-                });
-                const aiMessage = getNewestAiMessage(characterMessages[i]);
-                const aiSwipes = getSwipesForAiMessage(characterMessages[i]);
-                chat.push({
-                    name: characterName,
-                    is_user: false,
-                    send_date: Number(aiMessage.createdAt),
-                    mes: aiMessage.text,
-                    swipes: aiSwipes,
-                    swipe_id: aiSwipes.findIndex((s) => s === aiMessage.text),
-                });
+                appendMessage(userMessages[i]);
+                appendMessage(characterMessages[i]);
             }
         } else if (scenario?.messages) {
             for (const message of scenario.messages) {
-                const isUser = message.type === 'human';
-                const aiMessage = !isUser ? getNewestAiMessage(message) : null;
-                const chatMessage = {
-                    name: isUser ? userName : characterName,
-                    is_user: isUser,
-                    send_date: Number(isUser ? message.createdAt : aiMessage.createdAt),
-                    mes: isUser ? message.text : aiMessage.text,
-                };
-                if (!isUser) {
-                    const aiSwipes = getSwipesForAiMessage(message);
-                    chatMessage.swipes = aiSwipes;
-                    chatMessage.swipe_id = aiSwipes.findIndex((s) => s === aiMessage.text);
-                }
-                chat.push(chatMessage);
+                appendMessage(message);
             }
         } else {
             console.warn('Warning: BYAF scenario contained no messages property.');
@@ -449,10 +423,7 @@ export class ByafParser {
         return chat.map((obj) => JSON.stringify(obj)).join('\n');
     }
 
-    /**
-     * Parses the BYAF data.
-     * @return {Promise<ByafParseResult>} Parsed character card and image buffer
-     */
+    /** Parses the BYAF data. */
     async parse() {
         const manifest = await this.getManifest();
         const { character, characterPath } = await this.getCharacterFromManifest(manifest);
@@ -463,5 +434,3 @@ export class ByafParser {
         return { card, images, scenarios, chatBackgrounds, character };
     }
 }
-
-export default ByafParser;

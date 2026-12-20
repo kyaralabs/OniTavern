@@ -17,8 +17,8 @@ import {
     isAnimated,
     makeThumbnail,
     toCardPicture,
-} from '../../src/images.js';
-import encode from '../../src/png/encode.js';
+} from '../../src/images.ts';
+import encode from '../../src/png/encode.ts';
 import { REPO_ROOT } from '../util/test-server.js';
 
 const WIDTH = 30;
@@ -953,7 +953,7 @@ describe('checkImages', () => {
                 '--no-addons',
                 '--input-type=module',
                 '-e',
-                "console.log(await (await import('./src/images.js')).checkImages())",
+                "console.log(await (await import('./src/images.ts')).checkImages())",
             ],
             { cwd: REPO_ROOT, encoding: 'utf8', timeout: 30_000 },
         );
