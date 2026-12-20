@@ -11,7 +11,9 @@ import mime from 'mime-types';
 
 import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
-import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
+import type { WebUIConnection } from '../schemas/stable-diffusion.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 
 const images = createRouter();
@@ -21,13 +23,19 @@ images.onError((error, c) => {
     return sendStatus(c, 500);
 });
 
-/**
- * WebUI uses an absolute API path, preserving any query parameters on the supplied URL.
- * @param {{url: string, auth: string}} body
- * @param {string} operation
- * @param {{method: 'POST', body?: string, signal?: AbortSignal}} [options]
- */
-function webUI(body, operation, options) {
+type NamedList = 'upscalers' | 'latent-upscale-modes' | 'samplers' | 'schedulers';
+type WebUILists = Record<NamedList, { name: string }> & {
+    'sd-models': { title: string };
+    'sd-vae': { model_name: string };
+    'sd-modules': { model_name: string };
+};
+
+/** WebUI uses an absolute API path, preserving any query parameters on the supplied URL. */
+function webUI(
+    body: WebUIConnection,
+    operation: keyof WebUILists | 'options' | 'progress' | 'interrupt' | 'txt2img',
+    options?: { method: 'POST'; body?: string; signal?: AbortSignal },
+) {
     const url = new URL(body.url);
     url.pathname = '/sdapi/v1/' + operation;
     return fetch(url, {
@@ -39,31 +47,21 @@ function webUI(body, operation, options) {
     });
 }
 
-/**
- * @param {{url: string, auth: string}} body
- * @param {string} operation
- * @returns {Promise<any>}
- */
-async function webUIList(body, operation) {
+async function webUIList<K extends keyof WebUILists>(body: WebUIConnection, operation: K) {
     const result = await webUI(body, operation);
     if (!result.ok) {
         throw new Error('SD WebUI returned an error.');
     }
-    return result.json();
+    return (await result.json()) as WebUILists[K][];
 }
 
-/**
- * @param {{url: string, auth: string}} body
- * @param {string} operation
- * @returns {Promise<string[]>}
- */
-async function webUINames(body, operation) {
+async function webUINames(body: WebUIConnection, operation: NamedList) {
     const data = await webUIList(body, operation);
     return data.map((x) => x.name);
 }
 
 images.post('/ping', async (c) => {
-    const result = await webUI(getBody(c), 'options');
+    const result = await webUI(getBody<'POST /api/sd/ping'>(c), 'options');
     if (!result.ok) {
         throw new Error('SD WebUI returned an error.');
     }
@@ -71,7 +69,7 @@ images.post('/ping', async (c) => {
 });
 
 images.post('/upscalers', async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/sd/upscalers'>(c);
     const [names, latent] = await Promise.all([
         webUINames(body, 'upscalers'),
         webUINames(body, 'latent-upscale-modes'),
@@ -83,7 +81,7 @@ images.post('/upscalers', async (c) => {
 });
 
 images.post('/sd-next/upscalers', async (c) => {
-    const names = await webUINames(getBody(c), 'upscalers');
+    const names = await webUINames(getBody<'POST /api/sd/sd-next/upscalers'>(c), 'upscalers');
     // SD.Next has no endpoint for latent upscalers.
     names.splice(
         1,
@@ -99,7 +97,7 @@ images.post('/sd-next/upscalers', async (c) => {
 });
 
 images.post('/vaes', async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/sd/vaes'>(c);
     const results = await Promise.allSettled([webUIList(body, 'sd-vae'), webUIList(body, 'sd-modules')]);
     const data = results.find((r) => r.status === 'fulfilled')?.value;
     if (!Array.isArray(data)) {
@@ -111,11 +109,11 @@ images.post('/vaes', async (c) => {
     );
 });
 
-images.post('/samplers', async (c) => send(c, await webUINames(getBody(c), 'samplers')));
-images.post('/schedulers', async (c) => send(c, await webUINames(getBody(c), 'schedulers')));
+images.post('/samplers', async (c) => send(c, await webUINames(getBody<'POST /api/sd/samplers'>(c), 'samplers')));
+images.post('/schedulers', async (c) => send(c, await webUINames(getBody<'POST /api/sd/schedulers'>(c), 'schedulers')));
 
 images.post('/models', async (c) => {
-    const data = await webUIList(getBody(c), 'sd-models');
+    const data = await webUIList(getBody<'POST /api/sd/models'>(c), 'sd-models');
     return send(
         c,
         data.map((x) => ({ value: x.title, text: x.title })),
@@ -123,13 +121,13 @@ images.post('/models', async (c) => {
 });
 
 images.post('/get-model', async (c) => {
-    const result = await webUI(getBody(c), 'options');
-    const data = /** @type {any} */ (await result.json());
+    const result = await webUI(getBody<'POST /api/sd/get-model'>(c), 'options');
+    const data = (await result.json()) as { sd_model_checkpoint?: string };
     return send(c, data.sd_model_checkpoint);
 });
 
 images.post('/set-model', async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/sd/set-model'>(c);
     const result = await webUI(body, 'options', {
         method: 'POST',
         body: JSON.stringify({ sd_model_checkpoint: body.model }),
@@ -142,7 +140,7 @@ images.post('/set-model', async (c) => {
     const CHECK_INTERVAL = 2000;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const response = await webUI(body, 'progress');
-        const progressState = /** @type {any} */ (await response.json());
+        const progressState = (await response.json()) as { progress: number; state: { job_count: number } };
         const progress = progressState.progress;
         const jobCount = progressState.state.job_count;
         if (progress === 0 && jobCount === 0) {
@@ -156,12 +154,12 @@ images.post('/set-model', async (c) => {
 });
 
 images.post('/generate', async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/sd/generate'>(c);
     const signal = disconnectSignal(c.env.outgoing);
     try {
         const options = await webUI(body, 'options');
         if (options.ok) {
-            const data = /** @type {any} */ (await options.json());
+            const data = (await options.json()) as { forge_preset?: unknown };
             if (!('forge_preset' in data)) {
                 _.unset(body, 'override_settings.forge_additional_modules');
             }
@@ -192,20 +190,26 @@ images.post('/generate', async (c) => {
     return send(c, await result.json());
 });
 
-/**
- * @param {{ url: string }} body
- * @returns {Promise<any>}
- */
-async function comfyInfo(body) {
+// ComfyUI puts a list of choices first, followed by any widget options.
+type ComfyNode<Key extends string> = { input: { required: Record<Key, [string[], ...unknown[]]> } };
+type ComfyInfo = {
+    KSampler: ComfyNode<'sampler_name' | 'scheduler'>;
+    VAELoader: ComfyNode<'vae_name'>;
+    CheckpointLoaderSimple: ComfyNode<'ckpt_name'>;
+    UNETLoader: ComfyNode<'unet_name'>;
+    UnetLoaderGGUF?: ComfyNode<'unet_name'>;
+};
+
+async function comfyInfo(body: { url: string }) {
     const result = await fetch(new URL(urlJoin(body.url, '/object_info')));
     if (!result.ok) {
         throw new Error('ComfyUI returned an error.');
     }
-    return result.json();
+    return (await result.json()) as ComfyInfo;
 }
 
 images.post('/comfy/ping', async (c) => {
-    const result = await fetch(new URL(urlJoin(getBody(c).url, '/system_stats')));
+    const result = await fetch(new URL(urlJoin(getBody<'POST /api/sd/comfy/ping'>(c).url, '/system_stats')));
     if (!result.ok) {
         throw new Error('ComfyUI returned an error.');
     }
@@ -213,12 +217,12 @@ images.post('/comfy/ping', async (c) => {
 });
 
 images.post('/comfy/samplers', async (c) => {
-    const data = await comfyInfo(getBody(c));
+    const data = await comfyInfo(getBody<'POST /api/sd/comfy/samplers'>(c));
     return send(c, data.KSampler.input.required.sampler_name[0]);
 });
 
 images.post('/comfy/models', async (c) => {
-    const data = await comfyInfo(getBody(c));
+    const data = await comfyInfo(getBody<'POST /api/sd/comfy/models'>(c));
     const models = [
         ...data.CheckpointLoaderSimple.input.required.ckpt_name[0].map((it) => ({ value: it, text: it })),
         ...data.UNETLoader.input.required.unet_name[0].map((it) => ({ value: it, text: `UNet: ${it}` })),
@@ -231,36 +235,31 @@ images.post('/comfy/models', async (c) => {
 });
 
 images.post('/comfy/schedulers', async (c) => {
-    const data = await comfyInfo(getBody(c));
+    const data = await comfyInfo(getBody<'POST /api/sd/comfy/schedulers'>(c));
     return send(c, data.KSampler.input.required.scheduler[0]);
 });
 
 images.post('/comfy/vaes', async (c) => {
-    const data = await comfyInfo(getBody(c));
+    const data = await comfyInfo(getBody<'POST /api/sd/comfy/vaes'>(c));
     return send(c, data.VAELoader.input.required.vae_name[0]);
 });
 
-/**
- * Gets the comfy workflows.
- * @param {import('../users.ts').UserDirectoryList} directories
- * @returns {string[]} List of comfy workflows
- */
-function getComfyWorkflows(directories) {
+function getComfyWorkflows(c: Context) {
     return fs
-        .readdirSync(directories.comfyWorkflows)
+        .readdirSync(getUser(c).directories.comfyWorkflows)
         .filter((file) => file[0] !== '.' && file.toLowerCase().endsWith('.json'))
         .sort(Intl.Collator().compare);
 }
 
-images.post('/comfy/workflows', (c) => send(c, getComfyWorkflows(getUser(c).directories)));
+images.post('/comfy/workflows', (c) => send(c, getComfyWorkflows(c)));
 
-/** @param {import('../routing.js').Context} c */
-function workflowPath(c) {
-    return path.join(getUser(c).directories.comfyWorkflows, sanitize(String(getBody(c).file_name)));
+function workflowPath(c: Context, fileName: string) {
+    return path.join(getUser(c).directories.comfyWorkflows, sanitize(fileName));
 }
 
 images.post('/comfy/workflow', (c) => {
-    let filePath = workflowPath(c);
+    const { file_name } = getBody<'POST /api/sd/comfy/workflow'>(c);
+    let filePath = workflowPath(c, file_name);
     if (!fs.existsSync(filePath)) {
         filePath = path.join(getUser(c).directories.comfyWorkflows, 'Default_Comfy_Workflow.json');
     }
@@ -269,22 +268,36 @@ images.post('/comfy/workflow', (c) => {
 });
 
 images.post('/comfy/save-workflow', (c) => {
-    writeFileAtomicSync(workflowPath(c), getBody(c).workflow, 'utf8');
-    return send(c, getComfyWorkflows(getUser(c).directories));
+    const { file_name, workflow } = getBody<'POST /api/sd/comfy/save-workflow'>(c);
+    writeFileAtomicSync(workflowPath(c, file_name), workflow, 'utf8');
+    return send(c, getComfyWorkflows(c));
 });
 
 images.post('/comfy/delete-workflow', (c) => {
-    const filePath = workflowPath(c);
+    const { file_name } = getBody<'POST /api/sd/comfy/delete-workflow'>(c);
+    const filePath = workflowPath(c, file_name);
     if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
     }
     return sendStatus(c, 200);
 });
 
+type ComfyFile = { filename: string; subfolder: string; type: string };
+type ComfyMessage = {
+    node_type?: string;
+    node_id?: string | number;
+    exception_type?: string;
+    exception_message?: string;
+};
+type ComfyJob = {
+    status: { status_str: string; messages?: [string, ComfyMessage][] };
+    outputs: Record<string, { images?: ComfyFile[]; gifs?: ComfyFile[] }>;
+};
+
 images.post('/comfy/generate', async (c) => {
     try {
-        const body = getBody(c);
-        let item;
+        const body = getBody<'POST /api/sd/comfy/generate'>(c);
+        let item: ComfyJob | undefined;
         const url = new URL(urlJoin(body.url, '/prompt'));
 
         const signal = disconnectSignal(c.env.outgoing);
@@ -307,8 +320,7 @@ images.post('/comfy/generate', async (c) => {
             throw new Error('ComfyUI returned an error.', { cause: tryParse(text) });
         }
 
-        /** @type {any} */
-        const data = await promptResult.json();
+        const data = (await promptResult.json()) as { prompt_id: string };
         const id = data.prompt_id;
         const historyUrl = new URL(urlJoin(body.url, `/history/${id}`));
         while (true) {
@@ -316,8 +328,8 @@ images.post('/comfy/generate', async (c) => {
             if (!result.ok) {
                 throw new Error('ComfyUI returned an error.');
             }
-            /** @type {any} */
-            const history = await result.json();
+
+            const history = (await result.json()) as Record<string, ComfyJob | undefined>;
             item = history[id];
             if (item) {
                 break;
@@ -327,10 +339,12 @@ images.post('/comfy/generate', async (c) => {
         if (item.status.status_str === 'error') {
             // Report node tracebacks if available
             const errorMessages =
-                item.status?.messages
-                    ?.filter((it) => it[0] === 'execution_error')
-                    .map((it) => it[1])
-                    .map((it) => `${it.node_type} [${it.node_id}] ${it.exception_type}: ${it.exception_message}`)
+                item.status.messages
+                    ?.filter((message) => message[0] === 'execution_error')
+                    .map((message) => {
+                        const detail = message[1];
+                        return `${detail.node_type} [${detail.node_id}] ${detail.exception_type}: ${detail.exception_message}`;
+                    })
                     .join('\n') || '';
             throw new Error(`ComfyUI generation did not succeed.\n\n${errorMessages}`.trim());
         }
@@ -354,15 +368,11 @@ images.post('/comfy/generate', async (c) => {
         return send(c, { format, data: Buffer.from(imgBuffer).toString('base64') });
     } catch (error) {
         console.error('ComfyUI error:', error);
-        return send(c, error.message, 500);
+        return send(c, error && typeof error === 'object' && 'message' in error ? error.message : undefined, 500);
     }
 });
 
-/**
- * @param {import('../routing.js').Context} c
- * @param {'models' | 'generate-image'} operation
- */
-async function nanoGPT(c, operation) {
+async function nanoGPT(c: Context, operation: 'models' | 'generate-image') {
     const key = readSecret(getUser(c).directories, SECRET_KEYS.NANOGPT);
     if (!key) {
         console.warn('NanoGPT key not found.');
@@ -370,12 +380,13 @@ async function nanoGPT(c, operation) {
     }
 
     const generate = operation === 'generate-image';
+    const body = generate ? getBody<'POST /api/sd/nanogpt/generate'>(c) : undefined;
     if (generate) {
-        console.debug('NanoGPT request:', getBody(c));
+        console.debug('NanoGPT request:', body);
     }
     const result = await fetch('https://nano-gpt.com/api/' + operation, {
         method: generate ? 'POST' : 'GET',
-        body: generate ? JSON.stringify(getBody(c)) : undefined,
+        body: JSON.stringify(body),
         headers: {
             'x-api-key': key,
             'Content-Type': 'application/json',
@@ -386,7 +397,10 @@ async function nanoGPT(c, operation) {
         return sendStatus(c, 500);
     }
 
-    const data = /** @type {any} */ (await result.json());
+    const data = (await result.json()) as {
+        data?: { b64_json?: string }[];
+        models?: { image?: Record<string, { model: string; name: string }> };
+    } | null;
     if (generate) {
         const image = data?.data?.[0]?.b64_json;
         if (image) {
@@ -415,10 +429,10 @@ router.route('/', images);
 // Validation failures go to the server's error page. Only the rename itself returns a plain-text 500.
 router.post('/comfy/rename-workflow', validateFileName('old_name'), validateFileName('new_name'), (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/sd/comfy/rename-workflow'>(c);
         const { comfyWorkflows } = getUser(c).directories;
-        const oldName = sanitize(String(body.old_name));
-        const newName = sanitize(String(body.new_name));
+        const oldName = sanitize(body.old_name);
+        const newName = sanitize(body.new_name);
 
         if (path.extname(oldName).toLowerCase() !== '.json' || path.extname(newName).toLowerCase() !== '.json') {
             return send(c, 'Only JSON workflow files are allowed', 400);

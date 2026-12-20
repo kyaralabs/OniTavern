@@ -29,7 +29,7 @@ import { router as contentManagerRouter } from './endpoints/content-manager.ts';
 import { router as settingsRouter } from './endpoints/settings.ts';
 import { router as backgroundsRouter } from './endpoints/backgrounds.js';
 import { router as spritesRouter } from './endpoints/sprites.js';
-import { router as stableDiffusionRouter } from './endpoints/stable-diffusion.js';
+import { router as stableDiffusionRouter } from './endpoints/stable-diffusion.ts';
 import { router as vectorsRouter } from './endpoints/vectors.js';
 import { router as searchRouter } from './endpoints/search.ts';
 import { router as openRouterRouter } from './endpoints/openrouter.ts';

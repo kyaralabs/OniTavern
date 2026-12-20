@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, vi, test } from 'vitest';
-import { router } from '../../src/endpoints/stable-diffusion.js';
+import { router } from '../../src/endpoints/stable-diffusion.ts';
 import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());
