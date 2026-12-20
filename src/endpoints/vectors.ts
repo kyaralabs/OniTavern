@@ -356,12 +356,15 @@ async function withCollection(
     if (!hasCollectionName(body.collectionId)) return sendStatus(c, 400);
 
     const collectionId = String(body.collectionId);
-    const settings = getSourceSettings(c, body);
-    if (settings instanceof Response) return settings;
     try {
-        return await use(collectionId, settings);
+        const settings = getSourceSettings(c, body);
+        if (settings instanceof Response) return settings;
+        return use(collectionId, settings).catch((error: unknown) =>
+            handleIndexError(c, error, collectionId, settings),
+        );
     } catch (error) {
-        return handleIndexError(c, error, collectionId, settings);
+        console.error(error);
+        return sendStatus(c, 500);
     }
 }
 
