@@ -3,16 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// secrets.js reads this config value at module load. Environment variables take precedence over
+// secrets.ts reads this config value at module load. Environment variables take precedence over
 // config.yaml, so setting it here lets the module import without a config file.
 process.env.SILLYTAVERN_ALLOWKEYSEXPOSURE = 'false';
 
-/** @type {import('../../src/endpoints/secrets.js')} */
+/** @type {import('../../src/endpoints/secrets.ts')} */
 let secrets;
 let workDir;
 
 beforeAll(async () => {
-    secrets = await import('../../src/endpoints/secrets.js');
+    secrets = await import('../../src/endpoints/secrets.ts');
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-secrets-'));
 });
 
@@ -30,7 +30,7 @@ function runCleanUp(settings, saved) {
     const root = fs.mkdtempSync(path.join(workDir, 'user-'));
     fs.writeFileSync(path.join(root, 'settings.json'), JSON.stringify(settings));
     fs.writeFileSync(path.join(root, 'secrets.json'), JSON.stringify(saved));
-    secrets.deleteRemovedSecrets([/** @type {any} */ ({ root, backups: root })]);
+    secrets.deleteRemovedSecrets([{ root, backups: root }]);
     Object.assign(settings, JSON.parse(fs.readFileSync(path.join(root, 'settings.json'), 'utf8')));
     return JSON.parse(fs.readFileSync(path.join(root, 'secrets.json'), 'utf8'));
 }
@@ -122,7 +122,7 @@ describe('startup clean-up of Text Completion secrets', () => {
         const root = fs.mkdtempSync(path.join(workDir, 'user-'));
         const write = (name, data) => fs.writeFileSync(path.join(root, name), JSON.stringify(data));
         const run = () => {
-            secrets.deleteRemovedSecrets([/** @type {any} */ ({ root, backups: root })]);
+            secrets.deleteRemovedSecrets([{ root, backups: root }]);
             return JSON.parse(fs.readFileSync(path.join(root, 'secrets.json'), 'utf8'));
         };
         write('settings.json', { main_api: 'textgenerationwebui', textgenerationwebui_settings: { type: 'tabby' } });

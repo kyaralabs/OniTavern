@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 import type { UserDirectoryList } from '../users.ts';
-import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
+import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 
 /** Use search_query for searches and search_document when indexing texts. */
 export async function getCohereBatchVector(

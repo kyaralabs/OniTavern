@@ -44,7 +44,7 @@ import {
     sendFile,
     statusPage,
 } from './routing.js';
-import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.js';
+import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.ts';
 import { serverDirectory } from './server-directory.ts';
 import { filterValidIpPatterns, getIpFromRequest } from './http-common.ts';
 

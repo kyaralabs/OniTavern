@@ -85,7 +85,7 @@ import { checkForNewContent } from './endpoints/content-manager.js';
 import { init as settingsInit } from './endpoints/settings.ts';
 import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
 import { diskCache } from './endpoints/characters.js';
-import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.js';
+import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.ts';
 import { migrateGroupChatsMetadataFormat } from './endpoints/groups.ts';
 
 // Unrestrict console logs display limit

@@ -10,7 +10,7 @@ import _ from 'lodash';
 import mime from 'mime-types';
 
 import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.ts';
-import { readSecret, SECRET_KEYS } from './secrets.js';
+import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { validateFileName } from '../middleware/validateFileName.ts';
 

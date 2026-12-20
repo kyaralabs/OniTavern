@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
-import { readSecret, SECRET_KEYS } from './secrets.js';
+import { readSecret, SECRET_KEYS } from './secrets.ts';
 
 export const router = createRouter();
 const API_NANOGPT = 'https://nano-gpt.com/api';

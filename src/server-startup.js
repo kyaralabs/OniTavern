@@ -15,7 +15,7 @@ import { router as openAiRouter } from './endpoints/openai.js';
 import { router as googleRouter } from './endpoints/google.js';
 import { router as anthropicRouter } from './endpoints/anthropic.js';
 import { router as presetsRouter } from './endpoints/presets.ts';
-import { router as secretsRouter } from './endpoints/secrets.js';
+import { router as secretsRouter } from './endpoints/secrets.ts';
 import { router as thumbnailRouter } from './endpoints/thumbnails.ts';
 import { router as extensionsRouter } from './endpoints/extensions.ts';
 import { router as assetsRouter } from './endpoints/assets.ts';

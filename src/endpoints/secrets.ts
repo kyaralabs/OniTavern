@@ -3,7 +3,9 @@ import path from 'node:path';
 
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import type { UserDirectoryList } from '../users.ts';
+import { type Context, createRouter, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { color, getConfigValue, uuidv4 } from '../util.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 
@@ -47,7 +49,7 @@ const REMOVED_SECRET_KEYS = [
  * Text Completion types whose users move to the Custom Chat Completion source, which uses
  * `api_key_custom`, and the secret key each of them used (null if it had none).
  */
-const TEXT_COMPLETION_SECRET_KEYS = {
+const TEXT_COMPLETION_SECRET_KEYS: Record<string, string | null> = {
     ooba: 'api_key_ooba',
     vllm: 'api_key_vllm',
     aphrodite: 'api_key_aphrodite',
@@ -102,104 +104,60 @@ export const SECRET_KEYS = {
     WORKERS_AI: 'api_key_workers_ai',
 };
 
-/**
- * @typedef {object} SecretValue
- * @property {string} id The unique identifier for the secret
- * @property {string} value The secret value
- * @property {string} label The label for the secret
- * @property {boolean} active Whether the secret is currently active
- */
+type SecretDirectories = Pick<UserDirectoryList, 'root' | 'backups'>;
+type SecretValue = {
+    id: string;
+    value: string;
+    label: string | null;
+    active: boolean;
+};
+type SecretKeys = Record<string, SecretValue[]>;
 
-/**
- * @typedef {object} SecretState
- * @property {string} id The unique identifier for the secret
- * @property {string} value The secret value, masked for security
- * @property {string} label The label for the secret
- * @property {boolean} active Whether the secret is currently active
- */
+/** The browser gets masked values unless the host explicitly allows key exposure. */
+export type SecretStateMap = Record<string, SecretValue[] | null>;
 
-/**
- * @typedef {Record<string, SecretState[]|null>} SecretStateMap
- */
+type ConnectionProfile = { mode?: string; api?: string; 'secret-id'?: string };
+type LegacySettings = {
+    main_api?: string;
+    api_use_mancer_webui?: boolean;
+    textgenerationwebui_settings?: { type?: string };
+    extension_settings?: { connectionManager?: { profiles?: ConnectionProfile[] } };
+};
 
-/**
- * @typedef {{[key: string]: SecretValue[]}} SecretKeys
- * @typedef {{[key: string]: string}} FlatSecretKeys
- */
+export const allowKeysExposure = getConfigValue('allowKeysExposure', false, 'boolean');
 
-export const allowKeysExposure = !!getConfigValue('allowKeysExposure', false, 'boolean');
+class SecretManager {
+    private readonly directories: SecretDirectories;
+    private readonly filePath: string;
 
-/**
- * SecretManager class to handle all secret operations
- */
-export class SecretManager {
-    /**
-     * @param {import('../users.ts').UserDirectoryList} directories
-     */
-    constructor(directories) {
+    constructor(directories: SecretDirectories) {
         this.directories = directories;
         this.filePath = path.join(directories.root, SECRETS_FILE);
-        this.defaultSecrets = {};
     }
 
-    /**
-     * Ensures the secrets file exists, creating an empty one if necessary
-     * @private
-     */
-    _ensureSecretsFile() {
+    /** Create an empty secrets file on first use. */
+    private readSecretsFile(): SecretKeys {
         if (!fs.existsSync(this.filePath)) {
-            writeFileAtomicSync(this.filePath, JSON.stringify(this.defaultSecrets), 'utf-8');
+            writeFileAtomicSync(this.filePath, '{}', 'utf-8');
         }
+        return JSON.parse(fs.readFileSync(this.filePath, 'utf-8'));
     }
 
-    /**
-     * Reads and parses the secrets file
-     * @private
-     * @returns {SecretKeys}
-     */
-    _readSecretsFile() {
-        this._ensureSecretsFile();
-        const fileContents = fs.readFileSync(this.filePath, 'utf-8');
-        return /** @type {SecretKeys} */ (JSON.parse(fileContents));
-    }
-
-    /**
-     * Writes secrets to the file atomically
-     * @private
-     * @param {SecretKeys} secrets
-     */
-    _writeSecretsFile(secrets) {
+    /** Writes secrets to the file atomically. */
+    private writeSecretsFile(secrets: SecretKeys) {
         writeFileAtomicSync(this.filePath, JSON.stringify(secrets, null, 4), 'utf-8');
     }
 
-    /**
-     * Deactivates all secrets for a given key
-     * @private
-     * @param {SecretValue[]} secretArray
-     */
-    _deactivateAllSecrets(secretArray) {
-        secretArray.forEach((secret) => {
-            secret.active = false;
-        });
+    private deactivateAllSecrets(secretArray: SecretValue[]) {
+        for (const secret of secretArray) secret.active = false;
     }
 
-    /**
-     * Validates that the secret key exists and has valid structure
-     * @private
-     * @param {SecretKeys} secrets
-     * @param {string} key
-     * @returns {boolean}
-     */
-    _validateSecretKey(secrets, key) {
+    private hasSecretKey(secrets: SecretKeys, key: string): boolean {
         return Object.hasOwn(secrets, key) && Array.isArray(secrets[key]);
     }
 
-    /**
-     * Masks a secret value with asterisks in the middle
-     * @param {string} value The secret value to mask
-     * @returns {string} A masked version of the value for peeking
-     */
-    getMaskedValue(value) {
+    /** Only the last three characters of values longer than ten characters remain visible by default. */
+    private getMaskedValue(value: string): string {
         // No masking if exposure is allowed
         if (allowKeysExposure) {
             return value;
@@ -215,47 +173,37 @@ export class SecretManager {
         return `${maskedMiddle}${visibleEnd}`;
     }
 
-    /**
-     * Writes a secret to the secrets file
-     * @param {string} key Secret key
-     * @param {string} value Secret value
-     * @param {string} label Label for the secret
-     * @returns {string} The ID of the newly created secret
-     */
-    writeSecret(key, value, label = 'Unlabeled') {
-        const secrets = this._readSecretsFile();
+    /** Writes a secret to the secrets file */
+    writeSecret(key: string, value: string, label: string | null = 'Unlabeled'): string {
+        const secrets = this.readSecretsFile();
 
         if (!Array.isArray(secrets[key])) {
             secrets[key] = [];
         }
 
-        this._deactivateAllSecrets(secrets[key]);
+        this.deactivateAllSecrets(secrets[key]);
 
         const secret = {
             id: uuidv4(),
-            value: value,
-            label: label,
+            value,
+            label,
             active: true,
         };
         secrets[key].push(secret);
 
-        this._writeSecretsFile(secrets);
+        this.writeSecretsFile(secrets);
         return secret.id;
     }
 
-    /**
-     * Deletes a secret from the secrets file by its ID
-     * @param {string} key Secret key
-     * @param {string?} id Secret ID to delete
-     */
-    deleteSecret(key, id) {
+    /** Deletes a secret from the secrets file by its ID */
+    deleteSecret(key: string, id?: string | null) {
         if (!fs.existsSync(this.filePath)) {
             return;
         }
 
-        const secrets = this._readSecretsFile();
+        const secrets = this.readSecretsFile();
 
-        if (!this._validateSecretKey(secrets, key)) {
+        if (!this.hasSecretKey(secrets, key)) {
             return;
         }
 
@@ -277,21 +225,16 @@ export class SecretManager {
             delete secrets[key];
         }
 
-        this._writeSecretsFile(secrets);
+        this.writeSecretsFile(secrets);
     }
 
-    /**
-     * Reads the active secret value for a given key
-     * @param {string} key Secret key
-     * @param {string?} id ID of the secret to read (optional)
-     * @returns {string} Secret value or empty string if not found
-     */
-    readSecret(key, id) {
+    /** Reads the named secret, or the active one by default. Missing secrets return an empty string. */
+    readSecret(key: string, id?: string | null): string {
         if (!fs.existsSync(this.filePath)) {
             return '';
         }
 
-        const secrets = this._readSecretsFile();
+        const secrets = this.readSecretsFile();
         const secretArray = secrets[key];
 
         if (Array.isArray(secretArray) && secretArray.length > 0) {
@@ -302,69 +245,41 @@ export class SecretManager {
         return '';
     }
 
-    /**
-     * Activates a specific secret by ID for a given key
-     * @param {string} key Secret key to rotate
-     * @param {string} id ID of the secret to activate
-     */
-    rotateSecret(key, id) {
-        if (!fs.existsSync(this.filePath)) {
-            return;
-        }
-
-        const secrets = this._readSecretsFile();
-
-        if (!this._validateSecretKey(secrets, key)) {
-            return;
-        }
-
-        const secretArray = secrets[key];
-        const targetIndex = secretArray.findIndex((s) => s.id === id);
-
-        if (targetIndex === -1) {
-            console.warn(`Secret with ID ${id} not found for key ${key}`);
-            return;
-        }
-
-        this._deactivateAllSecrets(secretArray);
-        secretArray[targetIndex].active = true;
-
-        this._writeSecretsFile(secrets);
+    private findSecret(secrets: SecretKeys, key: string, id: string) {
+        if (!this.hasSecretKey(secrets, key)) return;
+        const secret = secrets[key].find((entry) => entry.id === id);
+        if (!secret) console.warn(`Secret with ID ${id} not found for key ${key}`);
+        return secret;
     }
 
-    /**
-     * Renames a secret by its ID
-     * @param {string} key Secret key to rename
-     * @param {string} id ID of the secret to rename
-     * @param {string} label New label for the secret
-     */
-    renameSecret(key, id, label) {
-        const secrets = this._readSecretsFile();
+    /** Activates a specific secret by ID for a given key */
+    rotateSecret(key: string, id: string) {
+        if (!fs.existsSync(this.filePath)) return;
 
-        if (!this._validateSecretKey(secrets, key)) {
-            return;
-        }
+        const secrets = this.readSecretsFile();
+        const secret = this.findSecret(secrets, key, id);
+        if (!secret) return;
 
-        const secretArray = secrets[key];
-        const targetIndex = secretArray.findIndex((s) => s.id === id);
-
-        if (targetIndex === -1) {
-            console.warn(`Secret with ID ${id} not found for key ${key}`);
-            return;
-        }
-
-        secretArray[targetIndex].label = label;
-        this._writeSecretsFile(secrets);
+        this.deactivateAllSecrets(secrets[key]);
+        secret.active = true;
+        this.writeSecretsFile(secrets);
     }
 
-    /**
-     * Gets the state of all secrets (whether they exist or not)
-     * @returns {SecretStateMap} Secret state
-     */
-    getSecretState() {
-        const secrets = this._readSecretsFile();
-        /** @type {SecretStateMap} */
-        const state = {};
+    /** Renames a secret by its ID */
+    renameSecret(key: string, id: string, label: string) {
+        const secrets = this.readSecretsFile();
+        const secret = this.findSecret(secrets, key, id);
+        if (!secret) return;
+
+        secret.label = label;
+        this.writeSecretsFile(secrets);
+    }
+
+    /** Gets the state of all secrets (whether they exist or not) */
+    getSecretState(): SecretStateMap {
+        const secrets = this.readSecretsFile();
+
+        const state: SecretStateMap = {};
 
         for (const key of Object.values(SECRET_KEYS)) {
             // Skip migration marker
@@ -372,7 +287,7 @@ export class SecretManager {
                 continue;
             }
             const value = secrets[key];
-            if (value && Array.isArray(value) && value.length > 0) {
+            if (Array.isArray(value) && value.length > 0) {
                 state[key] = value.map((secret) => ({
                     id: secret.id,
                     value: this.getMaskedValue(secret.value),
@@ -388,12 +303,15 @@ export class SecretManager {
         return state;
     }
 
-    /**
-     * Gets all secrets (for admin viewing)
-     * @returns {SecretKeys} All secrets
-     */
-    getAllSecrets() {
-        return this._readSecretsFile();
+    /** Returns the active value for each key when exposure is enabled. */
+    getActiveSecrets(): Record<string, string> {
+        const result: Record<string, string> = {};
+        for (const [key, values] of Object.entries(this.readSecretsFile())) {
+            if (key === SECRET_KEYS._MIGRATED || !Array.isArray(values)) continue;
+            const active = values.find((secret) => secret.active);
+            if (active) result[key] = active.value;
+        }
+        return result;
     }
 
     /**
@@ -405,7 +323,7 @@ export class SecretManager {
         }
 
         const fileContents = fs.readFileSync(this.filePath, 'utf8');
-        const secrets = /** @type {FlatSecretKeys} */ (JSON.parse(fileContents));
+        const secrets: Record<string, unknown> = JSON.parse(fileContents);
         const values = Object.values(secrets);
 
         // Check if already migrated
@@ -413,15 +331,14 @@ export class SecretManager {
             return;
         }
 
-        /** @type {SecretKeys} */
-        const migratedSecrets = {};
+        const migratedSecrets: SecretKeys = {};
 
         for (const [key, value] of Object.entries(secrets)) {
             if (typeof value === 'string' && value.trim()) {
                 migratedSecrets[key] = [
                     {
                         id: uuidv4(),
-                        value: value,
+                        value,
                         label: key,
                         active: true,
                     },
@@ -436,14 +353,14 @@ export class SecretManager {
         const backupFilePath = path.join(this.directories.backups, `secrets_migration_${Date.now()}.json`);
         fs.cpSync(this.filePath, backupFilePath);
 
-        this._writeSecretsFile(migratedSecrets);
+        this.writeSecretsFile(migratedSecrets);
         console.info(color.green('Secrets migrated successfully, old secrets backed up to:'), backupFilePath);
     }
 
     /**
      * Deletes the saved secrets of APIs that are no longer supported.
      * Before that, gives the Custom Chat Completion source the keys that Text Completion used
-     * (see {@link _copyTextCompletionKeysToCustom}).
+     * (see {@link copyTextCompletionKeysToCustom}).
      * Does nothing when there is nothing to change, so it only changes the files once.
      */
     deleteRemovedSecrets() {
@@ -451,9 +368,9 @@ export class SecretManager {
             return;
         }
 
-        const secrets = this._readSecretsFile();
+        const secrets = this.readSecretsFile();
         const before = JSON.stringify(secrets);
-        const { copiedKeys, usesTextCompletion } = this._copyTextCompletionKeysToCustom(secrets);
+        const { copiedKeys, usesTextCompletion } = this.copyTextCompletionKeysToCustom(secrets);
         // Keep the Text Completion keys until the browser has saved the migrated settings,
         // so that copying them again at the next startup gives the same result.
         const keptKeys = usesTextCompletion ? Object.values(TEXT_COMPLETION_SECRET_KEYS) : [];
@@ -467,7 +384,7 @@ export class SecretManager {
             return;
         }
 
-        this._writeSecretsFile(secrets);
+        this.writeSecretsFile(secrets);
 
         if (copiedKeys.length > 0) {
             console.info(
@@ -490,13 +407,12 @@ export class SecretManager {
      * - The key that a Text Completion connection profile names is copied as an inactive Custom key with the same ID.
      *   A profile that names no key is given the ID of its type's active key, so it keeps using that key.
      * Does nothing once the settings no longer use Text Completion. Gives the same result if run again before that.
-     * @param {object} secrets Secrets read from the file. Changed in place.
-     * @returns {{ copiedKeys: string[], usesTextCompletion: boolean }} Keys copied to the Custom source, and whether
-     * the settings still use Text Completion
+     * @param secrets Secrets read from the file. Changed in place.
+     * @returns Keys copied to the Custom source, and whether the settings still use Text Completion.
      */
-    _copyTextCompletionKeysToCustom(secrets) {
+    private copyTextCompletionKeysToCustom(secrets: SecretKeys): { copiedKeys: string[]; usesTextCompletion: boolean } {
         const settingsPath = path.join(this.directories.root, SETTINGS_FILE);
-        let settings;
+        let settings: LegacySettings;
         try {
             settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
         } catch {
@@ -504,14 +420,11 @@ export class SecretManager {
         }
 
         const customKeys = Array.isArray(secrets[SECRET_KEYS.CUSTOM]) ? secrets[SECRET_KEYS.CUSTOM] : [];
-        const copiedKeys = new Set();
-        const getKey = (/** @type {unknown} */ type) =>
-            Object.hasOwn(TEXT_COMPLETION_SECRET_KEYS, String(type))
-                ? TEXT_COMPLETION_SECRET_KEYS[String(type)]
-                : undefined;
-        const getEntries = (/** @type {string|null|undefined} */ key) =>
-            key && Array.isArray(secrets[key]) ? secrets[key] : [];
-        const copyEntry = (key, entry) => {
+        const copiedKeys = new Set<string>();
+        const getKey = (type: string) =>
+            Object.hasOwn(TEXT_COMPLETION_SECRET_KEYS, type) ? TEXT_COMPLETION_SECRET_KEYS[type] : undefined;
+        const getEntries = (key: string) => (Array.isArray(secrets[key]) ? secrets[key] : []);
+        const copyEntry = (key: string, entry: SecretValue) => {
             let customEntry = customKeys.find((s) => s.id === entry.id);
             if (!customEntry) {
                 customEntry = { ...entry, active: false };
@@ -531,8 +444,9 @@ export class SecretManager {
                       ? 'mancer'
                       : settings.textgenerationwebui_settings?.type || 'ooba';
             const key = getKey(type);
-            if (key !== undefined) {
-                customKeys.forEach((s) => (s.active = false));
+            // Even a known provider with no key (Ollama) must deactivate old Custom keys.
+            if (key !== undefined) this.deactivateAllSecrets(customKeys);
+            if (key) {
                 for (const entry of getEntries(key)) {
                     copyEntry(key, entry).active = !!entry.active;
                 }
@@ -551,6 +465,7 @@ export class SecretManager {
 
             const api = String(profile.api ?? '').toLowerCase();
             const key = getKey(['kcpp', 'kobold'].includes(api) ? 'koboldcpp' : api);
+            if (!key) continue;
             const entries = getEntries(key);
             const entry = profile['secret-id']
                 ? entries.find((s) => s.id === profile['secret-id'])
@@ -581,58 +496,16 @@ export class SecretManager {
     }
 }
 
-//#region Backwards compatibility
-/**
- * Writes a secret to the secrets file
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {string} key Secret key
- * @param {string} value Secret value
- */
-export function writeSecret(directories, key, value) {
-    return new SecretManager(directories).writeSecret(key, value);
-}
-
-/**
- * Reads a secret from the secrets file
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {string} key Secret key
- * @param {string?} id Secret ID (optional)
- * @returns {string} Secret value
- */
-export function readSecret(directories, key, id = null) {
+/** Reads a secret from the secrets file */
+export function readSecret(directories: SecretDirectories, key: string, id?: string | null): string {
     return new SecretManager(directories).readSecret(key, id);
 }
 
 /**
- * Reads all secrets from the secrets file
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @returns {Record<string, string>} Secrets
- */
-export function getAllSecrets(directories) {
-    const secrets = new SecretManager(directories).getAllSecrets();
-    const result = /** @type {Record<string, string>} */ ({});
-    for (const [key, values] of Object.entries(secrets)) {
-        // Skip migration marker
-        if (key === SECRET_KEYS._MIGRATED) {
-            continue;
-        }
-        if (Array.isArray(values) && values.length > 0) {
-            const activeSecret = values.find((secret) => secret.active);
-            if (activeSecret) {
-                result[key] = activeSecret.value;
-            }
-        }
-    }
-    return result;
-}
-//#endregion
-
-/**
  * Deletes the saved secrets of APIs that are no longer supported for all user directories, after giving their Text Completion keys to the Custom source.
  * Run it after {@link migrateFlatSecrets}.
- * @param {import('../users.ts').UserDirectoryList[]} directoriesList User directories
  */
-export function deleteRemovedSecrets(directoriesList) {
+export function deleteRemovedSecrets(directoriesList: SecretDirectories[]) {
     for (const directories of directoriesList) {
         try {
             const manager = new SecretManager(directories);
@@ -643,11 +516,8 @@ export function deleteRemovedSecrets(directoriesList) {
     }
 }
 
-/**
- * Migrates legacy flat secrets format to the new format for all user directories
- * @param {import('../users.ts').UserDirectoryList[]} directoriesList User directories
- */
-export function migrateFlatSecrets(directoriesList) {
+/** Migrates legacy flat secrets format to the new format for all user directories */
+export function migrateFlatSecrets(directoriesList: SecretDirectories[]) {
     for (const directories of directoriesList) {
         try {
             const manager = new SecretManager(directories);
@@ -660,14 +530,13 @@ export function migrateFlatSecrets(directoriesList) {
 
 export const router = createRouter();
 
-/** @param {import('../routing.js').Context} c */
-function managerFor(c) {
+function managerFor(c: Context) {
     return new SecretManager(getUser(c).directories);
 }
 
 router.post('/write', (c) => {
     try {
-        const { key, value, label } = getBody(c);
+        const { key, value, label } = getBody<'POST /api/secrets/write'>(c);
 
         if (!key) {
             return send(c, 'Invalid key or value', 400);
@@ -698,7 +567,7 @@ router.post('/view', (c) => {
             return sendStatus(c, 403);
         }
 
-        return send(c, getAllSecrets(getUser(c).directories));
+        return send(c, managerFor(c).getActiveSecrets());
     } catch (error) {
         console.error('Error viewing secrets:', error);
         return sendStatus(c, 500);
@@ -707,7 +576,7 @@ router.post('/view', (c) => {
 
 router.post('/find', (c) => {
     try {
-        const { key, id } = getBody(c);
+        const { key, id } = getBody<'POST /api/secrets/find'>(c);
 
         if (!key) {
             return send(c, 'Key is required', 400);
@@ -735,7 +604,7 @@ router.post('/find', (c) => {
 
 router.post('/delete', (c) => {
     try {
-        const { key, id } = getBody(c);
+        const { key, id } = getBody<'POST /api/secrets/delete'>(c);
 
         if (!key) {
             return send(c, 'Key and ID are required', 400);
@@ -752,7 +621,7 @@ router.post('/delete', (c) => {
 
 router.post('/rotate', (c) => {
     try {
-        const { key, id } = getBody(c);
+        const { key, id } = getBody<'POST /api/secrets/rotate'>(c);
 
         if (!key || !id) {
             return send(c, 'Key and ID are required', 400);
@@ -769,7 +638,7 @@ router.post('/rotate', (c) => {
 
 router.post('/rename', (c) => {
     try {
-        const { key, id, label } = getBody(c);
+        const { key, id, label } = getBody<'POST /api/secrets/rename'>(c);
 
         if (!key || !id || !label) {
             return send(c, 'Key, ID, and label are required', 400);
