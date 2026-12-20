@@ -452,9 +452,10 @@ router.post('/generate', async (c) => {
                     },
                 };
             }
-            if (request.body.chat_id) {
+            const chatId = String(request.body.chat_id ?? '');
+            if (chatId) {
                 headers['x-session-affinity'] = createHmac('sha256', getAffinityKey())
-                    .update(request.body.chat_id)
+                    .update(chatId)
                     .digest('hex')
                     .slice(0, 16);
             }

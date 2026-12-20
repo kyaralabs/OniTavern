@@ -89,8 +89,6 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
     const requestImages = Boolean(request.body.request_images);
     const reasoningEffort = String(request.body.reasoning_effort);
     const includeReasoning = Boolean(request.body.include_reasoning);
-    const aspectRatio = String(request.body.request_image_aspect_ratio);
-    const imageSize = String(request.body.request_image_resolution);
     const isGemma3 = /gemma-3/.test(model);
     const isLearnLM = model.includes('learnlm');
 
@@ -124,7 +122,6 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
         const isThinkingConfigModel = (m: string) =>
             (/^gemini-2.5-(flash|pro)/.test(m) && !/-image(-preview)?$/.test(m)) ||
             /^gemini-3[.\d]*-(flash|pro)/.test(m);
-        const isImageSizeModel = (m: string) => /^gemini-3/.test(m);
         // https://ai.google.dev/gemini-api/docs/latest-model#api-changes-and-parameter-updates
         const noSamplingModel = /gemini-3\.[67]-flash|gemini-3\.5-flash-lite/.test(model);
 
@@ -147,17 +144,15 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
         }
 
         const enableImageModality = requestImages && imageGenerationModels.includes(model);
-        const enableImageConfig = enableImageModality && (aspectRatio || imageSize);
         if (enableImageModality) {
             generationConfig.responseModalities = ['text', 'image'];
-            if (enableImageConfig) {
-                generationConfig.imageConfig = {};
-                if (imageSize && isImageSizeModel(model)) {
-                    generationConfig.imageConfig.imageSize = imageSize;
-                }
-                if (aspectRatio) {
-                    generationConfig.imageConfig.aspectRatio = aspectRatio;
-                }
+            const aspectRatio = request.body.request_image_aspect_ratio;
+            const imageSize = /^gemini-3/.test(model) ? request.body.request_image_resolution : undefined;
+            if (imageSize || aspectRatio) {
+                generationConfig.imageConfig = {
+                    ...(imageSize && { imageSize }),
+                    ...(aspectRatio && { aspectRatio }),
+                };
             }
         }
 
