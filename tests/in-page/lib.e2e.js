@@ -1,5 +1,5 @@
 /**
- * The npm libraries bundled into /lib.js (public/lib.js, built by src/lib-bundle.js), as the browser code receives
+ * The npm libraries bundled into /lib.js (public/lib.js, built by src/lib-bundle.ts), as the browser code receives
  * them. A bundler or dependency change can break a library without breaking the import: a default export that
  * arrives as `{ default: ... }`, a CommonJS module that loses part of its exports, a dynamic require that is no
  * longer followed. So each test calls the library, not only imports it.

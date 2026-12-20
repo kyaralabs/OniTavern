@@ -10,7 +10,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { createRouter, getBody, sendStatus } from '../routing.js';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.js';
 import { write } from '../character-card-parser.ts';
-import { serverDirectory } from '../server-directory.js';
+import { serverDirectory } from '../server-directory.ts';
 import { toCardPicture } from '../images.ts';
 import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 

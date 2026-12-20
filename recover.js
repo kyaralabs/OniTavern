@@ -3,7 +3,6 @@ import { setConfigFilePath } from './src/util.js';
 
 const userAccount = process.argv[2];
 const userPassword = process.argv[3];
-const configPath = './config.yaml';
 
 if (!userAccount) {
     console.error('A tool for recovering lost SillyTavern accounts. Uses a "dataRoot" setting from config.yaml file.');
@@ -12,10 +11,7 @@ if (!userAccount) {
     process.exit(1);
 }
 
-async function main() {
-    setConfigFilePath(configPath);
-    const { recoverPassword } = await import('./src/recover-password.js');
-    await recoverPassword(configPath, userAccount, userPassword);
-}
-
-main();
+// The user storage module reads configuration when it loads.
+setConfigFilePath('./config.yaml');
+const { recoverPassword } = await import('./src/recover-password.ts');
+await recoverPassword(userAccount, userPassword);

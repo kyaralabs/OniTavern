@@ -4,33 +4,24 @@ import path from 'node:path';
 import util from 'node:util';
 import zlib from 'node:zlib';
 import * as esbuild from 'esbuild';
-import { serverDirectory } from './server-directory.js';
+import { serverDirectory } from './server-directory.ts';
 import { color } from './util.js';
 
 const gzip = util.promisify(zlib.gzip);
 const brotliCompress = util.promisify(zlib.brotliCompress);
 
-/**
- * @typedef {'br' | 'gzip' | 'identity'} LibBundleEncoding
- */
+type LibBundleEncoding = 'br' | 'gzip' | 'identity';
 
 /**
  * The bundle, in the encodings the server sends it in. Compressing it takes longer than a request should at these
  * qualities, so each encoding is compressed once, in the background, as soon as the bundle is built. The result is
  * smaller than what the compression middleware would send, and costs no CPU per request.
  */
-export class LibBundle {
-    /** @type {string} */
-    #hash;
+class LibBundle {
+    readonly #hash: string;
+    readonly #encoded: Record<LibBundleEncoding, Promise<Buffer>>;
 
-    /** @type {Record<LibBundleEncoding, Promise<Buffer>>} */
-    #encoded;
-
-    /**
-     * @param {Buffer} code The bundled ES module
-     */
-    constructor(code) {
-        this.code = code;
+    constructor(code: Buffer) {
         this.#hash = crypto.createHash('sha256').update(code).digest('base64url').slice(0, 27);
         this.#encoded = {
             br: brotliCompress(code, {
@@ -47,26 +38,23 @@ export class LibBundle {
         Object.values(this.#encoded).forEach((promise) => promise.catch(() => {}));
     }
 
-    /**
-     * The bundle in an encoding, and its ETag.
-     * @param {LibBundleEncoding} encoding
-     * @returns {Promise<{ body: Buffer, etag: string }>}
-     */
-    async get(encoding) {
+    /** The bundle in an encoding, and its ETag. */
+    async get(encoding: LibBundleEncoding): Promise<{ body: Buffer; etag: string }> {
         const body = await this.#encoded[encoding];
         // Each encoding is a different representation, so it needs its own strong ETag.
         return { body, etag: `"${this.#hash}-${encoding}"` };
     }
 }
 
+export type { LibBundle };
+
 /**
  * Bundles `public/lib.js`, the npm libraries that the browser code imports from `/lib.js`, into one ES module.
  * esbuild does it in a fraction of a second, so the server builds it in memory at each start: there is no cache
  * and no output file that could fall out of step with the installed packages.
- * @returns {Promise<LibBundle>}
  * @throws {Error} If the bundle cannot be built
  */
-export async function buildLibBundle() {
+export async function buildLibBundle(): Promise<LibBundle> {
     try {
         const result = await esbuild.build({
             entryPoints: [path.join(serverDirectory, 'public', 'lib.js')],
@@ -90,7 +78,11 @@ export async function buildLibBundle() {
         return new LibBundle(Buffer.from(result.outputFiles[0].contents));
     } catch (error) {
         // esbuild has printed the errors of a failed build. Other failures, such as a missing esbuild binary, it has not.
-        const reason = Array.isArray(error?.errors) ? 'See the errors above.' : String(error?.message ?? error);
+        const details = typeof error === 'object' && error !== null ? error : {};
+        const reason =
+            'errors' in details && Array.isArray(details.errors)
+                ? 'See the errors above.'
+                : String('message' in details ? (details.message ?? error) : error);
         throw new Error(`Could not bundle the frontend libraries (public/lib.js). ${reason}`, { cause: error });
     } finally {
         // The esbuild service is a child process; nothing else needs it.
@@ -98,11 +90,8 @@ export async function buildLibBundle() {
     }
 }
 
-/**
- * Removes the cache that the webpack build of `/lib.js` kept in `<dataRoot>/_webpack`. Nothing uses it any more.
- * @param {string} dataRoot Data root directory
- */
-export function removeWebpackCache(dataRoot) {
+/** Removes the cache that the webpack build of `/lib.js` kept in `<dataRoot>/_webpack`. Nothing uses it any more. */
+export function removeWebpackCache(dataRoot: string) {
     const cachePath = path.join(dataRoot, '_webpack');
     try {
         // lstat, so that a link is removed too, even one whose target is gone.

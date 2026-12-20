@@ -17,7 +17,7 @@ import Negotiator from 'negotiator';
 import open, { apps } from 'open';
 
 // local library imports
-import { serverDirectory } from './server-directory.js';
+import { serverDirectory } from './server-directory.ts';
 
 import { serverEvents, EVENT_NAMES } from './server-events.js';
 import {
@@ -38,7 +38,7 @@ import {
     migratePublicOverrides,
 } from './users.js';
 
-import { buildLibBundle, removeWebpackCache } from './lib-bundle.js';
+import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.js';
 import getWhitelistMiddleware from './middleware/whitelist.js';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.js';
@@ -231,7 +231,7 @@ app.get('/callback/:source?', (c) => {
 app.get('/login', loginPageMiddleware);
 
 // Host frontend assets
-/** @type {import('./lib-bundle.js').LibBundle | null} Built before the server listens, see preSetupTasks. */
+/** @type {import('./lib-bundle.ts').LibBundle | null} Built before the server listens, see preSetupTasks. */
 let libBundle = null;
 // Before the static files, which hold the source of lib.js under the same name.
 app.get('/lib.js', async (c) => {
