@@ -6639,7 +6639,6 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
                 method: 'POST',
                 headers: getRequestHeaders(),
                 body: JSON.stringify({
-                    ch_name: newName,
                     file_name: fileNameWithoutExtension,
                     avatar_url: newAvatar,
                 }),
@@ -6665,7 +6664,6 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
                     method: 'POST',
                     headers: getRequestHeaders(),
                     body: JSON.stringify({
-                        ch_name: newName,
                         file_name: fileNameWithoutExtension,
                         chat: currentChat,
                         avatar_url: newAvatar,
@@ -6766,7 +6764,6 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
             cache: 'no-cache',
             headers: getRequestHeaders(),
             body: JSON.stringify({
-                ch_name: characters[this_chid].name,
                 file_name: fileName,
                 chat: [chatHeader, ...trimmedChat],
                 avatar_url: characters[this_chid].avatar,
@@ -6978,7 +6975,6 @@ export async function getChat() {
             headers: getRequestHeaders(),
             cache: 'no-cache',
             body: JSON.stringify({
-                ch_name: characters[this_chid].name,
                 file_name: characters[this_chid].chat,
                 avatar_url: characters[this_chid].avatar,
             }),
@@ -7696,7 +7692,6 @@ export async function getChatsFromFiles(data, isGroupChat) {
                 const requestBody = isGroupChat
                     ? JSON.stringify({ id: file_name })
                     : JSON.stringify({
-                          ch_name: characters[context.characterId].name,
                           file_name: file_name.replace('.jsonl', ''),
                           avatar_url: characters[context.characterId].avatar,
                       });
@@ -9094,6 +9089,10 @@ export async function createOrEditCharacter(e) {
                 url += `?crop=${encodeURIComponent(JSON.stringify(crop_data))}`;
             }
 
+            // The shared form also holds the current character's edit fields.
+            formData.delete('avatar_url');
+            formData.delete('chat');
+            formData.delete('create_date');
             formData.delete('alternate_greetings');
             for (const value of create_save.alternate_greetings) {
                 formData.append('alternate_greetings', value);
