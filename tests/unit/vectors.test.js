@@ -1,0 +1,54 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+
+import { ApiClient, createDataRoot, startServer } from '../util/test-server.js';
+
+const dataRoot = createDataRoot();
+const local = { source: 'koboldcpp', model: 'directions', embeddings: { east: [1, 0] } };
+const item = { hash: 11, index: 0, text: 'east' };
+/** @type {Awaited<ReturnType<typeof startServer>>} */
+let server;
+/** @type {ApiClient} */
+let api;
+
+beforeAll(async () => {
+    server = await startServer({ dataRoot });
+    api = await new ApiClient(server.url).init();
+}, 30_000);
+
+afterAll(async () => {
+    await server?.stop();
+    fs.rmSync(dataRoot, { recursive: true, force: true });
+});
+
+test('multi-search rebuilds only the broken index, ignoring an unrelated collectionId', async () => {
+    for (const collectionId of ['healthy', 'broken', 'unrelated']) {
+        const response = await api.post('/api/vector/insert', { ...local, collectionId, items: [item] });
+        expect(response.status).toBe(200);
+    }
+    const folder = path.join(dataRoot, 'default-user', 'vectors', local.source, 'broken', local.model);
+    fs.writeFileSync(path.join(folder, 'index.json'), '{');
+
+    const response = await api.post('/api/vector/query-multi', {
+        ...local,
+        collectionIds: ['healthy', 'broken'],
+        collectionId: 'unrelated',
+        searchText: 'east',
+    });
+    expect(await api.postJson('/api/vector/list', { ...local, collectionId: 'unrelated' })).toEqual([item.hash]);
+    expect(response.redirected).toBe(true);
+    expect(await response.json()).toEqual({ healthy: { hashes: [item.hash], metadata: [item] } });
+});
+
+test('multi-search can group matches under a collection named constructor', async () => {
+    const collectionId = 'constructor';
+    const response = await api.post('/api/vector/insert', { ...local, collectionId, items: [item] });
+    expect(response.status).toBe(200);
+    const matches = await api.postJson('/api/vector/query-multi', {
+        ...local,
+        collectionIds: [collectionId],
+        searchText: 'east',
+    });
+    expect(matches).toEqual({ [collectionId]: { hashes: [item.hash], metadata: [item] } });
+});
