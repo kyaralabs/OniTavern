@@ -7,7 +7,7 @@ import sanitize from 'sanitize-filename';
 import fetch from 'node-fetch';
 
 import { UNSAFE_EXTENSIONS } from '../constants.ts';
-import { createRouter, getQuery, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUser, send, sendStatus } from '../routing.ts';
 import type { UserDirectoryList } from '../users.ts';
 import { assetCategories } from '../schemas/assets.ts';
 import { getBody } from '../request-body.ts';

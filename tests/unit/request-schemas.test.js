@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
-import { createRouter } from '../../src/routing.js';
+import { createRouter } from '../../src/routing.ts';
 import { characters } from '../../src/schemas/characters.ts';
 import { chatCompletions } from '../../src/schemas/chat-completions.ts';
 import { vectors } from '../../src/schemas/vectors.ts';

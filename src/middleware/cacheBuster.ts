@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Next } from 'hono';
-import type { Context, Middleware } from '../routing.js';
+import type { Context, Middleware } from '../routing.ts';
 import { DEFAULT_USER } from '../constants.ts';
 import { getConfigValue } from '../util.ts';
 

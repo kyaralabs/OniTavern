@@ -1,4 +1,4 @@
-import type { Middleware } from '../routing.js';
+import type { Middleware } from '../routing.ts';
 import path from 'node:path';
 import fs from 'node:fs';
 import { getIpAddress } from '../http-common.ts';

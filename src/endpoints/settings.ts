@@ -10,7 +10,7 @@ import { getConfigValue } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 const ENABLE_EXTENSIONS = getConfigValue('extensions.enabled', true, 'boolean');

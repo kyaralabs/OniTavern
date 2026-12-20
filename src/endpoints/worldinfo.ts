@@ -4,7 +4,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { UserDirectoryList } from '../users.ts';
 import { tryParse } from '../util.ts';

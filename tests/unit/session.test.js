@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { createRouter } from '../../src/routing.js';
+import { createRouter } from '../../src/routing.ts';
 import { sessionMiddleware } from '../../src/session.ts';
 import { listen } from '../util/listen.js';
 

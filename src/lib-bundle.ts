@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import path from 'node:path';
 import util from 'node:util';
 import zlib from 'node:zlib';
 import * as esbuild from 'esbuild';
+import Negotiator from 'negotiator';
 import { serverDirectory } from './server-directory.ts';
 import { color } from './util.ts';
 
@@ -11,6 +13,16 @@ const gzip = util.promisify(zlib.gzip);
 const brotliCompress = util.promisify(zlib.brotliCompress);
 
 type LibBundleEncoding = 'br' | 'gzip' | 'identity';
+
+/** Prefer Brotli, then gzip, when the client gives encodings equal weight. */
+export function libBundleEncoding(request: IncomingMessage): LibBundleEncoding {
+    // Negotiator 1.x accepts a second argument that @types/negotiator omits.
+    const negotiator: {
+        encoding(available: LibBundleEncoding[], preferred: LibBundleEncoding[]): string | undefined;
+    } = new Negotiator(request);
+    const encoding = negotiator.encoding(['br', 'gzip', 'identity'], ['br', 'gzip']);
+    return encoding === 'br' || encoding === 'gzip' ? encoding : 'identity';
+}
 
 /**
  * The bundle, in the encodings the server sends it in. Compressing it takes longer than a request should at these

@@ -7,7 +7,7 @@ import { sync as writeFileAtomicSync, default as writeFileAtomic } from 'write-f
 import type { UserDirectoryList } from '../users.ts';
 import { color, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 export const router = createRouter();

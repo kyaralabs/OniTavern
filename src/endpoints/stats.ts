@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 import writeFileAtomic from 'write-file-atomic';
 
-import { createRouter, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 

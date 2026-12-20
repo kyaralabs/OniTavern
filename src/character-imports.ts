@@ -13,7 +13,7 @@ import { type Character, convertToV2, readFromV2, unsetPrivateFields } from './c
 import { writeCharacterData } from './character-storage.ts';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { importRisuSprites } from './endpoints/sprites.ts';
-import type { Visitor } from './routing.js';
+import type { Visitor } from './routing.ts';
 import type { UserDirectoryList } from './users.ts';
 import {
     clientRelativePath,

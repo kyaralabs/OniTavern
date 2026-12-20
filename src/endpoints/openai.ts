@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.ts';
-import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';

@@ -1,6 +1,6 @@
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import type { Response as FetchResponse } from 'node-fetch';
-import { type Context, type Visitor, send } from '../../routing.js';
+import { type Context, type Visitor, send } from '../../routing.ts';
 import { getBody } from '../../request-body.ts';
 import { getPromptNames, postProcessPrompt, type Message } from '../../prompt-converters.ts';
 import { getConfigValue, forwardFetchResponse, tryParse } from '../../util.ts';

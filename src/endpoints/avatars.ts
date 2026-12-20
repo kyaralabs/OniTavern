@@ -7,7 +7,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { avatarToPng } from '../images.ts';
 import { getImages, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';

@@ -17,7 +17,7 @@ import {
     getUserDirectories,
     ensurePublicDirectoriesExist,
 } from '../users.ts';
-import { type Context, type Middleware, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, type Middleware, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { DEFAULT_USER } from '../constants.ts';
 import { usersAdmin } from '../schemas/users-admin.ts';

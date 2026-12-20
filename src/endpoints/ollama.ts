@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 
-import { createRouter, send, sendStatus } from '../routing.js';
+import { createRouter, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { trimV1 } from '../util.ts';
 

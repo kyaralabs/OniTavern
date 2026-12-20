@@ -12,7 +12,7 @@ import {
     changeUserPassword,
     getAccountVersion,
 } from '../users.ts';
-import { createRouter, sendJson, sendStatus } from '../routing.js';
+import { createRouter, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 const DISCREET_LOGIN = getConfigValue('enableDiscreetLogin', false, 'boolean');

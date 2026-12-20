@@ -13,7 +13,6 @@ import vary from 'vary';
 import compression from 'compression';
 import onHeaders from 'on-headers';
 import helmet from 'helmet';
-import Negotiator from 'negotiator';
 import open, { apps } from 'open';
 
 // local library imports
@@ -38,7 +37,7 @@ import {
     migratePublicOverrides,
 } from './users.ts';
 
-import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
+import { buildLibBundle, libBundleEncoding, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';
 import getWhitelistMiddleware from './middleware/whitelist.ts';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.ts';
@@ -73,7 +72,7 @@ import {
     sendFile,
     serverError,
     statusPage,
-} from './routing.js';
+} from './routing.ts';
 import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.ts';
 import { checkRequests } from './schemas/check.ts';
 import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
@@ -107,7 +106,8 @@ https.globalAgent = new https.Agent({ keepAlive: cliArgs.enableKeepAlive });
 export const app = createRouter();
 app.onError(serverError);
 app.use(nodeMiddleware(helmet({ contentSecurityPolicy: false })));
-app.use(nodeMiddleware(compression()));
+// The default compression middleware uses only Node streams despite its Express declaration.
+app.use(nodeMiddleware(/** @type {import('./routing.ts').NodeHandler} */ (compression())));
 app.use(async function responseTime(c, next) {
     const start = performance.now();
     const { outgoing } = c.env;
@@ -231,7 +231,7 @@ let libBundle = null;
 app.get('/lib.js', async (c) => {
     if (!libBundle) return statusPage(c, 503);
     const { incoming, outgoing } = c.env;
-    const encoding = new Negotiator(incoming).encoding(['br', 'gzip', 'identity'], ['br', 'gzip']) ?? 'identity';
+    const encoding = libBundleEncoding(incoming);
     const { body, etag } = await libBundle.get(encoding);
     outgoing.setHeader('Cache-Control', 'public, max-age=0');
     vary(outgoing, 'Accept-Encoding');

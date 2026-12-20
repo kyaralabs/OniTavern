@@ -1,5 +1,5 @@
 import fetch from 'node-fetch';
-import { createRouter, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 

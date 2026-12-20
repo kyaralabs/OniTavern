@@ -17,7 +17,7 @@ import {
     ensurePublicDirectoriesExist,
     toAvatarKey,
 } from '../users.ts';
-import { createRouter, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.ts';

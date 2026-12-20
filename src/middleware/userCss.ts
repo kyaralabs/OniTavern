@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import { type Middleware, requestPath, sendFile } from '../routing.js';
+import { type Middleware, requestPath, sendFile } from '../routing.ts';
 
 export const userCssMiddleware: Middleware = (c, next) => {
     if (c.req.method === 'GET' && requestPath(c.env.incoming) === '/css/user.css') {

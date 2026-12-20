@@ -1,7 +1,7 @@
 import bodyParser from 'body-parser';
 import type { Next } from 'hono';
 
-import { type Context, type Middleware, nodeMiddleware } from '../routing.js';
+import { type Context, type Middleware, nodeMiddleware } from '../routing.ts';
 
 export const MiB = 1024 * 1024;
 

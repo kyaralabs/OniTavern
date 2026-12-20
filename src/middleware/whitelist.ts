@@ -6,7 +6,7 @@ import Handlebars from 'handlebars';
 import ipMatching from 'ip-matching';
 import isDocker from 'is-docker';
 
-import { type Middleware, page, requestPath } from '../routing.js';
+import { type Middleware, page, requestPath } from '../routing.ts';
 import { filterValidIpPatterns, getIpFromRequest, getRealOrForwardedIp } from '../http-common.ts';
 import { color, getConfigValue, safeReadFileSync } from '../util.ts';
 

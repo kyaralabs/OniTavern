@@ -12,7 +12,7 @@ let server;
 beforeAll(async () => {
     setConfigFilePath('default/config.yaml');
     const { router } = await import('../../src/endpoints/backends/chat-completions.ts');
-    const user = /** @type {import('../../src/routing.js').Visitor} */ ({ directories: {} });
+    const user = /** @type {import('../../src/routing.ts').Visitor} */ ({ directories: {} });
     server = await listen(router, '/', user);
 });
 afterAll(() => server.close());

@@ -1,28 +1,24 @@
 import path from 'node:path';
 
-import { type Middleware, getBody, getUser, sendStatus } from '../routing.js';
+import { type Middleware, getUser, sendStatus } from '../routing.ts';
 
 export const forbiddenRegExp = path.sep === '/' ? /[/\x00]/ : /[/\x00\\]/;
 
-function hasToString(o: unknown): boolean {
-    return o != null && typeof o.toString === 'function';
+function isObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
 }
 
 /** Checks a filename field before the route reads it. */
 export function validateFileName(fieldName: string): Middleware {
     return async function validateAvatarUrlMiddleware(c, next) {
-        const body: Record<string, unknown> = getBody(c);
-        if (
-            body &&
-            fieldName in body &&
-            (typeof body[fieldName] === 'string' || hasToString(body[fieldName])) &&
-            forbiddenRegExp.test(String(body[fieldName]))
-        ) {
+        const { body } = c.env.incoming;
+        const value = isObject(body) ? body[fieldName] : undefined;
+        if (typeof value?.toString === 'function' && forbiddenRegExp.test(String(value))) {
             console.error('An error occurred while validating the request body', {
                 handle: getUser(c).profile.handle,
                 path: c.env.incoming.url,
                 field: fieldName,
-                value: body[fieldName],
+                value,
             });
             return sendStatus(c, 400);
         }

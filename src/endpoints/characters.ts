@@ -17,7 +17,7 @@ import {
     getUser,
     send,
     sendStatus,
-} from '../routing.js';
+} from '../routing.ts';
 import { deepMerge, tryParse, getConfigValue, mutateJsonString, createTurns } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { read, write } from '../character-card-parser.ts';

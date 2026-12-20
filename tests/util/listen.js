@@ -1,12 +1,12 @@
 import { createServer } from 'node:http';
 import bodyParser from 'body-parser';
-import { createRouter, listener, nodeMiddleware } from '../../src/routing.js';
+import { createRouter, listener, nodeMiddleware } from '../../src/routing.ts';
 
 /**
  * Serves a router on a free port of the loopback interface.
- * @param {import('../../src/routing.js').Router} router
+ * @param {import('../../src/routing.ts').Router} router
  * @param {string} [prefix]
- * @param {import('../../src/routing.js').Visitor} [user]
+ * @param {import('../../src/routing.ts').Visitor} [user]
  * @returns {Promise<{ url: string, close: () => Promise<void> }>} Its URL, and a function that stops it
  */
 export async function listen(router, prefix = '/', user) {

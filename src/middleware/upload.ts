@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Writable } from 'node:stream';
 
 import multer from 'multer';
-import { type Middleware, nodeMiddleware } from '../routing.js';
+import { type Middleware, type NodeHandler, nodeMiddleware } from '../routing.ts';
 import { MiB, requestLimits } from './request-limits.ts';
 
 class FormTooLarge extends Error {}
@@ -55,7 +55,8 @@ export function upload(dest?: string): Middleware {
             streamHandler: limitForm(total * MiB),
         };
         const form = multer(options);
-        const parser = nodeMiddleware(dest && file ? form.single('avatar') : form.none());
+        // Multer types its parser as an Express handler, but it only uses the Node streams.
+        const parser = nodeMiddleware((dest && file ? form.single('avatar') : form.none()) as NodeHandler);
         try {
             return await parser(c, async () => {
                 if (!dest) incoming.body = {};

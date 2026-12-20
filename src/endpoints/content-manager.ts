@@ -9,7 +9,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import type { UserDirectoryList } from '../users.ts';
 import type { TavernCardV2 } from '../types/spec-v2.ts';
-import { type Context, createRouter, sendStatus } from '../routing.js';
+import { type Context, createRouter, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.ts';
 import { write } from '../character-card-parser.ts';

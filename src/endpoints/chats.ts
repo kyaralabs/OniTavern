@@ -12,7 +12,7 @@ import { getBody } from '../request-body.ts';
 import type { GroupFile } from './groups.ts';
 import { flattenChubChat, importJsonChats } from './chat-imports.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { type Context, createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import {
     getConfigValue,
     humanizedDateTime,

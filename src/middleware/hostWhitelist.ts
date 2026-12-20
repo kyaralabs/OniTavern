@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { isHostAllowed, hostValidationMiddleware } from 'host-validation-middleware';
-import { type Middleware, nodeMiddleware } from '../routing.js';
+import { type Middleware, nodeMiddleware } from '../routing.ts';
 import { color, getConfigValue, safeReadFileSync } from '../util.ts';
 
 const knownHosts = new Set<string | undefined>();

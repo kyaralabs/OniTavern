@@ -6,7 +6,7 @@ import sanitize from 'sanitize-filename';
 
 import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.ts';
 import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.ts';
-import { type Context, createRouter, decodeParam, getUser, requestPath, send, sendStatus } from '../routing.js';
+import { type Context, createRouter, decodeParam, getUser, requestPath, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 /** Read /list/:folder? from the original address to preserve case. The router lowercases it for matching. */

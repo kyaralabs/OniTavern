@@ -8,7 +8,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { parse, write, writeIfServerEncoded } from './character-card-parser.ts';
 import { toCardPicture } from './images.ts';
-import type { Visitor } from './routing.js';
+import type { Visitor } from './routing.ts';
 import { getUserDirectoriesList, type UserDirectoryList } from './users.ts';
 import { getConfigValue, MemoryLimitedMap } from './util.ts';
 

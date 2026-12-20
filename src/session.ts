@@ -3,7 +3,7 @@ import Cookies from 'cookies';
 import type { Next } from 'hono';
 import onHeaders from 'on-headers';
 
-import { type Context, type Middleware, page } from './routing.js';
+import { type Context, type Middleware, page } from './routing.ts';
 
 export type Session = {
     csrfToken?: string | null;
