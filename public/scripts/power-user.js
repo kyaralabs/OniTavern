@@ -1670,8 +1670,10 @@ async function saveTheme(name = undefined, theme = undefined, select = true) {
         $(`#themes option[value="${name}"]`).prop('selected', true);
     }
 
-    power_user.theme = name;
-    saveSettingsDebounced();
+    if (select) {
+        power_user.theme = name;
+        saveSettingsDebounced();
+    }
 
     return theme;
 }

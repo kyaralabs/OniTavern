@@ -245,6 +245,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Data and settings
 
+- Importing a UI theme adds it to the list and keeps the selected theme active. Select the imported theme to use it. SillyTavern could save the imported name as active while still displaying the previous theme.
+
 - Exporting a character or saving text without an avatar upload keeps the line endings of unchanged fields in the saved card and the JSON or PNG export. SillyTavern converted them to CRLF. Edited fields use LF. Scripts reading cards should accept both LF and CRLF.
 
 - The Token Counter, `/tokens` and `/count` now estimate sizes in the browser. The counter no longer shows token IDs or chunks. `/trimtokens` uses the same estimate and keeps whole graphemes. Existing chat counts stay as saved. The old browser token cache and its debug reset are gone.

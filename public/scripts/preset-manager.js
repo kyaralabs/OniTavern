@@ -1044,10 +1044,14 @@ export async function initPresetManager() {
             return;
         }
 
+        e.target.value = null;
         const data = await parseJsonFile(file);
         const fileName = file.name.replace('.json', '');
-        await PresetManager.performMasterImport(data, fileName);
-        e.target.value = null;
+        try {
+            await PresetManager.performMasterImport(data, fileName);
+        } catch (error) {
+            if (!(error instanceof RequestSizeError)) throw error;
+        }
     });
 
     $('#af_master_export').on('click', async () => {
