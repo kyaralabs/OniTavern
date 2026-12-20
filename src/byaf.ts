@@ -377,14 +377,14 @@ export class ByafParser {
         const messages = scenario?.messages;
         const userMessages = messages?.filter((msg) => msg.type === 'human');
         const characterMessages = messages?.filter((msg) => msg.type === 'ai');
+        const datedMessage = messages?.find((msg) => 'createdAt' in msg);
         const greeting = scenario?.firstMessages?.[0]?.text;
         if (greeting) {
             // AI messages store their creation dates on the individual outputs.
             const chatStartDate =
                 messages?.length === 0
                     ? new Date().toISOString()
-                    : (messages?.find((m) => 'createdAt' in m)?.createdAt ??
-                      characterMessages?.[0]?.outputs[0]?.createdAt);
+                    : (datedMessage?.createdAt ?? characterMessages?.[0]?.outputs[0]?.createdAt);
             chat.push({ name: characterName, is_user: false, send_date: chatStartDate, mes: greeting });
         }
 
@@ -401,7 +401,9 @@ export class ByafParser {
             chat.push({
                 name: characterName,
                 is_user: false,
-                send_date: Number(newest.createdAt),
+                // Keep the existing numeric conversion for previously importable chats.
+                // For AI-only chats, keep the output timestamp, which can be an ISO string.
+                send_date: datedMessage ? Number(newest.createdAt) : newest.createdAt,
                 mes: newest.text,
                 swipes,
                 swipe_id: swipes.indexOf(newest.text),

@@ -98,5 +98,5 @@ test('imports a BYAF chat with only character replies and dates its greeting fro
 
     const [, greeting, reply] = chat.split('\n').map((line) => JSON.parse(line));
     expect(greeting).toMatchObject({ mes: 'Fish?', send_date: createdAt });
-    expect(reply).toMatchObject({ mes: 'No fish.', is_user: false });
+    expect(reply).toMatchObject({ mes: 'No fish.', is_user: false, send_date: createdAt });
 });
