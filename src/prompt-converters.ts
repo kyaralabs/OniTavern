@@ -26,45 +26,130 @@ export const PROMPT_PROCESSING_TYPE = {
 };
 
 // 'auto' is intentionally unmapped
-const GEMINI_MEDIA_RESOLUTION = {
+const GEMINI_MEDIA_RESOLUTION: Record<string, string> = {
     low: 'media_resolution_low',
     high: 'media_resolution_high',
 };
 
-const enableThoughtSignatures = !!getConfigValue('gemini.thoughtSignatures', true, 'boolean');
+const enableThoughtSignatures = getConfigValue('gemini.thoughtSignatures', true, 'boolean');
 
-/**
- * @typedef {object} PromptNames
- * @property {string} charName Character name
- * @property {string} userName User name
- * @property {string[]} groupNames Group member names
- * @property {function(string): boolean} startsWithGroupName Check if a message starts with a group name
- */
+type PromptNames = {
+    /** Character name */
+    charName: string;
+    /** User name */
+    userName: string;
+    /** Group member names */
+    groupNames: string[];
+    /** Check if a message starts with a group name */
+    startsWithGroupName(message: string): boolean;
+};
 
-/**
- * Extracts the character name, user name, and group member names from the request.
- * @param {{char_name?: unknown, user_name?: unknown, group_names?: unknown}} body
- * @returns {PromptNames} Prompt names
- */
-export function getPromptNames(body) {
+type CacheControl = { type: string; ttl?: string };
+type MediaUrl = { url: string; detail?: string };
+type ToolCall = {
+    id: string;
+    function: { name: string; arguments?: unknown };
+    signature?: string;
+};
+type ReasoningDetail = {
+    index: number;
+    id: string;
+    type: 'reasoning.encrypted';
+    data: string;
+    format: string;
+};
+
+type ContentPart = {
+    type: string;
+    text?: string;
+    cache_control?: CacheControl;
+    image_url?: MediaUrl;
+    video_url?: MediaUrl;
+    audio_url?: MediaUrl;
+    input_audio?: { format: string; data: string };
+};
+
+type Message<Content = string | ContentPart[], Call = Partial<ToolCall>> = {
+    role: string;
+    content: Content;
+    name?: string;
+    tool_calls?: Call[];
+    tool_call_id?: string;
+    signature?: string;
+    reasoning_details?: ReasoningDetail[];
+    reasoning_content?: string;
+    cache_control?: CacheControl;
+    prefix?: boolean;
+    partial?: boolean;
+};
+
+// A tool call can replace the content of an assistant turn.
+type ToolPrompt<Content, Call = Partial<ToolCall>> = Omit<Message<Content, Call>, 'content'> & { content?: Content };
+type TextMessage = Message<string>;
+type ClaudePart = ContentPart & {
+    source?: { type: string; media_type?: string; data?: string };
+    id?: string;
+    name?: string;
+    input?: unknown;
+    tool_use_id?: string;
+    content?: string;
+};
+type ClaudeMessage = Message<ClaudePart[]>;
+
+type GoogleInputPart =
+    | { type: 'text'; text: string }
+    | { type: 'tool_calls'; tool_calls: ToolCall[] }
+    | { type: 'tool_call_id'; tool_call_id: string; content: string }
+    | { type: 'image_url'; image_url: MediaUrl }
+    | { type: 'video_url'; video_url: MediaUrl }
+    | { type: 'audio_url'; audio_url: MediaUrl };
+
+type GooglePart = {
+    text?: string;
+    inlineData?: { mimeType: string; data: string };
+    mediaResolution?: { level: string };
+    functionCall?: { name: string; args: unknown };
+    functionResponse?: { name: string; response: { name: string; content: string } };
+    thoughtSignature?: string;
+};
+
+/** Extracts the character name, user name, and group member names from the request. */
+export function getPromptNames(body: { char_name?: unknown; user_name?: unknown; group_names?: unknown }): PromptNames {
     return {
         charName: String(body.char_name || ''),
         userName: String(body.user_name || ''),
         groupNames: Array.isArray(body.group_names) ? body.group_names.map(String) : [],
-        startsWithGroupName: function (message) {
+        startsWithGroupName(message) {
             return this.groupNames.some((name) => message.startsWith(`${name}: `));
         },
     };
 }
 
-/**
- * Adds an assistant prefix to the last message.
- * @param {any[]} prompt Prompt messages array
- * @param {any[]} tools Array of tool definitions
- * @param {string} property The property to set the prefix on
- * @returns {any[]} Transformed messages array
- */
-export function addAssistantPrefix(prompt, tools, property) {
+/** The frontend may already have prefixed an example with a group member's name. */
+function prefixExample(
+    message: { name?: string; content?: string | ContentPart[] | GoogleInputPart[] },
+    names: PromptNames,
+): string {
+    // Named system examples carry plain text, even in multimodal prompts.
+    const text = message.content as string;
+    if (names.userName && message.name === 'example_user' && !text.startsWith(`${names.userName}: `)) {
+        message.content = `${names.userName}: ${text}`;
+        return message.content;
+    }
+    if (
+        names.charName &&
+        message.name === 'example_assistant' &&
+        !text.startsWith(`${names.charName}: `) &&
+        !names.startsWithGroupName(text)
+    ) {
+        message.content = `${names.charName}: ${text}`;
+        return message.content;
+    }
+    return text;
+}
+
+/** Adds an assistant prefix to the last message. */
+export function addAssistantPrefix(prompt: Message[], tools: unknown[] | undefined, property: 'prefix' | 'partial') {
     if (!prompt.length) {
         return prompt;
     }
@@ -77,12 +162,8 @@ export function addAssistantPrefix(prompt, tools, property) {
 
 /**
  * Applies a post-processing step to the generated messages.
- * @param {object[]} messages Messages to post-process
- * @param {string} type Prompt conversion type
- * @param {PromptNames} names Prompt names
- * @returns
  */
-export function postProcessPrompt(messages, type, names) {
+export function postProcessPrompt(messages: Message[], type: string, names: PromptNames) {
     switch (type) {
         case PROMPT_PROCESSING_TYPE.MERGE:
         case PROMPT_PROCESSING_TYPE.CLAUDE:
@@ -104,17 +185,15 @@ export function postProcessPrompt(messages, type, names) {
     }
 }
 
-/**
- * Convert ChatML objects into working with Anthropic's new Messaging API.
- * @param {object[]} messages Array of messages
- * @param {string}   prefillString User determined prefill string
- * @param {boolean}  useSysPrompt See if we want to use a system prompt
- * @param {boolean}  useTools See if we want to use tools
- * @param {PromptNames} names Prompt names
- * @returns {{messages: object[], systemPrompt: object[]}} Prompt for Anthropic
- */
-export function convertClaudeMessages(messages, prefillString, useSysPrompt, useTools, names) {
-    let systemPrompt = [];
+/** Convert ChatML objects into working with Anthropic's new Messaging API. */
+export function convertClaudeMessages(
+    messages: Message<string | ClaudePart[], ToolCall>[],
+    prefillString: string,
+    useSysPrompt: boolean,
+    useTools: boolean,
+    names: PromptNames,
+) {
+    const systemPrompt: ClaudePart[] = [];
     if (useSysPrompt) {
         // Collect all the system messages up until the first instance of a non-system message, and then remove them from the messages array.
         let i;
@@ -122,27 +201,12 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
             if (messages[i].role !== 'system') {
                 break;
             }
-            // Append example names if not already done by the frontend (e.g. for group chats).
-            if (names.userName && messages[i].name === 'example_user') {
-                if (!messages[i].content.startsWith(`${names.userName}: `)) {
-                    messages[i].content = `${names.userName}: ${messages[i].content}`;
-                }
-            }
-            if (names.charName && messages[i].name === 'example_assistant') {
-                if (
-                    !messages[i].content.startsWith(`${names.charName}: `) &&
-                    !names.startsWithGroupName(messages[i].content)
-                ) {
-                    messages[i].content = `${names.charName}: ${messages[i].content}`;
-                }
-            }
-            systemPrompt.push({ type: 'text', text: messages[i].content });
+            systemPrompt.push({ type: 'text', text: prefixExample(messages[i], names) });
         }
 
         messages.splice(0, i);
 
-        // Check if the first message in the array is of type user, if not, interject with humanMsgFix or a blank message.
-        // Also prevents erroring out if the messages array is empty.
+        // A prompt with only system messages still needs a user turn.
         if (messages.length === 0) {
             messages.unshift({
                 role: 'user',
@@ -151,8 +215,8 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
         }
     }
 
-    // Now replace all further messages that have the role 'system' with the role 'user'. (or all if we're not using one)
-    const parse = (str) => (typeof str === 'string' ? JSON.parse(str) : str);
+    // Remaining system messages become user turns.
+    const parse = (str: unknown): unknown => (typeof str === 'string' ? JSON.parse(str) : str);
     messages.forEach((message) => {
         if (message.role === 'assistant' && message.tool_calls) {
             message.content = message.tool_calls.map((tc) => ({
@@ -169,29 +233,20 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
                 {
                     type: 'tool_result',
                     tool_use_id: message.tool_call_id,
-                    content: message.content,
+                    content: message.content as string,
                 },
             ];
         }
 
         if (message.role === 'system') {
-            if (names.userName && message.name === 'example_user') {
-                if (!message.content.startsWith(`${names.userName}: `)) {
-                    message.content = `${names.userName}: ${message.content}`;
-                }
-            }
-            if (names.charName && message.name === 'example_assistant') {
-                if (!message.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(message.content)) {
-                    message.content = `${names.charName}: ${message.content}`;
-                }
-            }
+            prefixExample(message, names);
             message.role = 'user';
 
             // Delete name here so it doesn't get added later
             delete message.name;
         }
 
-        // Convert everything to an array of it would be easier to work with
+        // Normalize text and multimodal content into arrays of Claude blocks.
         if (typeof message.content === 'string') {
             // Take care of name properties since claude messages don't support them
             if (message.name) {
@@ -236,39 +291,40 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
         delete message.tool_call_id;
     });
 
+    // The in-place normalization above leaves only arrays of blocks.
+    const turns = messages as ClaudeMessage[];
     // Images in assistant messages should be moved to the next user message
-    for (let i = 0; i < messages.length; i++) {
-        if (messages[i].role === 'assistant' && messages[i].content.some((c) => c.type === 'image')) {
+    for (let i = 0; i < turns.length; i++) {
+        if (turns[i].role === 'assistant' && turns[i].content.some((c) => c.type === 'image')) {
             // Find the next user message
             let j = i + 1;
-            while (j < messages.length && messages[j].role !== 'user') {
+            while (j < turns.length && turns[j].role !== 'user') {
                 j++;
             }
 
             // Move the images
-            if (j >= messages.length) {
+            if (j >= turns.length) {
                 // If there is no user message after the assistant message, add a new one
-                messages.splice(i + 1, 0, { role: 'user', content: [] });
+                turns.splice(i + 1, 0, { role: 'user', content: [] });
             }
 
-            messages[j].content.push(...messages[i].content.filter((c) => c.type === 'image'));
-            messages[i].content = messages[i].content.filter((c) => c.type !== 'image');
+            turns[j].content.push(...turns[i].content.filter((c) => c.type === 'image'));
+            turns[i].content = turns[i].content.filter((c) => c.type !== 'image');
         }
     }
 
-    // Shouldn't be conditional anymore, messages api expects the last role to be user unless we're explicitly prefilling
+    // The last turn should come from the user unless we explicitly prefill an assistant reply.
     if (prefillString) {
-        messages.push({
+        turns.push({
             role: 'assistant',
-            // Dangling whitespace are not allowed for prefilling
+            // Trailing whitespace is not allowed in a prefill.
             content: [{ type: 'text', text: prefillString.trimEnd() }],
         });
     }
 
-    // Since the messaging endpoint only supports user assistant roles in turns, we have to merge messages with the same role if they follow eachother
-    // Also handle multi-modality, holy slop.
-    let mergedMessages = [];
-    messages.forEach((message) => {
+    // Claude requires alternating user and assistant turns. Merge adjacent blocks of the same role.
+    const mergedMessages: ClaudeMessage[] = [];
+    turns.forEach((message) => {
         if (mergedMessages.length > 0 && mergedMessages[mergedMessages.length - 1].role === message.role) {
             mergedMessages[mergedMessages.length - 1].content.push(...message.content);
         } else {
@@ -296,16 +352,11 @@ export function convertClaudeMessages(messages, prefillString, useSysPrompt, use
         });
     }
 
-    return { messages: mergedMessages, systemPrompt: systemPrompt };
+    return { messages: mergedMessages, systemPrompt };
 }
 
-/**
- * Convert a prompt from the ChatML objects to the format used by Cohere.
- * @param {object[]} messages Array of messages
- * @param {PromptNames} names Prompt names
- * @returns {{chatHistory: object[]}} Prompt for Cohere
- */
-export function convertCohereMessages(messages, names) {
+/** Convert a prompt from the ChatML objects to the format used by Cohere. */
+export function convertCohereMessages(messages: ToolPrompt<string>[], names: PromptNames) {
     if (messages.length === 0) {
         messages.unshift({
             role: 'user',
@@ -314,7 +365,7 @@ export function convertCohereMessages(messages, names) {
     }
 
     messages.forEach((msg, index) => {
-        // Tool calls require an assistent primer
+        // Tool calls require an assistant primer
         if (Array.isArray(msg.tool_calls)) {
             if (index > 0 && messages[index - 1].role === 'assistant') {
                 msg.content = messages[index - 1].content;
@@ -323,23 +374,10 @@ export function convertCohereMessages(messages, names) {
                 msg.content = `I'm going to call a tool for that: ${msg.tool_calls.map((tc) => tc?.function?.name).join(', ')}`;
             }
         }
-        // No names support (who would've thought)
+        // Cohere needs speaker names in the message text.
         if (msg.name) {
-            if (msg.role == 'system' && msg.name == 'example_assistant') {
-                if (
-                    names.charName &&
-                    !msg.content.startsWith(`${names.charName}: `) &&
-                    !names.startsWithGroupName(msg.content)
-                ) {
-                    msg.content = `${names.charName}: ${msg.content}`;
-                }
-            }
-            if (msg.role == 'system' && msg.name == 'example_user') {
-                if (names.userName && !msg.content.startsWith(`${names.userName}: `)) {
-                    msg.content = `${names.userName}: ${msg.content}`;
-                }
-            }
-            if (msg.role !== 'system' && !msg.content.startsWith(`${msg.name}: `)) {
+            if (msg.role === 'system') prefixExample(msg, names);
+            if (msg.role !== 'system' && !(msg.content as string).startsWith(`${msg.name}: `)) {
                 msg.content = `${msg.name}: ${msg.content}`;
             }
             delete msg.name;
@@ -349,45 +387,29 @@ export function convertCohereMessages(messages, names) {
     return { chatHistory: messages };
 }
 
-/**
- * Convert a prompt from the ChatML objects to the format used by Google MakerSuite models.
- * @param {object[]} messages Array of messages
- * @param {string} model Model name
- * @param {boolean} useSysPrompt Use system prompt
- * @param {PromptNames} names Prompt names
- * @returns {{contents: *[], system_instruction: {parts: {text: string}[]}}} Prompt for Google MakerSuite models
- */
-export function convertGooglePrompt(messages, model, useSysPrompt, names) {
-    const sysPrompt = [];
+/** Convert a prompt from the ChatML objects to the format used by Google MakerSuite models. */
+export function convertGooglePrompt(
+    messages: ToolPrompt<string | GoogleInputPart[], ToolCall>[],
+    model: string,
+    useSysPrompt: boolean,
+    names: PromptNames,
+) {
+    const sysPrompt: string[] = [];
 
     if (useSysPrompt) {
         while (messages.length > 1 && messages[0].role === 'system') {
-            // Append example names if not already done by the frontend (e.g. for group chats).
-            if (names.userName && messages[0].name === 'example_user') {
-                if (!messages[0].content.startsWith(`${names.userName}: `)) {
-                    messages[0].content = `${names.userName}: ${messages[0].content}`;
-                }
-            }
-            if (names.charName && messages[0].name === 'example_assistant') {
-                if (
-                    !messages[0].content.startsWith(`${names.charName}: `) &&
-                    !names.startsWithGroupName(messages[0].content)
-                ) {
-                    messages[0].content = `${names.charName}: ${messages[0].content}`;
-                }
-            }
-            sysPrompt.push(messages[0].content);
+            sysPrompt.push(prefixExample(messages[0], names));
             messages.shift();
         }
     }
 
     const system_instruction = { parts: sysPrompt.map((text) => ({ text })) };
-    const toolNameMap = {};
+    const toolNameMap: Record<string, string> = {};
 
     // https://ai.google.dev/gemini-api/docs/latest-model#prefilled-model-turn-validation
     const noPrefillModel = /gemini-3\.[67]-flash|gemini-3\.5-flash-lite/.test(model);
 
-    const contents = [];
+    const contents: { role: string; parts: GooglePart[] }[] = [];
     messages.forEach((message, index) => {
         // fix the roles
         if (message.role === 'system' || message.role === 'tool') {
@@ -399,28 +421,22 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
 
         // Convert the content to an array of parts
         if (!Array.isArray(message.content)) {
-            const content = (() => {
-                const hasToolCalls = Array.isArray(message.tool_calls) && message.tool_calls.length > 0;
-                const hasToolCallId = typeof message.tool_call_id === 'string' && message.tool_call_id.length > 0;
-
-                if (hasToolCalls) {
-                    return { type: 'tool_calls', tool_calls: message.tool_calls };
-                }
-
-                if (hasToolCallId) {
-                    return {
+            if (Array.isArray(message.tool_calls) && message.tool_calls.length > 0) {
+                message.content = [{ type: 'tool_calls', tool_calls: message.tool_calls }];
+            } else if (typeof message.tool_call_id === 'string' && message.tool_call_id.length > 0) {
+                message.content = [
+                    {
                         type: 'tool_call_id',
                         tool_call_id: message.tool_call_id,
                         content: String(message.content ?? ''),
-                    };
-                }
-
-                return { type: 'text', text: String(message.content ?? '') };
-            })();
-            message.content = [content];
+                    },
+                ];
+            } else {
+                message.content = [{ type: 'text', text: String(message.content ?? '') }];
+            }
         }
 
-        // similar story as claude
+        // Gemini carries speaker names in text parts.
         if (message.name) {
             message.content.forEach((part) => {
                 if (part.type !== 'text') {
@@ -448,20 +464,15 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
             delete message.name;
         }
 
-        //create the prompt parts
-        const parts = [];
+        const parts: GooglePart[] = [];
         message.content.forEach((part) => {
-            const addDataUrlPart = (
-                /** @type {string} */ url,
-                /** @type {string} */ defaultMimeType,
-                /** @type {string?} */ detail = null,
-            ) => {
+            const addDataUrlPart = (url: string | undefined, defaultMimeType: string, detail?: string) => {
                 if (url && url.startsWith('data:')) {
                     const [header, base64Data] = url.split(',');
                     const mimeType = header.match(/data:([^;]+)/)?.[1] || defaultMimeType;
-                    const mediaResolution = GEMINI_MEDIA_RESOLUTION[detail] || null;
+                    const mediaResolution = detail && GEMINI_MEDIA_RESOLUTION[detail];
 
-                    const part = {
+                    const part: GooglePart = {
                         inlineData: {
                             mimeType: mimeType,
                             data: base64Data,
@@ -571,13 +582,8 @@ export function convertGooglePrompt(messages, model, useSysPrompt, names) {
     return { contents: contents, system_instruction: system_instruction };
 }
 
-/**
- * Convert AI21 prompt. Classic: system message squash, user/assistant message merge.
- * @param {object[]} messages Array of messages
- * @param {PromptNames} names Prompt names
- * @returns {object[]} Prompt for AI21
- */
-export function convertAI21Messages(messages, names) {
+/** Convert AI21 prompt. Classic: system message squash, user/assistant message merge. */
+export function convertAI21Messages(messages: TextMessage[] | string, names: PromptNames): TextMessage[] {
     if (!Array.isArray(messages)) {
         return [];
     }
@@ -590,20 +596,7 @@ export function convertAI21Messages(messages, names) {
         if (messages[i].role !== 'system') {
             break;
         }
-        // Append example names if not already done by the frontend (e.g. for group chats).
-        if (names.userName && messages[i].name === 'example_user') {
-            if (!messages[i].content.startsWith(`${names.userName}: `)) {
-                messages[i].content = `${names.userName}: ${messages[i].content}`;
-            }
-        }
-        if (names.charName && messages[i].name === 'example_assistant') {
-            if (
-                !messages[i].content.startsWith(`${names.charName}: `) &&
-                !names.startsWithGroupName(messages[i].content)
-            ) {
-                messages[i].content = `${names.charName}: ${messages[i].content}`;
-            }
-        }
+        prefixExample(messages[i], names);
         systemPrompt += `${messages[i].content}\n\n`;
     }
 
@@ -634,8 +627,8 @@ export function convertAI21Messages(messages, names) {
         }
     });
 
-    // Since the messaging endpoint only supports alternating turns, we have to merge messages with the same role if they follow each other
-    let mergedMessages = [];
+    // AI21 expects alternating turns.
+    const mergedMessages: TextMessage[] = [];
     messages.forEach((message) => {
         if (mergedMessages.length > 0 && mergedMessages[mergedMessages.length - 1].role === message.role) {
             mergedMessages[mergedMessages.length - 1].content += '\n\n' + message.content;
@@ -647,13 +640,8 @@ export function convertAI21Messages(messages, names) {
     return mergedMessages;
 }
 
-/**
- * Convert a prompt from the ChatML objects to the format used by MistralAI.
- * @param {object[]} messages Array of messages
- * @param {PromptNames} names Prompt names
- * @returns {object[]} Prompt for MistralAI
- */
-export function convertMistralMessages(messages, names) {
+/** Convert a prompt from the ChatML objects to the format used by MistralAI. */
+export function convertMistralMessages(messages: Message<string, ToolCall>[], names: PromptNames): TextMessage[] {
     if (!Array.isArray(messages)) {
         return [];
     }
@@ -661,37 +649,24 @@ export function convertMistralMessages(messages, names) {
     // Make the last assistant message a prefill
     const prefixEnabled = getConfigValue('mistral.enablePrefix', false, 'boolean');
     const lastMsg = messages[messages.length - 1];
-    if (prefixEnabled && messages.length > 0 && lastMsg?.role === 'assistant') {
+    if (prefixEnabled && lastMsg?.role === 'assistant') {
         lastMsg.prefix = true;
     }
 
-    const sanitizeToolId = (id) => crypto.createHash('sha512').update(id).digest('hex').slice(0, 9);
+    const sanitizeToolId = (id: string) => crypto.createHash('sha512').update(id).digest('hex').slice(0, 9);
 
     // Doesn't support completion names, so prepend if not already done by the frontend (e.g. for group chats).
     messages.forEach((msg) => {
-        if ('tool_calls' in msg && Array.isArray(msg.tool_calls)) {
+        if (Array.isArray(msg.tool_calls)) {
             msg.tool_calls.forEach((tool) => {
                 tool.id = sanitizeToolId(tool.id);
             });
         }
-        if ('tool_call_id' in msg && msg.role === 'tool') {
+        if (msg.tool_call_id !== undefined && msg.role === 'tool') {
             msg.tool_call_id = sanitizeToolId(msg.tool_call_id);
         }
-        if (msg.role === 'system' && msg.name === 'example_assistant') {
-            if (
-                names.charName &&
-                !msg.content.startsWith(`${names.charName}: `) &&
-                !names.startsWithGroupName(msg.content)
-            ) {
-                msg.content = `${names.charName}: ${msg.content}`;
-            }
-            delete msg.name;
-        }
-
-        if (msg.role === 'system' && msg.name === 'example_user') {
-            if (names.userName && !msg.content.startsWith(`${names.userName}: `)) {
-                msg.content = `${names.userName}: ${msg.content}`;
-            }
+        if (msg.role === 'system' && (msg.name === 'example_assistant' || msg.name === 'example_user')) {
+            prefixExample(msg, names);
             delete msg.name;
         }
 
@@ -701,7 +676,7 @@ export function convertMistralMessages(messages, names) {
         }
     });
 
-    // If user role message immediately follows a tool message, append it to the last user message
+    // If a user turn immediately follows a tool call, append it to the last user message.
     const fixToolMessages = () => {
         let rerun = true;
         while (rerun) {
@@ -733,13 +708,8 @@ export function convertMistralMessages(messages, names) {
     return messages;
 }
 
-/**
- * Convert a prompt from the messages objects to the format used by xAI.
- * @param {object[]} messages Array of messages
- * @param {PromptNames} names Prompt names
- * @returns {object[]} Prompt for xAI
- */
-export function convertXAIMessages(messages, names) {
+/** Convert a prompt from the messages objects to the format used by xAI. */
+export function convertXAIMessages(messages: TextMessage[], names: PromptNames): TextMessage[] {
     if (!Array.isArray(messages)) {
         return [];
     }
@@ -749,65 +719,45 @@ export function convertXAIMessages(messages, names) {
             return;
         }
 
-        const needsCharNamePrefix = [
-            {
-                role: 'assistant',
-                condition:
-                    names.charName &&
-                    !msg.content.startsWith(`${names.charName}: `) &&
-                    !names.startsWithGroupName(msg.content),
-            },
-            {
-                role: 'system',
-                name: 'example_assistant',
-                condition:
-                    names.charName &&
-                    !msg.content.startsWith(`${names.charName}: `) &&
-                    !names.startsWithGroupName(msg.content),
-            },
-            {
-                role: 'system',
-                name: 'example_user',
-                condition: names.userName && !msg.content.startsWith(`${names.userName}: `),
-            },
-        ];
-
-        const matchingRule = needsCharNamePrefix.find(
-            (rule) => msg.role === rule.role && (!rule.name || msg.name === rule.name) && rule.condition,
-        );
-
-        if (matchingRule) {
-            const prefix = msg.role === 'system' && msg.name === 'example_user' ? names.userName : names.charName;
-            msg.content = `${prefix}: ${msg.content}`;
+        const needsCharName =
+            names.charName && !msg.content.startsWith(`${names.charName}: `) && !names.startsWithGroupName(msg.content);
+        const needsUserName = names.userName && !msg.content.startsWith(`${names.userName}: `);
+        if (
+            needsCharName &&
+            (msg.role === 'assistant' || (msg.role === 'system' && msg.name === 'example_assistant'))
+        ) {
+            msg.content = `${names.charName}: ${msg.content}`;
+        } else if (needsUserName && msg.role === 'system' && msg.name === 'example_user') {
+            msg.content = `${names.userName}: ${msg.content}`;
         }
-
         delete msg.name;
     });
 
     return messages;
 }
 
-/**
- * Merge messages with the same consecutive role, removing names if they exist.
- * @param {any[]} messages Messages to merge
- * @param {PromptNames} names Prompt names
- * @param {object} options Options for merging
- * @param {boolean} [options.strict] Enable strict mode: only allow one system message at the start, force user first message
- * @param {boolean} [options.placeholders] Add user placeholders to the messages in strict mode
- * @param {boolean} [options.single] Force every role to be user, merging all messages into one
- * @param {boolean} [options.tools] Allow tool calls in the prompt. If false, tool call messages are removed.
- * @returns {any[]} Merged messages
- */
+/** Merge messages with the same consecutive role, removing names if they exist. */
 export function mergeMessages(
-    messages,
-    names,
-    { strict = false, placeholders = false, single = false, tools = false } = {},
-) {
-    /** @type {{role: string, content: string | object[]}[]} */
-    const mergedMessages = [];
-
-    /** @type {Map<string,object>} */
-    const contentTokens = new Map();
+    messages: Message[],
+    names: PromptNames,
+    {
+        strict = false,
+        placeholders = false,
+        single = false,
+        tools = false,
+    }: {
+        /** Enable strict mode: only allow one system message at the start, force user first message */
+        strict?: boolean;
+        /** Add user placeholders to the messages in strict mode */
+        placeholders?: boolean;
+        /** Force every role to be user, merging all messages into one */
+        single?: boolean;
+        /** Allow tool calls in the prompt. If false, tool call messages are removed. */
+        tools?: boolean;
+    } = {},
+): Message[] {
+    const mergedMessages: Message[] = [];
+    const contentTokens = new Map<string, ContentPart>();
 
     // Remove names from the messages
     messages.forEach((message) => {
@@ -832,20 +782,7 @@ export function mergeMessages(
                 .join('\n\n');
             message.content = text;
         }
-        if (message.role === 'system' && message.name === 'example_assistant') {
-            if (
-                names.charName &&
-                !message.content.startsWith(`${names.charName}: `) &&
-                !names.startsWithGroupName(message.content)
-            ) {
-                message.content = `${names.charName}: ${message.content}`;
-            }
-        }
-        if (message.role === 'system' && message.name === 'example_user') {
-            if (names.userName && !message.content.startsWith(`${names.userName}: `)) {
-                message.content = `${names.userName}: ${message.content}`;
-            }
-        }
+        if (message.role === 'system') prefixExample(message, names);
         if (message.name && message.role !== 'system') {
             if (!message.content.startsWith(`${message.name}: `)) {
                 message.content = `${message.name}: ${message.content}`;
@@ -910,11 +847,12 @@ export function mergeMessages(
 
             if (hasValidToken) {
                 const splitContent = text.split('\n\n');
-                const mergedContent = [];
+                const mergedContent: ContentPart[] = [];
 
                 splitContent.forEach((content) => {
-                    if (contentTokens.has(content)) {
-                        mergedContent.push(contentTokens.get(content));
+                    const media = contentTokens.get(content);
+                    if (media) {
+                        mergedContent.push(media);
                     } else {
                         if (mergedContent.length > 0 && mergedContent[mergedContent.length - 1].type === 'text') {
                             mergedContent[mergedContent.length - 1].text += `\n\n${content}`;
@@ -952,36 +890,22 @@ export function mergeMessages(
     return mergedMessages;
 }
 
-/**
- * Convert a prompt from the ChatML objects to the format used by Text Completion API.
- * @param {object[]} messages Array of messages
- * @returns {string} Prompt for Text Completion API
- */
-export function convertTextCompletionPrompt(messages) {
+/** Convert a prompt from the ChatML objects to the format used by Text Completion API. */
+export function convertTextCompletionPrompt(messages: Message[] | string): string {
     if (typeof messages === 'string') {
         return messages;
     }
 
-    const messageStrings = [];
-    messages.forEach((m) => {
-        if (m.role === 'system' && m.name === undefined) {
-            messageStrings.push('System: ' + m.content);
-        } else if (m.role === 'system' && m.name !== undefined) {
-            messageStrings.push(m.name + ': ' + m.content);
-        } else {
-            messageStrings.push(m.role + ': ' + m.content);
-        }
+    const messageStrings = messages.map((message) => {
+        const speaker =
+            message.role === 'system' ? (message.name === undefined ? 'System' : message.name) : message.role;
+        return speaker + ': ' + message.content;
     });
     return messageStrings.join('\n') + '\nassistant:';
 }
 
-/**
- * Append cache_control object to a Claude messages at depth. Directly modifies the messages array.
- * @param {any[]} messages Messages to modify
- * @param {number} cachingAtDepth Depth at which caching is supposed to occur
- * @param {string} ttl TTL value
- */
-export function cachingAtDepthForClaude(messages, cachingAtDepth, ttl) {
+/** Add cache_control to Claude messages at the requested depth. Directly modifies the messages array. */
+export function cachingAtDepthForClaude(messages: ClaudeMessage[], cachingAtDepth: number, ttl: string) {
     let passedThePrefill = false;
     let depth = 0;
     let previousRoleName = '';
@@ -996,7 +920,7 @@ export function cachingAtDepthForClaude(messages, cachingAtDepth, ttl) {
         if (messages[i].role !== previousRoleName) {
             if (depth === cachingAtDepth || depth === cachingAtDepth + 2) {
                 const content = messages[i].content;
-                content[content.length - 1].cache_control = { type: 'ephemeral', ttl: ttl };
+                content[content.length - 1].cache_control = { type: 'ephemeral', ttl };
             }
 
             if (depth === cachingAtDepth + 2) {
@@ -1012,12 +936,9 @@ export function cachingAtDepthForClaude(messages, cachingAtDepth, ttl) {
 /**
  * Append cache_control headers to an OpenRouter request at depth. Directly modifies the
  * messages array.
- * @param {object[]} messages Array of messages
- * @param {number} cachingAtDepth Depth at which caching is supposed to occur
- * @param {string} ttl TTL value
  */
-export function cachingAtDepthForOpenRouterClaude(messages, cachingAtDepth, ttl) {
-    //caching the prefill is a terrible idea in general
+export function cachingAtDepthForOpenRouterClaude(messages: Message[], cachingAtDepth: number, ttl: string) {
+    // Skip the assistant prefill when counting turns.
     let passedThePrefill = false;
     //depth here is the number of message role switches
     let depth = 0;
@@ -1042,14 +963,14 @@ export function cachingAtDepthForOpenRouterClaude(messages, cachingAtDepth, ttl)
                         {
                             type: 'text',
                             text: content,
-                            cache_control: { type: 'ephemeral', ttl: ttl },
+                            cache_control: { type: 'ephemeral', ttl },
                         },
                     ];
                 } else if (content?.length > 0) {
                     const contentPartCount = content.length;
                     content[contentPartCount - 1].cache_control = {
                         type: 'ephemeral',
-                        ttl: ttl,
+                        ttl,
                     };
                 }
             }
@@ -1064,13 +985,8 @@ export function cachingAtDepthForOpenRouterClaude(messages, cachingAtDepth, ttl)
     }
 }
 
-/**
- * Adds cache_control to the system prompt for OpenRouter requests.
- *
- * @param {object[]} messages Array of messages
- * @param {string} [ttl] TTL value (optional)
- */
-export function cachingSystemPromptForOpenRouter(messages, ttl = undefined) {
+/** Adds cache_control to the system prompt for OpenRouter requests. */
+export function cachingSystemPromptForOpenRouter(messages: Message[], ttl?: string) {
     if (!Array.isArray(messages) || messages.length === 0) {
         return;
     }
@@ -1114,13 +1030,14 @@ export function cachingSystemPromptForOpenRouter(messages, ttl = undefined) {
 /**
  * Calculate the Claude budget tokens for a given reasoning effort.
  * Returns a string effort level for adaptive thinking (Opus 4.6+), a number for traditional thinking, or null for auto.
- * @param {number} maxTokens Maximum tokens
- * @param {string} reasoningEffort Reasoning effort
- * @param {boolean} stream If streaming is enabled
- * @param {boolean} isAdaptiveModel If the model supports adaptive thinking (Opus 4.6+)
- * @returns {number|string|null} Budget tokens, effort string, or null
+ * @param isAdaptiveModel If the model supports adaptive thinking (Opus 4.6+)
  */
-export function calculateClaudeBudgetTokens(maxTokens, reasoningEffort, stream, isAdaptiveModel) {
+export function calculateClaudeBudgetTokens(
+    maxTokens: number,
+    reasoningEffort: string,
+    stream: boolean,
+    isAdaptiveModel: boolean,
+): number | string | null {
     // Adaptive thinking for Opus 4.6+: return effort string (like Gemini 3)
     if (isAdaptiveModel) {
         switch (reasoningEffort) {
@@ -1171,14 +1088,12 @@ export function calculateClaudeBudgetTokens(maxTokens, reasoningEffort, stream, 
     return budgetTokens;
 }
 
-/**
- * Calculate the Google budget tokens for a given reasoning effort.
- * @param {number} maxTokens Maximum tokens
- * @param {string} reasoningEffort Reasoning effort
- * @param {string} model Model name
- * @returns {number|string|null} Budget tokens
- */
-export function calculateGoogleBudgetTokens(maxTokens, reasoningEffort, model) {
+/** Calculate the Google budget tokens for a given reasoning effort. */
+export function calculateGoogleBudgetTokens(
+    maxTokens: number,
+    reasoningEffort: string,
+    model: string,
+): number | string | null {
     function getFlashBudget() {
         let budgetTokens = 0;
 
@@ -1324,15 +1239,8 @@ export function calculateGoogleBudgetTokens(maxTokens, reasoningEffort, model) {
     return null;
 }
 
-/**
- * Embed media content in OpenRouter messages (OpenAI-compatible).
- * @param {object[]} messages Array of messages
- * @param {object} options Options for embedding
- * @param {boolean} [options.audio] Enable audio embedding (default: true)
- * @param {boolean} [options.video] Enable video embedding (default: true)
- * @returns {void}
- */
-export function embedOpenRouterMedia(messages, { audio = true, video = true } = { audio: true, video: true }) {
+/** Turn audio data URLs into OpenAI-compatible input_audio parts. Video URLs pass through unchanged. */
+export function embedAudio(messages: Message[] | string): void {
     if (!Array.isArray(messages)) {
         return;
     }
@@ -1343,22 +1251,13 @@ export function embedOpenRouterMedia(messages, { audio = true, video = true } = 
         }
 
         for (const contentPart of message.content) {
-            if (video && contentPart?.type === 'video_url' && contentPart.video_url?.url?.startsWith('data:')) {
-                contentPart.type = 'video_url';
-            }
-
-            if (audio && contentPart?.type === 'audio_url' && contentPart.audio_url?.url?.startsWith('data:')) {
-                const formatMap = {
-                    'audio/mpeg': 'mp3',
-                    'audio/wav': 'wav',
-                };
-
+            if (contentPart?.type === 'audio_url' && contentPart.audio_url?.url?.startsWith('data:')) {
                 const [header, base64Data] = contentPart.audio_url.url.split(',');
                 const mimeType = header.match(/data:([^;]+)/)?.[1] || 'audio/mpeg';
 
                 contentPart.type = 'input_audio';
                 contentPart.input_audio = {
-                    format: formatMap[mimeType] || 'mp3',
+                    format: mimeType === 'audio/wav' ? 'wav' : 'mp3',
                     data: base64Data,
                 };
 
@@ -1368,12 +1267,8 @@ export function embedOpenRouterMedia(messages, { audio = true, video = true } = 
     }
 }
 
-/**
- * Adds a dummy reasoning_content field to messages with tool calls for DeepSeek reasoner.
- * @param {object[]} messages Array of messages
- * @returns {void}
- */
-export function addReasoningContentToToolCalls(messages) {
+/** Adds a dummy reasoning_content field to messages with tool calls for DeepSeek reasoner. */
+export function addReasoningContentToToolCalls(messages: ToolPrompt<Message['content']>[] | string): void {
     if (!Array.isArray(messages)) {
         return;
     }
@@ -1387,13 +1282,8 @@ export function addReasoningContentToToolCalls(messages) {
     }
 }
 
-/**
- * Converts reasoning signatures to OpenRouter format.
- * @param {object[]} messages Array of messages
- * @param {string} model Model name
- * @return {void}
- */
-export function addOpenRouterSignatures(messages, model) {
+/** Converts reasoning signatures to OpenRouter format. */
+export function addOpenRouterSignatures(messages: Message[], model: string): void {
     const getFormatForModel = () => {
         if (/google\/gemini/.test(model)) {
             return 'google-gemini-v1';
@@ -1415,19 +1305,18 @@ export function addOpenRouterSignatures(messages, model) {
     }
 
     for (const message of messages) {
-        const details = [];
-        const addDetail = (data, id) => {
-            if (typeof data !== 'string' || data.length === 0) {
+        const details: ReasoningDetail[] = [];
+        const addDetail = (data: string, id?: string) => {
+            if (data.length === 0) {
                 return;
             }
-            const detail = {
+            details.push({
                 index: details.length,
                 id: id || `signature-${details.length}`,
                 type: 'reasoning.encrypted',
-                data: data,
+                data,
                 format: getFormatForModel(),
-            };
-            details.push(detail);
+            });
         };
         if (typeof message.signature === 'string') {
             if (enableThoughtSignatures) {
