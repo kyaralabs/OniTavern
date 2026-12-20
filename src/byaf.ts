@@ -341,7 +341,7 @@ export class ByafParser {
     /** Imports a chat from BYAF format. */
     static getChatFromScenario(
         scenario: ByafScenario,
-        userName: string,
+        userName: string | null | undefined,
         characterName: string,
         chatBackgrounds: Array<ByafChatBackground>,
     ): string {

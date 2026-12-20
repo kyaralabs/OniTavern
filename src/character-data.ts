@@ -14,7 +14,7 @@ import { deepMerge, humanizedDateTime, tryParse } from './util.ts';
 type CharacterForm = z.input<(typeof characters)['POST /api/characters/create']['body']>;
 
 // Stored cards can mix legacy fields, partial V2 data and fields added by other editors.
-type Character = Pick<
+export type Character = Pick<
     CharacterForm,
     | 'description'
     | 'personality'
