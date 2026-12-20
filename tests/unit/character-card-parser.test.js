@@ -9,9 +9,9 @@ import PNGtext from 'png-chunk-text';
 
 import sharp from 'sharp';
 
-import { read, write, writeIfServerEncoded } from '../../src/character-card-parser.js';
-import { avatarToPng } from '../../src/images.js';
-import encode from '../../src/png/encode.js';
+import { read, write, writeIfServerEncoded } from '../../src/character-card-parser.ts';
+import { avatarToPng } from '../../src/images.ts';
+import encode from '../../src/png/encode.ts';
 
 /** @typedef {{ name: string, data: Uint8Array }} Chunk */
 

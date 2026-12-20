@@ -1,12 +1,12 @@
 import { crc32 } from 'node:zlib';
 
+export type Chunk<Data extends Uint8Array = Uint8Array> = { name: string; data: Data };
+
 /**
  * Encodes PNG chunks into a PNG file format buffer.
- * @param {Array<{ name: string; data: Uint8Array }>} chunks Array of PNG chunks
- * @returns {Uint8Array} Encoded PNG data
  * @copyright Based on https://github.com/hughsk/png-chunks-encode (MIT)
  */
-export default function encode(chunks) {
+export default function encode(chunks: Chunk[]): Uint8Array {
     const uint8 = new Uint8Array(4);
     const int32 = new Int32Array(uint8.buffer);
     const uint32 = new Uint32Array(uint8.buffer);

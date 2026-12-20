@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import extract from 'png-chunks-extract';
 import sharp from 'sharp';
 
-import encode from '../../src/png/encode.js';
+import encode from '../../src/png/encode.ts';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');

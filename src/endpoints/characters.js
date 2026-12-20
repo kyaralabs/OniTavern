@@ -27,16 +27,16 @@ import {
     getArrayBufferSlice,
     createTurns,
 } from '../util.js';
-import { TavernCardValidator } from '../validator/TavernCardValidator.js';
-import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.js';
+import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
+import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.ts';
 import { readWorldInfoFile } from './worldinfo.js';
-import { toCardPicture } from '../images.js';
+import { toCardPicture } from '../images.ts';
 import { invalidateThumbnail } from './thumbnails.js';
 import { importRisuSprites } from './sprites.js';
 import { getUserDirectories } from '../users.js';
 import { getChatInfo } from './chats.js';
-import { ByafParser } from '../byaf.js';
-import { CharXParser, persistCharXAssets } from '../charx.js';
+import { ByafParser } from '../byaf.ts';
+import { CharXParser, persistCharXAssets } from '../charx.ts';
 import cacheBuster from '../middleware/cacheBuster.js';
 
 /** @typedef {ReturnType<typeof getUser>} SignedInUser */
@@ -867,7 +867,7 @@ async function importFromByaf(uploadPath, user, preservedFileName, userName) {
     // Don't import chats and images if the character is being replaced or updated, instead of newly imported.
     if (!preservedFileName) {
         /**
-         * @param {Partial<ByafScenario>} scenario
+         * @param {import('../byaf.ts').ByafScenario} scenario
          */
         const createChatAsCurrentPersona = (scenario) => {
             const chatName = sanitize(`${scenario.title || card.name} - ${humanizedDateTime()} imported.jsonl`, {

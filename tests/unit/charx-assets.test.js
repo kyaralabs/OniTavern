@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { persistCharXAssets } from '../../src/charx';
+import { persistCharXAssets } from '../../src/charx.ts';
 
 describe('persistCharXAssets', () => {
     let tmpDir;

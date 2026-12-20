@@ -1,4 +1,4 @@
-type TavernCardV2 = {
+export type TavernCardV2 = {
     spec: 'chara_card_v2';
     spec_version: '2.0';
     data: {
@@ -18,24 +18,24 @@ type TavernCardV2 = {
         tags: Array<string>;
         creator: string;
         character_version: string;
-        extensions: Record<string, any>;
+        extensions: Record<string, unknown>;
     };
 };
 
-type CharacterBook = {
+export type CharacterBook = {
     name?: string;
     description?: string;
     scan_depth?: number;
     token_budget?: number;
     recursive_scanning?: boolean;
-    extensions: Record<string, any>;
+    extensions: Record<string, unknown>;
     entries: Array<CharacterBookEntry>;
 };
 
 type CharacterBookEntry = {
     keys: Array<string>;
     content: string;
-    extensions: Record<string, any>;
+    extensions: Record<string, unknown>;
     enabled: boolean;
     insertion_order: number;
     case_sensitive?: boolean;

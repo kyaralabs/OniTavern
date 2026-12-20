@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { imageSize } from 'image-size';
 import writeFileAtomic from 'write-file-atomic';
 
-import { describePicture, isAnimated as isAnimatedPicture } from '../images.js';
+import { describePicture, isAnimated as isAnimatedPicture } from '../images.ts';
 import { createRouter, getBody, getUser, sendJson } from '../routing.js';
 import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.js';
 
