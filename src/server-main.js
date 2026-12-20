@@ -76,7 +76,7 @@ import {
 } from './routing.js';
 import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
 import { checkRequests } from './schemas/check.ts';
-import { privateRoutes, publicRoutes } from './schemas/index.ts';
+import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.js';
@@ -199,8 +199,8 @@ const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
 const reportSchemaIssue = schemaLog
     ? (/** @type {string} */ message) => fs.appendFileSync(schemaLog, message + '\n')
     : undefined;
-// Only check routes served before the multipart parser. Private routes are checked after upload.
-app.use(checkRequests(publicRoutes, reportSchemaIssue));
+// Page and ping queries are ready here. Check bodies after their respective multipart guards.
+app.use(checkRequests(pages, reportSchemaIssue));
 
 const publicRoot = path.join(serverDirectory, 'public');
 app.get('/', cacheBuster.middleware, (c) => {
@@ -251,6 +251,7 @@ app.on(
     'POST',
     usersPublicRouter.routes.map((route) => '/api/users' + route.path),
     rejectFiles,
+    checkRequests(usersPublic, reportSchemaIssue),
 );
 mount(app, '/api/users', usersPublicRouter);
 app.use(requireLoginMiddleware);

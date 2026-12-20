@@ -13,7 +13,7 @@ import { usersAdmin } from './users-admin.ts';
 import { usersPrivate } from './users-private.ts';
 import { usersPublic } from './users-public.ts';
 
-export const publicRoutes = { ...pages, ...usersPublic };
+export { pages, usersPublic };
 export const privateRoutes = {
     ...backups,
     ...dataMaid,
