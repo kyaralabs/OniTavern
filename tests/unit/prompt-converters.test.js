@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import * as mod from '../../src/prompt-converters.js';
+import * as mod from '../../src/prompt-converters.ts';
 
 vi.mock('../../src/util.ts', () => ({
     getConfigValue: vi.fn((_key, defaultValue) => defaultValue),
@@ -69,7 +69,7 @@ describe('addAssistantPrefix', () => {
 
 describe('convertTextCompletionPrompt', () => {
     test('passes through string input unchanged', () => {
-        expect(mod.convertTextCompletionPrompt(/** @type {any} */ ('raw prompt'))).toBe('raw prompt');
+        expect(mod.convertTextCompletionPrompt('raw prompt')).toBe('raw prompt');
     });
 
     test('converts basic message array to text format', () => {
@@ -285,11 +285,11 @@ describe('addReasoningContentToToolCalls', () => {
 
     test('handles non-array input gracefully', () => {
         expect(() => mod.addReasoningContentToToolCalls(null)).not.toThrow();
-        expect(() => mod.addReasoningContentToToolCalls(/** @type {any} */ ('string'))).not.toThrow();
+        expect(() => mod.addReasoningContentToToolCalls('string')).not.toThrow();
     });
 });
 
-describe('embedOpenRouterMedia', () => {
+describe('embedAudio', () => {
     test('converts audio data URLs to input_audio format', () => {
         const messages = [
             {
@@ -302,7 +302,7 @@ describe('embedOpenRouterMedia', () => {
                 ],
             },
         ];
-        mod.embedOpenRouterMedia(messages);
+        mod.embedAudio(messages);
         expect(messages[0].content[0]).toEqual({
             type: 'input_audio',
             input_audio: { format: 'wav', data: 'AAAA' },
@@ -321,7 +321,7 @@ describe('embedOpenRouterMedia', () => {
                 ],
             },
         ];
-        mod.embedOpenRouterMedia(messages);
+        mod.embedAudio(messages);
         expect(messages[0].content[0].input_audio.format).toBe('mp3');
     });
 
@@ -337,7 +337,7 @@ describe('embedOpenRouterMedia', () => {
                 ],
             },
         ];
-        mod.embedOpenRouterMedia(messages);
+        mod.embedAudio(messages);
         expect(messages[0].content[0].type).toBe('audio_url');
     });
 
@@ -353,7 +353,7 @@ describe('embedOpenRouterMedia', () => {
                 ],
             },
         ];
-        mod.embedOpenRouterMedia(messages);
+        mod.embedAudio(messages);
         expect(messages[0].content[0].type).toBe('video_url');
     });
 
@@ -369,50 +369,18 @@ describe('embedOpenRouterMedia', () => {
                 ],
             },
         ];
-        mod.embedOpenRouterMedia(messages);
-        expect(messages[0].content[0].type).toBe('video_url');
-    });
-
-    test('respects audio=false option', () => {
-        const messages = [
-            {
-                role: 'user',
-                content: [
-                    {
-                        type: 'audio_url',
-                        audio_url: { url: 'data:audio/wav;base64,AAAA' },
-                    },
-                ],
-            },
-        ];
-        mod.embedOpenRouterMedia(messages, { audio: false, video: true });
-        expect(messages[0].content[0].type).toBe('audio_url');
-    });
-
-    test('respects video=false option', () => {
-        const messages = [
-            {
-                role: 'user',
-                content: [
-                    {
-                        type: 'video_url',
-                        video_url: { url: 'data:video/mp4;base64,CCCC' },
-                    },
-                ],
-            },
-        ];
-        mod.embedOpenRouterMedia(messages, { audio: true, video: false });
+        mod.embedAudio(messages);
         expect(messages[0].content[0].type).toBe('video_url');
     });
 
     test('handles non-array input gracefully', () => {
-        expect(() => mod.embedOpenRouterMedia(null)).not.toThrow();
-        expect(() => mod.embedOpenRouterMedia(/** @type {any} */ ('string'))).not.toThrow();
+        expect(() => mod.embedAudio(null)).not.toThrow();
+        expect(() => mod.embedAudio('string')).not.toThrow();
     });
 
     test('skips messages with string content', () => {
         const messages = [{ role: 'user', content: 'just text' }];
-        mod.embedOpenRouterMedia(messages);
+        mod.embedAudio(messages);
         expect(messages[0].content).toBe('just text');
     });
 });
@@ -427,10 +395,11 @@ describe('cachingSystemPromptForOpenRouter', () => {
     });
 
     test('adds cache_control with TTL', () => {
-        /** @type {any[]} */
         const messages = [{ role: 'system', content: 'System prompt' }];
         mod.cachingSystemPromptForOpenRouter(messages, '300');
-        expect(messages[0].content[0].cache_control).toEqual({ type: 'ephemeral', ttl: '300' });
+        expect(messages[0].content).toEqual([
+            { type: 'text', text: 'System prompt', cache_control: { type: 'ephemeral', ttl: '300' } },
+        ]);
     });
 
     test('adds cache_control to last text part of array content', () => {
@@ -483,7 +452,7 @@ describe('convertAI21Messages', () => {
 
     test('returns empty array for non-array input', () => {
         expect(mod.convertAI21Messages(null, names)).toEqual([]);
-        expect(mod.convertAI21Messages(/** @type {any} */ ('string'), names)).toEqual([]);
+        expect(mod.convertAI21Messages('string', names)).toEqual([]);
     });
 
     test('extracts leading system messages into merged system prompt', () => {
@@ -678,20 +647,14 @@ describe('mergeMessages', () => {
         ];
         const result = mod.mergeMessages(messages, names, { tools: false });
         expect(result[0].tool_calls).toBeUndefined();
-        // tool role should be converted to user
-        const toolMsg = result.find((m) => m.content === 'result' || m.content?.includes?.('result'));
-        expect(toolMsg).toBeDefined();
+        expect(result[1]).toEqual({ role: 'user', content: 'result' });
     });
 
     test('flattens array content and preserves image URLs via tokens', () => {
         const imageContent = { type: 'image_url', image_url: { url: 'data:image/png;base64,abc' } };
         const messages = [{ role: 'user', content: [{ type: 'text', text: 'Look at this' }, imageContent] }];
         const result = mod.mergeMessages(messages, names);
-        // Content should be reconstituted with image preserved
-        expect(Array.isArray(result[0].content)).toBe(true);
-        const types = result[0].content.map((c) => c.type);
-        expect(types).toContain('text');
-        expect(types).toContain('image_url');
+        expect(result[0].content).toEqual([{ type: 'text', text: 'Look at this' }, imageContent]);
     });
 });
 
@@ -1014,6 +977,7 @@ describe('convertGooglePrompt', () => {
     });
 
     test('converts image_url to inlineData', () => {
+        /** @satisfies {Parameters<typeof mod.convertGooglePrompt>[0]} */
         const messages = [
             {
                 role: 'user',
@@ -1185,18 +1149,15 @@ describe('cachingAtDepthForClaude', () => {
 
 describe('cachingAtDepthForOpenRouterClaude', () => {
     test('adds cache_control to string content by wrapping in array', () => {
-        /** @type {any[]} */
         const messages = [
             { role: 'user', content: 'A' },
             { role: 'assistant', content: 'B' },
             { role: 'user', content: 'C' },
         ];
         mod.cachingAtDepthForOpenRouterClaude(messages, 0, '300');
-        // Find which message got cached
-        const cached = messages.find((m) => Array.isArray(m.content) && m.content.some((c) => c.cache_control));
-        expect(cached).toBeDefined();
-        expect(cached.content[0].type).toBe('text');
-        expect(cached.content[0].cache_control).toEqual({ type: 'ephemeral', ttl: '300' });
+        expect(messages[2].content).toEqual([
+            { type: 'text', text: 'C', cache_control: { type: 'ephemeral', ttl: '300' } },
+        ]);
     });
 
     test('adds cache_control to array content on last part', () => {

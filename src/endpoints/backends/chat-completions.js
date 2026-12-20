@@ -51,11 +51,11 @@ import {
     postProcessPrompt,
     PROMPT_PROCESSING_TYPE,
     addAssistantPrefix,
-    embedOpenRouterMedia,
+    embedAudio,
     addReasoningContentToToolCalls,
     cachingSystemPromptForOpenRouter,
     addOpenRouterSignatures,
-} from '../../prompt-converters.js';
+} from '../../prompt-converters.ts';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 import { readSecret, SECRET_KEYS } from '../secrets.js';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
@@ -2341,7 +2341,7 @@ router.post('/generate', async (c) => {
                 bodyParams['user'] = uuidv4();
             }
 
-            embedOpenRouterMedia(request.body.messages, { audio: true, video: false });
+            embedAudio(request.body.messages);
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER) {
             apiUrl = 'https://openrouter.ai/api/v1';
             apiKey = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER, request.body.secret_id);
@@ -2417,7 +2417,7 @@ router.post('/generate', async (c) => {
             const enableGeminiSystemPromptCache = getConfigValue('gemini.enableSystemPromptCache', false, 'boolean');
 
             if (Array.isArray(request.body.messages)) {
-                embedOpenRouterMedia(request.body.messages, { audio: true, video: true });
+                embedAudio(request.body.messages);
                 addOpenRouterSignatures(request.body.messages, request.body.model);
 
                 if (isClaude) {
@@ -2455,7 +2455,7 @@ router.post('/generate', async (c) => {
 
             mergeObjectWithYaml(bodyParams, request.body.custom_include_body);
             mergeObjectWithYaml(headers, request.body.custom_include_headers);
-            embedOpenRouterMedia(request.body.messages, { audio: true, video: false });
+            embedAudio(request.body.messages);
             if (request.body.json_schema) {
                 bodyParams['response_format'] = {
                     type: 'json_schema',
