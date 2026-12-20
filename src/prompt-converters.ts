@@ -69,7 +69,7 @@ type ContentPart = {
     input_audio?: { format: string; data: string };
 };
 
-type Message<Content = string | ContentPart[], Call = Partial<ToolCall>> = {
+export type Message<Content = string | ContentPart[], Call = Partial<ToolCall>> = {
     role: string;
     content: Content;
     name?: string;

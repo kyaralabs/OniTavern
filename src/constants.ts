@@ -293,7 +293,7 @@ export const OPENAI_REASONING_EFFORT_MODELS = [
     'gpt-6-astra',
 ];
 
-export const OPENAI_REASONING_EFFORT_MAP = {
+export const OPENAI_REASONING_EFFORT_MAP: Record<string, string> = {
     min: 'minimal',
 };
 
