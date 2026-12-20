@@ -22,8 +22,12 @@ describe('the files that the interface keeps by name', () => {
         { router: 'quick-replies', missing: 200 },
     ])('$router', async ({ router, missing }) => {
         const visitor = await servers.open();
-        /** @type {(json: any, status: number) => Promise<any>} */
-        const save = (json, status) => visitor.same({ path: `/api/${router}/save`, json }, status);
+        /** @type {(json: any, status: number, issue?: string) => Promise<any>} */
+        const save = (json, status, issue) =>
+            visitor.same(
+                { path: `/api/${router}/save`, json, schemaIssue: issue && `POST /api/${router}/save ${issue}` },
+                status,
+            );
 
         await save({ name: 'Zoë ☂', a: [1, { b: null }], text: 'x'.repeat(5000) }, 200);
         await servers.pair.sameData();
@@ -31,9 +35,9 @@ describe('the files that the interface keeps by name', () => {
         // A name that is no name of a file.
         await save({ name: '../up/..' }, 200);
         await save({ name: 'a/b:c*?"<>|' }, 200);
-        await save({ name: 7 }, 200);
+        await save({ name: 7 }, 200, 'body.name invalid_type');
         await save({ name: '' }, 400);
-        await save([], 400);
+        await save([], 400, 'body invalid_type');
         await visitor.same(
             {
                 path: `/api/${router}/save`,
@@ -42,17 +46,29 @@ describe('the files that the interface keeps by name', () => {
             },
             200,
         );
-        await visitor.same({ path: `/api/${router}/save`, body: 'x', headers: { 'content-type': 'text/plain' } }, 400);
+        await visitor.same(
+            {
+                path: `/api/${router}/save`,
+                body: 'x',
+                schemaIssue: `POST /api/${router}/save body.name invalid_type`,
+                headers: { 'content-type': 'text/plain' },
+            },
+            400,
+        );
         await servers.pair.sameData();
 
-        /** @type {(json: any, status: number) => Promise<any>} */
-        const remove = (json, status) => visitor.same({ path: `/api/${router}/delete`, json }, status);
+        /** @type {(json: any, status: number, issue?: string) => Promise<any>} */
+        const remove = (json, status, issue) =>
+            visitor.same(
+                { path: `/api/${router}/delete`, json, schemaIssue: issue && `POST /api/${router}/delete ${issue}` },
+                status,
+            );
         await remove({ name: 'Zoë ☂' }, 200);
         await remove({ name: 'Zoë ☂' }, missing);
         await remove({ name: '../up/..' }, 200);
-        await remove({ name: 7 }, 200);
+        await remove({ name: 7 }, 200, 'body.name invalid_type');
         // A name that cannot be made a text.
-        await remove({ name: { toString: 1 } }, 500);
+        await remove({ name: { toString: 1 } }, 500, 'body.name invalid_type');
         await remove({ name: '' }, 400);
     });
 });

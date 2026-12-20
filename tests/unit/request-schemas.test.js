@@ -56,3 +56,20 @@ test('one warning per mismatch uses only the template, field paths and codes', a
         ['Request schema mismatch: POST /save/:id body unrecognized_keys'],
     ]);
 });
+
+test('HEAD checks the GET template with the original case, decoded parameter and parsed query', async () => {
+    const app = createRouter();
+    const report = vi.fn();
+    const route = 'GET /list/:folder?';
+    const params = fields({ folder: z.literal('My Folder').optional() });
+    const query = fields({ tag: z.array(z.string()) });
+    app.use(checkRequests({ [route]: { params, query } }, report));
+    app.get('/list/:folder?', (c) => c.text('ok'));
+    // A later catch-all also matches the request but never handles it.
+    app.use(async (_c, next) => next());
+    for (const url of ['/list/My%20Folder?tag=one&tag=two', '/list?tag=one&tag=two', '/list/wrong?tag=one']) {
+        const response = await app.request(url, { method: 'HEAD' }, { incoming: { url } });
+        expect(response.status).toBe(200);
+    }
+    expect(report.mock.calls).toEqual([[route + ' query.tag invalid_type, params.folder invalid_value']]);
+});

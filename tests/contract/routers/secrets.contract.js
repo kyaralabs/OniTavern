@@ -61,9 +61,26 @@ describe('secrets with the default settings', () => {
 
     test('missing fields and an invalid value', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: base + '/write', json: { key, value: 42 } }, 400);
-        await visitor.same({ path: base + '/rotate', json: { key } }, 400);
-        await visitor.same({ path: base + '/rename', json: { key, id: 'missing' } }, 400);
+        await visitor.same(
+            {
+                path: base + '/write',
+                json: { key, value: 42 },
+                schemaIssue: 'POST /api/secrets/write body.value invalid_type',
+            },
+            400,
+        );
+        await visitor.same(
+            { path: base + '/rotate', json: { key }, schemaIssue: 'POST /api/secrets/rotate body.id invalid_type' },
+            400,
+        );
+        await visitor.same(
+            {
+                path: base + '/rename',
+                json: { key, id: 'missing' },
+                schemaIssue: 'POST /api/secrets/rename body.label invalid_type',
+            },
+            400,
+        );
     });
 });
 
@@ -105,7 +122,14 @@ describe('secrets with exposure enabled', () => {
         expect((await bob.same(read, 200)).json).toEqual({});
         await bob.same(view, 500);
         for (const route of ['/find', '/write', '/rename', '/rotate', '/delete']) {
-            await bob.same({ path: base + route, json: { key, id: 'missing', label: 'Work', value: 'test' } }, 500);
+            await bob.same(
+                {
+                    path: base + route,
+                    json: { key, id: 'missing', label: 'Work', value: 'test' },
+                    schemaIssue: 'POST ' + base + route + ' body unrecognized_keys',
+                },
+                500,
+            );
         }
     });
 });

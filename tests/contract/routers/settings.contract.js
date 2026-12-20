@@ -7,8 +7,12 @@ import { usePair } from '../util/pair.js';
 
 describe('the settings', () => {
     const servers = usePair({ userTemplate: GOLDEN });
-    /** @type {(visitor: ReturnType<typeof servers.visitor>, route: string) => (json: any, status: number) => Promise<import('../util/pair.js').Answer>} */
-    const to = (visitor, route) => (json, status) => visitor.same({ path: `/api/settings/${route}`, json }, status);
+    /** @type {(visitor: ReturnType<typeof servers.visitor>, route: string) => (json: any, status: number, issue?: string) => Promise<import('../util/pair.js').Answer>} */
+    const to = (visitor, route) => (json, status, issue) =>
+        visitor.same(
+            { path: `/api/settings/${route}`, json, schemaIssue: issue && `POST /api/settings/${route} ${issue}` },
+            status,
+        );
     /** @type {(side: { userDirectory: string }) => string} */
     const backups = (side) => path.join(side.userDirectory, 'backups');
     /**
@@ -49,7 +53,7 @@ describe('the settings', () => {
         const save = to(visitor, 'save');
         expect((await save({ a: [1, { b: null }], text: 'Zoë ☂' }, 200)).json).toEqual({ result: 'ok' });
         await to(visitor, 'get')({}, 200);
-        await save([1, 2], 200);
+        await save([1, 2], 200, 'body invalid_type');
         await visitor.same({ method: 'POST', path: '/api/settings/save' }, 200);
     });
 
@@ -112,10 +116,17 @@ describe('the settings', () => {
             await send({ name: 'settings_default-user_19990101-000000.json' }, 404);
             await send({ name: 'settings_default-user_../settings.json' }, 400);
             // A name that is no text.
-            await send({ name: 7 }, 500);
+            await send({ name: 7 }, 500, 'body.name invalid_type');
             await send({ name: '' }, 400);
-            await send({}, 400);
-            await visitor.same({ method: 'POST', path: `/api/settings/${route}` }, 400);
+            await send({}, 400, 'body.name invalid_type');
+            await visitor.same(
+                {
+                    method: 'POST',
+                    schemaIssue: `POST /api/settings/${route} body.name invalid_type`,
+                    path: `/api/settings/${route}`,
+                },
+                400,
+            );
         }
     });
 });

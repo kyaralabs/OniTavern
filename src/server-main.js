@@ -76,7 +76,7 @@ import {
 } from './routing.js';
 import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
 import { checkRequests } from './schemas/check.ts';
-import { privateRoutes } from './schemas/index.ts';
+import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.js';
@@ -194,6 +194,14 @@ if (!cliArgs.disableCsrf) {
 app.use(jsonParser);
 app.use(urlencodedParser);
 
+// Tests collect every mismatch separately, including repeats, without changing HTTP responses.
+const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
+const reportSchemaIssue = schemaLog
+    ? (/** @type {string} */ message) => fs.appendFileSync(schemaLog, message + '\n')
+    : undefined;
+// Page and ping queries are ready here. Check bodies after their respective multipart guards.
+app.use(checkRequests(pages, reportSchemaIssue));
+
 const publicRoot = path.join(serverDirectory, 'public');
 app.get('/', cacheBuster.middleware, (c) => {
     const { incoming } = c.env;
@@ -243,6 +251,7 @@ app.on(
     'POST',
     usersPublicRouter.routes.map((route) => '/api/users' + route.path),
     rejectFiles,
+    checkRequests(usersPublic, reportSchemaIssue),
 );
 mount(app, '/api/users', usersPublicRouter);
 app.use(requireLoginMiddleware);
@@ -253,11 +262,7 @@ app.post('/api/ping', rejectFiles, (c) => {
 });
 
 app.use(upload(path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY)));
-// Tests collect every mismatch separately, including repeats, without changing HTTP responses.
-const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
-app.use(
-    checkRequests(privateRoutes, schemaLog ? (message) => fs.appendFileSync(schemaLog, message + '\n') : undefined),
-);
+app.use(checkRequests(privateRoutes, reportSchemaIssue));
 app.get('/version', async (c) => page(c, JSON.stringify(await getVersion()), 'application/json; charset=utf-8'));
 
 app.all('/backgrounds/*', serveUserFile('backgrounds'));
