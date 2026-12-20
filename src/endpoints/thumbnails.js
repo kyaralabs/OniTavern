@@ -23,7 +23,7 @@ const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase
 
 /**
  * Gets a path to thumbnail folder based on the type.
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {ThumbnailType} type Thumbnail type
  * @returns {string} Path to the thumbnails folder
  */
@@ -47,7 +47,7 @@ function getThumbnailFolder(directories, type) {
 
 /**
  * Gets a path to the original images folder based on the type.
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {ThumbnailType} type Thumbnail type
  * @returns {string} Path to the original images folder
  */
@@ -81,7 +81,7 @@ const MAX_ATTEMPTS = 3;
 
 /**
  * Removes the generated thumbnail from the disk.
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {ThumbnailType} type Type of the thumbnail
  * @param {string} file Name of the file
  */
@@ -101,7 +101,7 @@ export function invalidateThumbnail(directories, type, file) {
  * Generates the thumbnail of a file and writes it. None is written for a file that is missing or cannot be read,
  * and for an animation, which the client shows itself. Requests for a thumbnail that is being made wait for that
  * one. A thumbnail that was invalidated while it was made is not written: its picture was replaced or removed.
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {ThumbnailType} type Type of the thumbnail
  * @param {string} file Name of the file
  * @returns {Promise<boolean>} Whether the thumbnail was still wanted once it was made

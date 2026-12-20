@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import writeFileAtomic from 'write-file-atomic';
 
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
-import { getAllUserHandles, getUserDirectories } from '../users.js';
+import { getAllUserHandles, getUserDirectories } from '../users.ts';
 
 const readFile = fs.promises.readFile;
 const readdir = fs.promises.readdir;

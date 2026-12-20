@@ -8,13 +8,14 @@ import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 
 import {
     getUserAvatar,
+    getUserAccount,
     toKey,
     getPasswordHash,
     changeUserPassword,
     createBackupArchive,
     ensurePublicDirectoriesExist,
     toAvatarKey,
-} from '../users.js';
+} from '../users.ts';
 import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { SETTINGS_FILE } from '../constants.ts';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
@@ -97,8 +98,7 @@ router.post('/change-avatar', async (c) => {
             return sendJson(c, { error: 'Invalid data URL' }, 400);
         }
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.error('Change avatar failed: User not found');
@@ -129,8 +129,7 @@ router.post('/change-password', async (c) => {
         }
 
         const key = toKey(body.handle);
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(key);
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.error('Change password failed: User not found');
@@ -178,7 +177,7 @@ router.post('/backup', async (c) => {
             return sendJson(c, { error: 'Unauthorized' }, 403);
         }
 
-        if (handle !== visitor.profile.handle && !(await storage.getItem(toKey(handle)))) {
+        if (handle !== visitor.profile.handle && !(await getUserAccount(handle))) {
             console.warn('Backup failed: User not found');
             return sendJson(c, { error: 'User not found' }, 404);
         }
@@ -227,8 +226,7 @@ router.post('/change-name', async (c) => {
             return sendJson(c, { error: 'Unauthorized' }, 403);
         }
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.warn('Change name failed: User not found');

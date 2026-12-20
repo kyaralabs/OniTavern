@@ -4,7 +4,7 @@ import _ from 'lodash';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { extractFileFromZipBuffer, extractFilesFromZipBuffer, normalizeZipEntryPath, ensureDirectory } from './util.ts';
-import type { UserDirectoryList } from './users.js';
+import type { UserDirectoryList } from './users.ts';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
 
 // 'embeded://' is intentional - RisuAI exports use this misspelling

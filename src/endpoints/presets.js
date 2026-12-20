@@ -10,7 +10,7 @@ import { getDefaultPresetFile, getDefaultPresets } from './content-manager.js';
 /**
  * Gets the folder and extension for the preset settings based on the API source ID.
  * @param {string} apiId API source ID
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns {{folder: string?, extension: string?}} Object containing the folder and extension for the preset settings
  */
 function getPresetSettingsByAPI(apiId, directories) {

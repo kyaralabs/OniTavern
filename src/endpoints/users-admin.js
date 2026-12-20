@@ -6,6 +6,7 @@ import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
 import { inCharactersTurn } from './characters.js';
 import {
     listUserAccounts,
+    getUserAccount,
     toKey,
     getUserAvatar,
     getAllUserHandles,
@@ -13,7 +14,7 @@ import {
     getPasswordHash,
     getUserDirectories,
     ensurePublicDirectoriesExist,
-} from '../users.js';
+} from '../users.ts';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { DEFAULT_USER } from '../constants.ts';
 import { usersAdmin } from '../schemas/users-admin.ts';
@@ -57,7 +58,7 @@ function slugify(text) {
 router.post('/get', requireAdminMiddleware, async (c) => {
     try {
         const users = await listUserAccounts();
-        /** @type {import('../users.js').UserViewModel[]} */
+        /** @type {import('../users.ts').UserViewModel[]} */
         const viewModels = await Promise.all(
             users.map(async (user) => ({
                 handle: user.handle,
@@ -96,8 +97,7 @@ async function setUserFlag(c, action, field, value) {
             return sendJson(c, { error }, 400);
         }
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(handle));
+        const user = await getUserAccount(handle);
         if (!user) {
             console.error(label + 'User not found');
             return sendJson(c, { error: 'User not found' }, 404);
@@ -191,7 +191,7 @@ router.post('/delete', requireAdminMiddleware, async (c) => {
             );
         }
 
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.warn('Delete user failed: User not found');

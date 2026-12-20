@@ -33,7 +33,7 @@ import { readWorldInfoFile } from './worldinfo.js';
 import { toCardPicture } from '../images.ts';
 import { invalidateThumbnail } from './thumbnails.js';
 import { importRisuSprites } from './sprites.js';
-import { getUserDirectories } from '../users.js';
+import { getUserDirectories } from '../users.ts';
 import { getChatInfo } from './chats.js';
 import { ByafParser } from '../byaf.ts';
 import { CharXParser, persistCharXAssets } from '../charx.ts';
@@ -135,7 +135,7 @@ class DiskCache {
 
     /**
      * Verifies disk cache size and prunes it if necessary.
-     * @param {import('../users.js').UserDirectoryList[]} directoriesList List of user directories
+     * @param {import('../users.ts').UserDirectoryList[]} directoriesList List of user directories
      * @returns {Promise<void>}
      */
     async verify(directoriesList) {
@@ -402,7 +402,7 @@ const toShallow = (character) => {
  * processCharacter - Process a given character, read its data and calculate its statistics.
  *
  * @param  {string} item The name of the character.
- * @param  {import('../users.js').UserDirectoryList} directories User directories
+ * @param  {import('../users.ts').UserDirectoryList} directories User directories
  * @param  {object} options Options for the character processing
  * @param  {boolean} options.shallow If true, only return the core character's metadata
  * @return {Promise<object>}     A Promise that resolves when the character processing is done.
@@ -447,7 +447,7 @@ const processCharacter = async (item, directories, { shallow }) => {
 /**
  * Convert a character object to Spec V2 format.
  * @param {object} jsonObject Character object
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {boolean} hoistDate Will set the chat and create_date fields to the current date if they are missing
  * @returns {object} Character object in Spec V2 format
  */
@@ -467,7 +467,7 @@ function getCharaCardV2(jsonObject, directories, hoistDate = true) {
 /**
  * Convert a character object to Spec V2 format.
  * @param {object} char Character object
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns {object} Character object in Spec V2 format
  */
 function convertToV2(char, directories) {
@@ -570,7 +570,7 @@ function readFromV2(char) {
 /**
  * Format character data to Spec V2 format.
  * @param {object} data Character data
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns
  */
 function charaFormatData(data, directories) {
@@ -1633,7 +1633,7 @@ router.post('/chats', validateAvatarUrl, async (c) => {
 /**
  * Gets the name for the uploaded PNG file.
  * @param {string} file File name
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {object} [options]
  * @param {boolean} [options.freeChats] Whether the name also needs a chats folder that does not exist. A rename moves
  * the character's chats there, where a new card takes the chats that a deleted character of its name left.

@@ -70,7 +70,7 @@ function getScopeByType(type) {
 
 /**
  * Gets the default presets from the content directory.
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns {object[]} Array of default presets
  */
 export function getDefaultPresets(directories) {
@@ -173,7 +173,7 @@ function seedContent(contentIndex, contentLogPath, resolveTarget, forceCategorie
 /**
  * Seeds content for a user.
  * @param {ContentItem[]} contentIndex Content index
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {string[]} forceCategories List of categories to force check (even if content check is skipped)
  * @returns {Promise<boolean>} Whether any content was added
  */
@@ -198,7 +198,7 @@ async function seedGlobalContent(contentIndex) {
 
 /**
  * Checks for new content and seeds it for all users.
- * @param {import('../users.js').UserDirectoryList[]} directoriesList List of user directories
+ * @param {import('../users.ts').UserDirectoryList[]} directoriesList List of user directories
  * @param {string[]} forceCategories List of categories to force check (even if content check is skipped)
  * @returns {Promise<void>}
  */
@@ -312,7 +312,7 @@ export function getContentOfType(type, format, scope = CONTENT_SCOPE.USER) {
 /**
  * Gets the target directory for the specified asset type.
  * @param {ContentType} type Asset type
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns {string | null} Target directory
  */
 export function getUserTargetByType(type, directories) {

@@ -1,6 +1,6 @@
 import storage from 'node-persist';
 import { getConfig } from './util.ts';
-import { type User, initUserStorage, getPasswordSalt, getPasswordHash, toKey } from './users.js';
+import { getUserAccount, initUserStorage, getPasswordSalt, getPasswordHash, toKey } from './users.ts';
 
 /**
  * Recovers a user account by enabling it and optionally setting a new password.
@@ -14,7 +14,7 @@ export async function recoverPassword(userAccount: string, userPassword?: string
     }
     await initUserStorage(config.dataRoot);
 
-    const user: User | undefined = await storage.get(toKey(userAccount));
+    const user = await getUserAccount(userAccount);
 
     if (!user) {
         console.error(`User "${userAccount}" not found.`);

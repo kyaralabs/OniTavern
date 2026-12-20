@@ -18,7 +18,7 @@ import sendStream from 'send';
 import vary from 'vary';
 
 /**
- * @typedef {{profile: import('./users.js').User, directories: import('./users.js').UserDirectoryList}} Visitor
+ * @typedef {{profile: import('./users.ts').User, directories: import('./users.ts').UserDirectoryList}} Visitor
  * @typedef {import('node:http').IncomingMessage & {
  *   body: any, file?: Express.Multer.File, user: Visitor, session: import('./session.js').Session | null
  * }} Incoming

@@ -242,7 +242,7 @@ images.post('/comfy/vaes', async (c) => {
 
 /**
  * Gets the comfy workflows.
- * @param {import('../users.js').UserDirectoryList} directories
+ * @param {import('../users.ts').UserDirectoryList} directories
  * @returns {string[]} List of comfy workflows
  */
 function getComfyWorkflows(directories) {

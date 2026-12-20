@@ -70,7 +70,7 @@ function readSource(c) {
  * @param {Object} sourceSettings - Settings for the source, if it needs any
  * @param {string[]} texts - The array of texts to get the vector for
  * @param {boolean} isQuery - If the text is a query for embedding search
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
+ * @param {import('../users.ts').UserDirectoryList} directories - The directories object for the user
  * @returns {Promise<number[][]>} - The array of vectors for the texts
  */
 async function requestEmbeddings(source, sourceSettings, texts, isQuery, directories) {
@@ -219,7 +219,7 @@ function cancelInserts(folder) {
 
 /**
  * @template T
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {object} sourceSettings - The model for the source
@@ -239,7 +239,7 @@ function withIndex(directories, collectionId, source, sourceSettings, use) {
 
 /**
  * Inserts items into the vector collection
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {Object} sourceSettings - Settings for the source, if it needs any
@@ -284,7 +284,7 @@ async function insertVectorItems(directories, collectionId, source, sourceSettin
 
 /**
  * Gets the hashes of the items in the vector collection
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {Object} sourceSettings - Settings for the source, if it needs any
@@ -299,7 +299,7 @@ async function getSavedHashes(directories, collectionId, source, sourceSettings)
 
 /**
  * Deletes items from the vector collection by hash
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {Object} sourceSettings - Settings for the source, if it needs any
@@ -318,7 +318,7 @@ async function deleteVectorItems(directories, collectionId, source, sourceSettin
 
 /**
  * Gets the hashes of the items in the vector collection that match the search text
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string} collectionId - The collection ID
  * @param {string} source - The source of the vector
  * @param {Object} sourceSettings - Settings for the source, if it needs any
@@ -339,7 +339,7 @@ async function queryCollection(directories, collectionId, source, sourceSettings
 
 /**
  * Queries multiple collections for the given search queries. Returns the overall top K results.
- * @param {import('../users.js').UserDirectoryList} directories - User directories
+ * @param {import('../users.ts').UserDirectoryList} directories - User directories
  * @param {string[]} collectionIds - The collection IDs to query
  * @param {string} source - The source of the vector
  * @param {Object} sourceSettings - Settings for the source, if it needs any
@@ -544,7 +544,7 @@ router.post('/delete', async (c) => {
 });
 
 /**
- * @param {import('../users.js').UserDirectoryList} directories
+ * @param {import('../users.ts').UserDirectoryList} directories
  * @param {string} [collectionId] Omit to delete every collection
  */
 async function purge(directories, collectionId) {

@@ -36,7 +36,7 @@ import {
     loginPageMiddleware,
     serveUserFile,
     migratePublicOverrides,
-} from './users.js';
+} from './users.ts';
 
 import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';

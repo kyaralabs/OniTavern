@@ -1,17 +1,17 @@
 import crypto from 'node:crypto';
 
-import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 import { color, Cache, getConfigValue } from '../util.ts';
 import {
     listUserAccounts,
     getUserAvatar,
+    getUserAccount,
     toKey,
     getPasswordHash,
     changeUserPassword,
     getAccountVersion,
-} from '../users.js';
+} from '../users.ts';
 import { createRouter, getBody, sendJson, sendStatus } from '../routing.js';
 
 const DISCREET_LOGIN = getConfigValue('enableDiscreetLogin', false, 'boolean');
@@ -39,7 +39,7 @@ router.post('/list', async (c) => {
         }
 
         const users = await listUserAccounts();
-        /** @type {import('../users.js').UserViewModel[]} */
+        /** @type {import('../users.ts').UserViewModel[]} */
         const viewModels = await Promise.all(
             users
                 .filter((user) => user.enabled)
@@ -70,8 +70,7 @@ router.post('/login', async (c) => {
         const ip = getIpAddress(incoming, PREFER_REAL_IP_HEADER);
         await loginLimiter.consume(ip);
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.error('Login failed: User', body.handle, 'not found');
@@ -121,8 +120,7 @@ router.post('/recover-step1', async (c) => {
         const ip = getIpAddress(c.env.incoming, PREFER_REAL_IP_HEADER);
         await recoverLimiter.consume(ip);
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
 
         if (!user) {
             console.error('Recover step 1 failed: User', body.handle, 'not found');
@@ -163,8 +161,7 @@ router.post('/recover-step2', async (c) => {
             return sendJson(c, { error: 'Missing required fields' }, 400);
         }
 
-        /** @type {import('../users.js').User} */
-        const user = await storage.getItem(toKey(body.handle));
+        const user = await getUserAccount(body.handle);
         const ip = getIpAddress(c.env.incoming, PREFER_REAL_IP_HEADER);
         const rateLimit = await recoverLimiter.get(ip);
 

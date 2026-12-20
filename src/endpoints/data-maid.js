@@ -83,7 +83,7 @@ export class DataMaidService {
     /**
      * Creates a new DataMaidService instance for a specific user.
      * @param {string} handle - The user's handle.
-     * @param {import('../users.js').UserDirectoryList} directories - List of user directories to scan for loose data.
+     * @param {import('../users.ts').UserDirectoryList} directories - List of user directories to scan for loose data.
      */
     constructor(handle, directories) {
         this.handle = handle;
