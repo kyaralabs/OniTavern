@@ -37,12 +37,18 @@ const keyMigrationMap: KeyMigration[] = [
         newKey: 'performance.memoryCacheCapacity',
         migrate: (value) => `${value}mb`,
     },
-    { oldKey: 'cookieSecret', remove: true },
+    {
+        oldKey: 'cookieSecret',
+        remove: true,
+    },
     { oldKey: 'autorun', newKey: 'browserLaunch.enabled' },
     { oldKey: 'autorunHostname', newKey: 'browserLaunch.hostname' },
     { oldKey: 'autorunPortOverride', newKey: 'browserLaunch.port' },
     { oldKey: 'avoidLocalhost', newKey: 'browserLaunch.avoidLocalhost' },
-    { oldKey: 'extras.promptExpansionModel', remove: true },
+    {
+        oldKey: 'extras.promptExpansionModel',
+        remove: true,
+    },
     { oldKey: 'autheliaAuth', newKey: 'sso.autheliaAuth' },
     { oldKey: 'authentikAuth', newKey: 'sso.authentikAuth' },
 ];
@@ -66,7 +72,7 @@ function getAllKeys(obj: unknown, prefix = ''): string[] {
 /** Compares the current config.yaml with the default config.yaml and adds any missing values. */
 export function addMissingConfigValues(configPath: string) {
     try {
-        const defaultConfig: Record<string, unknown> = yaml.parse(
+        const defaultConfig: unknown = yaml.parse(
             fs.readFileSync(path.join(serverDirectory, './default/config.yaml'), 'utf8'),
         );
 
@@ -80,7 +86,7 @@ export function addMissingConfigValues(configPath: string) {
             return;
         }
 
-        let config: Record<string, unknown> = yaml.parse(fs.readFileSync(configPath, 'utf8'));
+        let config: unknown = yaml.parse(fs.readFileSync(configPath, 'utf8'));
 
         // Migrate old keys to new keys
         const migratedKeys: { oldKey: string; newKey?: string; oldValue?: unknown; newValue: unknown }[] = [];
@@ -112,7 +118,7 @@ export function addMissingConfigValues(configPath: string) {
             }
 
             if (_.has(config, oldKey)) {
-                const oldValue = _.get(config, oldKey);
+                const oldValue: unknown = _.get(config, oldKey);
                 const newValue = migrate(oldValue);
                 _.set(config, newKey, newValue);
                 _.unset(config, oldKey);
