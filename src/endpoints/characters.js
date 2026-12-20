@@ -26,7 +26,7 @@ import {
     createTurns,
 } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
-import { read, write } from '../character-card-parser.ts';
+import { parse, read, write } from '../character-card-parser.ts';
 import {
     processCharacter,
     getCharaCardV2,
@@ -57,7 +57,6 @@ const useShallowCharacters = getConfigValue('performance.lazyLoadCharacters', fa
  */
 async function importFromYaml(uploadPath, user, preservedFileName) {
     const fileText = fs.readFileSync(uploadPath, 'utf8');
-    fs.unlinkSync(uploadPath);
     const yamlData = yaml.parse(fileText);
     console.info('Importing from YAML');
     yamlData.name = sanitize(yamlData.name);
@@ -95,7 +94,6 @@ async function importFromCharX(uploadPath, user, preservedFileName) {
     const fileBuffer = fs.readFileSync(uploadPath);
     // Create a properly-sized ArrayBuffer (Node's buffer pool can cause oversized .buffer)
     const data = getArrayBufferSlice(fileBuffer);
-    fs.unlinkSync(uploadPath);
 
     const parser = new CharXParser(data);
     const { card, avatar, auxiliaryAssets, extractedBuffers } = await parser.parse();
@@ -141,7 +139,6 @@ async function importFromCharX(uploadPath, user, preservedFileName) {
  */
 async function importFromByaf(uploadPath, user, preservedFileName, userName) {
     const data = getArrayBufferSlice(await fsPromises.readFile(uploadPath));
-    await fsPromises.unlink(uploadPath);
     console.info('Importing from BYAF');
 
     const byafData = await new ByafParser(data).parse();
@@ -234,7 +231,6 @@ async function importFromByaf(uploadPath, user, preservedFileName, userName) {
  */
 async function importFromJson(uploadPath, user, preservedFileName) {
     const data = fs.readFileSync(uploadPath, 'utf8');
-    fs.unlinkSync(uploadPath);
 
     let jsonData = JSON.parse(data);
 
@@ -316,7 +312,8 @@ async function importFromJson(uploadPath, user, preservedFileName) {
  * @returns {Promise<string>} Internal name of the character
  */
 async function importFromPng(uploadPath, user, preservedFileName) {
-    const imgData = await readCharacterData(uploadPath);
+    // The upload path is temporary. Only cache cards in their saved location.
+    const imgData = await parse(uploadPath);
 
     let jsonData = JSON.parse(imgData);
 
@@ -361,11 +358,7 @@ async function importFromPng(uploadPath, user, preservedFileName) {
         return '';
     }
 
-    try {
-        await writeCharacterData(uploadPath, JSON.stringify(jsonData), pngName, user);
-    } finally {
-        fs.unlinkSync(uploadPath);
-    }
+    await writeCharacterData(uploadPath, JSON.stringify(jsonData), pngName, user);
     return pngName;
 }
 
@@ -385,21 +378,6 @@ export const inCharactersTurn = createTurns();
  * @returns {(c: import('../routing.js').Context) => Promise<Response>}
  */
 export const inTurn = (handler) => (c) => inCharactersTurn(getUser(c).directories.root, () => handler(c));
-
-/**
- * @param {string} uploadPath
- * @param {string} data Card JSON
- * @param {string} name Target filename without its extension
- * @param {SignedInUser} user
- * @param {unknown} [crop]
- */
-async function writeUploadedPicture(uploadPath, data, name, user, crop) {
-    try {
-        await writeCharacterData(uploadPath, data, name, user, { crop });
-    } finally {
-        fs.unlinkSync(uploadPath);
-    }
-}
 
 router.post(
     '/create',
@@ -421,7 +399,7 @@ router.post(
             if (!fs.existsSync(chatsPath)) fs.mkdirSync(chatsPath);
 
             if (upload) {
-                await writeUploadedPicture(upload.path, char, internalName, user, tryParse(getQuery(c).crop));
+                await writeCharacterData(upload.path, char, internalName, user, { crop: tryParse(getQuery(c).crop) });
             } else {
                 await writeCharacterData(DEFAULT_AVATAR_PATH, char, internalName, user);
             }
@@ -530,7 +508,7 @@ router.post(
                 const avatarPath = path.join(user.directories.characters, body.avatar_url);
                 await writeCharacterData(avatarPath, char, targetFile, user, { stored: true });
             } else {
-                await writeUploadedPicture(upload.path, char, targetFile, user, tryParse(getQuery(c).crop));
+                await writeCharacterData(upload.path, char, targetFile, user, { crop: tryParse(getQuery(c).crop) });
 
                 // The thumbnail is removed once the new picture is written: one that is made before is of the old one.
                 invalidateThumbnail(user.directories, 'avatar', body.avatar_url);
@@ -577,7 +555,7 @@ router.post(
 
             const crop = tryParse(getQuery(c).crop);
             const fileName = body.avatar_url.replace('.png', '');
-            await writeUploadedPicture(uploadPath, data, fileName, user, crop);
+            await writeCharacterData(uploadPath, data, fileName, user, { crop });
 
             // Reset images caches
             cacheBuster.bust(c.env.incoming, c.env.outgoing);

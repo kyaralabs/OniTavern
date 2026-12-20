@@ -150,7 +150,6 @@ router.post('/upload', async (c) => {
 
         const filename = sanitize(file.originalname);
         fs.copyFileSync(file.path, path.join(directories.backgrounds, filename));
-        fs.unlinkSync(file.path);
         invalidateThumbnail(directories, 'bg', filename);
 
         // Generate metadata for the new image

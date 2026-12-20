@@ -30,10 +30,7 @@ function warnOnce() {
 // terminating handler. Use the first matching endpoint, not the last middleware.
 export function checkRequests(
     routes: Routes,
-    {
-        report = warnOnce(),
-        discardUpload,
-    }: { report?: (message: string) => void; discardUpload?: (path: string) => void } = {},
+    { report = warnOnce() }: { report?: (message: string) => void } = {},
 ): Middleware {
     return async function checkRequest(c, next) {
         const route = matchedRoutes(c).find(({ method, path }) => Object.hasOwn(routes, method + ' ' + path));
@@ -77,7 +74,6 @@ export function checkRequests(
                 }
             }
             if (issues.length) {
-                if (file) discardUpload?.(file.path);
                 report(key + ' ' + issues.join(', '));
                 return c.json({ error: 'Invalid request: ' + errors.join(', ') }, 400);
             }

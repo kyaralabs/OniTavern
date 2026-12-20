@@ -4,7 +4,28 @@ import path from 'node:path';
 import storage from 'node-persist';
 import { expect, test } from 'vitest';
 
-import { createDataRoot, startServer } from '../util/test-server.js';
+import { ApiClient, createDataRoot, startServer } from '../util/test-server.js';
+
+test('a PNG import never caches the temporary upload path', async () => {
+    const dataRoot = createDataRoot();
+    let server;
+    try {
+        server = await startServer({ dataRoot, env: { SILLYTAVERN_PERFORMANCE_USEDISKCACHE: 'true' } });
+        const api = await new ApiClient(server.url).init();
+        const dir = path.join(dataRoot, '_cache', 'characters');
+        const cache = storage.create({ dir, expiredInterval: 0, writeQueue: false });
+        await cache.init();
+        const form = new FormData();
+        const picture = fs.readFileSync('tests/fixtures/golden-data/default-user/characters/Mira.png');
+        form.set('avatar', new Blob([picture]), 'Mira.png');
+        form.set('file_type', 'png');
+        expect(await api.postJson('/api/characters/import', form)).toHaveProperty('file_name');
+        expect(await cache.keys()).not.toContainEqual(expect.stringContaining(path.join(dataRoot, '_uploads')));
+    } finally {
+        await server?.stop();
+        fs.rmSync(dataRoot, { recursive: true, force: true });
+    }
+});
 
 test('startup removes stale character cache entries and keeps current cards', async () => {
     const dataRoot = createDataRoot();

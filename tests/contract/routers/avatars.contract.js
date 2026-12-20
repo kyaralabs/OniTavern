@@ -76,8 +76,19 @@ describe('the pictures of personas', () => {
         const noFile = new FormData();
         noFile.set('overwrite_name', 'x.png');
         await visitor.same({ schemaIssue: 'file (required)', path: upload, form: noFile }, 400);
-        // A name that leaves the folder is refused before the picture is read.
+        // Both reject the name before reading the picture. Only the reference keeps the upload.
+        const { reference, candidate } = servers.pair;
+        const uploads = path.join(reference.dataRoot, '_uploads');
+        const candidateUploads = path.join(candidate.dataRoot, '_uploads');
+        const before = fs.readdirSync(uploads);
+        const beforeCandidate = fs.readdirSync(candidateUploads);
         await visitor.same({ path: upload, form: formWithFile('a.png', ivy, { overwrite_name: '../x.png' }) }, 400);
+        expect(fs.readdirSync(candidateUploads)).toEqual(beforeCandidate);
+        const left = fs.readdirSync(uploads).filter((file) => !before.includes(file));
+        expect(left).toHaveLength(1);
+        const temporary = path.join(uploads, left[0]);
+        expect(fs.readFileSync(temporary)).toEqual(ivy);
+        fs.unlinkSync(temporary);
     });
 
     test('a picture is deleted', async () => {
