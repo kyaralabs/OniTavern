@@ -37,7 +37,7 @@ import {
     migratePublicOverrides,
 } from './users.ts';
 
-import { buildLibBundle, libBundleEncoding, removeWebpackCache } from './lib-bundle.ts';
+import { type LibBundle, buildLibBundle, libBundleEncoding, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';
 import getWhitelistMiddleware from './middleware/whitelist.ts';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.ts';
@@ -60,6 +60,7 @@ import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers
 import {
+    type NodeHandler,
     createRouter,
     decodeParam,
     getQuery,
@@ -82,7 +83,7 @@ import { router as usersPublicRouter } from './endpoints/users-public.ts';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
 import { checkForNewContent } from './endpoints/content-manager.ts';
 import { init as settingsInit } from './endpoints/settings.ts';
-import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
+import { type ServerStartupResult, ServerStartup, setupPrivateEndpoints } from './server-startup.ts';
 import { diskCache } from './character-storage.ts';
 import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.ts';
 import { migrateGroupChatsMetadataFormat } from './endpoints/groups.ts';
@@ -107,7 +108,7 @@ export const app = createRouter();
 app.onError(serverError);
 app.use(nodeMiddleware(helmet({ contentSecurityPolicy: false })));
 // The default compression middleware uses only Node streams despite its Express declaration.
-app.use(nodeMiddleware(/** @type {import('./routing.ts').NodeHandler} */ (compression())));
+app.use(nodeMiddleware(compression() as NodeHandler));
 app.use(async function responseTime(c, next) {
     const start = performance.now();
     const { outgoing } = c.env;
@@ -125,13 +126,12 @@ const corsEnabled = getConfigValue('cors.enabled', true, 'boolean');
 if (corsEnabled) {
     const corsOrigin = getConfigValue('cors.origin', 'null');
     const corsMethods = getConfigValue('cors.methods', ['OPTIONS']);
-    const corsAllowedHeaders = getConfigValue('cors.allowedHeaders', []);
-    const corsExposedHeaders = getConfigValue('cors.exposedHeaders', []);
+    const corsAllowedHeaders = getConfigValue<string[]>('cors.allowedHeaders', []);
+    const corsExposedHeaders = getConfigValue<string[]>('cors.exposedHeaders', []);
     const corsCredentials = getConfigValue('cors.credentials', false, 'boolean');
     const corsMaxAge = getConfigValue('cors.maxAge', null, 'number');
 
-    /** @type {cors.CorsOptions} */
-    const corsOptions = {
+    const corsOptions: cors.CorsOptions = {
         origin: corsOrigin,
         methods: corsMethods,
         credentials: corsCredentials,
@@ -225,8 +225,8 @@ app.get('/callback/:source?', (c) => {
 app.get('/login', loginPageMiddleware);
 
 // Host frontend assets
-/** @type {import('./lib-bundle.ts').LibBundle | null} Built before the server listens, see preSetupTasks. */
-let libBundle = null;
+// Built before the server listens, see preSetupTasks.
+let libBundle: LibBundle | null = null;
 // Before the static files, which hold the source of lib.js under the same name.
 app.get('/lib.js', async (c) => {
     if (!libBundle) return statusPage(c, 503);
@@ -270,7 +270,6 @@ setupPrivateEndpoints(app);
 
 /**
  * Tasks that need to be run before the server starts listening.
- * @returns {Promise<void>}
  */
 async function preSetupTasks() {
     const version = await getVersion();
@@ -306,7 +305,6 @@ async function preSetupTasks() {
     const consoleTitle = process.title;
 
     let isExiting = false;
-    /** @param {number} [code] Exit code */
     const exitProcess = async (code = 0) => {
         if (isExiting) return;
         isExiting = true;
@@ -355,9 +353,8 @@ async function preSetupTasks() {
 /**
  * Says where the models that OniTavern used to download for its own captioning, classification, embeddings and
  * speech are, if any are left. They take space, but they are the user's files, so they are never deleted here.
- * @param {string} dataRoot Data root directory
  */
-function reportModelCache(dataRoot) {
+function reportModelCache(dataRoot: string) {
     const cachePath = path.join(dataRoot, '_cache');
     // The models are in one folder per Hugging Face account, such as Xenova. The folder is shared: downloaded
     // tokenizers are files in it, and the character cache is its `characters` folder.
@@ -382,17 +379,15 @@ function reportModelCache(dataRoot) {
 
 /**
  * Tasks that need to be run after the server starts listening.
- * @param {import('./server-startup.js').ServerStartupResult} result The result of the server startup
- * @returns {Promise<void>}
  */
-async function postSetupTasks(result) {
+async function postSetupTasks(result: ServerStartupResult) {
     const browserLaunchHostname = await cliArgs.getBrowserLaunchHostname(result);
     const browserLaunchUrl = cliArgs.getBrowserLaunchUrl(browserLaunchHostname);
     const browserLaunchApp = String(getConfigValue('browserLaunch.browser', 'default') ?? '');
 
     if (cliArgs.browserLaunchEnabled) {
         try {
-            function getBrowsers() {
+            function getBrowsers(): Record<string, string | readonly string[] | undefined> {
                 const isAndroid = process.platform === 'android';
                 if (isAndroid) {
                     return {};
@@ -429,7 +424,10 @@ async function postSetupTasks(result) {
             try {
                 fs.writeFileSync(heartbeatPath, JSON.stringify({ timestamp: Date.now() }));
             } catch (err) {
-                console.error(`Failed to write heartbeat file at ${color.green(heartbeatPath)}:`, err.message);
+                console.error(
+                    `Failed to write heartbeat file at ${color.green(heartbeatPath)}:`,
+                    err instanceof Error ? err.message : String(err),
+                );
             }
         };
 
