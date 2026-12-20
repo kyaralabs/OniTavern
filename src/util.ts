@@ -112,7 +112,7 @@ export function getConfigValue(
 }
 
 /** Encodes the Basic Auth header value for the given user and password. */
-export function getBasicAuthHeader(auth: string): string {
+export function getBasicAuthHeader(auth: string | null | undefined): string {
     const encoded = Buffer.from(`${auth}`).toString('base64');
     return `Basic ${encoded}`;
 }

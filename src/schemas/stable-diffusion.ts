@@ -7,6 +7,8 @@ const webUI = { body: z.looseObject({ url, auth }) };
 const comfy = { body: z.looseObject({ url }) };
 const workflow = { body: z.looseObject({ file_name }) };
 
+export type WebUIConnection = z.input<typeof webUI.body>;
+
 export const stableDiffusion = {
     'POST /api/sd/ping': webUI,
     'POST /api/sd/get-model': webUI,
