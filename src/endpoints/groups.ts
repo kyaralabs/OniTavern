@@ -1,37 +1,41 @@
-import fs from 'node:fs';
-import { promises as fsPromises } from 'node:fs';
+import fs, { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync, default as writeFileAtomic } from 'write-file-atomic';
 
+import type { UserDirectoryList } from '../users.ts';
 import { color, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
 export const router = createRouter();
 
-/**
- * Warns if group data contains deprecated metadata keys and removes them.
- * @param {object} groupData Group data object
- */
-function warnOnGroupMetadata(groupData) {
-    if (typeof groupData !== 'object' || groupData === null) {
-        return;
-    }
-    ['chat_metadata', 'past_metadata'].forEach((key) => {
+const metadataKeys = ['chat_metadata', 'past_metadata'] as const;
+
+// Older group files can still hold metadata for the active chat and past chats.
+type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit'>>> & {
+    chat_metadata?: object;
+    past_metadata?: Record<string, object>;
+    date_added?: number;
+    create_date?: string;
+    date_last_chat?: number;
+    chat_size?: number;
+};
+
+/** Warns if group data contains deprecated metadata keys and removes them. */
+function warnOnGroupMetadata(groupData: Record<string, unknown>) {
+    for (const key of metadataKeys) {
         if (Object.hasOwn(groupData, key)) {
             console.warn(color.yellow(`Group JSON data for "${groupData.id}" contains deprecated key "${key}".`));
             delete groupData[key];
         }
-    });
+    }
 }
 
-/**
- * Migrates group metadata to include chat metadata for each group chat instead of the group itself.
- * @param {import('../users.ts').UserDirectoryList[]} userDirectories Listing of all users' directories
- */
-export async function migrateGroupChatsMetadataFormat(userDirectories) {
+/** Migrates group metadata to include chat metadata for each group chat instead of the group itself. */
+export async function migrateGroupChatsMetadataFormat(userDirectories: UserDirectoryList[]) {
     for (const userDirs of userDirectories) {
         try {
             let anyDataMigrated = false;
@@ -46,11 +50,8 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     }
                     const groupFilePath = path.join(userDirs.groups, groupFile.name);
                     const groupDataRaw = await fsPromises.readFile(groupFilePath, 'utf8');
-                    /** @type {{id?: string, chat_id?: string, chats?: string[], past_metadata?: Record<string, object>, chat_metadata?: object}} */
-                    const groupData = tryParse(groupDataRaw) || {};
-                    const needsMigration = ['chat_metadata', 'past_metadata'].some((key) =>
-                        Object.hasOwn(groupData, key),
-                    );
+                    const groupData = tryParse<GroupFile>(groupDataRaw);
+                    const needsMigration = groupData && metadataKeys.some((key) => Object.hasOwn(groupData, key));
                     if (!needsMigration) {
                         continue;
                     }
@@ -77,12 +78,10 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                             const chatFilePath = path.join(userDirs.groupChats, chatFileName);
                             const chatMetadata = allMetadata[chatId] || {};
                             const chatDataRaw = await fsPromises.readFile(chatFilePath, 'utf8');
-                            /** @type {(line: string) => object | undefined} */
-                            const parseLine = tryParse;
                             const chatData = chatDataRaw
                                 .split('\n')
                                 .filter((line) => line.trim())
-                                .map(parseLine)
+                                .map(tryParse<object>)
                                 .filter((entry) => !!entry);
                             const alreadyHasMetadata =
                                 chatData.length > 0 && Object.hasOwn(chatData[0], 'chat_metadata');
@@ -131,7 +130,7 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
 
 router.post('/all', (c) => {
     const { directories } = getUser(c);
-    const groups = [];
+    const groups: GroupFile[] = [];
 
     if (!fs.existsSync(directories.groups)) {
         fs.mkdirSync(directories.groups);
@@ -144,7 +143,7 @@ router.post('/all', (c) => {
         try {
             const filePath = path.join(directories.groups, file);
             const fileContents = fs.readFileSync(filePath, 'utf8');
-            const group = JSON.parse(fileContents);
+            const group: GroupFile = JSON.parse(fileContents);
             const groupStat = fs.statSync(filePath);
             group.date_added = groupStat.birthtimeMs;
             group.create_date = new Date(groupStat.birthtimeMs).toISOString();
@@ -152,7 +151,7 @@ router.post('/all', (c) => {
             let chat_size = 0;
             let date_last_chat = 0;
 
-            if (Array.isArray(group.chats) && Array.isArray(chats)) {
+            if (Array.isArray(group.chats)) {
                 for (const chat of chats) {
                     if (group.chats.includes(path.parse(chat).name)) {
                         const chatStat = fs.statSync(path.join(directories.groupChats, chat));
@@ -174,16 +173,13 @@ router.post('/all', (c) => {
 });
 
 router.post('/create', (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/groups/create'>(c);
     const { directories } = getUser(c);
-    if (!body) {
-        return sendStatus(c, 400);
-    }
 
     warnOnGroupMetadata(body);
     const id = String(Date.now());
     const groupMetadata = {
-        id: id,
+        id,
         name: body.name ?? 'New Group',
         members: body.members ?? [],
         avatar_url: body.avatar_url,
@@ -211,9 +207,9 @@ router.post('/create', (c) => {
 });
 
 router.post('/edit', validateFileName('id'), (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/groups/edit'>(c);
     const { directories } = getUser(c);
-    if (!body || !body.id) {
+    if (!body.id) {
         return sendStatus(c, 400);
     }
     warnOnGroupMetadata(body);
@@ -226,9 +222,9 @@ router.post('/edit', validateFileName('id'), (c) => {
 });
 
 router.post('/delete', validateFileName('id'), async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/groups/delete'>(c);
     const { directories } = getUser(c);
-    if (!body || !body.id) {
+    if (!body.id) {
         return sendStatus(c, 400);
     }
 
@@ -237,7 +233,7 @@ router.post('/delete', validateFileName('id'), async (c) => {
 
     try {
         // Delete group chats
-        const group = JSON.parse(fs.readFileSync(pathToGroup, 'utf8'));
+        const group: GroupFile = JSON.parse(fs.readFileSync(pathToGroup, 'utf8'));
 
         if (group && Array.isArray(group.chats)) {
             for (const chat of group.chats) {
