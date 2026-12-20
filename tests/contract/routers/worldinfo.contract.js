@@ -7,8 +7,16 @@ import { usePair } from '../util/pair.js';
 
 describe('the worlds', () => {
     const servers = usePair({ userTemplate: GOLDEN });
-    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number) => Promise<any>} */
-    const to = (visitor, route) => (json, status) => visitor.same({ path: `/api/worldinfo/${route}`, json }, status);
+    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number, issue?: string) => Promise<any>} */
+    const to = (visitor, route) => (json, status, issue) =>
+        visitor.same(
+            {
+                schemaIssue: issue,
+                path: `/api/worldinfo/${route}`,
+                json,
+            },
+            status,
+        );
     const world = { entries: { 0: { uid: 0, key: ['Zoë ☂'], content: 'A town.' } }, name: 'Named inside' };
 
     // Files that the app does not write, put there by hand: the routes read whatever JSON a file holds.
@@ -45,8 +53,15 @@ describe('the worlds', () => {
         await get({ name: 'A folder' }, 500);
         await get({ name: 7 }, 200);
         await get({ name: '' }, 400);
-        await get({}, 400);
-        await visitor.same({ method: 'POST', path: '/api/worldinfo/get' }, 400);
+        await get({}, 400, 'body.name (invalid type)');
+        await visitor.same(
+            {
+                schemaIssue: 'body.name (invalid type)',
+                method: 'POST',
+                path: '/api/worldinfo/get',
+            },
+            400,
+        );
     });
 
     test('a world is saved and deleted', async () => {
@@ -56,19 +71,22 @@ describe('the worlds', () => {
         await edit({ name: 'Old Atlas', data: { entries: {} } }, 200);
         await edit({ name: '../up/a:b', data: world }, 200);
         await servers.pair.sameData();
-        expect((await edit({ data: world }, 400)).text).toBe('World file must have a name');
-        expect((await edit({ name: 'x', data: { no: 'entries' } }, 400)).text).toBe('Is not a valid world info file');
-        await edit({ name: 'x', data: 'entries' }, 400);
-        await edit({ name: 'x' }, 400);
+        expect((await edit({ data: world }, 400, 'body.name (invalid type)')).text).toBe('World file must have a name');
+        expect((await edit({ name: 'x', data: { no: 'entries' } }, 400, 'body.data.entries (invalid type)')).text).toBe(
+            'Is not a valid world info file',
+        );
+        await edit({ name: 'x', data: 'entries' }, 400, 'body.data (expected object)');
+        await edit({ name: 'x' }, 400, 'body.data (expected object)');
         // A list has `entries`, as every list: it is kept.
-        await edit({ name: 'Kept list', data: [1] }, 200);
+        await edit({ name: 'Kept list', data: [1] }, 200, 'body.data (expected object)');
+        servers.pair.expectReferenceFile('worlds/Kept list.json', JSON.stringify([1], null, 4));
 
         const remove = to(visitor, 'delete');
         await remove({ name: 'Zoë ☂' }, 200);
         // One that is not there is a failure of the server.
         await remove({ name: 'Zoë ☂' }, 500);
         await remove({ name: 'A folder' }, 500);
-        await remove({}, 400);
+        await remove({}, 400, 'body.name (invalid type)');
     });
 
     test('a world is brought in from a file', async () => {
@@ -94,9 +112,16 @@ describe('the worlds', () => {
         expect((await visitor.same({ path: bring, form: formWithFile('.json', content) }, 200)).json).toEqual({
             name: '.json',
         });
-        await visitor.same({ path: bring, json: { convertedData: content } }, 400);
+        await visitor.same(
+            {
+                schemaIssue: 'file (required)',
+                path: bring,
+                json: { convertedData: content },
+            },
+            400,
+        );
         const none = new FormData();
         none.set('convertedData', content);
-        await visitor.same({ path: bring, form: none }, 400);
+        await visitor.same({ schemaIssue: 'file (required)', path: bring, form: none }, 400);
     });
 });

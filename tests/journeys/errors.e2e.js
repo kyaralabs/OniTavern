@@ -37,6 +37,57 @@ test('a refused settings save shows the field error from the server', async ({ p
     );
 });
 
+test('chat saves and character imports show the fields refused by the server', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    await openConnectedApp(page);
+    await openCharacter(page, SERAPHINA.name);
+    const errors = page.locator('#toast-container .toast-error .toast-message');
+
+    await page.route('**/api/chats/save', async (route) => {
+        const headers = route.request().headers();
+        delete headers['content-encoding'];
+        await route.continue({
+            headers,
+            postData: JSON.stringify({ avatar_url: 'test.png', file_name: 'test', chat: 'bad' }),
+        });
+    });
+    await page.evaluate(() => window.SillyTavern.getContext().saveChat());
+    await expect(errors.first()).toHaveText('Invalid request: body.chat (expected array)');
+
+    await page.route('**/api/characters/import', (route) => {
+        const body = route.request().postDataBuffer();
+        if (!body) throw new Error('Expected character import form');
+        return route.continue({ postData: body.toString().replace('name="file_type"', 'name="other_key"') });
+    });
+    await page
+        .locator('#character_import_file')
+        .setInputFiles({ name: 'card.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+    await expect(errors.first()).toHaveText('Invalid request: body.file_type (invalid value)');
+});
+
+test('a refused automatic folder cover save shows the server error', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    await openConnectedApp(page);
+    await page.route('**/api/backgrounds/all', (route) =>
+        route.fulfill({ json: { images: [{ filename: 'cover.png' }], config: {} } }),
+    );
+    await page.route('**/api/backgrounds/folders', (route) =>
+        route.fulfill({
+            json: {
+                folders: [{ id: 7, name: 'Legacy' }],
+                imageFolderMap: { 'cover.png': [7] },
+            },
+        }),
+    );
+    await page.evaluate(async () => {
+        const { getBackgrounds } = await import('/scripts/backgrounds.js');
+        await getBackgrounds();
+    });
+    await expect(page.locator('#toast-container .toast-error .toast-message').first()).toHaveText(
+        'Invalid request: body.updates.0.id (expected string)',
+    );
+});
+
 test('a rejected save or upload shows the limit reported by the server', async ({ page, server, mock }) => {
     connectToMock(server, mock);
     await openConnectedApp(page);

@@ -1,5 +1,6 @@
 'use strict';
 
+import { showRequestError } from './utils.js';
 import {
     characterGroupOverlay,
     characters,
@@ -75,6 +76,7 @@ class CharacterContextMenu {
         });
 
         if (!mergeResponse.ok) {
+            if (await showRequestError(mergeResponse, 'Character could not be saved')) return;
             mergeResponse
                 .json()
                 .then((json) => toastr.error(`Character not saved. Error: ${json.message}. Field: ${json.error}`));

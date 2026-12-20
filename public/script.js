@@ -10181,6 +10181,7 @@ export async function updateRemoteChatName(characterId, newName) {
         body: JSON.stringify(mergeRequest),
     });
     if (!mergeResponse.ok) {
+        await showRequestError(mergeResponse, t`Character could not be saved`);
         console.error('Failed to save extension field', mergeResponse.statusText);
     }
 }

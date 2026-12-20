@@ -424,6 +424,18 @@ export class Pair {
     }
 
     /**
+     * Check and undo a write made only by the reference for a refused request.
+     * @param {string} relative File in the default user's data
+     * @param {Buffer | string} expected Bytes written by the reference
+     */
+    expectReferenceFile(relative, expected) {
+        const original = path.join(this.reference.userDirectory, relative);
+        expect(fs.readFileSync(original).equals(Buffer.from(expected)), relative).toBe(true);
+        expect(fs.existsSync(path.join(this.candidate.userDirectory, relative)), relative).toBe(false);
+        fs.unlinkSync(original);
+    }
+
+    /**
      * @returns {Visitor} A visitor with no session yet
      */
     visitor() {

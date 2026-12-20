@@ -5608,7 +5608,7 @@ async function updateCharacterCallback(args) {
 
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || `Server returned ${response.status}`); // Will be caught and logged below
+            throw new Error(errorData.message || errorData.error || `Server returned ${response.status}`); // Will be caught and logged below
         }
 
         // Upload avatar if provided

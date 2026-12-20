@@ -813,17 +813,24 @@ async function loadFolders() {
                         return fids && fids.includes(folder.id);
                     });
                     if (firstImage) {
-                        folder.thumbnailFile = firstImage;
                         thumbnailUpdates.push({ id: folder.id, thumbnailFile: firstImage });
                     }
                 }
             }
             if (thumbnailUpdates.length > 0) {
-                await fetch('/api/image-metadata/folders/set-thumbnails', {
+                const saved = await fetch('/api/image-metadata/folders/set-thumbnails', {
                     method: 'POST',
                     headers: getRequestHeaders(),
                     body: JSON.stringify({ updates: thumbnailUpdates }),
                 }).catch((err) => console.debug('Auto-thumbnail save failed:', err));
+                if (saved && saved.ok) {
+                    const covers = new Map(thumbnailUpdates.map((update) => [update.id, update.thumbnailFile]));
+                    for (const folder of folderList) {
+                        if (covers.has(folder.id)) folder.thumbnailFile = covers.get(folder.id);
+                    }
+                } else if (saved) {
+                    await showRequestError(saved, t`Failed to save folder covers`);
+                }
             }
 
             renderFolderGrid();
@@ -1084,6 +1091,7 @@ async function updateFolderAssignments(bgFiles, folderId, isRemove) {
     });
 
     if (!response.ok) {
+        if (await showRequestError(response, t`Failed to update folder assignment`)) throw new RequestRefusedError();
         throw new Error(`Folder ${isRemove ? 'unassign' : 'assign'} failed: ${response.status}`);
     }
 
@@ -1148,7 +1156,7 @@ async function onAddSelectedToFolder() {
         }
     } catch (error) {
         console.error('Error adding selected backgrounds to folder:', error);
-        toastr.error(t`Failed to update folder assignment`);
+        if (!(error instanceof RequestRefusedError)) toastr.error(t`Failed to update folder assignment`);
     }
 }
 
@@ -1181,7 +1189,7 @@ async function onRemoveSelectedFromCurrentFolder() {
         toastr.success(t`Removed ${bgFiles.length} background(s) from folder`);
     } catch (error) {
         console.error('Error removing selected backgrounds from current folder:', error);
-        toastr.error(t`Failed to update folder assignment`);
+        if (!(error instanceof RequestRefusedError)) toastr.error(t`Failed to update folder assignment`);
     }
 }
 
@@ -1204,6 +1212,7 @@ async function onCreateFolder() {
             headers: getRequestHeaders(),
             body: JSON.stringify({ name: name.trim() }),
         });
+        if (await showRequestError(response, t`Failed to create folder`)) return;
         if (response.ok) {
             const folder = await response.json();
             folderList.push(folder);
@@ -1233,6 +1242,7 @@ async function onRenameFolder(folderId) {
             headers: getRequestHeaders(),
             body: JSON.stringify({ id: folderId, name: newName.trim() }),
         });
+        if (await showRequestError(response, t`Failed to rename folder`)) return;
         if (response.ok) {
             folder.name = newName.trim();
             renderFolderGrid();
@@ -1264,6 +1274,7 @@ async function onDeleteFolder(folderId) {
             headers: getRequestHeaders(),
             body: JSON.stringify({ id: folderId }),
         });
+        if (await showRequestError(response, t`Failed to delete folder`)) return;
         if (response.ok) {
             folderList = folderList.filter((f) => f.id !== folderId);
             // Clean imageFolderMap
@@ -1358,7 +1369,7 @@ async function onAssignToFolder(bgFile) {
         toastr.success(t`Folder assignment updated`);
     } catch (error) {
         console.error('Error assigning to folder:', error);
-        toastr.error(t`Failed to update folder assignment`);
+        if (!(error instanceof RequestRefusedError)) toastr.error(t`Failed to update folder assignment`);
     }
 }
 
@@ -1375,6 +1386,7 @@ async function onSetFolderCover(bgFile) {
             headers: getRequestHeaders(),
             body: JSON.stringify({ id: activeFolderId, thumbnailFile: bgFile }),
         });
+        if (await showRequestError(response, t`Failed to set folder cover`)) return;
         if (response.ok) {
             const folder = folderList.find((f) => f.id === activeFolderId);
             if (folder) {

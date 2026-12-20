@@ -161,11 +161,12 @@ function setAutoModeWorker() {
  * @param {boolean} reload Whether to reload characters after saving
  */
 async function _save(group, reload = true) {
-    await fetch('/api/groups/edit', {
+    const response = await fetch('/api/groups/edit', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify(group),
     });
+    if (await showRequestError(response, t`Group could not be saved`)) return;
     if (reload) {
         await getCharacters();
     }
@@ -2170,6 +2171,8 @@ async function createGroup() {
         createTagMapFromList('#groupTagList', data.id);
         await getCharacters();
         select_rm_info('group_create', data.id);
+    } else {
+        await showRequestError(createGroupResponse, t`Group could not be created`);
     }
 }
 

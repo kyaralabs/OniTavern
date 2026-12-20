@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createRouter } from '../../src/routing.js';
+import { characters } from '../../src/schemas/characters.ts';
+import { images } from '../../src/schemas/images.ts';
 import { checkRequests } from '../../src/schemas/check.ts';
 
 afterEach(() => {
@@ -61,7 +63,7 @@ test('HEAD checks the GET template with the original case, decoded parameter and
     const route = 'GET /list/:folder?';
     const params = z.looseObject({ folder: z.literal('My Folder').optional() });
     const query = z.looseObject({ tag: z.array(z.string()) });
-    app.use(checkRequests({ [route]: { params, query } }, report));
+    app.use(checkRequests({ [route]: { params, query } }, { report }));
     app.get('/list/:folder?', (c) => c.text('ok'));
     // A later catch-all also matches the request but never handles it.
     app.use(async (_c, next) => next());
@@ -70,4 +72,20 @@ test('HEAD checks the GET template with the original case, decoded parameter and
         expect(response.status).toBe(url.includes('wrong') ? 400 : 200);
     }
     expect(report.mock.calls).toEqual([[route + ' query.tag invalid_type, params.folder invalid_value']]);
+});
+
+test('an avatars array selects bulk merge even when a single avatar is also present', () => {
+    const { body } = characters['POST /api/characters/merge-attributes'];
+    const avatar = 'Mira.png';
+    expect(body.safeParse({ avatar, description: 'Sailor' }).success).toBe(true);
+    expect(body.safeParse({ avatars: [avatar], data: { description: 'Sailor' } }).success).toBe(true);
+    expect(body.safeParse({ avatar, avatars: [avatar] }).success).toBe(false);
+});
+
+test('media selectors accept numeric strings without converting them', () => {
+    const { body } = images['POST /api/images/list/:folder?'];
+    for (const type of [4, '4.0', ' 4 ']) {
+        expect(body.parse({ folder: 'Mixed', type }).type).toBe(type);
+    }
+    expect(body.safeParse({ folder: 'Mixed', type: 'audio' }).success).toBe(false);
 });

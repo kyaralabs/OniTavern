@@ -53,11 +53,13 @@ describe('the sprites of the characters', () => {
         await get(visitor, 'Mira/alt%20%E2%98%82/deeper');
 
         // What names no folder of sprites is an empty list. Two names are one, with a comma between them.
-        for (const name of ['Gone', 'Mira&name=']) {
-            await get(visitor, name);
-        }
-        expect((await visitor.same({ path: '/api/sprites/get' }, 200)).json).toEqual([]);
-        await visitor.same({ path: '/api/sprites/get?name[x]=Mira' }, 200);
+        await get(visitor, 'Gone');
+        await visitor.same({ path: '/api/sprites/get?name=Mira&name=' }, 200);
+
+        expect(
+            (await visitor.same({ schemaIssue: 'query.name (invalid type)', path: '/api/sprites/get' }, 200)).json,
+        ).toEqual([]);
+        await visitor.same({ schemaIssue: 'query.name (invalid type)', path: '/api/sprites/get?name[x]=Mira' }, 200);
         await visitor.same({ method: 'HEAD', path: '/api/sprites/get?name=Mira' }, 200);
     });
 
@@ -76,20 +78,41 @@ describe('the sprites of the characters', () => {
         settleTimes('Zoë ☂');
         expect((await get(visitor, 'Zo%C3%AB%20%E2%98%82')).json).toHaveLength(2);
 
-        expect((await visitor.same(sprite({ name: 'Zoë ☂' }), 400)).text).toBe('Bad Request');
+        const uploads = path.join(servers.pair.reference.dataRoot, '_uploads');
+        const before = fs.readdirSync(uploads);
+        expect(
+            (await visitor.same({ ...sprite({ name: 'Zoë ☂' }), schemaIssue: 'body.label (expected string)' }, 400))
+                .text,
+        ).toBe('Bad Request');
+        // The reference leaves the unconsumed file in the upload directory.
+        const left = fs.readdirSync(uploads).filter((file) => !before.includes(file));
+        expect(left).toHaveLength(1);
+        const temporary = path.join(uploads, left[0]);
+        expect(fs.readFileSync(temporary).equals(ivy)).toBe(true);
+        fs.unlinkSync(temporary);
+        await servers.pair.sameData();
         await visitor.same(sprite({ label: 'joy', name: '..' }), 400);
         await visitor.same(sprite({ label: 'joy', name: 'a/..' }), 400);
         await visitor.same(sprite({ label: 'joy', name: 'Mira.png' }), 404);
         // With no name the folder is named after the text that stands for nothing.
-        await visitor.same(sprite({ label: 'joy' }), 200);
+        await visitor.same({ ...sprite({ label: 'joy' }), schemaIssue: 'body.name (expected string)' }, 200);
+        servers.pair.expectReferenceFile('characters/undefined/joy.png', ivy);
         const noFile = new FormData();
         noFile.set('name', 'Mira');
         noFile.set('label', 'joy');
-        await visitor.same({ path: upload, form: noFile }, 400);
-        await visitor.same({ path: upload, json: { name: 'Mira', label: 'joy' } }, 400);
+        await visitor.same({ schemaIssue: 'file (required)', path: upload, form: noFile }, 400);
+        await visitor.same(
+            {
+                schemaIssue: 'file (required)',
+                path: upload,
+                json: { name: 'Mira', label: 'joy' },
+            },
+            400,
+        );
 
-        /** @type {(json: any, status: number) => Promise<any>} */
-        const remove = (json, status) => visitor.same({ path: '/api/sprites/delete', json }, status);
+        /** @type {(json: any, status: number, issue?: string) => Promise<any>} */
+        const remove = (json, status, issue) =>
+            visitor.same({ schemaIssue: issue, path: '/api/sprites/delete', json }, status);
         expect((await remove({ name: 'Zoë ☂', label: 'joy' }, 200)).text).toBe('OK');
         await remove({ name: 'Zoë ☂', label: 'joy' }, 200);
         await remove({ name: 'Zoë ☂', label: 'no such', spriteName: 'joy-2' }, 200);
@@ -98,12 +121,19 @@ describe('the sprites of the characters', () => {
         await remove({ name: 'Gone', label: 'joy' }, 404);
         await remove({ name: 'Mira.png', label: 'joy' }, 404);
         await remove({ name: '..', label: 'joy' }, 404);
-        await remove({ name: 'Mira' }, 400);
+        await remove({ name: 'Mira' }, 400, 'body.label (invalid value)');
         await remove({ name: '', label: 'joy' }, 400);
         // With no name, the folder that an upload with no name made.
-        await remove({ label: 'joy' }, 200);
-        await remove({ name: 'Mira', label: 7 }, 200);
-        await visitor.same({ method: 'POST', path: '/api/sprites/delete' }, 400);
+        await remove({ label: 'joy' }, 200, 'body.name (expected string)');
+        await remove({ name: 'Mira', label: 7 }, 200, 'body.label (expected string)');
+        await visitor.same(
+            {
+                schemaIssue: 'body.name (expected string)',
+                method: 'POST',
+                path: '/api/sprites/delete',
+            },
+            400,
+        );
     });
 
     test('the address of a sprite whose names hold what breaks an address', async () => {
@@ -165,7 +195,16 @@ describe('the sprites of the characters', () => {
         await visitor.same({ path: upload, form: formWithFile('a.zip', leaving, { name: 'Leaving' }) }, 500);
         await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: '..' }) }, 400);
         await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: 'Mira.png' }) }, 404);
-        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive) }, 200);
-        await visitor.same({ path: upload, json: { name: 'Mira' } }, 400);
+        await visitor.same(
+            {
+                schemaIssue: 'body.name (expected string)',
+                path: upload,
+                form: formWithFile('pack.zip', archive),
+            },
+            200,
+        );
+        servers.pair.expectReferenceFile('characters/undefined/joy.webp', ivy);
+        servers.pair.expectReferenceFile('characters/undefined/sad ☂.webp', joy);
+        await visitor.same({ schemaIssue: 'file (required)', path: upload, json: { name: 'Mira' } }, 400);
     });
 });

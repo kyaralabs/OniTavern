@@ -113,3 +113,21 @@ test('a stream read error returns a JSON error and the server stays up', async (
     expect(await response.json()).toEqual({ message: expect.stringContaining('Could not read') });
     expect((await api.post('/api/ping')).status).toBe(204);
 });
+
+test('legacy JSONL message fields survive opening and saving character and group chats', async () => {
+    const rows = [{ chat_metadata: {} }, { name: 'Ivy', is_user: 1, mes: 'Hello', extra: { legacy: true } }];
+    const raw = rows.map((row) => JSON.stringify(row)).join('\n');
+    for (const group of [false, true]) {
+        const route = group ? '/api/chats/group/' : '/api/chats/';
+        const form = upload({}, 'jsonl');
+        form.set('avatar', new Blob([raw]), 'legacy.jsonl');
+        const imported = await api.postJson(route + 'import', form);
+        const target = group
+            ? { id: imported.res }
+            : { avatar_url: chat.avatar_url, file_name: path.parse(imported.fileNames[0]).name };
+        const opened = await api.postJson(route + 'get', target);
+        expect(opened).toEqual(rows);
+        expect(await api.postJson(route + 'save', { ...target, chat: opened })).toEqual({ ok: true });
+        expect(await api.postJson(route + 'get', target)).toEqual(rows);
+    }
+});

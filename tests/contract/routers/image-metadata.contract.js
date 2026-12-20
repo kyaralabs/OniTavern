@@ -26,7 +26,7 @@ describe('image metadata and background folders', () => {
         await visitor.same({ path: base, json: { path: 'missing.png' } }, 404);
         await visitor.same({ path: base, json: { path: 'settings.json' } }, 404);
         await visitor.same({ path: base, json: { path: '../outside.png' } }, 500);
-        await visitor.same({ path: base, json: { paths: ivy } }, 400);
+        await visitor.same({ schemaIssue: 'body.paths (expected array)', path: base, json: { paths: ivy } }, 400);
     });
 
     test('the gallery assigns backgrounds, changes the cover and removes the folder', async () => {
@@ -88,14 +88,41 @@ describe('image metadata and background folders', () => {
         const visitor = await servers.open();
         const id = 'missing';
         const paths = ['backgrounds/first.png'];
-        await visitor.same({ path: folders + '/create', json: { name: 7 } }, 400);
-        await visitor.same({ path: folders + '/set-thumbnails', json: { updates: [{ id }] } }, 400);
+        await visitor.same(
+            {
+                schemaIssue: 'body.name (expected string)',
+                path: folders + '/create',
+                json: { name: 7 },
+            },
+            400,
+        );
+        await visitor.same(
+            {
+                schemaIssue: 'body.updates.0.thumbnailFile (expected string)',
+                path: folders + '/set-thumbnails',
+                json: { updates: [{ id }] },
+            },
+            400,
+        );
         for (const route of ['/update', '/delete', '/assign']) {
-            await visitor.same({ path: folders + route, json: { id, paths } }, 404);
+            await visitor.same(
+                {
+                    path: folders + route,
+                    json: { id, paths },
+                },
+                404,
+            );
         }
         await visitor.same({ path: folders + '/unassign', json: { id, paths } }, 200);
         for (const route of ['/assign', '/unassign']) {
-            await visitor.same({ path: folders + route, json: { id, paths: 'first.png' } }, 400);
+            await visitor.same(
+                {
+                    path: folders + route,
+                    schemaIssue: 'body.paths (expected array)',
+                    json: { id, paths: 'first.png' },
+                },
+                400,
+            );
         }
     });
 

@@ -103,6 +103,13 @@ function withoutRandom(route) {
         : undefined;
 }
 
+// The data comparison tracks files. These malformed reads also created empty folders.
+const createdFolders = new Map([
+    ['in POST /api/chats/get empty', 'chats/undefined'],
+    ['in POST /api/chats/get numbers', 'chats/1'],
+    ['in POST /api/images/list addresses', 'user/images/httpcontract.examplev1'],
+]);
+
 // The same probe may be refused before validation when signed out.
 /** @type {Map<string, string>} */
 const refusals = new Map();
@@ -167,6 +174,28 @@ async function answersOf(servers, suite, route, requests) {
             schemaIssue,
         });
         checkReset?.();
+        if (suite === 'in' && route === '/api/groups/create' && ['texts', 'numbers', 'addresses'].includes(name)) {
+            const created = JSON.parse(answer.raw.body.toString());
+            expect(created).toMatchObject({
+                id: expect.stringMatching(/^\d+$/),
+                members: request.json.members,
+                chats: request.json.chats,
+            });
+            servers.pair.expectReferenceFile('groups/' + created.id + '.json', JSON.stringify(created, null, 4));
+        }
+        if (suite === 'in' && route === '/api/groups/edit' && ['texts', 'numbers'].includes(name)) {
+            servers.pair.expectReferenceFile(
+                'groups/' + request.json.id + '.json',
+                JSON.stringify(request.json, null, 4),
+            );
+        }
+        const directory = createdFolders.get(key);
+        if (directory) {
+            const original = path.join(servers.pair.reference.userDirectory, directory);
+            expect(fs.readdirSync(original)).toEqual([]);
+            expect(fs.existsSync(path.join(servers.pair.candidate.userDirectory, directory))).toBe(false);
+            fs.rmdirSync(original);
+        }
         const asked = await servers.pair.sameOutbound(settle);
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);
         answers.push(`${name} ${status}${asked.length > 0 ? ` (asked ${asked.length})` : ''}`);

@@ -7,8 +7,9 @@ import { usePair } from '../util/pair.js';
 
 describe('the groups', () => {
     const servers = usePair({ userTemplate: GOLDEN });
-    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number) => Promise<any>} */
-    const to = (visitor, route) => (json, status) => visitor.same({ path: `/api/groups/${route}`, json }, status);
+    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number, issue?: string) => Promise<any>} */
+    const to = (visitor, route) => (json, status, issue) =>
+        visitor.same({ schemaIssue: issue, path: `/api/groups/${route}`, json }, status);
     /** @type {(group: { id: string }) => string} */
     const idOf = (group) => group.id;
 
@@ -69,7 +70,10 @@ describe('the groups', () => {
         await to(visitor, 'all')({}, 200);
         await visitor.same({ method: 'POST', path: '/api/groups/create' }, 200);
         await to(visitor, 'all')({}, 200);
-        await create([1, 2], 200);
+        const answer = await create([1, 2], 200, 'body (expected object)');
+        const created = JSON.parse(answer.raw.body.toString());
+        expect(created).toMatchObject({ id: expect.stringMatching(/^\d+$/), name: 'New Group', members: [] });
+        servers.pair.expectReferenceFile('groups/' + created.id + '.json', JSON.stringify(created, null, 4));
     });
 
     test('a group is changed and deleted, with its chats', async () => {
@@ -86,12 +90,12 @@ describe('the groups', () => {
         await edit({ id: 'New: by edit', name: 'Made by an edit', chats: ['1735689600001', 7, '../settings'] }, 200);
         await edit({ id: 7 }, 200);
         await servers.pair.sameData();
-        expect((await edit({ name: 'No id' }, 400)).text).toBe('Bad Request');
+        expect((await edit({ name: 'No id' }, 400, 'body.id (invalid type)')).text).toBe('Bad Request');
         await edit({ id: '' }, 400);
         await edit({ id: 'a/b' }, 400);
-        await edit({ id: ['a/b'] }, 400);
-        await edit([1, 2], 400);
-        await visitor.same({ method: 'POST', path: '/api/groups/edit' }, 400);
+        await edit({ id: ['a/b'] }, 400, 'body.id (invalid type)');
+        await edit([1, 2], 400, 'body (expected object)');
+        await visitor.same({ schemaIssue: 'body.id (invalid type)', method: 'POST', path: '/api/groups/edit' }, 400);
 
         const remove = to(visitor, 'delete');
         expect((await remove({ id: '1650000000000' }, 200)).json).toEqual({ ok: true });
@@ -101,9 +105,9 @@ describe('the groups', () => {
         await remove({ id: 'New by edit' }, 200);
         await servers.pair.sameData();
         await remove({ id: 'A folder' }, 500);
-        await remove({}, 400);
+        await remove({}, 400, 'body.id (invalid type)');
         await remove({ id: '../settings' }, 400);
-        await visitor.same({ method: 'POST', path: '/api/groups/delete' }, 400);
+        await visitor.same({ schemaIssue: 'body.id (invalid type)', method: 'POST', path: '/api/groups/delete' }, 400);
         const left = await to(visitor, 'all')({}, 200);
         expect(left.json.map(idOf)).not.toContain('1650000000000');
     });
