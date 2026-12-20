@@ -5,8 +5,8 @@ import { color, urlHostnameToIPv6, getHasIP } from './util.ts';
 import { mount } from './routing.js';
 
 // Routers
-import { router as usersPrivateRouter } from './endpoints/users-private.js';
-import { router as usersAdminRouter } from './endpoints/users-admin.js';
+import { router as usersPrivateRouter } from './endpoints/users-private.ts';
+import { router as usersAdminRouter } from './endpoints/users-admin.ts';
 import { router as imagesRouter } from './endpoints/images.js';
 import { router as quickRepliesRouter } from './endpoints/quick-replies.js';
 import { router as avatarsRouter } from './endpoints/avatars.js';

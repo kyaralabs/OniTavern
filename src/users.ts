@@ -497,6 +497,18 @@ export function getPasswordHash(password: string, salt: string): string {
     return crypto.scryptSync(password.normalize(), salt, 64).toString('base64');
 }
 
+export function matchesAccountPassword(user: User, password: string | null | undefined): boolean {
+    if (!user.password) return true;
+    // The existing login contract distinguishes a missing password (500) from a wrong one (403).
+    if (password == null) throw new TypeError('Missing password for a protected account');
+    return user.password === getPasswordHash(password, user.salt);
+}
+
+/** Six digits, including any leading zeroes, for password recovery and account resets. */
+export function generateAccountCode(): string {
+    return Array.from({ length: 6 }, () => crypto.randomInt(0, 10)).join('');
+}
+
 /** Gets a list of all user handles. */
 export async function getAllUserHandles(): Promise<string[]> {
     const keys = await storage.keys((x) => x.key.startsWith(KEY_PREFIX));
@@ -730,7 +742,12 @@ async function basicUserLogin(request: Incoming): Promise<boolean> {
 }
 
 /** Change or clear a password. Keep the current session valid only when it belongs to this account. */
-export async function changeUserPassword(key: string, user: User, password: string, session: Incoming['session']) {
+export async function changeUserPassword(
+    key: string,
+    user: User,
+    password: string | null | undefined,
+    session: Incoming['session'],
+) {
     const salt = password ? getPasswordSalt() : '';
     user.password = password ? getPasswordHash(password, salt) : '';
     user.salt = salt;
