@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 import { orderedEmbeddings } from './embeddings.ts';
 import type { UserDirectoryList } from '../users.ts';
-import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
+import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 import { OPENROUTER_HEADERS } from '../constants.ts';
 
 const SOURCES = {

@@ -4,7 +4,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { forwardFetchResponse } from '../util.ts';
-import { readSecret, SECRET_KEYS } from './secrets.js';
+import { readSecret, SECRET_KEYS } from './secrets.ts';
 
 export const router = createRouter();
 

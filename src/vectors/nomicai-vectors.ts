@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 import type { UserDirectoryList } from '../users.ts';
-import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
+import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 
 export async function getNomicAIBatchVector(texts: string[], directories: UserDirectoryList): Promise<number[][]> {
     const key = readSecret(directories, SECRET_KEYS.NOMICAI);

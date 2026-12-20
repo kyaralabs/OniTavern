@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 import { createRouter, getBody, getUser, send, sendJson } from '../routing.js';
-import { readSecret, SECRET_KEYS } from './secrets.js';
+import { readSecret, SECRET_KEYS } from './secrets.ts';
 
 export const router = createRouter();
 

@@ -1,6 +1,6 @@
 import type { UserDirectoryList } from './users.ts';
 import { TEXTGEN_TYPES } from './constants.ts';
-import { SECRET_KEYS, readSecret } from './endpoints/secrets.js';
+import { SECRET_KEYS, readSecret } from './endpoints/secrets.ts';
 import { getConfigValue } from './util.ts';
 
 /**
