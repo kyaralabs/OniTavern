@@ -2,7 +2,9 @@ import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import crypto from 'node:crypto';
 
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
+import type { GoogleConnection } from '../schemas/google.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.ts';
 import { getConfigValue, trimTrailingSlash } from '../util.ts';
@@ -10,7 +12,11 @@ import { getConfigValue, trimTrailingSlash } from '../util.ts';
 const API_MAKERSUITE = 'https://generativelanguage.googleapis.com';
 const API_VERTEX_AI = 'https://us-central1-aiplatform.googleapis.com';
 
-function createWavHeader(dataSize, sampleRate, numChannels = 1, bitsPerSample = 16) {
+/** Gemini's raw PCM is mono, 16 bits per sample. */
+function createCompleteWavFile(pcmData: Buffer, sampleRate: number) {
+    const dataSize = pcmData.length;
+    const numChannels = 1;
+    const bitsPerSample = 16;
     const header = Buffer.alloc(44);
     header.write('RIFF', 0);
     header.writeUInt32LE(36 + dataSize, 4);
@@ -25,24 +31,18 @@ function createWavHeader(dataSize, sampleRate, numChannels = 1, bitsPerSample = 
     header.writeUInt16LE(bitsPerSample, 34);
     header.write('data', 36);
     header.writeUInt32LE(dataSize, 40);
-    return header;
-}
-
-function createCompleteWavFile(pcmData, sampleRate) {
-    const header = createWavHeader(pcmData.length, sampleRate);
     return Buffer.concat([header, pcmData]);
 }
 
-/**
- * The Google helpers also serve vectors and chat completions.
- * @param {import('../routing.js').Context} c
- */
-function googleRequest(c) {
-    return { user: getUser(c), body: getBody(c) };
-}
+/** The Google helpers also serve vectors and chat completions. */
+export type GoogleRequest = { user: Visitor; body: GoogleConnection };
+type ServiceAccount = { client_email: string; private_key: string };
+type VertexAuth = { authType: 'proxy' | 'express' | 'full'; authHeader: string };
+type GenerationResult = {
+    candidates?: { content: { parts: { text?: string; inlineData?: { data?: string; mimeType?: string } }[] } }[];
+};
 
-/** @param {ReturnType<typeof googleRequest>} request */
-export async function getVertexAIAuth(request) {
+export async function getVertexAIAuth(request: GoogleRequest): Promise<VertexAuth> {
     const authMode = request.body.vertexai_auth_mode || 'express';
 
     if (request.body.reverse_proxy) {
@@ -67,8 +67,8 @@ export async function getVertexAIAuth(request) {
 
         if (serviceAccountJson) {
             try {
-                const serviceAccount = JSON.parse(serviceAccountJson);
-                const jwtToken = await generateJWTToken(serviceAccount);
+                const serviceAccount: ServiceAccount = JSON.parse(serviceAccountJson);
+                const jwtToken = generateJWTToken(serviceAccount);
                 const accessToken = await getAccessToken(jwtToken);
                 return {
                     authHeader: `Bearer ${accessToken}`,
@@ -76,7 +76,8 @@ export async function getVertexAIAuth(request) {
                 };
             } catch (error) {
                 console.error('Failed to authenticate with service account:', error);
-                throw new Error(`Service account authentication failed: ${error.message}`, { cause: error });
+                const message = error instanceof Error ? error.message : String(error);
+                throw new Error(`Service account authentication failed: ${message}`, { cause: error });
             }
         }
         throw new Error('Service Account JSON is required for Vertex AI Full mode');
@@ -85,12 +86,8 @@ export async function getVertexAIAuth(request) {
     throw new Error(`Unsupported Vertex AI authentication mode: ${authMode}`);
 }
 
-/**
- * Generates a JWT token for Google Cloud authentication using service account credentials.
- * @param {object} serviceAccount Service account JSON object
- * @returns {Promise<string>} JWT token
- */
-export async function generateJWTToken(serviceAccount) {
+/** Generates a JWT token for Google Cloud authentication using service account credentials. */
+function generateJWTToken(serviceAccount: ServiceAccount): string {
     const now = Math.floor(Date.now() / 1000);
     const expiry = now + 3600; // 1 hour
 
@@ -119,7 +116,7 @@ export async function generateJWTToken(serviceAccount) {
     return `${signatureInput}.${signature}`;
 }
 
-export async function getAccessToken(jwtToken) {
+async function getAccessToken(jwtToken: string) {
     const response = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -134,23 +131,20 @@ export async function getAccessToken(jwtToken) {
         throw new Error(`Failed to get access token: ${error}`);
     }
 
-    /** @type {any} */
-    const data = await response.json();
+    const data = (await response.json()) as { access_token: string };
     return data.access_token;
 }
 
 /**
  * Extracts the project ID from a Service Account JSON object.
- * @param {object} serviceAccount Service account JSON object
- * @returns {string} Project ID
- * @throws {Error} If project ID is not found in the service account
+ * @throws If project ID is not found in the service account
  */
-export function getProjectIdFromServiceAccount(serviceAccount) {
+export function getProjectIdFromServiceAccount(serviceAccount: unknown): string {
     if (!serviceAccount || typeof serviceAccount !== 'object') {
         throw new Error('Invalid service account object');
     }
 
-    const projectId = serviceAccount.project_id;
+    const projectId = 'project_id' in serviceAccount ? serviceAccount.project_id : undefined;
     if (!projectId || typeof projectId !== 'string') {
         throw new Error('Project ID not found in service account JSON');
     }
@@ -158,22 +152,15 @@ export function getProjectIdFromServiceAccount(serviceAccount) {
     return projectId;
 }
 
-/**
- * Generates Google API URL and headers based on request configuration
- * @param {ReturnType<typeof googleRequest>} request
- * @param {string} model Model name to use
- * @param {string} endpoint API endpoint (default: 'generateContent')
- * @returns {Promise<{url: string, headers: Record<string, string>, apiName: string, safetySettings: object[]}>} URL, headers, and API name
- */
-export async function getGoogleApiConfig(request, model, endpoint = 'generateContent') {
+/** Generates Google API URL and headers based on request configuration */
+export async function getGoogleApiConfig(request: GoogleRequest, model: string, endpoint = 'generateContent') {
     const useVertexAi = request.body.api === 'vertexai';
     const region = request.body.vertexai_region || 'us-central1';
     const apiName = useVertexAi ? 'Google Vertex AI' : 'Google AI Studio';
     const safetySettings = [...GEMINI_SAFETY, ...(useVertexAi ? VERTEX_SAFETY : [])];
 
-    let url;
-    let baseUrl;
-    let headers = {
+    let url: string;
+    const headers: Record<string, string> = {
         'Content-Type': 'application/json',
     };
 
@@ -181,47 +168,36 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
         // Get authentication for Vertex AI
         const { authHeader, authType } = await getVertexAIAuth(request);
 
+        // The global endpoint has no region prefix. A proxy supplies its own host.
+        const baseUrl =
+            authType === 'proxy'
+                ? trimTrailingSlash(request.body.reverse_proxy || API_VERTEX_AI)
+                : region === 'global'
+                  ? 'https://aiplatform.googleapis.com'
+                  : `https://${region}-aiplatform.googleapis.com`;
+        let projectId: string | null | undefined;
         if (authType === 'express') {
-            // Express mode: use API key parameter
-            const keyParam = authHeader.replace('Bearer ', '');
-            const projectId = request.body.vertexai_express_project_id;
-            baseUrl =
-                region === 'global'
-                    ? 'https://aiplatform.googleapis.com/v1'
-                    : `https://${region}-aiplatform.googleapis.com/v1`;
-            url = projectId
-                ? `${baseUrl}/projects/${projectId}/locations/${region}/publishers/google/models/${model}:${endpoint}`
-                : `${baseUrl}/publishers/google/models/${model}:${endpoint}`;
-            headers['x-goog-api-key'] = keyParam;
-        } else if (authType === 'full') {
-            // Full mode: use project-specific URL with Authorization header
-            // Get project ID from Service Account JSON
+            projectId = request.body.vertexai_express_project_id;
+            headers['x-goog-api-key'] = authHeader.replace('Bearer ', '');
+        } else {
+            headers.Authorization = authHeader;
+        }
+
+        if (authType === 'full') {
             const serviceAccountJson = readSecret(request.user.directories, SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT);
             if (!serviceAccountJson) {
                 throw new Error('Vertex AI Service Account JSON is missing.');
             }
 
-            let projectId;
             try {
-                const serviceAccount = JSON.parse(serviceAccountJson);
-                projectId = getProjectIdFromServiceAccount(serviceAccount);
+                projectId = getProjectIdFromServiceAccount(JSON.parse(serviceAccountJson));
             } catch (error) {
                 throw new Error('Failed to extract project ID from Service Account JSON.', { cause: error });
             }
-            // Handle global region differently - no region prefix in hostname
-            baseUrl =
-                region === 'global'
-                    ? 'https://aiplatform.googleapis.com/v1'
-                    : `https://${region}-aiplatform.googleapis.com/v1`;
-            url = `${baseUrl}/projects/${projectId}/locations/${region}/publishers/google/models/${model}:${endpoint}`;
-            headers['Authorization'] = authHeader;
-        } else {
-            // Proxy mode: use Authorization header
-            const apiUrl = trimTrailingSlash(request.body.reverse_proxy || API_VERTEX_AI);
-            baseUrl = `${apiUrl}/v1`;
-            url = `${baseUrl}/publishers/google/models/${model}:${endpoint}`;
-            headers['Authorization'] = authHeader;
         }
+
+        const projectPath = projectId ? `/projects/${projectId}/locations/${region}` : '';
+        url = `${baseUrl}/v1${projectPath}/publishers/google/models/${model}:${endpoint}`;
     } else {
         // Google AI Studio
         const apiKey = request.body.reverse_proxy
@@ -229,9 +205,8 @@ export async function getGoogleApiConfig(request, model, endpoint = 'generateCon
             : readSecret(request.user.directories, SECRET_KEYS.MAKERSUITE);
         const apiUrl = trimTrailingSlash(request.body.reverse_proxy || API_MAKERSUITE);
         const apiVersion = getConfigValue('gemini.apiVersion', 'v1beta');
-        baseUrl = `${apiUrl}/${apiVersion}`;
-        url = `${baseUrl}/models/${model}:${endpoint}`;
-        headers['x-goog-api-key'] = apiKey;
+        url = `${apiUrl}/${apiVersion}/models/${model}:${endpoint}`;
+        headers['x-goog-api-key'] = String(apiKey);
     }
 
     return { url, headers, apiName, safetySettings };
@@ -241,7 +216,7 @@ export const router = createRouter();
 
 router.post('/caption-image', async (c) => {
     try {
-        const request = googleRequest(c);
+        const request = { user: getUser(c), body: getBody<'POST /api/google/caption-image'>(c) };
         const mimeType = request.body.image.split(';')[0].split(':')[1];
         const base64Data = request.body.image.split(',')[1];
         const model = request.body.model || 'gemini-2.0-flash';
@@ -255,14 +230,14 @@ router.post('/caption-image', async (c) => {
                         { text: request.body.prompt },
                         {
                             inlineData: {
-                                mimeType: mimeType,
+                                mimeType,
                                 data: base64Data,
                             },
                         },
                     ],
                 },
             ],
-            safetySettings: safetySettings,
+            safetySettings,
         };
 
         console.debug(`${apiName} captioning request`, model, body);
@@ -270,7 +245,7 @@ router.post('/caption-image', async (c) => {
         const result = await fetch(url, {
             body: JSON.stringify(body),
             method: 'POST',
-            headers: headers,
+            headers,
         });
 
         if (!result.ok) {
@@ -279,8 +254,7 @@ router.post('/caption-image', async (c) => {
             return sendJson(c, { error: true }, 500);
         }
 
-        /** @type {any} */
-        const data = await result.json();
+        const data = (await result.json()) as GenerationResult | null;
         console.info(`${apiName} captioning response`, data);
 
         const candidates = data?.candidates;
@@ -300,42 +274,42 @@ router.post('/caption-image', async (c) => {
     }
 });
 
+// Gemini native TTS voices from https://ai.google.dev/gemini-api/docs/speech-generation#voices
+const voices = [
+    ['Zephyr', 'Bright'],
+    ['Puck', 'Upbeat'],
+    ['Charon', 'Informative'],
+    ['Kore', 'Firm'],
+    ['Fenrir', 'Excitable'],
+    ['Leda', 'Youthful'],
+    ['Orus', 'Firm'],
+    ['Aoede', 'Breezy'],
+    ['Callirhoe', 'Easy-going'],
+    ['Autonoe', 'Bright'],
+    ['Enceladus', 'Breathy'],
+    ['Iapetus', 'Clear'],
+    ['Umbriel', 'Easy-going'],
+    ['Algieba', 'Smooth'],
+    ['Despina', 'Smooth'],
+    ['Erinome', 'Clear'],
+    ['Algenib', 'Gravelly'],
+    ['Rasalgethi', 'Informative'],
+    ['Laomedeia', 'Upbeat'],
+    ['Achernar', 'Soft'],
+    ['Alnilam', 'Firm'],
+    ['Schedar', 'Even'],
+    ['Gacrux', 'Mature'],
+    ['Pulcherrima', 'Forward'],
+    ['Achird', 'Friendly'],
+    ['Zubenelgenubi', 'Casual'],
+    ['Vindemiatrix', 'Gentle'],
+    ['Sadachbia', 'Lively'],
+    ['Sadaltager', 'Knowledgeable'],
+    ['Sulafat', 'Warm'],
+].map(([name, description]) => ({ name, voice_id: name, lang: 'en-US', description }));
+
 router.post('/list-native-voices', (c) => {
     try {
-        // Hardcoded Gemini native TTS voices from official documentation
-        // Source: https://ai.google.dev/gemini-api/docs/speech-generation#voices
-        const voices = [
-            { name: 'Zephyr', voice_id: 'Zephyr', lang: 'en-US', description: 'Bright' },
-            { name: 'Puck', voice_id: 'Puck', lang: 'en-US', description: 'Upbeat' },
-            { name: 'Charon', voice_id: 'Charon', lang: 'en-US', description: 'Informative' },
-            { name: 'Kore', voice_id: 'Kore', lang: 'en-US', description: 'Firm' },
-            { name: 'Fenrir', voice_id: 'Fenrir', lang: 'en-US', description: 'Excitable' },
-            { name: 'Leda', voice_id: 'Leda', lang: 'en-US', description: 'Youthful' },
-            { name: 'Orus', voice_id: 'Orus', lang: 'en-US', description: 'Firm' },
-            { name: 'Aoede', voice_id: 'Aoede', lang: 'en-US', description: 'Breezy' },
-            { name: 'Callirhoe', voice_id: 'Callirhoe', lang: 'en-US', description: 'Easy-going' },
-            { name: 'Autonoe', voice_id: 'Autonoe', lang: 'en-US', description: 'Bright' },
-            { name: 'Enceladus', voice_id: 'Enceladus', lang: 'en-US', description: 'Breathy' },
-            { name: 'Iapetus', voice_id: 'Iapetus', lang: 'en-US', description: 'Clear' },
-            { name: 'Umbriel', voice_id: 'Umbriel', lang: 'en-US', description: 'Easy-going' },
-            { name: 'Algieba', voice_id: 'Algieba', lang: 'en-US', description: 'Smooth' },
-            { name: 'Despina', voice_id: 'Despina', lang: 'en-US', description: 'Smooth' },
-            { name: 'Erinome', voice_id: 'Erinome', lang: 'en-US', description: 'Clear' },
-            { name: 'Algenib', voice_id: 'Algenib', lang: 'en-US', description: 'Gravelly' },
-            { name: 'Rasalgethi', voice_id: 'Rasalgethi', lang: 'en-US', description: 'Informative' },
-            { name: 'Laomedeia', voice_id: 'Laomedeia', lang: 'en-US', description: 'Upbeat' },
-            { name: 'Achernar', voice_id: 'Achernar', lang: 'en-US', description: 'Soft' },
-            { name: 'Alnilam', voice_id: 'Alnilam', lang: 'en-US', description: 'Firm' },
-            { name: 'Schedar', voice_id: 'Schedar', lang: 'en-US', description: 'Even' },
-            { name: 'Gacrux', voice_id: 'Gacrux', lang: 'en-US', description: 'Mature' },
-            { name: 'Pulcherrima', voice_id: 'Pulcherrima', lang: 'en-US', description: 'Forward' },
-            { name: 'Achird', voice_id: 'Achird', lang: 'en-US', description: 'Friendly' },
-            { name: 'Zubenelgenubi', voice_id: 'Zubenelgenubi', lang: 'en-US', description: 'Casual' },
-            { name: 'Vindemiatrix', voice_id: 'Vindemiatrix', lang: 'en-US', description: 'Gentle' },
-            { name: 'Sadachbia', voice_id: 'Sadachbia', lang: 'en-US', description: 'Lively' },
-            { name: 'Sadaltager', voice_id: 'Sadaltager', lang: 'en-US', description: 'Knowledgeable' },
-            { name: 'Sulafat', voice_id: 'Sulafat', lang: 'en-US', description: 'Warm' },
-        ];
         return sendJson(c, { voices });
     } catch (error) {
         console.error('Failed to return Google TTS voices:', error);
@@ -345,7 +319,7 @@ router.post('/list-native-voices', (c) => {
 
 router.post('/generate-native-tts', async (c) => {
     try {
-        const request = googleRequest(c);
+        const request = { user: getUser(c), body: getBody<'POST /api/google/generate-native-tts'>(c) };
         const { text, voice, model } = request.body;
         const { url, headers, apiName, safetySettings } = await getGoogleApiConfig(request, model);
 
@@ -355,7 +329,7 @@ router.post('/generate-native-tts', async (c) => {
             contents: [
                 {
                     role: 'user',
-                    parts: [{ text: text }],
+                    parts: [{ text }],
                 },
             ],
             generationConfig: {
@@ -368,24 +342,24 @@ router.post('/generate-native-tts', async (c) => {
                     },
                 },
             },
-            safetySettings: safetySettings,
+            safetySettings,
         };
 
         const result = await fetch(url, {
             method: 'POST',
-            headers: headers,
+            headers,
             body: JSON.stringify(requestBody),
         });
 
         if (!result.ok) {
             const errorText = await result.text();
             console.error(`${apiName} TTS API error: ${result.status} ${result.statusText}`, errorText);
-            const errorMessage = JSON.parse(errorText).error?.message || 'TTS generation failed.';
+            const failure: { error?: { message?: string } } = JSON.parse(errorText);
+            const errorMessage = failure.error?.message || 'TTS generation failed.';
             return sendJson(c, { error: errorMessage }, result.status);
         }
 
-        /** @type {any} */
-        const data = await result.json();
+        const data = (await result.json()) as GenerationResult | null;
         const audioPart = data?.candidates?.[0]?.content?.parts?.[0];
         const audioData = audioPart?.inlineData?.data;
         const mimeType = audioPart?.inlineData?.mimeType;
@@ -412,13 +386,12 @@ router.post('/generate-native-tts', async (c) => {
 
 router.post('/generate-image', async (c) => {
     try {
-        const request = googleRequest(c);
+        const request = { user: getUser(c), body: getBody<'POST /api/google/generate-image'>(c) };
         const model = request.body.model || 'imagen-3.0-generate-002';
         const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'predict');
 
         // AI Studio is stricter than Vertex AI.
         const isVertex = request.body.api === 'vertexai';
-        // Is it even worth it?
         const isDeprecated = model.startsWith('imagegeneration');
         // Get person generation setting from config
         const personGeneration = getConfigValue('gemini.image.personGeneration', 'allow_adult');
@@ -450,7 +423,7 @@ router.post('/generate-image', async (c) => {
 
         const result = await fetch(url, {
             method: 'POST',
-            headers: headers,
+            headers,
             body: JSON.stringify(requestBody),
         });
 
@@ -460,8 +433,7 @@ router.post('/generate-image', async (c) => {
             return send(c, 'Image generation request failed', 500);
         }
 
-        /** @type {any} */
-        const data = await result.json();
+        const data = (await result.json()) as { predictions?: { bytesBase64Encoded?: string }[] } | null;
         const imagePart = data?.predictions?.[0]?.bytesBase64Encoded;
 
         if (!imagePart) {

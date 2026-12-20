@@ -58,7 +58,7 @@ import {
 } from '../../prompt-converters.ts';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
-import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
+import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.ts';
 import { getCookieSecret } from '../../users.ts';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';
 
