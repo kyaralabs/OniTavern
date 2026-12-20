@@ -253,6 +253,14 @@ describe('the stored picture of a saved card', () => {
         expect(fs.readFileSync(cardPath)).toEqual(file);
     });
 
+    test('a JSON save keeps a boolean favorite and zero talkativeness in both card formats', async () => {
+        const fields = { fav: true, talkativeness: 0 };
+        const response = await api.post('/api/characters/create', { ch_name: 'Quiet', ...fields });
+        expect(response.status).toBe(200);
+        const card = JSON.parse(read(fs.readFileSync(path.join(charactersDir, await response.text()))));
+        expect(card).toMatchObject({ ...fields, data: { extensions: fields } });
+    });
+
     test('a save gives the default picture to a character whose stored picture is missing', async () => {
         const response = await api.post('/api/characters/edit', { ch_name: 'Ghost', avatar_url: 'Ghost.png' });
 
