@@ -21,7 +21,7 @@ import { router as extensionsRouter } from './endpoints/extensions.ts';
 import { router as assetsRouter } from './endpoints/assets.ts';
 import { router as filesRouter } from './endpoints/files.ts';
 import { router as charactersRouter } from './endpoints/characters.js';
-import { router as chatsRouter } from './endpoints/chats.js';
+import { router as chatsRouter } from './endpoints/chats.ts';
 import { router as groupsRouter } from './endpoints/groups.ts';
 import { router as worldInfoRouter } from './endpoints/worldinfo.ts';
 import { router as statsRouter } from './endpoints/stats.ts';

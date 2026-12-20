@@ -3,7 +3,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { type Context, createRouter, getUser, sendFile, sendJson, sendStatus } from '../routing.js';
 import { getBody } from '../request-body.ts';
-import { type ChatInfo, CHAT_BACKUPS_PREFIX, getChatInfo } from './chats.js';
+import { type ChatInfo, CHAT_BACKUPS_PREFIX, getChatInfo } from './chats.ts';
 
 export const router = createRouter();
 

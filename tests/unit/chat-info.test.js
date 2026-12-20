@@ -3,18 +3,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// chats.js reads these config values at module load. Environment variables take
+// chats.ts reads these config values at module load. Environment variables take
 // precedence over config.yaml, so the module imports without a config file.
 process.env.SILLYTAVERN_BACKUPS_CHAT_ENABLED = 'false';
 process.env.SILLYTAVERN_BACKUPS_CHAT_MAXTOTALBACKUPS = '-1';
 process.env.SILLYTAVERN_BACKUPS_CHAT_THROTTLEINTERVAL = '0';
 process.env.SILLYTAVERN_BACKUPS_CHAT_CHECKINTEGRITY = 'true';
 
-/** @type {import('../../src/endpoints/chats.js')} */
+/** @type {import('../../src/endpoints/chats.ts')} */
 let chats;
 
 beforeAll(async () => {
-    chats = await import('../../src/endpoints/chats.js');
+    chats = await import('../../src/endpoints/chats.ts');
 });
 
 function makeChatJsonl() {

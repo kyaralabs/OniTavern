@@ -5,7 +5,7 @@ import mime from 'mime-types';
 import { createRouter, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
 import { getBody } from '../request-body.ts';
 import { getSettingsBackupFilePrefix } from '../settings-snapshots.ts';
-import { CHAT_BACKUPS_PREFIX } from './chats.js';
+import { CHAT_BACKUPS_PREFIX } from './chats.ts';
 import { groupChatFileStem, type GroupFile } from './groups.ts';
 import { thumbnailFolders, type ThumbnailType } from './thumbnails.ts';
 import type { UserDirectoryList } from '../users.ts';

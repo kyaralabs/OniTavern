@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// chats.js reads these config values at module load. Environment variables take
+// chats.ts reads these config values at module load. Environment variables take
 // precedence over config.yaml, so setting them here lets the module import
 // without a config file present. The short throttle interval keeps lodash
 // timers from delaying the test process while still being long enough that a
@@ -14,12 +14,12 @@ process.env.SILLYTAVERN_BACKUPS_CHAT_THROTTLEINTERVAL = '200';
 process.env.SILLYTAVERN_BACKUPS_CHAT_CHECKINTEGRITY = 'false';
 process.env.SILLYTAVERN_BACKUPS_COMMON_NUMBEROFBACKUPS = '1';
 
-/** @type {import('../../src/endpoints/chats.js')} */
+/** @type {import('../../src/endpoints/chats.ts')} */
 let chats;
 let workDir;
 
 beforeAll(async () => {
-    chats = await import('../../src/endpoints/chats.js');
+    chats = await import('../../src/endpoints/chats.ts');
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'st-backups-'));
 });
 
