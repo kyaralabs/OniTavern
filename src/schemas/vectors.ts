@@ -27,6 +27,9 @@ const options = {
 const source = { ...options, source: z.string() };
 const search = { ...source, searchText: z.string(), topK: numeric.nullish(), threshold: numeric.nullish() };
 
+export type VectorOptions = z.input<z.ZodObject<typeof source>>;
+export type VectorItem = Pick<z.input<typeof item>, 'hash' | 'text' | 'index'>;
+
 export const vectors = {
     'POST /api/vector/query': { query, body: z.looseObject({ ...search, collectionId }) },
     'POST /api/vector/query-multi': { query, body: z.looseObject({ ...search, collectionIds: z.array(collectionId) }) },
