@@ -11,7 +11,7 @@ import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '..
 import { getBody } from '../request-body.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';
-import { inTurn } from './characters.js';
+import { inTurn } from './characters.ts';
 
 export const router = createRouter();
 

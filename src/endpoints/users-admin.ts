@@ -3,7 +3,7 @@ import { promises as fsPromises } from 'node:fs';
 import storage from 'node-persist';
 import lodash from 'lodash';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.ts';
-import { inCharactersTurn } from './characters.js';
+import { inCharactersTurn } from './characters.ts';
 import {
     listUserAccounts,
     getUserAccount,
