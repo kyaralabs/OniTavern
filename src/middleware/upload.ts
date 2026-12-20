@@ -1,21 +1,26 @@
 import fs from 'node:fs';
+import type { IncomingMessage } from 'node:http';
+import type { Writable } from 'node:stream';
 
 import multer from 'multer';
-import { nodeMiddleware } from '../routing.js';
+import { type Middleware, nodeMiddleware } from '../routing.js';
 import { MiB, requestLimits } from './request-limits.ts';
 
 class FormTooLarge extends Error {}
 
+// Multer supports streamHandler, but @types/multer does not yet include it.
+type UploadOptions = multer.Options & {
+    streamHandler: (req: IncomingMessage, parser: Writable) => void;
+};
+
 /**
  * Multer limits each part. Also bound the whole form, including repeated fields
  * and boundaries, even if the client sends it in chunks without Content-Length.
- * @param {number} total
  */
-function limitForm(total) {
-    /** @param {import('node:http').IncomingMessage} req @param {import('node:stream').Writable} parser */
+function limitForm(total: number): UploadOptions['streamHandler'] {
     return function streamHandler(req, parser) {
         let bytes = 0;
-        req.on('data', (chunk) => {
+        req.on('data', (chunk: Buffer) => {
             bytes += chunk.length;
             if (bytes > total && !parser.destroyed) {
                 req.unpipe(parser);
@@ -29,10 +34,8 @@ function limitForm(total) {
 /**
  * The pages, public users routes and ping used to ignore multipart bodies.
  * Keep ignoring their fields, but refuse files there too.
- * @param {string} [dest]
- * @returns {import('../routing.js').Middleware}
  */
-export function upload(dest) {
+export function upload(dest?: string): Middleware {
     const storage = dest ? multer.diskStorage({ destination: dest }) : undefined;
     return async function multerMiddleware(c, next) {
         const { incoming } = c.env;
@@ -40,7 +43,7 @@ export function upload(dest) {
 
         const { body, file } = requestLimits(c);
         const total = body + file;
-        const options = {
+        const options: UploadOptions = {
             storage,
             defParamCharset: 'utf8',
             limits: {

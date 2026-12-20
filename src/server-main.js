@@ -19,7 +19,7 @@ import open, { apps } from 'open';
 // local library imports
 import { serverDirectory } from './server-directory.ts';
 
-import { serverEvents, EVENT_NAMES } from './server-events.js';
+import { serverEvents, EVENT_NAMES } from './server-events.ts';
 import {
     initUserStorage,
     getCookieSecret,
@@ -74,11 +74,11 @@ import {
     serverError,
     statusPage,
 } from './routing.js';
-import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
+import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.ts';
 import { checkRequests } from './schemas/check.ts';
 import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
-import { upload } from './middleware/upload.js';
+import { upload } from './middleware/upload.ts';
 import { router as usersPublicRouter } from './endpoints/users-public.ts';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
 import { checkForNewContent } from './endpoints/content-manager.ts';

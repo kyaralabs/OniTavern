@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { createRouter } from '../../src/routing.js';
-import { sessionMiddleware } from '../../src/session.js';
+import { sessionMiddleware } from '../../src/session.ts';
 import { listen } from '../util/listen.js';
 
 // Captured from cookie-session 2.1.1 with the test key below, both before and after extending the session.

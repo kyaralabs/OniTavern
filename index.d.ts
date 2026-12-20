@@ -1,23 +1,5 @@
-import { EventEmitter } from 'node:events';
 import type { CommandLineArguments } from './src/command-line.ts';
-import { EVENT_NAMES } from './src/server-events.js';
-
-/**
- * Event payload for SERVER_STARTED event.
- */
-export interface ServerStartedEvent {
-    /**
-     * The URL the server is listening on.
-     */
-    url: URL;
-}
-
-/**
- * Map of all server events to their payload types.
- */
-export interface ServerEventMap {
-    [EVENT_NAMES.SERVER_STARTED]: [ServerStartedEvent];
-}
+import type { serverEvents } from './src/server-events.ts';
 
 declare global {
     namespace NodeJS {
@@ -25,7 +7,7 @@ declare global {
             /**
              * A global instance of the server events emitter.
              */
-            serverEvents: EventEmitter<ServerEventMap>;
+            serverEvents: typeof serverEvents;
         }
     }
 

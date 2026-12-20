@@ -20,7 +20,7 @@ import vary from 'vary';
 /**
  * @typedef {{profile: import('./users.ts').User, directories: import('./users.ts').UserDirectoryList}} Visitor
  * @typedef {import('node:http').IncomingMessage & {
- *   body: any, file?: Express.Multer.File, user: Visitor, session: import('./session.js').Session | null
+ *   body: any, file?: Express.Multer.File, user: Visitor, session: import('./session.ts').Session | null
  * }} Incoming
  * @typedef {{incoming: Incoming, outgoing: import('node:http').ServerResponse}} Bindings
  * @typedef {{ Bindings: Bindings, Variables: { source?: string } }} Env
