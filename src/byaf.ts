@@ -381,10 +381,11 @@ export class ByafParser {
         const greeting = scenario?.firstMessages?.[0]?.text;
         if (greeting) {
             // AI messages store their creation dates on the individual outputs.
-            const chatStartDate =
-                messages?.length === 0
-                    ? new Date().toISOString()
-                    : (datedMessage?.createdAt ?? characterMessages?.[0]?.outputs[0]?.createdAt);
+            const chatStartDate = datedMessage
+                ? datedMessage.createdAt
+                : messages?.length === 0
+                  ? new Date().toISOString()
+                  : characterMessages?.[0]?.outputs[0]?.createdAt;
             chat.push({ name: characterName, is_user: false, send_date: chatStartDate, mes: greeting });
         }
 
