@@ -6,7 +6,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { createRouter, getUser, send, sendStatus } from '../routing.js';
 import { getBody } from '../request-body.ts';
-import { getDefaultPresetFile, getDefaultPresets } from './content-manager.js';
+import { getDefaultPresetFile, getDefaultPresets } from './content-manager.ts';
 
 import type { UserDirectoryList } from '../users.ts';
 

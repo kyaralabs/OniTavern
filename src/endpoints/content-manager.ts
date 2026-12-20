@@ -3,11 +3,14 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { Buffer } from 'node:buffer';
 
-import fetch from 'node-fetch';
+import fetch, { type Response } from 'node-fetch';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getBody, sendStatus } from '../routing.js';
+import type { UserDirectoryList } from '../users.ts';
+import type { TavernCardV2 } from '../types/spec-v2.ts';
+import { type Context, createRouter, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.ts';
 import { write } from '../character-card-parser.ts';
 import { serverDirectory } from '../server-directory.ts';
@@ -16,24 +19,17 @@ import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 
 const contentDirectory = path.join(serverDirectory, 'default/content');
 const scaffoldDirectory = path.join(serverDirectory, 'default/scaffold');
-const contentIndexPath = path.join(contentDirectory, 'index.json');
-const scaffoldIndexPath = path.join(scaffoldDirectory, 'index.json');
 
-const WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES = getConfigValue('whitelistImportDomains', []);
+const WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES = getConfigValue<string[]>('whitelistImportDomains', []);
 const USER_AGENT = 'SillyTavern';
 
-/**
- * @typedef {Object} ContentItem
- * @property {string} filename
- * @property {string} type
- * @property {string} [name]
- * @property {string|null} [folder]
- */
+type ContentScope = 'user' | 'global';
+type ContentItem = {
+    filename: string;
+    type: string;
+    folder: string;
+};
 
-/**
- * @typedef {string} ContentType
- * @enum {string}
- */
 export const CONTENT_TYPES = {
     SETTINGS: 'settings',
     CHARACTER: 'character',
@@ -50,55 +46,29 @@ export const CONTENT_TYPES = {
     STYLESHEET: 'stylesheet',
 };
 
-/**
- * @enum {string}
- */
-export const CONTENT_SCOPE = {
-    USER: 'user',
-    GLOBAL: 'global',
-};
-
-/**
- * Gets the scope of a content type.
- * @param {CONTENT_TYPES} type Content type
- * @returns {CONTENT_SCOPE} Resolved content scope
- */
-function getScopeByType(type) {
-    const globalTypes = [CONTENT_TYPES.ERROR_PAGE, CONTENT_TYPES.STYLESHEET];
-    return globalTypes.includes(type) ? CONTENT_SCOPE.GLOBAL : CONTENT_SCOPE.USER;
+/** Global files are shared across users. */
+function getScopeByType(type: string): ContentScope {
+    return type === CONTENT_TYPES.ERROR_PAGE || type === CONTENT_TYPES.STYLESHEET ? 'global' : 'user';
 }
 
-/**
- * Gets the default presets from the content directory.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @returns {ContentItem[]} Array of default presets
- */
-export function getDefaultPresets(directories) {
+/** Gets the default presets from the content directory. */
+export function getDefaultPresets(directories: UserDirectoryList) {
     try {
-        const contentIndex = getContentIndex(CONTENT_SCOPE.USER);
-        const presets = [];
-
-        for (const contentItem of contentIndex) {
-            if (contentItem.type.endsWith('_preset') || contentItem.type === CONTENT_TYPES.REASONING) {
-                contentItem.name = path.parse(contentItem.filename).name;
-                contentItem.folder = getUserTargetByType(contentItem.type, directories);
-                presets.push(contentItem);
-            }
-        }
-
-        return presets;
+        return getContentIndex()
+            .user.filter(({ type }) => type.endsWith('_preset') || type === CONTENT_TYPES.REASONING)
+            .map(({ filename, type }) => ({
+                filename,
+                name: path.parse(filename).name,
+                folder: getUserTargetByType(type, directories),
+            }));
     } catch (err) {
         console.warn('Failed to get default presets', err);
         return [];
     }
 }
 
-/**
- * Gets a default JSON file from the content directory.
- * @param {string} filename Name of the file to get
- * @returns {object | null} JSON object or null if the file doesn't exist
- */
-export function getDefaultPresetFile(filename) {
+/** Gets a default JSON file from the content directory. */
+export function getDefaultPresetFile(filename: string): object | null {
     try {
         const contentPath = path.join(contentDirectory, filename);
 
@@ -116,23 +86,20 @@ export function getDefaultPresetFile(filename) {
 
 /**
  * Seeds content from a content index into a target location.
- * @param {ContentItem[]} contentIndex Content index
- * @param {string} contentLogPath Path to the content log file
- * @param {(type: string) => string | null} resolveTarget Function to resolve the target directory for a content type
- * @param {string[]} [forceCategories] List of categories to force check (even if content check is skipped)
- * @returns {boolean} Whether any content was added
+ * @param resolveTarget Function to resolve the target directory for a content type
+ * @param forceCategories List of categories to force check (even if content check is skipped)
  */
-function seedContent(contentIndex, contentLogPath, resolveTarget, forceCategories) {
+function seedContent(
+    contentIndex: ContentItem[],
+    contentLogPath: string,
+    resolveTarget: (type: string) => string | null,
+    forceCategories?: string[],
+): boolean {
     let anyContentAdded = false;
     const contentLog = getContentLog(contentLogPath);
 
     for (const contentItem of contentIndex) {
         if (contentLog.includes(contentItem.filename) && !forceCategories?.includes(contentItem.type)) {
-            continue;
-        }
-
-        if (!contentItem.folder) {
-            console.warn(`Content file ${contentItem.filename} has no parent folder`);
             continue;
         }
 
@@ -172,12 +139,13 @@ function seedContent(contentIndex, contentLogPath, resolveTarget, forceCategorie
 
 /**
  * Seeds content for a user.
- * @param {ContentItem[]} contentIndex Content index
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {string[]} forceCategories List of categories to force check (even if content check is skipped)
- * @returns {Promise<boolean>} Whether any content was added
+ * @param forceCategories List of categories to force check (even if content check is skipped)
  */
-async function seedContentForUser(contentIndex, directories, forceCategories) {
+async function seedContentForUser(
+    contentIndex: ContentItem[],
+    directories: UserDirectoryList,
+    forceCategories: string[],
+): Promise<boolean> {
     if (!fs.existsSync(directories.root)) {
         fs.mkdirSync(directories.root, { recursive: true });
     }
@@ -186,47 +154,35 @@ async function seedContentForUser(contentIndex, directories, forceCategories) {
     return seedContent(contentIndex, contentLogPath, (type) => getUserTargetByType(type, directories), forceCategories);
 }
 
-/**
- * Seeds global content that is not user-specific, such as error pages.
- * @param {ContentItem[]} contentIndex Content index
- * @returns {Promise<boolean>} Whether any content was added
- */
-async function seedGlobalContent(contentIndex) {
+/** Seeds global content that is not user-specific, such as error pages. */
+async function seedGlobalContent(contentIndex: ContentItem[]): Promise<boolean> {
     const contentLogPath = path.join(globalThis.DATA_ROOT, 'content.log');
     return seedContent(contentIndex, contentLogPath, getGlobalTargetByType);
 }
 
 /**
  * Checks for new content and seeds it for all users.
- * @param {import('../users.ts').UserDirectoryList[]} directoriesList List of user directories
- * @param {string[]} forceCategories List of categories to force check (even if content check is skipped)
- * @returns {Promise<void>}
+ * @param forceCategories List of categories to force check (even if content check is skipped)
  */
-export async function checkForNewContent(directoriesList, forceCategories = []) {
+export async function checkForNewContent(
+    directoriesList: UserDirectoryList[],
+    forceCategories: string[] = [],
+): Promise<void> {
     try {
         const contentCheckSkip = getConfigValue('skipContentCheck', false, 'boolean');
-        if (contentCheckSkip && forceCategories?.length === 0) {
+        if (contentCheckSkip && forceCategories.length === 0) {
             return;
         }
 
-        const userContentIndex = getContentIndex(CONTENT_SCOPE.USER);
-        const globalContentIndex = getContentIndex(CONTENT_SCOPE.GLOBAL);
-        let anyContentAdded = false;
-
-        const globalSeedResult = await seedGlobalContent(globalContentIndex);
-        if (globalSeedResult) {
-            anyContentAdded = true;
-        }
-
+        const index = getContentIndex();
+        let anyContentAdded = await seedGlobalContent(index.global);
         for (const directories of directoriesList) {
-            const userSeedResult = await seedContentForUser(userContentIndex, directories, forceCategories);
-
-            if (userSeedResult) {
+            if (await seedContentForUser(index.user, directories, forceCategories)) {
                 anyContentAdded = true;
             }
         }
 
-        if (anyContentAdded && !contentCheckSkip && forceCategories?.length === 0) {
+        if (anyContentAdded && !contentCheckSkip && forceCategories.length === 0) {
             console.info();
             console.info(
                 `${color.blue("If you don't want to receive content updates in the future, set")} ${color.yellow('skipContentCheck')} ${color.blue('to true in the config.yaml file.')}`,
@@ -238,89 +194,29 @@ export async function checkForNewContent(directoriesList, forceCategories = []) 
     }
 }
 
-/**
- * Gets combined content index from the content and scaffold directories.
- * @param {CONTENT_SCOPE} scope Scope of content to get
- * @returns {ContentItem[]} Array of content index
- */
-function getContentIndex(scope = CONTENT_SCOPE.USER) {
-    const result = [];
+/** Scaffold entries come first so a local file takes precedence over bundled content. */
+function getContentIndex(): Record<ContentScope, ContentItem[]> {
+    const index: Record<ContentScope, ContentItem[]> = { user: [], global: [] };
+    for (const folder of [scaffoldDirectory, contentDirectory]) {
+        const indexPath = path.join(folder, 'index.json');
+        if (!fs.existsSync(indexPath)) continue;
 
-    if (fs.existsSync(scaffoldIndexPath)) {
-        const scaffoldIndexText = fs.readFileSync(scaffoldIndexPath, 'utf8');
-        const scaffoldIndex = JSON.parse(scaffoldIndexText);
-        if (Array.isArray(scaffoldIndex)) {
-            scaffoldIndex.forEach((item) => {
-                item.folder = scaffoldDirectory;
-                item.scope = getScopeByType(item.type);
-            });
-            result.push(...scaffoldIndex);
+        const items: Omit<ContentItem, 'folder'>[] = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+        if (!Array.isArray(items)) continue;
+        for (const item of items) {
+            const scope = getScopeByType(item.type);
+            index[scope].push({ ...item, folder });
         }
     }
-
-    if (fs.existsSync(contentIndexPath)) {
-        const contentIndexText = fs.readFileSync(contentIndexPath, 'utf8');
-        const contentIndex = JSON.parse(contentIndexText);
-        if (Array.isArray(contentIndex)) {
-            contentIndex.forEach((item) => {
-                item.folder = contentDirectory;
-                item.scope = getScopeByType(item.type);
-            });
-            result.push(...contentIndex);
-        }
-    }
-
-    return result.filter((item) => item.scope === scope);
+    return index;
 }
 
-/**
- * Gets content by type and format.
- * @param {string} type Type of content
- * @param {'json'|'string'|'raw'} format Format of content
- * @param {CONTENT_SCOPE} scope Scope of content to get
- * @returns {string[]|Buffer[]} Array of content
- */
-export function getContentOfType(type, format, scope = CONTENT_SCOPE.USER) {
-    const contentIndex = getContentIndex(scope);
-    const indexItems = contentIndex.filter((item) => item.type === type && item.folder);
-    const files = [];
-    for (const item of indexItems) {
-        if (!item.folder) {
-            continue;
-        }
-        try {
-            const filePath = path.join(item.folder, item.filename);
-            const fileContent = fs.readFileSync(filePath);
-            switch (format) {
-                case 'json':
-                    files.push(JSON.parse(fileContent.toString()));
-                    break;
-                case 'string':
-                    files.push(fileContent.toString());
-                    break;
-                case 'raw':
-                    files.push(fileContent);
-                    break;
-            }
-        } catch {
-            // Ignore errors
-        }
-    }
-    return files;
-}
-
-/**
- * Gets the target directory for the specified asset type.
- * @param {ContentType} type Asset type
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @returns {string | null} Target directory
- */
-export function getUserTargetByType(type, directories) {
+/** Gets the target directory for the specified asset type. */
+function getUserTargetByType(type: string, directories: UserDirectoryList): string | null {
     switch (type) {
         case CONTENT_TYPES.SETTINGS:
             return directories.root;
         case CONTENT_TYPES.CHARACTER:
-            return directories.characters;
         case CONTENT_TYPES.SPRITES:
             return directories.characters;
         case CONTENT_TYPES.BACKGROUND:
@@ -344,12 +240,8 @@ export function getUserTargetByType(type, directories) {
     }
 }
 
-/**
- * Gets the target directory for global content types.
- * @param {CONTENT_TYPES} type Content type
- * @returns {string | null} Target directory
- */
-export function getGlobalTargetByType(type) {
+/** Gets the target directory for global content types. */
+function getGlobalTargetByType(type: string): string | null {
     switch (type) {
         case CONTENT_TYPES.ERROR_PAGE:
             return path.join(globalThis.DATA_ROOT, '_errors');
@@ -360,12 +252,8 @@ export function getGlobalTargetByType(type) {
     }
 }
 
-/**
- * Gets the content log from the content log file.
- * @param {string} contentLogPath Path to the content log file
- * @returns {string[]} Array of content log lines
- */
-function getContentLog(contentLogPath) {
+/** Gets the content log from the content log file. */
+function getContentLog(contentLogPath: string): string[] {
     if (!fs.existsSync(contentLogPath)) {
         return [];
     }
@@ -374,9 +262,42 @@ function getContentLog(contentLogPath) {
     return contentLogText.split('\n');
 }
 
-/** @typedef {{buffer: Buffer<ArrayBuffer>, fileName: string, fileType: string | null}} ImportedFile */
+type ImportType = 'character' | 'lorebook';
+type ImportedFile = { buffer: Buffer<ArrayBuffer>; fileName: string; fileType: string | null };
 
-async function downloadChubLorebook(id) {
+type CardData = TavernCardV2['data'];
+type ChubDefinition = Partial<
+    Pick<
+        CardData,
+        | 'description'
+        | 'personality'
+        | 'scenario'
+        | 'system_prompt'
+        | 'post_history_instructions'
+        | 'alternate_greetings'
+        | 'extensions'
+    >
+> & {
+    name: string;
+    tavern_personality?: string;
+    first_message?: string;
+    example_dialogs?: string;
+    embedded_lorebook?: CardData['character_book'];
+};
+type PerchanceCharacter = {
+    avatar?: { url?: string };
+    name?: string;
+    roleInstruction?: string;
+    metaTitle?: string;
+    metaDescription?: string;
+    reminderMessage?: string;
+    uuid?: string;
+    folderPath?: string;
+    folderName?: string;
+    customData?: unknown;
+};
+
+async function downloadChubLorebook(id: string): Promise<ImportedFile> {
     const [lorebooks, creatorName, projectName] = id.split('/');
     const result = await fetch(`https://api.chub.ai/api/${lorebooks}/${creatorName}/${projectName}`, {
         method: 'GET',
@@ -389,8 +310,7 @@ async function downloadChubLorebook(id) {
         throw new Error('Failed to fetch lorebook metadata');
     }
 
-    /** @type {any} */
-    const metadata = await result.json();
+    const metadata = (await result.json()) as { node?: { id?: number | string } };
     const projectId = metadata.node?.id;
 
     if (!projectId) {
@@ -409,15 +329,14 @@ async function downloadChubLorebook(id) {
         throw new Error('Failed to download lorebook');
     }
 
-    const name = projectName;
     const buffer = Buffer.from(await downloadResult.arrayBuffer());
-    const fileName = `${sanitize(name)}.json`;
+    const fileName = `${sanitize(projectName)}.json`;
     const fileType = downloadResult.headers.get('content-type');
 
     return { buffer, fileName, fileType };
 }
 
-async function downloadChubCharacter(id) {
+async function downloadChubCharacter(id: string): Promise<ImportedFile> {
     const [creatorName, projectName] = id.split('/');
     const result = await fetch(`https://api.chub.ai/api/characters/${creatorName}/${projectName}?full=true`, {
         method: 'GET',
@@ -430,11 +349,11 @@ async function downloadChubCharacter(id) {
         throw new Error('Failed to fetch character metadata');
     }
 
-    /** @type {any} */
-    const metadata = await result.json();
+    const metadata = (await result.json()) as {
+        node: { definition: ChubDefinition; topics?: string[]; max_res_url?: string };
+    };
     const { definition, topics } = metadata.node;
 
-    /** @type {import('../types/spec-v2.ts').TavernCardV2} */
     const characterCard = {
         data: {
             name: definition.name,
@@ -455,14 +374,12 @@ async function downloadChubCharacter(id) {
         },
         spec: 'chara_card_v2',
         spec_version: '2.0',
-    };
+    } satisfies Pick<TavernCardV2, 'spec' | 'spec_version'> & { data: Partial<CardData> };
 
     const defaultAvatarPath = path.join(serverDirectory, DEFAULT_AVATAR_PATH);
-    const defaultAvatarBuffer = fs.readFileSync(defaultAvatarPath);
+    let imageBuffer = fs.readFileSync(defaultAvatarPath);
 
-    let imageBuffer = defaultAvatarBuffer;
-
-    const imageUrl = metadata.node?.max_res_url;
+    const imageUrl = metadata.node.max_res_url;
 
     if (imageUrl) {
         const downloadResult = await fetch(imageUrl);
@@ -478,12 +395,8 @@ async function downloadChubCharacter(id) {
     return { buffer, fileName, fileType };
 }
 
-/**
- * Downloads a character card from the Pygsite.
- * @param {string} id UUID of the character
- * @returns {Promise<ImportedFile>}
- */
-async function downloadPygmalionCharacter(id) {
+/** Downloads a character card from the Pygsite. */
+async function downloadPygmalionCharacter(id: string): Promise<ImportedFile> {
     const result = await fetch(`https://server.pygmalion.chat/api/export/character/${id}/v2`);
 
     if (!result.ok) {
@@ -492,8 +405,7 @@ async function downloadPygmalionCharacter(id) {
         throw new Error('Failed to download character');
     }
 
-    /** @type {any} */
-    const jsonData = await result.json();
+    const jsonData = (await result.json()) as { character?: { data?: { avatar?: string } } };
     const characterData = jsonData?.character;
 
     if (!characterData || typeof characterData !== 'object') {
@@ -529,12 +441,7 @@ async function downloadPygmalionCharacter(id) {
     }
 }
 
-/**
- *
- * @param {String} str
- * @returns { { id: string, type: "character" | "lorebook" } | null }
- */
-function parseChubUrl(str) {
+function parseChubUrl(str: string): { id: string; type: ImportType } | null {
     const splitStr = str.split('/');
 
     let domainIndex = -1;
@@ -563,8 +470,8 @@ function parseChubUrl(str) {
         const type = firstPart === 'characters' ? 'character' : 'lorebook';
         const id = type === 'character' ? cleanUrl.slice(1).join('/') : cleanUrl.join('/');
         return {
-            id: id,
-            type: type,
+            id,
+            type,
         };
     } else if (length === 2) {
         return {
@@ -577,7 +484,7 @@ function parseChubUrl(str) {
 }
 
 // Warning: Some characters might not exist in JannyAI.me
-async function downloadJannyCharacter(uuid) {
+async function downloadJannyCharacter(uuid: string): Promise<ImportedFile> {
     // This endpoint is being guarded behind Bot Fight Mode of Cloudflare
     // So hosted ST on Azure/AWS/GCP/Collab might get blocked by IP
     // Should work normally on self-host PC/Android
@@ -590,8 +497,7 @@ async function downloadJannyCharacter(uuid) {
     });
 
     if (result.ok) {
-        /** @type {any} */
-        const downloadResult = await result.json();
+        const downloadResult = (await result.json()) as { status: string; downloadUrl: string };
         if (downloadResult.status === 'ok') {
             const imageResult = await fetch(downloadResult.downloadUrl);
             const buffer = Buffer.from(await imageResult.arrayBuffer());
@@ -610,7 +516,7 @@ async function downloadJannyCharacter(uuid) {
 }
 
 //Download Character Cards from AICharactersCards.com (AICC) API.
-async function downloadAICCCharacter(id) {
+async function downloadAICCCharacter(id: string): Promise<ImportedFile> {
     const apiURL = `https://aicharactercards.com/wp-json/pngapi/v1/image/${id}`;
     try {
         const response = await fetch(apiURL);
@@ -623,8 +529,8 @@ async function downloadAICCCharacter(id) {
         const fileName = `${sanitize(id)}.png`; // Assuming PNG, but adjust based on actual content or headers
 
         return {
-            buffer: buffer,
-            fileName: fileName,
+            buffer,
+            fileName,
             fileType: contentType,
         };
     } catch (error) {
@@ -633,27 +539,14 @@ async function downloadAICCCharacter(id) {
     }
 }
 
-/**
- * Parses an aicharactercards URL to extract the path.
- * @param {string} url URL to parse
- * @returns {string | null} AICC path
- */
-function parseAICC(url) {
+/** Parses an aicharactercards URL to extract the path. */
+function parseAICC(url: string): string | null {
     try {
-        if (isValidUrl(url)) {
-            const urlObj = new URL(url);
-            // Split the path and remove empty strings caused by trailing slashes
-            const parts = urlObj.pathname.split('/').filter(Boolean);
-            if (parts.length >= 2) {
-                // Always grab the last two segments (author/character)
-                return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
-            }
-        } else {
-            // Fallback for relative paths or raw "author/character" strings
-            const parts = url.split('/').filter(Boolean);
-            if (parts.length >= 2) {
-                return `${parts[parts.length - 2]}/${parts[parts.length - 1]}`;
-            }
+        // AICC accepts full URLs and raw paths. The final two segments are the author and character.
+        const pathname = isValidUrl(url) ? new URL(url).pathname : url;
+        const parts = pathname.split('/').filter(Boolean);
+        if (parts.length >= 2) {
+            return parts.slice(-2).join('/');
         }
     } catch (e) {
         console.error('Error parsing AICC URL:', e);
@@ -661,18 +554,15 @@ function parseAICC(url) {
     return null;
 }
 
-/**
- * Download character card from generic url.
- * @param {String} url
- */
-async function downloadGenericPng(url) {
+/** Download character card from generic url. */
+async function downloadGenericPng(url: string): Promise<ImportedFile | null> {
     try {
         const result = await fetch(url);
 
         if (result.ok) {
             const buffer = Buffer.from(await result.arrayBuffer());
             let fileName = sanitize(result.url.split('?')[0].split('/').reverse()[0]);
-            const contentType = result.headers.get('content-type') || 'image/png'; //yoink it from AICC function lol
+            const contentType = result.headers.get('content-type') || 'image/png';
 
             // The `importCharacter()` function detects the MIME (content-type) of the file
             // using its file extension. The problem is that not all third-party APIs serve
@@ -687,8 +577,8 @@ async function downloadGenericPng(url) {
             }
 
             return {
-                buffer: buffer,
-                fileName: fileName,
+                buffer,
+                fileName,
                 fileType: contentType,
             };
         }
@@ -699,12 +589,8 @@ async function downloadGenericPng(url) {
     return null;
 }
 
-/**
- * Parse Risu Realm URL to extract the UUID.
- * @param {string} url Risu Realm URL
- * @returns {string | null} UUID of the character
- */
-function parseRisuUrl(url) {
+/** Parse Risu Realm URL to extract the UUID. */
+function parseRisuUrl(url: string): string | null {
     // Example: https://realm.risuai.net/character/7adb0ed8d81855c820b3506980fb40f054ceef010ff0c4bab73730c0ebe92279
     // or https://realm.risuai.net/character/7adb0ed8-d818-55c8-20b3-506980fb40f0
     const pattern = /^https?:\/\/realm\.risuai\.net\/character\/([a-f0-9-]+)\/?$/i;
@@ -712,12 +598,8 @@ function parseRisuUrl(url) {
     return match ? match[1] : null;
 }
 
-/**
- * Download RisuAI character card
- * @param {string} uuid UUID of the character
- * @returns {Promise<ImportedFile>}
- */
-async function downloadRisuCharacter(uuid) {
+/** Download RisuAI character card */
+async function downloadRisuCharacter(uuid: string): Promise<ImportedFile> {
     const result = await fetch(`https://realm.risuai.net/api/v1/download/png-v3/${uuid}?non_commercial=true`);
 
     if (!result.ok) {
@@ -733,11 +615,8 @@ async function downloadRisuCharacter(uuid) {
     return { buffer, fileName, fileType };
 }
 
-/** * Check if the given string is a valid Perchance UUID.
- * @param {string} uuid UUID string to check
- * @returns {boolean} True if the UUID is valid, false otherwise
- */
-function isPerchanceUUID(uuid) {
+/** Check if the given string is a valid Perchance UUID. */
+function isPerchanceUUID(uuid: string): boolean {
     if (!uuid) {
         return false;
     }
@@ -749,23 +628,15 @@ function isPerchanceUUID(uuid) {
     return uuidRegex.test(uuid);
 }
 
-/**
- * Parse Perchance URL to extract the character slug.
- * @param {string} url Perchance character URL
- * @returns {string} Slug of the character
- */
-function parsePerchanceSlug(url) {
+/** Parse Perchance URL to extract the character slug. */
+function parsePerchanceSlug(url: string): string {
     // Example: https://perchance.org/ai-character-chat?data=Personality_Advisor~6903e991c90fd1dba52c036d917e99c6.gz
     // or: Personality_Advisor~6903e991c90fd1dba52c036d917e99c6.gz
-    return url?.split('~')[1] || '';
+    return url.split('~')[1] || '';
 }
 
-/**
- * Download Perchance character card
- * @param {string} slug Slug of the character
- * @returns {Promise<ImportedFile | null>}
- */
-async function downloadPerchanceCharacter(slug) {
+/** Download Perchance character card */
+async function downloadPerchanceCharacter(slug: string): Promise<ImportedFile | null> {
     // example of slug
     // 6903e991c90fd1dba52c036d917e99c6.gz
     const perchanceBaseURL = 'https://user.uploads.dev/file';
@@ -784,9 +655,9 @@ async function downloadPerchanceCharacter(slug) {
             const avatarUrl = perchanceChar.avatar?.url;
 
             //check if avatarURL is a base64 of any image type
-            const isAvatarBase64 = avatarUrl && avatarUrl.startsWith('data:image/');
+            const isAvatarBase64 = Boolean(avatarUrl && avatarUrl.startsWith('data:image/'));
 
-            const charData = {
+            const charData: CardData = {
                 name: perchanceChar.name || 'Unnamed Perchance Character',
                 first_mes: '',
                 tags: [],
@@ -802,7 +673,7 @@ async function downloadPerchanceCharacter(slug) {
                 personality: perchanceChar.reminderMessage || '',
                 extensions: {
                     perchance_data: {
-                        slug: slug,
+                        slug,
                         char_url: charURL,
                         uuid: perchanceChar.uuid || null,
                         avatar_url: isAvatarBase64 ? null : avatarUrl || null,
@@ -839,11 +710,10 @@ async function downloadPerchanceCharacter(slug) {
 
 /**
  * Extracts Perchance character data from a gzipped response.
- * @param {import('node-fetch').Response} result Fetch response containing gzipped character data
- * @returns {Promise<Object>} Parsed Perchance character data
- * @throws {Error} If the character data is invalid or missing required fields
+ * @param result Fetch response containing gzipped character data
+ * @throws If the character data is invalid or missing required fields
  */
-async function extractPerchanceCharacterFromGz(result) {
+async function extractPerchanceCharacterFromGz(result: Response): Promise<PerchanceCharacter> {
     const compressedBuffer = await result.arrayBuffer();
     const decompressedBuffer = zlib.gunzipSync(compressedBuffer);
 
@@ -855,7 +725,7 @@ async function extractPerchanceCharacterFromGz(result) {
     }
 
     // Parse the decompressed JSON
-    const perchanceCharData = JSON.parse(decompressedBuffer.toString());
+    const perchanceCharData: { addCharacter?: PerchanceCharacter } = JSON.parse(decompressedBuffer.toString());
 
     if (!perchanceCharData?.addCharacter) {
         console.error('Perchance character data is missing addCharacter field', perchanceCharData);
@@ -865,12 +735,11 @@ async function extractPerchanceCharacterFromGz(result) {
     return perchanceCharData.addCharacter;
 }
 
-/** * Fetches the avatar from Perchance URL or uses a default avatar if not available.
- * @param {string} avatarUrl URL of the avatar
- * @param {boolean} isAvatarBase64 Flag indicating if the avatar URL is a base64 string
- * @returns {Promise<Buffer>} Buffer containing the avatar image
+/**
+ * Fetches the avatar from Perchance URL or uses a default avatar if not available.
+ * @param isAvatarBase64 Flag indicating if the avatar URL is a base64 string
  */
-async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
+async function fetchPerchanceAvatar(avatarUrl: string | undefined, isAvatarBase64: boolean): Promise<Buffer> {
     const defaultAvatarPath = path.join(serverDirectory, DEFAULT_AVATAR_PATH);
     const defaultAvatarBuffer = fs.readFileSync(defaultAvatarPath);
 
@@ -924,26 +793,17 @@ async function fetchPerchanceAvatar(avatarUrl, isAvatarBase64) {
     return defaultAvatarBuffer;
 }
 
-/**
- * @param {String} url
- * @returns {String | null } UUID of the character
- */
-function getUuidFromUrl(url) {
+/** @returns UUID of the character */
+function getUuidFromUrl(url: string): string | null {
     // Extract UUID from URL
     const uuidRegex = /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/;
     const matches = url.match(uuidRegex);
 
-    // Check if UUID is found
-    const uuid = matches ? matches[0] : null;
-    return uuid;
+    return matches?.[0] ?? null;
 }
 
-/**
- * Filter to get the domain host of a url instead of a blanket string search.
- * @param {String} url URL to strip
- * @returns {String} Domain name
- */
-export function getHostFromUrl(url) {
+/** Filter to get the domain host of a url instead of a blanket string search. */
+export function getHostFromUrl(url: string): string {
     try {
         const urlObj = new URL(url);
         return urlObj.hostname;
@@ -952,20 +812,13 @@ export function getHostFromUrl(url) {
     }
 }
 
-/**
- * Checks if host is part of generic download source whitelist.
- * @param {String} host Host to check
- * @returns {boolean} If the host is on the whitelist.
- */
-export function isHostWhitelisted(host) {
+/** Checks if host is part of generic download source whitelist. */
+export function isHostWhitelisted(host: string): boolean {
     return WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES.includes(host);
 }
 
-/**
- * Keep existing attachment names unless they exceed the Latin-1 range of HTTP headers.
- * @param {string} name
- */
-function attachmentName(name) {
+/** Keep existing attachment names unless they exceed the Latin-1 range of HTTP headers. */
+function attachmentName(name: string) {
     if (!/[\u0100-\u{10FFFF}]/u.test(name)) {
         return `filename="${name}"`;
     }
@@ -975,14 +828,8 @@ function attachmentName(name) {
     return `filename*=UTF-8''${encoded}`;
 }
 
-/**
- * The browser chooses the importer by the custom header and the file extension.
- * @param {import('../routing.js').Context} c
- * @param {ImportedFile} file
- * @param {string} type
- * @param {string} [fileName]
- */
-function sendImport(c, file, type, fileName = file.fileName) {
+/** The browser chooses the importer by the custom header and the file extension. */
+function sendImport(c: Context, file: ImportedFile, type: ImportType, fileName: string = file.fileName) {
     let contentType = file.fileType || 'application/octet-stream';
     // Match the charset Express added when setting a provider's media type.
     if (/^(text\/|application\/(javascript|json))/.test(contentType) && !/;\s*charset\s*=/.test(contentType)) {
@@ -998,15 +845,15 @@ function sendImport(c, file, type, fileName = file.fileName) {
 export const router = createRouter();
 
 router.post('/importurl', async (c) => {
-    const url = getBody(c).url;
+    const url = getBody<'POST /api/content/importurl'>(c).url;
     if (!url) {
         return sendStatus(c, 400);
     }
 
     try {
         const host = getHostFromUrl(url);
-        let result;
-        let type = 'character';
+        let result: ImportedFile | null;
+        let type: ImportType = 'character';
 
         const isChub = host.includes('chub.ai') || host.includes('characterhub.org');
         const isJannyContent = host.includes('janitorai');
@@ -1084,13 +931,13 @@ router.post('/importurl', async (c) => {
 });
 
 router.post('/importuuid', async (c) => {
-    const uuid = getBody(c).url;
+    const uuid = getBody<'POST /api/content/importuuid'>(c).url;
     if (!uuid) {
         return sendStatus(c, 400);
     }
 
     try {
-        let result;
+        let result: ImportedFile | null;
 
         const isJanny = uuid.includes('_character');
         const isPygmalion = !isJanny && uuid.length == 36;

@@ -81,7 +81,7 @@ import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.ts';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
-import { checkForNewContent } from './endpoints/content-manager.js';
+import { checkForNewContent } from './endpoints/content-manager.ts';
 import { init as settingsInit } from './endpoints/settings.ts';
 import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
 import { diskCache } from './endpoints/characters.js';

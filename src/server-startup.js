@@ -25,7 +25,7 @@ import { router as chatsRouter } from './endpoints/chats.js';
 import { router as groupsRouter } from './endpoints/groups.ts';
 import { router as worldInfoRouter } from './endpoints/worldinfo.js';
 import { router as statsRouter } from './endpoints/stats.ts';
-import { router as contentManagerRouter } from './endpoints/content-manager.js';
+import { router as contentManagerRouter } from './endpoints/content-manager.ts';
 import { router as settingsRouter } from './endpoints/settings.ts';
 import { router as backgroundsRouter } from './endpoints/backgrounds.js';
 import { router as spritesRouter } from './endpoints/sprites.js';
