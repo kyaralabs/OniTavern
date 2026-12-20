@@ -9019,6 +9019,36 @@ function addAlternateGreeting(template, greeting, index, getArray, popup) {
 }
 
 /**
+ * Multipart turns every line break into CRLF, so use it only when uploading an avatar.
+ * @param {FormData} formData
+ * @param {Character} character
+ */
+function characterEditBody(formData, character) {
+    const data = character?.data;
+    const greetings = Array.isArray(data?.alternate_greetings) ? data.alternate_greetings : [];
+    const avatar = formData.get('avatar');
+    if (avatar instanceof File && avatar.name) {
+        formData.delete('alternate_greetings');
+        for (const greeting of greetings) {
+            formData.append('alternate_greetings', greeting);
+        }
+        return formData;
+    }
+
+    formData.delete('avatar');
+    const fields = Object.fromEntries(formData);
+    // Textareas show LF even for cards with CRLF or mixed endings. Reuse unchanged text verbatim.
+    for (const [key, value] of Object.entries(fields)) {
+        const original = key === 'depth_prompt_prompt' ? data?.extensions?.depth_prompt?.prompt : data?.[key];
+        const text = key === 'tags' && Array.isArray(original) ? original.join(', ') : original;
+        if (typeof text === 'string' && text.replace(/\r\n?/g, '\n') === value) {
+            fields[key] = original;
+        }
+    }
+    return JSON.stringify({ ...fields, alternate_greetings: greetings });
+}
+
+/**
  * Creates or edits a character based on the form data.
  * @param {Event} [e] Event that triggered the function call.
  */
@@ -9038,8 +9068,6 @@ export async function createOrEditCharacter(e) {
         const convertedFile = await ensureImageFormatSupported(rawFile);
         formData.set('avatar', convertedFile);
     }
-
-    const headers = getRequestHeaders({ omitContentType: true });
 
     if ($('#form_create').attr('actiontype') == 'createcharacter') {
         if (String($('#character_name_pole').val()).length === 0) {
@@ -9070,7 +9098,7 @@ export async function createOrEditCharacter(e) {
 
             const fetchResult = await fetch(url, {
                 method: 'POST',
-                headers: headers,
+                headers: getRequestHeaders({ omitContentType: true }),
                 body: formData,
                 cache: 'no-cache',
             });
@@ -9169,18 +9197,12 @@ export async function createOrEditCharacter(e) {
                 url += `?crop=${encodeURIComponent(JSON.stringify(crop_data))}`;
             }
 
-            formData.delete('alternate_greetings');
             const chid = $('.open_alternate_greetings').data('chid');
-            if (characters[chid] && Array.isArray(characters[chid]?.data?.alternate_greetings)) {
-                for (const value of characters[chid].data.alternate_greetings) {
-                    formData.append('alternate_greetings', value);
-                }
-            }
-
+            const body = characterEditBody(formData, characters[chid]);
             const fetchResult = await fetch(url, {
                 method: 'POST',
-                headers: headers,
-                body: formData,
+                headers: getRequestHeaders({ omitContentType: body instanceof FormData }),
+                body,
                 cache: 'no-cache',
             });
 

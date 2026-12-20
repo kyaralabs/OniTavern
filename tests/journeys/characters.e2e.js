@@ -15,19 +15,13 @@ const CARD = JSON.parse(fs.readFileSync(CARD_FILE, 'utf8'));
  * The fields of the imported card, as they are in a card's data, except its lorebook. Other fields, which the
  * app adds, are left out.
  * @param {any} data Card data
- * @param {object} [options]
- * @param {boolean} [options.lineFeeds] Turn CRLF line breaks into LF: see the test.fail at the end
  */
-function cardFields(data, { lineFeeds = false } = {}) {
-    const fields = Object.fromEntries(
-        Object.keys(CARD.data).map((key) => [
-            key,
-            lineFeeds && typeof data[key] === 'string' ? data[key].replaceAll('\r\n', '\n') : data[key],
-        ]),
-    );
+function cardFields(data) {
+    const fields = Object.fromEntries(Object.keys(CARD.data).map((key) => [key, data[key]]));
     // Once its lorebook is imported, an export writes the book from it, with every entry setting filled in.
     delete fields.character_book;
-    fields.extensions = { talkativeness: data.extensions?.talkativeness, fav: data.extensions?.fav };
+    const { talkativeness, fav, depth_prompt } = data.extensions;
+    fields.extensions = { talkativeness, fav, depth_prompt };
     return fields;
 }
 
@@ -80,6 +74,7 @@ async function openImportedCharacter(page, importLorebook) {
     await page.locator('#rm_print_characters_block .character_select').filter({ hasText: 'Marlow' }).click();
     const lorePopup = page.locator('dialog[open]').filter({ hasText: 'This character has an embedded World/Lorebook' });
     await lorePopup.getByText(importLorebook, { exact: true }).click();
+    await expect(lorePopup).toBeHidden();
     await expect(lastMessage(page)).toHaveAttribute('ch_name', 'Marlow');
 }
 
@@ -95,7 +90,7 @@ test('an imported character can be chatted with, and exports as JSON and PNG wit
 
     const listed = page.locator('#rm_print_characters_block .character_select').filter({ hasText: 'Marlow' });
     await expect(listed).toBeVisible();
-    await expect(listed.locator('.tag')).toHaveText(['lighthouse', 'sea']);
+    await expect(listed.locator('.tag')).toHaveText(['lighthouse', 'sea spray']);
 
     // The server saved it as a PNG card, with the card's data in it.
     const savedCard = path.join(server.userDir, 'characters', 'Marlow.png');
@@ -131,7 +126,7 @@ test('an imported character can be chatted with, and exports as JSON and PNG wit
     expect(json.name).toBe('Marlow.json');
     const exported = JSON.parse(json.content.toString('utf8'));
     expect(exported).toMatchObject({ spec: 'chara_card_v3', spec_version: '3.0' });
-    expect(cardFields(exported.data, { lineFeeds: true })).toEqual(cardFields(CARD.data));
+    expect(cardFields(exported.data)).toEqual(cardFields(CARD.data));
     expect(exported.data.extensions.world).toBe("Marlow's logbook");
     const { name: bookName, entries: bookEntries } = CARD.data.character_book;
     expect(exported.data.character_book).toMatchObject({ name: bookName, entries: bookEntries });
@@ -141,25 +136,25 @@ test('an imported character can be chatted with, and exports as JSON and PNG wit
     expect(png.name).toBe('Marlow.png');
     const fromPng = JSON.parse(readCardPng(png.content));
     expect(fromPng.data).toEqual(exported.data);
+    expect(JSON.parse(readCardPng(fs.readFileSync(savedCard))).data).toEqual(exported.data);
 
     // Exporting sends no generation request.
     expect(mock.generations).toHaveLength(0);
 });
 
-// BUG: exporting a character changes its line breaks from LF to CRLF, in the export and in the saved card. Export
-// first saves the character panel (createOrEditCharacter in public/script.js) by posting the form as FormData, and
-// FormData turns every line break of a textarea into CRLF. So a card imported with "<START>\n{{user}}: ..." in its
-// example messages comes back with "<START>\r\n{{user}}: ...", although the user changed nothing. Any save of the
-// character panel does the same.
-test.fail('exporting a character the user did not change keeps its line breaks', async ({ page, server, mock }) => {
+test('export saves a multiline edit and keeps the line breaks in untouched fields', async ({ page, server, mock }) => {
     connectToMock(server, mock);
     await openConnectedApp(page);
     await importCard(page);
     await openImportedCharacter(page, 'No');
-    await expect(page.locator('#mes_example_textarea')).toHaveValue(CARD.data.mes_example);
+    const description = 'Marlow keeps the lighthouse.\nThe lamp is always lit.';
+    await page.locator('#description_textarea').fill(description);
 
     const exported = JSON.parse((await exportCharacter(page, 'json')).content.toString('utf8'));
-    // What it exports today, so that the test fails only on the line breaks.
-    expect(exported.data.mes_example).toBe(CARD.data.mes_example.replaceAll('\n', '\r\n'));
-    expect(exported.data.mes_example).toBe(CARD.data.mes_example);
+    const saved = JSON.parse(readCardPng(fs.readFileSync(path.join(server.userDir, 'characters', 'Marlow.png'))));
+    for (const card of [exported, saved]) {
+        expect(card.description).toBe(description);
+        expect(card.mes_example).toBe(CARD.data.mes_example);
+        expect(cardFields(card.data)).toEqual({ ...cardFields(CARD.data), description });
+    }
 });
