@@ -345,10 +345,6 @@ export class ByafParser {
         characterName: string,
         chatBackgrounds: Array<ByafChatBackground>,
     ): string {
-        const chatStartDate =
-            scenario?.messages?.length == 0
-                ? new Date().toISOString()
-                : scenario?.messages?.filter((m) => 'createdAt' in m)[0].createdAt;
         const chatBackground =
             chatBackgrounds.find((bg) => bg.paths.includes(scenario?.backgroundImage || ''))?.name || '';
 
@@ -378,8 +374,17 @@ export class ByafParser {
                 },
             },
         ];
+        const messages = scenario?.messages;
+        const userMessages = messages?.filter((msg) => msg.type === 'human');
+        const characterMessages = messages?.filter((msg) => msg.type === 'ai');
         const greeting = scenario?.firstMessages?.[0]?.text;
-        if (scenario?.firstMessages?.length && scenario.firstMessages.length > 0 && greeting) {
+        if (greeting) {
+            // AI messages store their creation dates on the individual outputs.
+            const chatStartDate =
+                messages?.length === 0
+                    ? new Date().toISOString()
+                    : (messages?.find((m) => 'createdAt' in m)?.createdAt ??
+                      characterMessages?.[0]?.outputs[0]?.createdAt);
             chat.push({ name: characterName, is_user: false, send_date: chatStartDate, mes: greeting });
         }
 
@@ -403,8 +408,6 @@ export class ByafParser {
             });
         }
 
-        const userMessages = scenario?.messages?.filter((msg) => msg.type === 'human');
-        const characterMessages = scenario?.messages?.filter((msg) => msg.type === 'ai');
         // Some older Backyard AI chats group messages by speaker. Interleave them only when
         // both speakers have the same number of messages. Otherwise preserve the archive order.
         if (userMessages && characterMessages && userMessages.length === characterMessages.length) {
@@ -412,8 +415,8 @@ export class ByafParser {
                 appendMessage(userMessages[i]);
                 appendMessage(characterMessages[i]);
             }
-        } else if (scenario?.messages) {
-            for (const message of scenario.messages) {
+        } else if (messages) {
+            for (const message of messages) {
                 appendMessage(message);
             }
         } else {
