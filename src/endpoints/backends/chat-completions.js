@@ -377,7 +377,7 @@ async function sendClaudeRequest(request, c) {
             fixThinkingPrefill = true;
             const minThinkTokens = 1024;
             if (requestBody.max_tokens <= minThinkTokens) {
-                const newValue = requestBody.max_tokens + minThinkTokens;
+                const newValue = Number(requestBody.max_tokens) + minThinkTokens;
                 console.warn(color.yellow(`Claude thinking requires a minimum of ${minThinkTokens} response tokens.`));
                 console.info(color.blue(`Increasing response length to ${newValue}.`));
                 requestBody.max_tokens = newValue;
