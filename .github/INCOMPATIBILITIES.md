@@ -81,6 +81,8 @@ If a damaged record prevents a text export, `POST /api/chats/export` returns 400
 
 `POST /api/groups/all` now counts chats with numeric IDs in `chat_size` and `date_last_chat`. SillyTavern skipped those files, so older groups could look smaller or less active. Keep using numeric or string IDs. Existing group files need no changes.
 
+For Custom connections, `POST /api/backends/chat-completions/status` now logs `Invalid URL` when `custom_url` is missing or null, just as it does for an empty string. The HTTP response is unchanged. Set `custom_url` to the provider’s base URL.
+
 If an embedding provider returns invalid JSON, `POST /api/vector/insert`, `POST /api/vector/query` and `POST /api/vector/query-multi` now return 500 and keep saved vectors. SillyTavern could delete a healthy index and redirect the request with 307. Retry once the provider recovers. To rebuild missing chat vectors, use **Vector Storage → Vectorize All**.
 
 When a visitor leaves (Stop, or a closed tab) while `POST /api/sd/generate`, `/api/sd/comfy/generate` or `/api/sd/comfyrunpod/generate` waits for a picture, and the image host does not answer the request to stop, the server prints a warning and goes on. SillyTavern stopped. A visitor who leaves while `/api/sd/generate` asks the web UI for its options gets no picture started, where SillyTavern started one that nobody waited for. A visitor who leaves before RunPod gives the job its id gets that job cancelled once the id comes, and the server does not ask for its picture. SillyTavern asked RunPod to cancel the job `undefined` and let the real job run.
