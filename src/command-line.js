@@ -5,7 +5,7 @@ import yargs from 'yargs/yargs';
 import { hideBin } from 'yargs/helpers';
 import envPaths from 'env-paths';
 import { color, getConfigValue, stringToBool } from './util.js';
-import { initConfig } from './config-init.js';
+import { initConfig } from './config-init.ts';
 
 /**
  * @typedef {object} CommandLineArguments Parsed command line arguments

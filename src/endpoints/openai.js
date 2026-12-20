@@ -10,7 +10,7 @@ import {
     POLLINATIONS_ENDPOINT,
     SILICONFLOW_ENDPOINT,
     ZAI_ENDPOINT,
-} from '../constants.js';
+} from '../constants.ts';
 
 export const router = createRouter(['/custom']);
 

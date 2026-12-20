@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 import { setAdditionalHeadersByType } from '../../additional-headers.ts';
-import { TEXTGEN_TYPES } from '../../constants.js';
+import { TEXTGEN_TYPES } from '../../constants.ts';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 
 export const router = createRouter();

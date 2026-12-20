@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { SETTINGS_FILE } from './constants.js';
+import type { UserDirectoryList } from './users.js';
+import { SETTINGS_FILE } from './constants.ts';
 import { generateTimestamp, removeOldBackups } from './util.js';
 
-/** @param {string} handle */
-export function getSettingsBackupFilePrefix(handle) {
+export function getSettingsBackupFilePrefix(handle: string) {
     return `settings_${handle}_`;
 }
 
@@ -13,21 +13,19 @@ export function getSettingsBackupFilePrefix(handle) {
 // the numbered copies, and compare the numbers as numbers so 10 comes after 9.
 const byNumber = new Intl.Collator('en', { numeric: true });
 
-/**
- * @param {string} a
- * @param {string} b
- */
-function compareNames(a, b) {
+function compareNames(a: string, b: string) {
     return byNumber.compare(path.parse(a).name, path.parse(b).name);
 }
 
 /**
- * @param {string} directory Backup directory
- * @param {string} handle User handle
- * @param {string[]} [files] Entries already read when making a backup
- * @returns {{ name: string, date: number, size: number }[]} The user's settings snapshots, newest first
+ * Lists the user's settings snapshots, newest first.
+ * @param files Entries already read when making a backup.
  */
-export function listSnapshots(directory, handle, files = fs.readdirSync(directory)) {
+export function listSnapshots(
+    directory: string,
+    handle: string,
+    files: string[] = fs.readdirSync(directory),
+): { name: string; date: number; size: number }[] {
     const prefix = getSettingsBackupFilePrefix(handle);
     return files
         .filter((name) => name.startsWith(prefix))
@@ -38,12 +36,12 @@ export function listSnapshots(directory, handle, files = fs.readdirSync(director
         .sort((a, b) => b.date - a.date || compareNames(b.name, a.name));
 }
 
-/**
- * @param {{root: string, backups: string}} directories User directories
- * @param {string} handle User handle
- * @param {boolean} preventDuplicates Skip an automatic backup if the latest snapshot already holds these settings
- */
-export function backupUserSettings({ root, backups }, handle, preventDuplicates) {
+/** @param preventDuplicates Skip an automatic backup if the latest snapshot already holds these settings */
+export function backupUserSettings(
+    { root, backups }: Pick<UserDirectoryList, 'root' | 'backups'>,
+    handle: string,
+    preventDuplicates: boolean,
+) {
     const source = path.join(root, SETTINGS_FILE);
     if (!fs.existsSync(source)) {
         return;
@@ -73,7 +71,8 @@ export function backupUserSettings({ root, backups }, handle, preventDuplicates)
             fs.copyFileSync(source, path.join(backups, name), fs.constants.COPYFILE_EXCL);
             break;
         } catch (error) {
-            if (error.code !== 'EEXIST' || !Number.isSafeInteger(next)) throw error;
+            const exists = typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST';
+            if (!exists || !Number.isSafeInteger(next)) throw error;
             next++;
         }
     }

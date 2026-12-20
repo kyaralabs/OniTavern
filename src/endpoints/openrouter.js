@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import mime from 'mime-types';
 import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
-import { OPENROUTER_HEADERS } from '../constants.js';
+import { OPENROUTER_HEADERS } from '../constants.ts';
 
 export const router = createRouter();
 const API_OPENROUTER = 'https://openrouter.ai/api/v1';

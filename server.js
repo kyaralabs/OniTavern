@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Must stay first, so that an unsupported Node version exits before anything else loads.
 import './src/node-version.js';
-import { CommandLineParser } from './src/command-line.js';
 import { serverDirectory } from './src/server-directory.js';
+
+// Older Node versions cannot load the TypeScript modules used by the command-line parser.
+const { CommandLineParser } = await import('./src/command-line.js');
 
 console.log(
     `Node version: ${process.version}. Running in ${process.env.NODE_ENV} environment. Server directory: ${serverDirectory}`,

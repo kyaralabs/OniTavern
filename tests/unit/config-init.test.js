@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, vi, test } from 'vitest';
-import { addMissingConfigValues } from '../../src/config-init.js';
+import { addMissingConfigValues } from '../../src/config-init.ts';
 
 const oldEnvKey = 'SILLYTAVERN_DISABLETHUMBNAILS';
 const newEnvKey = 'SILLYTAVERN_THUMBNAILS_ENABLED';

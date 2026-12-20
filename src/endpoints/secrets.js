@@ -5,7 +5,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { color, getConfigValue, uuidv4 } from '../util.js';
-import { SETTINGS_FILE } from '../constants.js';
+import { SETTINGS_FILE } from '../constants.ts';
 
 export const SECRETS_FILE = 'secrets.json';
 

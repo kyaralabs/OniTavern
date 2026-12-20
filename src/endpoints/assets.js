@@ -6,7 +6,7 @@ import mime from 'mime-types';
 import sanitize from 'sanitize-filename';
 import fetch from 'node-fetch';
 
-import { UNSAFE_EXTENSIONS } from '../constants.js';
+import { UNSAFE_EXTENSIONS } from '../constants.ts';
 import { createRouter, getBody, getQuery, getUser, send, sendStatus } from '../routing.js';
 import { clientRelativePath, isValidUrl, uuidv4 } from '../util.js';
 import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';

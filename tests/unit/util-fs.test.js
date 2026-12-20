@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getImages } from '../../src/util';
-import { MEDIA_REQUEST_TYPE } from '../../src/constants';
+import { MEDIA_REQUEST_TYPE } from '../../src/constants.ts';
 
 describe('getImages', () => {
     let tmpDir;

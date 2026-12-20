@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { backupUserSettings, listSnapshots } from '../../src/settings-snapshots.js';
+import { backupUserSettings, listSnapshots } from '../../src/settings-snapshots.ts';
 
 const stem = 'settings_mira_20260430-121314';
 let root;

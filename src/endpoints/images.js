@@ -5,7 +5,7 @@ import { Buffer } from 'node:buffer';
 import sanitize from 'sanitize-filename';
 
 import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.js';
-import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.js';
+import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.ts';
 import { createRouter, decodeParam, getBody, getUser, requestPath, send, sendStatus } from '../routing.js';
 
 /**

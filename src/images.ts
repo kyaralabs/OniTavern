@@ -8,7 +8,7 @@ import { Buffer } from 'node:buffer';
 import sharp, { type Sharp } from 'sharp';
 import * as BMP from 'bmp-ts';
 
-import { AVATAR_HEIGHT, AVATAR_WIDTH } from './constants.js';
+import { AVATAR_HEIGHT, AVATAR_WIDTH } from './constants.ts';
 
 /** The most pixels a picture can have: 16383 × 16383, which is also the limit of sharp itself. */
 const MAX_PIXELS = 16383 * 16383;

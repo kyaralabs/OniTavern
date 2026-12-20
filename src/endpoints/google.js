@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
-import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.js';
+import { GEMINI_SAFETY, VERTEX_SAFETY } from '../constants.ts';
 import { getConfigValue, trimTrailingSlash } from '../util.js';
 
 const API_MAKERSUITE = 'https://generativelanguage.googleapis.com';

@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 import type { UserDirectoryList } from '../users.js';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
-import { TEXTGEN_TYPES } from '../constants.js';
+import { TEXTGEN_TYPES } from '../constants.ts';
 
 /** Set keep to leave the model loaded in memory. */
 export async function getOllamaBatchVector(

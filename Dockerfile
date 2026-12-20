@@ -23,8 +23,7 @@ RUN \
   echo "*** Install npm packages ***" && \
   npm ci --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts && npm cache clean --force
 
-# Create config directory and link config.yaml. Added hardcoded dirs(constants.js?)
-# that must be present for Non-Root Mode and volumeless docker runs.
+# Create writable directories for non-root runs without mounted volumes.
 RUN \
   rm -f "config.yaml" || true && \
   mkdir -p config data backups && \

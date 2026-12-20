@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import { orderedEmbeddings } from './embeddings.ts';
 import type { UserDirectoryList } from '../users.js';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
-import { OPENROUTER_HEADERS } from '../constants.js';
+import { OPENROUTER_HEADERS } from '../constants.ts';
 
 const SOURCES = {
     togetherai: {

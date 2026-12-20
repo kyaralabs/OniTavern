@@ -1,3 +1,5 @@
+import type { User } from './users.js';
+
 export const PUBLIC_DIRECTORIES = {
     images: 'public/img/',
     backups: 'backups/',
@@ -7,18 +9,15 @@ export const PUBLIC_DIRECTORIES = {
 
 export const SETTINGS_FILE = 'settings.json';
 
-/**
- * @type {import('./users.js').UserDirectoryList}
- * @readonly
- * @enum {string}
- */
 export const USER_DIRECTORY_TEMPLATE = Object.freeze({
     root: '',
     thumbnails: 'thumbnails',
     thumbnailsBg: 'thumbnails/bg',
     thumbnailsAvatar: 'thumbnails/avatar',
     thumbnailsPersona: 'thumbnails/persona',
+    /** World info files. */
     worlds: 'worlds',
+    /** The user's public data. */
     user: 'user',
     avatars: 'User Avatars',
     userImages: 'user/images',
@@ -38,11 +37,7 @@ export const USER_DIRECTORY_TEMPLATE = Object.freeze({
     reasoning: 'reasoning',
 });
 
-/**
- * @type {import('./users.js').User}
- * @readonly
- */
-export const DEFAULT_USER = Object.freeze({
+export const DEFAULT_USER: Readonly<User> = Object.freeze({
     handle: 'default-user',
     name: 'User',
     created: Date.now(),
@@ -302,11 +297,8 @@ export const OPENAI_REASONING_EFFORT_MAP = {
     min: 'minimal',
 };
 
-/**
- * Models that only accept a single fixed reasoning effort value.
- * @type {Record<string, string>}
- */
-export const OPENAI_FIXED_REASONING_EFFORT = {
+/** Models that only accept a single fixed reasoning effort value. */
+export const OPENAI_FIXED_REASONING_EFFORT: Record<string, string> = {
     'gpt-5.3-chat-latest': 'medium',
 };
 

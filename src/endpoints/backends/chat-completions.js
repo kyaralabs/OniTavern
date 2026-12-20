@@ -22,7 +22,7 @@ import {
     MINIMAX_ENDPOINT,
     ZAI_ENDPOINT,
     POLLINATIONS_ENDPOINT,
-} from '../../constants.js';
+} from '../../constants.ts';
 import {
     disconnectSignal,
     forwardFetchResponse,

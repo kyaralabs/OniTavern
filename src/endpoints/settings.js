@@ -5,9 +5,9 @@ import _ from 'lodash';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
 
-import { SETTINGS_FILE } from '../constants.js';
+import { SETTINGS_FILE } from '../constants.ts';
 import { getConfigValue } from '../util.js';
-import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.js';
+import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.js';
 import { validateFileName } from '../middleware/validateFileName.js';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';

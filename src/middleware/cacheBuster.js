@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { DEFAULT_USER } from '../constants.js';
+import { DEFAULT_USER } from '../constants.ts';
 import { getConfigValue } from '../util.js';
 
 /**
