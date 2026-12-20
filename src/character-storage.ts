@@ -145,7 +145,7 @@ export async function readCharacterData(inputFile: string): Promise<string> {
 /**
  * Writes the character card to the specified image file. Throws if the card cannot be written.
  * @param inputFile Path to the image or an image buffer from an archive
- * @param outputFile Target image name without the extension
+ * @param outputFile Target image filename, including the PNG extension
  * @param options Crop a new picture or reuse the stored card image.
  */
 export async function writeCharacterData(
@@ -202,7 +202,9 @@ export async function writeCharacterData(
 
     const outputImage =
         stored && typeof inputFile === 'string' ? await writeStoredImage(inputFile, data) : await writeInputImage();
-    const outputImagePath = path.join(user.directories.characters, `${outputFile}.png`);
+    // Keep the exact name on edits. Edit requests can also supply a name without the PNG suffix.
+    const filename = outputFile.toLowerCase().endsWith('.png') ? outputFile : `${outputFile}.png`;
+    const outputImagePath = path.join(user.directories.characters, filename);
 
     writeFileAtomicSync(outputImagePath, outputImage);
     diskCache.schedulePruning();
