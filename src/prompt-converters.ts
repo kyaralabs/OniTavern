@@ -302,14 +302,17 @@ export function convertClaudeMessages(
                 j++;
             }
 
-            // Move the images
-            if (j >= turns.length) {
-                // If there is no user message after the assistant message, add a new one
-                turns.splice(i + 1, 0, { role: 'user', content: [] });
+            // All trailing assistant turns share the same new user turn.
+            if (j === turns.length) {
+                turns.push({ role: 'user', content: [] });
             }
 
             turns[j].content.push(...turns[i].content.filter((c) => c.type === 'image'));
             turns[i].content = turns[i].content.filter((c) => c.type !== 'image');
+            if (turns[i].content.length === 0) {
+                turns.splice(i, 1);
+                i--;
+            }
         }
     }
 
@@ -550,32 +553,25 @@ export function convertGooglePrompt(
             });
         }
 
-        // merge consecutive messages with the same role
-        if (index > 0 && message.role === contents[contents.length - 1].role) {
+        // Keep signed parts intact and in order when merging consecutive turns.
+        const previous = contents.at(-1);
+        if (previous && message.role === previous.role) {
+            const target = previous.parts;
             parts.forEach((part) => {
-                if (part.text) {
-                    const textPart = contents[contents.length - 1].parts.find((p) => typeof p.text === 'string');
+                if (part.thoughtSignature || part.inlineData || part.functionCall || part.functionResponse) {
+                    target.push(part);
+                } else if (part.text) {
+                    const lastSigned = target.findLastIndex((p) => p.thoughtSignature);
+                    const textPart = target.find((p, i) => i > lastSigned && typeof p.text === 'string');
                     if (textPart) {
                         textPart.text += '\n\n' + part.text;
                     } else {
-                        contents[contents.length - 1].parts.push(part);
+                        target.push(part);
                     }
-                }
-                if (
-                    part.inlineData ||
-                    part.functionCall ||
-                    part.functionResponse ||
-                    part.thoughtSignature ||
-                    part.mediaResolution
-                ) {
-                    contents[contents.length - 1].parts.push(part);
                 }
             });
         } else {
-            contents.push({
-                role: message.role,
-                parts: parts,
-            });
+            contents.push({ role: message.role, parts });
         }
     });
 

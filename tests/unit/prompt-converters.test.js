@@ -840,6 +840,31 @@ describe('convertClaudeMessages', () => {
         expect(assistantImages).toHaveLength(0);
     });
 
+    test('moves images from trailing assistant messages into one new user turn', () => {
+        const image = (data) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${data}` } });
+        const messages = [
+            { role: 'assistant', content: [{ type: 'text', text: 'First' }, image('AAAA')] },
+            { role: 'assistant', content: [image('BBBB')] },
+            { role: 'assistant', content: 'Last' },
+        ];
+        const result = mod.convertClaudeMessages(messages, '', false, false, names);
+        expect(result.messages).toMatchObject([
+            { role: 'assistant', content: [{ text: 'First' }, { text: 'Last' }] },
+            { role: 'user', content: [{ source: { data: 'AAAA' } }, { source: { data: 'BBBB' } }] },
+        ]);
+    });
+
+    test('moving the only image leaves no empty assistant turn', () => {
+        const messages = [
+            { role: 'assistant', content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] },
+            { role: 'user', content: 'Describe this' },
+        ];
+        const result = mod.convertClaudeMessages(messages, '', false, false, names);
+        expect(result.messages).toMatchObject([
+            { role: 'user', content: [{ text: 'Describe this' }, { source: { data: 'AAAA' } }] },
+        ]);
+    });
+
     test('adds prefill as trailing assistant message', () => {
         const messages = [{ role: 'user', content: 'Hello' }];
         const result = mod.convertClaudeMessages(messages, 'Sure, I will ', false, false, names);
@@ -951,6 +976,27 @@ describe('convertGooglePrompt', () => {
         ];
         const result = mod.convertGooglePrompt(messages, 'gemini-2.0-flash', false, names);
         expect(result.contents.filter((c) => c.role === 'user')).toHaveLength(1);
+    });
+
+    test('keeps each signed part with its original text when combining model turns', () => {
+        const messages = [
+            { role: 'assistant', content: 'Before' },
+            { role: 'assistant', content: 'First', signature: 'one' },
+            { role: 'assistant', content: 'Second', signature: 'two' },
+            { role: 'assistant', content: 'After' },
+        ];
+        const result = mod.convertGooglePrompt(messages, 'gemini-2.5-pro', false, names);
+        expect(result.contents).toEqual([
+            {
+                role: 'model',
+                parts: [
+                    { text: 'Before' },
+                    { text: 'First', thoughtSignature: 'one' },
+                    { text: 'Second', thoughtSignature: 'two' },
+                    { text: 'After' },
+                ],
+            },
+        ]);
     });
 
     for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']) {
