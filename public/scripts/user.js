@@ -2,7 +2,7 @@ import { getRequestHeaders } from '../script.js';
 import { POPUP_RESULT, POPUP_TYPE, callGenericPopup } from './popup.js';
 import { canViewSecrets } from './secrets.js';
 import { renderTemplateAsync } from './templates.js';
-import { ensureImageFormatSupported, getBase64Async, humanFileSize } from './utils.js';
+import { ensureImageFormatSupported, getBase64Async, humanFileSize, showRequestSizeError } from './utils.js';
 
 /**
  * @type {import('../../src/users.js').UserViewModel} Logged in user
@@ -805,6 +805,7 @@ async function changeAvatar(handle, avatar) {
         });
 
         if (!response.ok) {
+            if (await showRequestSizeError(response, 'Failed to change avatar')) return;
             const data = await response.json();
             toastr.error(data.error || 'Unknown error', 'Failed to change avatar');
             return;

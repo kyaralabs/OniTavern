@@ -53,6 +53,38 @@ describe('POST /api/avatars/upload', () => {
     /** @returns {string[]} Uploaded files that the server has not removed */
     const leftUploads = () => fs.readdirSync(path.join(dataRoot, '_uploads'));
 
+    test.each(['/api/users/login', '/api/ping', '/api/settings/save'])(
+        'even a single avatar is refused on %s',
+        async (endpoint) => {
+            const form = new FormData();
+            form.set('avatar', new Blob(['image']), 'avatar.png');
+            const response = await api.post(endpoint, form);
+            expect(response.status).toBe(400);
+            expect(await response.text()).toBe('This route does not accept files.');
+            expect(leftUploads()).toEqual([]);
+        },
+    );
+
+    test('several small form fields share the request limit', async () => {
+        const form = new FormData();
+        const field = 'x'.repeat(4 * 1024 * 1024);
+        form.set('first', field);
+        form.set('second', field);
+        const response = await api.post('/api/ping', form);
+        expect(response.status).toBe(413);
+        expect(await response.text()).toBe('Multipart form exceeds the 8 MiB limit.');
+    });
+
+    test('an oversized avatar leaves no partial upload', async () => {
+        const chunk = new Blob([new Uint8Array(1024 * 1024)]);
+        const form = new FormData();
+        form.set('avatar', new Blob([...Array(32).fill(chunk), '!']), 'large.png');
+        const response = await api.post('/API/Avatars//Upload/?crop={}', form);
+        expect(response.status).toBe(413);
+        expect(await response.text()).toBe('Uploaded file exceeds the 32 MiB limit.');
+        expect(leftUploads()).toEqual([]);
+    });
+
     /** @returns {import('sharp').Sharp} A 60×40 picture */
     const picture = () => sharp({ create: { width: 60, height: 40, channels: 3, background: '#4080c0' } });
 

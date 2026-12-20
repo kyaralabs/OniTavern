@@ -28,6 +28,8 @@ import {
     equalsIgnoreCaseAndAccents,
     getSanitizedFilename,
     parseJsonFile,
+    RequestSizeError,
+    showRequestSizeError,
     waitUntilCondition,
 } from './utils.js';
 
@@ -378,6 +380,9 @@ class PresetManager {
         });
 
         if (!response.ok) {
+            if (await showRequestSizeError(response, t`Preset could not be saved`)) {
+                throw new RequestSizeError('Preset could not be saved');
+            }
             toastr.error(
                 t`Check the server connection and reload the page to prevent data loss.`,
                 t`Preset could not be saved`,
@@ -410,6 +415,7 @@ class PresetManager {
             await this.savePreset(newName);
             await this.deletePreset(oldName);
         } catch (error) {
+            if (error instanceof RequestSizeError) throw error;
             toastr.error(
                 t`Check the server connection and reload the page to prevent data loss.`,
                 t`Preset could not be renamed`,
@@ -916,10 +922,15 @@ export async function initPresetManager() {
         const name = data?.name ?? fileName;
         data.name = name;
 
-        await presetManager.savePreset(name, data);
+        e.target.value = null;
+        try {
+            await presetManager.savePreset(name, data);
+        } catch (error) {
+            if (error instanceof RequestSizeError) return;
+            throw error;
+        }
         const successToast = !presetManager.isAdvancedFormatting() ? t`Preset imported` : t`Template imported`;
         toastr.success(successToast);
-        e.target.value = null;
     });
 
     $(document).on('click', '[data-preset-manager-delete]', async function () {
@@ -1033,10 +1044,14 @@ export async function initPresetManager() {
             return;
         }
 
+        e.target.value = null;
         const data = await parseJsonFile(file);
         const fileName = file.name.replace('.json', '');
-        await PresetManager.performMasterImport(data, fileName);
-        e.target.value = null;
+        try {
+            await PresetManager.performMasterImport(data, fileName);
+        } catch (error) {
+            if (!(error instanceof RequestSizeError)) throw error;
+        }
     });
 
     $('#af_master_export').on('click', async () => {

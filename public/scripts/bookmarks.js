@@ -42,7 +42,7 @@ import { renderTemplateAsync } from './templates.js';
 import { compressRequest } from './request-compression.js';
 import { t } from './i18n.js';
 
-import { getUniqueName, isTrueBoolean, uuidv4 } from './utils.js';
+import { getUniqueName, isTrueBoolean, showRequestSizeError, uuidv4 } from './utils.js';
 
 const bookmarkNameToken = 'Checkpoint #';
 
@@ -236,11 +236,10 @@ export async function createBranch(mesId, { swipeId = null } = {}) {
         return;
     }
 
-    if (selected_group) {
-        await saveGroupBookmarkChat(selected_group, name, newMetadata, mesId, branchChatSnapshot);
-    } else {
-        await saveChat({ chatName: name, withMetadata: newMetadata, mesId, chatData: branchChatSnapshot });
-    }
+    const saved = selected_group
+        ? await saveGroupBookmarkChat(selected_group, name, newMetadata, mesId, branchChatSnapshot)
+        : await saveChat({ chatName: name, withMetadata: newMetadata, mesId, chatData: branchChatSnapshot });
+    if (!saved) return;
     // append to branches list if it exists
     // otherwise create it
     if (typeof lastMes.extra !== 'object') {
@@ -291,13 +290,11 @@ export async function createNewBookmark(mesId, { forceName = null } = {}) {
     const mainChat = selected_group ? groups?.find((x) => x.id == selected_group)?.chat_id : characters[this_chid].chat;
     // Mint a fresh integrity slug so the checkpoint is distinguishable from its parent (#5942)
     const newMetadata = { main_chat: mainChat, integrity: uuidv4() };
+    const saved = selected_group
+        ? await saveGroupBookmarkChat(selected_group, name, newMetadata, mesId)
+        : await saveChat({ chatName: name, withMetadata: newMetadata, mesId });
+    if (!saved) return null;
     await saveItemizedPrompts(name);
-
-    if (selected_group) {
-        await saveGroupBookmarkChat(selected_group, name, newMetadata, mesId);
-    } else {
-        await saveChat({ chatName: name, withMetadata: newMetadata, mesId });
-    }
 
     lastMes.extra.bookmark_link = name;
 
@@ -449,6 +446,7 @@ export async function convertSoloToGroupChat() {
     const createChatResponse = await fetch('/api/chats/group/save', createChatRequest);
 
     if (!createChatResponse.ok) {
+        if (await showRequestSizeError(createChatResponse, t`Group chat creation unsuccessful`)) return;
         console.error('Group chat creation unsuccessful');
         toastr.error('Group chat creation unsuccessful');
         return;

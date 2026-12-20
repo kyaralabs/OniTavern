@@ -23,6 +23,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Image Generation supports Automatic1111 / Forge, SD.Next, standard ComfyUI, OpenAI, Google, OpenRouter and NanoGPT. Video generation is gone. Saved images and videos still display.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.
+- Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
 - The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
 - The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
 - MovingUI and saved panel layouts are gone. Panels and the character sprite use the default layout.

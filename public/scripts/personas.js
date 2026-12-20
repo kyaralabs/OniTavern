@@ -50,6 +50,7 @@ import {
     resolveAvatarData,
     findPersona,
     escapeHtml,
+    showRequestSizeError,
 } from './utils.js';
 import { debounce_timeout } from './constants.js';
 import { FILTER_TYPES, FilterHelper } from './filters.js';
@@ -388,6 +389,7 @@ async function uploadUserAvatar(url, name) {
     });
 
     if (!response.ok) {
+        await showRequestSizeError(response, t`Failed to upload avatar`);
         throw new Error(`Failed to upload avatar: ${response.statusText}`);
     }
 
@@ -463,6 +465,8 @@ async function changeUserAvatar(e) {
         }
 
         await getUserAvatars(true, dataPath || overwriteName);
+    } else {
+        await showRequestSizeError(response, t`Failed to upload avatar`);
     }
 
     // Will allow to select the same file twice in a row
@@ -2183,6 +2187,7 @@ async function uploadPersonaAvatar(avatarId, base64Data, { resizePrompt = false 
         });
 
         if (!uploadResponse.ok) {
+            if (await showRequestSizeError(uploadResponse, t`Failed to upload avatar`)) return false;
             throw new Error(`Upload failed: ${uploadResponse.statusText}`);
         }
 

@@ -11,13 +11,14 @@
  * @typedef {object} AcceptedDifference
  * @property {string} reason Why the working tree answers differently, and who decided
  * @property {RegExp} routes Matches the requests it is for, written as `POST /api/characters/rename`
- * @property {(reference: import('./util/describe.js').Description, candidate: import('./util/describe.js').Description, request: { path: string, headers: Record<string, string> }) => void} settle
+ * @property {(reference: import('./util/describe.js').Description, candidate: import('./util/describe.js').Description, request: { path: string, headers: Record<string, string>, body?: Buffer }) => void} settle
  * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
 import { STATUS_CODES } from 'node:http';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 
 // Leave these unset in the route probes. Only null entries may differ in the reference response.
@@ -98,6 +99,52 @@ function adjustJsonLength(reference, before) {
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
+    {
+        reason: 'Ping now refuses the test body one byte over the default limit even when gzip makes it fit on the wire.',
+        routes: /^POST \/api\/ping$/,
+        settle(reference, candidate, request) {
+            if (
+                !reference.headers ||
+                reference.status !== 204 ||
+                candidate.status !== 413 ||
+                request.headers['content-encoding'] !== 'gzip' ||
+                !request.body ||
+                gunzipSync(request.body).length !== 8 * 1024 * 1024 + 1
+            ) {
+                return;
+            }
+            reference.status = 413;
+            reference.statusText = 'Payload Too Large';
+            const text = 'Request body exceeds the 8 MiB limit.';
+            reference.body = { text };
+            delete reference.headers.etag;
+            reference.headers.vary = ['Origin, Accept-Encoding'];
+            reference.headers['content-length'] = [String(Buffer.byteLength(text))];
+            reference.headers['content-type'] = ['text/plain; charset=UTF-8'];
+        },
+    },
+    {
+        reason: 'Settings does not accept files. The unexpected and duplicate file probes used to hit a Multer error page.',
+        routes: /^POST \/api\/settings\/get$/,
+        settle(reference, candidate, request) {
+            if (
+                !reference.headers ||
+                reference.status !== 500 ||
+                candidate.status !== 400 ||
+                !request.headers['content-type']?.startsWith('multipart/form-data;') ||
+                !request.body?.includes('filename="a.png"')
+            ) {
+                return;
+            }
+            reference.status = 400;
+            reference.statusText = 'Bad Request';
+            const text = 'This route does not accept files.';
+            reference.body = { text };
+            delete reference.headers['content-security-policy'];
+            reference.headers['content-length'] = [String(Buffer.byteLength(text))];
+            reference.headers['content-type'] = ['text/plain; charset=UTF-8'];
+        },
+    },
     {
         reason: 'The user removed MovingUI. Settings no longer include the list of layouts.',
         routes: /^POST \/api\/settings\/get\/?$/i,
