@@ -11,7 +11,7 @@ vi.mock('../../src/endpoints/secrets.ts', () => ({ readSecret: () => 'test', SEC
 let server;
 beforeAll(async () => {
     setConfigFilePath('default/config.yaml');
-    const { router } = await import('../../src/endpoints/backends/chat-completions.js');
+    const { router } = await import('../../src/endpoints/backends/chat-completions.ts');
     const user = /** @type {import('../../src/routing.js').Visitor} */ ({ directories: {} });
     server = await listen(router, '/', user);
 });

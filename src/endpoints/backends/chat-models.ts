@@ -28,9 +28,9 @@ type NamedModel = { name: string; id?: string };
 type ChatModel = {
     id: string;
     context_length?: number;
-    pricing?: { prompt?: number | string; completion?: number | string };
+    pricing?: { prompt?: number | string; completion?: number | string; input_cache_write?: number | string | null };
 };
-type ModelList = { data?: ChatModel[]; models?: NamedModel[] };
+export type ModelList = { data?: ChatModel[]; models?: NamedModel[] };
 
 function workersModelsUrl(id: string | number | null | undefined) {
     const accountId = String(id || '').trim();

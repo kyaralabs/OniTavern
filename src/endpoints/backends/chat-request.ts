@@ -122,7 +122,7 @@ export function checkPromptRoles(c: Context, roles: string[], messages: Pick<Mes
 export function schemaFormat(schema: JsonSchema, includeDescription = false) {
     const { name, description, value, strict } = schema;
     return {
-        type: 'json_schema',
+        type: 'json_schema' as const,
         json_schema: includeDescription
             ? { name, description, schema: value, strict: strict ?? true }
             : { name, strict: strict ?? true, schema: value },
