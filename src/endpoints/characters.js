@@ -12,7 +12,7 @@ import mime from 'mime-types';
 import storage from 'node-persist';
 
 import { DEFAULT_AVATAR_PATH } from '../constants.ts';
-import { forbiddenRegExp, validateFileName } from '../middleware/validateFileName.js';
+import { forbiddenRegExp, validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import {
     deepMerge,
@@ -37,7 +37,7 @@ import { getUserDirectories } from '../users.js';
 import { getChatInfo } from './chats.js';
 import { ByafParser } from '../byaf.ts';
 import { CharXParser, persistCharXAssets } from '../charx.ts';
-import cacheBuster from '../middleware/cacheBuster.js';
+import cacheBuster from '../middleware/cacheBuster.ts';
 
 /** @typedef {ReturnType<typeof getUser>} SignedInUser */
 

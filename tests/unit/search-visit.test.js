@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { router } from '../../src/endpoints/search.js';
-import { getUntrustedRequestAgent } from '../../src/private-request-filter.js';
+import { getUntrustedRequestAgent } from '../../src/private-request-filter.ts';
 import { listen } from '../util/listen.js';
 
 const fetchMock = vi.hoisted(() => vi.fn());

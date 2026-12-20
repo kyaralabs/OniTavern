@@ -1,13 +1,13 @@
 import path from 'node:path';
 import { isHostAllowed, hostValidationMiddleware } from 'host-validation-middleware';
-import { nodeMiddleware } from '../routing.js';
+import { type Middleware, nodeMiddleware } from '../routing.js';
 import { color, getConfigValue, safeReadFileSync } from '../util.js';
 
-const knownHosts = new Set();
+const knownHosts = new Set<string | undefined>();
 const maxKnownHosts = 1000;
 
 const hostWhitelistEnabled = !!getConfigValue('hostWhitelist.enabled', false);
-const hostWhitelist = Object.freeze(getConfigValue('hostWhitelist.hosts', []));
+const hostWhitelist: readonly string[] = Object.freeze(getConfigValue('hostWhitelist.hosts', []));
 const hostWhitelistScan = !!getConfigValue('hostWhitelist.scan', false, 'boolean');
 
 const validationMiddleware = nodeMiddleware(
@@ -22,9 +22,8 @@ const validationMiddleware = nodeMiddleware(
 /**
  * Middleware to validate remote hosts.
  * Useful to protect against DNS rebinding attacks.
- * @type {import('../routing.js').Middleware}
  */
-export default function hostWhitelistMiddleware(c, next) {
+const hostWhitelistMiddleware: Middleware = (c, next) => {
     const hostValue = c.env.incoming.headers.host;
     if (
         hostWhitelistScan &&
@@ -51,4 +50,6 @@ export default function hostWhitelistMiddleware(c, next) {
     }
 
     return validationMiddleware(c, next);
-}
+};
+
+export default hostWhitelistMiddleware;

@@ -8,7 +8,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import _ from 'lodash';
 
-import { validateFileName } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 import {
     getConfigValue,

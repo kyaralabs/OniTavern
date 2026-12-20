@@ -12,7 +12,7 @@ import mime from 'mime-types';
 import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.js';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
-import { validateFileName } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.ts';
 
 const images = createRouter();
 
