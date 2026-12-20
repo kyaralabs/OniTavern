@@ -115,6 +115,10 @@ An address with a doubled slash after the name of a provider, such as `/api/spee
 
 `POST /api/worldinfo/get` for a world file that holds only a number, such as `7`, answers that number as JSON with status 200. SillyTavern took the number for the status of the answer: `200` gave the text `OK`, and `7` gave a 500.
 
+`POST /api/worldinfo/import` now removes the temporary upload from `_uploads` even when the browser supplies `convertedData`, whether the import succeeds or fails. Keep the original lorebook separately if you need it.
+
+`POST /api/backgrounds/rename` now uses the filename on disk for folder assignments, folder covers and thumbnails. For example, renaming a background to `night:2.png` keeps its folder under `night2.png`. Use the name returned by `POST /api/backgrounds/all` for later requests. Previously lost assignments need to be set again.
+
 A folder in the address of `/api/images/list/:folder` that cannot be decoded, such as `%E0%A4%A`, is still refused with 400 for `POST`, and gets 404 for other methods, where SillyTavern answered 400. With CORS on, the default, `OPTIONS` is answered by the CORS handling, as before.
 
 The server uses `@hono/node-server` for all requests, including pages and files. Existing sessions and CSRF tokens stay valid.

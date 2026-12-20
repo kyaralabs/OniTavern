@@ -63,23 +63,30 @@ describe('the backgrounds', () => {
         await visitor.same({ schemaIssue: 'file (required)', method: 'POST', path: upload }, 400);
     });
 
-    test('the folders of the backgrounds', async () => {
-        const visitor = await servers.open();
-        const none = await to(visitor, 'folders')({}, 200);
-        expect(none.json).toEqual({ folders: [], imageFolderMap: {} });
-
-        await visitor.same({ path: upload, form: formWithFile('in a folder.png', ivy) }, 200);
-        const made = await visitor.send({ path: '/api/image-metadata/folders/create', json: { name: 'Night ☂' } });
+    /** @param {Awaited<ReturnType<typeof servers.open>>} visitor @param {string} name @param {string} file */
+    async function putInFolder(visitor, name, file) {
+        const made = await visitor.send({ path: '/api/image-metadata/folders/create', json: { name } });
+        visitor.compare(made, 200);
         /** @type {(body: Buffer | undefined) => string} */
         const idIn = (body) => JSON.parse(String(body)).id;
         const ids = { reference: idIn(made.reference.exchange.body), candidate: idIn(made.candidate.exchange.body) };
         await visitor.same(
             (side) => ({
                 path: '/api/image-metadata/folders/assign',
-                json: { paths: ['backgrounds/in a folder.png'], id: ids[side.name] },
+                json: { paths: [`backgrounds/${file}`], id: ids[side.name] },
             }),
             200,
         );
+        return ids;
+    }
+
+    test('the folders of the backgrounds', async () => {
+        const visitor = await servers.open();
+        const none = await to(visitor, 'folders')({}, 200);
+        expect(none.json).toEqual({ folders: [], imageFolderMap: {} });
+
+        await visitor.same({ path: upload, form: formWithFile('in a folder.png', ivy) }, 200);
+        const ids = await putInFolder(visitor, 'Night ☂', 'in a folder.png');
         const some = await visitor.send({ path: '/api/backgrounds/folders', json: {} });
         for (const side of /** @type {const} */ (['reference', 'candidate'])) {
             const answer = JSON.parse(String(some[side].exchange.body));
@@ -105,7 +112,38 @@ describe('the backgrounds', () => {
         // One that is not there, a name that is taken, and names that are cleaned.
         expect((await rename({ old_bg: 'Old name.png', new_bg: 'x.png' }, 400)).text).toBe('Bad Request');
         await rename({ old_bg: 'New name ☂.png', new_bg: 'Other.png' }, 400);
+        const ids = await putInFolder(visitor, 'Covers', 'Other.png');
+        await visitor.same(
+            ({ name }) => ({
+                path: '/api/image-metadata/folders/update',
+                json: { id: ids[name], thumbnailFile: 'Other.png' },
+            }),
+            200,
+        );
         await rename({ old_bg: 'Other.png', new_bg: '../up/a:b.png' }, 200);
+        // Both servers clean the filename. Only the reference uses the raw name for the index and cover.
+        const actual = 'backgrounds/..upab.png';
+        const raw = 'up/a:b.png';
+        for (const { name, userDirectory } of [servers.pair.candidate, servers.pair.reference]) {
+            expect(fs.readFileSync(path.join(userDirectory, actual)).equals(wren)).toBe(true);
+            const file = path.join(userDirectory, 'image-metadata.json');
+            /** @type {Awaited<ReturnType<typeof import('../../../src/endpoints/image-metadata.ts').readMetadataIndex>>} */
+            const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const folder = index.folders.find((item) => item.id === ids[name]);
+            if (!folder) throw new Error('Missing cover folder');
+            const reference = name === 'reference';
+            expect(index.images[reference ? raw : actual]?.folderIds).toEqual([ids[name]]);
+            expect(index.images[reference ? actual : raw]).toBeUndefined();
+            expect(index.images['backgrounds/Other.png']).toBeUndefined();
+            expect(folder.thumbnailFile).toBe(reference ? 'a:b.png' : '..upab.png');
+            if (reference) {
+                index.images[actual] = index.images[raw];
+                delete index.images[raw];
+                folder.thumbnailFile = '..upab.png';
+                fs.writeFileSync(file, JSON.stringify(index, null, 4));
+            }
+        }
+        await servers.pair.sameData();
         await rename({ old_bg: 'x.png' }, 500, 'body.new_bg (expected string)');
 
         const remove = to(visitor, 'delete');
