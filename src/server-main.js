@@ -84,7 +84,7 @@ import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
 import { checkForNewContent } from './endpoints/content-manager.ts';
 import { init as settingsInit } from './endpoints/settings.ts';
 import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
-import { diskCache } from './endpoints/characters.js';
+import { diskCache } from './character-storage.ts';
 import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.ts';
 import { migrateGroupChatsMetadataFormat } from './endpoints/groups.ts';
 

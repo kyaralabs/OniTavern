@@ -9,7 +9,6 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import yaml from 'yaml';
 import _ from 'lodash';
 import mime from 'mime-types';
-import storage from 'node-persist';
 
 import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 import { forbiddenRegExp, validateFileName } from '../middleware/validateFileName.ts';
@@ -18,7 +17,6 @@ import {
     deepMerge,
     humanizedDateTime,
     tryParse,
-    MemoryLimitedMap,
     getConfigValue,
     mutateJsonString,
     clientRelativePath,
@@ -28,12 +26,11 @@ import {
     createTurns,
 } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
-import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.ts';
+import { read, write } from '../character-card-parser.ts';
 import { readWorldInfoFile } from './worldinfo.ts';
-import { toCardPicture } from '../images.ts';
+import { readCharacterData, writeCharacterData } from '../character-storage.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import { importRisuSprites } from './sprites.ts';
-import { getUserDirectories } from '../users.ts';
 import { getChatInfo } from './chats.ts';
 import { ByafParser } from '../byaf.ts';
 import { CharXParser, persistCharXAssets } from '../charx.ts';
@@ -41,301 +38,8 @@ import cacheBuster from '../middleware/cacheBuster.ts';
 
 /** @typedef {ReturnType<typeof getUser>} SignedInUser */
 
-// With 100 MB limit it would take roughly 3000 characters to reach this limit
-const memoryCacheCapacity = getConfigValue('performance.memoryCacheCapacity', '100mb');
-const memoryCache = new MemoryLimitedMap(memoryCacheCapacity);
-// Some Android devices require tighter memory management
-const isAndroid = process.platform === 'android';
 // Use shallow character data for the character list
-const useShallowCharacters = !!getConfigValue('performance.lazyLoadCharacters', false, 'boolean');
-const useDiskCache = !!getConfigValue('performance.useDiskCache', true, 'boolean');
-
-class DiskCache {
-    /**
-     * @type {string}
-     * @readonly
-     */
-    static DIRECTORY = 'characters';
-
-    /**
-     * @type {number}
-     * @readonly
-     */
-    static SYNC_INTERVAL = 5 * 60 * 1000;
-
-    /** @type {import('node-persist').LocalStorage} */
-    #instance;
-
-    /** @type {NodeJS.Timeout} */
-    #syncInterval;
-
-    /**
-     * Queue of user handles to sync.
-     * @type {Set<string>}
-     * @readonly
-     */
-    syncQueue = new Set();
-
-    /**
-     * Path to the cache directory.
-     * @returns {string}
-     */
-    get cachePath() {
-        return path.join(globalThis.DATA_ROOT, '_cache', DiskCache.DIRECTORY);
-    }
-
-    /**
-     * Returns the list of hashed keys in the cache.
-     * @returns {string[]}
-     */
-    get hashedKeys() {
-        return fs.readdirSync(this.cachePath);
-    }
-
-    /**
-     * Processes the synchronization queue.
-     * @returns {Promise<void>}
-     */
-    async #syncCacheEntries() {
-        try {
-            if (!useDiskCache || this.syncQueue.size === 0) {
-                return;
-            }
-
-            const directories = [...this.syncQueue].map((entry) => getUserDirectories(entry));
-            this.syncQueue.clear();
-
-            await this.verify(directories);
-        } catch (error) {
-            console.error('Error while synchronizing cache entries:', error);
-        }
-    }
-
-    /**
-     * Gets the disk cache instance.
-     * @returns {Promise<import('node-persist').LocalStorage>}
-     */
-    async instance() {
-        if (this.#instance) {
-            return this.#instance;
-        }
-
-        this.#instance = storage.create({
-            dir: this.cachePath,
-            ttl: false,
-            forgiveParseErrors: true,
-            expiredInterval: 0,
-            // @ts-ignore
-            maxFileDescriptors: 100,
-        });
-        await this.#instance.init();
-        this.#syncInterval = setInterval(this.#syncCacheEntries.bind(this), DiskCache.SYNC_INTERVAL);
-        return this.#instance;
-    }
-
-    /**
-     * Verifies disk cache size and prunes it if necessary.
-     * @param {import('../users.ts').UserDirectoryList[]} directoriesList List of user directories
-     * @returns {Promise<void>}
-     */
-    async verify(directoriesList) {
-        try {
-            if (!useDiskCache) {
-                return;
-            }
-
-            const cache = await this.instance();
-            const validKeys = new Set();
-            for (const dir of directoriesList) {
-                const files = fs.readdirSync(dir.characters, { withFileTypes: true });
-                for (const file of files.filter((f) => f.isFile() && path.extname(f.name) === '.png')) {
-                    const filePath = path.join(dir.characters, file.name);
-                    const cacheKey = getCacheKey(filePath);
-                    validKeys.add(path.parse(cache.getDatumPath(cacheKey)).base);
-                }
-            }
-            for (const key of this.hashedKeys) {
-                if (!validKeys.has(key)) {
-                    await cache.removeItem(key);
-                }
-            }
-        } catch (error) {
-            console.error('Error while verifying disk cache:', error);
-        }
-    }
-
-    dispose() {
-        if (this.#syncInterval) {
-            clearInterval(this.#syncInterval);
-        }
-    }
-}
-
-export const diskCache = new DiskCache();
-
-/**
- * Gets the cache key for the specified image file.
- * @param {string} inputFile - Path to the image file
- * @returns {string} - Cache key
- */
-function getCacheKey(inputFile) {
-    if (fs.existsSync(inputFile)) {
-        const stat = fs.statSync(inputFile);
-        return `${inputFile}-${stat.mtimeMs}`;
-    }
-
-    return inputFile;
-}
-
-/**
- * Reads the character card from the specified image file.
- * @param {string} inputFile - Path to the image file
- * @param {string} inputFormat - 'png'
- * @returns {Promise<string | undefined>} - Character card data
- */
-async function readCharacterData(inputFile, inputFormat = 'png') {
-    const cacheKey = getCacheKey(inputFile);
-    if (memoryCache.has(cacheKey)) {
-        return memoryCache.get(cacheKey);
-    }
-    if (useDiskCache) {
-        try {
-            const cache = await diskCache.instance();
-            const cachedData = await cache.getItem(cacheKey);
-            if (cachedData) {
-                return cachedData;
-            }
-        } catch (error) {
-            console.warn('Error while reading from disk cache:', error);
-        }
-    }
-
-    const result = await parse(inputFile, inputFormat);
-    !isAndroid && memoryCache.set(cacheKey, result);
-    if (useDiskCache) {
-        try {
-            const cache = await diskCache.instance();
-            await cache.setItem(cacheKey, result);
-        } catch (error) {
-            console.warn('Error while writing to disk cache:', error);
-        }
-    }
-    return result;
-}
-
-/**
- * Writes the character card to the specified image file. Throws if the card cannot be written.
- * @param {string|Buffer} inputFile - Path to the image file or image buffer
- * @param {string} data - Character card data
- * @param {string} outputFile - Target image file name
- * @param {SignedInUser} user
- * @param {object} [options] - Options
- * @param {unknown} [options.crop] - Crop parameters, for a new picture
- * @param {boolean} [options.stored] - The image is the path of the card as it is stored, not a new picture
- * @returns {Promise<void>}
- */
-async function writeCharacterData(inputFile, data, outputFile, user, { crop, stored = false } = {}) {
-    // Reset the cache
-    for (const key of memoryCache.keys()) {
-        if (Buffer.isBuffer(inputFile)) {
-            break;
-        }
-        if (key.startsWith(inputFile)) {
-            memoryCache.delete(key);
-            break;
-        }
-    }
-    if (useDiskCache && !Buffer.isBuffer(inputFile)) {
-        diskCache.syncQueue.add(user.profile.handle);
-    }
-    /**
-     * Reads the new picture and makes the picture of the card from it.
-     * @returns {Promise<Buffer>} PNG file
-     */
-    async function getInputImage() {
-        let file;
-        try {
-            file = Buffer.isBuffer(inputFile) ? inputFile : await fs.promises.readFile(inputFile);
-            return await toCardPicture(file, crop);
-        } catch (error) {
-            // A file that the image library refuses is kept as it is.
-            if (file && !Buffer.isBuffer(inputFile)) {
-                console.error(`Failed to read image: ${inputFile}`, error);
-                return file;
-            }
-
-            const message = file ? 'Failed to read image buffer.' : `Failed to read image: ${inputFile}.`;
-            console.warn(message, 'Using a fallback image.', error);
-            return await fs.promises.readFile(DEFAULT_AVATAR_PATH);
-        }
-    }
-
-    /**
-     * Puts the card in the new picture.
-     * @returns {Promise<Buffer>} The image file with the card
-     */
-    async function writeInputImage() {
-        const image = await getInputImage();
-        try {
-            return write(image, data);
-        } catch (error) {
-            // The picture of an archive that cannot take the card is replaced like one that cannot be read. An
-            // animated PNG can be such a picture: only its still picture is read before it is kept, so its end
-            // can be missing, or a chunk of its other frames can be damaged.
-            if (!Buffer.isBuffer(inputFile)) {
-                throw error;
-            }
-            console.warn('Failed to write to image buffer.', 'Using a fallback image.', error);
-            return write(await fs.promises.readFile(DEFAULT_AVATAR_PATH), data);
-        }
-    }
-
-    const outputImage =
-        stored && typeof inputFile === 'string' ? await writeStoredImage(inputFile, data) : await writeInputImage();
-    const outputImagePath = path.join(user.directories.characters, `${outputFile}.png`);
-
-    writeFileAtomicSync(outputImagePath, outputImage);
-}
-
-/**
- * Puts the card in the stored image of a character.
- *
- * A picture in the form in which the server encodes one is not encoded again: it would give the same picture.
- * Any other file is encoded as a new picture is, and kept as it is when it is animated or when the image library
- * refuses it.
- * @param {string} imagePath Path to the stored image file
- * @param {string} data Character card data
- * @returns {Promise<Buffer>} The image file with the card
- */
-async function writeStoredImage(imagePath, data) {
-    let storedImage;
-    try {
-        storedImage = await fs.promises.readFile(imagePath);
-    } catch (error) {
-        // An image that is there but cannot be read fails the save: the fallback image must not replace it.
-        if (error.code !== 'ENOENT') {
-            throw error;
-        }
-        console.warn(`No image: ${imagePath}.`, 'Using a fallback image.');
-        return write(await fs.promises.readFile(DEFAULT_AVATAR_PATH), data);
-    }
-
-    const outputImage = writeIfServerEncoded(storedImage, data);
-    if (outputImage) {
-        return outputImage;
-    }
-
-    /** @type {Buffer} */
-    let image = storedImage;
-    try {
-        image = await toCardPicture(storedImage);
-    } catch (error) {
-        // A file that the image library refuses is kept as it is.
-        console.error(`Failed to read image: ${imagePath}`, error);
-    }
-
-    return write(image, data);
-}
+const useShallowCharacters = getConfigValue('performance.lazyLoadCharacters', false, 'boolean');
 
 /**
  * calculateChatSize - Calculates the total chat size for a given character.
@@ -411,7 +115,6 @@ const processCharacter = async (item, directories, { shallow }) => {
     try {
         const imgFile = path.join(directories.characters, item);
         const imgData = await readCharacterData(imgFile);
-        if (imgData === undefined) throw new Error('Failed to read character file');
 
         let jsonObject = getCharaCardV2(JSON.parse(imgData), directories, false);
         jsonObject.avatar = item;
@@ -1022,7 +725,6 @@ async function importFromJson(uploadPath, user, preservedFileName) {
  */
 async function importFromPng(uploadPath, user, preservedFileName) {
     const imgData = await readCharacterData(uploadPath);
-    if (imgData === undefined) throw new Error('Failed to read character data');
 
     let jsonData = JSON.parse(imgData);
 
@@ -1176,7 +878,6 @@ router.post(
 
             // Read old file, replace name in it
             const rawOldData = await readCharacterData(oldAvatarPath);
-            if (rawOldData === undefined) throw new Error('Failed to read character file');
 
             const oldData = getCharaCardV2(JSON.parse(rawOldData), user.directories);
             _.set(oldData, 'data.name', newName);
@@ -1802,7 +1503,6 @@ router.post('/export', validateAvatarUrl, async (c) => {
             case 'json': {
                 try {
                     const json = await readCharacterData(filename);
-                    if (json === undefined) return sendStatus(c, 400);
                     const jsonObject = getCharaCardV2(JSON.parse(json), directories);
                     unsetPrivateFields(jsonObject);
                     return c.body(JSON.stringify(jsonObject, null, 4), 200, {
