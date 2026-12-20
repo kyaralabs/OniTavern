@@ -103,6 +103,11 @@ function withoutRandom(route) {
         : undefined;
 }
 
+// The generated probes intentionally send empty bodies and every known field
+// with the same wrong type. Pin each diagnostic independently
+// of their HTTP answers. Ordinary contract requests expect no diagnostics.
+const mismatches = useAnswers('routes-schema-issues.txt');
+
 /**
  * Sends a route its requests, each from a visitor of its own: a request that ends the session must not change
  * what the next one answers.
@@ -117,7 +122,14 @@ async function answersOf(servers, route, requests) {
     for (const [name, request] of Object.entries(requests)) {
         const visitor = await servers.open();
         const settle = withoutRandom(route);
-        const answer = await visitor.same({ ...request, timeoutMs: 5_000, settle });
+        const answer = await visitor.same({
+            ...request,
+            timeoutMs: 5_000,
+            settle,
+            checkSchema(issues) {
+                for (const issue of issues) mismatches.lines.push(`${name} ${issue}`);
+            },
+        });
         const asked = await servers.pair.sameOutbound(settle);
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);
         answers.push(`${name} ${status}${asked.length > 0 ? ` (asked ${asked.length})` : ''}`);
@@ -135,7 +147,7 @@ function useAnswers(file) {
     /** @type {string[]} */
     const lines = [];
     const check = () =>
-        test('what each route answered is in the list of the repository', async () => {
+        test(`the results match ${file}`, async () => {
             await expect(lines.join('\n') + '\n').toMatchFileSnapshot(path.join(import.meta.dirname, file));
         });
     return { lines, check };
@@ -200,3 +212,5 @@ describe('every route, for a visitor who has not signed in', () => {
     });
     answers.check();
 });
+
+mismatches.check();

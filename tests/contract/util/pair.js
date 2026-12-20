@@ -30,6 +30,8 @@ import { REFERENCE_DIRECTORY } from './reference.js';
 /**
  * @typedef {object} RequestSpec A request, as a test writes it
  * @property {string} [method] `GET` if omitted, `POST` when there is a body
+ * @property {(issues: string[]) => void} [checkSchema] Capture the diagnostics of the all-routes probes
+ * @property {string} [schemaIssue] Expected diagnostic for an intentionally malformed request
  * @property {string} path Path and query, sent as they are
  * @property {Record<string, string>} [headers] Headers. They win over the ones the visitor adds.
  * @property {any} [json] Body to send as JSON
@@ -288,6 +290,12 @@ class Visitor {
 
                 const { timeoutMs, onData, leave } = ofSide;
                 const exchange = await sendRequest(side.url, { ...request, headers, timeoutMs, onData, leave });
+                if (name === 'candidate') {
+                    const expected = ofSide.schemaIssue;
+                    const issues = side.server.takeSchemaIssues();
+                    if (ofSide.checkSchema) ofSide.checkSchema(issues);
+                    else expect(issues, request.path).toEqual(expected ? [expected] : []);
+                }
                 this.#remember(name, request.path, exchange);
                 const { dataRoot, serverDirectory, port, since } = side;
                 const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
