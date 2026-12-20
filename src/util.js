@@ -19,7 +19,7 @@ import bytes from 'bytes';
 import { LOG_LEVELS, CHAT_COMPLETION_SOURCES, MEDIA_REQUEST_TYPE } from './constants.ts';
 import { serverDirectory } from './server-directory.ts';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
-import { isFirefox } from './http-common.js';
+import { isFirefox } from './http-common.ts';
 
 /**
  * Parsed config object.

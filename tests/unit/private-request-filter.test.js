@@ -1,7 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { describe, test, expect, vi, beforeEach, afterAll } from 'vitest';
-import initPrivateRequestFilter, { getUntrustedRequestAgent } from '../../src/private-request-filter.js';
+import initPrivateRequestFilter, { getUntrustedRequestAgent } from '../../src/private-request-filter.ts';
 
 const { mockNetConnect, mockTlsConnect, mockLookup } = vi.hoisted(() => ({
     mockNetConnect: vi.fn(() => ({ type: 'net-socket' })),
@@ -31,7 +31,7 @@ vi.mock('../../src/util.js', () => ({
     },
 }));
 
-vi.mock('../../src/http-common.js', () => ({
+vi.mock('../../src/http-common.ts', () => ({
     filterValidIpPatterns: (patterns) => patterns,
 }));
 
@@ -58,17 +58,15 @@ function initAgent({
     requestProxyEnabled = false,
 } = {}) {
     // enableKeepAlive is left out on purpose, as before.
-    initPrivateRequestFilter(
-        /** @type {any} */ ({
-            listen: false,
-            enabled,
-            privateAddressWhitelist,
-            logBlocked: false,
-            logAllowed: false,
-            allowUnresolvedHosts,
-            requestProxyEnabled,
-        }),
-    );
+    initPrivateRequestFilter({
+        listen: false,
+        enabled,
+        privateAddressWhitelist,
+        logBlocked: false,
+        logAllowed: false,
+        allowUnresolvedHosts,
+        requestProxyEnabled,
+    });
 
     // The filter replaces the global agent with its own, which has a connect() method.
     return /** @type {any} */ (http.globalAgent);

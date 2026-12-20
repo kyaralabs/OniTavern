@@ -6,10 +6,10 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { avatarToPng } from '../images.ts';
 import { getImages, tryParse } from '../util.js';
-import { validateFileName } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import { invalidateThumbnail } from './thumbnails.js';
-import cacheBuster from '../middleware/cacheBuster.js';
+import cacheBuster from '../middleware/cacheBuster.ts';
 import { inTurn } from './characters.js';
 
 export const router = createRouter();

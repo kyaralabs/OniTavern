@@ -1,31 +1,22 @@
 import path from 'node:path';
 
-import { getBody, getUser, sendStatus } from '../routing.js';
+import { type Middleware, getBody, getUser, sendStatus } from '../routing.js';
 
 export const forbiddenRegExp = path.sep === '/' ? /[/\x00]/ : /[/\x00\\]/;
 
-/**
- * Checks if an object has a toString method.
- * @param {object} o Object to check
- * @returns {boolean} True if the object has a toString method, false otherwise
- */
-function hasToString(o) {
+function hasToString(o: unknown): boolean {
     return o != null && typeof o.toString === 'function';
 }
 
-/**
- * Checks a filename field before the route reads it.
- * @param {string} fieldName Field name
- * @returns {import('../routing.js').Middleware} Middleware function
- */
-export function validateFileName(fieldName) {
+/** Checks a filename field before the route reads it. */
+export function validateFileName(fieldName: string): Middleware {
     return async function validateAvatarUrlMiddleware(c, next) {
-        const body = getBody(c);
+        const body: Record<string, unknown> = getBody(c);
         if (
             body &&
             fieldName in body &&
             (typeof body[fieldName] === 'string' || hasToString(body[fieldName])) &&
-            forbiddenRegExp.test(body[fieldName])
+            forbiddenRegExp.test(String(body[fieldName]))
         ) {
             console.error('An error occurred while validating the request body', {
                 handle: getUser(c).profile.handle,

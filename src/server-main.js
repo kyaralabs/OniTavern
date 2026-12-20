@@ -39,13 +39,13 @@ import {
 } from './users.js';
 
 import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
-import basicAuthMiddleware from './middleware/basicAuth.js';
-import getWhitelistMiddleware from './middleware/whitelist.js';
-import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.js';
-import initRequestProxy from './request-proxy.js';
-import initPrivateRequestFilter from './private-request-filter.js';
-import cacheBuster from './middleware/cacheBuster.js';
-import hostWhitelistMiddleware from './middleware/hostWhitelist.js';
+import basicAuthMiddleware from './middleware/basicAuth.ts';
+import getWhitelistMiddleware from './middleware/whitelist.ts';
+import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.ts';
+import initRequestProxy from './request-proxy.ts';
+import initPrivateRequestFilter from './private-request-filter.ts';
+import cacheBuster from './middleware/cacheBuster.ts';
+import hostWhitelistMiddleware from './middleware/hostWhitelist.ts';
 import { userCssMiddleware } from './middleware/userCss.ts';
 import {
     getVersion,
