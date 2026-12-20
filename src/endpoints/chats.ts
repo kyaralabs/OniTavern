@@ -555,8 +555,6 @@ router.post('/group/import', (c) => {
     } catch (error) {
         console.error(error);
         return send(c, { error: true });
-    } finally {
-        fs.rmSync(upload.path, { force: true });
     }
 });
 
@@ -620,8 +618,6 @@ router.post('/import', validateAvatarUrl, (c) => {
     } catch (error) {
         console.error(error);
         return send(c, { error: true });
-    } finally {
-        fs.rmSync(upload.path, { force: true });
     }
 });
 

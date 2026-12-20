@@ -77,13 +77,7 @@ router.post('/import', (c) => {
 
     const filename = `${path.parse(sanitize(upload.originalname)).name}.json`;
 
-    let fileContents: string;
-    try {
-        fileContents = body.convertedData || fs.readFileSync(upload.path, 'utf8');
-    } finally {
-        fs.rmSync(upload.path, { force: true });
-    }
-
+    const fileContents = body.convertedData || fs.readFileSync(upload.path, 'utf8');
     const worldContent = tryParse(fileContents);
     if (!worldContent || typeof worldContent !== 'object' || !('entries' in worldContent)) {
         return send(c, 'Is not a valid world info file', 400);

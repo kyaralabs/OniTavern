@@ -127,6 +127,20 @@ describe('a character card that cannot be written', () => {
         expect(listCharacters()).toEqual(charactersBefore);
     });
 
+    test('a rejected filename and a broken PNG both leave no temporary upload', async () => {
+        const form = new FormData();
+        form.set('avatar', new Blob(['broken']), 'broken.png');
+        form.set('ch_name', 'Invalid');
+        form.set('file_name', 'bad/path');
+        const uploads = path.join(dataRoot, '_uploads');
+        expect((await api.post('/api/characters/create', form)).status).toBe(400);
+        expect(fs.readdirSync(uploads)).toEqual([]);
+
+        form.set('file_type', 'png');
+        expect(await api.postJson('/api/characters/import', form)).toEqual({ error: true });
+        expect(fs.readdirSync(uploads)).toEqual([]);
+    });
+
     test('a CharX import keeps the sprites the character already has', async () => {
         // Kestrel.charx holds a `joy` sprite, which replaces the one the character has when the import works.
         const spritePath = path.join(charactersDir, 'Kestrel', 'joy.jpg');

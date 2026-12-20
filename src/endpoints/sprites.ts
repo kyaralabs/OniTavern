@@ -196,8 +196,6 @@ router.post('/upload-zip', async (c) => {
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
-    } finally {
-        fs.rmSync(file.path, { force: true });
     }
 });
 
@@ -231,7 +229,5 @@ router.post('/upload', async (c) => {
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
-    } finally {
-        fs.rmSync(file.path, { force: true });
     }
 });

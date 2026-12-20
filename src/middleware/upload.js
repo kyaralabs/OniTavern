@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import multer from 'multer';
 import { nodeMiddleware } from '../routing.js';
 import { MiB, requestLimits } from './request-limits.ts';
@@ -54,7 +56,13 @@ export function upload(dest) {
         try {
             return await parser(c, async () => {
                 if (!dest) incoming.body = {};
-                await next();
+                // A filename check or another middleware can reject a parsed upload before the handler runs.
+                const upload = incoming.file;
+                try {
+                    await next();
+                } finally {
+                    if (upload) fs.rmSync(upload.path, { force: true });
+                }
             });
         } catch (error) {
             if (error instanceof FormTooLarge) return c.text(`Multipart form exceeds the ${total} MiB limit.`, 413);
