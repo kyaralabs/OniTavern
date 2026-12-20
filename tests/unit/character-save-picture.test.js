@@ -119,6 +119,25 @@ describe('the stored picture of a saved card', () => {
         }
     });
 
+    test.each([
+        ['A.pngB.png', 'AB.png.png'],
+        ['Tall.PNG', 'Tall.PNG.png'],
+    ])('merging changes into %s leaves %s intact', async (avatar, neighbor) => {
+        const selected = path.join(charactersDir, avatar);
+        const other = path.join(charactersDir, neighbor);
+        fs.copyFileSync(path.join(charactersDir, 'Mira.png'), selected);
+        const original = fs.readFileSync(path.join(charactersDir, 'Bram.png'));
+        fs.writeFileSync(other, original);
+
+        const result = await api.postJson('/api/characters/merge-attributes', {
+            avatars: [avatar],
+            data: { creator: 'Updated' },
+        });
+        expect(result.updated).toEqual([avatar]);
+        expect(fs.readFileSync(other).equals(original)).toBe(true);
+        expect(JSON.parse(read(fs.readFileSync(selected)))).toMatchObject({ creator: 'Updated' });
+    });
+
     /** @param {string} fileName Name of the character file without its extension */
     const save = async (fileName) => {
         // Bulk mode keeps the file name out of the card itself.

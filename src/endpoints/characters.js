@@ -61,9 +61,9 @@ router.post(
             if (!fs.existsSync(chatsPath)) fs.mkdirSync(chatsPath);
 
             if (upload) {
-                await writeCharacterData(upload.path, char, internalName, user, { crop: tryParse(getQuery(c).crop) });
+                await writeCharacterData(upload.path, char, avatarName, user, { crop: tryParse(getQuery(c).crop) });
             } else {
-                await writeCharacterData(DEFAULT_AVATAR_PATH, char, internalName, user);
+                await writeCharacterData(DEFAULT_AVATAR_PATH, char, avatarName, user);
             }
             return send(c, avatarName);
         } catch (err) {
@@ -117,7 +117,7 @@ router.post(
             const newData = JSON.stringify(oldData);
 
             // Write data to new location. If this fails, the chats and the old file stay where they are.
-            await writeCharacterData(oldAvatarPath, newData, newInternalName, user, { stored: true });
+            await writeCharacterData(oldAvatarPath, newData, newAvatarName, user, { stored: true });
 
             // Rename chats folder
             if (fs.existsSync(oldChatsPath) && !fs.existsSync(newChatsPath)) {
@@ -163,14 +163,15 @@ router.post(
         card.chat = body.chat;
         card.create_date = body.create_date;
         const char = JSON.stringify(card);
-        const targetFile = body.avatar_url.replace('.png', '');
 
         try {
             if (!upload) {
                 const avatarPath = path.join(user.directories.characters, body.avatar_url);
-                await writeCharacterData(avatarPath, char, targetFile, user, { stored: true });
+                await writeCharacterData(avatarPath, char, body.avatar_url, user, { stored: true });
             } else {
-                await writeCharacterData(upload.path, char, targetFile, user, { crop: tryParse(getQuery(c).crop) });
+                await writeCharacterData(upload.path, char, body.avatar_url, user, {
+                    crop: tryParse(getQuery(c).crop),
+                });
 
                 // The thumbnail is removed once the new picture is written: one that is made before is of the old one.
                 invalidateThumbnail(user.directories, 'avatar', body.avatar_url);
@@ -216,8 +217,7 @@ router.post(
             }
 
             const crop = tryParse(getQuery(c).crop);
-            const fileName = body.avatar_url.replace('.png', '');
-            await writeCharacterData(uploadPath, data, fileName, user, { crop });
+            await writeCharacterData(uploadPath, data, body.avatar_url, user, { crop });
 
             // Reset images caches
             cacheBuster.bust(c.env.incoming, c.env.outgoing);
@@ -298,8 +298,7 @@ async function mergeCharacterUpdate(avatarPath, avatar, updateData, user, should
         return { ok: false, error: validator.lastValidationError ?? 'Validation failed' };
     }
 
-    const targetImg = avatar.replace('.png', '');
-    await writeCharacterData(avatarPath, JSON.stringify(character), targetImg, user, { stored: true });
+    await writeCharacterData(avatarPath, JSON.stringify(character), avatar, user, { stored: true });
     return { ok: true };
 }
 

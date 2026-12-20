@@ -47,7 +47,7 @@ async function importFromYaml(uploadPath: string, user: Visitor, preservedFileNa
         },
         user.directories,
     );
-    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(char), fileName, user);
+    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(char), `${fileName}.png`, user);
     return fileName;
 }
 
@@ -68,7 +68,7 @@ async function importFromCharX(uploadPath: string, user: Visitor, preservedFileN
     const characterFolder = processedCard.name;
 
     // The card first: its assets replace the ones the character already has, so they wait until it is saved.
-    await writeCharacterData(avatar, JSON.stringify(processedCard), fileName, user);
+    await writeCharacterData(avatar, JSON.stringify(processedCard), `${fileName}.png`, user);
 
     if (auxiliaryAssets.length > 0) {
         try {
@@ -148,7 +148,7 @@ async function importFromByaf(uploadPath: string, user: Visitor, preservedFileNa
         }
     }
 
-    await writeCharacterData(byafData.images[0].image, JSON.stringify(card), fileName, user);
+    await writeCharacterData(byafData.images[0].image, JSON.stringify(card), `${fileName}.png`, user);
 
     return fileName;
 }
@@ -220,7 +220,7 @@ async function importFromJson(uploadPath: string, user: Visitor, preservedFileNa
         converted = legacyCard(card, name, user.directories, gradio);
     }
 
-    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(converted), pngName, user);
+    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(converted), `${pngName}.png`, user);
     return pngName;
 }
 
@@ -243,7 +243,7 @@ async function importFromPng(uploadPath: string, user: Visitor, preservedFileNam
         converted = legacyCard(card, name, user.directories);
     }
 
-    await writeCharacterData(uploadPath, JSON.stringify(converted), pngName, user);
+    await writeCharacterData(uploadPath, JSON.stringify(converted), `${pngName}.png`, user);
     return pngName;
 }
 
