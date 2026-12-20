@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { Buffer } from 'node:buffer';
 
-import encode from './png/encode.js';
+import encode, { type Chunk } from './png/encode.ts';
 import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
 
-/** @typedef {{ name: string, data: Uint8Array }} Chunk PNG chunk */
-/** @typedef {{ name: string, data: Buffer }} BufferChunk PNG chunk, with its data as a part of the file's buffer */
+// Node's type declarations only describe the default return value without info.
+declare module 'zlib' {
+    function inflateSync(buf: InputType, options: ZlibOptions & { info: true }): { buffer: Buffer; engine: Inflate };
+}
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -32,17 +34,11 @@ const SERVER_CHUNK_ORDER = /^hp?r?d+c*e$/;
 /** What the header says after the width and the height, for 8-bit RGB and for 8-bit RGBA, not interlaced. */
 const SERVER_HEADERS = [0x0802000000, 0x0806000000];
 
-/**
- * @param {Uint8Array} data Bytes
- * @returns {Buffer} The same bytes, not a copy
- */
-const toBuffer = (data) => Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+/** @returns The same bytes, not a copy */
+const toBuffer = (data: Uint8Array): Buffer => Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 
-/**
- * @param {Chunk} chunk PNG chunk
- * @returns {boolean} Whether the chunk holds a character card
- */
-function isCardChunk(chunk) {
+/** @returns Whether the chunk holds a character card */
+function isCardChunk(chunk: Chunk): boolean {
     if (chunk.name !== 'tEXt') {
         return false;
     }
@@ -55,11 +51,8 @@ function isCardChunk(chunk) {
     return ['chara', 'ccv3'].includes(keyword.toLowerCase());
 }
 
-/**
- * @param {Chunk} chunk PNG chunk
- * @returns {boolean} Whether the chunk is a text chunk with a zero byte in its text, which is not valid
- */
-function hasZeroInText(chunk) {
+/** @returns Whether the chunk is a text chunk with a zero byte in its text, which is not valid */
+function hasZeroInText(chunk: Chunk): boolean {
     if (chunk.name !== 'tEXt') {
         return false;
     }
@@ -71,16 +64,15 @@ function hasZeroInText(chunk) {
 
 /**
  * Reads the chunks of a PNG, up to the one that ends it.
- * @param {Buffer} image Image buffer
- * @returns {BufferChunk[]|undefined} PNG chunks. Nothing for a file that is not a sound PNG: a chunk that is cut
+ * @returns PNG chunks. Nothing for a file that is not a sound PNG: a chunk that is cut
  * short, a wrong checksum or no end.
  */
-function readSoundChunks(image) {
+function readSoundChunks(image: Buffer): Chunk<Buffer>[] | undefined {
     if (!image.subarray(0, 8).equals(PNG_SIGNATURE)) {
         return undefined;
     }
 
-    const chunks = [];
+    const chunks: Chunk<Buffer>[] = [];
     // A chunk is its length, its name, its data and the checksum of the name and the data.
     for (let offset = 8; offset + 12 <= image.length;) {
         const dataEnd = offset + 8 + image.readUInt32BE(offset);
@@ -102,14 +94,10 @@ function readSoundChunks(image) {
     return undefined;
 }
 
-/**
- * @param {Buffer} data Compressed data
- * @param {number} maxLength The most bytes that it may hold
- * @returns {Buffer|undefined} What the data holds. Nothing unless it is one sound zlib stream and no more.
- */
-function inflateWhole(data, maxLength) {
+/** @returns What the data holds. Nothing unless it is one sound zlib stream and no more. */
+function inflateWhole(data: Buffer, maxLength: number): Buffer | undefined {
     try {
-        /** @type {any} With `info`, the result also tells how much of the data was read. */
+        /** With `info`, the result also tells how much of the data was read. */
         const { buffer, engine } = zlib.inflateSync(data, { info: true, maxOutputLength: maxLength });
         return engine.bytesWritten === data.length ? buffer : undefined;
     } catch {
@@ -118,11 +106,10 @@ function inflateWhole(data, maxLength) {
 }
 
 /**
- * @param {Buffer} data Data of an `iCCP` chunk
- * @returns {boolean} Whether it is a colour profile as the image library writes one, as far as its header tells:
+ * @returns Whether it is a colour profile as the image library writes one, as far as its header tells:
  * as long as it says, and for RGB pixels. What follows the header is not checked.
  */
-function isServerProfile(data) {
+function isServerProfile(data: Buffer): boolean {
     // The chunk is a name of 1 to 79 bytes, a zero byte, the compression method, which is zero, and the profile.
     const nameEnd = data.indexOf(0);
     if (nameEnd < 1 || nameEnd > 79 || data[nameEnd + 1] !== 0) {
@@ -145,10 +132,8 @@ function isServerProfile(data) {
  * that order. Encoding such a picture again gives the same picture, so it can be skipped. When its picture data
  * is damaged, the image library either refuses it, and the file is kept as it is then too, or reads the pixels
  * that the file holds.
- * @param {BufferChunk[]} chunks PNG chunks, up to the one that ends the file
- * @returns {boolean}
  */
-function isServerEncoded(chunks) {
+function isServerEncoded(chunks: Chunk<Buffer>[]): boolean {
     const kinds = chunks.map((chunk) => (isCardChunk(chunk) ? 'c' : (CHUNK_KINDS.get(chunk.name) ?? '?')));
     if (!SERVER_CHUNK_ORDER.test(kinds.join(''))) {
         return false;
@@ -169,11 +154,8 @@ function isServerEncoded(chunks) {
 /**
  * Puts Character metadata in the chunks of a PNG, as a V2 chunk ('chara') and a V3 chunk ('ccv3') that replace
  * the ones it has.
- * @param {Chunk[]} allChunks PNG chunks
- * @param {string} data Character data to write
- * @returns {Buffer<ArrayBuffer>} PNG image buffer with metadata
  */
-function encodeWithCard(allChunks, data) {
+function encodeWithCard(allChunks: Chunk[], data: string): Buffer<ArrayBuffer> {
     const chunks = allChunks.filter((chunk) => !isCardChunk(chunk));
 
     // Add new v2 chunk before the IEND chunk
@@ -196,13 +178,8 @@ function encodeWithCard(allChunks, data) {
     return Buffer.from(encode(chunks));
 }
 
-/**
- * Writes Character metadata to a PNG image buffer. Every chunk but the card stays as it is.
- * @param {Buffer} image PNG image buffer
- * @param {string} data Character data to write
- * @returns {Buffer<ArrayBuffer>} PNG image buffer with metadata
- */
-export const write = (image, data) => {
+/** Writes Character metadata to a PNG image buffer. Every chunk but the card stays as it is. */
+export const write = (image: Buffer, data: string): Buffer<ArrayBuffer> => {
     const chunks = extract(new Uint8Array(image));
     if (chunks.some(hasZeroInText)) {
         // As when every text chunk was decoded to find the card.
@@ -214,12 +191,10 @@ export const write = (image, data) => {
 
 /**
  * Writes Character metadata to a PNG image buffer, if its picture is in the form in which the server encodes one.
- * @param {Buffer} image PNG image buffer
- * @param {string} data Character data to write
- * @returns {Buffer|undefined} PNG image buffer with metadata. Nothing for a PNG in another form, whose picture
+ * @returns PNG image buffer with metadata. Nothing for a PNG in another form, whose picture
  * the server encodes before it stores it.
  */
-export const writeIfServerEncoded = (image, data) => {
+export const writeIfServerEncoded = (image: Buffer, data: string): Buffer | undefined => {
     const chunks = readSoundChunks(image);
     // A text with a zero byte in it is not valid. Whether the save drops it or fails is up to the image library.
     const isInServerForm = chunks && !chunks.some(hasZeroInText) && isServerEncoded(chunks);
@@ -229,10 +204,8 @@ export const writeIfServerEncoded = (image, data) => {
 /**
  * Reads Character metadata from a PNG image buffer.
  * Supports both V2 (chara) and V3 (ccv3). V3 (ccv3) takes precedence.
- * @param {Buffer} image PNG image buffer
- * @returns {string} Character data
  */
-export const read = (image) => {
+export const read = (image: Buffer): string => {
     const chunks = extract(new Uint8Array(image));
 
     const textChunks = chunks.filter((chunk) => chunk.name === 'tEXt').map((chunk) => PNGtext.decode(chunk.data));
@@ -258,21 +231,10 @@ export const read = (image) => {
     throw new Error('No PNG metadata.');
 };
 
-/**
- * Parses a card image and returns the character metadata.
- * @param {string} cardUrl Path to the card image
- * @param {string} format File format
- * @returns {Promise<string>} Character data
- */
-export const parse = async (cardUrl, format) => {
-    let fileFormat = format === undefined ? 'png' : format;
-
-    switch (fileFormat) {
-        case 'png': {
-            const buffer = fs.readFileSync(cardUrl);
-            return read(buffer);
-        }
+/** Parses a card image and returns the character metadata. */
+export const parse = async (cardUrl: string, format = 'png'): Promise<string> => {
+    if (format !== 'png') {
+        throw new Error('Unsupported format');
     }
-
-    throw new Error('Unsupported format');
+    return read(fs.readFileSync(cardUrl));
 };

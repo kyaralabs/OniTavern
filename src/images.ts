@@ -5,7 +5,7 @@
  */
 import { Buffer } from 'node:buffer';
 
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import * as BMP from 'bmp-ts';
 
 import { AVATAR_HEIGHT, AVATAR_WIDTH } from './constants.js';
@@ -53,22 +53,20 @@ sharp.unblock({
 sharp.cache(false);
 sharp.concurrency(1);
 
-/**
- * @typedef {object} Crop
- * @property {number} x X-coordinate
- * @property {number} y Y-coordinate
- * @property {number} width Width
- * @property {number} height Height
- * @property {boolean} [want_resize] Resize the picture to the standard avatar size
- */
+type Crop = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** Resize the picture to the standard avatar size */
+    want_resize?: unknown;
+};
 
 /**
  * Reads a BMP, which libvips cannot. The decoder refuses one of more than 100 megapixels, and one whose file is
  * too short for the size it declares.
- * @param {Buffer} buffer BMP file
- * @returns {import('sharp').Sharp} Sharp instance
  */
-function openBmp(buffer) {
+function openBmp(buffer: Buffer): Sharp {
     const { data, width, height, bitPP } = BMP.decode(buffer, { toRGBA: true });
     // The alpha only means something at 16 and 32 bits per pixel. At another depth it is zero, and the picture
     // is opaque.
@@ -81,18 +79,14 @@ function openBmp(buffer) {
     return sharp(data, { raw: { width, height, channels: 4 } });
 }
 
-/**
- * @param {number} flags The byte of a GIF that says whether a colour table follows, and how large it is
- * @returns {number} The length of that colour table
- */
-const gifColourTableLength = (flags) => (flags & 0x80 ? 3 << ((flags & 0x07) + 1) : 0);
+/** @param flags The byte of a GIF that says whether a colour table follows, and how large it is */
+const gifColourTableLength = (flags: number): number => (flags & 0x80 ? 3 << ((flags & 0x07) + 1) : 0);
 
 /**
- * @param {Buffer} buffer GIF file
- * @returns {number} Where the first frame starts in the file: with ten bytes that give its position, its size
+ * @returns Where the first frame starts in the file: with ten bytes that give its position, its size
  * and its flags. -1 when the file ends before them.
  */
-function findGifFrame(buffer) {
+function findGifFrame(buffer: Buffer): number {
     // After the header comes the global colour table, if there is one, then the extensions that precede the
     // first frame. An extension is a label and a list of blocks that ends with an empty one.
     let at = 13 + gifColourTableLength(buffer[10]);
@@ -110,11 +104,9 @@ function findGifFrame(buffer) {
 /**
  * Ends a GIF that is cut short inside its first frame, so that the frame is read as far as it goes. libvips
  * drops the last block of a frame when the block is not whole, and that can be all of a small picture.
- * @param {Buffer} buffer GIF file
- * @param {number} frame Where its first frame starts
- * @returns {Buffer} The file, or a copy that ends where the frame is cut
+ * @returns The file, or a copy that ends where the frame is cut
  */
-function endGifFrame(buffer, frame) {
+function endGifFrame(buffer: Buffer, frame: number): Buffer {
     // The picture data comes after a colour table of the frame, if there is one, and a byte for the size of its
     // codes. It is a list of blocks, each a length and that many bytes, that ends with an empty one.
     let block = frame + 10 + gifColourTableLength(buffer[frame + 9]) + 1;
@@ -136,10 +128,8 @@ function endGifFrame(buffer, frame) {
  * When that frame does not fill the canvas of the GIF, libvips can give another picture than a browser shows:
  * black where the frame does not reach, or a canvas that is only as large as the frames. So such a frame is put
  * on the canvas here, with nothing around it.
- * @param {Buffer} buffer GIF file
- * @returns {Promise<import('sharp').Sharp>} Sharp instance
  */
-async function openGif(buffer) {
+async function openGif(buffer: Buffer): Promise<Sharp> {
     if (!/^GIF8[79]a/.test(buffer.toString('latin1', 0, 6))) {
         throw new Error('Input buffer contains unsupported image format');
     }
@@ -190,14 +180,11 @@ async function openGif(buffer) {
  * A JPEG and a PNG are turned the way their EXIF data asks, and an AVIF the way the file itself asks, as
  * browsers do. So a picture is stored as it was shown, and a crop that was drawn in a browser falls on the same
  * pixels here.
- * @param {Buffer} buffer Picture file
- * @returns {Promise<{ image: import('sharp').Sharp, width: number, height: number, hasRgbProfile: boolean,
- * hasTransparency: boolean, isConverted: boolean, narrowSpace?: 'srgb'|'b-w' }>} Sharp instance, with the size of
- * the picture once turned, whether it has RGB pixels with a colour profile for them, whether it has a transparency
+ * @returns The image with its size once turned, whether it has RGB pixels with a colour profile for them, whether it has a transparency
  * channel, whether its colours are converted to be shown, because they are CMYK or come with a colour profile, and
  * for a picture of 16 bits with a colour profile, the colours of 8 bits to bring it to before it is converted
  */
-async function open(buffer) {
+async function open(buffer: Buffer) {
     const signature = buffer.toString('latin1', 0, 12);
     // libvips reads an AVIF by its first brand, and does not know the brand of an animation. An animated AVIF
     // holds a still picture too, so it is read as the still picture that it also is.
@@ -248,15 +235,11 @@ async function open(buffer) {
     };
 }
 
-/**
- * @param {any} crop What a request gave as a crop
- * @returns {crop is Crop} Whether it is a crop
- */
-function isCrop(crop) {
+function isCrop(crop: unknown): crop is Crop {
     return (
         typeof crop === 'object' &&
         crop !== null &&
-        ['x', 'y', 'width', 'height'].every((key) => typeof crop[key] === 'number')
+        ['x', 'y', 'width', 'height'].every((key) => typeof Reflect.get(crop, key) === 'number')
     );
 }
 
@@ -264,11 +247,9 @@ function isCrop(crop) {
  * Encodes a picture as the PNG that is stored for an avatar, cropped and resized as asked. The PNG keeps the
  * colour profile of RGB pixels, and the resolution (the dots per inch) that a JPEG, a PNG or a TIFF says. It
  * keeps nothing else of what the file said about the picture.
- * @param {Buffer} buffer Picture file
- * @param {unknown} [crop] Crop to apply. Without one, the picture keeps its size.
- * @returns {Promise<Buffer>} PNG file
+ * @param crop Crop to apply. Without one, the picture keeps its size.
  */
-export async function avatarToPng(buffer, crop) {
+export async function avatarToPng(buffer: Buffer, crop?: unknown): Promise<Buffer> {
     const { image, width, height, hasRgbProfile } = await open(buffer);
 
     if (isCrop(crop)) {
@@ -318,25 +299,30 @@ const SHRINK_OPTIONS = { fastShrinkOnLoad: false };
  * to Display P3, where a resize mixes colours to others than in sRGB and from where they do not come back to sRGB
  * exactly, and it does not convert grey of 16 bits at all. In 8 bits it converts both to sRGB.
  */
-const NARROW_SPACES = { rgb16: /** @type {const} */ ('srgb'), grey16: /** @type {const} */ ('b-w') };
+const NARROW_SPACES: Partial<Record<string, 'srgb' | 'b-w'>> = { rgb16: 'srgb', grey16: 'b-w' };
 
 /** The side of the small picture from which the average colour is taken. */
 const AVERAGE_SIDE = 16;
 
+type ThumbnailOptions = {
+    width: number;
+    height: number;
+    /** Keep the aspect ratio with the same pixel budget. Otherwise crop to the requested dimensions. */
+    keepsShape?: boolean;
+    /** PNG keeps transparency. JPEG uses a black background. */
+    isPng?: boolean;
+    /** JPEG quality from 1 to 100. */
+    quality: number;
+};
+
 /**
  * Makes the thumbnail of a picture. Its colours are converted to sRGB, and it keeps nothing of what the file said
  * about the picture, but for the resolution.
- * @param {Buffer} buffer Picture file
- * @param {object} options Options
- * @param {number} options.width Width of the thumbnail
- * @param {number} options.height Height of the thumbnail
- * @param {boolean} [options.keepsShape] Give the thumbnail the shape of the picture and as many pixels as the width
- * and the height make, where it is otherwise cut to the width and the height
- * @param {boolean} [options.isPng] Write a PNG, which keeps transparency. A JPEG is written otherwise, on black.
- * @param {number} options.quality Quality of the JPEG, from 1 to 100
- * @returns {Promise<Buffer>} Thumbnail file
  */
-export async function makeThumbnail(buffer, { width, height, keepsShape = false, isPng = false, quality }) {
+export async function makeThumbnail(
+    buffer: Buffer,
+    { width, height, keepsShape = false, isPng = false, quality }: ThumbnailOptions,
+): Promise<Buffer> {
     const { image, width: pictureWidth, height: pictureHeight, narrowSpace } = await open(buffer);
     if (narrowSpace) {
         image.pipelineColourspace(narrowSpace);
@@ -362,12 +348,13 @@ export async function makeThumbnail(buffer, { width, height, keepsShape = false,
 }
 
 /**
- * @param {Buffer} buffer Picture file
- * @returns {Promise<{ width: number, height: number, averageColor: string }>} The size of the picture once turned,
+ * @returns The size of the picture once turned,
  * which is how it is shown and how its thumbnail is made, and its average colour, such as `#a0b1c2`. A pixel
  * counts for as much as it is opaque, so it is the colour of what shows.
  */
-export async function describePicture(buffer) {
+export async function describePicture(
+    buffer: Buffer,
+): Promise<{ width: number; height: number; averageColor: string }> {
     const { image, width, height, hasTransparency, isConverted, narrowSpace } = await open(buffer);
     if (narrowSpace) {
         image.pipelineColourspace(narrowSpace);
@@ -410,7 +397,7 @@ export async function describePicture(buffer) {
     // A sample of 16 bits holds the one of 8 bits in its high byte, which is how the library goes from one to the
     // other: 160 is 40960 and 161 is 41471. The resize leaves a sample slightly off, so the colour of a picture of
     // 8 bits with transparency can be one step off.
-    const toByte = hasTransparency ? (/** @type {number} */ sample) => Math.floor(sample / 256) : Math.round;
+    const toByte = hasTransparency ? (sample: number) => Math.floor(sample / 256) : Math.round;
     const mean = sums.map((sum) => toByte(sum / (opacity || 1)));
     const averageColor = `#${Buffer.from(mean).toString('hex')}`;
     return { width, height, averageColor };
@@ -419,11 +406,9 @@ export async function describePicture(buffer) {
 /**
  * Makes the picture of a character card from a picture file: a PNG, cropped and resized as asked. An animated PNG
  * is kept as it is, because encoding it again would keep only its still picture.
- * @param {Buffer} buffer Picture file
- * @param {unknown} [crop] Crop to apply. Without one, the picture keeps its size.
- * @returns {Promise<Buffer>} PNG file
+ * @param crop Crop to apply. Without one, the picture keeps its size.
  */
-export async function toCardPicture(buffer, crop) {
+export async function toCardPicture(buffer: Buffer, crop?: unknown): Promise<Buffer> {
     if (!isAnimatedPng(buffer)) {
         return await avatarToPng(buffer, crop);
     }
@@ -438,10 +423,8 @@ export async function toCardPicture(buffer, crop) {
 /**
  * Whether a file is an animated PNG. The structure of the file is read, so a text that happens to hold the name
  * of an animation chunk does not count, and an animation that is announced late in the file does.
- * @param {Buffer} buffer Picture file
- * @returns {boolean}
  */
-export function isAnimatedPng(buffer) {
+export function isAnimatedPng(buffer: Buffer): boolean {
     if (!buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
         return false;
     }
@@ -460,12 +443,8 @@ export function isAnimatedPng(buffer) {
     return false;
 }
 
-/**
- * Whether a file is an animated PNG or an animated WebP, read from the structure of the file.
- * @param {Buffer} buffer Picture file
- * @returns {boolean}
- */
-export function isAnimated(buffer) {
+/** Whether a file is an animated PNG or an animated WebP, read from the structure of the file. */
+export function isAnimated(buffer: Buffer): boolean {
     // A WebP with more than a picture starts with an extended header (`VP8X`), whose flags say if it is animated.
     const isExtendedWebp =
         buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 16) === 'WEBPVP8X';
@@ -474,9 +453,9 @@ export function isAnimated(buffer) {
 
 /**
  * Checks that the image library works on this machine, by encoding a small picture and reading it back.
- * @returns {Promise<string>} What runs: the versions of sharp and libvips, and whether it is the WebAssembly build
+ * @returns What runs: the versions of sharp and libvips, and whether it is the WebAssembly build
  */
-export async function checkImages() {
+export async function checkImages(): Promise<string> {
     const picture = await sharp({ create: { width: 4, height: 6, channels: 3, background: '#808080' } })
         .png()
         .toBuffer();

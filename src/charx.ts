@@ -4,6 +4,7 @@ import _ from 'lodash';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { extractFileFromZipBuffer, extractFilesFromZipBuffer, normalizeZipEntryPath, ensureDirectory } from './util.js';
+import type { UserDirectoryList } from './users.js';
 import { DEFAULT_AVATAR_PATH } from './constants.js';
 
 // 'embeded://' is intentional - RisuAI exports use this misspelling
@@ -17,48 +18,46 @@ const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
 /**
  * Find ZIP data start (handles SFX/self-extracting archives).
- * @param {ArrayBuffer} data
- * @returns {ArrayBuffer} Data starting at ZIP signature, or original if not found
+ * @returns Data starting at ZIP signature, or original if not found
  */
-function findZipStart(data) {
+function findZipStart(data: ArrayBuffer): ArrayBuffer {
     const index = Buffer.from(data).indexOf(ZIP_SIGNATURE);
     return index > 0 ? data.slice(index) : data;
 }
 
-/**
- * @typedef {Object} CharXAsset
- * @property {string} type - Asset type (emotion, expression, background, etc.)
- * @property {string} name - Asset name from metadata
- * @property {string} ext - File extension (lowercase, no dot)
- * @property {string} zipPath - Normalized path within the ZIP archive
- * @property {number} order - Original index in assets array
- * @property {string} [storageCategory] - 'sprite' | 'background' | 'misc' (set by mapCharXAssetsForStorage)
- * @property {string} [baseName] - Normalized filename base (set by mapCharXAssetsForStorage)
- */
+type CharXAsset = {
+    /** Asset type (emotion, expression, background, etc.) */
+    type: string;
+    /** Asset name from metadata */
+    name: string;
+    /** File extension (lowercase, no dot) */
+    ext: string;
+    /** Normalized path within the ZIP archive */
+    zipPath: string;
+    /** Original index in assets array */
+    order: number;
+};
 
-/**
- * @typedef {Object} CharXParseResult
- * @property {Object} card - Parsed card.json (CCv2 or CCv3 spec)
- * @property {string|Buffer} avatar - Avatar image buffer or DEFAULT_AVATAR_PATH
- * @property {CharXAsset[]} auxiliaryAssets - Assets mapped for storage
- * @property {Map<string, Buffer>} extractedBuffers - Map of zipPath to extracted buffer
- */
+type StoredAsset = Pick<CharXAsset, 'name' | 'ext' | 'zipPath'> & {
+    storageCategory: 'sprite' | 'background' | 'misc';
+    baseName: string;
+};
+
+type CharXCard = {
+    spec: string;
+    name: string;
+    data?: { name?: string; assets?: { uri?: unknown; ext?: unknown; type?: unknown; name?: unknown }[] };
+};
 
 export class CharXParser {
-    #data;
+    readonly #data: ArrayBuffer;
 
-    /**
-     * @param {ArrayBuffer} data
-     */
-    constructor(data) {
+    constructor(data: ArrayBuffer) {
         // Handle SFX (self-extracting) ZIP archives by finding the actual ZIP start
         this.#data = findZipStart(data);
     }
 
-    /**
-     * Parse the CharX archive and extract card data and assets.
-     * @returns {Promise<CharXParseResult>}
-     */
+    /** Parse the CharX archive and extract card data and assets. */
     async parse() {
         console.info('Importing from CharX');
         const cardBuffer = await extractFileFromZipBuffer(this.#data, 'card.json');
@@ -67,7 +66,7 @@ export class CharXParser {
             throw new Error('Failed to extract card.json from CharX file');
         }
 
-        const card = JSON.parse(cardBuffer.toString());
+        const card: CharXCard = JSON.parse(cardBuffer.toString());
 
         if (card.spec === undefined) {
             throw new Error('Invalid CharX card file: missing spec field');
@@ -77,35 +76,18 @@ export class CharXParser {
         const iconAsset = this.pickCharXIconAsset(embeddedAssets);
         const auxiliaryAssets = this.mapCharXAssetsForStorage(embeddedAssets);
 
-        const archivePaths = new Set();
-
-        if (iconAsset?.zipPath) {
-            archivePaths.add(iconAsset.zipPath);
-        }
-        for (const asset of auxiliaryAssets) {
-            if (asset?.zipPath) {
-                archivePaths.add(asset.zipPath);
-            }
-        }
-
-        let extractedBuffers = new Map();
-        if (archivePaths.size > 0) {
-            extractedBuffers = await extractFilesFromZipBuffer(this.#data, [...archivePaths]);
-        }
-
-        /** @type {string|Buffer} */
-        let avatar = DEFAULT_AVATAR_PATH;
-        if (iconAsset?.zipPath) {
-            const iconBuffer = extractedBuffers.get(iconAsset.zipPath);
-            if (iconBuffer) {
-                avatar = iconBuffer;
-            }
-        }
+        const archivePaths = new Set<string>();
+        if (iconAsset) archivePaths.add(iconAsset.zipPath);
+        for (const asset of auxiliaryAssets) archivePaths.add(asset.zipPath);
+        const extractedBuffers = archivePaths.size
+            ? await extractFilesFromZipBuffer(this.#data, [...archivePaths])
+            : new Map<string, Buffer>();
+        const avatar = (iconAsset && extractedBuffers.get(iconAsset.zipPath)) || DEFAULT_AVATAR_PATH;
 
         return { card, avatar, auxiliaryAssets, extractedBuffers };
     }
 
-    getEmbeddedZipPathFromUri(uri) {
+    private getEmbeddedZipPathFromUri(uri: unknown) {
         if (typeof uri !== 'string') {
             return null;
         }
@@ -126,12 +108,8 @@ export class CharXParser {
         return null;
     }
 
-    /**
-     * Normalize extension string: lowercase, strip leading dot.
-     * @param {string} ext
-     * @returns {string}
-     */
-    normalizeExtString(ext) {
+    /** Normalize extension string: lowercase, strip leading dot. */
+    private normalizeExtString(ext: unknown): string {
         if (typeof ext !== 'string') return '';
         return ext.trim().toLowerCase().replace(/^\./, '');
     }
@@ -139,11 +117,9 @@ export class CharXParser {
     /**
      * Strip trailing image extension from asset name if present.
      * Handles cases like "image.png" with ext "png" → "image" (avoids "image.png.png")
-     * @param {string} name - Asset name that may contain extension
-     * @param {string} expectedExt - The expected extension (lowercase, no dot)
-     * @returns {string} Name with trailing extension stripped if it matched
+     * @returns Name with trailing extension stripped if it matched
      */
-    stripTrailingImageExtension(name, expectedExt) {
+    private stripTrailingImageExtension(name: string, expectedExt: string): string {
         if (!name || !expectedExt) return name;
         const lower = name.toLowerCase();
         // Check if name ends with the expected extension
@@ -159,13 +135,13 @@ export class CharXParser {
         return name;
     }
 
-    deriveCharXAssetExtension(assetExt, zipPath) {
+    private deriveCharXAssetExtension(assetExt: unknown, zipPath: string) {
         const metaExt = this.normalizeExtString(assetExt);
-        const pathExt = this.normalizeExtString(path.extname(zipPath || ''));
+        const pathExt = this.normalizeExtString(path.extname(zipPath));
         return metaExt || pathExt;
     }
 
-    collectCharXAssets(card) {
+    private collectCharXAssets(card: CharXCard): CharXAsset[] {
         const assets = _.get(card, 'data.assets');
         if (!Array.isArray(assets)) {
             return [];
@@ -194,10 +170,10 @@ export class CharXParser {
                     order: index,
                 };
             })
-            .filter(Boolean);
+            .filter((asset) => asset !== null);
     }
 
-    pickCharXIconAsset(assets) {
+    private pickCharXIconAsset(assets: CharXAsset[]) {
         const iconAssets = assets.filter(
             (asset) => asset.type === 'icon' && CHARX_IMAGE_EXTENSIONS.has(asset.ext) && asset.zipPath,
         );
@@ -205,19 +181,16 @@ export class CharXParser {
             return null;
         }
 
-        const mainIcon = iconAssets.find((asset) => asset.name?.toLowerCase() === 'main');
+        const mainIcon = iconAssets.find((asset) => asset.name.toLowerCase() === 'main');
         return mainIcon || iconAssets[0];
     }
 
     /**
      * Normalize asset name for filesystem storage.
-     * @param {string} name - Original asset name
-     * @param {string} fallback - Fallback name if normalization fails
-     * @param {boolean} useHyphens - Use hyphens instead of underscores (for sprites)
-     * @returns {string} Normalized filename base (without extension)
+     * @param useHyphens Use hyphens instead of underscores (for sprites)
      */
-    getCharXAssetBaseName(name, fallback, useHyphens = false) {
-        const cleaned = String(name ?? '').trim() || '';
+    private getCharXAssetBaseName(name: string, fallback: string, useHyphens = false): string {
+        const cleaned = name.trim();
         if (!cleaned) {
             return fallback.toLowerCase();
         }
@@ -237,13 +210,9 @@ export class CharXParser {
         return (sanitized || fallback).toLowerCase();
     }
 
-    mapCharXAssetsForStorage(assets) {
-        return assets.reduce((acc, asset) => {
-            if (!asset?.zipPath) {
-                return acc;
-            }
-
-            const ext = (asset.ext || '').toLowerCase();
+    private mapCharXAssetsForStorage(assets: CharXAsset[]) {
+        return assets.reduce<StoredAsset[]>((acc, asset) => {
+            const { ext } = asset;
             if (!CHARX_IMAGE_EXTENSIONS.has(ext)) {
                 return acc;
             }
@@ -252,7 +221,7 @@ export class CharXParser {
                 return acc;
             }
 
-            let storageCategory;
+            let storageCategory: StoredAsset['storageCategory'];
             if (CHARX_SPRITE_TYPES.has(asset.type)) {
                 storageCategory = 'sprite';
             } else if (CHARX_BACKGROUND_TYPES.has(asset.type)) {
@@ -268,13 +237,8 @@ export class CharXParser {
             const nameWithoutExt = this.stripTrailingImageExtension(asset.name, ext);
             acc.push({
                 ...asset,
-                ext,
                 storageCategory,
-                baseName: this.getCharXAssetBaseName(
-                    nameWithoutExt,
-                    `${storageCategory}-${asset.order ?? 0}`,
-                    useHyphens,
-                ),
+                baseName: this.getCharXAssetBaseName(nameWithoutExt, `${storageCategory}-${asset.order}`, useHyphens),
             });
 
             return acc;
@@ -285,10 +249,8 @@ export class CharXParser {
 /**
  * Delete existing file with same base name (any extension) before overwriting.
  * Matches ST's sprite upload behavior in sprites.js.
- * @param {string} dirPath - Directory path
- * @param {string} baseName - Base filename without extension
  */
-function deleteExistingByBaseName(dirPath, baseName) {
+function deleteExistingByBaseName(dirPath: string, baseName: string) {
     try {
         const files = fs
             .readdirSync(dirPath, { withFileTypes: true })
@@ -307,14 +269,13 @@ function deleteExistingByBaseName(dirPath, baseName) {
 /**
  * Persist extracted CharX assets to appropriate ST directories.
  * Note: Uses sync writes consistent with ST's existing file handling.
- * @param {Array} assets - Mapped assets from CharXParser
- * @param {Map<string, Buffer>} bufferMap - Extracted file buffers
- * @param {Object} directories - User directories object
- * @param {string} characterFolder - Character folder name (sanitized)
- * @returns {{sprites: number, backgrounds: number, misc: number}}
  */
-export function persistCharXAssets(assets, bufferMap, directories, characterFolder) {
-    /** @type {{sprites: number, backgrounds: number, misc: number}} */
+export function persistCharXAssets(
+    assets: StoredAsset[],
+    bufferMap: Map<string, Buffer>,
+    directories: Pick<UserDirectoryList, 'characters' | 'userImages'>,
+    characterFolder: string,
+) {
     const summary = { sprites: 0, backgrounds: 0, misc: 0 };
     if (!Array.isArray(assets) || assets.length === 0) {
         return summary;
@@ -326,34 +287,18 @@ export function persistCharXAssets(assets, bufferMap, directories, characterFold
         return summary;
     }
 
-    let spritesPath = null;
-    let miscPath = null;
+    // Create each directory lazily and retry if its creation failed.
+    function directoryFor(root: string) {
+        const candidate = path.join(root, characterFolder);
+        let ready = false;
+        return () => {
+            ready ||= ensureDirectory(candidate);
+            return ready ? candidate : null;
+        };
+    }
 
-    const ensureSpritesPath = () => {
-        if (spritesPath) {
-            return spritesPath;
-        }
-        const candidate = path.join(directories.characters, characterFolder);
-        if (!ensureDirectory(candidate)) {
-            return null;
-        }
-        spritesPath = candidate;
-        return spritesPath;
-    };
-
-    const ensureMiscPath = () => {
-        if (miscPath) {
-            return miscPath;
-        }
-        // Use the image gallery path: user/images/{characterName}/
-        const candidate = path.join(directories.userImages, characterFolder);
-        if (!ensureDirectory(candidate)) {
-            return null;
-        }
-        miscPath = candidate;
-        return miscPath;
-    };
-
+    const ensureSpritesPath = directoryFor(directories.characters);
+    const ensureMiscPath = directoryFor(directories.userImages);
     for (const asset of assets) {
         if (!asset?.zipPath) {
             continue;
@@ -404,7 +349,9 @@ export function persistCharXAssets(assets, bufferMap, directories, characterFold
                 summary.misc += 1;
             }
         } catch (error) {
-            console.warn(`CharX: Failed to save asset "${asset.name}": ${error.message}`);
+            console.warn(
+                `CharX: Failed to save asset "${asset.name}": ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
     }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
-import { read as readCard } from '../../../src/character-card-parser.js';
+import { read as readCard } from '../../../src/character-card-parser.ts';
 import { GOLDEN } from '../util/fixtures.js';
 import { provider } from '../util/outbound.js';
 import { usePair } from '../util/pair.js';

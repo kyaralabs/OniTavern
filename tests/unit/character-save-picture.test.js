@@ -20,8 +20,8 @@ import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
 import sharp from 'sharp';
 
-import { read } from '../../src/character-card-parser.js';
-import encode from '../../src/png/encode.js';
+import { read } from '../../src/character-card-parser.ts';
+import encode from '../../src/png/encode.ts';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 
 const TEMPLATE = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');

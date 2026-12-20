@@ -4,7 +4,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { isAnimated, makeThumbnail } from '../images.js';
+import { isAnimated, makeThumbnail } from '../images.ts';
 import { getConfigValue, invalidateFirefoxCache } from '../util.js';
 import { thumbnailDimensions as dimensions } from './image-metadata.js';
 import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.js';
