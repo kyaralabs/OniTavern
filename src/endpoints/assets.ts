@@ -12,7 +12,7 @@ import type { UserDirectoryList } from '../users.ts';
 import { assetCategories } from '../schemas/assets.ts';
 import { getBody } from '../request-body.ts';
 import { clientRelativePath, isValidUrl, uuidv4 } from '../util.ts';
-import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';
+import { getHostFromUrl, isHostWhitelisted } from './content-manager.ts';
 
 /** Validates the input filename for the asset. */
 export function validateAssetFileName(inputFilename: string): { error: true; message: string } | { error: false } {
