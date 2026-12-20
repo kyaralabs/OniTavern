@@ -1660,17 +1660,13 @@ async function saveTheme(name = undefined, theme = undefined, select = true) {
 
     if (themeIndex == -1) {
         themes.push(theme);
-        const option = document.createElement('option');
-        option.selected = select;
-        option.value = name;
-        option.innerText = name;
-        $('#themes').append(option);
+        $('#themes').append(new Option(name, name));
     } else {
         themes[themeIndex] = theme;
-        $(`#themes option[value="${name}"]`).prop('selected', true);
     }
 
     if (select) {
+        $('#themes').val(name);
         power_user.theme = name;
         saveSettingsDebounced();
     }
