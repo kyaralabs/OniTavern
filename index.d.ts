@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { CommandLineArguments } from './src/command-line.js';
+import type { CommandLineArguments } from './src/command-line.ts';
 import { EVENT_NAMES } from './src/server-events.js';
 
 /**

@@ -4,14 +4,14 @@ import './src/node-version.js';
 
 // Older Node versions cannot load the TypeScript modules used by the command-line parser.
 const { serverDirectory } = await import('./src/server-directory.ts');
-const { CommandLineParser } = await import('./src/command-line.js');
+const { parseCommandLine } = await import('./src/command-line.ts');
 
 console.log(
     `Node version: ${process.version}. Running in ${process.env.NODE_ENV} environment. Server directory: ${serverDirectory}`,
 );
 
 // config.yaml will be set when parsing command line arguments
-const cliArgs = new CommandLineParser().parse(process.argv);
+const cliArgs = parseCommandLine(process.argv);
 globalThis.DATA_ROOT = cliArgs.dataRoot;
 globalThis.COMMAND_LINE_ARGS = cliArgs;
 process.chdir(serverDirectory);
