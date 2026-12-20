@@ -1,11 +1,12 @@
+import type { Middleware } from '../routing.js';
 import path from 'node:path';
 import fs from 'node:fs';
-import { getIpAddress } from '../http-common.js';
+import { getIpAddress } from '../http-common.ts';
 import { color, getConfigValue } from '../util.js';
 
-const enableAccessLog = getConfigValue('logging.enableAccessLog', true, 'boolean');
+const enableAccessLog: boolean = getConfigValue('logging.enableAccessLog', true, 'boolean');
 
-const knownIPs = new Set();
+const knownIPs = new Set<string>();
 
 export const getAccessLogPath = () => path.join(globalThis.DATA_ROOT, 'access.log');
 
@@ -26,11 +27,8 @@ export function migrateAccessLog() {
     }
 }
 
-/**
- * Creates middleware for logging access and new connections
- * @returns {import('../routing.js').Middleware}
- */
-export default function accessLoggerMiddleware() {
+/** Creates middleware for logging access and new connections */
+export default function accessLoggerMiddleware(): Middleware {
     return function accessLog(c, next) {
         const req = c.env.incoming;
         const clientIp = getIpAddress(req, true);

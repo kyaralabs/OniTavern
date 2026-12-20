@@ -6,7 +6,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync, default as writeFileAtomic } from 'write-file-atomic';
 
 import { color, tryParse } from '../util.js';
-import { validateFileName } from '../middleware/validateFileName.js';
+import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 
 export const router = createRouter();

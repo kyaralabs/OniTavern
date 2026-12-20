@@ -6,23 +6,22 @@ import { Buffer } from 'node:buffer';
 import path from 'node:path';
 import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
-import { page, statusPage } from '../routing.js';
-import { getAllUserHandles, toKey, getPasswordHash } from '../users.js';
+import { type Middleware, page, statusPage } from '../routing.js';
+import { type User, getAllUserHandles, toKey, getPasswordHash } from '../users.js';
 import { getConfigValue, safeReadFileSync } from '../util.js';
-import { getIpAddress, retryAfter } from '../http-common.js';
+import { getIpAddress, retryAfter } from '../http-common.ts';
 
 const PER_USER_BASIC_AUTH = !!getConfigValue('perUserBasicAuth', false, 'boolean');
 const ENABLE_ACCOUNTS = !!getConfigValue('enableUserAccounts', false, 'boolean');
 const PREFER_REAL_IP_HEADER = !!getConfigValue('rateLimiting.preferRealIpHeader', false, 'boolean');
-const BASIC_AUTH_ATTEMPTS = getConfigValue('rateLimiting.basicAuthMaxAttempts', 5, 'number');
+const BASIC_AUTH_ATTEMPTS: number = getConfigValue('rateLimiting.basicAuthMaxAttempts', 5, 'number');
 
 const basicAuthLimiter = new RateLimiterMemory({
     points: BASIC_AUTH_ATTEMPTS > 0 ? BASIC_AUTH_ATTEMPTS : Number.MAX_SAFE_INTEGER,
     duration: 60,
 });
 
-/** @type {import('../routing.js').Middleware} */
-const basicAuthMiddleware = async function (c, next) {
+const basicAuthMiddleware: Middleware = async function (c, next) {
     const { incoming: request, outgoing: response } = c.env;
     const unauthorizedResponse = () => {
         const unauthorizedWebpage =
@@ -34,8 +33,8 @@ const basicAuthMiddleware = async function (c, next) {
     try {
         const ip = getIpAddress(request, PREFER_REAL_IP_HEADER);
 
-        const basicAuthUserName = getConfigValue('basicAuthUser.username');
-        const basicAuthUserPassword = getConfigValue('basicAuthUser.password');
+        const basicAuthUserName: unknown = getConfigValue('basicAuthUser.username');
+        const basicAuthUserPassword: unknown = getConfigValue('basicAuthUser.password');
         const authHeader = request.headers.authorization;
 
         if (!authHeader) {
@@ -65,7 +64,7 @@ const basicAuthMiddleware = async function (c, next) {
             const userHandles = await getAllUserHandles();
             for (const userHandle of userHandles) {
                 if (username === userHandle) {
-                    const user = await storage.getItem(toKey(userHandle));
+                    const user: User | undefined = await storage.getItem(toKey(userHandle));
                     if (
                         user &&
                         user.enabled &&

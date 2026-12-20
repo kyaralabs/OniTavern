@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 
 import fetch from 'node-fetch';
 
-import { getUntrustedRequestAgent } from '../private-request-filter.js';
+import { getUntrustedRequestAgent } from '../private-request-filter.ts';
 import { createRouter, getBody, send, sendStatus } from '../routing.js';
 
 export const router = createRouter();
