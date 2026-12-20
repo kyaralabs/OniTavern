@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { router as groupsRouter } from '../../src/endpoints/groups.js';
+import { router as groupsRouter } from '../../src/endpoints/groups.ts';
 import { listen } from '../util/listen.js';
 
 describe('POST /api/groups/create', () => {

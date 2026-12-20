@@ -80,13 +80,13 @@ import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.ts';
-import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
+import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
 import { checkForNewContent } from './endpoints/content-manager.js';
 import { init as settingsInit } from './endpoints/settings.ts';
 import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
 import { diskCache } from './endpoints/characters.js';
 import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.js';
-import { migrateGroupChatsMetadataFormat } from './endpoints/groups.js';
+import { migrateGroupChatsMetadataFormat } from './endpoints/groups.ts';
 
 // Unrestrict console logs display limit
 util.inspect.defaultOptions.maxArrayLength = null;
