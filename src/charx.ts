@@ -231,7 +231,7 @@ export class CharXParser {
             }
 
             // Use hyphens for sprites so ST's expression label extraction works correctly
-            // (sprites.js extracts label via regex that splits on dash or dot)
+            // (sprites.ts extracts label via regex that splits on dash or dot)
             const useHyphens = storageCategory === 'sprite';
             // Strip trailing extension from name if present (e.g., "image.png" with ext "png")
             const nameWithoutExt = this.stripTrailingImageExtension(asset.name, ext);
@@ -248,7 +248,7 @@ export class CharXParser {
 
 /**
  * Delete existing file with same base name (any extension) before overwriting.
- * Matches ST's sprite upload behavior in sprites.js.
+ * Matches ST's sprite upload behavior in sprites.ts.
  */
 function deleteExistingByBaseName(dirPath: string, baseName: string) {
     try {
@@ -316,7 +316,7 @@ export function persistCharXAssets(
                 if (!targetDir) {
                     continue;
                 }
-                // Delete existing sprite with same base name (any extension) - matches sprites.js behavior
+                // Delete existing sprite with same base name (any extension) - matches sprites.ts behavior
                 deleteExistingByBaseName(targetDir, asset.baseName);
                 const filePath = path.join(targetDir, `${asset.baseName}.${asset.ext || 'png'}`);
                 writeFileAtomicSync(filePath, buffer);

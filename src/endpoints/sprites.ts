@@ -5,47 +5,47 @@ import mime from 'mime-types';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
+import type { UserDirectoryList } from '../users.ts';
 import { getImageBuffers } from '../util.ts';
 
-/**
- * Gets the path to the sprites folder for the provided character name
- * @param {import('../users.ts').UserDirectoryList} directories - User directories
- * @param {string} name - The name of the character
- * @param {boolean} isSubfolder - Whether the name contains a subfolder
- * @returns {string | null} The path to the sprites folder. Null if the name is invalid.
- */
-function getSpritesPath(directories, name, isSubfolder) {
-    if (isSubfolder) {
-        const nameParts = name.split('/');
-        const characterName = sanitize(nameParts[0]);
-        const subfolderName = sanitize(nameParts[1]);
+type SpriteDirectories = Pick<UserDirectoryList, 'characters'>;
+type RisuSprite = [label: string, base64: string];
+type RisuCard = {
+    data?: {
+        name?: string;
+        extensions?: {
+            risuai?: { additionalAssets?: RisuSprite[]; emotions?: RisuSprite[] };
+        };
+    };
+};
 
-        if (!characterName || !subfolderName) {
-            return null;
-        }
+/** Route names can include a subfolder. A name from a card always names a single folder. */
+function getSpritesPath(directories: SpriteDirectories, name: string, isSubfolder = name.includes('/')) {
+    const parts = isSubfolder ? name.split('/', 2) : [name];
+    const folders = parts.map((part) => sanitize(part));
+    return folders.every(Boolean) ? path.join(directories.characters, ...folders) : null;
+}
 
-        return path.join(directories.characters, characterName, subfolderName);
+function prepareFolder(folder: string) {
+    if (!fs.existsSync(folder)) fs.mkdirSync(folder, { recursive: true });
+    return fs.statSync(folder).isDirectory();
+}
+
+/** Remove matching sprites regardless of the image extension. */
+function removeSprites(folder: string, spriteName: string) {
+    for (const file of fs.readdirSync(folder)) {
+        if (path.parse(file).name === spriteName) fs.unlinkSync(path.join(folder, file));
     }
-
-    name = sanitize(name);
-
-    if (!name) {
-        return null;
-    }
-
-    return path.join(directories.characters, name);
 }
 
 /**
  * Imports base64 encoded sprites from RisuAI character data.
  * The sprites are saved in the character's sprites folder.
  * The additionalAssets and emotions are removed from the data.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {object} data RisuAI character data
- * @returns {void}
  */
-export function importRisuSprites(directories, data) {
+export function importRisuSprites(directories: SpriteDirectories, data: RisuCard) {
     try {
         const name = data?.data?.name;
         const risuData = data?.data?.extensions?.risuai;
@@ -55,49 +55,22 @@ export function importRisuSprites(directories, data) {
             return;
         }
 
-        let images = [];
+        const images = [
+            ...(Array.isArray(risuData.additionalAssets) ? risuData.additionalAssets : []),
+            ...(Array.isArray(risuData.emotions) ? risuData.emotions : []),
+        ];
+        if (!images.length) return;
 
-        if (Array.isArray(risuData.additionalAssets)) {
-            images = images.concat(risuData.additionalAssets);
-        }
-
-        if (Array.isArray(risuData.emotions)) {
-            images = images.concat(risuData.emotions);
-        }
-
-        // No sprites to import
-        if (images.length === 0) {
-            return;
-        }
-
-        // Create sprites folder if it doesn't exist
         const spritesPath = getSpritesPath(directories, name, false);
-
-        // Invalid sprites path
-        if (!spritesPath) {
-            return;
-        }
-
-        // Create sprites folder if it doesn't exist
-        if (!fs.existsSync(spritesPath)) {
-            fs.mkdirSync(spritesPath, { recursive: true });
-        }
-
-        // Path to sprites is not a directory. This should never happen.
-        if (!fs.statSync(spritesPath).isDirectory()) {
-            return;
-        }
+        if (!spritesPath || !prepareFolder(spritesPath)) return;
 
         console.info(`RisuAI: Found ${images.length} sprites for ${name}. Writing to disk.`);
-        const files = fs.readdirSync(spritesPath);
+        const existing = new Set(fs.readdirSync(spritesPath).map((file) => path.parse(file).name));
 
-        outer: for (const [label, fileBase64] of images) {
-            // Remove existing sprite with the same label
-            for (const file of files) {
-                if (path.parse(file).name === label) {
-                    console.warn(`RisuAI: The sprite ${label} for ${name} already exists. Skipping.`);
-                    continue outer;
-                }
+        for (const [label, fileBase64] of images) {
+            if (existing.has(label)) {
+                console.warn(`RisuAI: The sprite ${label} for ${name} already exists. Skipping.`);
+                continue;
             }
 
             const filename = label + '.png';
@@ -106,19 +79,15 @@ export function importRisuSprites(directories, data) {
         }
 
         // Remove additionalAssets and emotions from data (they are now in the sprites folder)
-        delete data.data.extensions.risuai.additionalAssets;
-        delete data.data.extensions.risuai.emotions;
+        delete risuData.additionalAssets;
+        delete risuData.emotions;
     } catch (error) {
         console.error(error);
     }
 }
 
-/**
- * @param {string} part The name of a folder or of a file
- * @returns {string} The name as a part of an address: the characters that would end the path, start an escape or be
- * read as a slash are escaped, and the others are left as they are
- */
-function toAddressPart(part) {
+/** Escape only characters that would end the path, start an escape or be read as a slash. */
+function toAddressPart(part: string) {
     return part.replace(/[%#?\\]/g, (character) => encodeURIComponent(character));
 }
 
@@ -126,9 +95,8 @@ export const router = createRouter();
 
 router.get('/get', (c) => {
     const name = String(getQuery(c).name);
-    const isSubfolder = name.includes('/');
-    const spritesPath = getSpritesPath(getUser(c).directories, name, isSubfolder);
-    let sprites = [];
+    const spritesPath = getSpritesPath(getUser(c).directories, name);
+    let sprites: { label: string; path: string }[] = [];
 
     try {
         if (spritesPath && fs.existsSync(spritesPath) && fs.statSync(spritesPath).isDirectory()) {
@@ -152,7 +120,7 @@ router.get('/get', (c) => {
                     const label = fileName.match(/^(.+?)(?:[-\\.].*?)?$/)?.[1] ?? fileName;
 
                     return {
-                        label: label,
+                        label,
                         path:
                             `/characters/${name.split('/').map(toAddressPart).join('/')}/${toAddressPart(file)}` +
                             (mtime ? `?t=${mtime}` : ''),
@@ -166,10 +134,8 @@ router.get('/get', (c) => {
 });
 
 router.post('/delete', async (c) => {
-    const body = getBody(c);
-    const label = body.label;
-    const name = String(body.name);
-    const isSubfolder = name.includes('/');
+    const body = getBody<'POST /api/sprites/delete'>(c);
+    const { label, name } = body;
     const spriteName = body.spriteName || label;
 
     if (!spriteName || !name) {
@@ -177,21 +143,14 @@ router.post('/delete', async (c) => {
     }
 
     try {
-        const spritesPath = getSpritesPath(getUser(c).directories, name, isSubfolder);
+        const spritesPath = getSpritesPath(getUser(c).directories, name);
 
         // No sprites folder exists, or not a directory
         if (!spritesPath || !fs.existsSync(spritesPath) || !fs.statSync(spritesPath).isDirectory()) {
             return sendStatus(c, 404);
         }
 
-        const files = fs.readdirSync(spritesPath);
-
-        // Remove existing sprite with the same label
-        for (const file of files) {
-            if (path.parse(file).name === spriteName) {
-                fs.unlinkSync(path.join(spritesPath, file));
-            }
-        }
+        removeSprites(spritesPath, spriteName);
 
         return sendStatus(c, 200);
     } catch (error) {
@@ -202,33 +161,25 @@ router.post('/delete', async (c) => {
 
 router.post('/upload-zip', async (c) => {
     const file = getUpload(c);
-    const name = String(getBody(c).name);
-    const isSubfolder = name.includes('/');
+    const { name } = getBody<'POST /api/sprites/upload-zip'>(c);
 
     if (!file || !name) {
         return sendStatus(c, 400);
     }
 
     try {
-        const spritesPath = getSpritesPath(getUser(c).directories, name, isSubfolder);
+        const spritesPath = getSpritesPath(getUser(c).directories, name);
 
         // Invalid sprites path
         if (!spritesPath) {
             return sendStatus(c, 400);
         }
 
-        // Create sprites folder if it doesn't exist
-        if (!fs.existsSync(spritesPath)) {
-            fs.mkdirSync(spritesPath, { recursive: true });
-        }
-
-        // Path to sprites is not a directory. This should never happen.
-        if (!fs.statSync(spritesPath).isDirectory()) {
+        if (!prepareFolder(spritesPath)) {
             return sendStatus(c, 404);
         }
 
-        const spritePackPath = path.join(file.destination, file.filename);
-        const sprites = await getImageBuffers(spritePackPath);
+        const sprites = await getImageBuffers(file.path);
         const files = fs.readdirSync(spritesPath);
 
         for (const [filename, buffer] of sprites) {
@@ -245,7 +196,7 @@ router.post('/upload-zip', async (c) => {
         }
 
         // Remove uploaded ZIP file
-        fs.unlinkSync(spritePackPath);
+        fs.unlinkSync(file.path);
         return send(c, { ok: true, count: sprites.length });
     } catch (error) {
         console.error(error);
@@ -255,10 +206,8 @@ router.post('/upload-zip', async (c) => {
 
 router.post('/upload', async (c) => {
     const file = getUpload(c);
-    const body = getBody(c);
-    const label = body.label;
-    const name = String(body.name);
-    const isSubfolder = name.includes('/');
+    const body = getBody<'POST /api/sprites/upload'>(c);
+    const { label, name } = body;
     const spriteName = body.spriteName || label;
 
     if (!file || !label || !name) {
@@ -266,39 +215,25 @@ router.post('/upload', async (c) => {
     }
 
     try {
-        const spritesPath = getSpritesPath(getUser(c).directories, name, isSubfolder);
+        const spritesPath = getSpritesPath(getUser(c).directories, name);
 
         // Invalid sprites path
         if (!spritesPath) {
             return sendStatus(c, 400);
         }
 
-        // Create sprites folder if it doesn't exist
-        if (!fs.existsSync(spritesPath)) {
-            fs.mkdirSync(spritesPath, { recursive: true });
-        }
-
-        // Path to sprites is not a directory. This should never happen.
-        if (!fs.statSync(spritesPath).isDirectory()) {
+        if (!prepareFolder(spritesPath)) {
             return sendStatus(c, 404);
         }
 
-        const files = fs.readdirSync(spritesPath);
-
-        // Remove existing sprite with the same label
-        for (const file of files) {
-            if (path.parse(file).name === spriteName) {
-                fs.unlinkSync(path.join(spritesPath, file));
-            }
-        }
+        removeSprites(spritesPath, spriteName);
 
         const filename = spriteName + path.parse(file.originalname).ext;
-        const spritePath = path.join(file.destination, file.filename);
         const pathToFile = path.join(spritesPath, sanitize(filename));
         // Copy uploaded file to sprites folder
-        fs.cpSync(spritePath, pathToFile);
+        fs.cpSync(file.path, pathToFile);
         // Remove uploaded file
-        fs.unlinkSync(spritePath);
+        fs.unlinkSync(file.path);
         return send(c, { ok: true });
     } catch (error) {
         console.error(error);
