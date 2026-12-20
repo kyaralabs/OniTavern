@@ -185,6 +185,16 @@ describe('character filenames', () => {
         }
     });
 
+    test('a Gradio import names the first chat after the character even when the filename is taken', async () => {
+        const form = new FormData();
+        form.set('avatar', new Blob([JSON.stringify({ char_name: 'Mi/ra' })]), 'card.json');
+        form.set('file_type', 'json');
+        expect(await api.postJson('/api/characters/import', form)).toEqual({ file_name: 'Mira1' });
+
+        const card = await api.postJson('/api/characters/get', { avatar_url: 'Mira1.png' });
+        expect(card.chat).toMatch(/^Mira - /);
+    });
+
     test('BYAF backgrounds and alternate pictures keep numbering instead of replacing null.png', async () => {
         const images = [
             [path.join(userDir, 'characters', 'Pip'), 'happy'],
