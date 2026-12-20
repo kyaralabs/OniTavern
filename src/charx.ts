@@ -289,11 +289,12 @@ export function persistCharXAssets(
 
     // Create each directory lazily and retry if its creation failed.
     function directoryFor(root: string) {
-        const candidate = path.join(root, characterFolder);
-        let ready = false;
+        let directory: string | null = null;
         return () => {
-            ready ||= ensureDirectory(candidate);
-            return ready ? candidate : null;
+            if (directory) return directory;
+            const candidate = path.join(root, characterFolder);
+            if (ensureDirectory(candidate)) directory = candidate;
+            return directory;
         };
     }
 
