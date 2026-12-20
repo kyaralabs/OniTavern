@@ -2,7 +2,7 @@ import { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 import urlJoin from 'url-join';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
-import { extractFileFromZipBuffer } from './util.js';
+import { extractFileFromZipBuffer } from './util.ts';
 import type { CharacterBook, TavernCardV2 } from './types/spec-v2.ts';
 
 type ByafManifest = {

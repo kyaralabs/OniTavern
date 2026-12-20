@@ -1,5 +1,5 @@
 import storage from 'node-persist';
-import { getConfig } from './util.js';
+import { getConfig } from './util.ts';
 import { type User, initUserStorage, getPasswordSalt, getPasswordHash, toKey } from './users.js';
 
 /**
@@ -7,7 +7,7 @@ import { type User, initUserStorage, getPasswordSalt, getPasswordHash, toKey } f
  * @param userPassword The new password for the account. If not provided, sets an empty password.
  */
 export async function recoverPassword(userAccount: string, userPassword?: string) {
-    const config: { dataRoot?: string } = getConfig();
+    const config = getConfig();
     if (!config.dataRoot) {
         console.error('No "dataRoot" setting found in config.yaml file.');
         process.exit(1);

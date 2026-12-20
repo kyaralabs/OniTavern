@@ -22,7 +22,7 @@ import {
     tryDeleteFile,
     readFirstLine,
     isPathUnderParent,
-} from '../util.js';
+} from '../util.ts';
 
 const isBackupEnabled = !!getConfigValue('backups.chat.enabled', true, 'boolean');
 const maxTotalChatBackups = Number(getConfigValue('backups.chat.maxTotalBackups', -1, 'number'));
@@ -284,15 +284,16 @@ function flattenChubChat(userName, characterName, lines) {
     }
 
     function convert(line) {
+        /** @type {{mes?: string | {message: string}, swipes?: unknown[]} | undefined} */
         const lineData = tryParse(line);
         if (!lineData) return line;
 
-        if (lineData.mes && lineData.mes.message) {
-            lineData.mes = lineData?.mes.message;
+        if (lineData.mes && typeof lineData.mes === 'object' && lineData.mes.message) {
+            lineData.mes = lineData.mes.message;
         }
 
-        if (lineData?.swipes && Array.isArray(lineData.swipes)) {
-            lineData.swipes = lineData.swipes.map((swipe) => flattenSwipe(swipe));
+        if (Array.isArray(lineData.swipes)) {
+            lineData.swipes = lineData.swipes.map(flattenSwipe);
         }
 
         return JSON.stringify(lineData);
@@ -351,6 +352,7 @@ async function checkChatIntegrity(filePath, integritySlug) {
 
     // Parse the first line of the chat file as JSON. Strip a UTF-8 BOM an external editor may have added.
     const firstLine = await readFirstLine(filePath);
+    /** @type {{chat_metadata?: {integrity?: string}} | undefined} */
     const jsonData = tryParse(String(firstLine ?? '').replace(/^\uFEFF/, ''));
 
     // If the first line of a non-empty file is not a JSON object, the file may be corrupted or truncated.
@@ -465,6 +467,7 @@ export async function getChatInfo(pathToFile, additionalData = {}, withMetadata 
         let matchBuffer = [];
         rl.on('line', (line) => {
             if (withMetadata && itemCounter === 0) {
+                /** @type {{chat_metadata?: object} | undefined} */
                 const jsonData = tryParse(line);
                 if (jsonData && _.isObjectLike(jsonData.chat_metadata)) {
                     chatData.chat_metadata = jsonData.chat_metadata;
@@ -472,6 +475,7 @@ export async function getChatInfo(pathToFile, additionalData = {}, withMetadata 
             }
             // Skip matching if any match was already found
             if (hasMatcher && !hasAnyMatch && itemCounter > 0) {
+                /** @type {{mes?: string} | undefined} */
                 const jsonData = tryParse(line);
                 if (jsonData) {
                     matchBuffer.push(jsonData.mes || '');
@@ -486,6 +490,7 @@ export async function getChatInfo(pathToFile, additionalData = {}, withMetadata 
         });
         rl.on('close', () => {
             if (lastLine) {
+                /** @type {{name?: string, character_name?: string, chat_metadata?: object, mes?: string, send_date?: string | number} | undefined} */
                 const jsonData = tryParse(lastLine);
                 if (jsonData && (jsonData.name || jsonData.character_name || jsonData.chat_metadata)) {
                     chatData.chat_items = itemCounter - 1;

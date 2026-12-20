@@ -2,7 +2,6 @@ import { afterEach, describe, test, expect, vi } from 'vitest';
 import {
     keyToEnv,
     getBasicAuthHeader,
-    getHexString,
     normalizeZipEntryPath,
     deepMerge,
     uuidv4,
@@ -31,7 +30,7 @@ import {
     createTurns,
     Cache,
     MemoryLimitedMap,
-} from '../../src/util';
+} from '../../src/util.ts';
 
 // Some tests fake the clock: give the next test the real one, even when a test fails halfway.
 afterEach(() => {
@@ -59,21 +58,6 @@ describe('getBasicAuthHeader', () => {
 
     test('should handle empty string', () => {
         expect(getBasicAuthHeader('')).toBe('Basic ');
-    });
-});
-
-describe('getHexString', () => {
-    test('should return a string of the requested length', () => {
-        expect(getHexString(8)).toHaveLength(8);
-        expect(getHexString(32)).toHaveLength(32);
-    });
-
-    test('should only contain hex characters', () => {
-        expect(getHexString(64)).toMatch(/^[0-9a-f]+$/);
-    });
-
-    test('should return empty string for length 0', () => {
-        expect(getHexString(0)).toBe('');
     });
 });
 

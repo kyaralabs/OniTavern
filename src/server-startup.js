@@ -1,7 +1,7 @@
 import https from 'node:https';
 import http from 'node:http';
 import fs from 'node:fs';
-import { color, urlHostnameToIPv6, getHasIP } from './util.js';
+import { color, urlHostnameToIPv6, getHasIP } from './util.ts';
 import { mount } from './routing.js';
 
 // Routers

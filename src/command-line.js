@@ -4,7 +4,7 @@ import net from 'node:net';
 import yargs from 'yargs/yargs';
 import { hideBin } from 'yargs/helpers';
 import envPaths from 'env-paths';
-import { color, getConfigValue, stringToBool } from './util.js';
+import { color, getConfigValue, stringToBool } from './util.ts';
 import { initConfig } from './config-init.ts';
 
 /**
@@ -33,7 +33,7 @@ import { initConfig } from './config-init.ts';
  * @property {boolean} enableKeepAlive Enable HTTP/HTTPS keep-alive globally
  * @property {boolean} requestProxyEnabled If enable outgoing request proxy
  * @property {string} requestProxyUrl Request proxy URL
- * @property {string[]} requestProxyBypass Request proxy bypass list
+ * @property {(string | number)[]} requestProxyBypass Request proxy bypass list
  * @property {function(): URL} getIPv4ListenUrl Get IPv4 listen URL
  * @property {function(): URL} getIPv6ListenUrl Get IPv6 listen URL
  * @property {function(import('./server-startup.js').ServerStartupResult): Promise<string>} getBrowserLaunchHostname Get browser launch hostname

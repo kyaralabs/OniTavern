@@ -5,7 +5,7 @@ import https from 'node:https';
 import dns from 'node:dns';
 import ipMatch, { type IPMatch } from 'ip-matching';
 import { Agent, type AgentConnectOpts } from 'agent-base';
-import { color } from './util.js';
+import { color } from './util.ts';
 import { filterValidIpPatterns } from './http-common.ts';
 
 const LOG_HEADER = '[Private Request Filter]';

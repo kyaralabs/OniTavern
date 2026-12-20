@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 
-import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.js';
+import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.ts';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { readSecret, SECRET_KEYS } from './secrets.js';
@@ -143,6 +143,7 @@ router.post('/caption-image', async (c) => {
 
         const body = {
             model: input.model,
+            /** @type {{role: string, content: string | {type: string, text?: string, image_url?: {url: string}, video_url?: {url: string}}[]}[]} */
             messages: [
                 {
                     role: 'user',
@@ -155,7 +156,7 @@ router.post('/caption-image', async (c) => {
             ...bodyParams,
         };
 
-        const captionSystemPrompt = getConfigValue('openai.captionSystemPrompt');
+        const captionSystemPrompt = getConfigValue('openai.captionSystemPrompt', '');
         if (captionSystemPrompt) {
             body.messages.unshift({
                 role: 'system',
@@ -229,7 +230,7 @@ router.post('/caption-image', async (c) => {
         // Handle video inlining for Z.AI
         if (api === 'zai' && /data:video\/\w+;base64,/.test(input.image)) {
             const message = body.messages.find((msg) => Array.isArray(msg.content));
-            if (message) {
+            if (Array.isArray(message?.content)) {
                 const imgContent = message.content.find((part) => part.type === 'image_url');
                 if (imgContent) {
                     imgContent.type = 'video_url';

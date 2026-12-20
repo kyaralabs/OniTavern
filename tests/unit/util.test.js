@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { Response } from 'node-fetch';
 import { CHAT_COMPLETION_SOURCES } from '../../src/constants.ts';
-import { flattenSchema, forwardFetchResponse } from '../../src/util';
+import { flattenSchema, forwardFetchResponse } from '../../src/util.ts';
 
 /**
  * A stream that stands in for an Express response.

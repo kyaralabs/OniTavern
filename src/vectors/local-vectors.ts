@@ -3,7 +3,7 @@ import urlJoin from 'url-join';
 import { orderedEmbeddings } from './embeddings.ts';
 import type { UserDirectoryList } from '../users.js';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
-import { trimV1 } from '../util.js';
+import { trimV1 } from '../util.ts';
 
 type LocalProvider = { type: 'llamacpp' } | { type: 'vllm'; model: string };
 

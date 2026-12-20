@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { isHostAllowed, hostValidationMiddleware } from 'host-validation-middleware';
 import { type Middleware, nodeMiddleware } from '../routing.js';
-import { color, getConfigValue, safeReadFileSync } from '../util.js';
+import { color, getConfigValue, safeReadFileSync } from '../util.ts';
 
 const knownHosts = new Set<string | undefined>();
 const maxKnownHosts = 1000;
@@ -14,7 +14,7 @@ const validationMiddleware = nodeMiddleware(
     hostValidationMiddleware({
         allowedHosts: hostWhitelist,
         generateErrorMessage: () =>
-            safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'host-not-allowed.html'))?.toString() ?? '',
+            safeReadFileSync(path.join(globalThis.DATA_ROOT, '_errors', 'host-not-allowed.html')) ?? '',
         errorResponseContentType: 'text/html',
     }),
 );
