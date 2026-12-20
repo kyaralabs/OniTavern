@@ -100,6 +100,32 @@ function adjustJsonLength(reference, before) {
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
+        reason: 'A protected account now refuses a missing password just like a wrong one, instead of throwing.',
+        routes: /^POST \/api\/users\/login$/,
+        settle(reference, candidate, request) {
+            const body = request.body?.toString();
+            if (
+                request.headers['content-type'] !== 'application/json' ||
+                (body !== '{"handle":"ann"}' && body !== '{"handle":"ann","password":null}') ||
+                reference.status !== 500 ||
+                reference.statusText !== 'Internal Server Error' ||
+                !isDeepStrictEqual(reference.body, { text: 'Internal Server Error' }) ||
+                !reference.headers ||
+                !isDeepStrictEqual(reference.headers['content-type'], ['text/plain; charset=utf-8']) ||
+                !isDeepStrictEqual(reference.headers['content-length'], ['21']) ||
+                candidate.status !== 403
+            ) {
+                return;
+            }
+            const json = { error: 'Incorrect credentials' };
+            reference.status = 403;
+            reference.statusText = 'Forbidden';
+            reference.body = { json };
+            reference.headers['content-type'] = ['application/json; charset=utf-8'];
+            reference.headers['content-length'] = [String(Buffer.byteLength(JSON.stringify(json)))];
+        },
+    },
+    {
         reason: 'Ping now refuses the test body one byte over the default limit even when gzip makes it fit on the wire.',
         routes: /^POST \/api\/ping$/,
         settle(reference, candidate, request) {

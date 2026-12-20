@@ -499,9 +499,7 @@ export function getPasswordHash(password: string, salt: string): string {
 
 export function matchesAccountPassword(user: User, password: string | null | undefined): boolean {
     if (!user.password) return true;
-    // The existing login contract distinguishes a missing password (500) from a wrong one (403).
-    if (password == null) throw new TypeError('Missing password for a protected account');
-    return user.password === getPasswordHash(password, user.salt);
+    return password != null && user.password === getPasswordHash(password, user.salt);
 }
 
 /** Six digits, including any leading zeroes, for password recovery and account resets. */

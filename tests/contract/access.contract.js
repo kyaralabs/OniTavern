@@ -73,8 +73,10 @@ describe('accounts', () => {
         await visitor.same({ path: '/api/users/login', json: {}, schemaIssue: 'body.handle (expected string)' }, 400);
         await visitor.same({ path: '/api/users/login', json: { handle: 'nobody', password: 'x' } }, 403);
         await visitor.same({ path: '/api/users/login', json: { handle: 'ann', password: 'wrong' } }, 403);
-        // A sign-in without the password of an account that has one is an error, not a refusal.
-        await visitor.same({ path: '/api/users/login', json: { handle: 'ann' } }, 500);
+        for (const password of [undefined, null]) {
+            await visitor.same({ path: '/api/users/login', json: { handle: 'ann', password } }, 403);
+            await visitor.same({ path: '/api/users/me' }, 403);
+        }
 
         const login = await visitor.same({ path: '/api/users/login', json: ANN }, 200);
         expect(login.headers['set-cookie']).toHaveLength(2);

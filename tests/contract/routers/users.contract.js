@@ -108,6 +108,23 @@ describe('public, private and administrator routes under /api/users', () => {
         expect((await member.same(me, 200)).json.avatar).not.toBe(avatar);
     });
 
+    test('a missing current password gets the same refusal as a wrong one', async () => {
+        const { member, account } = await accounts('protected');
+        for (const { path, field, body, status } of [
+            { path: '/api/users/change-password', field: 'oldPassword', body: { handle: account.handle }, status: 403 },
+            { path: '/api/users/reset-settings', field: 'password', body: {}, status: 403 },
+            { path: '/api/users/reset-step2', field: 'password', body: { code: '0000' }, status: 400 },
+        ]) {
+            const wrong = await member.send({ path, json: { ...body, [field]: 'wrong' } });
+            expect(member.compare(wrong, status).json).toEqual({ error: 'Incorrect password' });
+            for (const password of [undefined, null]) {
+                const { candidate } = await member.send({ path, json: { ...body, [field]: password } });
+                expect(candidate.description, path).toEqual(wrong.candidate.description);
+            }
+        }
+        await member.same(me, 200);
+    });
+
     test('a password change keeps only the session that made it', async () => {
         const { admin, member, account } = await accounts('password');
         const other = await servers.open();

@@ -6,6 +6,8 @@ The list covers what users and hosts notice: HTTP endpoints, slash commands and 
 
 ## HTTP endpoints
 
+For a password-protected account, omitting the current password or sending `null` now gives the same response as a wrong password. Previously these requests returned HTTP 500. Supply `password` for `POST /api/users/login` and `POST /api/users/reset-settings` (403 on refusal), or for `POST /api/users/reset-step2` (400). For `POST /api/users/change-password`, non-admins supply `oldPassword` (403). Passwordless accounts and administrators changing passwords still work as before.
+
 OniTavern returns HTTP 400 for missing or wrongly typed request fields that SillyTavern tried to process. The JSON answer names the fields without their values, for example `{"error":"Invalid request: body.handle (expected string)"}`. Supply the named fields with the indicated types. Extra fields are still accepted. The server logs each distinct refusal once per run.
 
 The following TTS routes are gone. For a self-hosted server that implements the OpenAI speech API, select OpenAI Compatible and enter its speech endpoint.
