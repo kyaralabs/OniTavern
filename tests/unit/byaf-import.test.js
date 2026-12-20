@@ -83,3 +83,20 @@ describe('BYAF import buffer handling', () => {
         await expect(parser.parse()).rejects.toThrow();
     });
 });
+
+test('imports a BYAF chat with only character replies and dates its greeting from the first output', () => {
+    const createdAt = '2025-01-01T10:00:05.000Z';
+    const chat = ByafParser.getChatFromScenario(
+        {
+            firstMessages: [{ text: 'Fish?' }],
+            messages: [{ type: 'ai', outputs: [{ createdAt, activeTimestamp: createdAt, text: 'No fish.' }] }],
+        },
+        'Ivy',
+        'Pip',
+        [],
+    );
+
+    const [, greeting, reply] = chat.split('\n').map((line) => JSON.parse(line));
+    expect(greeting).toMatchObject({ mes: 'Fish?', send_date: createdAt });
+    expect(reply).toMatchObject({ mes: 'No fish.', is_user: false, send_date: createdAt });
+});
