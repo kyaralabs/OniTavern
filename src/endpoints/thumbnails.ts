@@ -4,92 +4,47 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import type { UserDirectoryList } from '../users.ts';
 import { isAnimated, makeThumbnail } from '../images.ts';
 import { getConfigValue, invalidateFirefoxCache } from '../util.ts';
-import { thumbnailDimensions as dimensions } from './image-metadata.js';
+import { isThumbnailType, thumbnailDimensions as dimensions } from './image-metadata.ts';
 import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.js';
 
 export const router = createRouter();
 
 const SKIPPED_EXTENSIONS = new Set(['.apng', '.mp4', '.webm', '.avi', '.mkv', '.flv', '.gif']);
 
-const thumbnailsEnabled = !!getConfigValue('thumbnails.enabled', true, 'boolean');
+const thumbnailsEnabled = getConfigValue('thumbnails.enabled', true, 'boolean');
 const quality = Math.min(100, Math.max(1, parseInt(String(getConfigValue('thumbnails.quality', 95, 'number')))));
 const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase().trim() === 'png';
 
-/**
- * @typedef {'bg' | 'avatar' | 'persona'} ThumbnailType
- */
+export type ThumbnailType = keyof typeof dimensions;
 
-/**
- * Gets a path to thumbnail folder based on the type.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {ThumbnailType} type Thumbnail type
- * @returns {string} Path to the thumbnails folder
- */
-function getThumbnailFolder(directories, type) {
-    let thumbnailFolder;
-
+function folders(directories: UserDirectoryList, type: ThumbnailType) {
     switch (type) {
         case 'bg':
-            thumbnailFolder = directories.thumbnailsBg;
-            break;
+            return { cache: directories.thumbnailsBg, original: directories.backgrounds };
         case 'avatar':
-            thumbnailFolder = directories.thumbnailsAvatar;
-            break;
+            return { cache: directories.thumbnailsAvatar, original: directories.characters };
         case 'persona':
-            thumbnailFolder = directories.thumbnailsPersona;
-            break;
+            return { cache: directories.thumbnailsPersona, original: directories.avatars };
     }
-
-    return thumbnailFolder;
-}
-
-/**
- * Gets a path to the original images folder based on the type.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {ThumbnailType} type Thumbnail type
- * @returns {string} Path to the original images folder
- */
-function getOriginalFolder(directories, type) {
-    let originalFolder;
-
-    switch (type) {
-        case 'bg':
-            originalFolder = directories.backgrounds;
-            break;
-        case 'avatar':
-            originalFolder = directories.characters;
-            break;
-        case 'persona':
-            originalFolder = directories.avatars;
-            break;
-    }
-
-    return originalFolder;
 }
 
 /**
  * The thumbnails that are being made, by their path. Invalidating a thumbnail takes it out, and a thumbnail that is
  * no longer here when it is made is not written: its picture was replaced or removed meanwhile.
- * @type {Map<string, Promise<boolean>>}
  */
-const beingMade = new Map();
+const beingMade: Map<string, Promise<boolean>> = new Map();
 
 /** How many times a request makes the thumbnail of a picture that keeps being replaced while it is made. */
 const MAX_ATTEMPTS = 3;
 
-/**
- * Removes the generated thumbnail from the disk.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {ThumbnailType} type Type of the thumbnail
- * @param {string} file Name of the file
- */
-export function invalidateThumbnail(directories, type, file) {
-    const folder = getThumbnailFolder(directories, type);
-    if (folder === undefined) throw new Error('Invalid thumbnail type');
+/** Removes the generated thumbnail from the disk. */
+export function invalidateThumbnail(directories: UserDirectoryList, type: ThumbnailType, file: string) {
+    const { cache } = folders(directories, type);
 
-    const pathToThumbnail = path.join(folder, sanitize(file));
+    const pathToThumbnail = path.join(cache, sanitize(file));
 
     beingMade.delete(pathToThumbnail);
     if (fs.existsSync(pathToThumbnail)) {
@@ -101,19 +56,16 @@ export function invalidateThumbnail(directories, type, file) {
  * Generates the thumbnail of a file and writes it. None is written for a file that is missing or cannot be read,
  * and for an animation, which the client shows itself. Requests for a thumbnail that is being made wait for that
  * one. A thumbnail that was invalidated while it was made is not written: its picture was replaced or removed.
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {ThumbnailType} type Type of the thumbnail
- * @param {string} file Name of the file
- * @returns {Promise<boolean>} Whether the thumbnail was still wanted once it was made
+ * @returns Whether the thumbnail was still wanted once it was made
  */
-function generateThumbnail(directories, type, file) {
-    const thumbnailFolder = getThumbnailFolder(directories, type);
-    const originalFolder = getOriginalFolder(directories, type);
-    if (thumbnailFolder === undefined || originalFolder === undefined) throw new Error('Invalid thumbnail type');
-
-    const pathToThumbnail = path.join(thumbnailFolder, file);
-    const isWanted = () => beingMade.get(pathToThumbnail) === thumbnailMade;
-    const makeAndWrite = async () => {
+function generateThumbnail(
+    pathToThumbnail: string,
+    originalFolder: string,
+    type: ThumbnailType,
+    file: string,
+): Promise<boolean> {
+    const isWanted = (): boolean => beingMade.get(pathToThumbnail) === thumbnailMade;
+    const makeAndWrite = async (): Promise<boolean> => {
         try {
             const original = await fs.promises.readFile(path.join(originalFolder, file));
             if (!isAnimated(original)) {
@@ -132,7 +84,7 @@ function generateThumbnail(directories, type, file) {
             }
         } catch (error) {
             // A file that is not there is answered with 404, and is nothing to report.
-            if (error.code !== 'ENOENT') {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
                 console.error(`[Thumbnails] Failed to process image ${file}:`, error);
             }
         }
@@ -153,17 +105,16 @@ router.get('/', async (c) => {
     try {
         const { directories } = getUser(c);
         const { file: rawFile, type } = getQuery(c);
-        if (typeof rawFile !== 'string' || typeof type !== 'string') return sendStatus(c, 400);
-        if (!(type === 'bg' || type === 'avatar' || type === 'persona')) {
+        if (typeof rawFile !== 'string' || !isThumbnailType(type)) {
             return sendStatus(c, 400);
         }
 
         const file = sanitize(rawFile);
         if (file !== rawFile) return sendStatus(c, 403);
 
+        const { cache, original } = folders(directories, type);
         const serveOriginal = () => {
-            const folder = getOriginalFolder(directories, type);
-            const pathToOriginalFile = path.resolve(path.join(folder, file));
+            const pathToOriginalFile = path.resolve(path.join(original, file));
             if (!fs.existsSync(pathToOriginalFile)) return sendStatus(c, 404);
             invalidateFirefoxCache(pathToOriginalFile, c.env.incoming, c.env.outgoing);
             return sendFile(c, pathToOriginalFile);
@@ -174,20 +125,19 @@ router.get('/', async (c) => {
             return serveOriginal();
         }
 
-        const thumbnailFolder = getThumbnailFolder(directories, type);
-        const pathToCachedFile = path.join(thumbnailFolder, file);
+        const pathToCachedFile = path.join(cache, file);
 
         // A picture that was replaced while its thumbnail was made gets the thumbnail of the file as it is then.
         // One that keeps being replaced is answered with the file itself.
         for (let attempt = 0; attempt < MAX_ATTEMPTS && !fs.existsSync(pathToCachedFile); attempt++) {
-            if (await generateThumbnail(directories, type, file)) {
+            if (await generateThumbnail(pathToCachedFile, original, type, file)) {
                 break;
             }
         }
 
         if (fs.existsSync(pathToCachedFile)) {
             invalidateFirefoxCache(pathToCachedFile, c.env.incoming, c.env.outgoing);
-            return sendFile(c, file, { root: thumbnailFolder, dotfiles: 'allow' });
+            return sendFile(c, file, { root: cache, dotfiles: 'allow' });
         }
 
         // There is no thumbnail for an animation, or for a file that cannot be read as a picture. A file that is

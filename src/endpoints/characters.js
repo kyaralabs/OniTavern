@@ -31,7 +31,7 @@ import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.ts';
 import { readWorldInfoFile } from './worldinfo.js';
 import { toCardPicture } from '../images.ts';
-import { invalidateThumbnail } from './thumbnails.js';
+import { invalidateThumbnail } from './thumbnails.ts';
 import { importRisuSprites } from './sprites.js';
 import { getUserDirectories } from '../users.ts';
 import { getChatInfo } from './chats.js';

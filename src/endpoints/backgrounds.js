@@ -3,14 +3,14 @@ import path from 'node:path';
 
 import sanitize from 'sanitize-filename';
 
-import { invalidateThumbnail } from './thumbnails.js';
+import { invalidateThumbnail } from './thumbnails.ts';
 import {
     thumbnailDimensions,
     readMetadataIndex,
     renameMetadata,
     removeMetadata,
     getOrGenerateMetadataBatch,
-} from './image-metadata.js';
+} from './image-metadata.ts';
 import { getImages } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';

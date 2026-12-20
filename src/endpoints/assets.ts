@@ -7,18 +7,15 @@ import sanitize from 'sanitize-filename';
 import fetch from 'node-fetch';
 
 import { UNSAFE_EXTENSIONS } from '../constants.ts';
-import { createRouter, getBody, getQuery, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUser, send, sendStatus } from '../routing.js';
+import type { UserDirectoryList } from '../users.ts';
+import { assetCategories } from '../schemas/assets.ts';
+import { getBody } from '../request-body.ts';
 import { clientRelativePath, isValidUrl, uuidv4 } from '../util.ts';
 import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';
 
-const VALID_CATEGORIES = ['bgm', 'ambient', 'blip', 'live2d', 'vrm', 'character', 'temp'];
-
-/**
- * Validates the input filename for the asset.
- * @param {string} inputFilename Input filename
- * @returns {{error: boolean, message?: string}} Whether validation failed, and why if so
- */
-export function validateAssetFileName(inputFilename) {
+/** Validates the input filename for the asset. */
+export function validateAssetFileName(inputFilename: string): { error: true; message: string } | { error: false } {
     if (!/^[a-zA-Z0-9_\-.]+$/.test(inputFilename)) {
         return {
             error: true,
@@ -51,19 +48,12 @@ export function validateAssetFileName(inputFilename) {
     return { error: false };
 }
 
-/**
- * A category can also arrive as a one-item array in a form or query.
- * @param {unknown} value
- */
-function getCategory(value) {
-    return VALID_CATEGORIES.find((category) => category == value);
+/** A category can also arrive as a one-item array in a form or query. */
+function getCategory(value: unknown) {
+    return assetCategories.find((category) => category == value);
 }
 
-/**
- * @param {string} dir Directory to search recursively
- * @param {string[]} files Files found so far
- */
-function getFiles(dir, files = []) {
+function getFiles(dir: string, files: string[] = []) {
     if (!fs.existsSync(dir)) return files;
 
     for (const file of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -77,9 +67,8 @@ function getFiles(dir, files = []) {
     return files;
 }
 
-/** @param {string} assets The user's assets directory */
-function ensureFoldersExist(assets) {
-    for (const category of VALID_CATEGORIES) {
+function ensureFoldersExist(assets: string) {
+    for (const category of assetCategories) {
         const folder = path.join(assets, category);
         if (fs.existsSync(folder)) {
             if (fs.statSync(folder).isDirectory()) continue;
@@ -89,14 +78,12 @@ function ensureFoldersExist(assets) {
     }
 }
 
-/** @param {string} folder */
-function listFolder(folder) {
+function listFolder(folder: string) {
     return fs.readdirSync(folder).filter((filename) => filename !== '.placeholder');
 }
 
-/** @param {import('../users.ts').UserDirectoryList} directories */
-function listAssets({ assets, root }) {
-    const output = {};
+function listAssets({ assets, root }: UserDirectoryList) {
+    const output: Record<string, string[] | { model: string[]; animation: string[] }> = {};
     try {
         if (!fs.existsSync(assets) || !fs.statSync(assets).isDirectory()) return output;
 
@@ -115,7 +102,7 @@ function listAssets({ assets, root }) {
                 }
             } else if (folder === 'vrm') {
                 output.vrm = { model: [], animation: [] };
-                for (const kind of ['model', 'animation']) {
+                for (const kind of ['model', 'animation'] as const) {
                     for (const file of getFiles(path.join(directory, kind))) {
                         if (!file.endsWith('.placeholder')) {
                             output.vrm[kind].push(clientRelativePath(root, file));
@@ -140,13 +127,13 @@ router.post('/get', (c) => send(c, listAssets(getUser(c).directories)));
 router.post('/download', async (c) => {
     const controller = new AbortController();
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/assets/download'>(c);
         if (!isValidUrl(body.url)) {
             console.warn('Asset download failed: Must be a valid URL');
             return sendStatus(c, 400);
         }
 
-        const url = String(body.url);
+        const url = body.url;
         const host = getHostFromUrl(url);
         if (!isHostWhitelisted(host)) {
             console.error(
@@ -208,7 +195,7 @@ router.post('/download', async (c) => {
 });
 
 router.post('/delete', async (c) => {
-    const { category: inputCategory, filename } = getBody(c);
+    const { category: inputCategory, filename } = getBody<'POST /api/assets/delete'>(c);
     const category = getCategory(inputCategory);
     if (!category) {
         console.error('Bad request: unsupported asset category.');
@@ -253,7 +240,7 @@ router.post('/character', (c) => {
         if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) return send(c, []);
 
         if (category === 'live2d') {
-            const models = [];
+            const models: string[] = [];
             for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
                 if (!entry.isDirectory()) continue;
 

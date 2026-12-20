@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileSyncAtomic } from 'write-file-atomic';
 
-import { validateAssetFileName } from './assets.js';
+import { validateAssetFileName } from './assets.ts';
 import { createRouter, getUser, send, sendStatus } from '../routing.js';
 import { getBody } from '../request-body.ts';
 import { clientRelativePath } from '../util.ts';

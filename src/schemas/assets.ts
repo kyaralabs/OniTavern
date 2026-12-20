@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const name = z.enum(['bgm', 'ambient', 'blip', 'live2d', 'vrm', 'character', 'temp']);
+export const assetCategories = ['bgm', 'ambient', 'blip', 'live2d', 'vrm', 'character', 'temp'] as const;
+const name = z.enum(assetCategories);
 const category = z.union([name, z.tuple([name])]);
 const filename = z.string();
 
