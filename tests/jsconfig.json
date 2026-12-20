@@ -9,6 +9,10 @@
             "/*": ["../public/*"]
         },
         "types": ["node"],
+        // Preserve the JavaScript test suite's checks independently of the strict server project.
+        "strict": false,
+        "strictFunctionTypes": true,
+        "strictBindCallApply": true,
         "strictNullChecks": false
     },
     "include": ["**/*.js", "../playwright.config.js", "../vitest.config.js", "../vitest.contract.config.js"],

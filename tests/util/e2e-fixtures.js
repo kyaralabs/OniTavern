@@ -154,7 +154,7 @@ async function useServerUrl({ server }, use) {
  *   import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions & WorkerFixtures
  * >}
  */
-export const test = base.extend(/** @type {any} */ (fixtures));
+export const test = base.extend(fixtures);
 
 export { expect };
 
@@ -170,7 +170,9 @@ export async function openApp(page) {
     await page.goto('/');
     await page.waitForFunction(() => document.getElementById('preloader') === null, null, { timeout: 60_000 });
     await page.waitForFunction(() => {
-        const { eventSource, eventTypes } = window['SillyTavern'].getContext();
+        /** @typedef {{eventSource: {autoFireLastArgs: Map<string, unknown>}, eventTypes: {APP_READY: string}}} ReadyContext */
+        const appWindow = /** @type {typeof window & {SillyTavern: {getContext(): ReadyContext}}} */ (window);
+        const { eventSource, eventTypes } = appWindow.SillyTavern.getContext();
         return eventSource.autoFireLastArgs.has(eventTypes.APP_READY);
     });
 }
