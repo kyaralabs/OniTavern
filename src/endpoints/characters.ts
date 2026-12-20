@@ -1,6 +1,5 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import { promises as fsPromises } from 'node:fs';
 
 import sanitize from 'sanitize-filename';
 import _ from 'lodash';
@@ -8,7 +7,17 @@ import mime from 'mime-types';
 
 import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 import { forbiddenRegExp, validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
+import {
+    type Context,
+    type Visitor,
+    createRouter,
+    getQuery,
+    getUpload,
+    getUser,
+    send,
+    sendStatus,
+} from '../routing.js';
 import { deepMerge, tryParse, getConfigValue, mutateJsonString, createTurns } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { read, write } from '../character-card-parser.ts';
@@ -18,8 +27,6 @@ import { diskCache, readCharacterData, writeCharacterData } from '../character-s
 import { invalidateThumbnail } from './thumbnails.ts';
 import { getChatInfo } from './chats.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';
-
-/** @typedef {ReturnType<typeof getUser>} SignedInUser */
 
 // Use shallow character data for the character list
 const useShallowCharacters = getConfigValue('performance.lazyLoadCharacters', false, 'boolean');
@@ -36,21 +43,18 @@ export const inCharactersTurn = createTurns();
 /**
  * Serialize changes to cards and persona pictures with account resets and removals. A slow picture
  * upload must finish before the next change reads the card or replaces its picture.
- * @param {(c: import('../routing.js').Context) => Response | Promise<Response>} handler
- * @returns {(c: import('../routing.js').Context) => Promise<Response>}
  */
-export const inTurn = (handler) => (c) => inCharactersTurn(getUser(c).directories.root, () => handler(c));
+export const inTurn = (handler: (c: Context) => Response | Promise<Response>) => (c: Context) =>
+    inCharactersTurn(getUser(c).directories.root, () => handler(c));
 
 router.post(
     '/create',
     validateFileName('file_name'),
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/create'>(c);
         const upload = getUpload(c);
         const user = getUser(c);
         try {
-            if (!body) return sendStatus(c, 400);
-
             body.ch_name = sanitize(body.ch_name);
 
             const char = JSON.stringify(charaFormatData(body, user.directories));
@@ -76,9 +80,8 @@ router.post(
 /**
  * Chat lookups strip the first .png. Only move or remove a folder when that
  * gives the exact card stem and filename cleanup would leave it unchanged.
- * @param {string} avatar
  */
-function chatFolderForChange(avatar) {
+function chatFolderForChange(avatar: string) {
     const folder = avatar.replace('.png', '');
     return folder && `${folder}.png` === avatar && sanitize(folder) === folder ? folder : null;
 }
@@ -87,21 +90,12 @@ router.post(
     '/rename',
     validateAvatarUrl,
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/rename'>(c);
         const user = getUser(c);
         const { avatar_url: oldAvatarName, new_name: requestedName } = body;
 
-        // A value that is not a string, such as an object, would make the path functions throw.
-        if (
-            !oldAvatarName ||
-            typeof oldAvatarName !== 'string' ||
-            !requestedName ||
-            typeof requestedName !== 'string'
-        ) {
-            return sendStatus(c, 400);
-        }
+        if (!oldAvatarName || !requestedName) return sendStatus(c, 400);
 
-        // Everything that can throw is inside the try: an error thrown outside it would stop the server.
         try {
             const newName = sanitize(requestedName);
             // With no character that a file name allows, the card would be saved as `.png`, which is not listed.
@@ -156,15 +150,10 @@ router.post(
     '/edit',
     validateAvatarUrl,
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/edit'>(c);
         const upload = getUpload(c);
         const user = getUser(c);
-        if (!body) {
-            console.warn('Error: no response body detected');
-            return send(c, 'Error: no response body detected', 400);
-        }
-
-        if (body.ch_name === '' || body.ch_name === undefined || body.ch_name === '.') {
+        if (body.ch_name === '' || body.ch_name === '.') {
             console.warn('Error: invalid name.');
             return send(c, 'Error: invalid name.', 400);
         }
@@ -201,7 +190,7 @@ router.post(
     '/edit-avatar',
     validateAvatarUrl,
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/edit-avatar'>(c);
         const upload = getUpload(c);
         const user = getUser(c);
         try {
@@ -209,7 +198,7 @@ router.post(
                 return send(c, 'Error: no file uploaded', 400);
             }
 
-            if (!body || !body.avatar_url) {
+            if (!body.avatar_url) {
                 return send(c, 'Error: no avatar_url in request body', 400);
             }
 
@@ -248,26 +237,29 @@ router.post(
  *
  * Both the server and the frontend share this constant so that callers can
  * explicitly opt into deletion without overloading `null`.
- * @type {string}
  */
 const UNSET_SENTINEL = '__@@UNSET@@__';
 
 /** Maximum number of characters processed in parallel during bulk merge */
 const BULK_MERGE_CONCURRENCY = 10;
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return _.isPlainObject(value);
+}
+
 /**
  * Recursively walks `source` and removes any key from `target` whose
  * corresponding value in `source` equals the {@link UNSET_SENTINEL}.
  * Called after {@link deepMerge} so that the sentinel gets replaced by
  * an actual key deletion.
- * @param {object} target The merged character object to clean up
- * @param {object} source The original update payload (pre-merge clone)
+ * @param target The merged character object to clean up
+ * @param source The original update payload (pre-merge clone)
  */
-function processUnsetSentinels(target, source) {
+function processUnsetSentinels(target: Record<string, unknown>, source: Record<string, unknown>) {
     for (const key of Object.keys(source)) {
         if (source[key] === UNSET_SENTINEL) {
             _.unset(target, key);
-        } else if (_.isPlainObject(source[key]) && _.isPlainObject(target[key])) {
+        } else if (isPlainObject(source[key]) && isPlainObject(target[key])) {
             processUnsetSentinels(target[key], source[key]);
         }
     }
@@ -276,34 +268,34 @@ function processUnsetSentinels(target, source) {
 /**
  * Reads a character card, applies a merge update (with sentinel-based
  * unsetting), validates the result, and writes it back.
- * @param {string} avatarPath Full path to the character PNG
- * @param {string} avatar     Avatar filename (e.g. "char.png")
- * @param {object} updateData The merge payload to apply
- * @param {SignedInUser} user
- * @param {((data: any) => boolean) | null} [shouldSkip] Optional function to determine if a character should be skipped based on its original data (used for bulk merge filtering)
- * @returns {Promise<{ok: boolean, error?: string, skipped?: boolean}>} Result of the merge operation, including any validation error
+ * @param filterPath Only update cards that already have a value at this path.
  */
-async function mergeCharacterUpdate(avatarPath, avatar, updateData, user, shouldSkip = null) {
+async function mergeCharacterUpdate(
+    avatar: string,
+    updateData: Record<string, unknown>,
+    user: Visitor,
+    filterPath?: string | null,
+) {
+    const avatarPath = path.join(user.directories.characters, avatar);
     const pngStringData = await readCharacterData(avatarPath);
     if (!pngStringData) {
         return { ok: false, error: 'Invalid character file' };
     }
 
-    let character = JSON.parse(pngStringData);
+    const original: unknown = JSON.parse(pngStringData);
 
-    if (typeof shouldSkip === 'function' && shouldSkip(character)) {
+    if (typeof filterPath === 'string' && _.get(original, filterPath) === undefined) {
         return { ok: false, skipped: true };
     }
 
     const update = _.cloneDeep(updateData);
     _.unset(update, 'json_data');
-    _.unset(character, 'json_data');
+    _.unset(original, 'json_data');
 
-    character = deepMerge(character, update);
+    const character = deepMerge(original, update);
     processUnsetSentinels(character, update);
 
     const validator = new TavernCardValidator(character);
-    //Accept either V1 or V2.
     if (!validator.validate()) {
         return { ok: false, error: validator.lastValidationError ?? 'Validation failed' };
     }
@@ -319,7 +311,7 @@ async function mergeCharacterUpdate(avatarPath, avatar, updateData, user, should
  *
  * **Single mode** (default behavior) — when `avatar` (string) is present:
  *   Merges the request body with the selected character and validates the
- *   result against TavernCard V1 or V2.
+ *   result against the supported TavernCard versions.
  *
  * **Bulk mode** — when `avatars` (array) is present:
  *   Applies the same merge to multiple characters in parallel. Supports:
@@ -331,60 +323,39 @@ async function mergeCharacterUpdate(avatarPath, avatar, updateData, user, should
  * that key to be **deleted** from the character card instead of being set.
  */
 router.post('/merge-attributes', validateFileName('avatar'), async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/characters/merge-attributes'>(c);
     const user = getUser(c);
     /**
      * Runs a task in a turn of this user. A request for many characters takes a turn for each batch and not one for
      * all of them, so that the other requests of the user do not wait for the whole of it.
-     * @template T
-     * @param {() => Promise<T>} task
-     * @returns {Promise<T>}
      */
-    const runInTurn = (task) => inCharactersTurn(user.directories.root, task);
+    const runInTurn = <T>(task: () => Promise<T>) => inCharactersTurn(user.directories.root, task);
 
     try {
         // ── Bulk mode: avatars array is present ──────────────────
         if (Array.isArray(body.avatars)) {
             const { avatars, data, filter } = body;
 
-            if (!_.isPlainObject(data)) {
+            if (!isPlainObject(data)) {
                 return send(c, { message: 'No valid update data provided.' }, 400);
             }
 
             for (const avatar of avatars) {
-                if (
-                    typeof avatar !== 'string' ||
-                    forbiddenRegExp.test(avatar) ||
-                    path.extname(avatar).toLowerCase() !== '.png'
-                ) {
+                if (forbiddenRegExp.test(avatar) || path.extname(avatar).toLowerCase() !== '.png') {
                     return send(c, { message: `Invalid avatar filename: ${avatar}` }, 400);
                 }
             }
 
-            const updated = [];
-            const skipped = [];
-            const failed = [];
+            const updated: string[] = [];
+            const skipped: string[] = [];
+            const failed: string[] = [];
 
             /**
              * Process a single character in bulk: read, filter, merge, validate, write.
-             * @param {string} avatar Avatar filename
              */
-            const processOne = async (avatar) => {
-                const avatarPath = path.join(user.directories.characters, avatar);
-
+            const processOne = async (avatar: string) => {
                 try {
-                    /** @type {(character: object) => boolean} */
-                    let shouldSkip = () => false;
-
-                    // Apply optional server-side filter before updating the card
-                    if (filter && typeof filter.path === 'string') {
-                        shouldSkip = (character) => {
-                            const value = _.get(character, filter.path);
-                            return value === undefined;
-                        };
-                    }
-
-                    const result = await mergeCharacterUpdate(avatarPath, avatar, data, user, shouldSkip);
+                    const result = await mergeCharacterUpdate(avatar, data, user, filter?.path);
                     if (result.ok) {
                         updated.push(avatar);
                     } else if (result.skipped) {
@@ -401,10 +372,10 @@ router.post('/merge-attributes', validateFileName('avatar'), async (c) => {
 
             /**
              * Process a batch of characters in parallel.
-             * @param {string[]} targets Avatar filenames of the whole request
-             * @param {number} start Where the batch starts in them
+             * @param targets Avatar filenames of the whole request
+             * @param start Where the batch starts in them
              */
-            const processBatch = (targets, start) =>
+            const processBatch = (targets: string[], start: number) =>
                 Promise.allSettled(targets.slice(start, start + BULK_MERGE_CONCURRENCY).map(processOne));
 
             // Determine which avatar files to process, in the turn of the first batch: the requests before this
@@ -429,9 +400,9 @@ router.post('/merge-attributes', validateFileName('avatar'), async (c) => {
         }
 
         // ── Single mode (default behavior) ───────────────────────
-        const avatarPath = path.join(user.directories.characters, body.avatar);
-
-        const result = await runInTurn(() => mergeCharacterUpdate(avatarPath, body.avatar, body, user));
+        const { avatar } = body;
+        if (avatar === undefined) return sendStatus(c, 400);
+        const result = await runInTurn(() => mergeCharacterUpdate(avatar, body, user));
         if (result.ok) {
             return sendStatus(c, 200);
         }
@@ -439,7 +410,7 @@ router.post('/merge-attributes', validateFileName('avatar'), async (c) => {
         return send(c, { message: `Validation failed for ${body.avatar}`, error: result.error }, 400);
     } catch (exception) {
         console.error(exception);
-        return send(c, { message: 'Unexpected error while saving character.', error: exception.toString() }, 500);
+        return send(c, { message: 'Unexpected error while saving character.', error: String(exception) }, 500);
     }
 });
 
@@ -447,9 +418,9 @@ router.post(
     '/delete',
     validateAvatarUrl,
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/delete'>(c);
         const { directories } = getUser(c);
-        if (!body || !body.avatar_url) {
+        if (!body.avatar_url) {
             return sendStatus(c, 400);
         }
 
@@ -504,10 +475,9 @@ router.post('/all', async (c) => {
 });
 
 router.post('/get', validateAvatarUrl, async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/characters/get'>(c);
     const { directories } = getUser(c);
     try {
-        if (!body) return sendStatus(c, 400);
         const item = body.avatar_url;
         const filePath = path.join(directories.characters, item);
 
@@ -525,11 +495,9 @@ router.post('/get', validateAvatarUrl, async (c) => {
 });
 
 router.post('/chats', validateAvatarUrl, async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/characters/chats'>(c);
     const { directories } = getUser(c);
     try {
-        if (!body) return sendStatus(c, 400);
-
         const characterDirectory = body.avatar_url.replace('.png', '');
         const chatsDirectory = path.join(directories.chats, characterDirectory);
 
@@ -573,23 +541,17 @@ router.post('/chats', validateAvatarUrl, async (c) => {
 router.post(
     '/import',
     inTurn(async (c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/import'>(c);
         const upload = getUpload(c);
         const user = getUser(c);
-        if (!body || !upload) return sendStatus(c, 400);
+        if (!upload) return sendStatus(c, 400);
 
         const format = body.file_type;
         const name = body.preserved_name;
         const preservedFileName = typeof name === 'string' && name.length > 0 ? path.parse(name).name : undefined;
 
         try {
-            const importFunction = formatImportFunctions[format];
-
-            if (!importFunction) {
-                throw new Error(`Unsupported format: ${format}`);
-            }
-
-            const fileName = await importFunction(upload.path, user, preservedFileName, body.user_name);
+            const fileName = await formatImportFunctions[format](upload.path, user, preservedFileName, body.user_name);
 
             if (!fileName) {
                 console.warn('Failed to import character');
@@ -608,8 +570,8 @@ router.post(
     }),
 );
 
-/** @param {string} tail The part of the filename after the last underscore */
-function parseCopyNumber(tail) {
+/** @param tail The part of the filename after the last underscore */
+function parseCopyNumber(tail: string) {
     // Read the digits directly so rounding cannot cause two attempts to use the same filename.
     if (/^[+-]?\d+$/.test(tail)) return BigInt(tail);
 
@@ -622,7 +584,7 @@ router.post(
     '/duplicate',
     validateAvatarUrl,
     inTurn((c) => {
-        const body = getBody(c);
+        const body = getBody<'POST /api/characters/duplicate'>(c);
         const { directories } = getUser(c);
         try {
             if (!body.avatar_url) {
@@ -648,7 +610,7 @@ router.post(
                 try {
                     fs.copyFileSync(filename, target, fs.constants.COPYFILE_EXCL);
                 } catch (error) {
-                    if (error.code === 'EEXIST') continue;
+                    if (error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST') continue;
                     throw error;
                 }
                 console.info(`${filename} was copied to ${target}`);
@@ -662,10 +624,10 @@ router.post(
 );
 
 router.post('/export', validateAvatarUrl, async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/characters/export'>(c);
     const { directories } = getUser(c);
     try {
-        if (!body.format || !body.avatar_url) {
+        if (!body.avatar_url) {
             return sendStatus(c, 400);
         }
 
@@ -677,7 +639,7 @@ router.post('/export', validateAvatarUrl, async (c) => {
 
         switch (body.format) {
             case 'png': {
-                const rawBuffer = await fsPromises.readFile(filename);
+                const rawBuffer = await fs.promises.readFile(filename);
                 const rawData = read(rawBuffer);
                 const mutatedData = mutateJsonString(rawData, unsetPrivateFields);
                 const mutatedBuffer = write(rawBuffer, mutatedData);

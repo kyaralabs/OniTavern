@@ -21,7 +21,7 @@ import { createRouter, getUser, sendJson, sendStatus } from '../routing.js';
 import { getBody } from '../request-body.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.ts';
-import { inCharactersTurn } from './characters.js';
+import { inCharactersTurn } from './characters.ts';
 import { color, Cache, getConfigValue } from '../util.ts';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 
