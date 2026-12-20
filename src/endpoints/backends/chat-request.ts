@@ -7,6 +7,17 @@ import { getConfigValue, forwardFetchResponse, tryParse } from '../../util.ts';
 
 export type ChatBody = ReturnType<typeof getBody<'POST /api/backends/chat-completions/generate'>>;
 export type ChatRequest = { user: Visitor; body: ChatBody };
+export type ChatTool = { type: string; [key: string]: unknown };
+export type FunctionTool = ChatTool & {
+    type: 'function';
+    function: { name: string; description?: string; parameters?: { $schema?: unknown; properties?: object } };
+};
+
+// Provider-specific tools are opaque until a handler selects the function format.
+export function isFunctionTool(tool: ChatTool): tool is FunctionTool {
+    return tool.type === 'function';
+}
+
 type JsonSchema = NonNullable<ChatBody['json_schema']>;
 
 /**
