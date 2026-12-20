@@ -58,3 +58,25 @@ test.for(['replaced', 'edited', 'attached', 'attached in an unreadable chat fold
         expect(fs.readFileSync(last)).toEqual(current);
     },
 );
+
+test('Data Maid protects numeric group chat IDs during the scan and again before deletion', async () => {
+    const directory = path.join(user, 'group chats');
+    const contents = JSON.stringify({ mes: 'Keep this conversation' });
+    for (const id of [0, 12, 13, 14]) {
+        fs.writeFileSync(path.join(directory, `${id}.jsonl`), contents);
+    }
+    const group = { id: 'legacy', chat_id: 0, chats: [12] };
+    await api.postJson('/api/groups/edit', group);
+    const { token, report } = await api.postJson('/api/data-maid/report');
+    /** @type {import('../../src/endpoints/data-maid.js').DataMaidSanitizedRecord[]} */
+    const loose = report.groupChats;
+    expect(loose.map((entry) => entry.name).sort()).toEqual(['13.jsonl', '14.jsonl']);
+
+    await api.postJson('/api/groups/edit', { ...group, chats: [12, 14] });
+    const hashes = loose.map((entry) => entry.hash);
+    const reply = await api.post('/api/data-maid/delete', { token, hashes });
+    expect(reply.status).toBe(409);
+    for (const id of [13, 14]) {
+        expect(fs.readFileSync(path.join(directory, `${id}.jsonl`), 'utf8')).toBe(contents);
+    }
+});
