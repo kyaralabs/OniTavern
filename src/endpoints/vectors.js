@@ -6,13 +6,12 @@ import sanitize from 'sanitize-filename';
 
 import { createRouter, getBody, getQuery, getUser, redirect, send, sendJson, sendStatus } from '../routing.js';
 import { createTurns, isPathUnderParent } from '../util.js';
-import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.js';
-import { getOpenAIBatchVector } from '../vectors/openai-vectors.js';
-import { getMakerSuiteBatchVector, getVertexBatchVector } from '../vectors/google-vectors.js';
-import { getCohereBatchVector } from '../vectors/cohere-vectors.js';
-import { getLlamaCppBatchVector } from '../vectors/llamacpp-vectors.js';
-import { getVllmBatchVector } from '../vectors/vllm-vectors.js';
-import { getOllamaBatchVector } from '../vectors/ollama-vectors.js';
+import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.ts';
+import { getOpenAIBatchVector } from '../vectors/openai-vectors.ts';
+import { getMakerSuiteBatchVector, getVertexBatchVector } from '../vectors/google-vectors.ts';
+import { getCohereBatchVector } from '../vectors/cohere-vectors.ts';
+import { getLocalBatchVector } from '../vectors/local-vectors.ts';
+import { getOllamaBatchVector } from '../vectors/ollama-vectors.ts';
 
 // Don't forget to add new sources to the SOURCES array
 const SOURCES = [
@@ -77,7 +76,7 @@ function readSource(c) {
 async function requestEmbeddings(source, sourceSettings, texts, isQuery, directories) {
     switch (source) {
         case 'nomicai':
-            return getNomicAIBatchVector(texts, source, directories);
+            return getNomicAIBatchVector(texts, directories);
         case 'togetherai':
         case 'mistral':
         case 'openai':
@@ -95,9 +94,12 @@ async function requestEmbeddings(source, sourceSettings, texts, isQuery, directo
         case 'cohere':
             return getCohereBatchVector(texts, isQuery, directories, sourceSettings.model);
         case 'llamacpp':
-            return getLlamaCppBatchVector(texts, sourceSettings.apiUrl, directories);
+            return getLocalBatchVector(texts, sourceSettings.apiUrl, directories, { type: source });
         case 'vllm':
-            return getVllmBatchVector(texts, sourceSettings.apiUrl, sourceSettings.model, directories);
+            return getLocalBatchVector(texts, sourceSettings.apiUrl, directories, {
+                type: source,
+                model: sourceSettings.model,
+            });
         case 'ollama':
             return getOllamaBatchVector(
                 texts,
