@@ -1,9 +1,21 @@
 import { matchedRoutes } from 'hono/route';
 import type { z } from 'zod';
-import type { Middleware } from '../routing.js';
+import { getQuery, requestPath, type Middleware } from '../routing.js';
 
-type Input = { body?: z.ZodType; file?: z.ZodType };
+type Input = { body?: z.ZodType; file?: z.ZodType; query?: z.ZodType; params?: z.ZodType };
 type Routes = Record<string, Input>;
+
+// Hono's param() is scoped to the current middleware and our router lowercases
+// the path for matching. Read the original spelling, as the handlers do.
+function parameters(template: string, path: string) {
+    const tail = template.slice(template.lastIndexOf('/') + 1);
+    if (tail === '*') return { path: decodeURIComponent(path.slice(template.length - 1)) };
+    const value = path
+        .split('/')
+        .filter(Boolean)
+        .at(template.split('/').length - 2);
+    return { [tail.slice(1).replace(/\?$/, '')]: value === undefined ? undefined : decodeURIComponent(value) };
+}
 
 function warnOnce() {
     const seen = new Set<string>();
@@ -33,6 +45,16 @@ export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
             }
             check('body', body);
             check('file', file);
+            if (routes[key].query) check('query', getQuery(c));
+            if (routes[key].params) {
+                try {
+                    check('params', parameters(route.path, requestPath(c.env.incoming)));
+                } catch (error) {
+                    if (!(error instanceof URIError)) throw error;
+                    // The handler still owns the response for a malformed escape.
+                    issues.push('params invalid_format');
+                }
+            }
             if (issues.length) report(key + ' ' + issues.join(', '));
         }
         await next();

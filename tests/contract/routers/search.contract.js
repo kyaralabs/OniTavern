@@ -44,11 +44,25 @@ describe('visiting web pages', () => {
         );
         expect(raw.raw.body).toEqual(picture);
         expect(raw.headers['content-type']).toEqual(['image/png']);
-        const untyped = await visitor.same({ path: visit, json: { url: 'https://pages.test/untyped', html: 0 } }, 200);
+        const untyped = await visitor.same(
+            {
+                path: visit,
+                json: { url: 'https://pages.test/untyped', html: 0 },
+                schemaIssue: 'POST /api/search/visit body.html invalid_type',
+            },
+            200,
+        );
         expect(untyped.text).toBe('no type');
         expect(untyped.headers['content-type']).toEqual(['null']);
         // A page that is not HTML, where HTML is asked for, and a page that is not there.
-        await visitor.same({ path: visit, json: { url: 'https://pages.test/picture.png', html: null } }, 500);
+        await visitor.same(
+            {
+                path: visit,
+                json: { url: 'https://pages.test/picture.png', html: null },
+                schemaIssue: 'POST /api/search/visit body.html invalid_type',
+            },
+            500,
+        );
         await visitor.same({ path: visit, json: { url: 'https://pages.test/gone' } }, 500);
         const requests = await servers.pair.sameOutbound();
         expect(requests.map((request) => `${request.url} ${request.state}`)).toEqual([
@@ -63,7 +77,14 @@ describe('visiting web pages', () => {
 
     test('an address that is not of a public web page is not visited', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/api/search/visit', json: { html: true } }, 400);
+        await visitor.same(
+            {
+                path: '/api/search/visit',
+                json: { html: true },
+                schemaIssue: 'POST /api/search/visit body.url invalid_type',
+            },
+            400,
+        );
         for (const url of [
             'not an address',
             '/relative',

@@ -1,3 +1,7 @@
+plain GET /api/data-maid/view query.token invalid_type, query.hash invalid_type
+query GET /api/data-maid/view query unrecognized_keys
+plain GET /api/data-maid/view query.token invalid_type, query.hash invalid_type
+query GET /api/data-maid/view query unrecognized_keys
 empty POST /api/backups/chat/delete body.name invalid_type
 texts POST /api/backups/chat/delete body unrecognized_keys
 numbers POST /api/backups/chat/delete body.name invalid_type
@@ -6,3 +10,134 @@ empty POST /api/backups/chat/download body.name invalid_type
 texts POST /api/backups/chat/download body unrecognized_keys
 numbers POST /api/backups/chat/download body.name invalid_type
 addresses POST /api/backups/chat/download body unrecognized_keys
+empty POST /api/data-maid/delete body.token invalid_type, body.hashes invalid_type
+texts POST /api/data-maid/delete body.hashes invalid_type
+numbers POST /api/data-maid/delete body.token invalid_type, body.hashes invalid_type
+addresses POST /api/data-maid/delete body.hashes invalid_type
+empty POST /api/data-maid/finalize body.token invalid_type
+texts POST /api/data-maid/finalize body unrecognized_keys
+numbers POST /api/data-maid/finalize body.token invalid_type
+addresses POST /api/data-maid/finalize body unrecognized_keys
+texts POST /api/ping query unrecognized_keys
+empty POST /api/presets/delete body.apiId invalid_value, body.name invalid_type
+texts POST /api/presets/delete body.apiId invalid_value
+numbers POST /api/presets/delete body.apiId invalid_value, body.name invalid_type
+addresses POST /api/presets/delete body.apiId invalid_value
+empty POST /api/presets/restore body.apiId invalid_value, body.name invalid_type
+texts POST /api/presets/restore body.apiId invalid_value
+numbers POST /api/presets/restore body.apiId invalid_value, body.name invalid_type
+addresses POST /api/presets/restore body.apiId invalid_value
+empty POST /api/presets/save body.apiId invalid_value, body.name invalid_type, body.preset invalid_type
+texts POST /api/presets/save body.apiId invalid_value, body.preset invalid_type
+numbers POST /api/presets/save body.apiId invalid_value, body.name invalid_type, body.preset invalid_type
+addresses POST /api/presets/save body.apiId invalid_value, body.preset invalid_type
+empty POST /api/quick-replies/delete body.name invalid_type
+texts POST /api/quick-replies/delete body unrecognized_keys
+numbers POST /api/quick-replies/delete body.name invalid_type
+addresses POST /api/quick-replies/delete body unrecognized_keys
+empty POST /api/quick-replies/save body.name invalid_type
+numbers POST /api/quick-replies/save body.name invalid_type
+empty POST /api/search/visit body.url invalid_type
+texts POST /api/search/visit body.html invalid_type
+numbers POST /api/search/visit body.url invalid_type, body.html invalid_type
+addresses POST /api/search/visit body.html invalid_type
+empty POST /api/secrets/delete body.key invalid_type
+texts POST /api/secrets/delete body unrecognized_keys
+numbers POST /api/secrets/delete body.key invalid_type, body.id invalid_type
+addresses POST /api/secrets/delete body unrecognized_keys
+empty POST /api/secrets/find body.key invalid_type
+texts POST /api/secrets/find body unrecognized_keys
+numbers POST /api/secrets/find body.key invalid_type, body.id invalid_type
+addresses POST /api/secrets/find body unrecognized_keys
+empty POST /api/secrets/rename body.key invalid_type, body.id invalid_type, body.label invalid_type
+texts POST /api/secrets/rename body unrecognized_keys
+numbers POST /api/secrets/rename body.key invalid_type, body.id invalid_type, body.label invalid_type
+addresses POST /api/secrets/rename body unrecognized_keys
+empty POST /api/secrets/rotate body.key invalid_type, body.id invalid_type
+texts POST /api/secrets/rotate body unrecognized_keys
+numbers POST /api/secrets/rotate body.key invalid_type, body.id invalid_type
+addresses POST /api/secrets/rotate body unrecognized_keys
+empty POST /api/secrets/write body.key invalid_type, body.value invalid_type
+texts POST /api/secrets/write body unrecognized_keys
+numbers POST /api/secrets/write body.key invalid_type, body.value invalid_type, body.label invalid_type
+addresses POST /api/secrets/write body unrecognized_keys
+empty POST /api/settings/load-snapshot body.name invalid_type
+texts POST /api/settings/load-snapshot body unrecognized_keys
+numbers POST /api/settings/load-snapshot body.name invalid_type
+addresses POST /api/settings/load-snapshot body unrecognized_keys
+empty POST /api/settings/restore-snapshot body.name invalid_type
+texts POST /api/settings/restore-snapshot body unrecognized_keys
+numbers POST /api/settings/restore-snapshot body.name invalid_type
+addresses POST /api/settings/restore-snapshot body unrecognized_keys
+empty POST /api/themes/delete body.name invalid_type
+texts POST /api/themes/delete body unrecognized_keys
+numbers POST /api/themes/delete body.name invalid_type
+addresses POST /api/themes/delete body unrecognized_keys
+empty POST /api/themes/save body.name invalid_type
+numbers POST /api/themes/save body.name invalid_type
+empty POST /api/users/backup body.handle invalid_type
+texts POST /api/users/backup body unrecognized_keys
+numbers POST /api/users/backup body.handle invalid_type
+addresses POST /api/users/backup body unrecognized_keys
+empty POST /api/users/change-avatar body.handle invalid_type, body.avatar invalid_type
+texts POST /api/users/change-avatar body unrecognized_keys
+numbers POST /api/users/change-avatar body.handle invalid_type, body.avatar invalid_type
+addresses POST /api/users/change-avatar body unrecognized_keys
+empty POST /api/users/change-name body.handle invalid_type, body.name invalid_type
+texts POST /api/users/change-name body unrecognized_keys
+numbers POST /api/users/change-name body.handle invalid_type, body.name invalid_type
+addresses POST /api/users/change-name body unrecognized_keys
+empty POST /api/users/change-password body.handle invalid_type, body.newPassword invalid_type
+texts POST /api/users/change-password body unrecognized_keys
+numbers POST /api/users/change-password body.handle invalid_type, body.oldPassword invalid_type, body.newPassword invalid_type
+addresses POST /api/users/change-password body unrecognized_keys
+empty POST /api/users/create body.handle invalid_type, body.name invalid_type
+texts POST /api/users/create body.admin invalid_type
+numbers POST /api/users/create body.handle invalid_type, body.name invalid_type, body.password invalid_type, body.admin invalid_type
+addresses POST /api/users/create body.admin invalid_type
+empty POST /api/users/delete body.handle invalid_type
+texts POST /api/users/delete body.purge invalid_type
+numbers POST /api/users/delete body.handle invalid_type, body.purge invalid_type
+addresses POST /api/users/delete body.purge invalid_type
+empty POST /api/users/demote body.handle invalid_type
+texts POST /api/users/demote body unrecognized_keys
+numbers POST /api/users/demote body.handle invalid_type
+addresses POST /api/users/demote body unrecognized_keys
+empty POST /api/users/disable body.handle invalid_type
+texts POST /api/users/disable body unrecognized_keys
+numbers POST /api/users/disable body.handle invalid_type
+addresses POST /api/users/disable body unrecognized_keys
+empty POST /api/users/enable body.handle invalid_type
+texts POST /api/users/enable body unrecognized_keys
+numbers POST /api/users/enable body.handle invalid_type
+addresses POST /api/users/enable body unrecognized_keys
+empty POST /api/users/login body.handle invalid_type
+texts POST /api/users/login body unrecognized_keys
+numbers POST /api/users/login body.handle invalid_type, body.password invalid_type
+addresses POST /api/users/login body unrecognized_keys
+empty POST /api/users/promote body.handle invalid_type
+texts POST /api/users/promote body unrecognized_keys
+numbers POST /api/users/promote body.handle invalid_type
+addresses POST /api/users/promote body unrecognized_keys
+empty POST /api/users/recover-step1 body.handle invalid_type
+texts POST /api/users/recover-step1 body unrecognized_keys
+numbers POST /api/users/recover-step1 body.handle invalid_type
+addresses POST /api/users/recover-step1 body unrecognized_keys
+empty POST /api/users/recover-step2 body.handle invalid_type, body.code invalid_type, body.newPassword invalid_type
+texts POST /api/users/recover-step2 body unrecognized_keys
+numbers POST /api/users/recover-step2 body.handle invalid_type, body.code invalid_type, body.newPassword invalid_type
+addresses POST /api/users/recover-step2 body unrecognized_keys
+texts POST /api/users/reset-settings body unrecognized_keys
+numbers POST /api/users/reset-settings body.password invalid_type
+addresses POST /api/users/reset-settings body unrecognized_keys
+empty POST /api/users/reset-step2 body.code invalid_type
+texts POST /api/users/reset-step2 body unrecognized_keys
+numbers POST /api/users/reset-step2 body.code invalid_type, body.password invalid_type
+addresses POST /api/users/reset-step2 body unrecognized_keys
+empty POST /api/users/slugify body.text invalid_type
+texts POST /api/users/slugify body unrecognized_keys
+numbers POST /api/users/slugify body.text invalid_type
+addresses POST /api/users/slugify body unrecognized_keys
+empty POST /api/users/login body.handle invalid_type
+empty POST /api/users/recover-step1 body.handle invalid_type
+empty POST /api/users/recover-step2 body.handle invalid_type, body.code invalid_type, body.newPassword invalid_type

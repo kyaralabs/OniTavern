@@ -91,11 +91,16 @@ describe('the default config, on the golden data', () => {
             ['GET', '/login?noauto=true', 302],
             ['GET', '/callback', 307],
             ['HEAD', '/CALLBACK/Open%20Router/?code=one&state=two', 307],
-            ['GET', '/callback/%GG', 400],
+            ['GET', '/callback/%GG', 400, 'GET /callback/:source? params invalid_format'],
             ['GET', '/callback/openrouter?code=abc&state=x%20y', 307],
             ['GET', '/callback/open%20router/extra', 404],
-        ])('%s %s', async ([method, target, status]) => {
-            await servers.visitor().same({ method: String(method), path: String(target) }, Number(status));
+        ])('%s %s', async ([method, target, status, issue]) => {
+            await servers
+                .visitor()
+                .same(
+                    { method: String(method), path: String(target), schemaIssue: issue ? String(issue) : undefined },
+                    Number(status),
+                );
         });
 
         test('a part of a static file', async () => {
@@ -227,7 +232,11 @@ describe('the default config, on the golden data', () => {
             const typed = (type) => ({ body: JSON.stringify(value), headers: { 'content-type': type } });
 
             await expectStored(visitor, { json: value }, value);
-            await expectStored(visitor, { json: [1, 2] }, [1, 2]);
+            await expectStored(
+                visitor,
+                { json: [1, 2], schemaIssue: 'POST /api/settings/save body invalid_type' },
+                [1, 2],
+            );
             await expectStored(visitor, typed('application/json; charset=utf-8'), value);
             await expectStored(visitor, typed('application/JSON'), value);
             await expectStored(
@@ -502,7 +511,7 @@ describe('the default config, on the golden data', () => {
             ['GET', '/characters/no-such.png', 404],
             ['GET', '/characters/Old%2520Tom.png', 404],
             ['GET', '/characters/a%23b.png', 200],
-            ['GET', '/characters/%', 400],
+            ['GET', '/characters/%', 400, 'ALL /characters/* params invalid_format'],
             ['GET', '/characters/..%2Fsettings.json', 403],
             ['GET', '/characters/%2e%2e/settings.json', 400],
             ['GET', '/characters/../settings.json', 403],
@@ -525,9 +534,12 @@ describe('the default config, on the golden data', () => {
             ['POST', '/characters/Mira.png', 200],
             ['PUT', '/characters/Mira.png', 200],
             ['DELETE', '/characters/Mira.png', 200],
-        ])('%s %s', async ([method, target, status]) => {
+        ])('%s %s', async ([method, target, status, issue]) => {
             const visitor = await servers.open();
-            await visitor.same({ method: String(method), path: String(target) }, Number(status));
+            await visitor.same(
+                { method: String(method), path: String(target), schemaIssue: issue ? String(issue) : undefined },
+                Number(status),
+            );
         });
 
         test('a file with % in its name is the file that is sent', async () => {

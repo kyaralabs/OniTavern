@@ -77,7 +77,7 @@ import {
 } from './routing.js';
 import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
 import { checkRequests } from './schemas/check.ts';
-import { privateRoutes } from './schemas/index.ts';
+import { privateRoutes, publicRoutes } from './schemas/index.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.js';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
@@ -187,6 +187,14 @@ if (!cliArgs.disableCsrf) {
 app.use(nodeMiddleware(bodyParser.json({ limit: '500mb' })));
 app.use(nodeMiddleware(bodyParser.urlencoded({ extended: true, limit: '500mb' })));
 
+// Tests collect every mismatch separately, including repeats, without changing HTTP responses.
+const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
+const reportSchemaIssue = schemaLog
+    ? (/** @type {string} */ message) => fs.appendFileSync(schemaLog, message + '\n')
+    : undefined;
+// Only check routes served before the multipart parser. Private routes are checked after upload.
+app.use(checkRequests(publicRoutes, reportSchemaIssue));
+
 const publicRoot = path.join(serverDirectory, 'public');
 app.get('/', cacheBuster.middleware, (c) => {
     const { incoming } = c.env;
@@ -241,11 +249,7 @@ app.post('/api/ping', (c) => {
 });
 
 app.use(upload(path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY)));
-// Tests collect every mismatch separately, including repeats, without changing HTTP responses.
-const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
-app.use(
-    checkRequests(privateRoutes, schemaLog ? (message) => fs.appendFileSync(schemaLog, message + '\n') : undefined),
-);
+app.use(checkRequests(privateRoutes, reportSchemaIssue));
 app.get('/version', async (c) => page(c, JSON.stringify(await getVersion()), 'application/json; charset=utf-8'));
 
 app.all('/backgrounds/*', serveUserFile('backgrounds'));
