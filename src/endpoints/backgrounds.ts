@@ -109,8 +109,10 @@ router.post('/rename', async (c) => {
         const body = getBody<'POST /api/backgrounds/rename'>(c);
         const { directories } = getUser(c);
 
-        const oldFileName = path.join(directories.backgrounds, sanitize(body.old_bg));
-        const newFileName = path.join(directories.backgrounds, sanitize(body.new_bg));
+        const oldName = sanitize(body.old_bg);
+        const newName = sanitize(body.new_bg);
+        const oldFileName = path.join(directories.backgrounds, oldName);
+        const newFileName = path.join(directories.backgrounds, newName);
 
         if (!fs.existsSync(oldFileName)) {
             console.error('BG file not found');
@@ -124,11 +126,11 @@ router.post('/rename', async (c) => {
 
         fs.copyFileSync(oldFileName, newFileName);
         fs.unlinkSync(oldFileName);
-        invalidateThumbnail(directories, 'bg', body.old_bg);
+        invalidateThumbnail(directories, 'bg', oldName);
 
         // Update metadata for renamed image
-        const oldRelativePath = path.join('backgrounds', body.old_bg);
-        const newRelativePath = path.join('backgrounds', body.new_bg);
+        const oldRelativePath = path.join('backgrounds', oldName);
+        const newRelativePath = path.join('backgrounds', newName);
         await renameMetadata(directories.root, oldRelativePath, newRelativePath).catch((err) => {
             console.warn('[Backgrounds] Failed to rename metadata:', err.message);
         });

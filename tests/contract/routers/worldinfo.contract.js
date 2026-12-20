@@ -95,14 +95,8 @@ describe('the worlds', () => {
         const content = JSON.stringify(world);
         const brought = await visitor.same({ path: bring, form: formWithFile('Brought ☂.json', content) }, 200);
         expect(brought.json).toEqual({ name: 'Brought ☂' });
-        // The name of the file, whatever its extension and its folder; and what the browser converted, in place
-        // of the file.
+        // The name of the file, whatever its extension and its folder.
         await visitor.same({ path: bring, form: formWithFile('../a/Card.png', content) }, 200);
-        const converted = JSON.stringify({ entries: {}, converted: true });
-        await visitor.same(
-            { path: bring, form: formWithFile('Converted.lorebook', 'no JSON', { convertedData: converted }) },
-            200,
-        );
 
         const refused = await visitor.same({ path: bring, form: formWithFile('x.json', '{"no":"entries"}') }, 400);
         expect(refused.text).toBe('Is not a valid world info file');
@@ -123,5 +117,38 @@ describe('the worlds', () => {
         const none = new FormData();
         none.set('convertedData', content);
         await visitor.same({ schemaIssue: 'file (required)', path: bring, form: none }, 400);
+    });
+
+    test.each([
+        { name: 'Converted', convertedData: JSON.stringify({ entries: {}, converted: true }), status: 200 },
+        { name: 'Rejected', convertedData: 'no JSON', status: 400 },
+    ])('a browser-converted world leaves no temporary upload on $status', async ({ name, convertedData, status }) => {
+        const visitor = await servers.open();
+        const { reference, candidate } = servers.pair;
+        const originals = path.join(reference.dataRoot, '_uploads');
+        const uploads = path.join(candidate.dataRoot, '_uploads');
+        const before = fs.readdirSync(originals);
+        const beforeCandidate = fs.readdirSync(uploads);
+        const original = Buffer.from('original lorebook');
+        await visitor.same(
+            {
+                path: '/api/worldinfo/import',
+                form: formWithFile(`${name}.lorebook`, original, { convertedData }),
+            },
+            status,
+        );
+
+        servers.pair.eachSide(({ userDirectory }) => {
+            const file = path.join(userDirectory, 'worlds', `${name}.json`);
+            if (status === 200) expect(fs.readFileSync(file, 'utf8')).toBe(convertedData);
+            else expect(fs.existsSync(file)).toBe(false);
+        });
+        expect(fs.readdirSync(uploads)).toEqual(beforeCandidate);
+        // Only the reference keeps the original when it uses the browser's conversion.
+        const left = fs.readdirSync(originals).filter((file) => !before.includes(file));
+        expect(left).toHaveLength(1);
+        const temporary = path.join(originals, left[0]);
+        expect(fs.readFileSync(temporary)).toEqual(original);
+        fs.unlinkSync(temporary);
     });
 });

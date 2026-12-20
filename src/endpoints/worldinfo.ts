@@ -77,13 +77,11 @@ router.post('/import', (c) => {
 
     const filename = `${path.parse(sanitize(upload.originalname)).name}.json`;
 
-    let fileContents;
-
-    if (body.convertedData) {
-        fileContents = body.convertedData;
-    } else {
-        fileContents = fs.readFileSync(upload.path, 'utf8');
-        fs.unlinkSync(upload.path);
+    let fileContents: string;
+    try {
+        fileContents = body.convertedData || fs.readFileSync(upload.path, 'utf8');
+    } finally {
+        fs.rmSync(upload.path, { force: true });
     }
 
     const worldContent = tryParse(fileContents);
