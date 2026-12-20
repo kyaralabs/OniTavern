@@ -152,8 +152,10 @@ router.post('/all', (c) => {
             let date_last_chat = 0;
 
             if (Array.isArray(group.chats)) {
+                // Older groups can store numeric chat IDs. Compare filenames without changing the saved IDs.
+                const chatIds = new Set(group.chats.map((id) => (typeof id === 'number' ? String(id) : id)));
                 for (const chat of chats) {
-                    if (group.chats.includes(path.parse(chat).name)) {
+                    if (chatIds.has(path.parse(chat).name)) {
                         const chatStat = fs.statSync(path.join(directories.groupChats, chat));
                         chat_size += chatStat.size;
                         date_last_chat = Math.max(date_last_chat, chatStat.mtimeMs);
