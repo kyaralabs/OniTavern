@@ -288,7 +288,7 @@ async function importFromJson(uploadPath, user, preservedFileName) {
             personality: '',
             first_mes: jsonData.char_greeting ?? '',
             avatar: 'none',
-            chat: jsonData.name + ' - ' + humanizedDateTime(),
+            chat: jsonData.char_name + ' - ' + humanizedDateTime(),
             mes_example: jsonData.example_dialogue ?? '',
             scenario: jsonData.world_scenario ?? '',
             create_date: new Date().toISOString(),
