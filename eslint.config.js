@@ -1,10 +1,12 @@
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
 import jsdoc from 'eslint-plugin-jsdoc';
 import playwright from 'eslint-plugin-playwright';
 import vitest from '@vitest/eslint-plugin';
 import globals from 'globals';
 
-export default [
+export default defineConfig([
     {
         ignores: [
             'public/lib/**',
@@ -23,6 +25,7 @@ export default [
     {
         // Marks the names used only in JSDoc types as used. It must come before no-unused-vars,
         // or it marks the names in a @typedef that is not attached to code too late.
+        files: ['**/*.js'],
         plugins: { jsdoc },
         rules: {
             'jsdoc/no-undefined-types': ['warn', { disableReporting: true, markVariablesAsUsed: true }],
@@ -49,6 +52,16 @@ export default [
         // Server
         files: ['*.js', 'src/**/*.js', 'scripts/**/*.js'],
         languageOptions: { globals: globals.node },
+    },
+    {
+        files: ['*.ts', 'src/**/*.ts', 'scripts/**/*.ts'],
+        ignores: ['**/*.d.ts'],
+        extends: [tseslint.configs.recommended],
+        rules: {
+            '@typescript-eslint/no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
+            '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+            '@typescript-eslint/no-non-null-assertion': 'error',
+        },
     },
     {
         // Browser. The other globals are scripts that index.html loads.
@@ -83,4 +96,4 @@ export default [
         files: ['tests/**/*.e2e.js'],
         ...playwright.configs['flat/recommended'],
     },
-];
+]);

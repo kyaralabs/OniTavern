@@ -56,6 +56,11 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
+      - name: Start the server and fetch the browser bundle
+        run: |
+          setsid npm start -- --browserLaunchEnabled false &
+          trap 'kill -- -"$!" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-delay 1 --retry-connrefused --fail --output /dev/null http://127.0.0.1:8000/lib.js
 
   contract:
     name: Contract tests
@@ -120,3 +125,12 @@ jobs:
       # The image runs on musl, for which the image library has a build of its own.
       - run: |
           docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.js').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
+      - name: Start the production image and fetch the browser bundle
+        run: |
+          container=$(docker run -d onitavern:ci)
+          trap 'docker logs "$container"; docker rm -f "$container"' EXIT
+          for attempt in {1..30}; do
+            if docker exec "$container" wget -O /dev/null http://127.0.0.1:8000/lib.js; then exit 0; fi
+            sleep 1
+          done
+          exit 1
