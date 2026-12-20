@@ -5,6 +5,7 @@ import mime from 'mime-types';
 import { createRouter, getBody, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
 import { getSettingsBackupFilePrefix } from '../settings-snapshots.ts';
 import { CHAT_BACKUPS_PREFIX } from './chats.js';
+import { groupChatFileStem } from './groups.ts';
 import { isPathUnderParent, tryParse } from '../util.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 
@@ -365,20 +366,21 @@ export class DataMaidService {
 
         try {
             const groups = await fs.promises.readdir(this.directories.groups, { withFileTypes: true });
+            /** @type {Set<string>} */
             const knownGroupChats = new Set();
             for (const file of groups) {
                 if (file.isFile() && path.parse(file.name).ext === '.json') {
                     try {
                         const pathToFile = path.join(this.directories.groups, file.name);
                         const fileContent = await fs.promises.readFile(pathToFile, 'utf-8');
-                        /** @type {{chat_id?: string, chats?: string[]} | undefined} */
+                        /** @type {import('./groups.ts').GroupFile | undefined} */
                         const groupData = tryParse(fileContent);
-                        if (groupData?.chat_id) {
-                            knownGroupChats.add(groupData.chat_id);
+                        if (groupData?.chat_id != null) {
+                            knownGroupChats.add(groupChatFileStem(groupData.chat_id));
                         }
                         if (Array.isArray(groupData?.chats)) {
                             for (const chat of groupData.chats) {
-                                knownGroupChats.add(chat);
+                                knownGroupChats.add(groupChatFileStem(chat));
                             }
                         }
                     } catch (error) {

@@ -15,7 +15,7 @@ export const router = createRouter();
 const metadataKeys = ['chat_metadata', 'past_metadata'] as const;
 
 // Older group files can still hold metadata for the active chat and past chats.
-type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit'>>> & {
+export type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit'>>> & {
     chat_metadata?: object;
     past_metadata?: Record<string, object>;
     date_added?: number;
@@ -23,6 +23,11 @@ type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit'>>> & 
     date_last_chat?: number;
     chat_size?: number;
 };
+
+/** Older groups store numeric IDs. Match the filename without rewriting the group's IDs. */
+export function groupChatFileStem(id: string | number): string {
+    return typeof id === 'number' ? String(id) : id;
+}
 
 /** Warns if group data contains deprecated metadata keys and removes them. */
 function warnOnGroupMetadata(groupData: Record<string, unknown>) {
@@ -152,8 +157,7 @@ router.post('/all', (c) => {
             let date_last_chat = 0;
 
             if (Array.isArray(group.chats)) {
-                // Older groups can store numeric chat IDs. Compare filenames without changing the saved IDs.
-                const chatIds = new Set(group.chats.map((id) => (typeof id === 'number' ? String(id) : id)));
+                const chatIds = new Set(group.chats.map(groupChatFileStem));
                 for (const chat of chats) {
                     if (chatIds.has(path.parse(chat).name)) {
                         const chatStat = fs.statSync(path.join(directories.groupChats, chat));
