@@ -1,7 +1,7 @@
 // Type-checks the tests and the test configs, which must have no errors.
-// The tests import browser modules, whose own errors are left to typecheck-browser.js, and server modules,
+// The tests import browser modules, whose own errors are left to typecheck-browser.ts, and server modules,
 // which typecheck:server checks with its stricter settings: only errors in the tests themselves count here.
-import { getTypeErrors } from './tsc-errors.js';
+import { getTypeErrors } from './tsc-errors.ts';
 
 const OWN_FILES = /^(tests\/|playwright\.config\.js|vitest\.config\.js|vitest\.contract\.config\.js)/;
 

@@ -1,37 +1,18 @@
 #!/usr/bin/env node
-// Must stay first, so that an unsupported Node version exits before anything else loads.
-import './src/node-version.js';
+import process from 'node:process';
 
-// Older Node versions cannot load the TypeScript modules used by the command-line parser.
-const { serverDirectory } = await import('./src/server-directory.ts');
-const { parseCommandLine } = await import('./src/command-line.ts');
+const MIN_NODE_VERSION = [24, 15];
 
-console.log(
-    `Node version: ${process.version}. Running in ${process.env.NODE_ENV} environment. Server directory: ${serverDirectory}`,
-);
+const [major, minor] = process.versions.node.split('.').map(Number);
+const tooOld = major < MIN_NODE_VERSION[0] || (major === MIN_NODE_VERSION[0] && minor < MIN_NODE_VERSION[1]);
 
-// config.yaml will be set when parsing command line arguments
-const cliArgs = parseCommandLine(process.argv);
-globalThis.DATA_ROOT = cliArgs.dataRoot;
-globalThis.COMMAND_LINE_ARGS = cliArgs;
-process.chdir(serverDirectory);
-
-// The server cannot work without its image library, so a machine on which it cannot run is told so now, and not
-// at the first upload.
-try {
-    const { checkImages } = await import('./src/images.ts');
-    console.log(`Image library: ${await checkImages()}.`);
-} catch (error) {
+// Bun reports a Node version of its own. It is unsupported, but not blocked.
+if (!process.versions.bun && tooOld) {
     console.error(
-        'The image library (sharp) does not work on this machine, and OniTavern cannot run without it.',
-        'Install the dependencies again with "npm install". If that does not help, this machine is not one that sharp supports: see https://sharp.pixelplumbing.com/install.',
+        `OniTavern requires Node.js ${MIN_NODE_VERSION.join('.')} or newer, but this is ${process.version}. Install a newer version from https://nodejs.org/ and start again.`,
     );
-    console.error(error);
     process.exit(1);
 }
 
-try {
-    await import('./src/server-main.ts');
-} catch (error) {
-    console.error('A critical error has occurred while starting the server:', error);
-}
+// Older Node versions must see the version check before loading TypeScript.
+await import('./src/launch.ts');

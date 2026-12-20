@@ -3,10 +3,8 @@ import { createRequire } from 'node:module';
 
 /**
  * Runs tsc on a project and returns its type errors, one line each, as `path(line,col): error TSxxxx: message`.
- * @param {string} project Path to the jsconfig.json
- * @returns {{ errors: string[], failure: string|null }} The errors, or why tsc could not check the project
  */
-export function getTypeErrors(project) {
+export function getTypeErrors(project: string): { errors: string[]; failure: string | null } {
     const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
     const result = spawnSync(process.execPath, [tsc, '-p', project, '--noEmit', '--pretty', 'false'], {
         encoding: 'utf8',

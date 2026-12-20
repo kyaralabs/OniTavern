@@ -1,12 +1,27 @@
+import process from 'node:process';
 import storage from 'node-persist';
-import { getConfig } from './util.ts';
-import { getUserAccount, initUserStorage, getPasswordSalt, getPasswordHash, toKey } from './users.ts';
+import { getConfig, setConfigFilePath } from './util.ts';
+
+const userAccount = process.argv[2];
+const userPassword = process.argv[3];
+
+if (!userAccount) {
+    console.error('A tool for recovering lost SillyTavern accounts. Uses a "dataRoot" setting from config.yaml file.');
+    console.error('Usage: node recover.js [account] (password)');
+    console.error('Example: node recover.js admin password');
+    process.exit(1);
+}
+
+// The user storage module reads configuration when it loads.
+setConfigFilePath('./config.yaml');
+const { getUserAccount, initUserStorage, getPasswordSalt, getPasswordHash, toKey } = await import('./users.ts');
+await recoverPassword(userAccount, userPassword);
 
 /**
  * Recovers a user account by enabling it and optionally setting a new password.
  * @param userPassword The new password for the account. If not provided, sets an empty password.
  */
-export async function recoverPassword(userAccount: string, userPassword?: string) {
+async function recoverPassword(userAccount: string, userPassword?: string) {
     const config = getConfig();
     if (!config.dataRoot) {
         console.error('No "dataRoot" setting found in config.yaml file.');
