@@ -3,16 +3,21 @@ import path from 'node:path';
 
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
-import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+
+import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
+import type { UserDirectoryList } from '../users.ts';
+import { tryParse } from '../util.ts';
 
 /**
- * Reads a World Info file and returns its contents
- * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @param {string} worldInfoName Name of the World Info file
- * @param {boolean} allowDummy If true, returns an empty object if the file doesn't exist
- * @returns {object} World Info file contents
+ * Files added by hand can contain any JSON value. A missing file gives the editor an empty
+ * world and the character importer null.
  */
-export function readWorldInfoFile(directories, worldInfoName, allowDummy) {
+export function readWorldInfoFile(
+    directories: Pick<UserDirectoryList, 'worlds'>,
+    worldInfoName: string | number,
+    allowDummy: boolean,
+): unknown {
     const dummyObject = allowDummy ? { entries: {} } : null;
 
     if (!worldInfoName) {
@@ -28,16 +33,15 @@ export function readWorldInfoFile(directories, worldInfoName, allowDummy) {
     }
 
     const worldInfoText = fs.readFileSync(pathToWorldInfo, 'utf8');
-    const worldInfo = JSON.parse(worldInfoText);
-    return worldInfo;
+    return JSON.parse(worldInfoText);
 }
 
 export const router = createRouter();
 
 router.post('/get', (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/worldinfo/get'>(c);
     const { directories } = getUser(c);
-    if (!body?.name) {
+    if (!body.name) {
         return sendStatus(c, 400);
     }
 
@@ -47,14 +51,13 @@ router.post('/get', (c) => {
 });
 
 router.post('/delete', (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/worldinfo/delete'>(c);
     const { directories } = getUser(c);
-    if (!body?.name) {
+    if (!body.name) {
         return sendStatus(c, 400);
     }
 
-    const worldInfoName = body.name;
-    const filename = sanitize(`${worldInfoName}.json`);
+    const filename = sanitize(`${body.name}.json`);
     const pathToWorldInfo = path.join(directories.worlds, filename);
 
     if (!fs.existsSync(pathToWorldInfo)) {
@@ -67,7 +70,7 @@ router.post('/delete', (c) => {
 });
 
 router.post('/import', (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/worldinfo/import'>(c);
     const { directories } = getUser(c);
     const upload = getUpload(c);
     if (!upload) return sendStatus(c, 400);
@@ -79,17 +82,12 @@ router.post('/import', (c) => {
     if (body.convertedData) {
         fileContents = body.convertedData;
     } else {
-        const pathToUpload = path.join(upload.destination, upload.filename);
-        fileContents = fs.readFileSync(pathToUpload, 'utf8');
-        fs.unlinkSync(pathToUpload);
+        fileContents = fs.readFileSync(upload.path, 'utf8');
+        fs.unlinkSync(upload.path);
     }
 
-    try {
-        const worldContent = JSON.parse(fileContents);
-        if (!('entries' in worldContent)) {
-            throw new Error('File must contain a world info entries list');
-        }
-    } catch (err) {
+    const worldContent = tryParse(fileContents);
+    if (!worldContent || typeof worldContent !== 'object' || !('entries' in worldContent)) {
         return send(c, 'Is not a valid world info file', 400);
     }
 
@@ -105,22 +103,10 @@ router.post('/import', (c) => {
 });
 
 router.post('/edit', (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/worldinfo/edit'>(c);
     const { directories } = getUser(c);
-    if (!body) {
-        return sendStatus(c, 400);
-    }
-
     if (!body.name) {
         return send(c, 'World file must have a name', 400);
-    }
-
-    try {
-        if (!('entries' in body.data)) {
-            throw new Error('World info must contain an entries list');
-        }
-    } catch (err) {
-        return send(c, 'Is not a valid world info file', 400);
     }
 
     const filename = sanitize(`${body.name}.json`);

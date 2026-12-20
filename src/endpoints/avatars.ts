@@ -7,7 +7,8 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { avatarToPng } from '../images.ts';
 import { getImages, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';
 import { inTurn } from './characters.js';
@@ -23,8 +24,7 @@ router.post(
     '/delete',
     validateFileName('avatar'),
     inTurn((c) => {
-        const body = getBody(c);
-        if (!body) return sendStatus(c, 400);
+        const body = getBody<'POST /api/avatars/delete'>(c);
 
         if (body.avatar !== sanitize(body.avatar)) {
             console.error('Malicious avatar name prevented');
@@ -32,11 +32,11 @@ router.post(
         }
 
         const { directories } = getUser(c);
-        const fileName = path.join(directories.avatars, sanitize(body.avatar));
+        const fileName = path.join(directories.avatars, body.avatar);
 
         if (fs.existsSync(fileName)) {
             fs.unlinkSync(fileName);
-            invalidateThumbnail(directories, 'persona', sanitize(body.avatar));
+            invalidateThumbnail(directories, 'persona', body.avatar);
             return send(c, { result: 'ok' });
         }
 
@@ -51,26 +51,23 @@ router.post(
         const file = getUpload(c);
         if (!file) return sendStatus(c, 400);
 
-        const pathToUpload = path.join(file.destination, file.filename);
         try {
             // The uploaded file is removed as soon as it is read, so that it is gone before the answer, whatever
             // the answer is.
-            const upload = await fs.promises
-                .readFile(pathToUpload)
-                .finally(() => fs.rmSync(pathToUpload, { force: true }));
+            const upload = await fs.promises.readFile(file.path).finally(() => fs.rmSync(file.path, { force: true }));
 
             const crop = tryParse(getQuery(c).crop);
             const image = await avatarToPng(upload, crop);
 
             // Remove previous thumbnail and bust cache if overwriting
-            const body = getBody(c);
+            const body = getBody<'POST /api/avatars/upload'>(c);
             const { directories } = getUser(c);
+            const filename = sanitize(body.overwrite_name || `${Date.now()}.png`);
             if (body.overwrite_name) {
-                invalidateThumbnail(directories, 'persona', sanitize(body.overwrite_name));
+                invalidateThumbnail(directories, 'persona', filename);
                 cacheBuster.bust(c.env.incoming, c.env.outgoing);
             }
 
-            const filename = sanitize(body.overwrite_name || `${Date.now()}.png`);
             const pathToNewFile = path.join(directories.avatars, filename);
             writeFileAtomicSync(pathToNewFile, image);
             return send(c, { path: filename });
