@@ -20,7 +20,7 @@ const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase
 
 export type ThumbnailType = keyof typeof dimensions;
 
-function folders(directories: UserDirectoryList, type: ThumbnailType) {
+export function thumbnailFolders(directories: UserDirectoryList, type: ThumbnailType) {
     switch (type) {
         case 'bg':
             return { cache: directories.thumbnailsBg, original: directories.backgrounds };
@@ -42,7 +42,7 @@ const MAX_ATTEMPTS = 3;
 
 /** Removes the generated thumbnail from the disk. */
 export function invalidateThumbnail(directories: UserDirectoryList, type: ThumbnailType, file: string) {
-    const { cache } = folders(directories, type);
+    const { cache } = thumbnailFolders(directories, type);
 
     const pathToThumbnail = path.join(cache, sanitize(file));
 
@@ -112,7 +112,7 @@ router.get('/', async (c) => {
         const file = sanitize(rawFile);
         if (file !== rawFile) return sendStatus(c, 403);
 
-        const { cache, original } = folders(directories, type);
+        const { cache, original } = thumbnailFolders(directories, type);
         const serveOriginal = () => {
             const pathToOriginalFile = path.resolve(path.join(original, file));
             if (!fs.existsSync(pathToOriginalFile)) return sendStatus(c, 404);
