@@ -10,47 +10,55 @@ import { imageSize } from 'image-size';
 import writeFileAtomic from 'write-file-atomic';
 
 import { describePicture, isAnimated as isAnimatedPicture } from '../images.ts';
-import { createRouter, getBody, getUser, sendJson } from '../routing.js';
+import { type Context, createRouter, getUser, sendJson } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.ts';
 
-export const METADATA_FILE = 'image-metadata.json';
+const METADATA_FILE = 'image-metadata.json';
 
-/**
- * @typedef {Object} ImageMetadata
- * @property {string} [hash] - SHA-256 hash of the image file.
- * @property {number} [aspectRatio] - Aspect ratio (width / height) of the image.
- * @property {boolean} [isAnimated] - Whether the image is animated.
- * @property {string} [dominantColor] - Dominant color in hex format (e.g., '#RRGGBB').
- * @property {string[]} folderIds - Array of virtual folder IDs the image belongs to.
- * @property {number} [addedTimestamp] - Timestamp when the image was added.
- * @property {number} [thumbnailResolution] - Thumbnail resolution (width * height) for cache invalidation.
- * @property {number} [mtime] - File modification time for cache invalidation (internal use).
- */
+export type ImageMetadata = {
+    /** SHA-256 hash of the image file. */
+    hash?: string;
+    /** Aspect ratio (width / height) of the image. */
+    aspectRatio?: number;
+    /** Whether the image is animated. */
+    isAnimated?: boolean;
+    /** Dominant color in hex format (e.g., '#RRGGBB'). */
+    dominantColor?: string;
+    /** Array of virtual folder IDs the image belongs to. */
+    folderIds: string[];
+    /** Timestamp when the image was added. */
+    addedTimestamp?: number;
+    /** Thumbnail resolution (width * height) for cache invalidation. */
+    thumbnailResolution?: number;
+    /** File modification time for cache invalidation (internal use). */
+    mtime?: number;
+};
 
-/**
- * @typedef {Object} MetadataIndex
- * @property {number} version - Metadata version.
- * @property {Object.<string, ImageMetadata>} images - Mapping of relative paths to their metadata.
- * @property {Array<{id: string, name: string, thumbnailFile: string}>} folders - Virtual folders.
- */
+type Folder = { id: string; name: string; thumbnailFile: string | null };
 
-/**
- * @typedef {'bg' | 'avatar' | 'persona'} ThumbnailType
- */
+type MetadataIndex = {
+    /** Metadata version. */
+    version: number;
+    /** Mapping of relative paths to their metadata. */
+    images: Record<string, ImageMetadata>;
+    /** Virtual folders. */
+    folders: Folder[];
+};
 
-/** @type {Record<string, number[]>} */
 export const thumbnailDimensions = {
     bg: getConfigValue('thumbnails.dimensions.bg', [160, 90]),
     avatar: getConfigValue('thumbnails.dimensions.avatar', [96, 144]),
     persona: getConfigValue('thumbnails.dimensions.persona', [96, 144]),
 };
 
-/**
- * Gets the configured resolution for a given thumbnail type.
- * @param {ThumbnailType} type Thumbnail type
- * @returns {number} Resolution (width * height)
- */
-export function getThumbnailResolution(type) {
+export function isThumbnailType(value: unknown): value is keyof typeof thumbnailDimensions {
+    return typeof value === 'string' && Object.hasOwn(thumbnailDimensions, value);
+}
+
+/** Gets the configured resolution for a given thumbnail type. */
+function getThumbnailResolution(type?: string): number {
+    if (!isThumbnailType(type)) return 0;
     const dims = thumbnailDimensions[type];
     if (Array.isArray(dims) && dims.length >= 2) {
         return Number(dims[0]) * Number(dims[1]);
@@ -60,11 +68,10 @@ export function getThumbnailResolution(type) {
 
 /**
  * Generates metadata for a single image file.
- * @param {string} filePath - The full path to the image file.
- * @param {ThumbnailType} type - The thumbnail type for resolution calculation.
- * @returns {Promise<ImageMetadata>} A metadata object. Throws an error if processing fails.
+ * @param type The thumbnail type for resolution calculation.
+ * @returns A metadata object. Throws an error if processing fails.
  */
-export async function generateImageMetadata(filePath, type) {
+async function generateImageMetadata(filePath: string, type?: string): Promise<ImageMetadata> {
     const buffer = await fs.readFile(filePath);
     const hash = crypto.createHash('sha256').update(buffer).digest('hex');
     const dimensions = imageSize(buffer);
@@ -83,7 +90,10 @@ export async function generateImageMetadata(filePath, type) {
         try {
             ({ width, height, averageColor: dominantColor } = await describePicture(buffer));
         } catch (error) {
-            console.warn('[ImageMetadata] Failed to calculate average color:', error.message);
+            console.warn(
+                '[ImageMetadata] Failed to calculate average color:',
+                error instanceof Error ? error.message : error,
+            );
         }
     }
 
@@ -110,28 +120,26 @@ export async function generateImageMetadata(filePath, type) {
 
 /**
  * Reads the centralized metadata index from the user data root.
- * @param {string} userDataRoot - Path to the user data directory root
- * @returns {Promise<MetadataIndex>} The metadata index. It is empty when there is no file yet, and when the file
+ * @returns The metadata index. It is empty when there is no file yet, and when the file
  * does not hold JSON. Any other failure to read it throws: an index that is taken for empty is written back empty.
  */
-export async function readMetadataIndex(userDataRoot) {
+export async function readMetadataIndex(userDataRoot: string): Promise<MetadataIndex> {
     const indexPath = path.join(userDataRoot, METADATA_FILE);
     try {
         return JSON.parse(await fs.readFile(indexPath, 'utf8'));
     } catch (error) {
-        if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) {
+        if (
+            !(error instanceof SyntaxError) &&
+            !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
+        ) {
             throw error;
         }
         return { version: 1, images: {}, folders: [] };
     }
 }
 
-/**
- * Writes the centralized metadata index to the user data root.
- * @param {string} userDataRoot - Path to the user data directory root
- * @param {MetadataIndex} metadata - The metadata to write
- */
-export async function writeMetadataIndex(userDataRoot, metadata) {
+/** Writes the centralized metadata index to the user data root. */
+async function writeMetadataIndex(userDataRoot: string, metadata: MetadataIndex) {
     const indexPath = path.join(userDataRoot, METADATA_FILE);
     const jsonString = JSON.stringify(metadata, null, 4);
     await writeFileAtomic(indexPath, jsonString, 'utf8');
@@ -147,12 +155,9 @@ const inTurn = createTurns();
  * Reads the index, lets a function change it, and writes it if it changed. The changes of an index happen one at a
  * time, in the order in which they were asked for. Reading a picture does not hold the server, so a request could
  * otherwise write an index that it read before another request changed it, and undo that change.
- * @template T
- * @param {string} userDataRoot - Path to the user data directory root
- * @param {(index: MetadataIndex) => T | Promise<T>} change - Changes the index. Nothing is written if it throws.
- * @returns {Promise<T>} What the function gives
+ * @param change Changes the index. Nothing is written if it throws.
  */
-function changeIndex(userDataRoot, change) {
+function changeIndex<T>(userDataRoot: string, change: (index: MetadataIndex) => T | Promise<T>): Promise<T> {
     return inTurn(userDataRoot, async () => {
         const index = await readMetadataIndex(userDataRoot);
         const before = JSON.stringify(index);
@@ -167,16 +172,17 @@ function changeIndex(userDataRoot, change) {
 /**
  * Gets metadata for multiple images, generating on-demand as needed.
  * Uses relative paths from the user data root as keys in the centralized index.
- * @param {string} userDataRoot - Path to the user data directory root
- * @param {string[]} relativePaths - Array of relative paths from userDataRoot
- * @param {ThumbnailType} type - The thumbnail type for resolution calculation.
- * @returns {Promise<{results: Object.<string, ImageMetadata>}>} Results map
+ * @param type The thumbnail type for resolution calculation.
  */
-export async function getOrGenerateMetadataBatch(userDataRoot, relativePaths, type) {
-    /** @param {string} relativePath Path of a picture @returns {string} Its key in the index, with forward slashes */
-    const toKey = (relativePath) => relativePath.replaceAll(path.sep, path.posix.sep);
-    /** @param {string} relativePath Path of a picture @returns {Promise<number|undefined>} When it last changed */
-    const readMtime = (relativePath) =>
+export async function getOrGenerateMetadataBatch(
+    userDataRoot: string,
+    relativePaths: string[],
+    type?: string,
+): Promise<{ results: Record<string, ImageMetadata> }> {
+    /** @returns Its key in the index, with forward slashes */
+    const toKey = (relativePath: string): string => relativePath.replaceAll(path.sep, path.posix.sep);
+    /** @returns When it last changed */
+    const readMtime = (relativePath: string): Promise<number | undefined> =>
         fs.stat(path.join(userDataRoot, relativePath)).then(
             (stats) => stats.mtimeMs,
             () => undefined,
@@ -184,21 +190,17 @@ export async function getOrGenerateMetadataBatch(userDataRoot, relativePaths, ty
 
     // A picture that is asked for twice is read once.
     const paths = [...new Set(relativePaths)];
-    /** @type {Map<string, ImageMetadata>} What was read of each picture, with the time of its file then */
-    const generated = new Map();
-    /**
-     * How many times each picture was read, readable or not, and the time of its file the last time.
-     * @type {Map<string, { mtime: number|undefined, times: number }>}
-     */
-    const readings = new Map();
+    /** What was read of each picture, with the time of its file then */
+    const generated: Map<string, ImageMetadata> = new Map();
+    /** How many times each picture was read, readable or not, and the time of its file the last time. */
+    const readings: Map<string, { mtime: number | undefined; times: number }> = new Map();
 
     for (;;) {
         // The whole answer is what the index holds in one turn, so that it agrees with itself.
         const { results, unread } = await changeIndex(userDataRoot, async (index) => {
-            /** @type {Object.<string, ImageMetadata>} */
-            const results = {};
-            /** @type {string[]} */
-            const unread = [];
+            const results: Record<string, ImageMetadata> = {};
+
+            const unread: string[] = [];
             // The files are looked at together: the other changes of the index wait for this turn.
             const mtimes = await Promise.all(paths.map(readMtime));
             paths.forEach((relativePath, position) => {
@@ -248,18 +250,17 @@ export async function getOrGenerateMetadataBatch(userDataRoot, relativePaths, ty
                 metadata.mtime = mtime;
                 generated.set(relativePath, metadata);
             } catch (error) {
-                console.warn(`[ImageMetadata] Failed to generate metadata for ${relativePath}:`, error.message);
+                console.warn(
+                    `[ImageMetadata] Failed to generate metadata for ${relativePath}:`,
+                    error instanceof Error ? error.message : error,
+                );
             }
         }
     }
 }
 
-/**
- * Removes metadata for an image from the centralized index.
- * @param {string} userDataRoot - Path to the user data directory root
- * @param {string} relativePath - The relative path to remove
- */
-export async function removeMetadata(userDataRoot, relativePath) {
+/** Removes metadata for an image from the centralized index. */
+export async function removeMetadata(userDataRoot: string, relativePath: string) {
     const posixPath = relativePath.replaceAll(path.sep, path.posix.sep);
     await changeIndex(userDataRoot, (index) => {
         if (!index.images[posixPath]) {
@@ -280,14 +281,12 @@ export async function removeMetadata(userDataRoot, relativePath) {
     });
 }
 
-/**
- * Updates metadata for an image (e.g., after rename).
- * @param {string} userDataRoot - Path to the user data directory root
- * @param {string} oldRelativePath - The old relative path
- * @param {string} newRelativePath - The new relative path
- * @returns {Promise<ImageMetadata|null>} The updated metadata
- */
-export function renameMetadata(userDataRoot, oldRelativePath, newRelativePath) {
+/** Updates metadata for an image (e.g., after rename). */
+export function renameMetadata(
+    userDataRoot: string,
+    oldRelativePath: string,
+    newRelativePath: string,
+): Promise<ImageMetadata> {
     const posixOldPath = oldRelativePath.replaceAll(path.sep, path.posix.sep);
     const posixNewPath = newRelativePath.replaceAll(path.sep, path.posix.sep);
     return changeIndex(userDataRoot, (index) => {
@@ -315,13 +314,8 @@ export function renameMetadata(userDataRoot, oldRelativePath, newRelativePath) {
     });
 }
 
-/**
- * Creates a new virtual folder.
- * @param {string} userDataRoot
- * @param {string} name
- * @returns {Promise<{id: string, name: string, thumbnailFile: string}>}
- */
-export function createFolder(userDataRoot, name) {
+/** Creates a new virtual folder. */
+function createFolder(userDataRoot: string, name: string): Promise<Folder> {
     return changeIndex(userDataRoot, (index) => {
         const folder = { id: uuidv4(), name, thumbnailFile: '' };
         index.folders.push(folder);
@@ -332,11 +326,11 @@ export function createFolder(userDataRoot, name) {
 /**
  * Sets thumbnail files for multiple folders in a single atomic read-modify-write.
  * Folders not found in the index are silently skipped.
- * @param {string} userDataRoot
- * @param {{id: string, thumbnailFile: string}[]} updates
- * @returns {Promise<void>}
  */
-export function setFolderThumbnailsBatch(userDataRoot, updates) {
+function setFolderThumbnailsBatch(
+    userDataRoot: string,
+    updates: { id: string; thumbnailFile: string }[],
+): Promise<void> {
     return changeIndex(userDataRoot, (index) => {
         for (const { id, thumbnailFile } of updates) {
             const folder = index.folders.find((f) => f.id === id);
@@ -347,14 +341,12 @@ export function setFolderThumbnailsBatch(userDataRoot, updates) {
     });
 }
 
-/**
- * Renames or updates a virtual folder.
- * @param {string} userDataRoot
- * @param {string} folderId
- * @param {{name?: string, thumbnailFile?: string}} updates
- * @returns {Promise<{id: string, name: string, thumbnailFile: string}>}
- */
-export function updateFolder(userDataRoot, folderId, updates) {
+/** Renames or updates a virtual folder. */
+function updateFolder(
+    userDataRoot: string,
+    folderId: string,
+    updates: Partial<Pick<Folder, 'name' | 'thumbnailFile'>>,
+): Promise<Folder> {
     return changeIndex(userDataRoot, (index) => {
         const folder = index.folders.find((f) => f.id === folderId);
         if (!folder) throw new Error(`Folder '${folderId}' not found.`);
@@ -364,13 +356,8 @@ export function updateFolder(userDataRoot, folderId, updates) {
     });
 }
 
-/**
- * Deletes a virtual folder and removes its ID from all images.
- * @param {string} userDataRoot
- * @param {string} folderId
- * @returns {Promise<void>}
- */
-export function deleteFolder(userDataRoot, folderId) {
+/** Deletes a virtual folder and removes its ID from all images. */
+function deleteFolder(userDataRoot: string, folderId: string): Promise<void> {
     return changeIndex(userDataRoot, (index) => {
         const idx = index.folders.findIndex((f) => f.id === folderId);
         if (idx === -1) throw new Error(`Folder '${folderId}' not found.`);
@@ -385,14 +372,8 @@ export function deleteFolder(userDataRoot, folderId) {
     });
 }
 
-/**
- * Assigns images to a folder.
- * @param {string} userDataRoot
- * @param {string} folderId
- * @param {string[]} relativePaths
- * @returns {Promise<void>}
- */
-export function assignImagesToFolder(userDataRoot, folderId, relativePaths) {
+/** Assigns images to a folder. */
+function assignImagesToFolder(userDataRoot: string, folderId: string, relativePaths: string[]): Promise<void> {
     return changeIndex(userDataRoot, async (index) => {
         if (!index.folders.some((f) => f.id === folderId)) {
             throw new Error(`Folder '${folderId}' not found.`);
@@ -429,14 +410,8 @@ export function assignImagesToFolder(userDataRoot, folderId, relativePaths) {
     });
 }
 
-/**
- * Unassigns images from a folder.
- * @param {string} userDataRoot
- * @param {string} folderId
- * @param {string[]} relativePaths
- * @returns {Promise<void>}
- */
-export function unassignImagesFromFolder(userDataRoot, folderId, relativePaths) {
+/** Unassigns images from a folder. */
+function unassignImagesFromFolder(userDataRoot: string, folderId: string, relativePaths: string[]): Promise<void> {
     return changeIndex(userDataRoot, (index) => {
         for (const rp of relativePaths) {
             const posixPath = rp.replaceAll(path.sep, path.posix.sep);
@@ -450,24 +425,16 @@ export function unassignImagesFromFolder(userDataRoot, folderId, relativePaths) 
 
 export const router = createRouter();
 
-/**
- * @param {import('../routing.js').Context} c
- * @param {string} message
- * @param {unknown} error
- */
-function internalError(c, message, error) {
+function internalError(c: Context, message: string, error: unknown) {
     console.error(`[ImageMetadata] ${message}:`, error);
     return sendJson(c, { error: 'Internal server error.' }, 500);
 }
 
-/**
- * POST /api/image-metadata/folders/create
- * Create a new folder. Body: { name: string }
- */
+/** Create a new folder. */
 router.post('/folders/create', async (c) => {
     try {
-        const { name } = getBody(c);
-        if (!name || typeof name !== 'string') {
+        const { name } = getBody<'POST /api/image-metadata/folders/create'>(c);
+        if (!name) {
             return sendJson(c, { error: '"name" is required.' }, 400);
         }
         const folder = await createFolder(getUser(c).directories.root, name.trim());
@@ -477,14 +444,11 @@ router.post('/folders/create', async (c) => {
     }
 });
 
-/**
- * POST /api/image-metadata/folders/set-thumbnails
- * Batch-set thumbnail files for multiple folders in one write. Body: { updates: [{id, thumbnailFile}] }
- */
+/** Batch-set thumbnail files for multiple folders in one write. */
 router.post('/folders/set-thumbnails', async (c) => {
     try {
-        const { updates } = getBody(c);
-        if (!Array.isArray(updates) || updates.some((u) => !u.id || typeof u.thumbnailFile !== 'string')) {
+        const { updates } = getBody<'POST /api/image-metadata/folders/set-thumbnails'>(c);
+        if (updates.some((u) => !u.id)) {
             return sendJson(c, { error: '"updates" must be an array of {id, thumbnailFile}.' }, 400);
         }
         await setFolderThumbnailsBatch(getUser(c).directories.root, updates);
@@ -494,81 +458,63 @@ router.post('/folders/set-thumbnails', async (c) => {
     }
 });
 
-/**
- * POST /api/image-metadata/folders/update
- * Update a folder. Body: { id: string, name?: string, thumbnailFile?: string }
- */
+/** Update a folder. */
 router.post('/folders/update', async (c) => {
     try {
-        const { id, ...updates } = getBody(c);
-        if (!id || typeof id !== 'string') {
+        const { id, ...updates } = getBody<'POST /api/image-metadata/folders/update'>(c);
+        if (!id) {
             return sendJson(c, { error: '"id" is required.' }, 400);
         }
         const folder = await updateFolder(getUser(c).directories.root, id, updates);
         return sendJson(c, folder);
     } catch (error) {
-        if (error.message.includes('not found')) {
+        if (error instanceof Error && error.message.includes('not found')) {
             return sendJson(c, { error: error.message }, 404);
         }
         return internalError(c, 'Folder update error', error);
     }
 });
 
-/**
- * POST /api/image-metadata/folders/delete
- * Delete a folder and unassign all images. Body: { id: string }
- */
+/** Delete a folder and unassign all images. */
 router.post('/folders/delete', async (c) => {
     try {
-        const { id } = getBody(c);
-        if (!id || typeof id !== 'string') {
+        const { id } = getBody<'POST /api/image-metadata/folders/delete'>(c);
+        if (!id) {
             return sendJson(c, { error: '"id" is required.' }, 400);
         }
         await deleteFolder(getUser(c).directories.root, id);
         return sendJson(c, { ok: true });
     } catch (error) {
-        if (error.message.includes('not found')) {
+        if (error instanceof Error && error.message.includes('not found')) {
             return sendJson(c, { error: error.message }, 404);
         }
         return internalError(c, 'Folder delete error', error);
     }
 });
 
-/**
- * POST /api/image-metadata/folders/assign
- * Assign images to a folder. Body: { id: string, paths: string[] }
- */
+/** Assign images to a folder. */
 router.post('/folders/assign', async (c) => {
     try {
-        const { id, paths } = getBody(c);
-        if (!id || typeof id !== 'string') {
+        const { id, paths } = getBody<'POST /api/image-metadata/folders/assign'>(c);
+        if (!id) {
             return sendJson(c, { error: '"id" is required.' }, 400);
-        }
-        if (!Array.isArray(paths)) {
-            return sendJson(c, { error: '"paths" array is required.' }, 400);
         }
         await assignImagesToFolder(getUser(c).directories.root, id, paths);
         return sendJson(c, { ok: true });
     } catch (error) {
-        if (error.message.includes('not found')) {
+        if (error instanceof Error && error.message.includes('not found')) {
             return sendJson(c, { error: error.message }, 404);
         }
         return internalError(c, 'Folder assign error', error);
     }
 });
 
-/**
- * POST /api/image-metadata/folders/unassign
- * Unassign images from a folder. Body: { id: string, paths: string[] }
- */
+/** Unassign images from a folder. */
 router.post('/folders/unassign', async (c) => {
     try {
-        const { id, paths } = getBody(c);
-        if (!id || typeof id !== 'string') {
+        const { id, paths } = getBody<'POST /api/image-metadata/folders/unassign'>(c);
+        if (!id) {
             return sendJson(c, { error: '"id" is required.' }, 400);
-        }
-        if (!Array.isArray(paths)) {
-            return sendJson(c, { error: '"paths" array is required.' }, 400);
         }
         await unassignImagesFromFolder(getUser(c).directories.root, id, paths);
         return sendJson(c, { ok: true });
@@ -577,13 +523,10 @@ router.post('/folders/unassign', async (c) => {
     }
 });
 
-/**
- * POST /api/image-metadata
- * Get metadata for image(s) by path.
- */
+/** Get metadata for image(s) by path. */
 router.post('/', async (c) => {
     try {
-        const { path: singlePath, paths, type } = getBody(c);
+        const { path: singlePath, paths, type } = getBody<'POST /api/image-metadata'>(c);
 
         if (!singlePath && !paths) {
             return sendJson(c, { error: 'Either "path" or "paths" is required.' }, 400);
@@ -592,7 +535,7 @@ router.post('/', async (c) => {
         const userDataRoot = getUser(c).directories.root;
 
         // Helper to validate a path is under user data directory
-        const validatePath = (relativePath) => {
+        const validatePath = (relativePath: string) => {
             const fullPath = path.resolve(userDataRoot, relativePath);
             if (!isPathUnderParent(userDataRoot, fullPath)) {
                 throw new Error(`Path "${relativePath}" is outside the user data directory.`);
@@ -622,10 +565,9 @@ router.post('/', async (c) => {
         }
 
         // Handle multiple paths
-        if (paths && Array.isArray(paths)) {
-            /** @type {Object.<string, ImageMetadata|{error: string}>} */
-            const results = {};
-            const validPaths = [];
+        if (paths) {
+            const results: Record<string, ImageMetadata | { error: string }> = {};
+            const validPaths: string[] = [];
 
             // Validate all paths first
             for (const relativePath of paths) {
@@ -633,6 +575,7 @@ router.post('/', async (c) => {
                     validatePath(relativePath);
                     validPaths.push(relativePath);
                 } catch (error) {
+                    if (!(error instanceof Error)) throw error;
                     results[relativePath] = { error: error.message };
                 }
             }
@@ -657,20 +600,16 @@ router.post('/', async (c) => {
     }
 });
 
-/**
- * POST /api/image-metadata/all
- * Get all metadata from the index.
- * @body {string} [prefix] - Optional path prefix to filter results
- */
+/** Read the index, optionally filtering image paths by prefix. */
 router.post('/all', async (c) => {
     try {
         const userDataRoot = getUser(c).directories.root;
-        const prefix = String(getBody(c).prefix || '');
+        const prefix = String(getBody<'POST /api/image-metadata/all'>(c).prefix || '');
         const index = await readMetadataIndex(userDataRoot);
 
         // If prefix specified, filter to only matching paths
         if (prefix) {
-            const filteredImages = {};
+            const filteredImages: MetadataIndex['images'] = {};
             for (const [key, value] of Object.entries(index.images)) {
                 if (key.startsWith(prefix)) {
                     filteredImages[key] = value;

@@ -16,9 +16,9 @@ import { router as googleRouter } from './endpoints/google.js';
 import { router as anthropicRouter } from './endpoints/anthropic.js';
 import { router as presetsRouter } from './endpoints/presets.ts';
 import { router as secretsRouter } from './endpoints/secrets.js';
-import { router as thumbnailRouter } from './endpoints/thumbnails.js';
+import { router as thumbnailRouter } from './endpoints/thumbnails.ts';
 import { router as extensionsRouter } from './endpoints/extensions.ts';
-import { router as assetsRouter } from './endpoints/assets.js';
+import { router as assetsRouter } from './endpoints/assets.ts';
 import { router as filesRouter } from './endpoints/files.ts';
 import { router as charactersRouter } from './endpoints/characters.js';
 import { router as chatsRouter } from './endpoints/chats.js';
@@ -40,7 +40,7 @@ import { router as ollamaRouter } from './endpoints/ollama.js';
 import { router as speechRouter } from './endpoints/speech.js';
 import { router as dataMaidRouter } from './endpoints/data-maid.js';
 import { router as backupsRouter } from './endpoints/backups.ts';
-import { router as imageMetadataRouter } from './endpoints/image-metadata.js';
+import { router as imageMetadataRouter } from './endpoints/image-metadata.ts';
 
 /**
  * @typedef {object} ServerStartupResult
