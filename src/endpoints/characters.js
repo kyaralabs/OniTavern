@@ -32,7 +32,7 @@ import { parse, read, write, writeIfServerEncoded } from '../character-card-pars
 import { readWorldInfoFile } from './worldinfo.ts';
 import { toCardPicture } from '../images.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
-import { importRisuSprites } from './sprites.js';
+import { importRisuSprites } from './sprites.ts';
 import { getUserDirectories } from '../users.ts';
 import { getChatInfo } from './chats.js';
 import { ByafParser } from '../byaf.ts';
