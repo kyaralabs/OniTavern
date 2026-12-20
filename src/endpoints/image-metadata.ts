@@ -10,7 +10,7 @@ import { imageSize } from 'image-size';
 import writeFileAtomic from 'write-file-atomic';
 
 import { describePicture, isAnimated as isAnimatedPicture } from '../images.ts';
-import { type Context, createRouter, getUser, sendJson } from '../routing.js';
+import { type Context, createRouter, getUser, sendJson } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.ts';
 

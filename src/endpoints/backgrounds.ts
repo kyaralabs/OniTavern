@@ -13,7 +13,7 @@ import {
 } from './image-metadata.ts';
 import { getImages } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 export const router = createRouter();

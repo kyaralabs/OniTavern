@@ -4,7 +4,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { getDefaultPresetFile, getDefaultPresets } from './content-manager.ts';
 

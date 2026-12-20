@@ -8,7 +8,7 @@ import type { UserDirectoryList } from '../users.ts';
 import { isAnimated, makeThumbnail } from '../images.ts';
 import { getConfigValue, invalidateFirefoxCache } from '../util.ts';
 import { isThumbnailType, thumbnailDimensions as dimensions } from './image-metadata.ts';
-import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.ts';
 
 export const router = createRouter();
 

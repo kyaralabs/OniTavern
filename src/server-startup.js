@@ -2,7 +2,7 @@ import https from 'node:https';
 import http from 'node:http';
 import fs from 'node:fs';
 import { color, urlHostnameToIPv6, getHasIP } from './util.ts';
-import { mount } from './routing.js';
+import { mount } from './routing.ts';
 
 // Routers
 import { router as usersPrivateRouter } from './endpoints/users-private.ts';
@@ -54,7 +54,7 @@ import { router as imageMetadataRouter } from './endpoints/image-metadata.ts';
 
 /**
  * Setup the routers for the endpoints.
- * @param {import('./routing.js').Router} app
+ * @param {import('./routing.ts').Router} app
  */
 export function setupPrivateEndpoints(app) {
     mount(app, '/api/users', usersPrivateRouter);

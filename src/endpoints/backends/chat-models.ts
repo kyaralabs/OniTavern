@@ -9,7 +9,7 @@ import {
     SILICONFLOW_ENDPOINT,
 } from '../../constants.ts';
 import { getBody } from '../../request-body.ts';
-import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../../routing.ts';
 import { color, getConfigValue, mergeObjectWithYaml, trimTrailingSlash } from '../../util.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';

@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 
 import { setAdditionalHeadersByType } from '../../additional-headers.ts';
 import { TEXTGEN_TYPES } from '../../constants.ts';
-import { createRouter, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { createRouter, getUser, send, sendJson, sendStatus } from '../../routing.ts';
 import { getBody } from '../../request-body.ts';
 import { type IndexedEmbedding, sortEmbeddings } from '../../vectors/embeddings.ts';
 

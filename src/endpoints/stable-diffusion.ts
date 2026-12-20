@@ -11,7 +11,7 @@ import mime from 'mime-types';
 
 import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
-import { type Context, createRouter, getUser, send, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { WebUIConnection } from '../schemas/stable-diffusion.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';

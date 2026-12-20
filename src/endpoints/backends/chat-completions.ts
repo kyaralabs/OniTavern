@@ -35,7 +35,7 @@ import {
     addOpenRouterSignatures,
 } from '../../prompt-converters.ts';
 import { getBody } from '../../request-body.ts';
-import { createRouter, getUser, send } from '../../routing.js';
+import { createRouter, getUser, send } from '../../routing.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { getCookieSecret } from '../../users.ts';
 import { type ModelList, checkStatus, visionModels } from './chat-models.ts';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getUser, sendStatus } from '../routing.js';
+import { createRouter, getUser, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 export const router = createRouter();

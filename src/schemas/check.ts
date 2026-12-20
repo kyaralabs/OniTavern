@@ -1,6 +1,6 @@
 import { matchedRoutes } from 'hono/route';
 import type { z } from 'zod';
-import { getQuery, requestPath, type Middleware } from '../routing.js';
+import { getQuery, requestPath, type Middleware } from '../routing.ts';
 
 type Input = { body?: z.ZodType; file?: z.ZodType; query?: z.ZodType; params?: z.ZodType };
 type Routes = Record<string, Input>;

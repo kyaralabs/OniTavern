@@ -22,7 +22,7 @@ describe('Group chats', () => {
         ({ url: baseUrl, close } = await listen(
             groupsRouter,
             '/groups',
-            /** @type {import('../../src/routing.js').Visitor} */ ({ directories: { groups: groupsDir, groupChats } }),
+            /** @type {import('../../src/routing.ts').Visitor} */ ({ directories: { groups: groupsDir, groupChats } }),
         ));
     });
 

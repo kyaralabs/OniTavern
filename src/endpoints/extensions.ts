@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import { PUBLIC_DIRECTORIES } from '../constants.ts';
-import { type Middleware, createRouter, send, sendStatus } from '../routing.js';
+import { type Middleware, createRouter, send, sendStatus } from '../routing.ts';
 import { getConfigValue } from '../util.ts';
 
 export const router = createRouter();

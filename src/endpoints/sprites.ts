@@ -5,7 +5,7 @@ import mime from 'mime-types';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { UserDirectoryList } from '../users.ts';
 import { getImageBuffers } from '../util.ts';

@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import crypto from 'node:crypto';
 
-import { type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { GoogleConnection } from '../schemas/google.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';

@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch, { type Response as FetchResponse } from 'node-fetch';
 import mime from 'mime-types';
-import { type Context, createRouter, getUser, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { forwardFetchResponse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';

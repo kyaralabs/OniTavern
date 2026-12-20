@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
-import { type Context, send } from '../../routing.js';
+import { type Context, send } from '../../routing.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import * as API from './chat-urls.ts';
 import { color, disconnectSignal, flattenSchema, getConfigValue, tryParse } from '../../util.ts';

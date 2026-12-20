@@ -5,7 +5,7 @@
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
-import { type Middleware, page, statusPage } from '../routing.js';
+import { type Middleware, page, statusPage } from '../routing.ts';
 import { getUserAccount, getAllUserHandles, getPasswordHash } from '../users.ts';
 import { getConfigValue, safeReadFileSync } from '../util.ts';
 import { getIpAddress, retryAfter } from '../http-common.ts';

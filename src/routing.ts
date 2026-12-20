@@ -1,7 +1,7 @@
-import { STATUS_CODES } from 'node:http';
+import { STATUS_CODES, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http';
 import path from 'node:path';
 
-import { getRequestListener } from '@hono/node-server';
+import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import contentDisposition from 'content-disposition';
 import encodeUrl from 'encodeurl';
@@ -9,7 +9,8 @@ import escapeHtml from 'escape-html';
 import etag from 'etag';
 import finalhandler from 'finalhandler';
 import fresh from 'fresh';
-import { Hono } from 'hono';
+import { Hono, type Context as HonoContext, type MiddlewareHandler } from 'hono';
+import type { StatusCode } from 'hono/utils/http-status';
 import { HTTPException } from 'hono/http-exception';
 import Negotiator from 'negotiator';
 import parseUrl from 'parseurl';
@@ -17,31 +18,33 @@ import qs from 'qs';
 import sendStream from 'send';
 import vary from 'vary';
 
-/**
- * @typedef {{profile: import('./users.ts').User, directories: import('./users.ts').UserDirectoryList}} Visitor
- * @typedef {import('node:http').IncomingMessage & {
- *   body: any, file?: Express.Multer.File, user: Visitor, session: import('./session.ts').Session | null
- * }} Incoming
- * @typedef {{incoming: Incoming, outgoing: import('node:http').ServerResponse}} Bindings
- * @typedef {{ Bindings: Bindings, Variables: { source?: string } }} Env
- * @typedef {import('hono').Context<Env>} Context
- * @typedef {import('hono').MiddlewareHandler<Env>} Middleware
- * @typedef {Hono<Env> & { mounts: Set<string> }} Router
- */
+import type { Session } from './session.ts';
+import type { User, UserDirectoryList } from './users.ts';
+
+export type Visitor = { profile: User; directories: UserDirectoryList };
+export type Incoming = IncomingMessage & {
+    body: unknown;
+    file?: Express.Multer.File;
+    user: Visitor;
+    session: Session | null;
+};
+type Bindings = HttpBindings & { incoming: Incoming };
+type Env = { Bindings: Bindings; Variables: { source?: string } };
+export type Context = HonoContext<Env>;
+export type Middleware = MiddlewareHandler<Env>;
+export type Router = Hono<Env> & { mounts: Set<string> };
 
 /**
  * Use the original spelling, including escapes, when reading a filename.
- * @param {import('node:http').IncomingMessage} req
  */
-export function requestPath(req) {
+export function requestPath(req: IncomingMessage) {
     return parseUrl(req)?.pathname ?? '/';
 }
 
 /**
  * Decode a path parameter once, after matching the route with its escapes intact.
- * @param {string} encoded
  */
-export function decodeParam(encoded) {
+export function decodeParam(encoded: string) {
     try {
         return decodeURIComponent(encoded);
     } catch (cause) {
@@ -50,13 +53,11 @@ export function decodeParam(encoded) {
 }
 
 /**
- * @param {string[]} [nestedMounts] Prefixes where a second router was mounted
- * @returns {Router}
+ * @param nestedMounts Prefixes where a second router was mounted
  */
-export function createRouter(nestedMounts = []) {
+export function createRouter(nestedMounts: string[] = []): Router {
     const mounts = new Set(nestedMounts);
-    /** @type {Hono<Env>} */
-    const app = new Hono({
+    const app = new Hono<Env>({
         getPath(_request, options) {
             // Match paths case-insensitively without decoding escapes. A mount and the route
             // beneath it can each consume one slash. Only one trailing slash is optional.
@@ -77,19 +78,16 @@ export function createRouter(nestedMounts = []) {
 /**
  * Mount a router and answer OPTIONS in the same position as its handlers, including
  * the public account routes that must run before the login check when CORS is off.
- * @param {Router} app
- * @param {string} prefix
- * @param {Router} router
  */
-export function mount(app, prefix, router) {
+export function mount(app: Router, prefix: string, router: Router) {
     // The public, private and administrator routers share a single /api/users boundary.
     app.mounts.add(prefix);
     for (const nested of router.mounts) app.mounts.add(prefix + nested);
     app.route(prefix, router);
-    const methods = new Map();
+    const methods = new Map<string, Set<string>>();
     for (const { method, path } of router.routes) {
         if (method === 'ALL') continue;
-        const allowed = methods.get(path) ?? new Set();
+        const allowed = methods.get(path) ?? new Set<string>();
         allowed.add(method);
         if (method === 'GET') allowed.add('HEAD');
         methods.set(path, allowed);
@@ -105,11 +103,9 @@ export function mount(app, prefix, router) {
 /**
  * One listener for both HTTP and HTTPS. Node's parsers and upload streams own the
  * incoming body, including requests that fail the access checks before being read.
- * @param {Router} app
- * @returns {import('node:http').RequestListener}
  */
-export function listener(app) {
-    const handle = getRequestListener((request, env) => app.fetch(request, /** @type {Bindings} */ (env)), {
+export function listener(app: Router): RequestListener {
+    const handle = getRequestListener((request, env) => app.fetch(request, env as Bindings), {
         hostname: 'localhost',
         overrideGlobalObjects: false,
         autoCleanupIncoming: false,
@@ -121,17 +117,16 @@ export function listener(app) {
     };
 }
 
+export type NodeHandler = (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void;
+
 /**
  * Run a Node middleware on the adapter's streams. A preflight, a static file or a
  * disconnected client can finish the request without ever calling the callback.
- * @param {(req: any, res: any, next: (error?: unknown) => void) => void} handler
- * @returns {Middleware}
  */
-export function nodeMiddleware(handler) {
-    /** @type {Middleware} */
-    const middleware = async (c, next) => {
+export function nodeMiddleware(handler: NodeHandler): Middleware {
+    const middleware: Middleware = async (c, next) => {
         const { incoming, outgoing } = c.env;
-        const handled = await new Promise((resolve, reject) => {
+        const handled = await new Promise<boolean>((resolve, reject) => {
             const finished = () => resolve(true);
             outgoing.once('close', finished);
             handler(incoming, outgoing, (error) => {
@@ -148,10 +143,8 @@ export function nodeMiddleware(handler) {
 
 /**
  * Use the production error page for parser errors and unhandled exceptions.
- * @param {Error} error
- * @param {Context} c
  */
-export function serverError(error, c) {
+export function serverError(error: Error, c: Context) {
     const { incoming, outgoing } = c.env;
     // Parser errors can carry the entire request body as an extra property.
     console.error(error.stack || error.toString());
@@ -159,50 +152,33 @@ export function serverError(error, c) {
     return RESPONSE_ALREADY_SENT;
 }
 
-/**
- * @param {Context} c
- * @returns {any} The body of the request, parsed as JSON or a form
- */
-export function getBody(c) {
-    return c.env.incoming.body;
-}
-
-/** @param {Context} c */
-export function getUser(c) {
+export function getUser(c: Context) {
     return c.env.incoming.user;
 }
 
-/** @param {import('node:http').IncomingMessage} request */
-export function queryOf(request) {
+export function queryOf(request: IncomingMessage) {
     return qs.parse(parseUrl(request)?.search?.slice(1) ?? '', { allowPrototypes: true });
 }
 
-/** @param {Context} c */
-export function getQuery(c) {
+export function getQuery(c: Context) {
     return queryOf(c.env.incoming);
 }
 
-/** @param {Context} c */
-export function getUpload(c) {
+export function getUpload(c: Context) {
     return c.env.incoming.file;
 }
 
 const PLAIN_TEXT = 'text/plain; charset=utf-8';
 
 /**
- * @param {Context} c
- * @param {string | null | undefined} body
- * @param {number} status A route can forward the status a provider sent
- * @param {string} [type]
- * @returns {Response}
+ * @param status A route can forward the status a provider sent
  */
-function sendBody(c, body, status, type) {
+function sendBody(c: Context, body: string | null | undefined, status: number, type?: string): Response {
     if (status === 204 || status === 304) {
         return c.body(null, status);
     }
 
-    /** @type {Record<string, string>} */
-    const headers = type ? { 'Content-Type': type } : {};
+    const headers: Record<string, string> = type ? { 'Content-Type': type } : {};
     if (body === null || status === 205) {
         headers['Content-Length'] = '0';
         body = null;
@@ -220,18 +196,14 @@ function sendBody(c, body, status, type) {
         return RESPONSE_ALREADY_SENT;
     }
 
-    return c.newResponse(body, /** @type {import('hono/utils/http-status').StatusCode} */ (status), headers);
+    return c.newResponse(body, status as StatusCode, headers);
 }
 
 /**
  * Express took a number passed to `send` for the status. An unknown status has no message, whereas
  * `sendStatus` would send its digits. Use `sendJson` to return a number as data.
- * @param {Context} c
- * @param {unknown} value
- * @param {number} [status]
- * @returns {Response}
  */
-export function send(c, value, status = c.env.outgoing.statusCode) {
+export function send(c: Context, value: unknown, status = c.env.outgoing.statusCode) {
     if (typeof value === 'number') {
         return sendBody(c, STATUS_CODES[value], value, PLAIN_TEXT);
     }
@@ -245,12 +217,8 @@ export function send(c, value, status = c.env.outgoing.statusCode) {
 
 /**
  * Answers with a value as JSON, as `json` of Express did.
- * @param {Context} c
- * @param {unknown} value
- * @param {number} [status]
- * @returns {Response}
  */
-export function sendJson(c, value, status = 200) {
+export function sendJson(c: Context, value: unknown, status = 200) {
     // A numeric send can set the type before Node rejects its status. The error reply keeps that type.
     const type = c.env.outgoing.getHeader('Content-Type') ?? 'application/json; charset=utf-8';
     return sendBody(c, JSON.stringify(value), status, String(type));
@@ -258,24 +226,16 @@ export function sendJson(c, value, status = 200) {
 
 /**
  * Answers with a status and its name as text, as `sendStatus` of Express did. A 204 has no body.
- * @param {Context} c
- * @param {number} status
- * @returns {Response}
  */
-export function sendStatus(c, status) {
+export function sendStatus(c: Context, status: number) {
     return sendBody(c, STATUS_CODES[status] ?? String(status), status, PLAIN_TEXT);
 }
 
 /**
  * Pages, status messages and the browser bundle keep their validators and HEAD
  * lengths. Ordinary API responses use send or sendJson above.
- * @param {Context} c
- * @param {string | Buffer} body
- * @param {string} type
- * @param {number} [status]
- * @param {string} [tag]
  */
-export function page(c, body, type, status = 200, tag = etag(body, { weak: true })) {
+export function page(c: Context, body: string | Buffer, type: string, status = 200, tag = etag(body, { weak: true })) {
     const { incoming, outgoing } = c.env;
     outgoing.setHeader('ETag', tag);
     const read = incoming.method === 'GET' || incoming.method === 'HEAD';
@@ -293,20 +253,11 @@ export function page(c, body, type, status = 200, tag = etag(body, { weak: true 
     return RESPONSE_ALREADY_SENT;
 }
 
-/**
- * @param {Context} c
- * @param {number} status
- */
-export function statusPage(c, status) {
+export function statusPage(c: Context, status: number) {
     return page(c, STATUS_CODES[status] ?? String(status), PLAIN_TEXT, status);
 }
 
-/**
- * @param {Context} c
- * @param {string} url
- * @param {302 | 307} [status]
- */
-export function redirect(c, url, status = 302) {
+export function redirect(c: Context, url: string, status: 302 | 307 = 302) {
     const { incoming, outgoing } = c.env;
     const address = encodeUrl(url);
     const type = new Negotiator(incoming).mediaType(['text/plain', 'text/html']);
@@ -321,15 +272,13 @@ export function redirect(c, url, status = 302) {
     return RESPONSE_ALREADY_SENT;
 }
 
+type FileOptions = Pick<sendStream.SendOptions, 'root' | 'dotfiles'> & { download?: boolean };
+
 /**
  * The send module handles ranges, conditional requests and content types. Its path
  * argument is a URL, while our callers pass a decoded filesystem path.
- * @param {Context} c
- * @param {string} filePath
- * @param {{ root?: string, dotfiles?: 'allow' | 'deny' | 'ignore', download?: boolean }} [options]
- * @returns {Promise<Response>}
  */
-export function sendFile(c, filePath, { download, ...options } = {}) {
+export function sendFile(c: Context, filePath: string, { download, ...options }: FileOptions = {}): Promise<Response> {
     if (!filePath || (!options.root && !path.isAbsolute(filePath))) throw new TypeError('Expected a file path');
     const { incoming, outgoing } = c.env;
     return new Promise((resolve) => {

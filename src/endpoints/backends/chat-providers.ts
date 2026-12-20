@@ -20,7 +20,7 @@ import {
     PROMPT_PROCESSING_TYPE,
     type Message,
 } from '../../prompt-converters.ts';
-import { type Context, send } from '../../routing.js';
+import { type Context, send } from '../../routing.ts';
 import { disconnectSignal, tryParse } from '../../util.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import {

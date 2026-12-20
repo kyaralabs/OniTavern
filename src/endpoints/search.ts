@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import fetch from 'node-fetch';
 
 import { getUntrustedRequestAgent } from '../private-request-filter.ts';
-import { createRouter, send, sendStatus } from '../routing.js';
+import { createRouter, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
 export const router = createRouter();

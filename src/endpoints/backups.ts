@@ -1,7 +1,7 @@
 import fs, { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 import sanitize from 'sanitize-filename';
-import { type Context, createRouter, getUser, sendFile, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, sendFile, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { type ChatInfo, CHAT_BACKUPS_PREFIX, getChatInfo } from './chats.ts';
 

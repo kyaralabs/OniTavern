@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import mime from 'mime-types';
-import { createRouter, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getQuery, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { getSettingsBackupFilePrefix } from '../settings-snapshots.ts';
 import { CHAT_BACKUPS_PREFIX } from './chats.ts';

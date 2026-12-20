@@ -6,7 +6,7 @@ import sanitize from 'sanitize-filename';
 
 import type { VectorOptions, VectorItem } from '../schemas/vectors.ts';
 import type { UserDirectoryList } from '../users.ts';
-import { type Context, createRouter, getQuery, getUser, redirect, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getQuery, getUser, redirect, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { createTurns, isPathUnderParent } from '../util.ts';
 import { getNomicAIBatchVector, NOMIC_MODEL } from '../vectors/nomicai-vectors.ts';

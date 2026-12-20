@@ -20,7 +20,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const MANIFEST_PATH = path.join(import.meta.dirname, 'routes.txt');
 
 /**
- * @param {import('../../src/routing.js').Router} app
+ * @param {import('../../src/routing.ts').Router} app
  * @returns {string} The manifest
  */
 function readManifest(app) {
