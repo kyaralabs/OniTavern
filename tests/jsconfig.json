@@ -1,6 +1,8 @@
 {
-    "extends": "../jsconfig.json",
+    "extends": "../tsconfig.json",
     "compilerOptions": {
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
         "baseUrl": ".",
         // Code run in the page imports the app's modules by their URL.
         "paths": {

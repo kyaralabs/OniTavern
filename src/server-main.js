@@ -47,7 +47,7 @@ import initRequestProxy from './request-proxy.js';
 import initPrivateRequestFilter from './private-request-filter.js';
 import cacheBuster from './middleware/cacheBuster.js';
 import hostWhitelistMiddleware from './middleware/hostWhitelist.js';
-import userCssMiddleware from './middleware/userCss.js';
+import { userCssMiddleware } from './middleware/userCss.ts';
 import {
     getVersion,
     color,

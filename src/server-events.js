@@ -2,7 +2,7 @@ import EventEmitter from 'node:events';
 import process from 'node:process';
 
 /**
- * @typedef {import('../index').ServerEventMap} ServerEventMap
+ * @typedef {import('../index.d.ts').ServerEventMap} ServerEventMap
  * @type {EventEmitter<ServerEventMap>} The default event source.
  */
 export const serverEvents = new EventEmitter();

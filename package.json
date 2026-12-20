@@ -6,9 +6,6 @@
         "type": "git",
         "url": "https://github.com/kyaralabs/OniTavern.git"
     },
-    "bin": {
-        "sillytavern": "./src/server-global.js"
-    },
     "type": "module",
     "main": "server.js",
     "scripts": {
@@ -22,7 +19,7 @@
         "format": "oxfmt",
         "format:check": "oxfmt --check",
         "typecheck": "npm run typecheck:server && npm run typecheck:browser && npm run typecheck:tests",
-        "typecheck:server": "tsc -p jsconfig.json --noEmit",
+        "typecheck:server": "tsc -p tsconfig.json",
         "typecheck:browser": "node scripts/typecheck-browser.js",
         "typecheck:tests": "node scripts/typecheck-tests.js",
         "test": "npm run test:unit && npm run test:contract && npm run test:e2e",
@@ -151,6 +148,7 @@
         "globals": "^17.0.0",
         "oxfmt": "^0.82.0",
         "typescript": "^5.9.3",
+        "typescript-eslint": "^8.76.0",
         "vitest": "^5.1.2"
     },
     "overrides": {

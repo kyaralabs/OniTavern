@@ -1,8 +1,13 @@
 {
     "compilerOptions": {
-        "module": "ESNext",
-        "target": "ES2023",
-        "moduleResolution": "Bundler",
+        "module": "NodeNext",
+        "target": "ESNext",
+        "noEmit": true,
+        "allowJs": true,
+        "allowImportingTsExtensions": true,
+        "rewriteRelativeImportExtensions": true,
+        "erasableSyntaxOnly": true,
+        "verbatimModuleSyntax": true,
         "strictNullChecks": true,
         "strictFunctionTypes": true,
         "checkJs": true,
@@ -21,7 +26,6 @@
         "backups/**",
         "data/**",
         "cache/**",
-        "src/tokenizers/**",
         "docker/**"
     ]
 }
