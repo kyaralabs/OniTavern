@@ -338,28 +338,12 @@ async function queryCollection(directories, collectionId, source, sourceSettings
 }
 
 /**
- * Queries multiple collections for the given search queries. Returns the overall top K results.
- * @param {import('../users.ts').UserDirectoryList} directories - User directories
- * @param {string[]} collectionIds - The collection IDs to query
- * @param {string} source - The source of the vector
- * @param {Object} sourceSettings - Settings for the source, if it needs any
- * @param {string} searchText - The text to search for
- * @param {number} topK - The number of results to return
- * @param {number} threshold - The threshold for the search
- *
- * @returns {Promise<Record<string, { hashes: number[], metadata: object[] }>>} - The top K results from each collection
+ * Rank matches across collections before grouping them by collection ID.
+ * @param {{ collectionId: string, result: vectra.QueryResult }[]} results
+ * @param {number} topK
+ * @param {number} threshold
  */
-async function multiQueryCollection(directories, collectionIds, source, sourceSettings, searchText, topK, threshold) {
-    const [vector] = await getBatchVector(source, sourceSettings, [searchText], true, directories);
-    const results = [];
-
-    for (const collectionId of collectionIds) {
-        const result = await withIndex(directories, collectionId, source, sourceSettings, (store) =>
-            store.queryItems(vector, topK),
-        );
-        results.push(...result.map((result) => ({ collectionId, result })));
-    }
-
+function groupMatches(results, topK, threshold) {
     // Sort results by descending similarity, apply threshold, and take top K
     const sortedResults = results
         .sort((a, b) => b.result.score - a.result.score)
@@ -370,7 +354,7 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
      * Group the results by collection ID
      * @type {Record<string, { hashes: number[], metadata: object[] }>}
      */
-    const groupedResults = {};
+    const groupedResults = Object.create(null);
     for (const result of sortedResults) {
         if (!groupedResults[result.collectionId]) {
             groupedResults[result.collectionId] = { hashes: [], metadata: [] };
@@ -386,11 +370,12 @@ async function multiQueryCollection(directories, collectionIds, source, sourceSe
 /**
  * @param {import('../routing.js').Context} c
  * @param {unknown} error
+ * @param {string} [collectionId] The index being read when a multi-collection query failed.
  */
-async function handleIndexError(c, error) {
+async function handleIndexError(c, error, collectionId) {
     if (error instanceof SyntaxError && !getQuery(c).regenerated) {
         const body = getBody(c);
-        const collectionId = String(body.collectionId);
+        collectionId ??= String(body.collectionId);
         const source = String(body.source);
         const sourceSettings = getSourceSettings(source, c);
 
@@ -400,7 +385,9 @@ async function handleIndexError(c, error) {
                 await index.deleteIndex();
                 cancelInserts(index.folderPath);
             });
-            return redirect(c, c.env.incoming.url + '?regenerated=true', 307);
+            const retry = new URL(c.req.url);
+            retry.searchParams.set('regenerated', 'true');
+            return redirect(c, retry.pathname + retry.search, 307);
         }
     }
 
@@ -463,18 +450,23 @@ router.post('/query-multi', async (c) => {
         }
         const sourceSettings = getSourceSettings(source, c);
 
-        const results = await multiQueryCollection(
-            getUser(c).directories,
-            collectionIds,
-            source,
-            sourceSettings,
-            searchText,
-            topK,
-            threshold,
-        );
-        return sendJson(c, results);
+        const directories = getUser(c).directories;
+        const [vector] = await getBatchVector(source, sourceSettings, [searchText], true, directories);
+        const results = [];
+        for (const collectionId of collectionIds) {
+            try {
+                const matches = await withIndex(directories, collectionId, source, sourceSettings, (store) =>
+                    store.queryItems(vector, topK),
+                );
+                results.push(...matches.map((result) => ({ collectionId, result })));
+            } catch (error) {
+                return handleIndexError(c, error, collectionId);
+            }
+        }
+        return sendJson(c, groupMatches(results, topK, threshold));
     } catch (error) {
-        return handleIndexError(c, error);
+        console.error(error);
+        return sendStatus(c, 500);
     }
 });
 
