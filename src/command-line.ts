@@ -315,36 +315,27 @@ export function parseCommandLine(args: string[]) {
         requestProxyBypass:
             cliArguments.requestProxyBypass ?? getConfigValue('requestProxy.bypass', defaultConfig.requestProxyBypass),
         getIPv4ListenUrl(): URL {
-            const isValid = net.isIPv4(this.listenAddressIPv4);
-            return new URL(
-                (this.ssl ? 'https://' : 'http://') +
-                    (this.listen ? (isValid ? this.listenAddressIPv4 : '0.0.0.0') : '127.0.0.1') +
-                    (':' + this.port),
-            );
+            const host = this.listen ? this.listenAddressIPv4 : '127.0.0.1';
+            if (!net.isIPv4(host)) throw new TypeError('Invalid IPv4 listen address');
+            return new URL(`${this.ssl ? 'https' : 'http'}://${host}:${this.port}`);
         },
         getIPv6ListenUrl(): URL {
-            const isValid = net.isIPv6(this.listenAddressIPv6);
-            return new URL(
-                (this.ssl ? 'https://' : 'http://') +
-                    (this.listen ? (isValid ? this.listenAddressIPv6 : '[::]') : '[::1]') +
-                    (':' + this.port),
-            );
+            const address = this.listen ? this.listenAddressIPv6 : '::1';
+            // IP validation expects a bare address, while URLs require brackets.
+            const host =
+                typeof address === 'string' && address.startsWith('[') && address.endsWith(']')
+                    ? address.slice(1, -1)
+                    : address;
+            if (!net.isIPv6(host)) throw new TypeError('Invalid IPv6 listen address');
+            return new URL(`${this.ssl ? 'https' : 'http'}://[${host}]:${this.port}`);
         },
-        async getBrowserLaunchHostname({ useIPv6, useIPv4 }: ServerStartupResult): Promise<string> {
-            if (this.browserLaunchHostname === 'auto') {
-                if (useIPv6 && useIPv4) {
-                    return this.browserLaunchAvoidLocalhost ? '[::1]' : 'localhost';
-                }
-
-                if (useIPv6) {
-                    return '[::1]';
-                }
-
-                if (useIPv4) {
-                    return '127.0.0.1';
-                }
-            }
-
+        async getBrowserLaunchHostname(result: ServerStartupResult): Promise<string> {
+            if (this.browserLaunchHostname !== 'auto') return this.browserLaunchHostname;
+            const ipv6 = result.useIPv6 && !result.v6Failed;
+            const ipv4 = result.useIPv4 && !result.v4Failed;
+            if (ipv6 && ipv4 && !this.browserLaunchAvoidLocalhost) return 'localhost';
+            if (ipv6) return '[::1]';
+            if (ipv4) return '127.0.0.1';
             return this.browserLaunchHostname;
         },
         getBrowserLaunchUrl(hostname: string): URL {

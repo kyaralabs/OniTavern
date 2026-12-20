@@ -350,6 +350,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Hosting
 
+- With `listen: true`, the server now honors both bare and bracketed IPv6 addresses in `listenAddress.ipv6` and `--listenAddressIPv6`. For example, `'::1'` and `'[::1]'` both restrict IPv6 to loopback. Invalid `listenAddress.ipv4` or `listenAddress.ipv6` settings (also `--listenAddressIPv4` and `--listenAddressIPv6`) stop the affected listener instead of binding to all interfaces. If only one protocol starts, automatic browser launch uses that protocol. To listen on all interfaces, use `0.0.0.0` for IPv4 and `'[::]'` for IPv6.
+
 - The server no longer prints the request body for `POST /api/sd/generate`. The old `SD WebUI request` debug line could include the WebUI username, password and prompt. Earlier logs are unchanged. Use the existing generation and connection errors for troubleshooting.
 
 - Tokenizers are no longer downloaded. Remove `enableDownloadableTokenizers` from `config.yaml` and its `SILLYTAVERN_ENABLEDOWNLOADABLETOKENIZERS` override. Existing downloads in the data folder's `_cache` are left untouched.
