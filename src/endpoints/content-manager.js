@@ -71,7 +71,7 @@ function getScopeByType(type) {
 /**
  * Gets the default presets from the content directory.
  * @param {import('../users.ts').UserDirectoryList} directories User directories
- * @returns {object[]} Array of default presets
+ * @returns {ContentItem[]} Array of default presets
  */
 export function getDefaultPresets(directories) {
     try {

@@ -10,56 +10,39 @@ import { getConfigValue } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
-const ENABLE_EXTENSIONS = !!getConfigValue('extensions.enabled', true, 'boolean');
-const ENABLE_ACCOUNTS = !!getConfigValue('enableUserAccounts', false, 'boolean');
-const ENABLE_REQUEST_COMPRESSION = !!getConfigValue('performance.requestCompression.enabled', false, 'boolean');
+const ENABLE_EXTENSIONS = getConfigValue('extensions.enabled', true, 'boolean');
+const ENABLE_ACCOUNTS = getConfigValue('enableUserAccounts', false, 'boolean');
+const ENABLE_REQUEST_COMPRESSION = getConfigValue('performance.requestCompression.enabled', false, 'boolean');
 const REQUEST_COMPRESSION_MIN = bytes.parse(getConfigValue('performance.requestCompression.minPayloadSize', '256kb'));
 const REQUEST_COMPRESSION_MAX = bytes.parse(getConfigValue('performance.requestCompression.maxPayloadSize', '8mb'));
-const REQUEST_COMPRESSION_TIMEOUT = Number(getConfigValue('performance.requestCompression.timeout', 3000, 'number'));
+const REQUEST_COMPRESSION_TIMEOUT = getConfigValue('performance.requestCompression.timeout', 3000, 'number');
 
 // 10 minutes
 const AUTOSAVE_INTERVAL = 10 * 60 * 1000;
 
-/**
- * Map of functions to trigger settings autosave for a user.
- * @type {Map<string, function>}
- */
-const AUTOSAVE_FUNCTIONS = new Map();
+const AUTOSAVE_FUNCTIONS = new Map<string, () => void>();
 
-/**
- * Triggers autosave for a user every 10 minutes.
- * @param {string} handle User handle
- * @returns {void}
- */
-function triggerAutoSave(handle) {
-    if (!AUTOSAVE_FUNCTIONS.has(handle)) {
-        const throttledAutoSave = _.throttle(
-            () => backupUserSettings(getUserDirectories(handle), handle, true),
-            AUTOSAVE_INTERVAL,
-        );
-        AUTOSAVE_FUNCTIONS.set(handle, throttledAutoSave);
+/** Throttle settings backups independently for each user. */
+function triggerAutoSave(handle: string) {
+    let save = AUTOSAVE_FUNCTIONS.get(handle);
+    if (!save) {
+        save = _.throttle(() => backupUserSettings(getUserDirectories(handle), handle, true), AUTOSAVE_INTERVAL);
+        AUTOSAVE_FUNCTIONS.set(handle, save);
     }
-
-    const functionToCall = AUTOSAVE_FUNCTIONS.get(handle);
-    if (functionToCall && typeof functionToCall === 'function') {
-        functionToCall();
-    }
+    save();
 }
 
-/**
- * Reads and parses files from a directory.
- * @param {string} directoryPath Path to the directory
- * @returns {Array} Parsed files
- */
-function readAndParseFromDirectory(directoryPath) {
+/** Reads and parses files from a directory. */
+function readAndParseFromDirectory(directoryPath: string) {
     const files = fs
         .readdirSync(directoryPath)
         .filter((x) => path.extname(x) === '.json')
         .sort();
 
-    const parsedFiles = [];
+    const parsedFiles: unknown[] = [];
 
     files.forEach((item) => {
         try {
@@ -73,14 +56,14 @@ function readAndParseFromDirectory(directoryPath) {
     return parsedFiles;
 }
 
-/** @param {string} directoryPath Folder of the OpenAI presets */
-function readPresetsFromDirectory(directoryPath) {
+/** Return OpenAI presets as the original JSON text paired with file names. */
+function readPresetsFromDirectory(directoryPath: string) {
     const files = fs
         .readdirSync(directoryPath)
         .sort((a, b) => a.localeCompare(b))
         .filter((x) => path.extname(x) === '.json');
-    const fileContents = [];
-    const fileNames = [];
+    const fileContents: string[] = [];
+    const fileNames: string[] = [];
 
     files.forEach((item) => {
         try {
@@ -97,7 +80,8 @@ function readPresetsFromDirectory(directoryPath) {
     return { fileContents, fileNames };
 }
 
-async function backupSettings() {
+/** Back up each user's settings at startup. */
+export async function init() {
     try {
         const userHandles = await getAllUserHandles();
 
@@ -115,7 +99,7 @@ router.post('/save', (c) => {
     try {
         const user = getUser(c);
         const pathToSettings = path.join(user.directories.root, SETTINGS_FILE);
-        writeFileAtomicSync(pathToSettings, JSON.stringify(getBody(c), null, 4), 'utf8');
+        writeFileAtomicSync(pathToSettings, JSON.stringify(getBody<'POST /api/settings/save'>(c), null, 4), 'utf8');
         triggerAutoSave(user.profile.handle);
         return send(c, { result: 'ok' });
     } catch (err) {
@@ -180,12 +164,11 @@ router.post('/get-snapshots', (c) => {
 
 /**
  * Finds the snapshot that a request names.
- * @param {import('../routing.js').Context} c
- * @returns {string | Response} The path of the snapshot, or the answer that refuses the request
+ * @returns The path of the snapshot, or the answer that refuses the request
  */
-function getSnapshotPath(c) {
+function getSnapshotPath(c: Context): string | Response {
     const { directories, profile } = getUser(c);
-    const name = getBody(c).name;
+    const name = getBody<'POST /api/settings/load-snapshot' | 'POST /api/settings/restore-snapshot'>(c).name;
 
     if (!name || !name.startsWith(getSettingsBackupFilePrefix(profile.handle))) {
         return send(c, { error: 'Invalid snapshot name' }, 400);
@@ -250,10 +233,3 @@ router.post('/restore-snapshot', validateFileName('name'), (c) => {
         return sendStatus(c, 500);
     }
 });
-
-/**
- * Initializes the settings endpoint
- */
-export async function init() {
-    await backupSettings();
-}

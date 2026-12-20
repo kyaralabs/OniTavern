@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
-import { createRouter, getBody, getUser, sendStatus } from '../routing.js';
+import { createRouter, getUser, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
 export const router = createRouter();
 
 router.post('/save', (c) => {
-    const body = getBody(c);
-    if (!body || !body.name) {
+    const body = getBody<'POST /api/themes/save'>(c);
+    if (!body.name) {
         return sendStatus(c, 400);
     }
 
@@ -21,8 +22,8 @@ router.post('/save', (c) => {
 });
 
 router.post('/delete', (c) => {
-    const body = getBody(c);
-    if (!body || !body.name) {
+    const body = getBody<'POST /api/themes/delete'>(c);
+    if (!body.name) {
         return sendStatus(c, 400);
     }
 

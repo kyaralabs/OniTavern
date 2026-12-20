@@ -5,14 +5,15 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileSyncAtomic } from 'write-file-atomic';
 
 import { validateAssetFileName } from './assets.js';
-import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
+import { createRouter, getUser, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { clientRelativePath } from '../util.ts';
 
 export const router = createRouter();
 
 router.post('/sanitize-filename', async (c) => {
     try {
-        const fileName = String(getBody(c).fileName);
+        const fileName = String(getBody<'POST /api/files/sanitize-filename'>(c).fileName);
         if (!fileName) {
             return send(c, 'No fileName specified', 400);
         }
@@ -27,7 +28,7 @@ router.post('/sanitize-filename', async (c) => {
 
 router.post('/upload', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/files/upload'>(c);
         const user = getUser(c);
         if (!body.name) {
             return send(c, 'No upload name specified', 400);
@@ -54,7 +55,7 @@ router.post('/upload', async (c) => {
 
 router.post('/delete', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/files/delete'>(c);
         const user = getUser(c);
         if (!body.path) {
             return send(c, 'No path specified', 400);
@@ -80,13 +81,9 @@ router.post('/delete', async (c) => {
 
 router.post('/verify', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/files/verify'>(c);
         const user = getUser(c);
-        if (!Array.isArray(body.urls)) {
-            return send(c, 'No URLs specified', 400);
-        }
-
-        const verified = {};
+        const verified: Record<string, boolean> = {};
 
         for (const url of body.urls) {
             const pathToVerify = path.join(user.directories.root, url);
@@ -94,8 +91,7 @@ router.post('/verify', async (c) => {
                 console.warn(`File verification: Invalid path: ${pathToVerify}`);
                 continue;
             }
-            const fileExists = fs.existsSync(pathToVerify);
-            verified[url] = fileExists;
+            verified[url] = fs.existsSync(pathToVerify);
         }
 
         return send(c, verified);
