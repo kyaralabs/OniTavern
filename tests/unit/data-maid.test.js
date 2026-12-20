@@ -68,7 +68,7 @@ test('Data Maid protects numeric group chat IDs during the scan and again before
     const group = { id: 'legacy', chat_id: 0, chats: [12] };
     await api.postJson('/api/groups/edit', group);
     const { token, report } = await api.postJson('/api/data-maid/report');
-    /** @type {import('../../src/endpoints/data-maid.js').DataMaidSanitizedRecord[]} */
+    /** @type {import('../../src/endpoints/data-maid.ts').DataMaidSanitizedRecord[]} */
     const loose = report.groupChats;
     expect(loose.map((entry) => entry.name).sort()).toEqual(['13.jsonl', '14.jsonl']);
 

@@ -38,7 +38,7 @@ import { router as chatCompletionsRouter } from './endpoints/backends/chat-compl
 import { router as koboldRouter } from './endpoints/backends/kobold.js';
 import { router as ollamaRouter } from './endpoints/ollama.js';
 import { router as speechRouter } from './endpoints/speech.js';
-import { router as dataMaidRouter } from './endpoints/data-maid.js';
+import { router as dataMaidRouter } from './endpoints/data-maid.ts';
 import { router as backupsRouter } from './endpoints/backups.ts';
 import { router as imageMetadataRouter } from './endpoints/image-metadata.ts';
 
