@@ -68,6 +68,7 @@ import {
     isUuid,
     isValidUrl,
     resetScrollHeight,
+    showRequestSizeError,
     stringFormat,
     textValueMatcher,
 } from './utils.js';
@@ -4794,37 +4795,7 @@ export function getChatCompletionPreset(settings = oai_settings) {
  * @returns {Promise<void>}
  */
 async function saveOpenAIPreset(name, settings, triggerUi = true) {
-    const presetBody = getChatCompletionPreset(settings);
-    const savePresetSettings = await fetch('/api/presets/save', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({
-            apiId: 'openai',
-            name: name,
-            preset: presetBody,
-        }),
-    });
-
-    if (savePresetSettings.ok) {
-        const data = await savePresetSettings.json();
-
-        if (Object.keys(openai_setting_names).includes(data.name)) {
-            oai_settings.preset_settings_openai = data.name;
-            const value = openai_setting_names[data.name];
-            Object.assign(openai_settings[value], presetBody);
-            $(`#settings_preset_openai option[value="${value}"]`).prop('selected', true);
-            if (triggerUi) $('#settings_preset_openai').trigger('change');
-        } else {
-            openai_settings.push(presetBody);
-            openai_setting_names[data.name] = openai_settings.length - 1;
-            const option = document.createElement('option');
-            option.selected = true;
-            option.value = String(openai_settings.length - 1);
-            option.innerText = data.name;
-            if (triggerUi) $('#settings_preset_openai').append(option).trigger('change');
-        }
-    } else {
-        toastr.error(t`Failed to save preset`);
+    if (!(await storeOpenAIPreset(name, getChatCompletionPreset(settings), triggerUi))) {
         throw new Error('Failed to save preset');
     }
 }
@@ -4883,6 +4854,16 @@ async function onPresetImportFileChange(e) {
 
     await eventSource.emit(event_types.OAI_PRESET_IMPORT_READY, { data: presetBody, presetName: name });
 
+    await storeOpenAIPreset(name, presetBody, true);
+}
+
+/**
+ * Store either an imported preset or the current settings, and update the picker only after a successful save.
+ * @param {string} name
+ * @param {object} presetBody
+ * @param {boolean} triggerUi
+ */
+async function storeOpenAIPreset(name, presetBody, triggerUi) {
     const savePresetSettings = await fetch('/api/presets/save', {
         method: 'POST',
         headers: getRequestHeaders(),
@@ -4894,8 +4875,9 @@ async function onPresetImportFileChange(e) {
     });
 
     if (!savePresetSettings.ok) {
-        toastr.error(t`Failed to save preset`);
-        return;
+        const title = t`Failed to save preset`;
+        if (!(await showRequestSizeError(savePresetSettings, title))) toastr.error(title);
+        return false;
     }
 
     const data = await savePresetSettings.json();
@@ -4905,7 +4887,7 @@ async function onPresetImportFileChange(e) {
         const value = openai_setting_names[data.name];
         Object.assign(openai_settings[value], presetBody);
         $(`#settings_preset_openai option[value="${value}"]`).prop('selected', true);
-        $('#settings_preset_openai').trigger('change');
+        if (triggerUi) $('#settings_preset_openai').trigger('change');
     } else {
         openai_settings.push(presetBody);
         openai_setting_names[data.name] = openai_settings.length - 1;
@@ -4913,8 +4895,9 @@ async function onPresetImportFileChange(e) {
         option.selected = true;
         option.value = String(openai_settings.length - 1);
         option.innerText = data.name;
-        $('#settings_preset_openai').append(option).trigger('change');
+        if (triggerUi) $('#settings_preset_openai').append(option).trigger('change');
     }
+    return true;
 }
 
 async function onExportPresetClick() {

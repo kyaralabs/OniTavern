@@ -685,7 +685,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
             return;
         }
 
-        return saveGroupChat(groupId, shouldSaveGroup, true);
+        await saveGroupChat(groupId, shouldSaveGroup, true);
     }
 
     if (shouldSaveGroup) {

@@ -44,6 +44,7 @@ import {
     getSanitizedFilename,
     isOdd,
     isTrueBoolean,
+    showRequestSizeError,
     shuffle,
     sortMoments,
     stringToRange,
@@ -1531,8 +1532,7 @@ export function sortEntitiesList(entities, forceSearch, filterHelper = null) {
  * Updates the current UI theme file.
  */
 async function updateTheme() {
-    await saveTheme(power_user.theme);
-    toastr.success('Theme saved.');
+    if (await saveTheme(power_user.theme)) toastr.success('Theme saved.');
 }
 
 async function deleteTheme() {
@@ -1580,6 +1580,7 @@ async function deleteTheme() {
  */
 async function exportTheme() {
     const themeFile = await saveTheme(power_user.theme);
+    if (!themeFile) return;
     const fileName = `${themeFile.name}.json`;
     download(JSON.stringify(themeFile, null, 4), fileName, 'application/json');
 }
@@ -1613,14 +1614,7 @@ async function importTheme(file) {
         }
     }
 
-    themes.push(parsed);
-    await saveTheme(parsed.name, getNewTheme(parsed));
-    const option = document.createElement('option');
-    option.selected = false;
-    option.value = parsed.name;
-    option.innerText = parsed.name;
-    $('#themes').append(option);
-    saveSettingsDebounced();
+    if (!(await saveTheme(parsed.name, getNewTheme(parsed), false))) return;
     toastr.success(parsed.name, 'Theme imported');
 }
 
@@ -1628,9 +1622,10 @@ async function importTheme(file) {
  * Saves the current theme to the server.
  * @param {string|undefined} name Theme name. If undefined, a popup will be shown to enter a name.
  * @param {object|undefined} theme Theme object. If undefined, the current theme will be saved.
- * @returns {Promise<object>} A promise that resolves when the theme is saved.
+ * @param {boolean} select Select the new theme in the list unless it was imported.
+ * @returns {Promise<object|undefined>} The saved theme, if any.
  */
-async function saveTheme(name = undefined, theme = undefined) {
+async function saveTheme(name = undefined, theme = undefined, select = true) {
     if (typeof name !== 'string') {
         const newName = await callGenericPopup('Enter a theme preset name:', POPUP_TYPE.INPUT, power_user.theme);
 
@@ -1652,6 +1647,7 @@ async function saveTheme(name = undefined, theme = undefined) {
     });
 
     if (!response.ok) {
+        if (await showRequestSizeError(response, 'Theme could not be saved')) return;
         toastr.error(
             'Check the server connection and reload the page to prevent data loss.',
             'Theme could not be saved',
@@ -1665,7 +1661,7 @@ async function saveTheme(name = undefined, theme = undefined) {
     if (themeIndex == -1) {
         themes.push(theme);
         const option = document.createElement('option');
-        option.selected = true;
+        option.selected = select;
         option.value = name;
         option.innerText = name;
         $('#themes').append(option);
@@ -1956,7 +1952,7 @@ async function setAvgBG(args) {
     Object.assign(theme, palette);
 
     // Save as a new theme
-    await saveTheme(themeName, theme);
+    if (!(await saveTheme(themeName, theme))) return '';
     applyTheme(themeName);
 
     toastr.success(`Theme "${themeName}" generated and applied.`);
