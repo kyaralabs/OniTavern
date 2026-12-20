@@ -1,16 +1,17 @@
 import fetch from 'node-fetch';
 
-import { createRouter, getBody, getUser, send, sendJson } from '../routing.js';
+import { createRouter, getUser, send, sendJson } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 
 export const router = createRouter();
 
 router.post('/caption-image', async (c) => {
     try {
-        const requestBody = getBody(c);
+        const requestBody = getBody<'POST /api/anthropic/caption-image'>(c);
         const mimeType = requestBody.image.split(';')[0].split(':')[1];
         const base64Data = requestBody.image.split(',')[1];
-        const baseUrl = requestBody.reverse_proxy ? requestBody.reverse_proxy : 'https://api.anthropic.com/v1';
+        const baseUrl = requestBody.reverse_proxy || 'https://api.anthropic.com/v1';
         const url = `${baseUrl}/messages`;
         const body = {
             model: requestBody.model,
@@ -42,7 +43,7 @@ router.post('/caption-image', async (c) => {
                 'Content-Type': 'application/json',
                 'anthropic-version': '2023-06-01',
                 'x-api-key': requestBody.reverse_proxy
-                    ? requestBody.proxy_password
+                    ? String(requestBody.proxy_password)
                     : readSecret(getUser(c).directories, SECRET_KEYS.CLAUDE),
             },
         });
@@ -53,8 +54,7 @@ router.post('/caption-image', async (c) => {
             return send(c, { error: true }, result.status);
         }
 
-        /** @type {any} */
-        const generateResponseJson = await result.json();
+        const generateResponseJson = (await result.json()) as { content: { text?: string }[] };
         const caption = generateResponseJson.content[0].text;
         console.debug('Claude response:', generateResponseJson);
 

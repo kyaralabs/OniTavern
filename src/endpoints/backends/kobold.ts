@@ -2,21 +2,24 @@ import fetch from 'node-fetch';
 
 import { setAdditionalHeadersByType } from '../../additional-headers.ts';
 import { TEXTGEN_TYPES } from '../../constants.ts';
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { createRouter, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { getBody } from '../../request-body.ts';
+import { type IndexedEmbedding, sortEmbeddings } from '../../vectors/embeddings.ts';
+
+type KoboldEmbedding = IndexedEmbedding<unknown[]>;
 
 export const router = createRouter();
 
 router.post('/embed', async (c) => {
     try {
-        const { server, items } = getBody(c);
+        const { server, items } = getBody<'POST /api/backends/kobold/embed'>(c);
 
         if (!server) {
             console.warn('KoboldCpp URL is not set');
             return sendStatus(c, 400);
         }
 
-        /** @type {Record<string, string>} */
-        const headers = {};
+        const headers: Record<string, string> = {};
         setAdditionalHeadersByType(headers, TEXTGEN_TYPES.KOBOLDCPP, server, getUser(c).directories);
 
         const embeddingsUrl = new URL(server);
@@ -30,8 +33,11 @@ router.post('/embed', async (c) => {
             }),
         });
 
-        /** @type {any} */
-        const data = await embeddingsResult.json();
+        // KoboldCpp may wrap each embedding in its own array.
+        const data = (await embeddingsResult.json()) as {
+            model?: string;
+            data?: (KoboldEmbedding | KoboldEmbedding[])[];
+        } | null;
 
         if (!Array.isArray(data?.data)) {
             console.warn('KoboldCpp API response was not an array');
@@ -39,10 +45,7 @@ router.post('/embed', async (c) => {
         }
 
         const model = data.model || 'unknown';
-        const embeddings = data.data
-            .map((x) => (Array.isArray(x) ? x[0] : x))
-            .sort((a, b) => a.index - b.index)
-            .map((x) => x.embedding);
+        const embeddings = sortEmbeddings(data.data.map((item) => (Array.isArray(item) ? item[0] : item)));
         return sendJson(c, { model, embeddings });
     } catch (error) {
         console.error('KoboldCpp embedding failed', error);

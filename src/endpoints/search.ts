@@ -4,7 +4,8 @@ import { Readable } from 'node:stream';
 import fetch from 'node-fetch';
 
 import { getUntrustedRequestAgent } from '../private-request-filter.ts';
-import { createRouter, getBody, send, sendStatus } from '../routing.js';
+import { createRouter, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
 export const router = createRouter();
 
@@ -27,7 +28,7 @@ const visitHeaders = {
 };
 
 router.post('/visit', async (c) => {
-    const body = getBody(c);
+    const body = getBody<'POST /api/search/visit'>(c);
     const url = typeof body?.url === 'string' && URL.parse(body.url);
     if (!url || !['http:', 'https:'].includes(url.protocol) || url.port) {
         return sendStatus(c, 400);

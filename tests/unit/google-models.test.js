@@ -3,7 +3,7 @@ import {
     fetchGoogleModels,
     GoogleModelsHttpError,
     GoogleModelsResponseError,
-} from '../../src/endpoints/backends/google-models.js';
+} from '../../src/endpoints/backends/google-models.ts';
 
 function createResponse(data, overrides = {}) {
     return {

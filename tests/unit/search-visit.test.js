@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
-import { router } from '../../src/endpoints/search.js';
+import { router } from '../../src/endpoints/search.ts';
 import { getUntrustedRequestAgent } from '../../src/private-request-filter.ts';
 import { listen } from '../util/listen.js';
 

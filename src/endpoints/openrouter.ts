@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import mime from 'mime-types';
-import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { OPENROUTER_HEADERS } from '../constants.ts';
 
@@ -9,7 +10,7 @@ const API_OPENROUTER = 'https://openrouter.ai/api/v1';
 
 router.post('/models/providers', async (c) => {
     try {
-        const { model } = getBody(c);
+        const { model } = getBody<'POST /api/openrouter/models/providers'>(c);
         const response = await fetch(`${API_OPENROUTER}/models/${model}/endpoints`, {
             method: 'GET',
             headers: {
@@ -21,8 +22,7 @@ router.post('/models/providers', async (c) => {
             return sendJson(c, []);
         }
 
-        /** @type {any} */
-        const data = await response.json();
+        const data = (await response.json()) as { data?: { endpoints?: { provider_name?: string }[] } } | null;
         const endpoints = data?.data?.endpoints || [];
         const providerNames = endpoints.map((e) => e.provider_name);
 
@@ -33,81 +33,65 @@ router.post('/models/providers', async (c) => {
     }
 });
 
-/**
- * Fetches and filters models from OpenRouter API based on modality criteria.
- * @param {string} endpoint - The API endpoint to fetch from
- * @param {string} inputModality - Required input modality
- * @param {string} outputModality - Required output modality
- * @param {((model: any) => any) | null} [mapFn=null] - Optional mapping function to transform the results
- * @returns {Promise<any[]>} Filtered and/or mapped models
- */
-async function fetchModelsByModality(endpoint, inputModality, outputModality, mapFn = null) {
-    const response = await fetch(
-        `${API_OPENROUTER}${endpoint}?output_modalities=${encodeURIComponent(outputModality)}`,
-        {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-        },
-    );
+type OpenRouterModel = {
+    id?: string;
+    name?: string;
+    architecture?: { input_modalities?: string[]; output_modalities?: string[] };
+};
+
+/** Fetches models that accept the requested input and produce the requested output. */
+async function fetchModelsByModality(input: string, output: string) {
+    const response = await fetch(`${API_OPENROUTER}/models?output_modalities=${encodeURIComponent(output)}`, {
+        headers: { Accept: 'application/json' },
+    });
 
     if (!response.ok) {
         console.warn('OpenRouter API request failed', response.statusText);
         return [];
     }
 
-    /** @type {any} */
-    const data = await response.json();
+    const data = (await response.json()) as { data?: OpenRouterModel[] } | null;
 
     if (!Array.isArray(data?.data)) {
         console.warn('OpenRouter API response was not an array');
         return [];
     }
 
-    const filtered = data.data
-        .filter((m) => Array.isArray(m?.architecture?.input_modalities))
-        .filter((m) => m.architecture.input_modalities.includes(inputModality))
-        .filter((m) => Array.isArray(m?.architecture?.output_modalities))
-        .filter((m) => m.architecture.output_modalities.includes(outputModality))
-        .sort((a, b) => (a?.id && b?.id ? a.id.localeCompare(b.id) : 0));
-
-    return typeof mapFn === 'function' ? filtered.map(mapFn) : filtered;
+    return data.data
+        .filter((model) => {
+            const inputs = model?.architecture?.input_modalities;
+            const outputs = model?.architecture?.output_modalities;
+            return (
+                Array.isArray(inputs) && inputs.includes(input) && Array.isArray(outputs) && outputs.includes(output)
+            );
+        })
+        .sort((a, b) => (a.id && b.id ? a.id.localeCompare(b.id) : 0));
 }
 
-router.post('/models/multimodal', async (c) => {
-    try {
-        const models = await fetchModelsByModality('/models', 'image', 'text', (m) => m.id);
-        return sendJson(c, models);
-    } catch (error) {
-        console.error(error);
-        return sendStatus(c, 500);
-    }
-});
+function listModels(input: string, output: string, format: (model: OpenRouterModel) => unknown) {
+    return async (c: Context) => {
+        try {
+            const models = await fetchModelsByModality(input, output);
+            return sendJson(c, models.map(format));
+        } catch (error) {
+            console.error(error);
+            return sendStatus(c, 500);
+        }
+    };
+}
 
-router.post('/models/embedding', async (c) => {
-    try {
-        const models = await fetchModelsByModality('/models', 'text', 'embeddings', (m) => ({
-            id: m.id,
-            name: m.name,
-        }));
-        return sendJson(c, models);
-    } catch (error) {
-        console.error(error);
-        return sendStatus(c, 500);
-    }
-});
-
-router.post('/models/image', async (c) => {
-    try {
-        const models = await fetchModelsByModality('/models', 'text', 'image', (m) => ({
-            value: m.id,
-            text: m.name || m.id,
-        }));
-        return sendJson(c, models);
-    } catch (error) {
-        console.error(error);
-        return sendStatus(c, 500);
-    }
-});
+router.post(
+    '/models/multimodal',
+    listModels('image', 'text', (model) => model.id),
+);
+router.post(
+    '/models/embedding',
+    listModels('text', 'embeddings', ({ id, name }) => ({ id, name })),
+);
+router.post(
+    '/models/image',
+    listModels('text', 'image', ({ id, name }) => ({ value: id, text: name || id })),
+);
 
 router.post('/credits', async (c) => {
     try {
@@ -131,8 +115,7 @@ router.post('/credits', async (c) => {
             return sendStatus(c, 500);
         }
 
-        /** @type {any} */
-        const data = await response.json();
+        const data = (await response.json()) as { data?: { total_credits?: number; total_usage?: number } | null };
         const totalCredits = data.data?.total_credits ?? 0;
         const totalUsage = data.data?.total_usage ?? 0;
         const remaining = totalCredits - totalUsage;
@@ -153,7 +136,7 @@ router.post('/image/generate', async (c) => {
             return sendJson(c, { error: 'OpenRouter API key not found' }, 400);
         }
 
-        const body = getBody(c);
+        const body = getBody<'POST /api/openrouter/image/generate'>(c);
         console.debug('OpenRouter image generation request', body);
 
         const { model, prompt } = body;
@@ -170,7 +153,7 @@ router.post('/image/generate', async (c) => {
                 Authorization: `Bearer ${key}`,
             },
             body: JSON.stringify({
-                model: model,
+                model,
                 messages: [
                     {
                         role: 'user',
@@ -189,8 +172,9 @@ router.post('/image/generate', async (c) => {
             return sendStatus(c, 500);
         }
 
-        /** @type {any} */
-        const data = await response.json();
+        const data = (await response.json()) as {
+            choices?: { message?: { images?: { image_url?: { url?: string } }[] } }[];
+        } | null;
 
         const imageUrl = data?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
 
