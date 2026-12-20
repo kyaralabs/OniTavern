@@ -102,7 +102,7 @@ export class ServerStartup {
     /**
      * Creates a new ServerStartup instance.
      * @param {import('node:http').RequestListener} app
-     * @param {import('./command-line.js').CommandLineArguments} cliArgs The command-line arguments
+     * @param {import('./command-line.ts').CommandLineArguments} cliArgs The command-line arguments
      */
     constructor(app, cliArgs) {
         this.app = app;

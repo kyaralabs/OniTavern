@@ -9,7 +9,7 @@
     "type": "module",
     "main": "server.js",
     "scripts": {
-        "init": "node src/server-init.js",
+        "init": "node src/server-init.ts",
         "start": "node server.js",
         "debug": "node --inspect server.js",
         "start:global": "node server.js --global",
