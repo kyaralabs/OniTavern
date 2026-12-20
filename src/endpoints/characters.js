@@ -29,7 +29,7 @@ import {
 } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.ts';
-import { readWorldInfoFile } from './worldinfo.js';
+import { readWorldInfoFile } from './worldinfo.ts';
 import { toCardPicture } from '../images.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import { importRisuSprites } from './sprites.js';
@@ -659,14 +659,14 @@ function charaFormatData(data, directories) {
         try {
             const file = readWorldInfoFile(directories, data.world, false);
 
-            // File was imported - save it to the character book
-            if (file && file.originalData) {
-                _.set(char, 'data.character_book', file.originalData);
-            }
-
-            // File was not imported - convert the world info to the character book
-            if (file && file.entries) {
-                _.set(char, 'data.character_book', convertWorldInfoToCharacterBook(data.world, file.entries));
+            if (file && typeof file === 'object') {
+                // Keep the imported book unless the file has World Info entries to convert.
+                if ('originalData' in file && file.originalData) {
+                    _.set(char, 'data.character_book', file.originalData);
+                }
+                if ('entries' in file && file.entries) {
+                    _.set(char, 'data.character_book', convertWorldInfoToCharacterBook(data.world, file.entries));
+                }
             }
         } catch {
             console.warn(`Failed to read world info file: ${data.world}. Character book will not be available.`);

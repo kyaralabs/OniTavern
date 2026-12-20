@@ -13,7 +13,8 @@ import {
 } from './image-metadata.ts';
 import { getImages } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
 export const router = createRouter();
 
@@ -28,9 +29,8 @@ router.post('/all', async (c) => {
         const { results: metadataMap } = await getOrGenerateMetadataBatch(directories.root, relativePaths, 'bg');
 
         // Build response with metadata for each image
-        const imagesWithMetadata = images.map((img) => {
-            const relativePath = path.join('backgrounds', img);
-            const metadata = metadataMap[relativePath];
+        const imagesWithMetadata = images.map((img, i) => {
+            const metadata = metadataMap[relativePaths[i]];
             return {
                 filename: img,
                 isAnimated: metadata?.isAnimated ?? false,
@@ -55,8 +55,7 @@ router.post('/folders', async (c) => {
         const folders = index.folders || [];
 
         // Build a slim map of image → folderIds for the frontend
-        /** @type {Object.<string, string[]>} */
-        const imageFolderMap = {};
+        const imageFolderMap: Record<string, string[]> = {};
         for (const [relativePath, meta] of Object.entries(index.images)) {
             if (Array.isArray(meta.folderIds) && meta.folderIds.length > 0) {
                 // Strip the directory prefix to get just the filename
@@ -74,16 +73,15 @@ router.post('/folders', async (c) => {
 
 router.post('/delete', validateFileName('bg'), async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/backgrounds/delete'>(c);
         const { directories } = getUser(c);
-        if (!body) return sendStatus(c, 400);
 
         if (body.bg !== sanitize(body.bg)) {
             console.error('Malicious bg name prevented');
             return sendStatus(c, 403);
         }
 
-        const fileName = path.join(directories.backgrounds, sanitize(body.bg));
+        const fileName = path.join(directories.backgrounds, body.bg);
 
         if (!fs.existsSync(fileName)) {
             console.error('BG file not found');
@@ -108,9 +106,8 @@ router.post('/delete', validateFileName('bg'), async (c) => {
 
 router.post('/rename', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/backgrounds/rename'>(c);
         const { directories } = getUser(c);
-        if (!body) return sendStatus(c, 400);
 
         const oldFileName = path.join(directories.backgrounds, sanitize(body.old_bg));
         const newFileName = path.join(directories.backgrounds, sanitize(body.new_bg));
@@ -147,12 +144,11 @@ router.post('/upload', async (c) => {
     try {
         const file = getUpload(c);
         const { directories } = getUser(c);
-        if (!getBody(c) || !file) return sendStatus(c, 400);
+        if (!file) return sendStatus(c, 400);
 
-        const img_path = path.join(file.destination, file.filename);
         const filename = sanitize(file.originalname);
-        fs.copyFileSync(img_path, path.join(directories.backgrounds, filename));
-        fs.unlinkSync(img_path);
+        fs.copyFileSync(file.path, path.join(directories.backgrounds, filename));
+        fs.unlinkSync(file.path);
         invalidateThumbnail(directories, 'bg', filename);
 
         // Generate metadata for the new image
