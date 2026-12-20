@@ -217,6 +217,8 @@ The following POST routes under `/api/sd/` are gone. Each entry in the last colu
 
 Video generation is gone, including `POST /api/google/generate-video` and `POST /api/openai/generate-video`. ComfyUI workflows must return an image. Video files in their output are skipped. A saved Veo or Sora selection switches to the first image model from the same provider. Existing images and videos still display in chats and the gallery.
 
+`POST /api/sd/comfy/generate` now fetches the exact output filename and subfolder reported by ComfyUI. You can use names containing `&`, `+` or literal percent escapes such as `%20` without renaming the files or changing the workflow.
+
 `/imagine-source` rejects removed sources. Use `/imagine-source comfy`, `auto`, `openrouter` or `nanogpt` instead. The arguments of `/imagine` are unchanged.
 
 When Image Generation loads a removed source or the RunPod server type, it shows a notice, switches to `auto` and resets the model, sampler, scheduler and VAE. Prompts, styles, workflows and standard ComfyUI URLs stay. The extension drops `sdcpp_url`, `drawthings_url`, `drawthings_auth`, `comfy_type`, `comfy_runpod_url`, `huggingface_model_id`, `electronhub_quality`, `pollinations_enhance`, `stability_style_preset`, `bfl_upsampling`, `openai_duration` and `google_duration` from `extension_settings.sd`.

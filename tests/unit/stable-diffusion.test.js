@@ -25,7 +25,8 @@ describe('ComfyUI generation', () => {
         fetchMock.mockReset();
     });
 
-    test('skips output nodes without images', async () => {
+    test('skips nodes without images and requests the exact output filename and subfolder', async () => {
+        const image = { filename: 'Cat & Dog + 100%20.png', subfolder: 'A+B/Ink & Pen', type: 'temp' };
         fetchMock
             .mockResolvedValueOnce({ ok: true, json: async () => ({ prompt_id: 'prompt-1' }) })
             .mockResolvedValueOnce({
@@ -35,7 +36,7 @@ describe('ComfyUI generation', () => {
                         status: { status_str: 'success' },
                         outputs: {
                             117: { a_images: [{ filename: 'comparison.png' }] },
-                            197: { images: [{ filename: 'result.png', subfolder: '', type: 'temp' }] },
+                            197: { images: [image] },
                         },
                     },
                 }),
@@ -49,6 +50,8 @@ describe('ComfyUI generation', () => {
         });
 
         expect(response.status).toBe(200);
+        const view = new URL(fetchMock.mock.calls[2][0]);
+        expect(Object.fromEntries(view.searchParams)).toEqual(image);
         expect(await response.json()).toEqual({ format: 'png', data: 'AQID' });
     });
 
