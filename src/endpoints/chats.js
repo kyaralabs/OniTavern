@@ -8,6 +8,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import _ from 'lodash';
 
+import { flattenChubChat, importJsonChats } from './chat-imports.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 import {
@@ -122,216 +123,6 @@ process.on('exit', () => {
         func.flush();
     }
 });
-
-/**
- * Imports a chat from Ooba's format.
- * @param {string} userName User name
- * @param {string} characterName Character name
- * @param {object} jsonData JSON data
- * @returns {string} Chat data
- */
-function importOobaChat(userName, characterName, jsonData) {
-    /** @type {object[]} */
-    const chat = [
-        {
-            chat_metadata: {},
-            user_name: 'unused',
-            character_name: 'unused',
-        },
-    ];
-
-    for (const arr of jsonData.data_visible) {
-        if (arr[0]) {
-            const userMessage = {
-                name: userName,
-                is_user: true,
-                send_date: new Date().toISOString(),
-                mes: arr[0],
-                extra: {},
-            };
-            chat.push(userMessage);
-        }
-        if (arr[1]) {
-            const charMessage = {
-                name: characterName,
-                is_user: false,
-                send_date: new Date().toISOString(),
-                mes: arr[1],
-                extra: {},
-            };
-            chat.push(charMessage);
-        }
-    }
-
-    return chat.map((obj) => JSON.stringify(obj)).join('\n');
-}
-
-/**
- * Imports a chat from Agnai's format.
- * @param {string} userName User name
- * @param {string} characterName Character name
- * @param {object} jsonData Chat data
- * @returns {string} Chat data
- */
-function importAgnaiChat(userName, characterName, jsonData) {
-    /** @type {object[]} */
-    const chat = [
-        {
-            chat_metadata: {},
-            user_name: 'unused',
-            character_name: 'unused',
-        },
-    ];
-
-    for (const message of jsonData.messages) {
-        const isUser = !!message.userId;
-        chat.push({
-            name: isUser ? userName : characterName,
-            is_user: isUser,
-            send_date: new Date().toISOString(),
-            mes: message.msg,
-            extra: {},
-        });
-    }
-
-    return chat.map((obj) => JSON.stringify(obj)).join('\n');
-}
-
-/**
- * Imports a chat from CAI Tools format.
- * @param {string} userName User name
- * @param {string} characterName Character name
- * @param {object} jsonData JSON data
- * @returns {string[]} Converted data
- */
-function importCAIChat(userName, characterName, jsonData) {
-    const header = JSON.stringify({ chat_metadata: {}, user_name: 'unused', character_name: 'unused' });
-    return (jsonData.histories.histories ?? []).map((history) => {
-        const lines = [header];
-        if (!Array.isArray(history.msgs)) throw new Error('Missing CAI Tools messages');
-        for (const msg of history.msgs) {
-            const isUser = msg.src?.is_human;
-            if (typeof isUser !== 'boolean' || typeof msg.text !== 'string') {
-                throw new Error('Invalid CAI Tools speaker or message');
-            }
-            lines.push(
-                JSON.stringify({
-                    name: isUser ? userName : characterName,
-                    is_user: isUser,
-                    send_date: new Date().toISOString(),
-                    mes: msg.text,
-                    extra: {},
-                }),
-            );
-        }
-        return lines.join('\n');
-    });
-}
-
-/**
- * Imports a chat from Kobold Lite format.
- * @param {string} _userName User name
- * @param {string} _characterName Character name
- * @param {object} data JSON data
- * @returns {string} Chat data
- */
-function importKoboldLiteChat(_userName, _characterName, data) {
-    const inputToken = '{{[INPUT]}}';
-    const outputToken = '{{[OUTPUT]}}';
-
-    /** @type {function(string): object} */
-    function processKoboldMessage(msg) {
-        const isUser = msg.includes(inputToken);
-        return {
-            name: isUser ? userName : characterName,
-            is_user: isUser,
-            mes: msg.replaceAll(inputToken, '').replaceAll(outputToken, '').trim(),
-            send_date: new Date().toISOString(),
-            extra: {},
-        };
-    }
-
-    // Create the header
-    const userName = String(data.savedsettings.chatname);
-    const characterName = String(data.savedsettings.chatopponent).split('||$||')[0];
-    const header = {
-        chat_metadata: {},
-        user_name: 'unused',
-        character_name: 'unused',
-    };
-    // Format messages
-    const formattedMessages = data.actions.map(processKoboldMessage);
-    // Add prompt if available
-    if (data.prompt) {
-        formattedMessages.unshift(processKoboldMessage(data.prompt));
-    }
-    // Combine header and messages
-    const chatData = [header, ...formattedMessages];
-    return chatData.map((obj) => JSON.stringify(obj)).join('\n');
-}
-
-/**
- * Flattens `msg` and `swipes` data from Chub Chat format.
- * Only changes enough to make it compatible with the standard chat serialization format.
- * @param {string} userName User name
- * @param {string} characterName Character name
- * @param {string[]} lines serialised JSONL data
- * @returns {string} Converted data
- */
-function flattenChubChat(userName, characterName, lines) {
-    function flattenSwipe(swipe) {
-        return swipe.message ? swipe.message : swipe;
-    }
-
-    function convert(line) {
-        /** @type {{mes?: string | {message: string}, swipes?: unknown[]} | undefined} */
-        const lineData = tryParse(line);
-        if (!lineData) return line;
-
-        if (lineData.mes && typeof lineData.mes === 'object' && lineData.mes.message) {
-            lineData.mes = lineData.mes.message;
-        }
-
-        if (Array.isArray(lineData.swipes)) {
-            lineData.swipes = lineData.swipes.map(flattenSwipe);
-        }
-
-        return JSON.stringify(lineData);
-    }
-
-    return (lines ?? []).map(convert).join('\n');
-}
-
-/**
- * Imports a chat from RisuAI format.
- * @param {string} userName User name
- * @param {string} characterName Character name
- * @param {object} jsonData Imported chat data
- * @returns {string} Chat data
- */
-function importRisuChat(userName, characterName, jsonData) {
-    /** @type {object[]} */
-    const chat = [
-        {
-            chat_metadata: {},
-            user_name: 'unused',
-            character_name: 'unused',
-        },
-    ];
-
-    for (const message of jsonData.data.message) {
-        const isUser = message.role === 'user';
-        chat.push({
-            name: message.name ?? (isUser ? userName : characterName),
-            is_user: isUser,
-            send_date: new Date(Number(message.time ?? Date.now())).toISOString(),
-            mes: message.data ?? '',
-            extra: {},
-        });
-    }
-
-    return chat.map((obj) => JSON.stringify(obj)).join('\n');
-}
 
 /**
  * Checks if the chat being saved has the same integrity as the one being loaded.
@@ -838,34 +629,12 @@ router.post('/import', validateAvatarUrl, (c) => {
         let chats;
 
         if (format === 'json') {
-            const jsonData = JSON.parse(data);
-
-            /** @type {function(string, string, object): string|string[]} */
-            let importFunc;
-
-            if (jsonData.savedsettings !== undefined) {
-                // Kobold Lite format
-                importFunc = importKoboldLiteChat;
-            } else if (jsonData.histories !== undefined) {
-                // CAI Tools format
-                importFunc = importCAIChat;
-            } else if (Array.isArray(jsonData.data_visible)) {
-                // oobabooga's format
-                importFunc = importOobaChat;
-            } else if (Array.isArray(jsonData.messages)) {
-                // Agnai's format
-                importFunc = importAgnaiChat;
-            } else if (jsonData.type === 'risuChat') {
-                // RisuAI format
-                importFunc = importRisuChat;
-            } else {
-                // Unknown format
+            const imported = importJsonChats(data, userName, characterName);
+            if (!imported) {
                 console.error('Incorrect chat format .json');
                 return send(c, { error: true });
             }
-
-            const chat = importFunc(userName, characterName, jsonData);
-            chats = Array.isArray(chat) ? chat : [chat];
+            chats = imported;
         } else {
             const lines = data.split('\n');
             const header = lines[0];
@@ -887,7 +656,7 @@ router.post('/import', validateAvatarUrl, (c) => {
             try {
                 // flattening is unlikely to break, but it's not worth failing to
                 // import normal chats in an attempt to import a Chub chat
-                flattenedChat = flattenChubChat(userName, characterName, lines);
+                flattenedChat = flattenChubChat(lines);
             } catch (error) {
                 console.warn('Failed to flatten Chub Chat data: ', error);
             }
