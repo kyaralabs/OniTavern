@@ -1,17 +1,16 @@
 import fetch from 'node-fetch';
-import { setAdditionalHeadersByType } from '../additional-headers.js';
+import type { UserDirectoryList } from '../users.js';
+import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { TEXTGEN_TYPES } from '../constants.js';
 
-/**
- * Gets the vector for the given text from Ollama
- * @param {string[]} texts - The array of texts to get the vectors for
- * @param {string} apiUrl - The API URL
- * @param {string} model - The model to use
- * @param {boolean} keep - Keep the model loaded in memory
- * @param {import('../users.js').UserDirectoryList} directories - The directories object for the user
- * @returns {Promise<number[][]>} - The array of vectors for the texts
- */
-export async function getOllamaBatchVector(texts, apiUrl, model, keep, directories) {
+/** Set keep to leave the model loaded in memory. */
+export async function getOllamaBatchVector(
+    texts: string[],
+    apiUrl: string,
+    model: string,
+    keep: boolean,
+    directories: UserDirectoryList,
+): Promise<number[][]> {
     const url = new URL(apiUrl);
     url.pathname = '/api/embed';
 
@@ -26,7 +25,7 @@ export async function getOllamaBatchVector(texts, apiUrl, model, keep, directori
         },
         body: JSON.stringify({
             input: texts,
-            model: model,
+            model,
             keep_alive: keep ? -1 : undefined,
             truncate: true,
         }),
@@ -37,8 +36,7 @@ export async function getOllamaBatchVector(texts, apiUrl, model, keep, directori
         throw new Error(`Ollama: Failed to get batch vectors: ${response.statusText} ${responseText}`);
     }
 
-    /** @type {any} */
-    const data = await response.json();
+    const data = (await response.json()) as { embeddings?: number[][] };
 
     if (!Array.isArray(data?.embeddings)) {
         throw new Error('API response was not an array');

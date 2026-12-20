@@ -163,7 +163,7 @@ export function getProjectIdFromServiceAccount(serviceAccount) {
  * @param {ReturnType<typeof googleRequest>} request
  * @param {string} model Model name to use
  * @param {string} endpoint API endpoint (default: 'generateContent')
- * @returns {Promise<{url: string, headers: object, apiName: string, safetySettings: object[]}>} URL, headers, and API name
+ * @returns {Promise<{url: string, headers: Record<string, string>, apiName: string, safetySettings: object[]}>} URL, headers, and API name
  */
 export async function getGoogleApiConfig(request, model, endpoint = 'generateContent') {
     const useVertexAi = request.body.api === 'vertexai';

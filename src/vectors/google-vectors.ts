@@ -1,14 +1,12 @@
 import fetch from 'node-fetch';
 import { getGoogleApiConfig } from '../endpoints/google.js';
 
-/**
- * Gets the vector for the given text from Google AI Studio
- * @param {string[]} texts - The array of texts to get the vector for
- * @param {string} model - The model to use for embedding
- * @param {Parameters<typeof getGoogleApiConfig>[0]} request - The signed-in user and request body
- * @returns {Promise<number[][]>} - The array of vectors for the texts
- */
-export async function getMakerSuiteBatchVector(texts, model, request) {
+/** Gets the vector for the given text from Google AI Studio */
+export async function getMakerSuiteBatchVector(
+    texts: string[],
+    model: string,
+    request: Parameters<typeof getGoogleApiConfig>[0],
+): Promise<number[][]> {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'batchEmbedContents');
 
     const body = {
@@ -21,7 +19,7 @@ export async function getMakerSuiteBatchVector(texts, model, request) {
     const response = await fetch(url, {
         body: JSON.stringify(body),
         method: 'POST',
-        headers: headers,
+        headers,
     });
 
     if (!response.ok) {
@@ -30,24 +28,20 @@ export async function getMakerSuiteBatchVector(texts, model, request) {
         throw new Error(`${apiName} batch request failed`);
     }
 
-    /** @type {any} */
-    const data = await response.json();
+    const data = (await response.json()) as { embeddings?: { values: number[] }[] };
     if (!Array.isArray(data?.embeddings)) {
         throw new Error(`${apiName} did not return an array`);
     }
 
-    const embeddings = data.embeddings.map((embedding) => embedding.values);
-    return embeddings;
+    return data.embeddings.map((embedding) => embedding.values);
 }
 
-/**
- * Gets the vector for the given text from Google Vertex AI
- * @param {string[]} texts - The array of texts to get the vector for
- * @param {string} model - The model to use for embedding
- * @param {Parameters<typeof getGoogleApiConfig>[0]} request - The signed-in user and request body
- * @returns {Promise<number[][]>} - The array of vectors for the texts
- */
-export async function getVertexBatchVector(texts, model, request) {
+/** Gets the vector for the given text from Google Vertex AI */
+export async function getVertexBatchVector(
+    texts: string[],
+    model: string,
+    request: Parameters<typeof getGoogleApiConfig>[0],
+): Promise<number[][]> {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'predict');
 
     const body = {
@@ -57,7 +51,7 @@ export async function getVertexBatchVector(texts, model, request) {
     const response = await fetch(url, {
         body: JSON.stringify(body),
         method: 'POST',
-        headers: headers,
+        headers,
     });
 
     if (!response.ok) {
@@ -66,12 +60,10 @@ export async function getVertexBatchVector(texts, model, request) {
         throw new Error(`${apiName} batch request failed`);
     }
 
-    /** @type {any} */
-    const data = await response.json();
+    const data = (await response.json()) as { predictions?: { embeddings: { values: number[] } }[] };
     if (!Array.isArray(data?.predictions)) {
         throw new Error(`${apiName} did not return an array`);
     }
 
-    const embeddings = data.predictions.map((p) => p.embeddings.values);
-    return embeddings;
+    return data.predictions.map((p) => p.embeddings.values);
 }
