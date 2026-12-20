@@ -12,7 +12,7 @@ import { router as quickRepliesRouter } from './endpoints/quick-replies.ts';
 import { router as avatarsRouter } from './endpoints/avatars.js';
 import { router as themesRouter } from './endpoints/themes.ts';
 import { router as openAiRouter } from './endpoints/openai.ts';
-import { router as googleRouter } from './endpoints/google.js';
+import { router as googleRouter } from './endpoints/google.ts';
 import { router as anthropicRouter } from './endpoints/anthropic.ts';
 import { router as presetsRouter } from './endpoints/presets.ts';
 import { router as secretsRouter } from './endpoints/secrets.ts';

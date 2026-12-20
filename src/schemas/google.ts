@@ -9,6 +9,8 @@ const connection = {
     vertexai_express_project_id: text,
 };
 
+export type GoogleConnection = z.input<z.ZodObject<typeof connection>>;
+
 export const google = {
     'POST /api/google/list-native-voices': {},
     'POST /api/google/generate-native-tts': {

@@ -1,11 +1,11 @@
 import fetch from 'node-fetch';
-import { getGoogleApiConfig } from '../endpoints/google.js';
+import { getGoogleApiConfig, type GoogleRequest } from '../endpoints/google.ts';
 
 /** Gets the vector for the given text from Google AI Studio */
 export async function getMakerSuiteBatchVector(
     texts: string[],
     model: string,
-    request: Parameters<typeof getGoogleApiConfig>[0],
+    request: GoogleRequest,
 ): Promise<number[][]> {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'batchEmbedContents');
 
@@ -40,7 +40,7 @@ export async function getMakerSuiteBatchVector(
 export async function getVertexBatchVector(
     texts: string[],
     model: string,
-    request: Parameters<typeof getGoogleApiConfig>[0],
+    request: GoogleRequest,
 ): Promise<number[][]> {
     const { url, headers, apiName } = await getGoogleApiConfig(request, model, 'predict');
 
