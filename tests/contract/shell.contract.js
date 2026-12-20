@@ -286,6 +286,18 @@ describe('the default config, on the golden data', () => {
             await visitor.same({ path: refuse, ...post(json, 'zstd') }, 415);
         });
 
+        test('the default limit counts decompressed bytes, with room for larger settings', async () => {
+            const visitor = await servers.open();
+            const json = '{}'.padEnd(8 * 1024 * 1024);
+            const headers = { 'content-type': 'application/json', 'content-encoding': 'gzip' };
+            const below = zlib.gzipSync(json);
+            const above = zlib.gzipSync(json + ' ');
+            await visitor.same({ path: '/api/ping', headers, body: below }, 204);
+            const result = await visitor.same({ path: '/api/ping', headers, body: above }, 413);
+            expect(result.text).toBe('Request body exceeds the 8 MiB limit.');
+            await visitor.same({ path: '/API/Settings//Save/?a=1', headers, body: above }, 200);
+        });
+
         test('a form', async () => {
             const visitor = await servers.open();
             /** @type {(body: string) => Omit<import('./util/pair.js').RequestSpec, 'path'>} */
@@ -313,7 +325,7 @@ describe('the default config, on the golden data', () => {
             const visitor = await servers.open();
             const picture = new Blob([fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-ivy.png'))]);
 
-            // The file goes in the field named avatar, whatever the route, and keeps a name in any script.
+            // Upload routes share the field named avatar and keep a name in any script.
             const background = new FormData();
             background.set('avatar', picture, 'Zoë ☂.png');
             const uploaded = await visitor.same({ path: '/api/backgrounds/upload', form: background }, 200);
@@ -329,12 +341,12 @@ describe('the default config, on the golden data', () => {
 
             const unexpected = new FormData();
             unexpected.set('file', picture, 'a.png');
-            await visitor.same({ path: refuse, form: unexpected }, 500);
+            await visitor.same({ path: refuse, form: unexpected }, 400);
 
             const twice = new FormData();
             twice.append('avatar', picture, 'a.png');
             twice.append('avatar', picture, 'b.png');
-            await visitor.same({ path: refuse, form: twice }, 500);
+            await visitor.same({ path: refuse, form: twice }, 400);
 
             const deep = new FormData();
             deep.set('a' + '[b]'.repeat(11), '1');

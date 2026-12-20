@@ -113,6 +113,27 @@ The server uses `@hono/node-server` for all requests, including pages and files.
 - A path with a backslash, or with a segment that is `.` or `..` written with `%2e`, gets 400 with no body before routing. SillyTavern could answer 403 or 404 for these paths. Remove dot segments and use forward slashes.
 - A `HEAD` request for an API response can omit `Content-Length`. Pages and files still include it when the length is known.
 
+The default request limit is **8 MiB**, down from 500 MiB. JSON and URL-encoded bodies count after decompression, including any base64 encoding. The following POST routes have larger limits. All paths in both tables start with `/api/`.
+
+| Body limit | POST route after `/api/`                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 64 MiB     | `characters/create`, `characters/edit`, `characters/merge-attributes`, `settings/save`, `users/change-avatar`, `worldinfo/edit`, `worldinfo/import` |
+| 64 MiB     | `backends/kobold/embed`, `sd/comfy/save-workflow`, `vector/query`, `vector/query-multi`                                                             |
+| 128 MiB    | `anthropic/caption-image`, `google/caption-image`, `ollama/caption-image`, `openai/caption-image`, `speech/elevenlabs/voices/add`, `vector/insert`  |
+| 128 MiB    | `openai/generate-image`, `openrouter/image/generate`, `sd/comfy/generate`, `sd/generate`, `sd/nanogpt/generate`                                     |
+| 256 MiB    | `backends/chat-completions/generate`, `chats/save`, `chats/group/save`                                                                              |
+| 500 MiB    | `files/upload`, `images/upload` (room for a 350 MiB attachment encoded as base64)                                                                   |
+
+Only the following POST routes accept a multipart file. Send one file in the `avatar` field. Other routes refuse files with HTTP 400. For attachments, use the JSON upload routes above.
+
+| File limit | POST route after `/api/`                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 32 MiB     | `avatars/upload`, `characters/create`, `characters/edit`, `characters/edit-avatar`, `sprites/upload`, `worldinfo/import` |
+| 128 MiB    | `chats/import`, `chats/group/import`                                                                                     |
+| 256 MiB    | `backgrounds/upload`, `characters/import`, `sprites/upload-zip`                                                          |
+
+Each multipart text field is limited to the route's body limit. The whole form, including boundaries, must fit in the body limit plus the file limit, if any. An archive counts at its uploaded size. If a request exceeds a size limit, the server returns HTTP 413 with the limit in plain text. Reduce the file size or split the request where possible. A reverse proxy may have a lower limit.
+
 Every multipart (`multipart/form-data`) upload now rejects a field name nested more than 10 levels deep (`a[b][c]…`) or with an array index above 1000 (`a[1001]`), and the request fails. Flatten such fields or send the data as JSON.
 
 The routes that save a character card (`POST /api/characters/create`, `edit`, `edit-avatar`, `merge-attributes` and `rename`) now answer 500 when the card cannot be written, for example because its name is too long for a file name. SillyTavern usually answered 200 without saving the card, and `rename` could also delete the character. A save that reuses the stored picture (`edit` without a new picture, `merge-attributes` and `rename`) also answers 500 when the stored card is there but cannot be read, for example because of its permissions, where SillyTavern could save the card with the default picture in place of its own. A bulk `merge-attributes` lists such a card under `failed`, not `updated`, and `POST /api/characters/import` answers `{ "error": true }` with status 200, where SillyTavern answered 400. Check the answer of these routes to know that the card was saved.

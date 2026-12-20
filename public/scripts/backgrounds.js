@@ -23,6 +23,8 @@ import {
     debounce,
     setupScrollToTop,
     saveBase64AsFile,
+    RequestSizeError,
+    showRequestSizeError,
     getFileExtension,
     sortIgnoreCaseAndAccents,
 } from './utils.js';
@@ -432,7 +434,7 @@ async function onCopyToSystemBackgroundClick(e) {
     const formData = new FormData();
     formData.set('avatar', file);
 
-    await uploadBackground(formData);
+    if (!(await uploadBackground(formData))) return;
 
     const list = chat_metadata[LIST_METADATA_KEY] || [];
     const index = list.indexOf(bgNames.oldBg);
@@ -1548,6 +1550,7 @@ async function onBackgroundUploadSelected(e) {
 /**
  * Uploads a background to the server
  * @param {FormData} formData
+ * @returns {Promise<boolean>} Whether the upload succeeded.
  */
 async function uploadBackground(formData) {
     try {
@@ -1559,6 +1562,7 @@ async function uploadBackground(formData) {
         });
 
         if (!response.ok) {
+            if (await showRequestSizeError(response, t`Failed to upload background`)) return false;
             throw new Error('Failed to upload background');
         }
 
@@ -1566,8 +1570,10 @@ async function uploadBackground(formData) {
         setBackground(bg, generateUrlParameter(bg, false));
         await getBackgrounds();
         highlightNewBackground(bg);
+        return true;
     } catch (error) {
         console.error('Error uploading background:', error);
+        return false;
     }
 }
 
@@ -1608,6 +1614,7 @@ async function uploadChatBackground(formData) {
         highlightSelectedBackground();
     } catch (error) {
         console.error('Error uploading chat background:', error);
+        if (error instanceof RequestSizeError) toastr.error(error.message, t`Failed to upload background`);
     }
 }
 

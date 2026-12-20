@@ -1694,6 +1694,21 @@ export async function getSanitizedFilename(fileName) {
     }
 }
 
+// Media uploads are shared by several features. Let the caller choose the toast title.
+export class RequestSizeError extends Error {}
+
+/**
+ * A size rejection is plain text even on routes that usually return JSON errors.
+ * @param {Response} response
+ * @param {string} title
+ * @returns {Promise<boolean>} Whether the error was handled.
+ */
+export async function showRequestSizeError(response, title) {
+    if (response.status !== 413) return false;
+    toastr.error(await response.text(), title);
+    return true;
+}
+
 /**
  * Sends a base64 encoded image to the backend to be saved as a file.
  *
@@ -1721,14 +1736,10 @@ export async function saveBase64AsFile(base64Data, subFolder, fileName, extensio
         body: JSON.stringify(requestBody),
     });
 
-    // If the response is successful, get the saved image path from the server's response
-    if (response.ok) {
-        const responseData = await response.json();
-        return responseData.path;
-    } else {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to upload the image to the server');
-    }
+    if (response.status === 413) throw new RequestSizeError(await response.text());
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Failed to upload the image to the server');
+    return data.path;
 }
 
 /**
