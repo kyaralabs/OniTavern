@@ -1,22 +1,24 @@
 import path from 'node:path';
 import { promises as fsPromises } from 'node:fs';
-import crypto from 'node:crypto';
 
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 
 import {
+    type UserViewModel,
     getUserAvatar,
     getUserAccount,
     toKey,
-    getPasswordHash,
+    matchesAccountPassword,
+    generateAccountCode,
     changeUserPassword,
     createBackupArchive,
     ensurePublicDirectoriesExist,
     toAvatarKey,
 } from '../users.ts';
-import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
+import { createRouter, getUser, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
 import { inCharactersTurn } from './characters.js';
@@ -25,9 +27,7 @@ import { getIpAddress, retryAfter } from '../http-common.ts';
 
 const RESET_POINTS = getConfigValue('rateLimiting.accountsResetMaxAttempts', 5, 'number');
 const PREFER_REAL_IP_HEADER = getConfigValue('rateLimiting.preferRealIpHeader', false, 'boolean');
-const RESET_CACHE = new Cache(5 * 60 * 1000);
-
-const generateResetCode = () => Array.from({ length: 6 }, () => crypto.randomInt(0, 10)).join('');
+const RESET_CACHE = new Cache<string>(5 * 60 * 1000);
 
 export const router = createRouter();
 const resetLimiter = new RateLimiterMemory({
@@ -62,7 +62,7 @@ router.get('/me', async (c) => {
         }
 
         const user = visitor.profile;
-        const viewModel = {
+        const viewModel: UserViewModel = {
             handle: user.handle,
             name: user.name,
             avatar: await getUserAvatar(user.handle),
@@ -80,7 +80,7 @@ router.get('/me', async (c) => {
 
 router.post('/change-avatar', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/change-avatar'>(c);
         const visitor = getUser(c);
         if (!body.handle) {
             console.warn('Change avatar failed: Missing required fields');
@@ -116,7 +116,7 @@ router.post('/change-avatar', async (c) => {
 
 router.post('/change-password', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/change-password'>(c);
         const visitor = getUser(c);
         if (!body.handle) {
             console.warn('Change password failed: Missing required fields');
@@ -141,7 +141,7 @@ router.post('/change-password', async (c) => {
             return sendJson(c, { error: 'User is disabled' }, 403);
         }
 
-        if (!visitor.profile.admin && user.password && user.password !== getPasswordHash(body.oldPassword, user.salt)) {
+        if (!visitor.profile.admin && !matchesAccountPassword(user, body.oldPassword)) {
             console.error('Change password failed: Incorrect password');
             return sendJson(c, { error: 'Incorrect password' }, 403);
         }
@@ -156,9 +156,9 @@ router.post('/change-password', async (c) => {
 
 router.post('/backup', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/backup'>(c);
         const visitor = getUser(c);
-        const allowFullDataBackup = !!getConfigValue('backups.allowFullDataBackup', true, 'boolean');
+        const allowFullDataBackup = getConfigValue('backups.allowFullDataBackup', true, 'boolean');
 
         if (!allowFullDataBackup) {
             console.warn('Backup failed: Full data backup is disabled in configuration');
@@ -192,11 +192,10 @@ router.post('/backup', async (c) => {
 
 router.post('/reset-settings', async (c) => {
     try {
-        const body = getBody(c);
+        const { password } = getBody<'POST /api/users/reset-settings'>(c);
         const visitor = getUser(c);
-        const password = body.password;
 
-        if (visitor.profile.password && visitor.profile.password !== getPasswordHash(password, visitor.profile.salt)) {
+        if (!matchesAccountPassword(visitor.profile, password)) {
             console.warn('Reset settings failed: Incorrect password');
             return sendJson(c, { error: 'Incorrect password' }, 403);
         }
@@ -214,7 +213,7 @@ router.post('/reset-settings', async (c) => {
 
 router.post('/change-name', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/change-name'>(c);
         const visitor = getUser(c);
         if (!body.name || !body.handle) {
             console.warn('Change name failed: Missing required fields');
@@ -254,7 +253,7 @@ router.post('/reset-step1', async (c) => {
             throw rateLimit;
         }
 
-        const resetCode = generateResetCode();
+        const resetCode = generateAccountCode();
         console.log();
         console.log(color.magenta(`${visitor.profile.name}, your account reset code is: `) + color.red(resetCode));
         console.log();
@@ -277,17 +276,14 @@ router.post('/reset-step1', async (c) => {
 
 router.post('/reset-step2', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/reset-step2'>(c);
         const visitor = getUser(c);
         if (!body.code) {
             console.warn('Reset step 2 failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
         }
 
-        if (
-            visitor.profile.password &&
-            visitor.profile.password !== getPasswordHash(body.password, visitor.profile.salt)
-        ) {
+        if (!matchesAccountPassword(visitor.profile, body.password)) {
             console.warn('Reset step 2 failed: Incorrect password');
             return sendJson(c, { error: 'Incorrect password' }, 400);
         }

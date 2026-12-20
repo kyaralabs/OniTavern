@@ -1,26 +1,25 @@
-import crypto from 'node:crypto';
-
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 import { color, Cache, getConfigValue } from '../util.ts';
 import {
     listUserAccounts,
+    type UserViewModel,
     getUserAvatar,
     getUserAccount,
     toKey,
-    getPasswordHash,
+    matchesAccountPassword,
+    generateAccountCode,
     changeUserPassword,
     getAccountVersion,
 } from '../users.ts';
-import { createRouter, getBody, sendJson, sendStatus } from '../routing.js';
+import { createRouter, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
 const DISCREET_LOGIN = getConfigValue('enableDiscreetLogin', false, 'boolean');
 const PREFER_REAL_IP_HEADER = getConfigValue('rateLimiting.preferRealIpHeader', false, 'boolean');
 const LOGIN_POINTS = getConfigValue('rateLimiting.accountsLoginMaxAttempts', 5, 'number');
 const RECOVER_POINTS = getConfigValue('rateLimiting.accountsRecoverMaxAttempts', 5, 'number');
-const MFA_CACHE = new Cache(5 * 60 * 1000);
-
-const generateRecoveryCode = () => Array.from({ length: 6 }, () => crypto.randomInt(0, 10)).join('');
+const MFA_CACHE = new Cache<string>(5 * 60 * 1000);
 
 export const router = createRouter();
 const loginLimiter = new RateLimiterMemory({
@@ -39,8 +38,7 @@ router.post('/list', async (c) => {
         }
 
         const users = await listUserAccounts();
-        /** @type {import('../users.ts').UserViewModel[]} */
-        const viewModels = await Promise.all(
+        const viewModels: UserViewModel[] = await Promise.all(
             users
                 .filter((user) => user.enabled)
                 .map(async (user) => ({
@@ -61,7 +59,7 @@ router.post('/list', async (c) => {
 router.post('/login', async (c) => {
     const { incoming } = c.env;
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/login'>(c);
         if (!body.handle) {
             console.warn('Login failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
@@ -82,7 +80,7 @@ router.post('/login', async (c) => {
             return sendJson(c, { error: 'User is disabled' }, 403);
         }
 
-        if (user.password && user.password !== getPasswordHash(body.password, user.salt)) {
+        if (!matchesAccountPassword(user, body.password)) {
             console.warn('Login failed: Incorrect password for', user.handle);
             return sendJson(c, { error: 'Incorrect credentials' }, 403);
         }
@@ -111,7 +109,7 @@ router.post('/login', async (c) => {
 
 router.post('/recover-step1', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/recover-step1'>(c);
         if (!body.handle) {
             console.warn('Recover step 1 failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
@@ -132,7 +130,7 @@ router.post('/recover-step1', async (c) => {
             return sendJson(c, { error: 'User is disabled' }, 403);
         }
 
-        const mfaCode = generateRecoveryCode();
+        const mfaCode = generateAccountCode();
         console.log();
         console.log(color.blue(`${user.name}, your password recovery code is: `) + color.magenta(mfaCode));
         console.log();
@@ -155,7 +153,7 @@ router.post('/recover-step1', async (c) => {
 
 router.post('/recover-step2', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/recover-step2'>(c);
         if (!body.handle || !body.code) {
             console.warn('Recover step 2 failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);

@@ -8,6 +8,8 @@ import {
     listUserAccounts,
     getUserAccount,
     toKey,
+    type User,
+    type UserViewModel,
     getUserAvatar,
     getAllUserHandles,
     getPasswordSalt,
@@ -15,7 +17,8 @@ import {
     getUserDirectories,
     ensurePublicDirectoriesExist,
 } from '../users.ts';
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, type Middleware, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { DEFAULT_USER } from '../constants.ts';
 import { usersAdmin } from '../schemas/users-admin.ts';
 import { checkRequests } from '../schemas/check.ts';
@@ -23,8 +26,7 @@ import { checkRequests } from '../schemas/check.ts';
 export const router = createRouter();
 const checkAdminRequest = checkRequests(usersAdmin);
 
-/** @type {import('../routing.js').Middleware} */
-async function requireAdminMiddleware(c, next) {
+const requireAdminMiddleware: Middleware = async (c, next) => {
     const user = getUser(c);
     if (!user) return sendStatus(c, 403);
     if (!user.profile.admin) {
@@ -32,7 +34,7 @@ async function requireAdminMiddleware(c, next) {
         return sendStatus(c, 403);
     }
     return checkAdminRequest(c, next);
-}
+};
 
 /**
  * Slugifies a given text string.
@@ -41,16 +43,10 @@ async function requireAdminMiddleware(c, next) {
  * - Replaces spaces and special characters with hyphens
  * - Removes leading and trailing hyphens
  * - Uses lodash.deburr to remove diacritical marks
- * @param {string} text Text to slugify
- * @returns {string} Slugified text
  */
-function slugify(text) {
+function slugify(text: string | number): string {
     return lodash
-        .deburr(
-            String(text ?? '')
-                .toLowerCase()
-                .trim(),
-        )
+        .deburr(String(text).toLowerCase().trim())
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
 }
@@ -58,8 +54,7 @@ function slugify(text) {
 router.post('/get', requireAdminMiddleware, async (c) => {
     try {
         const users = await listUserAccounts();
-        /** @type {import('../users.ts').UserViewModel[]} */
-        const viewModels = await Promise.all(
+        const viewModels: UserViewModel[] = await Promise.all(
             users.map(async (user) => ({
                 handle: user.handle,
                 name: user.name,
@@ -77,16 +72,15 @@ router.post('/get', requireAdminMiddleware, async (c) => {
     }
 });
 
-/**
- * @param {import('../routing.js').Context} c
- * @param {'disable' | 'enable' | 'promote' | 'demote'} action
- * @param {'enabled' | 'admin'} field
- * @param {boolean} value
- */
-async function setUserFlag(c, action, field, value) {
+async function setUserFlag(
+    c: Context,
+    action: 'disable' | 'enable' | 'promote' | 'demote',
+    field: 'enabled' | 'admin',
+    value: boolean,
+) {
     const label = action[0].toUpperCase() + action.slice(1) + ' user failed: ';
     try {
-        const { handle } = getBody(c);
+        const { handle } = getBody<`POST /api/users/${typeof action}`>(c);
         if (!handle) {
             console.warn(label + 'Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
@@ -119,7 +113,7 @@ router.post('/demote', requireAdminMiddleware, (c) => setUserFlag(c, 'demote', '
 
 router.post('/create', requireAdminMiddleware, async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/create'>(c);
         if (!body.handle || !body.name) {
             console.warn('Create user failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
@@ -144,7 +138,7 @@ router.post('/create', requireAdminMiddleware, async (c) => {
             const salt = getPasswordSalt();
             const password = body.password ? getPasswordHash(body.password, salt) : '';
 
-            const newUser = {
+            const newUser: User = {
                 handle,
                 name: body.name,
                 created: Date.now(),
@@ -170,7 +164,7 @@ router.post('/create', requireAdminMiddleware, async (c) => {
 
 router.post('/delete', requireAdminMiddleware, async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/delete'>(c);
         const visitor = getUser(c);
         if (!body.handle) {
             console.warn('Delete user failed: Missing required fields');
@@ -219,7 +213,7 @@ router.post('/delete', requireAdminMiddleware, async (c) => {
 
 router.post('/slugify', requireAdminMiddleware, (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/users/slugify'>(c);
         if (!body.text) {
             console.warn('Slugify failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);

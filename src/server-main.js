@@ -79,7 +79,7 @@ import { checkRequests } from './schemas/check.ts';
 import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
-import { router as usersPublicRouter } from './endpoints/users-public.js';
+import { router as usersPublicRouter } from './endpoints/users-public.ts';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
 import { checkForNewContent } from './endpoints/content-manager.js';
 import { init as settingsInit } from './endpoints/settings.js';
