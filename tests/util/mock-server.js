@@ -2,9 +2,17 @@ import http from 'node:http';
 import { readAllChunks, tryParse } from '../../src/util.ts';
 
 /**
+ * @typedef {object} ChatBody
+ * @property {import('../../src/prompt-converters.ts').Message[]} [messages]
+ * @property {string} [model]
+ * @property {number} [max_tokens]
+ * @property {boolean} [stream]
+ */
+
+/**
  * Answers a Chat Completions request. It writes the whole response itself, with the helpers below.
  * @callback ChatHandler
- * @param {any} body Parsed JSON body of the request
+ * @param {ChatBody | undefined} body Parsed JSON body of the request
  * @param {import('node:http').ServerResponse} res Response to write
  * @param {import('node:http').IncomingMessage} req Request
  * @returns {void|Promise<void>}
@@ -21,11 +29,11 @@ export class MockServer {
     host;
     /** @type {number} */
     port;
-    /** @type {import('http').Server} */
+    /** @type {http.Server | undefined} */
     server;
     /**
      * Every request received, in order, with its parsed JSON body.
-     * @type {{ method: string, url: string, body: any }[]}
+     * @type {{ method: string, url: string, body: ChatBody | undefined }[]}
      */
     requests = [];
     /**
@@ -63,7 +71,7 @@ export class MockServer {
 
     /**
      * Handles Chat Completions requests.
-     * @param {object} jsonBody The parsed JSON body from the request.
+     * @param {ChatBody | undefined} jsonBody The parsed JSON body from the request.
      * @returns {object} Mock response object.
      */
     handleChatCompletions(jsonBody) {
@@ -101,7 +109,7 @@ export class MockServer {
      * Writes a JSON response.
      * @param {import('node:http').ServerResponse} res Response
      * @param {number} status HTTP status
-     * @param {any} body Body
+     * @param {unknown} body Body
      */
     static sendJson(res, status, body) {
         res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -140,9 +148,10 @@ export class MockServer {
      */
     async start() {
         return new Promise((resolve, reject) => {
-            this.server = http.createServer(async (req, res) => {
+            const server = http.createServer(async (req, res) => {
                 try {
                     const body = await readAllChunks(req);
+                    /** @type {ChatBody | undefined} */
                     const jsonBody = tryParse(body.toString());
                     this.requests.push({ method: String(req.method), url: String(req.url), body: jsonBody });
                     if (req.method === 'GET' && req.url === '/v1/models') {
@@ -168,12 +177,10 @@ export class MockServer {
                 }
             });
 
-            this.server.on('error', (err) => {
-                reject(err);
-            });
-
-            this.server.listen(this.port, this.host, () => {
-                const address = this.server.address();
+            this.server = server;
+            server.on('error', reject);
+            server.listen(this.port, this.host, () => {
+                const address = server.address();
                 if (address && typeof address === 'object') {
                     this.port = address.port;
                 }
