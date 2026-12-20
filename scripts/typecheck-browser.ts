@@ -1,15 +1,15 @@
 // Type-checks the browser code in public/ and fails if it has more errors than the ceiling.
 // The browser code is not clean yet, so this only stops the count from going up.
 // When you fix errors, lower the ceiling to the count this script prints.
-import { getTypeErrors } from './tsc-errors.js';
+import { getTypeErrors } from './tsc-errors.ts';
 
 const BROWSER_ERROR_CEILING = 986;
 
 /**
  * Runs tsc on the browser code and compares its error count with the ceiling.
- * @returns {string|null} Why the check failed, or null if it passed
+ * Returns the reason the check failed, or null if it passed.
  */
-function check() {
+function check(): string | null {
     const { errors: allErrors, failure } = getTypeErrors('public/jsconfig.json');
     if (failure) {
         return failure;
@@ -26,7 +26,7 @@ function check() {
 
     console.info(summary);
     if (errors.length < BROWSER_ERROR_CEILING) {
-        console.info(`Lower BROWSER_ERROR_CEILING in scripts/typecheck-browser.js to ${errors.length}.`);
+        console.info(`Lower BROWSER_ERROR_CEILING in scripts/typecheck-browser.ts to ${errors.length}.`);
     }
     return null;
 }
