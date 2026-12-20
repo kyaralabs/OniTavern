@@ -122,6 +122,7 @@ import {
     copyText,
     escapeHtml,
     saveBase64AsFile,
+    showRequestSizeError,
     uuidv4,
     equalsIgnoreCaseAndAccents,
     localizePagination,
@@ -6674,6 +6675,8 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
                 const saveChatResponse = await fetch('/api/chats/save', saveChatRequest);
 
                 if (!saveChatResponse.ok) {
+                    if (await showRequestSizeError(saveChatResponse, t`Past chat could not be updated: ${file_name}`))
+                        continue;
                     throw new Error('Could not save chat');
                 }
             }
@@ -6716,7 +6719,7 @@ export function saveChatDebounced() {
  * @param {boolean} [options.force] Force the saving despite the integrity check result
  * @param {ChatMessage[]} [options.chatData] Chat snapshot to save instead of the current in-memory chat
  *
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} Whether the chat was saved.
  */
 export async function saveChat({ chatName, withMetadata, mesId, force = false, chatData = undefined } = {}) {
     if (selected_group) {
@@ -6734,12 +6737,12 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
 
     if (!fileName && name2 === neutralCharacterName) {
         // TODO: Do something for a temporary chat with no character.
-        return;
+        return false;
     }
 
     if (!fileName) {
         console.warn('saveChat called without chat_name and no chat file found');
-        return;
+        return false;
     }
 
     characters[this_chid].date_last_chat = Date.now();
@@ -6772,9 +6775,8 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
         });
         const result = await fetch('/api/chats/save', saveChatRequest);
 
-        if (result.ok) {
-            return;
-        }
+        if (result.ok) return true;
+        if (await showRequestSizeError(result, t`Chat could not be saved`)) return false;
 
         const errorData = await result.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
@@ -6795,16 +6797,17 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
         if (!forceSaveConfirmed) {
             console.warn('Chat integrity check failed, and user did not confirm the overwrite. Reloading the page.');
             window.location.reload();
-            return;
+            return false;
         }
 
-        await saveChat({ chatName, withMetadata, mesId, force: true });
+        return await saveChat({ chatName, withMetadata, mesId, force: true });
     } catch (error) {
         console.error(error);
         toastr.error(
             t`Check the server connection and reload the page to prevent data loss.`,
             t`Chat could not be saved`,
         );
+        return false;
     }
 }
 
@@ -7366,6 +7369,7 @@ export async function saveSettings(loopCounter = 0) {
         const result = await fetch('/api/settings/save', saveSettingsRequest);
 
         if (!result.ok) {
+            if (await showRequestSizeError(result, t`Settings could not be saved`)) return;
             throw new Error(`Failed to save settings: ${result.statusText}`);
         }
 
@@ -8732,6 +8736,7 @@ export async function importCharacterChat(formData, { refresh = true } = {}) {
         return data?.fileNames || [];
     }
 
+    await showRequestSizeError(fetchResult, t`Failed to import chat`);
     return [];
 }
 
@@ -9104,6 +9109,7 @@ export async function createOrEditCharacter(e) {
             });
 
             if (!fetchResult.ok) {
+                if (await showRequestSizeError(fetchResult, t`Failed to create character`)) return;
                 throw new Error('Fetch result is not ok');
             }
 
@@ -9207,6 +9213,7 @@ export async function createOrEditCharacter(e) {
             });
 
             if (!fetchResult.ok) {
+                if (await showRequestSizeError(fetchResult, t`Failed to save character`)) return;
                 throw new Error('Fetch result is not ok');
             }
 
@@ -9921,6 +9928,7 @@ async function importCharacter(file, { preserveFileName = '', importTags = false
         });
 
         if (!result.ok) {
+            if (await showRequestSizeError(result, t`Could not import character`)) return;
             throw new Error(`Failed to import character: ${result.statusText}`);
         }
 

@@ -8,7 +8,6 @@ import http from 'node:http';
 import https from 'node:https';
 
 import cors from 'cors';
-import bodyParser from 'body-parser';
 import serveStatic from 'serve-static';
 import vary from 'vary';
 import compression from 'compression';
@@ -78,6 +77,7 @@ import {
 import { csrfSynchronisedProtection, csrfToken, sessionMiddleware } from './session.js';
 import { checkRequests } from './schemas/check.ts';
 import { privateRoutes, publicRoutes } from './schemas/index.ts';
+import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.js';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
@@ -174,6 +174,13 @@ app.use(
 
 app.use(setUserDataMiddleware);
 
+// GET and HEAD can finish before the private upload middleware, even on a static file.
+const rejectFiles = upload();
+app.use(async function checkReadRequests(c, next) {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') return rejectFiles(c, next);
+    await next();
+});
+
 // CSRF Protection //
 if (!cliArgs.disableCsrf) {
     app.get('/csrf-token', csrfToken);
@@ -183,9 +190,9 @@ if (!cliArgs.disableCsrf) {
     app.get('/csrf-token', (c) => page(c, JSON.stringify({ token: 'disabled' }), 'application/json; charset=utf-8'));
 }
 
-// A body is parsed only for a visitor who passed the checks above: it can be 500 MB.
-app.use(nodeMiddleware(bodyParser.json({ limit: '500mb' })));
-app.use(nodeMiddleware(bodyParser.urlencoded({ extended: true, limit: '500mb' })));
+// Keep parsing after CSRF and private uploads after sign-in.
+app.use(jsonParser);
+app.use(urlencodedParser);
 
 // Tests collect every mismatch separately, including repeats, without changing HTTP responses.
 const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
@@ -240,9 +247,14 @@ app.get('/lib.js', async (c) => {
 app.use(userCssMiddleware);
 app.use(nodeMiddleware(serveStatic(publicRoot)));
 
+app.on(
+    'POST',
+    usersPublicRouter.routes.map((route) => '/api/users' + route.path),
+    rejectFiles,
+);
 mount(app, '/api/users', usersPublicRouter);
 app.use(requireLoginMiddleware);
-app.post('/api/ping', (c) => {
+app.post('/api/ping', rejectFiles, (c) => {
     const { incoming } = c.env;
     if (getQuery(c).extend && incoming.session) incoming.session.touch = Date.now();
     return statusPage(c, 204);

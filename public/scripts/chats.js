@@ -41,6 +41,8 @@ import {
     uuidv4,
     humanFileSize,
     saveBase64AsFile,
+    RequestSizeError,
+    showRequestSizeError,
     download,
     getFileText,
     getFileExtension,
@@ -139,14 +141,15 @@ export async function hideChatMessageRange(start, end, unhide, nameFitler = null
 /**
  * Adds a file attachment to the message.
  * @param {ChatMessage} message Message object
- * @returns {Promise<void>} A promise that resolves when file is uploaded.
+ * @returns {Promise<boolean>} Whether any file was attached.
  */
 export async function populateFileAttachment(message, inputId = 'file_form_input') {
+    let attached = false;
     try {
-        if (!message) return;
+        if (!message) return false;
         if (!message.extra || typeof message.extra !== 'object') message.extra = {};
         const fileInput = document.getElementById(inputId);
-        if (!(fileInput instanceof HTMLInputElement)) return;
+        if (!(fileInput instanceof HTMLInputElement)) return false;
 
         for (const file of fileInput.files) {
             const slug = getStringHash(file.name);
@@ -202,13 +205,19 @@ export async function populateFileAttachment(message, inputId = 'file_form_input
                     created: Date.now(),
                 });
             }
+            attached = true;
         }
     } catch (error) {
         console.error('Could not upload file', error);
-        toastr.error(t`Either the file is corrupted or its format is not supported.`, t`Could not upload the file`);
+        const reason =
+            error instanceof RequestSizeError
+                ? error.message
+                : t`Either the file is corrupted or its format is not supported.`;
+        toastr.error(reason, t`Could not upload the file`);
     } finally {
         $('#file_form').trigger('reset');
     }
+    return attached;
 }
 
 /**
@@ -229,6 +238,7 @@ export async function uploadFileAttachment(fileName, base64Data) {
         });
 
         if (!result.ok) {
+            if (await showRequestSizeError(result, t`Could not upload file`)) return;
             const error = await result.text();
             throw new Error(error);
         }
@@ -437,7 +447,7 @@ function embedMessageFile(messageId, messageBlock) {
             }
         }
 
-        await populateFileAttachment(message, 'embed_file_input');
+        if (!(await populateFileAttachment(message, 'embed_file_input'))) return;
         await eventSource.emit(event_types.MESSAGE_FILE_EMBEDDED, messageId);
         appendMediaToMessage(message, messageBlock, SCROLL_BEHAVIOR.KEEP);
         await saveChatConditional();

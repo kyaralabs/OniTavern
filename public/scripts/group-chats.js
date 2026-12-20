@@ -10,6 +10,7 @@ import {
     createThumbnail,
     extractAllWords,
     saveBase64AsFile,
+    showRequestSizeError,
     PAGINATION_TEMPLATE,
     getBase64Async,
     resetScrollHeight,
@@ -656,6 +657,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
     const response = await fetch('/api/chats/group/save', saveGroupChatRequest);
 
     if (!response.ok) {
+        if (await showRequestSizeError(response, t`Group Chat could not be saved`)) return;
         const errorData = await response.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
         if (!isIntegrityError) {
@@ -766,6 +768,8 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
                         const saveChatResponse = await fetch('/api/chats/group/save', saveChatRequest);
 
                         if (!saveChatResponse.ok) {
+                            if (await showRequestSizeError(saveChatResponse, t`Group chat could not be saved`))
+                                continue;
                             throw new Error('Group member could not be renamed');
                         }
 
@@ -2385,6 +2389,7 @@ export async function importGroupChat(formData, { refresh = true } = {}) {
         return data?.fileNames || [];
     }
 
+    await showRequestSizeError(fetchResult, t`Failed to import chat`);
     return [];
 }
 
@@ -2395,16 +2400,12 @@ export async function importGroupChat(formData, { refresh = true } = {}) {
  * @param {ChatMetadata?} metadata New metadata to save with the chat
  * @param {number|undefined} mesId Optional message ID to trim the chat up to
  * @param {ChatMessage[]|undefined} chatData Optional chat snapshot to save instead of the current in-memory chat
- * @returns {Promise<void>} Promise that resolves when the group chat is saved
+ * @returns {Promise<boolean>} Whether the bookmark was saved.
  */
 export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chatData = undefined) {
     const group = groups.find((x) => x.id === groupId);
 
-    if (!group) {
-        return;
-    }
-
-    group.chats.push(name);
+    if (!group) return false;
 
     /** @type {ChatHeader} */
     const chatHeader = {
@@ -2420,8 +2421,6 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
           ? chat.slice(0, Number(mesId) + 1)
           : chat;
 
-    await editGroup(groupId, true, false);
-
     const saveChatRequest = await compressRequest({
         method: 'POST',
         headers: getRequestHeaders(),
@@ -2430,12 +2429,18 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
     const response = await fetch('/api/chats/group/save', saveChatRequest);
 
     if (!response.ok) {
+        if (await showRequestSizeError(response, t`Group chat could not be saved`)) return false;
         toastr.error(
             t`Check the server connection and reload the page to prevent data loss.`,
             t`Group chat could not be saved`,
         );
         console.error('Group chat could not be saved', response);
+        return false;
     }
+
+    group.chats.push(name);
+    await editGroup(groupId, true, false);
+    return true;
 }
 
 function onSendTextareaInput() {

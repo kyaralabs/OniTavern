@@ -1,5 +1,5 @@
 /**
- * A provider that answers with an error: the user is told, keeps their message, and can send again.
+ * The user sees the reason a save, upload or generation failed.
  */
 import { test, expect } from '../util/e2e-fixtures.js';
 import { MockServer } from '../util/mock-server.js';
@@ -19,6 +19,40 @@ import {
 
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 const PROVIDER_MESSAGE = 'The mock provider is over its quota.';
+
+test('a rejected save or upload shows the limit reported by the server', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    await openConnectedApp(page);
+    await openCharacter(page, SERAPHINA.name);
+
+    // Stand in for a large request without building hundreds of MiB of test data.
+    const errors = page.locator('#toast-container .toast-error .toast-message');
+    /** @param {string} endpoint @param {string} reason */
+    const refuse = (endpoint, reason) =>
+        page.route('**/api/' + endpoint, (route) =>
+            route.fulfill({ status: 413, contentType: 'text/plain', body: reason }),
+        );
+
+    await refuse('chats/save', 'Request body exceeds the 256 MiB limit.');
+    await page.evaluate(() => window.SillyTavern.getContext().saveChat());
+    await expect(errors.first()).toHaveText('Request body exceeds the 256 MiB limit.');
+
+    const picture = { name: 'large.png', mimeType: 'image/png', buffer: Buffer.from('image') };
+    await refuse('characters/import', 'Form field exceeds the 8 MiB limit.');
+    await page.locator('#character_import_file').setInputFiles(picture);
+    await expect(errors.first()).toHaveText('Form field exceeds the 8 MiB limit.');
+
+    await refuse('backgrounds/upload', 'Uploaded file exceeds the 256 MiB limit.');
+    await page.locator('#add_bg_button').setInputFiles(picture);
+    await expect(errors.first()).toHaveText('Uploaded file exceeds the 256 MiB limit.');
+
+    await refuse('files/upload', 'Request body exceeds the 500 MiB limit.');
+    await page
+        .locator('#file_form_input')
+        .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') });
+    await sendMessage(page, 'Read these notes.');
+    await expect(errors.first()).toHaveText('Request body exceeds the 500 MiB limit.');
+});
 
 /**
  * The saved messages of Seraphina's only chat.
