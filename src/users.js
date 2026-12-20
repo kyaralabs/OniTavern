@@ -34,7 +34,7 @@ import {
 } from './util.js';
 import { decodeParam, queryOf, redirect, requestPath, sendFile, statusPage } from './routing.js';
 import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.js';
-import { serverDirectory } from './server-directory.js';
+import { serverDirectory } from './server-directory.ts';
 import { filterValidIpPatterns, getIpFromRequest } from './http-common.js';
 
 const KEY_PREFIX = 'user:';

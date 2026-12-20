@@ -1,5 +1,5 @@
 /**
- * The bundle of npm libraries that the server builds from public/lib.js and serves as /lib.js (src/lib-bundle.js).
+ * The bundle of npm libraries that the server builds from public/lib.js and serves as /lib.js (src/lib-bundle.ts).
  * What the libraries do in the browser is tested in tests/in-page/lib.e2e.js.
  */
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import zlib from 'node:zlib';
 import * as acorn from 'acorn';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-import { buildLibBundle, removeWebpackCache } from '../../src/lib-bundle.js';
+import { buildLibBundle, removeWebpackCache } from '../../src/lib-bundle.ts';
 import { createDataRoot, startServer } from '../util/test-server.js';
 
 /**
@@ -82,14 +82,13 @@ function findNewerSyntax(code) {
 }
 
 describe('buildLibBundle', () => {
-    /** @type {import('../../src/lib-bundle.js').LibBundle} */
-    let bundle;
     /** @type {string} */
     let code;
 
     beforeAll(async () => {
-        bundle = await buildLibBundle();
-        code = bundle.code.toString('utf8');
+        const bundle = await buildLibBundle();
+        const { body } = await bundle.get('identity');
+        code = body.toString('utf8');
     });
 
     test('uses no syntax newer than the bundle always has', () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import yaml from 'yaml';
 import color from 'chalk';
 import _ from 'lodash';
-import { serverDirectory } from './server-directory.js';
+import { serverDirectory } from './server-directory.ts';
 import { keyToEnv, setConfigFilePath, stringToBool } from './util.js';
 
 type KeyMigration =
