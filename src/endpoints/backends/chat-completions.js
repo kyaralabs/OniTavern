@@ -34,7 +34,7 @@ import {
     color,
     trimTrailingSlash,
     flattenSchema,
-} from '../../util.js';
+} from '../../util.ts';
 import {
     convertClaudeMessages,
     convertGooglePrompt,
@@ -2775,6 +2775,8 @@ router.post('/generate', async (c) => {
             return send(c, json);
         } else {
             const responseText = await fetchResponse.text();
+            /** @typedef {string | { message?: string, type?: string }} ProviderError */
+            /** @type {{ error?: ProviderError, detail?: {error?: ProviderError}, message?: string } | undefined} */
             const errorData = tryParse(responseText);
 
             // Tell the user what the provider said, as a streamed request does, rather than only the HTTP status.
@@ -2785,7 +2787,10 @@ router.post('/generate', async (c) => {
                 (!errorData && responseText) ||
                 fetchResponse.statusText ||
                 'Unknown error occurred';
-            const quota_error = fetchResponse.status === 429 && errorData?.error?.type === 'insufficient_quota';
+            const quota_error =
+                fetchResponse.status === 429 &&
+                typeof errorData?.error === 'object' &&
+                errorData.error?.type === 'insufficient_quota';
             console.error('Chat completion request error: ', message, responseText);
 
             return send(c, { error: { message }, quota_error });

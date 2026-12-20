@@ -22,7 +22,7 @@ vi.mock('node:dns', () => ({
     default: { promises: { lookup: mockLookup } },
 }));
 
-vi.mock('../../src/util.js', () => ({
+vi.mock('../../src/util.ts', () => ({
     color: {
         red: (text) => text,
         green: (text) => text,

@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from 'vitest';
 import * as mod from '../../src/prompt-converters.js';
 
-vi.mock('../../src/util.js', () => ({
+vi.mock('../../src/util.ts', () => ({
     getConfigValue: vi.fn((_key, defaultValue) => defaultValue),
     tryParse: (str) => {
         try {

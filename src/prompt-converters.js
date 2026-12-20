@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getConfigValue, tryParse } from './util.js';
+import { getConfigValue, tryParse } from './util.ts';
 
 const PROMPT_PLACEHOLDER = getConfigValue('promptPlaceholder', "Let's get started.");
 
@@ -803,7 +803,8 @@ export function mergeMessages(
     names,
     { strict = false, placeholders = false, single = false, tools = false } = {},
 ) {
-    let mergedMessages = [];
+    /** @type {{role: string, content: string | object[]}[]} */
+    const mergedMessages = [];
 
     /** @type {Map<string,object>} */
     const contentTokens = new Map();
@@ -903,10 +904,12 @@ export function mergeMessages(
     // Check for content tokens and replace them with the actual content objects
     if (contentTokens.size > 0) {
         mergedMessages.forEach((message) => {
-            const hasValidToken = Array.from(contentTokens.keys()).some((token) => message.content.includes(token));
+            const text = message.content;
+            if (Array.isArray(text)) return;
+            const hasValidToken = Array.from(contentTokens.keys()).some((token) => text.includes(token));
 
             if (hasValidToken) {
-                const splitContent = message.content.split('\n\n');
+                const splitContent = text.split('\n\n');
                 const mergedContent = [];
 
                 splitContent.forEach((content) => {

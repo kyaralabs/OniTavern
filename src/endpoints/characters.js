@@ -26,7 +26,7 @@ import {
     sanitizeSafeCharacterReplacements,
     getArrayBufferSlice,
     createTurns,
-} from '../util.js';
+} from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { parse, read, write, writeIfServerEncoded } from '../character-card-parser.ts';
 import { readWorldInfoFile } from './worldinfo.js';
@@ -230,7 +230,7 @@ async function readCharacterData(inputFile, inputFormat = 'png') {
  * @param {string} outputFile - Target image file name
  * @param {SignedInUser} user
  * @param {object} [options] - Options
- * @param {Crop} [options.crop] - Crop parameters, for a new picture
+ * @param {unknown} [options.crop] - Crop parameters, for a new picture
  * @param {boolean} [options.stored] - The image is the path of the card as it is stored, not a new picture
  * @returns {Promise<void>}
  */
@@ -336,15 +336,6 @@ async function writeStoredImage(imagePath, data) {
 
     return write(image, data);
 }
-
-/**
- * @typedef {Object} Crop
- * @property {number} x X-coordinate
- * @property {number} y Y-coordinate
- * @property {number} width Width
- * @property {number} height Height
- * @property {boolean} want_resize Resize the image to the standard avatar size
- */
 
 /**
  * calculateChatSize - Calculates the total chat size for a given character.
@@ -584,6 +575,7 @@ function readFromV2(char) {
  */
 function charaFormatData(data, directories) {
     // This is supposed to save all the foreign keys that ST doesn't care about
+    /** @type {{chat?: string, create_date?: string, data?: {extensions?: unknown}}} */
     const char = tryParse(data.json_data) || {};
 
     // Prevent erroneous 'json_data' recursive saving
@@ -685,7 +677,7 @@ function charaFormatData(data, directories) {
         try {
             const extensions = JSON.parse(data.extensions);
             // Deep merge the extensions object
-            _.set(char, 'data.extensions', deepMerge(char.data.extensions, extensions));
+            _.set(char, 'data.extensions', deepMerge(char.data?.extensions, extensions));
         } catch {
             console.warn(`Failed to parse extensions JSON: ${data.extensions}`);
         }
@@ -1105,7 +1097,7 @@ export const inTurn = (handler) => (c) => inCharactersTurn(getUser(c).directorie
  * @param {string} data Card JSON
  * @param {string} name Target filename without its extension
  * @param {SignedInUser} user
- * @param {Crop} [crop]
+ * @param {unknown} [crop]
  */
 async function writeUploadedPicture(uploadPath, data, name, user, crop) {
     try {
@@ -1234,10 +1226,10 @@ router.post(
             return send(c, 'Error: invalid name.', 400);
         }
 
-        let char = charaFormatData(body, user.directories);
-        char.chat = body.chat;
-        char.create_date = body.create_date;
-        char = JSON.stringify(char);
+        const card = charaFormatData(body, user.directories);
+        card.chat = body.chat;
+        card.create_date = body.create_date;
+        const char = JSON.stringify(card);
         const targetFile = body.avatar_url.replace('.png', '');
 
         try {

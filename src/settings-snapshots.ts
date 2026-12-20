@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { UserDirectoryList } from './users.js';
 import { SETTINGS_FILE } from './constants.ts';
-import { generateTimestamp, removeOldBackups } from './util.js';
+import { generateTimestamp, removeOldBackups } from './util.ts';
 
 export function getSettingsBackupFilePrefix(handle: string) {
     return `settings_${handle}_`;

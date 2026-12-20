@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import ipaddr from 'ipaddr.js';
 import ipMatching from 'ip-matching';
 import type { RateLimiterRes } from 'rate-limiter-flexible';
-import { getConfigValue } from './util.js';
+import { getConfigValue } from './util.ts';
 
 /** Gets the IP address of the client from the request object. */
 export function getIpFromRequest(req: IncomingMessage): string {

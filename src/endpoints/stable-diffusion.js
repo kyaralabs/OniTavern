@@ -9,7 +9,7 @@ import urlJoin from 'url-join';
 import _ from 'lodash';
 import mime from 'mime-types';
 
-import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.js';
+import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 import { validateFileName } from '../middleware/validateFileName.ts';

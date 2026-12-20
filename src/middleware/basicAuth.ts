@@ -8,7 +8,7 @@ import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { type Middleware, page, statusPage } from '../routing.js';
 import { type User, getAllUserHandles, toKey, getPasswordHash } from '../users.js';
-import { getConfigValue, safeReadFileSync } from '../util.js';
+import { getConfigValue, safeReadFileSync } from '../util.ts';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 
 const PER_USER_BASIC_AUTH = !!getConfigValue('perUserBasicAuth', false, 'boolean');

@@ -11,7 +11,7 @@ import {
     removeMetadata,
     getOrGenerateMetadataBatch,
 } from './image-metadata.js';
-import { getImages } from '../util.js';
+import { getImages } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUpload, getUser, send, sendJson, sendStatus } from '../routing.js';
 

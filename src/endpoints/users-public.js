@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { getIpAddress, retryAfter } from '../http-common.ts';
-import { color, Cache, getConfigValue } from '../util.js';
+import { color, Cache, getConfigValue } from '../util.ts';
 import {
     listUserAccounts,
     getUserAvatar,

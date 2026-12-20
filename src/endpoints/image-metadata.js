@@ -11,7 +11,7 @@ import writeFileAtomic from 'write-file-atomic';
 
 import { describePicture, isAnimated as isAnimatedPicture } from '../images.ts';
 import { createRouter, getBody, getUser, sendJson } from '../routing.js';
-import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.js';
+import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.ts';
 
 export const METADATA_FILE = 'image-metadata.json';
 

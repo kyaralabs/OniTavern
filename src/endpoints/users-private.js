@@ -19,7 +19,7 @@ import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing
 import { SETTINGS_FILE } from '../constants.ts';
 import { checkForNewContent, CONTENT_TYPES } from './content-manager.js';
 import { inCharactersTurn } from './characters.js';
-import { color, Cache, getConfigValue } from '../util.js';
+import { color, Cache, getConfigValue } from '../util.ts';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 
 const RESET_POINTS = getConfigValue('rateLimiting.accountsResetMaxAttempts', 5, 'number');

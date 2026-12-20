@@ -2,7 +2,7 @@ import type { Middleware } from '../routing.js';
 import path from 'node:path';
 import fs from 'node:fs';
 import { getIpAddress } from '../http-common.ts';
-import { color, getConfigValue } from '../util.js';
+import { color, getConfigValue } from '../util.ts';
 
 const enableAccessLog: boolean = getConfigValue('logging.enableAccessLog', true, 'boolean');
 

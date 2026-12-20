@@ -5,7 +5,7 @@ import mime from 'mime-types';
 import { createRouter, getBody, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
 import { getSettingsBackupFilePrefix } from '../settings-snapshots.ts';
 import { CHAT_BACKUPS_PREFIX } from './chats.js';
-import { isPathUnderParent, tryParse } from '../util.js';
+import { isPathUnderParent, tryParse } from '../util.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 
 const sha256 = (str) => crypto.createHash('sha256').update(str).digest('hex');
@@ -274,6 +274,7 @@ export class DataMaidService {
             const pathToSettings = path.join(this.directories.root, SETTINGS_FILE);
             try {
                 const settingsContent = await fs.promises.readFile(pathToSettings, 'utf-8');
+                /** @type {{extension_settings?: {attachments?: DataMaidFile[], character_attachments?: Record<string, DataMaidFile[]>}} | undefined} */
                 const settings = tryParse(settingsContent);
                 if (Array.isArray(settings?.extension_settings?.attachments)) {
                     for (const file of settings.extension_settings.attachments) {
@@ -370,6 +371,7 @@ export class DataMaidService {
                     try {
                         const pathToFile = path.join(this.directories.groups, file.name);
                         const fileContent = await fs.promises.readFile(pathToFile, 'utf-8');
+                        /** @type {{chat_id?: string, chats?: string[]} | undefined} */
                         const groupData = tryParse(fileContent);
                         if (groupData?.chat_id) {
                             knownGroupChats.add(groupData.chat_id);
@@ -593,6 +595,7 @@ export class DataMaidService {
                     try {
                         const pathToFile = path.join(this.directories.groups, file.name);
                         const fileContent = await fs.promises.readFile(pathToFile, 'utf-8');
+                        /** @type {{chat_metadata?: DataMaidChatMetadata, past_metadata?: Record<string, DataMaidChatMetadata>} | undefined} */
                         const groupData = tryParse(fileContent);
                         if (groupData?.chat_metadata && filterFn(groupData.chat_metadata)) {
                             console.warn(
@@ -661,8 +664,12 @@ export class DataMaidService {
     async #parseChatFile(filePath) {
         try {
             const content = await fs.promises.readFile(filePath, 'utf-8');
-            const chatData = content.split('\n').map(tryParse).filter(Boolean);
-            return chatData;
+            /** @type {(line: string) => DataMaidMessage | undefined} */
+            const parseMessage = tryParse;
+            return content
+                .split('\n')
+                .map(parseMessage)
+                .filter((message) => !!message);
         } catch (error) {
             this.#referenceReadFailed = true;
             console.error(`[Data Maid] Error reading chat file ${filePath}:`, error);

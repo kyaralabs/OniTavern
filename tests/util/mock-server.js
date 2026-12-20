@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readAllChunks, tryParse } from '../../src/util.js';
+import { readAllChunks, tryParse } from '../../src/util.ts';
 
 /**
  * Answers a Chat Completions request. It writes the whole response itself, with the helpers below.

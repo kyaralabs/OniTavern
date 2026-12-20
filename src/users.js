@@ -31,7 +31,7 @@ import {
     invalidateFirefoxCache,
     isPathUnderParent,
     setPermissionsSync,
-} from './util.js';
+} from './util.ts';
 import { decodeParam, queryOf, redirect, requestPath, sendFile, statusPage } from './routing.js';
 import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.js';
 import { serverDirectory } from './server-directory.ts';
@@ -485,7 +485,7 @@ export function getCookieSecret(dataRoot) {
         }
     }
 
-    const oldSecret = getConfigValue(STORAGE_KEYS.cookieSecret);
+    const oldSecret = getConfigValue(STORAGE_KEYS.cookieSecret, '');
     if (oldSecret) {
         console.log('Migrating cookie secret from config.yaml...');
         writeFileAtomicSync(cookieSecretPath, oldSecret, { encoding: 'utf8' });
