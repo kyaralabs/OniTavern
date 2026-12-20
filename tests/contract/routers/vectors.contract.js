@@ -68,7 +68,8 @@ describe('vector collections', () => {
         for (const route of [query, multi, insert, list, remove]) {
             await visitor.same({ path: route, json: { ...body, source: 'unknown' } }, 400);
         }
-        for (const source of [undefined, 'extras', 'webllm', 'transformers']) {
+        await visitor.same({ path: query, json: body, schemaIssue: 'body.source (expected string)' }, 400);
+        for (const source of ['extras', 'webllm', 'transformers']) {
             await visitor.same({ path: query, json: { ...body, source } }, 400);
         }
         expect(await servers.pair.sameOutbound()).toEqual([]);

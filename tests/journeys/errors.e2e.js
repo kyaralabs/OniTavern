@@ -145,6 +145,30 @@ async function openWithFailingProvider(page, server, mock, stream) {
 }
 
 for (const stream of [false, true]) {
+    test(`a malformed generation shows the field and never reaches the provider (stream=${stream})`, async ({
+        page,
+        server,
+        mock,
+    }) => {
+        connectToMock(server, mock, { stream });
+        await openConnectedApp(page);
+        await openCharacter(page, SERAPHINA.name);
+        await page.route('**/api/backends/chat-completions/generate', (route) => {
+            const headers = route.request().headers();
+            delete headers['content-encoding'];
+            return route.continue({
+                headers,
+                postData: JSON.stringify({ chat_completion_source: 'openai', model: 'test', messages: 42 }),
+            });
+        });
+        await sendMessage(page, 'Are you there?');
+        await expect(page.locator('#toast-container .toast-error .toast-message').first()).toHaveText(
+            'Invalid request: body.messages (invalid type)',
+        );
+        await waitForIdle(page);
+        expect(mock.generations).toHaveLength(0);
+    });
+
     test(`a provider error is shown, the message stays, and sending again works (${stream ? 'streamed' : 'not streamed'})`, async ({
         page,
         server,

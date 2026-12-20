@@ -4747,6 +4747,7 @@ async function getStatusOpen() {
         });
 
         if (!response.ok) {
+            await showRequestError(response, 'Connection failed');
             throw new Error(response.statusText);
         }
 

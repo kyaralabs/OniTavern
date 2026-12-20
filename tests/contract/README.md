@@ -57,7 +57,8 @@ with the reference status. The helper checks the exact 400 JSON and headers and 
 For a generated probe, add a line like `in POST /api/users/login empty body.handle (expected string)` to
 `routes-schema-issues.txt` (`out` for signed out). The route answer files pin the original statuses.
 Check any reference-only write or outbound request, verify the candidate did neither and restore shared state
-before the next comparison. Leave valid variations and extra fields on the ordinary comparison path.
+before the next comparison. For a provider call use `pair.expectReferenceOutbound('GET https://...')`
+after comparing earlier traffic. Leave valid variations and extra fields on the ordinary comparison path.
 
 ## Writing a test
 

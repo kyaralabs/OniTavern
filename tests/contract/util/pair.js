@@ -499,6 +499,20 @@ export class Pair {
         return candidate;
     }
 
+    /**
+     * A rejected request used to reach a provider. Pin that call and check neither
+     * an extra call nor a call from the candidate went out.
+     * @param {string} expected The method and full URL of the reference request
+     */
+    async expectReferenceOutbound(expected) {
+        const reference = await this.reference.outbound.takeRequests();
+        expect(reference.map(({ method, url, state }) => [method + ' ' + url, state])).toEqual([
+            [expected, 'answered'],
+        ]);
+        expect(await this.candidate.outbound.takeRequests()).toEqual([]);
+        return reference;
+    }
+
     async stop() {
         for (const side of [this.reference, this.candidate]) {
             await side.server?.stop();

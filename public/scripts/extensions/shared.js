@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { oai_settings, proxies, ZAI_ENDPOINT, POLLINATIONS_ENDPOINT } from '../openai.js';
 import { SECRET_KEYS, secret_state } from '../secrets.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
-import { createThumbnail, isValidUrl } from '../utils.js';
+import { createThumbnail, isValidUrl, requestError, showRequestError } from '../utils.js';
 
 /**
  * Captioning APIs served by a local server, whose URL is set in the captioning settings.
@@ -41,6 +41,7 @@ export async function downloadOllamaModel(serverUrl, model = '') {
         });
 
         if (!response.ok) {
+            if (await showRequestError(response, 'Ollama download failed')) return;
             throw new Error(response.statusText);
         }
 
@@ -172,7 +173,7 @@ export async function getMultimodalCaption(base64Img, prompt) {
     });
 
     if (!apiResult.ok) {
-        throw new Error('Failed to caption image via Multimodal API.');
+        throw new Error((await requestError(apiResult)) ?? 'Failed to caption image via Multimodal API.');
     }
 
     const { caption } = await apiResult.json();

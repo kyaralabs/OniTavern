@@ -88,9 +88,16 @@ describe('OpenAI-compatible APIs', () => {
 
     test('missing OpenAI keys or a missing custom speech endpoint stop the request locally', async () => {
         const visitor = await servers.open();
-        for (const suffix of ['generate-voice', 'custom/generate-voice', 'generate-image']) {
-            await visitor.same({ path: '/api/openai/' + suffix, json: {} }, 400);
-        }
+        await visitor.same({ path: '/api/openai/generate-voice', json: { text: 'Hello' } }, 400);
+        await visitor.same(
+            {
+                path: '/api/openai/custom/generate-voice',
+                json: {},
+                schemaIssue: 'body.provider_endpoint (expected string)',
+            },
+            400,
+        );
+        await visitor.same({ path: '/api/openai/generate-image', json: {} }, 400);
         expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 
@@ -205,7 +212,8 @@ describe('OpenAI-compatible APIs', () => {
         const request = { path, json: { workers_ai_account_id: ' A/B ', siliconflow_endpoint: 'cn' } };
         await visitor.same(request, 400);
         await visitor.same(key(source), 200);
-        if (source === 'workers_ai') await visitor.same({ path, json: {} }, 400);
+        if (source === 'workers_ai')
+            await visitor.same({ path, json: {}, schemaIssue: 'body.workers_ai_account_id (invalid type)' }, 400);
         expect(await servers.pair.sameOutbound()).toEqual([]);
         servers.pair.answerOutbound(provider({ [target]: [200, data] }));
         const answer = await visitor.same(request, 200);

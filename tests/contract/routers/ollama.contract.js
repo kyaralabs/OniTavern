@@ -19,13 +19,13 @@ describe('ollama: pulling a model and captioning a picture', () => {
         const download = '/api/ollama/download';
         const asks = 'POST /api/pull';
 
-        for (const json of [
-            {},
-            { name: 'llama3' },
-            { api_server: 'http://ollama.test:11434' },
-            { name: '', api_server: 'x' },
+        for (const { json, schemaIssue } of [
+            { json: {}, schemaIssue: 'body.name (invalid type), body.api_server (expected string)' },
+            { json: { name: 'llama3' }, schemaIssue: 'body.api_server (expected string)' },
+            { json: { api_server: 'http://ollama.test:11434' }, schemaIssue: 'body.name (invalid type)' },
+            { json: { name: '', api_server: 'x' } },
         ]) {
-            await visitor.same({ path: download, json }, 400);
+            await visitor.same({ path: download, json, schemaIssue }, 400);
         }
         expect(await asked()).toEqual([]);
 
@@ -55,7 +55,14 @@ describe('ollama: pulling a model and captioning a picture', () => {
         ]);
 
         // An address that is none: nothing is asked.
-        await visitor.same({ path: download, json: { name: 'llama3', api_server: 42 } }, 500);
+        await visitor.same(
+            {
+                path: download,
+                json: { name: 'llama3', api_server: 42 },
+                schemaIssue: 'body.api_server (expected string)',
+            },
+            500,
+        );
         expect(await asked()).toEqual([]);
 
         const json = { name: 'llama3', api_server: 'http://ollama.test:11434' };

@@ -20,7 +20,10 @@ describe('speech: the voices of ElevenLabs', () => {
     test('without a key, the provider is not asked', async () => {
         const visitor = await servers.open();
         for (const route of ['voices', 'voice-settings', 'synthesize', 'history', 'history-audio', 'voices/add']) {
-            await visitor.same({ path: `/api/speech/elevenlabs/${route}`, json: { voiceId: 'v', request: {} } }, 400);
+            await visitor.same(
+                { path: `/api/speech/elevenlabs/${route}`, json: { voiceId: 'v', request: {}, historyItemId: 'h' } },
+                400,
+            );
         }
         expect(await asked()).toEqual([]);
     });
@@ -131,7 +134,11 @@ describe('speech: the voices of ElevenLabs', () => {
 
         servers.pair.answerOutbound(provider({ [String(asks)]: [402, { detail: 'Pay.' }] }));
         await visitor.same(request, 500);
-        await visitor.same({ ...request, json: {} }, 400);
+        const schemaIssue =
+            route === 'synthesize'
+                ? 'body.voiceId (expected string), body.request (expected object)'
+                : 'body.historyItemId (expected string)';
+        await visitor.same({ ...request, json: {}, schemaIssue }, 400);
     });
 
     test('ElevenLabs: a voice is added from sounds', async () => {
@@ -155,7 +162,14 @@ describe('speech: the voices of ElevenLabs', () => {
     // Requests that ask the provider nothing, so that the server which has the route asks as little as the other.
     test('a doubled slash after the name of the provider reaches no route', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/api/speech//elevenlabs/history-audio', json: {} }, 400);
+        await visitor.same(
+            {
+                path: '/api/speech//elevenlabs/history-audio',
+                json: {},
+                schemaIssue: 'body.historyItemId (expected string)',
+            },
+            400,
+        );
         await visitor.same({ path: '/api/speech/elevenlabs//history-audio', json: {} }, 404);
     });
 });

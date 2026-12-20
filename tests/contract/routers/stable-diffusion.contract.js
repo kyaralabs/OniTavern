@@ -189,7 +189,8 @@ describe('image generation', () => {
             ['Missing.json', 'New.json', 404],
             [old, 'Char_Avatar_Comfy_Workflow.json', 409],
         ]) {
-            await visitor.same(sd('comfy/rename-workflow', { old_name, new_name }), Number(code));
+            const schemaIssue = typeof new_name === 'string' ? undefined : 'body.new_name (expected string)';
+            await visitor.same({ ...sd('comfy/rename-workflow', { old_name, new_name }), schemaIssue }, Number(code));
         }
     });
 

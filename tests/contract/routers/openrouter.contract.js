@@ -67,12 +67,13 @@ describe('OpenRouter: models, credits and pictures', () => {
         expect((await visitor.same({ path: route, json: { model: 'no/such' } }, 200)).json).toEqual([]);
         servers.pair.answerOutbound(provider({ 'GET /api/v1/models/a/vision/endpoints': [200, { data: {} }] }));
         expect((await visitor.same({ path: route, json: { model: 'a/vision' } }, 200)).json).toEqual([]);
-        await visitor.same({ path: route, json: {} }, 200);
         expect(await asked()).toEqual([
             `GET ${API}/models/no/such/endpoints answered`,
             `GET ${API}/models/a/vision/endpoints answered`,
-            `GET ${API}/models/undefined/endpoints answered`,
         ]);
+        const schemaIssue = 'body.model (invalid type)';
+        await visitor.same({ path: route, json: {}, schemaIssue }, 200);
+        await servers.pair.expectReferenceOutbound(`GET ${API}/models/undefined/endpoints`);
 
         servers.pair.answerOutbound(provider({ 'GET /api/v1/models/a/vision/endpoints': [200, { data: 7 }] }));
         expect((await visitor.same({ path: route, json: { model: 'a/vision' } }, 200)).json).toEqual([]);
@@ -91,8 +92,12 @@ describe('OpenRouter: models, credits and pictures', () => {
         servers.pair.answerOutbound(
             provider({ 'GET /api/v1/models/undefined/endpoints': [200, { data: { endpoints } }] }),
         );
-        expect((await visitor.same({ method: 'POST', path: route }, 200)).json).toEqual(['Zoë ☂', 'Other', null]);
-        expect(await asked()).toEqual([`GET ${API}/models/undefined/endpoints answered`]);
+        expect((await visitor.same({ method: 'POST', path: route, schemaIssue }, 200)).json).toEqual([
+            'Zoë ☂',
+            'Other',
+            null,
+        ]);
+        await servers.pair.expectReferenceOutbound(`GET ${API}/models/undefined/endpoints`);
     });
 
     test.for([
@@ -237,11 +242,17 @@ describe('OpenRouter: models, credits and pictures', () => {
         expect(await asked()).toHaveLength(8);
 
         // Without a model or a prompt, the provider is not asked.
-        for (const json of [{ model: 'a/paint' }, { prompt: 'A cat' }, { model: '', prompt: 'A cat' }, {}]) {
-            const refused = await visitor.same({ path: route, json }, 400);
+        const missingBoth = 'body.model (expected string), body.prompt (expected string)';
+        for (const { json, schemaIssue } of [
+            { json: { model: 'a/paint' }, schemaIssue: 'body.prompt (expected string)' },
+            { json: { prompt: 'A cat' }, schemaIssue: 'body.model (expected string)' },
+            { json: { model: '', prompt: 'A cat' } },
+            { json: {}, schemaIssue: missingBoth },
+        ]) {
+            const refused = await visitor.same({ path: route, json, schemaIssue }, 400);
             expect(refused.json).toEqual({ error: 'Model and prompt are required' });
         }
-        await visitor.same({ method: 'POST', path: route }, 400);
+        await visitor.same({ method: 'POST', path: route, schemaIssue: missingBoth }, 400);
         expect(await asked()).toEqual([]);
     });
 });

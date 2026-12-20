@@ -66,7 +66,14 @@ describe('KoboldCpp: embeddings', () => {
 
     test('embeddings: refusals and failures', async () => {
         const visitor = await servers.open();
-        expect((await visitor.same({ path: embed, json: { items: ['a'] } }, 400)).text).toBe('Bad Request');
+        expect(
+            (
+                await visitor.same(
+                    { path: embed, json: { items: ['a'] }, schemaIssue: 'body.server (expected string)' },
+                    400,
+                )
+            ).text,
+        ).toBe('Bad Request');
         await visitor.same({ path: embed, json: { server: '', items: ['a'] } }, 400);
         expect(await servers.pair.sameOutbound()).toEqual([]);
 
@@ -85,7 +92,10 @@ describe('KoboldCpp: embeddings', () => {
 
         // An address that is not one, and one that is not a text.
         await visitor.same({ path: embed, json: { server: 'not an address', items: ['a'] } }, 500);
-        await visitor.same({ path: embed, json: { server: 5001, items: ['a'] } }, 500);
+        await visitor.same(
+            { path: embed, json: { server: 5001, items: ['a'] }, schemaIssue: 'body.server (expected string)' },
+            500,
+        );
         expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 });

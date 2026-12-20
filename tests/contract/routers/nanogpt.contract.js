@@ -224,7 +224,8 @@ describe('NanoGPT: the credits of an account and the providers of a model', () =
         expect(await asked()).toEqual(['GET https://nano-gpt.com/api/models/7/providers answered']);
 
         for (const json of [{}, { model: '' }, { model: 0 }, { model: null }]) {
-            const refused = await visitor.same({ path: providers, json }, 400);
+            const schemaIssue = json.model == null ? 'body.model (invalid type)' : undefined;
+            const refused = await visitor.same({ path: providers, json, schemaIssue }, 400);
             expect(refused.json).toEqual(none);
             expect(refused.headers['content-type']).toEqual(['application/json; charset=utf-8']);
         }
