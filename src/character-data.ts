@@ -21,8 +21,6 @@ type Character = Pick<
     | 'scenario'
     | 'first_mes'
     | 'mes_example'
-    | 'talkativeness'
-    | 'fav'
     | 'creator'
     | 'tags'
     | 'depth_prompt_prompt'
@@ -30,6 +28,9 @@ type Character = Pick<
     | 'depth_prompt_role'
 > &
     Record<string, unknown> & {
+        // V2 cards can copy arbitrary extension values into these legacy fields.
+        fav?: unknown;
+        talkativeness?: unknown;
         json_data?: string;
         name?: string;
         spec?: string;
@@ -43,6 +44,8 @@ type Character = Pick<
         chat_size?: number;
         data_size?: number;
     };
+
+type LegacyCharacter = Character & Pick<CharacterForm, 'fav' | 'talkativeness'> & { spec?: undefined };
 
 function calculateChatSize(charDir: string) {
     let chatSize = 0;
@@ -131,7 +134,11 @@ export async function processCharacter(
 }
 
 /** For legacy cards, fill in a missing creation date unless the caller will supply the file date. */
-export function getCharaCardV2(card: Character, directories: UserDirectoryList, hoistDate = true) {
+export function getCharaCardV2(
+    card: LegacyCharacter | (Character & { spec: string }),
+    directories: UserDirectoryList,
+    hoistDate = true,
+) {
     if (card.spec !== undefined) return readFromV2(card);
 
     const converted = convertToV2(card, directories);
@@ -139,7 +146,7 @@ export function getCharaCardV2(card: Character, directories: UserDirectoryList, 
     return converted;
 }
 
-export function convertToV2(char: Character, directories: UserDirectoryList) {
+export function convertToV2(char: LegacyCharacter, directories: UserDirectoryList) {
     // Simulate incoming data from frontend form
     const result = charaFormatData(
         {
@@ -231,6 +238,9 @@ export function charaFormatData(data: Partial<CharacterForm>, directories: UserD
     const char = tryParse<Character>(data.json_data) || {};
     _.unset(char, 'json_data');
 
+    // Multipart fields are strings. JSON can also send booleans and numbers.
+    const fav = data.fav === true || data.fav == 'true';
+    const talkativeness = data.talkativeness === 0 ? 0 : data.talkativeness || 0.5;
     const greetings = data.alternate_greetings;
     const alternateGreetings = typeof greetings === 'string' ? [greetings] : Array.isArray(greetings) ? greetings : [];
     const tags =
@@ -253,8 +263,8 @@ export function charaFormatData(data: Partial<CharacterForm>, directories: UserD
     _.set(char, 'creatorcomment', data.creator_notes || '');
     _.set(char, 'avatar', 'none');
     _.set(char, 'chat', data.ch_name + ' - ' + humanizedDateTime());
-    _.set(char, 'talkativeness', data.talkativeness || 0.5);
-    _.set(char, 'fav', data.fav == 'true');
+    _.set(char, 'talkativeness', talkativeness);
+    _.set(char, 'fav', fav);
     _.set(char, 'tags', tags);
 
     // Spec V2 fields
@@ -277,8 +287,8 @@ export function charaFormatData(data: Partial<CharacterForm>, directories: UserD
     _.set(char, 'data.alternate_greetings', alternateGreetings);
 
     // ST extension fields to V2 object
-    _.set(char, 'data.extensions.talkativeness', data.talkativeness || 0.5);
-    _.set(char, 'data.extensions.fav', data.fav == 'true');
+    _.set(char, 'data.extensions.talkativeness', talkativeness);
+    _.set(char, 'data.extensions.fav', fav);
     _.set(char, 'data.extensions.world', data.world || '');
 
     // Spec extension: depth prompt
