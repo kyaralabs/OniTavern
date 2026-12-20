@@ -128,6 +128,34 @@ describe('character filenames', () => {
     /** @returns {string[]} The files in the chats folder of a name */
     const chatFolder = (/** @type {string} */ name) => fs.readdirSync(path.join(userDir, 'chats', name)).sort();
 
+    test.each(['..png', 'Mira..png'])('deleting %s cannot remove other characters’ chats', async (avatar_url) => {
+        const card = path.join(userDir, 'characters', avatar_url);
+        fs.copyFileSync(path.join(userDir, 'characters', 'Bram.png'), card);
+        const mira = chatFolder('Mira');
+
+        const remove = (/** @type {boolean} */ delete_chats) =>
+            api.post('/api/characters/delete', { avatar_url, delete_chats });
+        expect((await remove(true)).status).toBe(403);
+        expect(fs.existsSync(card)).toBe(true);
+        expect((await remove(false)).status).toBe(200);
+        expect(fs.existsSync(card)).toBe(false);
+        expect(chatFolder('Mira')).toEqual(mira);
+    });
+
+    test.each([
+        ['..png', 'Ada'],
+        ['Mira.png', 'M.pngira'],
+    ])('renaming %s to %s refuses an unsafe or mismatched chat folder before writing', async (avatar_url, new_name) => {
+        const folder = path.join(userDir, 'characters');
+        if (avatar_url === '..png') fs.copyFileSync(path.join(folder, 'Bram.png'), path.join(folder, avatar_url));
+        const mira = chatFolder('Mira');
+        const response = await api.post('/api/characters/rename', { avatar_url, new_name });
+        expect(response.status).toBe(403);
+        expect(fs.existsSync(path.join(folder, avatar_url))).toBe(true);
+        expect(fs.existsSync(path.join(folder, `${new_name}.png`))).toBe(false);
+        expect(chatFolder('Mira')).toEqual(mira);
+    });
+
     /** Deletes Vela and keeps her chats, as the app does when the user chooses to keep them. */
     async function deleteVelaKeepingChats() {
         const response = await api.post('/api/characters/delete', { avatar_url: 'Vela.png', delete_chats: false });

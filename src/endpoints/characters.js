@@ -73,6 +73,16 @@ router.post(
     }),
 );
 
+/**
+ * Chat lookups strip the first .png. Only move or remove a folder when that
+ * gives the exact card stem and filename cleanup would leave it unchanged.
+ * @param {string} avatar
+ */
+function chatFolderForChange(avatar) {
+    const folder = avatar.replace('.png', '');
+    return folder && `${folder}.png` === avatar && sanitize(folder) === folder ? folder : null;
+}
+
 router.post(
     '/rename',
     validateAvatarUrl,
@@ -99,18 +109,18 @@ router.post(
                 return sendStatus(c, 400);
             }
 
-            const oldInternalName = path.parse(oldAvatarName).name;
+            const oldAvatarPath = path.join(user.directories.characters, oldAvatarName);
+            const rawOldData = await readCharacterData(oldAvatarPath);
+            const oldInternalName = chatFolderForChange(oldAvatarName);
+            if (!oldInternalName) return sendStatus(c, 403);
             const newInternalName = await getPngName(newName, user.directories, { freeChats: true });
             const newAvatarName = `${newInternalName}.png`;
-
-            const oldAvatarPath = path.join(user.directories.characters, oldAvatarName);
+            if (!chatFolderForChange(newAvatarName)) return sendStatus(c, 403);
 
             const oldChatsPath = path.join(user.directories.chats, oldInternalName);
             const newChatsPath = path.join(user.directories.chats, newInternalName);
 
-            // Read old file, replace name in it
-            const rawOldData = await readCharacterData(oldAvatarPath);
-
+            // Replace the name in the card.
             const oldData = getCharaCardV2(JSON.parse(rawOldData), user.directories);
             _.set(oldData, 'data.name', newName);
             _.set(oldData, 'name', newName);
@@ -453,19 +463,16 @@ router.post(
             return sendStatus(c, 400);
         }
 
+        const chatFolder = body.delete_chats == true ? chatFolderForChange(body.avatar_url) : undefined;
+        if (chatFolder === null) return sendStatus(c, 403);
+
         fs.unlinkSync(avatarPath);
         diskCache.schedulePruning();
         invalidateThumbnail(directories, 'avatar', body.avatar_url);
-        const chatFolder = body.avatar_url.replace('.png', '');
 
-        if (!chatFolder.length) {
-            console.error('Malicious dirname prevented');
-            return sendStatus(c, 403);
-        }
-
-        if (body.delete_chats == true) {
+        if (chatFolder) {
             try {
-                await fs.promises.rm(path.join(directories.chats, sanitize(chatFolder)), {
+                await fs.promises.rm(path.join(directories.chats, chatFolder), {
                     recursive: true,
                     force: true,
                 });
