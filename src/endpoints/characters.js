@@ -109,20 +109,18 @@ router.post(
                 return sendStatus(c, 400);
             }
 
+            const oldAvatarPath = path.join(user.directories.characters, oldAvatarName);
+            const rawOldData = await readCharacterData(oldAvatarPath);
             const oldInternalName = chatFolderForChange(oldAvatarName);
             if (!oldInternalName) return sendStatus(c, 403);
             const newInternalName = await getPngName(newName, user.directories, { freeChats: true });
             const newAvatarName = `${newInternalName}.png`;
             if (!chatFolderForChange(newAvatarName)) return sendStatus(c, 403);
 
-            const oldAvatarPath = path.join(user.directories.characters, oldAvatarName);
-
             const oldChatsPath = path.join(user.directories.chats, oldInternalName);
             const newChatsPath = path.join(user.directories.chats, newInternalName);
 
-            // Read old file, replace name in it
-            const rawOldData = await readCharacterData(oldAvatarPath);
-
+            // Replace the name in the card.
             const oldData = getCharaCardV2(JSON.parse(rawOldData), user.directories);
             _.set(oldData, 'data.name', newName);
             _.set(oldData, 'name', newName);

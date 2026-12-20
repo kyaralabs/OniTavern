@@ -147,7 +147,7 @@ describe('character filenames', () => {
         ['Mira.png', 'M.pngira'],
     ])('renaming %s to %s refuses an unsafe or mismatched chat folder before writing', async (avatar_url, new_name) => {
         const folder = path.join(userDir, 'characters');
-        fs.copyFileSync(path.join(folder, 'Bram.png'), path.join(folder, '..png'));
+        if (avatar_url === '..png') fs.copyFileSync(path.join(folder, 'Bram.png'), path.join(folder, avatar_url));
         const mira = chatFolder('Mira');
         const response = await api.post('/api/characters/rename', { avatar_url, new_name });
         expect(response.status).toBe(403);
