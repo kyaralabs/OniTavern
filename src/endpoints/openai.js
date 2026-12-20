@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 
 import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.js';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
-import { setAdditionalHeadersByType } from '../additional-headers.js';
+import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 import {
     AIMLAPI_HEADERS,
