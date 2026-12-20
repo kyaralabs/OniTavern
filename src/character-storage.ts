@@ -9,7 +9,7 @@ import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { parse, write, writeIfServerEncoded } from './character-card-parser.ts';
 import { toCardPicture } from './images.ts';
 import type { Visitor } from './routing.js';
-import { getUserDirectories, type UserDirectoryList } from './users.ts';
+import { getUserDirectoriesList, type UserDirectoryList } from './users.ts';
 import { getConfigValue, MemoryLimitedMap } from './util.ts';
 
 // With 100 MB limit it would take roughly 3000 characters to reach this limit
@@ -25,8 +25,11 @@ class DiskCache {
     #instance?: storage.LocalStorage;
     #syncInterval?: NodeJS.Timeout;
 
-    /** User handles queued for synchronization. */
-    readonly syncQueue = new Set<string>();
+    #needsPruning = false;
+
+    schedulePruning() {
+        if (useDiskCache) this.#needsPruning = true;
+    }
 
     get cachePath() {
         return path.join(globalThis.DATA_ROOT, '_cache', 'characters');
@@ -34,14 +37,10 @@ class DiskCache {
 
     async #syncCacheEntries() {
         try {
-            if (!useDiskCache || this.syncQueue.size === 0) {
-                return;
-            }
-
-            const directories = [...this.syncQueue].map(getUserDirectories);
-            this.syncQueue.clear();
-
-            await this.verify(directories);
+            if (!this.#needsPruning) return;
+            this.#needsPruning = false;
+            // All users share one cache. A change to one user's card must not evict other users' entries.
+            await this.verify(await getUserDirectoriesList());
         } catch (error) {
             console.error('Error while synchronizing cache entries:', error);
         }
@@ -74,19 +73,26 @@ class DiskCache {
             }
 
             const cache = await this.instance();
-            const validKeys = new Set<string>();
-            for (const dir of directoriesList) {
-                const files = fs.readdirSync(dir.characters, { withFileTypes: true });
-                for (const file of files.filter((f) => f.isFile() && path.extname(f.name) === '.png')) {
-                    const filePath = path.join(dir.characters, file.name);
-                    const cacheKey = getCacheKey(filePath);
-                    validKeys.add(path.parse(cache.getDatumPath(cacheKey)).base);
+            const characterDirs = new Set(directoriesList.map((dir) => dir.characters));
+            const currentFiles = new Set<string>();
+            for (const dir of characterDirs) {
+                for (const name of fs.readdirSync(dir)) {
+                    if (path.extname(name).toLowerCase() !== '.png') continue;
+                    const file = path.join(dir, name);
+                    const stat = fs.statSync(file, { throwIfNoEntry: false });
+                    if (stat?.isFile()) currentFiles.add(cache.getDatumPath(getCacheKey(file, stat)));
                 }
             }
-            for (const key of fs.readdirSync(this.cachePath)) {
-                if (!validKeys.has(key)) {
-                    await cache.removeItem(key);
-                }
+            // removeItem expects the original key, not the digest that node-persist uses as the filename.
+            for (const file of fs.readdirSync(this.cachePath, { withFileTypes: true })) {
+                if (!file.isFile() || !/^[a-f0-9]{64}$/.test(file.name)) continue;
+                const filename = path.join(this.cachePath, file.name);
+                if (currentFiles.has(filename)) continue;
+                const record = await cache.readFile(filename);
+                if (typeof record === 'string' || typeof record.key !== 'string') continue;
+                const { key } = record;
+                if (!characterDirs.has(path.dirname(key)) || !/\.png--?\d+(?:\.\d+)?$/i.test(key)) continue;
+                if (cache.getDatumPath(key) === filename) await cache.removeItem(key);
             }
         } catch (error) {
             console.error('Error while verifying disk cache:', error);
@@ -102,13 +108,8 @@ class DiskCache {
 
 export const diskCache = new DiskCache();
 
-function getCacheKey(inputFile: string) {
-    if (fs.existsSync(inputFile)) {
-        const stat = fs.statSync(inputFile);
-        return `${inputFile}-${stat.mtimeMs}`;
-    }
-
-    return inputFile;
+function getCacheKey(inputFile: string, stat = fs.statSync(inputFile, { throwIfNoEntry: false })) {
+    return stat ? `${inputFile}-${stat.mtimeMs}` : inputFile;
 }
 
 /** Read card metadata from the memory cache, disk cache or PNG, in that order. */
@@ -161,7 +162,6 @@ export async function writeCharacterData(
                 break;
             }
         }
-        if (useDiskCache) diskCache.syncQueue.add(user.profile.handle);
     }
 
     /** Reads the new picture and makes the picture of the card from it. */
@@ -205,6 +205,7 @@ export async function writeCharacterData(
     const outputImagePath = path.join(user.directories.characters, `${outputFile}.png`);
 
     writeFileAtomicSync(outputImagePath, outputImage);
+    diskCache.schedulePruning();
 }
 
 /**
