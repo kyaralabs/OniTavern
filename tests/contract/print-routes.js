@@ -70,7 +70,7 @@ process.argv.push('--configPath', path.join(dataRoot, 'config.yaml'), '--browser
 
 // The server hands its app to a listener when everything is registered. Take the app there, and do not listen.
 net.Server.prototype.listen = function () {
-    void import('../../src/server-main.js').then(({ app }) => {
+    void import('../../src/server-main.ts').then(({ app }) => {
         if (mountsOnly) {
             const mounts = new Set(app.routes.map((route) => route.basePath).filter((prefix) => prefix !== '/'));
             fs.writeSync(1, [...mounts].sort().join('\n'));

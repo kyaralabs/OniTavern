@@ -7,7 +7,7 @@ import envPaths from 'env-paths';
 import { color, getConfigValue, stringToBool } from './util.ts';
 import { initConfig } from './config-init.ts';
 
-import type { ServerStartupResult } from './server-startup.js';
+import type { ServerStartupResult } from './server-startup.ts';
 
 export type CommandLineArguments = ReturnType<typeof parseCommandLine>;
 
