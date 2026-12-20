@@ -28,7 +28,7 @@ import {
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { read, write } from '../character-card-parser.ts';
 import { readWorldInfoFile } from './worldinfo.ts';
-import { readCharacterData, writeCharacterData } from '../character-storage.ts';
+import { diskCache, readCharacterData, writeCharacterData } from '../character-storage.ts';
 import { invalidateThumbnail } from './thumbnails.ts';
 import { importRisuSprites } from './sprites.ts';
 import { getChatInfo } from './chats.ts';
@@ -1223,6 +1223,7 @@ router.post(
         }
 
         fs.unlinkSync(avatarPath);
+        diskCache.schedulePruning();
         invalidateThumbnail(directories, 'avatar', body.avatar_url);
         const chatFolder = body.avatar_url.replace('.png', '');
 
