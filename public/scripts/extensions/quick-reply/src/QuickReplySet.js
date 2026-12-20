@@ -423,7 +423,7 @@ export class QuickReplySet {
         const response = await fetch('/api/quick-replies/delete', {
             method: 'POST',
             headers: getRequestHeaders(),
-            body: JSON.stringify(this),
+            body: JSON.stringify({ name: this.name }),
         });
 
         if (response.ok) {
