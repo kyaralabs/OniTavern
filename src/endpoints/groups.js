@@ -29,7 +29,7 @@ function warnOnGroupMetadata(groupData) {
 
 /**
  * Migrates group metadata to include chat metadata for each group chat instead of the group itself.
- * @param {import('../users.js').UserDirectoryList[]} userDirectories Listing of all users' directories
+ * @param {import('../users.ts').UserDirectoryList[]} userDirectories Listing of all users' directories
  */
 export async function migrateGroupChatsMetadataFormat(userDirectories) {
     for (const userDirs of userDirectories) {

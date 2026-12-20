@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { UserDirectoryList } from './users.js';
+import type { UserDirectoryList } from './users.ts';
 import { SETTINGS_FILE } from './constants.ts';
 import { generateTimestamp, removeOldBackups } from './util.ts';
 

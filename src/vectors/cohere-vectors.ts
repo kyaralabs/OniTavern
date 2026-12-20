@@ -1,5 +1,5 @@
 import fetch from 'node-fetch';
-import type { UserDirectoryList } from '../users.js';
+import type { UserDirectoryList } from '../users.ts';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.js';
 
 /** Use search_query for searches and search_document when indexing texts. */

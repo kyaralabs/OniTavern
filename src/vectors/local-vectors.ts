@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 import urlJoin from 'url-join';
 import { orderedEmbeddings } from './embeddings.ts';
-import type { UserDirectoryList } from '../users.js';
+import type { UserDirectoryList } from '../users.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { trimV1 } from '../util.ts';
 

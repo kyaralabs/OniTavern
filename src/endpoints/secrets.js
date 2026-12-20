@@ -134,7 +134,7 @@ export const allowKeysExposure = !!getConfigValue('allowKeysExposure', false, 'b
  */
 export class SecretManager {
     /**
-     * @param {import('../users.js').UserDirectoryList} directories
+     * @param {import('../users.ts').UserDirectoryList} directories
      */
     constructor(directories) {
         this.directories = directories;
@@ -584,7 +584,7 @@ export class SecretManager {
 //#region Backwards compatibility
 /**
  * Writes a secret to the secrets file
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {string} key Secret key
  * @param {string} value Secret value
  */
@@ -594,7 +594,7 @@ export function writeSecret(directories, key, value) {
 
 /**
  * Reads a secret from the secrets file
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @param {string} key Secret key
  * @param {string?} id Secret ID (optional)
  * @returns {string} Secret value
@@ -605,7 +605,7 @@ export function readSecret(directories, key, id = null) {
 
 /**
  * Reads all secrets from the secrets file
- * @param {import('../users.js').UserDirectoryList} directories User directories
+ * @param {import('../users.ts').UserDirectoryList} directories User directories
  * @returns {Record<string, string>} Secrets
  */
 export function getAllSecrets(directories) {
@@ -630,7 +630,7 @@ export function getAllSecrets(directories) {
 /**
  * Deletes the saved secrets of APIs that are no longer supported for all user directories, after giving their Text Completion keys to the Custom source.
  * Run it after {@link migrateFlatSecrets}.
- * @param {import('../users.js').UserDirectoryList[]} directoriesList User directories
+ * @param {import('../users.ts').UserDirectoryList[]} directoriesList User directories
  */
 export function deleteRemovedSecrets(directoriesList) {
     for (const directories of directoriesList) {
@@ -645,7 +645,7 @@ export function deleteRemovedSecrets(directoriesList) {
 
 /**
  * Migrates legacy flat secrets format to the new format for all user directories
- * @param {import('../users.js').UserDirectoryList[]} directoriesList User directories
+ * @param {import('../users.ts').UserDirectoryList[]} directoriesList User directories
  */
 export function migrateFlatSecrets(directoriesList) {
     for (const directories of directoriesList) {

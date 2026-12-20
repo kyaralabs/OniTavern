@@ -4,10 +4,9 @@
  */
 import { Buffer } from 'node:buffer';
 import path from 'node:path';
-import storage from 'node-persist';
 import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { type Middleware, page, statusPage } from '../routing.js';
-import { type User, getAllUserHandles, toKey, getPasswordHash } from '../users.js';
+import { getUserAccount, getAllUserHandles, getPasswordHash } from '../users.ts';
 import { getConfigValue, safeReadFileSync } from '../util.ts';
 import { getIpAddress, retryAfter } from '../http-common.ts';
 
@@ -64,7 +63,7 @@ const basicAuthMiddleware: Middleware = async function (c, next) {
             const userHandles = await getAllUserHandles();
             for (const userHandle of userHandles) {
                 if (username === userHandle) {
-                    const user: User | undefined = await storage.getItem(toKey(userHandle));
+                    const user = await getUserAccount(userHandle);
                     if (
                         user &&
                         user.enabled &&

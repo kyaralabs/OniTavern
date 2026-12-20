@@ -1,5 +1,5 @@
 import fetch from 'node-fetch';
-import type { UserDirectoryList } from '../users.js';
+import type { UserDirectoryList } from '../users.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { TEXTGEN_TYPES } from '../constants.ts';
 

@@ -59,7 +59,7 @@ import {
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
 import { readSecret, SECRET_KEYS } from '../secrets.js';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.js';
-import { getCookieSecret } from '../../users.js';
+import { getCookieSecret } from '../../users.ts';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.js';
 
 const API_OPENAI = 'https://api.openai.com/v1';

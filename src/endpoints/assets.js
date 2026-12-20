@@ -94,7 +94,7 @@ function listFolder(folder) {
     return fs.readdirSync(folder).filter((filename) => filename !== '.placeholder');
 }
 
-/** @param {import('../users.js').UserDirectoryList} directories */
+/** @param {import('../users.ts').UserDirectoryList} directories */
 function listAssets({ assets, root }) {
     const output = {};
     try {

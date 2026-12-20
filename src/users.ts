@@ -10,6 +10,7 @@ import { Buffer } from 'node:buffer';
 import contentDisposition from 'content-disposition';
 import storage from 'node-persist';
 import mime from 'mime-types';
+import type { Next } from 'hono';
 import { routePath } from 'hono/route';
 import { ZipArchive } from 'archiver';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
@@ -32,7 +33,17 @@ import {
     isPathUnderParent,
     setPermissionsSync,
 } from './util.ts';
-import { decodeParam, queryOf, redirect, requestPath, sendFile, statusPage } from './routing.js';
+import {
+    type Context,
+    type Incoming,
+    type Middleware,
+    decodeParam,
+    queryOf,
+    redirect,
+    requestPath,
+    sendFile,
+    statusPage,
+} from './routing.js';
 import { allowKeysExposure, SECRETS_FILE } from './endpoints/secrets.js';
 import { serverDirectory } from './server-directory.ts';
 import { filterValidIpPatterns, getIpFromRequest } from './http-common.ts';
@@ -49,61 +60,48 @@ const TRUSTED_PROXIES = filterValidIpPatterns(
         `${color.red('Warning')}: Ignoring invalid sso.trustedProxies entry ${color.yellow(entry)} - ${message}`,
 );
 
-/**
- * Cache for user directories.
- * @type {Map<string, UserDirectoryList>}
- */
-const DIRECTORIES_CACHE = new Map();
+/** Cache for user directories. */
+const DIRECTORIES_CACHE = new Map<string, UserDirectoryList>();
 const PUBLIC_USER_AVATAR = '/img/default-user.png';
 const COOKIE_SECRET_PATH = 'cookie-secret.txt';
 
-const STORAGE_KEYS = {
-    /**
-     * @deprecated Read from COOKIE_SECRET_PATH in DATA_ROOT instead.
-     */
-    cookieSecret: 'cookieSecret',
+export type User = {
+    /** The user's short handle. Used for directories and other references */
+    handle: string;
+    /** The user's name. Displayed in the UI */
+    name: string;
+    /** The timestamp when the user was created */
+    created: number;
+    /** Scrypt hash of the user's password */
+    password: string;
+    /** Salt used for hashing the password */
+    salt: string;
+    /** Whether the user is enabled */
+    enabled: boolean;
+    /** Whether the user is an admin (can manage other users) */
+    admin: boolean;
 };
 
-/**
- * @typedef {Object} User
- * @property {string} handle - The user's short handle. Used for directories and other references
- * @property {string} name - The user's name. Displayed in the UI
- * @property {number} created - The timestamp when the user was created
- * @property {string} password - Scrypt hash of the user's password
- * @property {string} salt - Salt used for hashing the password
- * @property {boolean} enabled - Whether the user is enabled
- * @property {boolean} admin - Whether the user is an admin (can manage other users)
- */
+/** Public account information. Only the admin view includes privileges and status. */
+export type UserViewModel = Pick<User, 'handle' | 'name' | 'created'> &
+    Partial<Pick<User, 'admin' | 'enabled'>> & {
+        avatar: string;
+        /** Whether the user is password protected. */
+        password: boolean;
+    };
 
-/**
- * @typedef {Object} UserViewModel
- * @property {string} handle - The user's short handle. Used for directories and other references
- * @property {string} name - The user's name. Displayed in the UI
- * @property {string} avatar - The user's avatar image
- * @property {boolean} [admin] - Whether the user is an admin (can manage other users)
- * @property {boolean} password - Whether the user is password protected
- * @property {boolean} [enabled] - Whether the user is enabled
- * @property {number} [created] - The timestamp when the user was created
- */
+/** Absolute paths for the signed-in user, keyed by their entries in the directory template. */
+export type UserDirectoryList = Record<keyof typeof USER_DIRECTORY_TEMPLATE, string>;
 
-/**
- * Absolute paths for the signed-in user, keyed by their entries in the directory template.
- * @typedef {Record<keyof typeof USER_DIRECTORY_TEMPLATE, string>} UserDirectoryList
- */
-
-/**
- * Ensures that the content directories exist.
- * @returns {Promise<import('./users.js').UserDirectoryList[]>} - The list of user directories
- */
-export async function ensurePublicDirectoriesExist() {
+/** Ensures that the content directories exist. */
+export async function ensurePublicDirectoriesExist(): Promise<UserDirectoryList[]> {
     for (const dir of Object.values(PUBLIC_DIRECTORIES)) {
         if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true });
         }
     }
 
-    const userHandles = await getAllUserHandles();
-    const directoriesList = userHandles.map((handle) => getUserDirectories(handle));
+    const directoriesList = await getUserDirectoriesList();
     for (const userDirectories of directoriesList) {
         for (const dir of Object.values(userDirectories)) {
             if (!fs.existsSync(dir)) {
@@ -114,12 +112,8 @@ export async function ensurePublicDirectoriesExist() {
     return directoriesList;
 }
 
-/**
- * Prints an error message and exits the process if necessary
- * @param {string} message The error message to print
- * @returns {void}
- */
-function logSecurityAlert(message) {
+/** Prints an error message and exits the process if necessary */
+function logSecurityAlert(message: string): void {
     const { basicAuthMode, whitelistMode } = globalThis.COMMAND_LINE_ARGS;
     if (basicAuthMode || whitelistMode) return; // safe!
     console.error(color.red(message));
@@ -130,11 +124,8 @@ function logSecurityAlert(message) {
     process.exit(1);
 }
 
-/**
- * Verifies the security settings and prints warnings if necessary
- * @returns {Promise<void>}
- */
-export async function verifySecuritySettings() {
+/** Verifies the security settings and prints warnings if necessary */
+export async function verifySecuritySettings(): Promise<void> {
     const { listen, basicAuthMode } = globalThis.COMMAND_LINE_ARGS;
 
     // Skip all security checks as listen is set to false
@@ -148,8 +139,8 @@ export async function verifySecuritySettings() {
         );
     }
 
-    const users = await getAllEnabledUsers();
-    const unprotectedUsers = users.filter((x) => !x.password);
+    const users = ENABLE_ACCOUNTS ? await readUserAccounts() : [];
+    const unprotectedUsers = users.filter((user) => user.enabled && !user.password);
     const unprotectedAdminUsers = unprotectedUsers.filter((x) => x.admin);
 
     if (unprotectedUsers.length > 0) {
@@ -171,14 +162,13 @@ export async function verifySecuritySettings() {
     }
 
     if (basicAuthMode) {
-        const perUserBasicAuth = getConfigValue('perUserBasicAuth', false, 'boolean');
-        if (perUserBasicAuth && !ENABLE_ACCOUNTS) {
+        if (PER_USER_BASIC_AUTH && !ENABLE_ACCOUNTS) {
             console.error(
                 color.red(
                     'Per-user basic authentication is enabled, but user accounts are disabled. This configuration may be insecure.',
                 ),
             );
-        } else if (!perUserBasicAuth) {
+        } else if (!PER_USER_BASIC_AUTH) {
             const basicAuthUserName = getConfigValue('basicAuthUser.username', '');
             const basicAuthUserPassword = getConfigValue('basicAuthUser.password', '');
             if (!basicAuthUserName || !basicAuthUserPassword) {
@@ -211,14 +201,10 @@ export function cleanUploads() {
     }
 }
 
-/**
- * Gets a list of all user directories.
- * @returns {Promise<import('./users.js').UserDirectoryList[]>} - The list of user directories
- */
-export async function getUserDirectoriesList() {
+/** Gets a list of all user directories. */
+export async function getUserDirectoriesList(): Promise<UserDirectoryList[]> {
     const userHandles = await getAllUserHandles();
-    const directoriesList = userHandles.map((handle) => getUserDirectories(handle));
-    return directoriesList;
+    return userHandles.map(getUserDirectories);
 }
 
 /**
@@ -227,7 +213,7 @@ export async function getUserDirectoriesList() {
 export async function migrateUserData() {
     const publicDirectory = path.join(process.cwd(), 'public');
 
-    // No need to migrate if the characters directory doesn't exists
+    // No need to migrate if the characters directory doesn't exist
     if (!fs.existsSync(path.join(publicDirectory, 'characters'))) {
         return;
     }
@@ -345,7 +331,7 @@ export async function migrateUserData() {
         fs.mkdirSync(backupDirectory, { recursive: true });
     }
 
-    const errors = [];
+    const errors: string[] = [];
 
     for (const migration of dataMigrationMap) {
         console.log(`Migrating ${migration.old} to ${migration.new}...`);
@@ -356,27 +342,18 @@ export async function migrateUserData() {
                 continue;
             }
 
-            if (migration.file) {
-                // Copy the file to the new location
-                fs.cpSync(migration.old, migration.new, { force: true });
-                // Move the file to the backup location
-                fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
-                    recursive: true,
-                    force: true,
-                });
-                fs.rmSync(migration.old, { recursive: true, force: true });
-            } else {
-                // Copy the directory to the new location
-                fs.cpSync(migration.old, migration.new, { recursive: true, force: true });
-                // Move the directory to the backup location
-                fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
-                    recursive: true,
-                    force: true,
-                });
-                fs.rmSync(migration.old, { recursive: true, force: true });
-            }
+            fs.cpSync(migration.old, migration.new, { recursive: !migration.file, force: true });
+            // Keep the original in the dated backup before removing it from public.
+            fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
+                recursive: true,
+                force: true,
+            });
+            fs.rmSync(migration.old, { recursive: true, force: true });
         } catch (error) {
-            console.error(color.red(`Error migrating ${migration.old} to ${migration.new}:`), error.message);
+            console.error(
+                color.red(`Error migrating ${migration.old} to ${migration.new}:`),
+                error instanceof Error ? error.message : String(error),
+            );
             errors.push(migration.old);
         }
     }
@@ -431,30 +408,18 @@ export async function migratePublicOverrides() {
     }
 }
 
-/**
- * Converts a user handle to a storage key.
- * @param {string} handle User handle
- * @returns {string} The key for the user storage
- */
-export function toKey(handle) {
+/** Converts a user handle to a storage key. */
+export function toKey(handle: string): string {
     return `${KEY_PREFIX}${handle}`;
 }
 
-/**
- * Converts a user handle to a storage key for avatars.
- * @param {string} handle User handle
- * @returns {string} The key for the avatar storage
- */
-export function toAvatarKey(handle) {
+/** Converts a user handle to a storage key for avatars. */
+export function toAvatarKey(handle: string): string {
     return `${AVATAR_PREFIX}${handle}`;
 }
 
-/**
- * Initializes the user storage.
- * @param {string} dataRoot The root directory for user data
- * @returns {Promise<void>}
- */
-export async function initUserStorage(dataRoot) {
+/** Initializes the user storage. */
+export async function initUserStorage(dataRoot: string): Promise<void> {
     console.log('Using data root:', color.green(dataRoot));
     await storage.init({
         dir: path.join(dataRoot, '_storage'),
@@ -470,12 +435,8 @@ export async function initUserStorage(dataRoot) {
     }
 }
 
-/**
- * Get the cookie secret from the config. If it doesn't exist, generate a new one.
- * @param {string} dataRoot The root directory for user data
- * @returns {string} The cookie secret
- */
-export function getCookieSecret(dataRoot) {
+/** Get the cookie secret from the config. If it doesn't exist, generate a new one. */
+export function getCookieSecret(dataRoot: string): string {
     const cookieSecretPath = path.join(dataRoot, COOKIE_SECRET_PATH);
 
     if (fs.existsSync(cookieSecretPath)) {
@@ -485,7 +446,8 @@ export function getCookieSecret(dataRoot) {
         }
     }
 
-    const oldSecret = getConfigValue(STORAGE_KEYS.cookieSecret, '');
+    // Legacy installations stored the secret in config.yaml.
+    const oldSecret = getConfigValue('cookieSecret', '');
     if (oldSecret) {
         console.log('Migrating cookie secret from config.yaml...');
         writeFileAtomicSync(cookieSecretPath, oldSecret, { encoding: 'utf8' });
@@ -498,19 +460,13 @@ export function getCookieSecret(dataRoot) {
     return secret;
 }
 
-/**
- * Generates a random password salt.
- * @returns {string} The password salt
- */
-export function getPasswordSalt() {
+/** Generates a random password salt. */
+export function getPasswordSalt(): string {
     return crypto.randomBytes(16).toString('base64');
 }
 
-/**
- * Get the session name for the current server.
- * @returns {string} The session name
- */
-export function getCookieSessionName() {
+/** Get the session name for the current server. */
+export function getCookieSessionName(): string {
     // Get server hostname and hash it to generate a session suffix
     const hostname = os.hostname() || 'localhost';
     const suffix = crypto.createHash('sha256').update(hostname).digest('hex').slice(0, 8);
@@ -536,67 +492,52 @@ export function getSessionCookieAge() {
     return undefined;
 }
 
-/**
- * Hashes a password using scrypt with the provided salt.
- * @param {string} password Password to hash
- * @param {string} salt Salt to use for hashing
- * @returns {string} Hashed password
- */
-export function getPasswordHash(password, salt) {
+/** Hashes a password using scrypt with the provided salt. */
+export function getPasswordHash(password: string, salt: string): string {
     return crypto.scryptSync(password.normalize(), salt, 64).toString('base64');
 }
 
-/**
- * Gets a list of all user handles.
- * @returns {Promise<string[]>} - The list of user handles
- */
-export async function getAllUserHandles() {
+/** Gets a list of all user handles. */
+export async function getAllUserHandles(): Promise<string[]> {
     const keys = await storage.keys((x) => x.key.startsWith(KEY_PREFIX));
-    const handles = keys.map((x) => x.replace(KEY_PREFIX, ''));
-    return handles;
+    return keys.map((key) => key.slice(KEY_PREFIX.length));
 }
 
-/**
- * Gets the directories listing for the provided user.
- * @param {string} handle User handle
- * @returns {UserDirectoryList} User directories
- */
-export function getUserDirectories(handle) {
-    if (DIRECTORIES_CACHE.has(handle)) {
-        const cache = DIRECTORIES_CACHE.get(handle);
-        if (cache) {
-            return cache;
-        }
-    }
+/** Gets the directories listing for the provided user. */
+export function getUserDirectories(handle: string): UserDirectoryList {
+    const cached = DIRECTORIES_CACHE.get(handle);
+    if (cached) return cached;
 
-    const directories = structuredClone(USER_DIRECTORY_TEMPLATE);
-    for (const key in directories) {
+    const directories: UserDirectoryList = { ...USER_DIRECTORY_TEMPLATE };
+    for (const key of Object.keys(USER_DIRECTORY_TEMPLATE) as (keyof UserDirectoryList)[]) {
         directories[key] = path.join(globalThis.DATA_ROOT, handle, USER_DIRECTORY_TEMPLATE[key]);
     }
+
     DIRECTORIES_CACHE.set(handle, directories);
     return directories;
 }
 
-/**
- * Account records in creation order, excluding avatars and other keys in the same store.
- * @returns {Promise<User[]>}
- */
-export async function listUserAccounts() {
-    /** @type {User[]} */
-    const users = await storage.values((entry) => entry.key.startsWith(KEY_PREFIX));
+/** Avatars share the account store but have a different key prefix. */
+function readUserAccounts(): Promise<User[]> {
+    return storage.values((entry) => entry.key.startsWith(KEY_PREFIX));
+}
+
+export function getUserAccount(handle: string): Promise<User | undefined> {
+    return storage.getItem(toKey(handle));
+}
+
+/** Account records in creation order. */
+export async function listUserAccounts(): Promise<User[]> {
+    const users = await readUserAccounts();
     return users.sort((a, b) => (a.created ?? 0) - (b.created ?? 0));
 }
 
-/**
- * Gets the avatar URL for the provided user.
- * @param {string} handle User handle
- * @returns {Promise<string>} User avatar URL
- */
-export async function getUserAvatar(handle) {
+/** Gets the avatar URL for the provided user. */
+export async function getUserAvatar(handle: string): Promise<string> {
     try {
         // Check if the user has a custom avatar
         const avatarKey = toAvatarKey(handle);
-        const avatar = await storage.getItem(avatarKey);
+        const avatar: string | undefined = await storage.getItem(avatarKey);
 
         if (avatar) {
             return avatar;
@@ -605,7 +546,11 @@ export async function getUserAvatar(handle) {
         // Fallback to reading from files if custom avatar is not set
         const directory = getUserDirectories(handle);
         const pathToSettings = path.join(directory.root, SETTINGS_FILE);
-        const settings = fs.existsSync(pathToSettings) ? JSON.parse(fs.readFileSync(pathToSettings, 'utf8')) : {};
+        const settings: { power_user?: { default_persona?: string }; user_avatar?: string } = fs.existsSync(
+            pathToSettings,
+        )
+            ? JSON.parse(fs.readFileSync(pathToSettings, 'utf8'))
+            : {};
         const avatarFile = settings?.power_user?.default_persona || settings?.user_avatar;
         if (!avatarFile) {
             return PUBLIC_USER_AVATAR;
@@ -625,21 +570,14 @@ export async function getUserAvatar(handle) {
 
 /**
  * Checks if the user should be redirected to the login page.
- * @param {import('./routing.js').Incoming} request Request object
- * @returns {boolean} Whether the user should be redirected to the login page
+ * @returns Whether the user should be redirected to the login page
  */
-export function shouldRedirectToLogin(request) {
+export function shouldRedirectToLogin(request: Incoming): boolean {
     return ENABLE_ACCOUNTS && !request.user;
 }
 
-/**
- * Tries auto-login if there is only one user and it's not password protected.
- * or another configured method such authlia or basic
- * @param {import('./routing.js').Incoming} request Request object
- * @param {boolean} basicAuthMode If Basic auth mode is enabled
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-export async function tryAutoLogin(request, basicAuthMode) {
+/** Try a single unprotected account, then the configured SSO and basic auth methods. */
+async function tryAutoLogin(request: Incoming, basicAuthMode: boolean): Promise<boolean> {
     if (!ENABLE_ACCOUNTS || request.user || !request.session) {
         return false;
     }
@@ -649,11 +587,13 @@ export async function tryAutoLogin(request, basicAuthMode) {
             return true;
         }
 
-        if (AUTHELIA_AUTH && (await autheliaUserLogin(request))) {
+        // https://www.authelia.com/integration/trusted-header-sso/introduction/
+        if (AUTHELIA_AUTH && (await headerUserLogin(request, 'Remote-User'))) {
             return true;
         }
 
-        if (AUTHENTIK_AUTH && (await authentikUserLogin(request))) {
+        // https://docs.goauthentik.io/add-secure-apps/providers/proxy/forward_auth/
+        if (AUTHENTIK_AUTH && (await headerUserLogin(request, 'X-Authentik-Username'))) {
             return true;
         }
 
@@ -665,19 +605,15 @@ export async function tryAutoLogin(request, basicAuthMode) {
     return false;
 }
 
-/**
- * Tries auto-login if there is only one user and it's not password protected.
- * @param {import('./routing.js').Incoming} request Request object
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-async function singleUserLogin(request) {
+/** Tries auto-login if there is only one user and it's not password protected. */
+async function singleUserLogin(request: Incoming): Promise<boolean> {
     if (!request.session) {
         return false;
     }
 
     const userHandles = await getAllUserHandles();
     if (userHandles.length === 1) {
-        const user = await storage.getItem(toKey(userHandles[0]));
+        const user = await getUserAccount(userHandles[0]);
         if (user && !user.password) {
             request.session.handle = userHandles[0];
             request.session.version = getAccountVersion(user);
@@ -688,40 +624,10 @@ async function singleUserLogin(request) {
 }
 
 /**
- * Attempts auto-login using an Authelia header.
- * https://www.authelia.com/integration/trusted-header-sso/introduction/
- * @param {import('./routing.js').Incoming} request Request object
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-async function autheliaUserLogin(request) {
-    return headerUserLogin(request, 'Remote-User');
-}
-
-/**
- * Attempts auto-login using an Authentik header.
- * https://docs.goauthentik.io/add-secure-apps/providers/proxy/forward_auth/
- * @param {import('./routing.js').Incoming} request Request object
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-async function authentikUserLogin(request) {
-    return headerUserLogin(request, 'X-Authentik-Username');
-}
-
-/**
  * Check if the request can authenticate SSO users based on the trusted proxies configuration and the request's IP address.
- * @param {string} ip The IP address of the request
- * @return {boolean} If the request is from a trusted proxy based on the configuration
+ * @returns If the request is from a trusted proxy based on the configuration
  */
-function isRequestFromTrustedProxy(ip) {
-    if (!Array.isArray(TRUSTED_PROXIES)) {
-        console.warn(
-            color.yellow(
-                'sso.trustedProxies is not an array. Please check your config.yaml. SSO auto-login will not work.',
-            ),
-        );
-        return false;
-    }
-
+function isRequestFromTrustedProxy(ip: string): boolean {
     // Bypass magic value check if the user explicitly configured
     if (TRUSTED_PROXIES.length === 1 && TRUSTED_PROXIES[0] === '*') {
         console.warn(
@@ -753,13 +659,8 @@ function isRequestFromTrustedProxy(ip) {
     return false;
 }
 
-/**
- * Tries auto-login with a given header.
- * @param {import('./routing.js').Incoming} request Request object
- * @param {string} [header='Remote-User'] The header to use for the trusted user
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-async function headerUserLogin(request, header = 'Remote-User') {
+/** Tries auto-login with a given header. */
+async function headerUserLogin(request: Incoming, header: string): Promise<boolean> {
     if (!request.session) {
         return false;
     }
@@ -780,7 +681,7 @@ async function headerUserLogin(request, header = 'Remote-User') {
     const userHandles = await getAllUserHandles();
     for (const userHandle of userHandles) {
         if (remoteUser.toLowerCase() === userHandle) {
-            const user = await storage.getItem(toKey(userHandle));
+            const user = await getUserAccount(userHandle);
             if (user && user.enabled) {
                 request.session.handle = userHandle;
                 request.session.version = getAccountVersion(user);
@@ -791,12 +692,8 @@ async function headerUserLogin(request, header = 'Remote-User') {
     return false;
 }
 
-/**
- * Tries auto-login with basic auth username.
- * @param {import('./routing.js').Incoming} request Request object
- * @returns {Promise<boolean>} Whether auto-login was performed
- */
-async function basicUserLogin(request) {
+/** Tries auto-login with basic auth username. */
+async function basicUserLogin(request: Incoming): Promise<boolean> {
     if (!request.session) {
         return false;
     }
@@ -819,7 +716,7 @@ async function basicUserLogin(request) {
     const userHandles = await getAllUserHandles();
     for (const userHandle of userHandles) {
         if (username === userHandle) {
-            const user = await storage.getItem(toKey(userHandle));
+            const user = await getUserAccount(userHandle);
             // Verify pass again here just to be sure
             if (user && user.enabled && user.password && user.password === getPasswordHash(password, user.salt)) {
                 request.session.handle = userHandle;
@@ -832,14 +729,8 @@ async function basicUserLogin(request) {
     return false;
 }
 
-/**
- * Change or clear a password. Keep the current session valid only when it belongs to this account.
- * @param {string} key Storage key of the account being updated
- * @param {User} user
- * @param {string} password
- * @param {import('./routing.js').Incoming['session']} session
- */
-export async function changeUserPassword(key, user, password, session) {
+/** Change or clear a password. Keep the current session valid only when it belongs to this account. */
+export async function changeUserPassword(key: string, user: User, password: string, session: Incoming['session']) {
     const salt = password ? getPasswordSalt() : '';
     user.password = password ? getPasswordHash(password, salt) : '';
     user.salt = salt;
@@ -850,20 +741,15 @@ export async function changeUserPassword(key, user, password, session) {
     }
 }
 
-/**
- * Gets the account version tag for the provided user.
- * @param {User} user User account object
- * @returns {string} Account version tag
- */
-export function getAccountVersion(user) {
+/** Gets the account version tag for the provided user. */
+export function getAccountVersion(user: User): string {
     return crypto
         .createHash('shake256', { outputLength: 8 })
         .update(JSON.stringify([user.handle, user.password, user.salt]))
         .digest('hex');
 }
 
-/** @type {import('./routing.js').Middleware} */
-export async function setUserDataMiddleware(c, next) {
+export async function setUserDataMiddleware(c: Context, next: Next) {
     const request = c.env.incoming;
     // If user accounts are disabled, use the default user
     if (!ENABLE_ACCOUNTS) {
@@ -871,7 +757,7 @@ export async function setUserDataMiddleware(c, next) {
         const directories = getUserDirectories(handle);
         request.user = {
             profile: DEFAULT_USER,
-            directories: directories,
+            directories,
         };
         return next();
     }
@@ -882,15 +768,12 @@ export async function setUserDataMiddleware(c, next) {
     }
 
     // If user accounts are enabled, get the user from the session
-    let handle = request.session?.handle;
-
-    // If we have the only user and it's not password protected, use it
+    const handle = request.session.handle;
     if (!handle) {
         return next();
     }
 
-    /** @type {User} */
-    const user = await storage.getItem(toKey(handle));
+    const user = await getUserAccount(handle);
 
     if (!user) {
         console.error('User not found:', handle);
@@ -919,7 +802,7 @@ export async function setUserDataMiddleware(c, next) {
     const directories = getUserDirectories(handle);
     request.user = {
         profile: user,
-        directories: directories,
+        directories,
     };
 
     // Touch the session if loading the home page
@@ -930,14 +813,12 @@ export async function setUserDataMiddleware(c, next) {
     return next();
 }
 
-/** @type {import('./routing.js').Middleware} */
-export async function requireLoginMiddleware(c, next) {
+export async function requireLoginMiddleware(c: Context, next: Next) {
     if (!c.env.incoming.user) return statusPage(c, 403);
     await next();
 }
 
-/** @param {import('./routing.js').Context} c */
-export async function loginPageMiddleware(c) {
+export async function loginPageMiddleware(c: Context) {
     const request = c.env.incoming;
     if (!ENABLE_ACCOUNTS) {
         console.log('User accounts are disabled. Redirecting to index page.');
@@ -958,11 +839,7 @@ export async function loginPageMiddleware(c) {
     return sendFile(c, 'login.html', { root: path.join(serverDirectory, 'public') });
 }
 
-/**
- * @param {keyof UserDirectoryList} key Directory of the signed-in user
- * @returns {import('./routing.js').Middleware}
- */
-export function serveUserFile(key) {
+export function serveUserFile(key: keyof UserDirectoryList): Middleware {
     return async (c) => {
         const { incoming, outgoing } = c.env;
         const raw = requestPath(incoming);
@@ -985,11 +862,9 @@ export function serveUserFile(key) {
 
 /**
  * Creates an archive of the user's data root directory.
- * @param {string} handle User handle
- * @param {import('node:http').ServerResponse} response
- * @returns {Promise<void>} Promise that resolves when the archive is created
+ * @returns Promise that resolves when the archive is created
  */
-export async function createBackupArchive(handle, response) {
+export async function createBackupArchive(handle: string, response: import('node:http').ServerResponse): Promise<void> {
     const directories = getUserDirectories(handle);
 
     console.info('Backup requested for', handle);
@@ -1027,28 +902,4 @@ export async function createBackupArchive(handle, response) {
         ignore,
     });
     archive.finalize();
-}
-
-/**
- * Gets all of the users.
- * @returns {Promise<User[]>}
- */
-async function getAllUsers() {
-    if (!ENABLE_ACCOUNTS) {
-        return [];
-    }
-    /**
-     * @type {User[]}
-     */
-    const users = await storage.values();
-    return users;
-}
-
-/**
- * Gets all of the enabled users.
- * @returns {Promise<User[]>}
- */
-export async function getAllEnabledUsers() {
-    const users = await getAllUsers();
-    return users.filter((x) => x.enabled);
 }
