@@ -6,14 +6,11 @@ import sanitize from 'sanitize-filename';
 
 import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.ts';
 import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.ts';
-import { createRouter, decodeParam, getBody, getUser, requestPath, send, sendStatus } from '../routing.js';
+import { type Context, createRouter, decodeParam, getUser, requestPath, send, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 
-/**
- * @param {import('../routing.js').Context} c The request, to `/list/:folder?`
- * @returns {string} The folder that the address names, or an empty text. With its capitals, which the router
- * does not give: it matches the address in lower case.
- */
-function getFolderInAddress(c) {
+/** Read /list/:folder? from the original address to preserve case. The router lowercases it for matching. */
+function getFolderInAddress(c: Context): string {
     const folder = requestPath(c.env.incoming).split('/').filter(Boolean)[3] ?? '';
     return decodeParam(folder);
 }
@@ -26,40 +23,27 @@ export const router = createRouter();
  */
 router.post('/upload', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/images/upload'>(c);
         const { directories } = getUser(c);
-        if (!body) {
-            return send(c, { error: 'No data provided' }, 400);
-        }
-
         const { image, format } = body;
 
         if (!image) {
             return send(c, { error: 'No image data provided' }, 400);
         }
 
-        const validFormat = MEDIA_EXTENSIONS.includes(format);
-        if (!validFormat) {
+        if (!MEDIA_EXTENSIONS.includes(format)) {
             return send(c, { error: 'Invalid image format' }, 400);
         }
 
-        // Constructing filename and path
-        let filename;
         let time = Date.now();
-        if (body.filename) {
-            filename = `${removeFileExtension(body.filename)}.${format}`;
-        } else {
-            filename = `${time}.${format}`;
-        }
-
-        // if character is defined, save to a sub folder for that character
-        let pathToNewFile = path.join(directories.userImages, sanitize(filename));
-        if (body.ch_name) {
-            pathToNewFile = path.join(directories.userImages, sanitize(body.ch_name), sanitize(filename));
-        }
+        const stem = body.filename ? removeFileExtension(body.filename) : time;
+        const directory = body.ch_name
+            ? path.join(directories.userImages, sanitize(body.ch_name))
+            : directories.userImages;
+        let pathToNewFile = path.join(directory, sanitize(`${stem}.${format}`));
 
         fs.mkdirSync(path.dirname(pathToNewFile), { recursive: true });
-        const imageBuffer = new Uint8Array(Buffer.from(image, 'base64'));
+        const imageBuffer = Buffer.from(image, 'base64');
         // A file with no name never replaces one: if its time is taken, by an upload in the same millisecond
         // too, it takes the next free one. A named file replaces the file of that name.
         for (;;) {
@@ -69,7 +53,7 @@ router.post('/upload', async (c) => {
                 });
                 break;
             } catch (error) {
-                if (error.code !== 'EEXIST') {
+                if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'EEXIST') {
                     throw error;
                 }
                 pathToNewFile = path.join(path.dirname(pathToNewFile), `${++time}.${format}`);
@@ -85,7 +69,7 @@ router.post('/upload', async (c) => {
 router.post('/list/:folder?', (c) => {
     const inAddress = getFolderInAddress(c);
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/images/list/:folder?'>(c);
         const { directories } = getUser(c);
         if (inAddress) {
             if (body.folder) {
@@ -93,14 +77,14 @@ router.post('/list/:folder?', (c) => {
             }
 
             console.warn('Deprecated: Use POST /api/images/list with folder in request body');
-            body.folder = inAddress;
         }
 
-        if (!body.folder) {
+        const folder = inAddress || body.folder;
+        if (!folder) {
             return send(c, { error: 'No folder specified' }, 400);
         }
 
-        const directoryPath = path.join(directories.userImages, sanitize(body.folder));
+        const directoryPath = path.join(directories.userImages, sanitize(folder));
         const type = Number(body.type ?? MEDIA_REQUEST_TYPE.IMAGE);
         const sort = body.sortField || 'date';
         const order = body.sortOrder || 'asc';
@@ -109,7 +93,7 @@ router.post('/list/:folder?', (c) => {
             fs.mkdirSync(directoryPath, { recursive: true });
         }
 
-        const images = getImages(directoryPath, sort, type);
+        const images = getImages(directoryPath, sort === 'name' || sort === 'date' ? sort : 'none', type);
         if (order === 'desc') {
             images.reverse();
         }
@@ -141,7 +125,7 @@ router.post('/folders', (c) => {
 
 router.post('/delete', async (c) => {
     try {
-        const body = getBody(c);
+        const body = getBody<'POST /api/images/delete'>(c);
         const { directories, profile } = getUser(c);
         if (!body.path) {
             return send(c, 'No path specified', 400);

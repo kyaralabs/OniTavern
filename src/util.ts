@@ -626,7 +626,7 @@ export function removeOldBackups(
  */
 export function getImages(
     directoryPath: string,
-    sortBy: 'name' | 'date' = 'name',
+    sortBy: 'name' | 'date' | 'none' = 'name',
     type: number = MEDIA_REQUEST_TYPE.IMAGE,
 ): string[] {
     const files = fs

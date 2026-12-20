@@ -2,26 +2,23 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 import { PUBLIC_DIRECTORIES } from '../constants.ts';
-import { createRouter, send, sendStatus } from '../routing.js';
+import { type Middleware, createRouter, send, sendStatus } from '../routing.js';
 import { getConfigValue } from '../util.ts';
 
 export const router = createRouter();
 
-/**
- * Feature flag guard: don't allow calling any of the endpoints if extensions are disabled
- * @type {import('../routing.js').Middleware}
- */
-async function extensionsEnabledFeatureGuard(c, next) {
+/** Hide the extension routes when extensions are disabled. */
+const extensionsEnabledFeatureGuard: Middleware = async (c, next) => {
     if (!getConfigValue('extensions.enabled', true, 'boolean')) {
         return sendStatus(c, 404);
     }
     await next();
-}
+};
 
 router.use(extensionsEnabledFeatureGuard);
 
 /**
- * Lists the built-in extensions: the folders of public/scripts/extensions that have a manifest.json.
+ * List the folders in public/scripts/extensions that have a manifest.json.
  */
 router.get('/discover', (c) => {
     const extensions = fs

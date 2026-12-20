@@ -82,7 +82,7 @@ import { upload } from './middleware/upload.js';
 import { router as usersPublicRouter } from './endpoints/users-public.ts';
 import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.js';
 import { checkForNewContent } from './endpoints/content-manager.js';
-import { init as settingsInit } from './endpoints/settings.js';
+import { init as settingsInit } from './endpoints/settings.ts';
 import { ServerStartup, setupPrivateEndpoints } from './server-startup.js';
 import { diskCache } from './endpoints/characters.js';
 import { deleteRemovedSecrets, migrateFlatSecrets } from './endpoints/secrets.js';
