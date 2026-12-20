@@ -4,7 +4,6 @@ import process from 'node:process';
 import util from 'node:util';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
-import urlJoin from 'url-join';
 
 import {
     AIMLAPI_HEADERS,
@@ -32,7 +31,6 @@ import {
     mergeObjectWithYaml,
     excludeKeysByYaml,
     color,
-    trimTrailingSlash,
     flattenSchema,
 } from '../../util.ts';
 import {
@@ -56,41 +54,12 @@ import {
     cachingSystemPromptForOpenRouter,
     addOpenRouterSignatures,
 } from '../../prompt-converters.ts';
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../../routing.js';
+import { createRouter, getBody, getUser, send } from '../../routing.js';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.ts';
 import { getCookieSecret } from '../../users.ts';
-import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';
-
-const API_OPENAI = 'https://api.openai.com/v1';
-const API_CLAUDE = 'https://api.anthropic.com/v1';
-const API_MISTRAL = 'https://api.mistral.ai/v1';
-const API_COHERE_V1 = 'https://api.cohere.ai/v1';
-const API_COHERE_V2 = 'https://api.cohere.ai/v2';
-const API_PERPLEXITY = 'https://api.perplexity.ai';
-const API_GROQ = 'https://api.groq.com/openai/v1';
-const API_MAKERSUITE = 'https://generativelanguage.googleapis.com';
-const API_VERTEX_AI = 'https://us-central1-aiplatform.googleapis.com';
-const API_AI21 = 'https://api.ai21.com/studio/v1';
-const API_CHUTES = 'https://llm.chutes.ai/v1';
-const API_ELECTRONHUB = 'https://api.electronhub.ai/v1';
-const API_NANOGPT = 'https://nano-gpt.com/api/v1';
-const API_DEEPSEEK = 'https://api.deepseek.com/beta';
-const API_XAI = 'https://api.x.ai/v1';
-const API_AIMLAPI = 'https://api.aimlapi.com/v1';
-const API_POLLINATIONS = 'https://gen.pollinations.ai/v1';
-const API_POLLINATIONS_ANON = 'https://text.pollinations.ai/v1';
-const API_MOONSHOT = 'https://api.moonshot.ai/v1';
-const API_FIREWORKS = 'https://api.fireworks.ai/inference/v1';
-const API_COMETAPI = 'https://api.cometapi.com/v1';
-const API_ZAI_COMMON = 'https://api.z.ai/api/paas/v4';
-const API_ZAI_CODING = 'https://api.z.ai/api/coding/paas/v4';
-const API_SILICONFLOW = 'https://api.siliconflow.com/v1';
-const API_SILICONFLOW_CN = 'https://api.siliconflow.cn/v1';
-const API_MINIMAX = 'https://api.minimax.io/v1';
-const API_MINIMAX_CN = 'https://api.minimaxi.com/v1';
-const API_OPENROUTER = 'https://openrouter.ai/api/v1';
-const API_WORKERS_AI = 'https://api.cloudflare.com/client/v4/accounts';
+import { checkStatus, visionModels } from './chat-models.ts';
+import * as API from './chat-urls.ts';
 
 /**
  * Module-scoped Claude caching configuration values.
@@ -133,7 +102,7 @@ async function isOpenRouterModelCacheable(modelId) {
     }
 
     try {
-        const response = await fetch(`${API_OPENROUTER}/models`, {
+        const response = await fetch(`${API.OPENROUTER}/models`, {
             method: 'GET',
             headers: { Accept: 'application/json' },
             signal: AbortSignal.timeout(5000),
@@ -319,7 +288,7 @@ function checkPromptRoles(c, roles, messages, systems = 0) {
  * @param {Context} c
  */
 async function sendClaudeRequest(request, c) {
-    const apiUrl = new URL(request.body.reverse_proxy || API_CLAUDE).toString();
+    const apiUrl = new URL(request.body.reverse_proxy || API.CLAUDE).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
         : readSecret(request.user.directories, SECRET_KEYS.CLAUDE, request.body.secret_id);
@@ -609,7 +578,7 @@ async function sendMakerSuiteRequest(request, c) {
     let authType;
 
     if (useVertexAi) {
-        apiUrl = new URL(request.body.reverse_proxy || API_VERTEX_AI);
+        apiUrl = new URL(request.body.reverse_proxy || API.VERTEX_AI);
 
         try {
             const auth = await getVertexAIAuth(request);
@@ -621,7 +590,7 @@ async function sendMakerSuiteRequest(request, c) {
             return send(c, { error: true, message: error.message }, 400);
         }
     } else {
-        apiUrl = new URL(request.body.reverse_proxy || API_MAKERSUITE);
+        apiUrl = new URL(request.body.reverse_proxy || API.MAKERSUITE);
         apiKey = request.body.reverse_proxy
             ? request.body.proxy_password
             : readSecret(request.user.directories, SECRET_KEYS.MAKERSUITE, request.body.secret_id);
@@ -1018,7 +987,7 @@ async function sendAI21Request(request, c) {
     console.debug('AI21 request:', body);
 
     try {
-        const generateResponse = await fetch(API_AI21 + '/chat/completions', options);
+        const generateResponse = await fetch(API.AI21 + '/chat/completions', options);
         return await sendProviderReply(c, generateResponse, 'AI21');
     } catch (error) {
         console.error('Error communicating with AI21 API: ', error);
@@ -1032,7 +1001,7 @@ async function sendAI21Request(request, c) {
  * @param {Context} c
  */
 async function sendMistralAIRequest(request, c) {
-    const apiUrl = new URL(request.body.reverse_proxy || API_MISTRAL).toString();
+    const apiUrl = new URL(request.body.reverse_proxy || API.MISTRAL).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
         : readSecret(request.user.directories, SECRET_KEYS.MISTRALAI, request.body.secret_id);
@@ -1167,7 +1136,7 @@ async function sendCohereRequest(request, c) {
             signal,
         };
 
-        const apiUrl = API_COHERE_V2 + '/chat';
+        const apiUrl = API.COHERE_V2 + '/chat';
 
         const generateResponse = await fetch(apiUrl, config);
         return await sendProviderReply(c, generateResponse, 'Cohere');
@@ -1183,7 +1152,7 @@ async function sendCohereRequest(request, c) {
  * @param {Context} c
  */
 async function sendDeepSeekRequest(request, c) {
-    const apiUrl = new URL(request.body.reverse_proxy || API_DEEPSEEK).toString();
+    const apiUrl = new URL(request.body.reverse_proxy || API.DEEPSEEK).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
         : readSecret(request.user.directories, SECRET_KEYS.DEEPSEEK, request.body.secret_id);
@@ -1281,7 +1250,7 @@ async function sendDeepSeekRequest(request, c) {
  * @param {Context} c
  */
 async function sendXaiRequest(request, c) {
-    const apiUrl = new URL(request.body.reverse_proxy || API_XAI).toString();
+    const apiUrl = new URL(request.body.reverse_proxy || API.XAI).toString();
     const apiKey = request.body.reverse_proxy
         ? request.body.proxy_password
         : readSecret(request.user.directories, SECRET_KEYS.XAI, request.body.secret_id);
@@ -1373,7 +1342,7 @@ async function sendXaiRequest(request, c) {
  * @param {Context} c
  */
 async function sendAimlapiRequest(request, c) {
-    const apiUrl = API_AIMLAPI;
+    const apiUrl = API.AIMLAPI;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.AIMLAPI, request.body.secret_id);
 
     if (!apiKey) {
@@ -1470,7 +1439,7 @@ async function sendAimlapiRequest(request, c) {
  * @param {Context} c
  */
 async function sendElectronHubRequest(request, c) {
-    const apiUrl = API_ELECTRONHUB;
+    const apiUrl = API.ELECTRONHUB;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.ELECTRONHUB, request.body.secret_id);
 
     if (!apiKey) {
@@ -1561,7 +1530,7 @@ async function sendElectronHubRequest(request, c) {
  * @param {Context} c
  */
 async function sendChutesRequest(request, c) {
-    const apiUrl = API_CHUTES;
+    const apiUrl = API.CHUTES;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.CHUTES, request.body.secret_id);
 
     if (!apiKey) {
@@ -1642,7 +1611,7 @@ async function sendChutesRequest(request, c) {
  * @param {Context} c
  */
 async function sendMinimaxRequest(request, c) {
-    const apiUrl = request.body.minimax_endpoint === MINIMAX_ENDPOINT.CN ? API_MINIMAX_CN : API_MINIMAX;
+    const apiUrl = request.body.minimax_endpoint === MINIMAX_ENDPOINT.CN ? API.MINIMAX_CN : API.MINIMAX;
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.MINIMAX, request.body.secret_id);
 
     if (!apiKey) {
@@ -1833,435 +1802,7 @@ const TEXT_COMPLETION_MODELS = [
 
 export const router = createRouter(['/multimodal-models']);
 
-router.post('/status', async (c) => {
-    const request = chatRequest(c);
-    try {
-        if (!request.body) return sendStatus(c, 400);
-
-        let apiUrl = '';
-        let apiKey = '';
-        let headers = {};
-        let queryParams = {};
-
-        if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENAI) {
-            apiUrl = new URL(request.body.reverse_proxy || API_OPENAI).toString();
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.OPENAI, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER) {
-            apiUrl = 'https://openrouter.ai/api/v1';
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER, request.body.secret_id);
-            // OpenRouter needs to pass the Referer and X-Title: https://openrouter.ai/docs#requests
-            headers = { ...OPENROUTER_HEADERS };
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MISTRALAI) {
-            apiUrl = new URL(request.body.reverse_proxy || API_MISTRAL).toString();
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.MISTRALAI, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.CUSTOM) {
-            apiUrl = request.body.custom_url;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.CUSTOM, request.body.secret_id);
-            headers = {};
-            mergeObjectWithYaml(headers, request.body.custom_include_headers);
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COHERE) {
-            apiUrl = API_COHERE_V1;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.COHERE, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.CHUTES) {
-            apiUrl = API_CHUTES;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.CHUTES, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.ELECTRONHUB) {
-            apiUrl = API_ELECTRONHUB;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.ELECTRONHUB, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.NANOGPT) {
-            apiUrl = API_NANOGPT;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.NANOGPT, request.body.secret_id);
-            headers = {};
-            queryParams = { detailed: true };
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.DEEPSEEK) {
-            apiUrl = new URL(request.body.reverse_proxy || API_DEEPSEEK.replace('/beta', '')).toString();
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.DEEPSEEK, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.XAI) {
-            apiUrl = new URL(request.body.reverse_proxy || API_XAI).toString();
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.XAI, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.AIMLAPI) {
-            apiUrl = API_AIMLAPI;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.AIMLAPI, request.body.secret_id);
-            headers = { ...AIMLAPI_HEADERS };
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.POLLINATIONS) {
-            const isAnonymous = request.body.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
-            apiUrl = 'https://gen.pollinations.ai/text';
-            apiKey = isAnonymous
-                ? 'anonymous'
-                : readSecret(request.user.directories, SECRET_KEYS.POLLINATIONS, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.GROQ) {
-            apiUrl = API_GROQ;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.GROQ, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COMETAPI) {
-            apiUrl = API_COMETAPI;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.COMETAPI, request.body.secret_id);
-            headers = {};
-            throw new Error('This provider is temporarily disabled.');
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MOONSHOT) {
-            apiUrl = new URL(request.body.reverse_proxy || API_MOONSHOT).toString();
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.MOONSHOT, request.body.secret_id);
-            headers = {};
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.FIREWORKS) {
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.FIREWORKS, request.body.secret_id);
-            const modelsUrl =
-                'https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless%3Dtrue&pageSize=200';
-
-            try {
-                const response = await fetch(modelsUrl, {
-                    method: 'GET',
-                    headers: {
-                        Authorization: 'Bearer ' + apiKey,
-                        ...headers,
-                    },
-                });
-
-                if (response.ok) {
-                    /** @type {any} */
-                    const data = await response.json();
-                    const models = Array.isArray(data?.models)
-                        ? data.models
-                              .filter((m) => m?.contextLength > 0 && m?.kind !== 'EMBEDDING_MODEL')
-                              .map((m) => ({
-                                  id: m.name,
-                                  name: m.displayName,
-                                  context_length: m.contextLength,
-                                  supports_tools: m.supportsTools,
-                                  supports_image_input: m.supportsImageInput,
-                              }))
-                        : [];
-
-                    // Add fast router versions for models that have them
-                    const fastRouters = {
-                        'accounts/fireworks/models/glm-5p2': 'accounts/fireworks/routers/glm-5p2-fast',
-                        'accounts/fireworks/models/kimi-k2p6': 'accounts/fireworks/routers/kimi-k2p6-fast',
-                        'accounts/fireworks/models/kimi-k2p7-code': 'accounts/fireworks/routers/kimi-k2p7-code-fast',
-                        'accounts/fireworks/models/kimi-k3': 'accounts/fireworks/routers/kimi-k3-fast',
-                    };
-                    for (const [standardId, fastId] of Object.entries(fastRouters)) {
-                        const standard = models.find((m) => m.id === standardId);
-                        if (standard) {
-                            models.push({
-                                ...standard,
-                                id: fastId,
-                                name: standard.name + ' (fast)',
-                            });
-                        }
-                    }
-
-                    console.debug(
-                        'Available Fireworks models:',
-                        models.map((m) => m.id),
-                    );
-                    return send(c, { data: models });
-                } else {
-                    console.warn('Fireworks models endpoint failed:', response.status, response.statusText);
-                    return send(c, { error: true, data: { data: [] } });
-                }
-            } catch (error) {
-                console.error('Error fetching Fireworks models:', error);
-                return send(c, { error: true, data: { data: [] } });
-            }
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MAKERSUITE) {
-            apiKey = request.body.reverse_proxy
-                ? request.body.proxy_password
-                : readSecret(request.user.directories, SECRET_KEYS.MAKERSUITE, request.body.secret_id);
-            apiUrl = trimTrailingSlash(request.body.reverse_proxy || API_MAKERSUITE);
-            const apiVersion = getConfigValue('gemini.apiVersion', 'v1beta');
-            const modelsUrl =
-                !apiKey && request.body.reverse_proxy
-                    ? `${apiUrl}/${apiVersion}/models`
-                    : `${apiUrl}/${apiVersion}/models?key=${apiKey}`;
-
-            if (!apiKey && !request.body.reverse_proxy) {
-                console.warn('Google AI Studio API key is missing.');
-                return send(c, { error: true }, 400);
-            }
-
-            try {
-                const models = await fetchGoogleModels(modelsUrl);
-                console.info(
-                    'Available Google AI Studio models:',
-                    models.map((m) => m.id),
-                );
-                return send(c, { data: models });
-            } catch (error) {
-                if (error instanceof GoogleModelsHttpError) {
-                    console.warn('Google AI Studio models endpoint failed:', error.status, error.statusText);
-                    return send(c, { error: true, bypass: true, data: { data: [] } });
-                }
-
-                console.error('Error fetching Google AI Studio models:', error);
-                return send(c, { error: true, bypass: true, data: { data: [] } });
-            }
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.AZURE_OPENAI) {
-            const { azure_base_url, azure_deployment_name, azure_api_version } = request.body;
-            const apiKey = readSecret(request.user.directories, SECRET_KEYS.AZURE_OPENAI, request.body.secret_id);
-
-            // 1) Validate configuration from the frontend
-            if (!apiKey || !azure_base_url || !azure_deployment_name || !azure_api_version) {
-                console.warn('Azure OpenAI status check failed: missing config from frontend.');
-                return send(c, { error: true, message: 'Azure configuration is incomplete.' }, 400);
-            }
-            // 2) Build URLs using the URL API for consistency and robustness.
-            const modelsUrl = new URL('/openai/models', azure_base_url);
-            modelsUrl.searchParams.set('api-version', azure_api_version);
-
-            const chatUrl = new URL(`/openai/deployments/${azure_deployment_name}/chat/completions`, azure_base_url);
-            chatUrl.searchParams.set('api-version', azure_api_version);
-
-            // Map common status codes to user-friendly error messages
-            const azureStatusErrorMap = {
-                400: 'API version may be invalid for this resource.',
-                401: 'Invalid API key or insufficient permissions.',
-                403: 'Invalid API key or insufficient permissions.',
-                404: 'Endpoint URL appears incorrect (404).',
-            };
-
-            try {
-                // ---- A) GET /models: fast sanity check for endpoint + api key + api version ----
-                const apiConfigTest = await fetch(modelsUrl, {
-                    method: 'GET',
-                    headers: { 'api-key': apiKey, Accept: 'application/json' },
-                });
-
-                if (!apiConfigTest.ok) {
-                    let errText = '';
-                    try {
-                        errText = await apiConfigTest.text();
-                    } catch {
-                        /* response body may be empty */
-                    }
-
-                    console.warn(
-                        'Azure OpenAI GET /models failed:',
-                        apiConfigTest.status,
-                        apiConfigTest.statusText,
-                        errText || '',
-                    );
-
-                    const defaultMessage = `Azure Models endpoint error: ${apiConfigTest.statusText}`;
-                    const message = azureStatusErrorMap[apiConfigTest.status] ?? defaultMessage;
-                    return send(c, { error: true, message }, apiConfigTest.status);
-                }
-
-                // ---- B) POST /chat/completions: verify deployment + read underlying model ID ----
-                // Small, deterministic probe to minimize cost/latency
-                const modelPayload = {
-                    messages: [{ role: 'user', content: 'Say word Hi' }],
-                    stream: false,
-                    max_completion_tokens: 5,
-                };
-
-                const modelRequest = await fetch(chatUrl, {
-                    method: 'POST',
-                    headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-                    body: JSON.stringify(modelPayload),
-                });
-
-                let modelResponse;
-                try {
-                    modelResponse = await modelRequest.json();
-                } catch {
-                    modelResponse = { raw: 'Failed to parse JSON response from chat completions probe.' };
-                }
-
-                const modelId = /** @type {any} */ (modelResponse)?.model;
-                if (!modelId) {
-                    console.warn('Azure status check succeeded but could not find a model ID in the response.');
-                    console.debug('Azure Response Body:', modelResponse);
-                    // Keep a benign success to avoid UX disruption in the UI
-                    return send(c, { data: [] });
-                }
-
-                console.info(color.green('Azure OpenAI connection successful. Detected model:'), modelId);
-                // Consistent response format: always an array of { id }
-                return send(c, { data: [{ id: modelId }] });
-            } catch (error) {
-                console.error('Azure OpenAI status check connection error:', error);
-                return send(c, { error: true, message: 'Failed to connect to the Azure endpoint.' }, 500);
-            }
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.SILICONFLOW) {
-            const defaultApiUrl =
-                request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN ? API_SILICONFLOW_CN : API_SILICONFLOW;
-            apiUrl = defaultApiUrl;
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.SILICONFLOW, request.body.secret_id);
-            headers = {};
-            queryParams = { type: 'text', sub_type: 'chat' };
-        } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.WORKERS_AI) {
-            apiKey = readSecret(request.user.directories, SECRET_KEYS.WORKERS_AI, request.body.secret_id);
-
-            if (!apiKey) {
-                console.warn('Cloudflare Workers AI API key is missing.');
-                return send(c, { error: true }, 400);
-            }
-
-            try {
-                const accountId = String(request.body.workers_ai_account_id || '').trim();
-                if (!accountId) {
-                    console.warn('Cloudflare Workers AI Account ID is missing.');
-                    return send(c, { error: true }, 400);
-                }
-
-                const modelsUrl = new URL(`${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/models/search`);
-                modelsUrl.searchParams.set('task', 'Text Generation');
-                modelsUrl.searchParams.set('per_page', '1000');
-
-                const response = await fetch(modelsUrl, {
-                    method: 'GET',
-                    headers: {
-                        Authorization: 'Bearer ' + apiKey,
-                    },
-                });
-
-                if (response.ok) {
-                    /** @type {any} */
-                    const data = await response.json();
-                    const models = Array.isArray(data?.result)
-                        ? data.result.map((model) => ({ ...model, id: model.name }))
-                        : [];
-
-                    console.debug(
-                        'Available Cloudflare Workers AI models:',
-                        models.map((m) => m.id),
-                    );
-                    return send(c, { data: models });
-                } else {
-                    console.warn('Cloudflare Workers AI models endpoint failed:', response.status, response.statusText);
-                    return send(c, { error: true }, response.status);
-                }
-            } catch (error) {
-                console.error('Error fetching Cloudflare Workers AI models:', error);
-                return send(c, { error: true }, 500);
-            }
-        } else {
-            console.warn('This chat completion source is not supported yet.');
-            return send(c, { error: true }, 400);
-        }
-
-        if (
-            !apiKey &&
-            !request.body.reverse_proxy &&
-            request.body.chat_completion_source !== CHAT_COMPLETION_SOURCES.CUSTOM
-        ) {
-            console.warn('Chat Completion API key is missing.');
-            return send(c, { error: true }, 400);
-        }
-
-        const modelsUrl = new URL(urlJoin(apiUrl, '/models'));
-        Object.keys(queryParams).forEach((key) => {
-            modelsUrl.searchParams.append(key, queryParams[key]);
-        });
-        const response = await fetch(modelsUrl, {
-            method: 'GET',
-            headers: {
-                Authorization: 'Bearer ' + apiKey,
-                ...headers,
-            },
-        });
-
-        if (response.ok) {
-            /** @type {any} */
-            let data = await response.json();
-
-            if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.POLLINATIONS && Array.isArray(data)) {
-                data = { data: data.map((model) => ({ id: model.name, ...model })) };
-            }
-
-            if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.CHUTES && Array.isArray(data?.data)) {
-                data.data = data.data
-                    .filter((model) => model?.id)
-                    .map((model) => {
-                        if (model.pricing?.prompt !== undefined && model.pricing?.completion !== undefined) {
-                            return {
-                                ...model,
-                                pricing: {
-                                    ...model.pricing,
-                                    input: model.pricing.prompt,
-                                    output: model.pricing.completion,
-                                },
-                            };
-                        }
-                        return model;
-                    });
-            }
-
-            // Express sent the result before logging. Even malformed model metadata must leave it intact.
-            const reply = send(c, data);
-            try {
-                if (
-                    request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COHERE &&
-                    Array.isArray(data?.models)
-                ) {
-                    data.data = data.models.map((model) => ({ id: model.name, ...model }));
-                }
-
-                if (
-                    request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER &&
-                    Array.isArray(data?.data)
-                ) {
-                    let models = [];
-
-                    data.data.forEach((model) => {
-                        const context_length = model.context_length;
-                        const tokens_dollar = Number(1 / (1000 * model.pricing?.prompt));
-                        const tokens_rounded = (Math.round(tokens_dollar * 1000) / 1000).toFixed(0);
-                        models[model.id] = {
-                            tokens_per_dollar: tokens_rounded + 'k',
-                            context_length: context_length,
-                        };
-                    });
-
-                    console.info('Available OpenRouter models:', models);
-                } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MISTRALAI) {
-                    const models = data?.data;
-                    console.info(models);
-                } else {
-                    const models = data?.data;
-
-                    if (Array.isArray(models)) {
-                        const modelIds = models
-                            .filter((x) => x && typeof x === 'object')
-                            .map((x) => x.id)
-                            .sort();
-                        console.info('Available models:', modelIds);
-                    } else {
-                        console.warn('Chat Completion endpoint did not return a list of models.');
-                    }
-                }
-            } catch (error) {
-                console.error(error);
-            }
-            return reply;
-        } else {
-            console.error(
-                'Chat Completion status check failed. Either Access Token is incorrect or API endpoint is down.',
-            );
-            return send(c, { error: true, data: { data: [] } });
-        }
-    } catch (e) {
-        console.error(e);
-        return send(c, { error: true });
-    }
-});
+router.post('/status', checkStatus);
 
 router.post('/generate', async (c) => {
     const request = chatRequest(c);
@@ -2320,7 +1861,7 @@ router.post('/generate', async (c) => {
         const streamOptions = isTextCompletion ? undefined : streamUsage(request);
 
         if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENAI) {
-            apiUrl = new URL(request.body.reverse_proxy || API_OPENAI).toString();
+            apiUrl = new URL(request.body.reverse_proxy || API.OPENAI).toString();
             apiKey = request.body.reverse_proxy
                 ? request.body.proxy_password
                 : readSecret(request.user.directories, SECRET_KEYS.OPENAI, request.body.secret_id);
@@ -2343,7 +1884,7 @@ router.post('/generate', async (c) => {
 
             embedAudio(request.body.messages);
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.OPENROUTER) {
-            apiUrl = 'https://openrouter.ai/api/v1';
+            apiUrl = API.OPENROUTER;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER, request.body.secret_id);
             // OpenRouter needs to pass the Referer and X-Title: https://openrouter.ai/docs#requests
             headers = { ...OPENROUTER_HEADERS };
@@ -2467,7 +2008,7 @@ router.post('/generate', async (c) => {
                 };
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.PERPLEXITY) {
-            apiUrl = API_PERPLEXITY;
+            apiUrl = API.PERPLEXITY;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.PERPLEXITY, request.body.secret_id);
             headers = {};
             bodyParams = {
@@ -2483,7 +2024,7 @@ router.post('/generate', async (c) => {
                 };
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.GROQ) {
-            apiUrl = API_GROQ;
+            apiUrl = API.GROQ;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.GROQ, request.body.secret_id);
             headers = {};
             bodyParams = { stream_options: streamOptions };
@@ -2499,7 +2040,7 @@ router.post('/generate', async (c) => {
                 };
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.FIREWORKS) {
-            apiUrl = API_FIREWORKS;
+            apiUrl = API.FIREWORKS;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.FIREWORKS, request.body.secret_id);
             headers = {};
             bodyParams = { stream_options: streamOptions };
@@ -2524,7 +2065,7 @@ router.post('/generate', async (c) => {
                     .slice(0, 16);
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.NANOGPT) {
-            apiUrl = API_NANOGPT;
+            apiUrl = API.NANOGPT;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.NANOGPT, request.body.secret_id);
             headers = {};
             bodyParams = { stream_options: streamOptions };
@@ -2561,7 +2102,7 @@ router.post('/generate', async (c) => {
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.POLLINATIONS) {
             const isAnonymous = request.body.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
-            apiUrl = isAnonymous ? API_POLLINATIONS_ANON : API_POLLINATIONS;
+            apiUrl = isAnonymous ? API.POLLINATIONS_ANON : API.POLLINATIONS;
             apiKey = isAnonymous
                 ? 'anonymous'
                 : readSecret(request.user.directories, SECRET_KEYS.POLLINATIONS, request.body.secret_id);
@@ -2582,7 +2123,7 @@ router.post('/generate', async (c) => {
                 }
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MOONSHOT) {
-            apiUrl = new URL(request.body.reverse_proxy || API_MOONSHOT).toString();
+            apiUrl = new URL(request.body.reverse_proxy || API.MOONSHOT).toString();
             apiKey = request.body.reverse_proxy
                 ? request.body.proxy_password
                 : readSecret(request.user.directories, SECRET_KEYS.MOONSHOT, request.body.secret_id);
@@ -2597,7 +2138,7 @@ router.post('/generate', async (c) => {
                 ? setJsonObjectFormat(bodyParams, request.body.messages, request.body.json_schema)
                 : addAssistantPrefix(request.body.messages, [], 'partial');
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.COMETAPI) {
-            apiUrl = API_COMETAPI;
+            apiUrl = API.COMETAPI;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.COMETAPI, request.body.secret_id);
             headers = {};
             bodyParams = {
@@ -2605,7 +2146,7 @@ router.post('/generate', async (c) => {
             };
             throw new Error('This provider is temporarily disabled.');
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.ZAI) {
-            const defaultApiUrl = request.body.zai_endpoint === ZAI_ENDPOINT.CODING ? API_ZAI_CODING : API_ZAI_COMMON;
+            const defaultApiUrl = request.body.zai_endpoint === ZAI_ENDPOINT.CODING ? API.ZAI_CODING : API.ZAI_COMMON;
             apiUrl = new URL(request.body.reverse_proxy || defaultApiUrl).toString();
             apiKey = request.body.reverse_proxy
                 ? request.body.proxy_password
@@ -2623,7 +2164,7 @@ router.post('/generate', async (c) => {
             }
         } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.SILICONFLOW) {
             const defaultApiUrl =
-                request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN ? API_SILICONFLOW_CN : API_SILICONFLOW;
+                request.body.siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN ? API.SILICONFLOW_CN : API.SILICONFLOW;
             apiUrl = defaultApiUrl;
             apiKey = readSecret(request.user.directories, SECRET_KEYS.SILICONFLOW, request.body.secret_id);
             headers = {};
@@ -2638,7 +2179,7 @@ router.post('/generate', async (c) => {
                 console.warn('Cloudflare Workers AI Account ID is missing.');
                 return send(c, { error: true }, 400);
             }
-            apiUrl = `${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/v1`;
+            apiUrl = `${API.WORKERS_AI}/${encodeURIComponent(accountId)}/ai/v1`;
             headers = {};
             bodyParams = {
                 repetition_penalty: request.body.repetition_penalty,
@@ -2810,125 +2351,4 @@ router.post('/generate', async (c) => {
     }
 });
 
-/**
- * Return an empty list for missing credentials or a refusal. A broken response is a 500
- * unless the provider's list is optional.
- * @param {Context} c
- * @param {string | (() => string)} url
- * @param {(data: any) => string[]} select
- * @param {string} [secret]
- */
-async function listVisionModels(c, url, select, secret) {
-    try {
-        const key = secret && readSecret(getUser(c).directories, secret);
-        const target = typeof url === 'function' ? url() : url;
-        if ((secret && !key) || !target) {
-            return sendJson(c, []);
-        }
-        const response = await fetch(target, key ? { headers: { Authorization: 'Bearer ' + key } } : undefined);
-        if (!response.ok) {
-            return sendJson(c, []);
-        }
-        return sendJson(c, select(await response.json()));
-    } catch (error) {
-        console.error(error);
-        return sendStatus(c, 500);
-    }
-}
-
-router.post('/multimodal-models/pollinations', (c) =>
-    listVisionModels(c, 'https://gen.pollinations.ai/models', (data) =>
-        Array.isArray(data)
-            ? data
-                  .filter((m) => Array.isArray(m?.input_modalities) && m.input_modalities.includes('image'))
-                  .map((m) => m.name)
-            : [],
-    ),
-);
-
-router.post('/multimodal-models/aimlapi', (c) =>
-    listVisionModels(c, API_AIMLAPI + '/models', (data) =>
-        Array.isArray(data?.data)
-            ? data.data.filter((m) => m?.features?.includes('openai/chat-completion.vision')).map((m) => m.id)
-            : [],
-    ),
-);
-
-router.post('/multimodal-models/nanogpt', (c) =>
-    listVisionModels(c, API_NANOGPT + '/models?detailed=true', (data) =>
-        Array.isArray(data?.data) ? data.data.filter((m) => m?.capabilities?.vision).map((m) => m.id) : [],
-    ),
-);
-
-router.post('/multimodal-models/electronhub', (c) =>
-    listVisionModels(c, API_ELECTRONHUB + '/models', (data) =>
-        data.data.filter((m) => m.metadata?.vision).map((m) => m.id),
-    ),
-);
-
-router.post('/multimodal-models/chutes', (c) =>
-    listVisionModels(
-        c,
-        API_CHUTES + '/models',
-        (data) => data.data.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id),
-        SECRET_KEYS.CHUTES,
-    ),
-);
-
-router.post('/multimodal-models/mistral', (c) =>
-    listVisionModels(
-        c,
-        API_MISTRAL + '/models',
-        (data) => data.data.filter((m) => m.capabilities?.vision).map((m) => m.id),
-        SECRET_KEYS.MISTRALAI,
-    ),
-);
-
-router.post('/multimodal-models/xai', (c) =>
-    // Only the language models endpoint lists input modalities.
-    listVisionModels(
-        c,
-        API_XAI + '/language-models',
-        (data) => {
-            const models = data.models.filter((m) => m.input_modalities?.includes('image')).map((m) => m.id);
-            // The endpoint says this model doesn't support images, but it does.
-            if (!models.includes('grok-4-0709')) {
-                models.push('grok-4-0709');
-            }
-            return models;
-        },
-        SECRET_KEYS.XAI,
-    ),
-);
-
-router.post('/multimodal-models/moonshot', (c) =>
-    listVisionModels(
-        c,
-        API_MOONSHOT + '/models',
-        (data) => data.data.filter((m) => m.supports_image_in).map((m) => m.id),
-        SECRET_KEYS.MOONSHOT,
-    ),
-);
-
-router.post('/multimodal-models/workers_ai', (c) =>
-    listVisionModels(
-        c,
-        () => {
-            const accountId = String(getBody(c).workers_ai_account_id || '').trim();
-            return accountId
-                ? `${API_WORKERS_AI}/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Generation&per_page=1000`
-                : '';
-        },
-        (data) =>
-            Array.isArray(data?.result)
-                ? data.result
-                      .filter(
-                          (m) =>
-                              Array.isArray(m.properties) &&
-                              m.properties.some((p) => p.property_id === 'vision' && p.value === 'true'),
-                      )
-                      .map((m) => m.name)
-                : [],
-        SECRET_KEYS.WORKERS_AI,
-    ),
-);
+router.route('/multimodal-models', visionModels);
