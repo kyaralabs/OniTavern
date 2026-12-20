@@ -63,6 +63,28 @@ describe('the sprites of the characters', () => {
         await visitor.same({ method: 'HEAD', path: '/api/sprites/get?name=Mira' }, 200);
     });
 
+    /**
+     * Only the reference keeps rejected sprites and archives until the server restarts.
+     * @param {Awaited<ReturnType<typeof servers.open>>} visitor
+     * @param {import('../util/pair.js').RequestSpec} request
+     * @param {number} status
+     * @param {Buffer} original
+     */
+    async function rejectedUpload(visitor, request, status, original) {
+        const { reference, candidate } = servers.pair;
+        const uploads = path.join(reference.dataRoot, '_uploads');
+        const before = fs.readdirSync(uploads);
+        const answer = await visitor.same(request, status);
+        expect(fs.readdirSync(path.join(candidate.dataRoot, '_uploads'))).toEqual([]);
+
+        const left = fs.readdirSync(uploads).filter((file) => !before.includes(file));
+        expect(left).toHaveLength(1);
+        const temporary = path.join(uploads, left[0]);
+        expect(fs.readFileSync(temporary).equals(original)).toBe(true);
+        fs.unlinkSync(temporary);
+        return answer;
+    }
+
     test('a sprite is added and deleted', async () => {
         const visitor = await servers.open();
         const upload = '/api/sprites/upload';
@@ -78,22 +100,13 @@ describe('the sprites of the characters', () => {
         settleTimes('Zoë ☂');
         expect((await get(visitor, 'Zo%C3%AB%20%E2%98%82')).json).toHaveLength(2);
 
-        const uploads = path.join(servers.pair.reference.dataRoot, '_uploads');
-        const before = fs.readdirSync(uploads);
-        expect(
-            (await visitor.same({ ...sprite({ name: 'Zoë ☂' }), schemaIssue: 'body.label (expected string)' }, 400))
-                .text,
-        ).toBe('Bad Request');
-        // The reference leaves the unconsumed file in the upload directory.
-        const left = fs.readdirSync(uploads).filter((file) => !before.includes(file));
-        expect(left).toHaveLength(1);
-        const temporary = path.join(uploads, left[0]);
-        expect(fs.readFileSync(temporary).equals(ivy)).toBe(true);
-        fs.unlinkSync(temporary);
+        const missing = { ...sprite({ name: 'Zoë ☂' }), schemaIssue: 'body.label (expected string)' };
+        expect((await rejectedUpload(visitor, missing, 400, ivy)).text).toBe('Bad Request');
         await servers.pair.sameData();
-        await visitor.same(sprite({ label: 'joy', name: '..' }), 400);
-        await visitor.same(sprite({ label: 'joy', name: 'a/..' }), 400);
-        await visitor.same(sprite({ label: 'joy', name: 'Mira.png' }), 404);
+        await rejectedUpload(visitor, sprite({ label: '', name: 'Mira' }), 400, ivy);
+        await rejectedUpload(visitor, sprite({ label: 'joy', name: '..' }), 400, ivy);
+        await rejectedUpload(visitor, sprite({ label: 'joy', name: 'a/..' }), 400, ivy);
+        await rejectedUpload(visitor, sprite({ label: 'joy', name: 'Mira.png' }), 404, ivy);
         // With no name the folder is named after the text that stands for nothing.
         await visitor.same({ ...sprite({ label: 'joy' }), schemaIssue: 'body.name (expected string)' }, 200);
         servers.pair.expectReferenceFile('characters/undefined/joy.png', ivy);
@@ -189,12 +202,16 @@ describe('the sprites of the characters', () => {
         expect(none.json).toEqual({ ok: true, count: 0 });
         await servers.pair.sameData();
 
+        /** @param {string} name @param {Buffer<ArrayBuffer>} bytes @param {number} status @param {string} [file] */
+        const rejectArchive = (name, bytes, status, file = 'pack.zip') =>
+            rejectedUpload(visitor, { path: upload, form: formWithFile(file, bytes, { name }) }, status, bytes);
         // What is no archive, and an archive with a file that leaves its folder.
-        await visitor.same({ path: upload, form: formWithFile('no archive.zip', 'no archive', { name: 'Mira' }) }, 500);
+        await rejectArchive('Mira', Buffer.from('no archive'), 500, 'no archive.zip');
         const leaving = Buffer.from(zipSync({ 'first.png': joy, 'folder/../up.png': joy }));
-        await visitor.same({ path: upload, form: formWithFile('a.zip', leaving, { name: 'Leaving' }) }, 500);
-        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: '..' }) }, 400);
-        await visitor.same({ path: upload, form: formWithFile('pack.zip', archive, { name: 'Mira.png' }) }, 404);
+        await rejectArchive('Leaving', leaving, 500, 'a.zip');
+        await rejectArchive('', archive, 400);
+        await rejectArchive('..', archive, 400);
+        await rejectArchive('Mira.png', archive, 404);
         await visitor.same(
             {
                 schemaIssue: 'body.name (expected string)',

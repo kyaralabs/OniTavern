@@ -161,13 +161,10 @@ router.post('/delete', async (c) => {
 
 router.post('/upload-zip', async (c) => {
     const file = getUpload(c);
-    const { name } = getBody<'POST /api/sprites/upload-zip'>(c);
-
-    if (!file || !name) {
-        return sendStatus(c, 400);
-    }
+    if (!file) return sendStatus(c, 400);
 
     try {
+        const { name } = getBody<'POST /api/sprites/upload-zip'>(c);
         const spritesPath = getSpritesPath(getUser(c).directories, name);
 
         // Invalid sprites path
@@ -195,26 +192,24 @@ router.post('/upload-zip', async (c) => {
             writeFileAtomicSync(pathToSprite, buffer);
         }
 
-        // Remove uploaded ZIP file
-        fs.unlinkSync(file.path);
         return send(c, { ok: true, count: sprites.length });
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
+    } finally {
+        fs.rmSync(file.path, { force: true });
     }
 });
 
 router.post('/upload', async (c) => {
     const file = getUpload(c);
-    const body = getBody<'POST /api/sprites/upload'>(c);
-    const { label, name } = body;
-    const spriteName = body.spriteName || label;
-
-    if (!file || !label || !name) {
-        return sendStatus(c, 400);
-    }
+    if (!file) return sendStatus(c, 400);
 
     try {
+        const body = getBody<'POST /api/sprites/upload'>(c);
+        const { label, name } = body;
+        if (!label) return sendStatus(c, 400);
+        const spriteName = body.spriteName || label;
         const spritesPath = getSpritesPath(getUser(c).directories, name);
 
         // Invalid sprites path
@@ -232,11 +227,11 @@ router.post('/upload', async (c) => {
         const pathToFile = path.join(spritesPath, sanitize(filename));
         // Copy uploaded file to sprites folder
         fs.cpSync(file.path, pathToFile);
-        // Remove uploaded file
-        fs.unlinkSync(file.path);
         return send(c, { ok: true });
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);
+    } finally {
+        fs.rmSync(file.path, { force: true });
     }
 });
