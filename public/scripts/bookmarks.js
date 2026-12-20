@@ -42,7 +42,7 @@ import { renderTemplateAsync } from './templates.js';
 import { compressRequest } from './request-compression.js';
 import { t } from './i18n.js';
 
-import { getUniqueName, isTrueBoolean, showRequestSizeError, uuidv4 } from './utils.js';
+import { getUniqueName, isTrueBoolean, showRequestError, uuidv4 } from './utils.js';
 
 const bookmarkNameToken = 'Checkpoint #';
 
@@ -446,7 +446,7 @@ export async function convertSoloToGroupChat() {
     const createChatResponse = await fetch('/api/chats/group/save', createChatRequest);
 
     if (!createChatResponse.ok) {
-        if (await showRequestSizeError(createChatResponse, t`Group chat creation unsuccessful`)) return;
+        if (await showRequestError(createChatResponse, t`Group chat creation unsuccessful`)) return;
         console.error('Group chat creation unsuccessful');
         toastr.error('Group chat creation unsuccessful');
         return;

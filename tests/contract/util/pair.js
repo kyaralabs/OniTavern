@@ -30,8 +30,7 @@ import { REFERENCE_DIRECTORY } from './reference.js';
 /**
  * @typedef {object} RequestSpec A request, as a test writes it
  * @property {string} [method] `GET` if omitted, `POST` when there is a body
- * @property {(issues: string[]) => void} [checkSchema] Capture the diagnostics of the all-routes probes
- * @property {string} [schemaIssue] Expected diagnostic for an intentionally malformed request
+ * @property {string} [schemaIssue] Exact error detail when only the candidate must refuse this request
  * @property {string} path Path and query, sent as they are
  * @property {Record<string, string>} [headers] Headers. They win over the ones the visitor adds.
  * @property {any} [json] Body to send as JSON
@@ -233,7 +232,46 @@ class Visitor {
      * @returns {Promise<Answer>} What both answered
      */
     async same(spec, status) {
-        return this.compare(await this.send(spec), status);
+        const answers = await this.send(spec);
+        const issue = answers.candidate.request.schemaIssue;
+        if (!issue) return this.compare(answers, status);
+
+        // Only a named probe may differ. The status argument (or routes-answers*.txt
+        // for generated probes) still pins the original answer.
+        const { reference, candidate } = answers;
+        const { method, path } = candidate.request;
+        const label = method + ' ' + path;
+        settleCookieLifetimes(reference.description, candidate.description);
+        if (status !== undefined) expect(reference.description.status, label).toBe(status);
+        const json = { error: 'Invalid request: ' + issue };
+        const bytes = Buffer.from(JSON.stringify(json));
+        const headers = { ...reference.description.headers };
+        delete headers.etag;
+        headers['content-type'] = ['application/json'];
+        if (method === 'HEAD') delete headers['content-length'];
+        else headers['content-length'] = [String(bytes.length)];
+        // Express adds a policy to HTML error pages. A JSON response varies by encoding,
+        // even when it replaces a 204 that had no body.
+        if (
+            reference.description.headers?.['content-type']?.[0].startsWith('text/html') &&
+            headers['content-security-policy']?.[0] === "default-src 'none'"
+        )
+            delete headers['content-security-policy'];
+        if (reference.description.status === 204 && headers.vary?.[0] === 'Origin')
+            headers.vary = ['Origin, Accept-Encoding'];
+        expect(candidate.description, label).toEqual({
+            status: 400,
+            statusText: 'Bad Request',
+            headers,
+            body: method === 'HEAD' ? '' : { json },
+        });
+        expect(candidate.exchange.body.toString(), label).toBe(method === 'HEAD' ? '' : bytes.toString());
+        return {
+            ...reference.description,
+            json: reference.description.body?.json,
+            text: reference.description.body?.text ?? '',
+            raw: reference.exchange,
+        };
     }
 
     /**
@@ -268,7 +306,7 @@ class Visitor {
     /**
      * Sends a request to both servers, without comparing what they answer.
      * @param {RequestSpec | ((side: Side) => RequestSpec)} spec The request
-     * @returns {Promise<Record<'reference' | 'candidate', { request: { method: string, path: string, headers: Record<string, string> }, exchange: import('./http.js').Exchange, description: import('./describe.js').Description }>>}
+     * @returns {Promise<Record<'reference' | 'candidate', { request: { method: string, path: string, headers: Record<string, string>, schemaIssue?: string }, exchange: import('./http.js').Exchange, description: import('./describe.js').Description }>>}
      */
     async send(spec) {
         // A form is turned into bytes once, so that both servers get the same boundary.
@@ -290,23 +328,20 @@ class Visitor {
 
                 const { timeoutMs, onData, leave } = ofSide;
                 const exchange = await sendRequest(side.url, { ...request, headers, timeoutMs, onData, leave });
-                if (name === 'candidate') {
-                    const expected = ofSide.schemaIssue;
-                    const issues = side.server.takeSchemaIssues();
-                    if (ofSide.checkSchema) ofSide.checkSchema(issues);
-                    else expect(issues, request.path).toEqual(expected ? [expected] : []);
-                }
                 this.#remember(name, request.path, exchange);
                 const { dataRoot, serverDirectory, port, since } = side;
                 const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
                 const { describeBody, settle = (/** @type {any} */ described) => described } = ofSide;
-                const description = settle(await describeExchange(exchange, facts, { describeBody }));
+                const description =
+                    name === 'candidate' && ofSide.schemaIssue
+                        ? await describeExchange(exchange, facts)
+                        : settle(await describeExchange(exchange, facts, { describeBody }));
                 if (exchange.failed && (await hasStopped(side, exchange.failed))) {
                     // The request stopped the server. Say so, and start it again for the requests that follow.
                     description.crashed = true;
                     await side.start();
                 }
-                return { request: { ...request, headers }, exchange, description };
+                return { request: { ...request, headers, schemaIssue: ofSide.schemaIssue }, exchange, description };
             }),
         );
         if (reference.description.crashed !== candidate.description.crashed) {

@@ -41,8 +41,8 @@ import {
     uuidv4,
     humanFileSize,
     saveBase64AsFile,
-    RequestSizeError,
-    showRequestSizeError,
+    RequestRefusedError,
+    showRequestError,
     download,
     getFileText,
     getFileExtension,
@@ -210,7 +210,7 @@ export async function populateFileAttachment(message, inputId = 'file_form_input
     } catch (error) {
         console.error('Could not upload file', error);
         const reason =
-            error instanceof RequestSizeError
+            error instanceof RequestRefusedError
                 ? error.message
                 : t`Either the file is corrupted or its format is not supported.`;
         toastr.error(reason, t`Could not upload the file`);
@@ -238,7 +238,7 @@ export async function uploadFileAttachment(fileName, base64Data) {
         });
 
         if (!result.ok) {
-            if (await showRequestSizeError(result, t`Could not upload file`)) return;
+            if (await showRequestError(result, t`Could not upload file`)) return;
             const error = await result.text();
             throw new Error(error);
         }

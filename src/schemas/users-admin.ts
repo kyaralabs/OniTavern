@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { fields } from './fields.ts';
 
 const handle = z.string();
-const flag = { body: fields({ handle }) };
+const boolean = z.union([z.boolean(), z.string(), z.number()]).nullish();
+const flag = { body: z.looseObject({ handle }) };
 export const usersAdmin = {
     'POST /api/users/get': {},
     'POST /api/users/enable': flag,
@@ -10,13 +10,13 @@ export const usersAdmin = {
     'POST /api/users/promote': flag,
     'POST /api/users/demote': flag,
     'POST /api/users/create': {
-        body: fields({
+        body: z.looseObject({
             handle,
             name: z.string(),
-            password: z.string().optional(),
-            admin: z.boolean().optional(),
+            password: z.string().nullish(),
+            admin: boolean,
         }),
     },
-    'POST /api/users/delete': { body: fields({ handle, purge: z.boolean().optional() }) },
-    'POST /api/users/slugify': { body: fields({ text: z.string() }) },
+    'POST /api/users/delete': { body: z.looseObject({ handle, purge: boolean }) },
+    'POST /api/users/slugify': { body: z.looseObject({ text: z.union([z.string(), z.number()]) }) },
 };

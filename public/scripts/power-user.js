@@ -44,7 +44,7 @@ import {
     getSanitizedFilename,
     isOdd,
     isTrueBoolean,
-    showRequestSizeError,
+    showRequestError,
     shuffle,
     sortMoments,
     stringToRange,
@@ -1647,7 +1647,7 @@ async function saveTheme(name = undefined, theme = undefined, select = true) {
     });
 
     if (!response.ok) {
-        if (await showRequestSizeError(response, 'Theme could not be saved')) return;
+        if (await showRequestError(response, 'Theme could not be saved')) return;
         toastr.error(
             'Check the server connection and reload the page to prevent data loss.',
             'Theme could not be saved',

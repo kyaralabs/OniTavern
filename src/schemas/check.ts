@@ -35,11 +35,26 @@ export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
             const key = route.method + ' ' + route.path;
             const { body, file } = c.env.incoming;
             const issues: string[] = [];
+            const errors: string[] = [];
             function check(part: keyof Input, value: unknown) {
+                if (errors.length >= 8) return;
                 const result = routes[key][part]?.safeParse(value);
                 if (result && !result.success) {
-                    for (const { path, code } of result.error.issues) {
-                        issues.push([part, ...path].join('.') + ' ' + code);
+                    // Only schema paths and fixed issue descriptions can appear in either output.
+                    // Zod messages may include the supplied value.
+                    for (const issue of result.error.issues) {
+                        const path = [part, ...issue.path].join('.');
+                        const reason =
+                            issue.code === 'invalid_type'
+                                ? issue.expected === 'nonoptional'
+                                    ? 'required'
+                                    : 'expected ' + issue.expected
+                                : issue.code === 'invalid_union'
+                                  ? 'invalid type'
+                                  : 'invalid value';
+                        issues.push(path + ' ' + issue.code);
+                        errors.push(path + ' (' + reason + ')');
+                        if (errors.length >= 8) break;
                     }
                 }
             }
@@ -51,11 +66,14 @@ export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
                     check('params', parameters(route.path, requestPath(c.env.incoming)));
                 } catch (error) {
                     if (!(error instanceof URIError)) throw error;
-                    // The handler still owns the response for a malformed escape.
+                    errors.push('params (invalid encoding)');
                     issues.push('params invalid_format');
                 }
             }
-            if (issues.length) report(key + ' ' + issues.join(', '));
+            if (issues.length) {
+                report(key + ' ' + issues.join(', '));
+                return c.json({ error: 'Invalid request: ' + errors.join(', ') }, 400);
+            }
         }
         await next();
     };

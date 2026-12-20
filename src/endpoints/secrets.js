@@ -669,7 +669,7 @@ router.post('/write', (c) => {
     try {
         const { key, value, label } = getBody(c);
 
-        if (!key || typeof value !== 'string') {
+        if (!key) {
             return send(c, 'Invalid key or value', 400);
         }
 

@@ -25,7 +25,7 @@ import {
     findChar,
     isFalseBoolean,
     includesIgnoreCaseAndAccents,
-    showRequestSizeError,
+    showRequestError,
 } from '../../utils.js';
 import { hideMutedSprites, selected_group } from '../../group-chats.js';
 import { debounce_timeout } from '../../constants.js';
@@ -1666,7 +1666,7 @@ async function handleFileUpload(url, formData) {
         });
 
         if (!result.ok) {
-            if (await showRequestSizeError(result, 'Failed to upload image')) return {};
+            if (await showRequestError(result, 'Failed to upload image')) return {};
             throw new Error(`Upload failed with status ${result.status}`);
         }
 

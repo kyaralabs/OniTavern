@@ -17,7 +17,7 @@ import { SlashCommandScope } from './slash-commands/SlashCommandScope.js';
 import { renderTemplateAsync } from './templates.js';
 import { getCurrentUserHandle } from './user.js';
 import { reconnectApi } from './RossAscends-mods.js';
-import { copyText, isTrueBoolean, uuidv4 } from './utils.js';
+import { showRequestError, copyText, isTrueBoolean, uuidv4 } from './utils.js';
 import { accountStorage } from './util/AccountStorage.js';
 
 export const SECRET_KEYS = {
@@ -289,6 +289,7 @@ export async function writeSecret(key, value, label, { allowEmpty } = {}) {
         });
 
         if (!response.ok) {
+            await showRequestError(response, t`Could not save secret`);
             return null;
         }
 
@@ -322,6 +323,8 @@ export async function deleteSecret(key, id) {
             // Force reconnection to the API with the new key
             reconnectApi();
             await eventSource.emit(event_types.SECRET_DELETED, key);
+        } else {
+            await showRequestError(response, t`Could not delete secret`);
         }
     } catch (error) {
         console.error(`Could not delete secret value: ${key}`, error);
@@ -393,6 +396,8 @@ export async function rotateSecret(key, id) {
             // Force reconnection to the API with the new key
             reconnectApi();
             await eventSource.emit(event_types.SECRET_ROTATED, key);
+        } else {
+            await showRequestError(response, t`Could not rotate secret`);
         }
     } catch (error) {
         console.error(`Could not rotate secret value: ${key}`, error);
@@ -416,6 +421,8 @@ export async function renameSecret(key, id, label) {
         if (response.ok) {
             await readSecretState();
             await eventSource.emit(event_types.SECRET_EDITED, key);
+        } else {
+            await showRequestError(response, t`Could not rename secret`);
         }
     } catch (error) {
         console.error(`Could not rename secret value: ${key}`, error);

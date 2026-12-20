@@ -36,8 +36,10 @@ describe('chat statistics', () => {
         expect((await ann.same(get, 200)).json).toEqual({ ...counts, timestamp: '<now:ms>' });
         expect((await admin.same(get, 200)).json).toEqual(original);
 
-        await ann.same({ path: update, json: [1, 2], schemaIssue: 'POST /api/stats/update body invalid_type' }, 200);
-        expect((await ann.same(get, 200)).json).toEqual([1, 2]);
+        await ann.same({ path: update, json: [1, 2], schemaIssue: 'body (expected object)' }, 200);
+        const { reference, candidate } = await ann.send(get);
+        expect(reference.description.body?.json).toEqual([1, 2]);
+        expect(candidate.description.body?.json).toEqual({ ...counts, timestamp: '<now:ms>' });
         await ann.same({ method: 'POST', path: update }, 200);
         expect((await ann.same(get, 200)).json).toEqual({ timestamp: '<now:ms>' });
     });

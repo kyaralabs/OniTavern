@@ -68,7 +68,7 @@ import {
     isUuid,
     isValidUrl,
     resetScrollHeight,
-    showRequestSizeError,
+    showRequestError,
     stringFormat,
     textValueMatcher,
 } from './utils.js';
@@ -4876,7 +4876,7 @@ async function storeOpenAIPreset(name, presetBody, triggerUi) {
 
     if (!savePresetSettings.ok) {
         const title = t`Failed to save preset`;
-        if (!(await showRequestSizeError(savePresetSettings, title))) toastr.error(title);
+        if (!(await showRequestError(savePresetSettings, title))) toastr.error(title);
         return false;
     }
 

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { fields } from './fields.ts';
 
-const snapshot = fields({ name: z.string() });
+const snapshot = z.looseObject({ name: z.string() });
 
 export const settings = {
     'POST /api/settings/get': {},

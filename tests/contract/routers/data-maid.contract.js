@@ -69,6 +69,11 @@ describe('Data Maid', () => {
         const preview = await visitor.same(({ name }) => ({ path: image(name), headers: { range: 'bytes=0-4' } }), 200);
         expect(preview.headers['content-type']).toEqual(['image/png']);
         expect(preview.raw.body).toEqual(bytes);
+        const bracketed = await visitor.same(
+            ({ name }) => ({ path: image(name).replace('hash=', 'hash[]=').replace('token=', 'token[]=') }),
+            200,
+        );
+        expect(bracketed.raw.body).toEqual(bytes);
         await visitor.same(({ name }) => ({ path: image(name), method: 'HEAD' }), 200);
         const note = await visitor.same(({ name }) => ({ path: results[name].viewNote }), 200);
         expect(note.headers['content-type']).toEqual(['text/plain']);

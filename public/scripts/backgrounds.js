@@ -23,8 +23,8 @@ import {
     debounce,
     setupScrollToTop,
     saveBase64AsFile,
-    RequestSizeError,
-    showRequestSizeError,
+    RequestRefusedError,
+    showRequestError,
     getFileExtension,
     sortIgnoreCaseAndAccents,
 } from './utils.js';
@@ -1562,7 +1562,7 @@ async function uploadBackground(formData) {
         });
 
         if (!response.ok) {
-            if (await showRequestSizeError(response, t`Failed to upload background`)) return false;
+            if (await showRequestError(response, t`Failed to upload background`)) return false;
             throw new Error('Failed to upload background');
         }
 
@@ -1614,7 +1614,7 @@ async function uploadChatBackground(formData) {
         highlightSelectedBackground();
     } catch (error) {
         console.error('Error uploading chat background:', error);
-        if (error instanceof RequestSizeError) toastr.error(error.message, t`Failed to upload background`);
+        if (error instanceof RequestRefusedError) toastr.error(error.message, t`Failed to upload background`);
     }
 }
 

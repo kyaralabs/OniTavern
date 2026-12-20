@@ -194,13 +194,8 @@ if (!cliArgs.disableCsrf) {
 app.use(jsonParser);
 app.use(urlencodedParser);
 
-// Tests collect every mismatch separately, including repeats, without changing HTTP responses.
-const schemaLog = process.env.ONITAVERN_TEST_SCHEMA_LOG;
-const reportSchemaIssue = schemaLog
-    ? (/** @type {string} */ message) => fs.appendFileSync(schemaLog, message + '\n')
-    : undefined;
 // Page and ping queries are ready here. Check bodies after their respective multipart guards.
-app.use(checkRequests(pages, reportSchemaIssue));
+app.use(checkRequests(pages));
 
 const publicRoot = path.join(serverDirectory, 'public');
 app.get('/', cacheBuster.middleware, (c) => {
@@ -251,7 +246,7 @@ app.on(
     'POST',
     usersPublicRouter.routes.map((route) => '/api/users' + route.path),
     rejectFiles,
-    checkRequests(usersPublic, reportSchemaIssue),
+    checkRequests(usersPublic),
 );
 mount(app, '/api/users', usersPublicRouter);
 app.use(requireLoginMiddleware);
@@ -262,7 +257,7 @@ app.post('/api/ping', rejectFiles, (c) => {
 });
 
 app.use(upload(path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY)));
-app.use(checkRequests(privateRoutes, reportSchemaIssue));
+app.use(checkRequests(privateRoutes));
 app.get('/version', async (c) => page(c, JSON.stringify(await getVersion()), 'application/json; charset=utf-8'));
 
 app.all('/backgrounds/*', serveUserFile('backgrounds'));

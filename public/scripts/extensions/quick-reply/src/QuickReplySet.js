@@ -3,6 +3,7 @@ import { Popup, POPUP_RESULT, POPUP_TYPE } from '../../../popup.js';
 import { executeSlashCommandsOnChatInput, executeSlashCommandsWithOptions } from '../../../slash-commands.js';
 import { SlashCommandScope } from '../../../slash-commands/SlashCommandScope.js';
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
+import { showRequestError } from '../../../utils.js';
 import { debounceAsync, warn } from '../index.js';
 import { QuickReply } from './QuickReply.js';
 
@@ -414,6 +415,7 @@ export class QuickReplySet {
         if (response.ok) {
             this.rerender();
         } else {
+            await showRequestError(response, 'Failed to save Quick Reply Set');
             warn(`Failed to save Quick Reply Set: ${this.name}`);
             console.error('QR could not be saved', response);
         }
@@ -436,6 +438,7 @@ export class QuickReplySet {
                 warn(`Deleted Quick Reply Set was not found in the list of sets: ${this.name}`);
             }
         } else {
+            await showRequestError(response, 'Failed to delete Quick Reply Set');
             warn(`Failed to delete Quick Reply Set: ${this.name}`);
         }
     }
