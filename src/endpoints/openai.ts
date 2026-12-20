@@ -1,7 +1,8 @@
 import fetch from 'node-fetch';
 
 import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.ts';
-import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.js';
+import { getBody } from '../request-body.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import {
@@ -14,13 +15,7 @@ import {
 
 export const router = createRouter(['/custom']);
 
-/**
- * @param {string} url
- * @param {string} key
- * @param {object} body
- * @param {Record<string, string>} [headers]
- */
-function postJson(url, key, body, headers = {}) {
+function postJson(url: string, key: string, body: object, headers: Record<string, string> = {}) {
     return fetch(url, {
         method: 'POST',
         headers: {
@@ -32,16 +27,42 @@ function postJson(url, key, body, headers = {}) {
     });
 }
 
+// These providers use their saved key even when the request includes a reverse proxy.
+const captionKeys = new Map([
+    ['custom', SECRET_KEYS.CUSTOM],
+    ['openrouter', SECRET_KEYS.OPENROUTER],
+    ['ooba', SECRET_KEYS.OOBA],
+    ['koboldcpp', SECRET_KEYS.KOBOLDCPP],
+    ['llamacpp', SECRET_KEYS.LLAMACPP],
+    ['vllm', SECRET_KEYS.VLLM],
+    ['aimlapi', SECRET_KEYS.AIMLAPI],
+    ['groq', SECRET_KEYS.GROQ],
+    ['cohere', SECRET_KEYS.COHERE],
+    ['nanogpt', SECRET_KEYS.NANOGPT],
+    ['chutes', SECRET_KEYS.CHUTES],
+    ['electronhub', SECRET_KEYS.ELECTRONHUB],
+    ['workers_ai', SECRET_KEYS.WORKERS_AI],
+]);
+
+type CaptionPart = {
+    type: string;
+    text?: string | null;
+    image_url?: { url: string };
+    video_url?: { url: string };
+};
+type CaptionMessage = { role: 'system' | 'user'; content: string | CaptionPart[] };
+
 router.post('/caption-image', async (c) => {
     try {
-        const input = getBody(c);
+        const input = getBody<'POST /api/openai/caption-image'>(c);
         const { directories } = getUser(c);
         const { api, reverse_proxy } = input;
+        const isAnonymous = input.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
         let apiUrl = '';
         let key = '';
-        /** @type {Record<string, string>} */
-        const headers = {};
-        const bodyParams = {};
+
+        const headers: Record<string, string> = {};
+        const bodyParams: Record<string, unknown> = {};
 
         if (api === 'openai' && !reverse_proxy) {
             apiUrl = 'https://api.openai.com/v1/chat/completions';
@@ -62,59 +83,20 @@ router.post('/caption-image', async (c) => {
             key = input.proxy_password;
         }
 
-        if (api === 'custom') {
-            key = readSecret(directories, SECRET_KEYS.CUSTOM);
-            mergeObjectWithYaml(bodyParams, input.custom_include_body);
-            mergeObjectWithYaml(headers, input.custom_include_headers);
-        }
+        const savedKey = captionKeys.get(api);
+        if (savedKey) key = readSecret(directories, savedKey);
 
-        if (api === 'openrouter') {
-            key = readSecret(directories, SECRET_KEYS.OPENROUTER);
+        if (api === 'custom') {
+            mergeObjectWithYaml(bodyParams, input.custom_include_body ?? '');
+            mergeObjectWithYaml(headers, input.custom_include_headers ?? '');
         }
 
         if (api === 'ooba') {
-            key = readSecret(directories, SECRET_KEYS.OOBA);
             bodyParams.temperature = 0.1;
-        }
-
-        if (api === 'koboldcpp') {
-            key = readSecret(directories, SECRET_KEYS.KOBOLDCPP);
-        }
-
-        if (api === 'llamacpp') {
-            key = readSecret(directories, SECRET_KEYS.LLAMACPP);
-        }
-
-        if (api === 'vllm') {
-            key = readSecret(directories, SECRET_KEYS.VLLM);
-        }
-
-        if (api === 'aimlapi') {
-            key = readSecret(directories, SECRET_KEYS.AIMLAPI);
-        }
-
-        if (api === 'groq') {
-            key = readSecret(directories, SECRET_KEYS.GROQ);
-        }
-
-        if (api === 'cohere') {
-            key = readSecret(directories, SECRET_KEYS.COHERE);
         }
 
         if (api === 'moonshot' && !reverse_proxy) {
             key = readSecret(directories, SECRET_KEYS.MOONSHOT);
-        }
-
-        if (api === 'nanogpt') {
-            key = readSecret(directories, SECRET_KEYS.NANOGPT);
-        }
-
-        if (api === 'chutes') {
-            key = readSecret(directories, SECRET_KEYS.CHUTES);
-        }
-
-        if (api === 'electronhub') {
-            key = readSecret(directories, SECRET_KEYS.ELECTRONHUB);
         }
 
         if (api === 'zai' && !reverse_proxy) {
@@ -126,13 +108,8 @@ router.post('/caption-image', async (c) => {
         }
 
         if (api === 'pollinations') {
-            const isAnonymous = input.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
             key = isAnonymous ? 'anonymous' : readSecret(directories, SECRET_KEYS.POLLINATIONS);
             bodyParams.seed = Math.floor(Math.random() * Math.pow(2, 32));
-        }
-
-        if (api === 'workers_ai') {
-            key = readSecret(directories, SECRET_KEYS.WORKERS_AI);
         }
 
         const noKeyTypes = ['custom', 'ooba', 'koboldcpp', 'vllm', 'llamacpp'];
@@ -141,22 +118,18 @@ router.post('/caption-image', async (c) => {
             return sendStatus(c, 400);
         }
 
-        const body = {
-            model: input.model,
-            /** @type {{role: string, content: string | {type: string, text?: string, image_url?: {url: string}, video_url?: {url: string}}[]}[]} */
-            messages: [
-                {
-                    role: 'user',
-                    content: [
-                        { type: 'text', text: input.prompt },
-                        { type: 'image_url', image_url: { url: input.image } },
-                    ],
-                },
-            ],
-            ...bodyParams,
-        };
+        const messages: CaptionMessage[] = [
+            {
+                role: 'user',
+                content: [
+                    { type: 'text', text: input.prompt },
+                    { type: 'image_url', image_url: { url: input.image } },
+                ],
+            },
+        ];
+        const body = { model: input.model, messages, ...bodyParams };
 
-        const captionSystemPrompt = getConfigValue('openai.captionSystemPrompt', '');
+        const captionSystemPrompt = getConfigValue<string | CaptionPart[]>('openai.captionSystemPrompt', '');
         if (captionSystemPrompt) {
             body.messages.unshift({
                 role: 'system',
@@ -165,7 +138,7 @@ router.post('/caption-image', async (c) => {
         }
 
         if (api === 'custom') {
-            excludeKeysByYaml(body, input.custom_exclude_body);
+            excludeKeysByYaml(body, input.custom_exclude_body ?? '');
         }
 
         if (api === 'openrouter') {
@@ -198,7 +171,6 @@ router.post('/caption-image', async (c) => {
         }
 
         if (api === 'pollinations') {
-            const isAnonymous = input.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS;
             apiUrl = isAnonymous
                 ? 'https://text.pollinations.ai/v1/chat/completions'
                 : 'https://gen.pollinations.ai/v1/chat/completions';
@@ -227,7 +199,7 @@ router.post('/caption-image', async (c) => {
                     : 'https://api.z.ai/api/paas/v4/chat/completions';
         }
 
-        // Handle video inlining for Z.AI
+        // Z.AI uses the first multipart message, which can be the configured system prompt.
         if (api === 'zai' && /data:video\/\w+;base64,/.test(input.image)) {
             const message = body.messages.find((msg) => Array.isArray(msg.content));
             if (Array.isArray(message?.content)) {
@@ -249,10 +221,10 @@ router.post('/caption-image', async (c) => {
         }
 
         if (['koboldcpp', 'vllm', 'llamacpp', 'ooba'].includes(api)) {
-            apiUrl = `${trimV1(input.server_url)}/v1/chat/completions`;
+            apiUrl = `${trimV1(input.server_url ?? '')}/v1/chat/completions`;
         }
 
-        setAdditionalHeadersByType(headers, input.api_type, apiUrl, directories, input.secret_id);
+        setAdditionalHeadersByType(headers, input.api_type ?? '', apiUrl, directories, input.secret_id);
         console.debug('Multimodal captioning request', body);
 
         const result = await postJson(apiUrl, key, body, headers);
@@ -263,8 +235,10 @@ router.post('/caption-image', async (c) => {
             return send(c, text, 500);
         }
 
-        /** @type {any} */
-        const data = await result.json();
+        const data = (await result.json()) as {
+            choices?: { message?: { content?: string } }[];
+            message?: { content?: { text?: string }[] };
+        } | null;
         console.info('Multimodal captioning response', data);
         const caption = data?.choices?.[0]?.message?.content ?? data?.message?.content?.[0]?.text;
 
@@ -282,14 +256,13 @@ router.post('/caption-image', async (c) => {
 router.post('/generate-voice', (c) => generateVoice(c, false));
 router.post('/custom/generate-voice', (c) => generateVoice(c, true));
 
-/**
- * @param {import('../routing.js').Context} c
- * @param {boolean} custom Whether the user supplies the speech endpoint
- */
-async function generateVoice(c, custom) {
+async function generateVoice(c: Context, useCustomEndpoint: boolean) {
     try {
+        // A custom provider supplies its own endpoint and audio format.
+        const { custom, body } = useCustomEndpoint
+            ? ({ custom: true, body: getBody<'POST /api/openai/custom/generate-voice'>(c) } as const)
+            : ({ custom: false, body: getBody<'POST /api/openai/generate-voice'>(c) } as const);
         const key = readSecret(getUser(c).directories, custom ? SECRET_KEYS.CUSTOM_OPENAI_TTS : SECRET_KEYS.OPENAI);
-        const body = getBody(c);
         if (!custom && !key) {
             console.warn('No OpenAI key found');
             return sendStatus(c, 400);
@@ -305,12 +278,12 @@ async function generateVoice(c, custom) {
             voice: body.voice ?? 'alloy',
             speed: body.speed ?? 1,
             model: body.model ?? 'tts-1',
+            ...(!custom && body.instructions ? { instructions: body.instructions } : {}),
         };
         if (!custom) {
-            if (body.instructions) requestBody.instructions = body.instructions;
             console.debug('OpenAI TTS request', requestBody);
         }
-        const result = await postJson(url, key ?? '', requestBody);
+        const result = await postJson(url, key, requestBody);
         if (!result.ok) {
             const text = await result.text();
             console.warn('OpenAI request failed', result.statusText, text);
@@ -341,8 +314,8 @@ router.post('/electronhub/models', async (c) => {
             console.warn('ElectronHub models request failed', result.statusText, text);
             return send(c, text, 500);
         }
-        /** @type {any} */
-        const data = await result.json();
+
+        const data = (await result.json()) as { data?: unknown[] } | null;
         return sendJson(c, Array.isArray(data?.data) ? data.data : []);
     } catch (error) {
         console.error('ElectronHub models fetch failed', error);
@@ -350,16 +323,21 @@ router.post('/electronhub/models', async (c) => {
     }
 });
 
-/**
- * @param {import('../routing.js').Context} c
- * @param {object} provider
- * @param {string} provider.name
- * @param {string} provider.secret
- * @param {string | (() => string)} provider.url
- * @param {Record<string, string>} [provider.headers]
- * @param {(data: any) => any} provider.models
- */
-async function embeddingModels(c, { name, secret, url, headers, models }) {
+type EmbeddingResponse = {
+    items?: unknown[];
+    data?: unknown[];
+    result?: { name?: string }[];
+};
+
+type EmbeddingProvider = {
+    name: string;
+    secret: string;
+    url: string | (() => string);
+    headers?: Record<string, string>;
+    models: (response: EmbeddingResponse | null) => unknown[] | undefined;
+};
+
+async function embeddingModels(c: Context, { name, secret, url, headers, models }: EmbeddingProvider) {
     try {
         const key = readSecret(getUser(c).directories, secret);
         if (!key) {
@@ -380,7 +358,7 @@ async function embeddingModels(c, { name, secret, url, headers, models }) {
             return send(c, text, 500);
         }
 
-        const data = await result.json();
+        const data = (await result.json()) as EmbeddingResponse | null;
         const list = models(data);
         if (!Array.isArray(list)) {
             console.warn(`${name} embedding models response invalid`, data);
@@ -417,7 +395,7 @@ router.post('/siliconflow/models/embedding', (c) =>
         name: 'SiliconFlow',
         secret: SECRET_KEYS.SILICONFLOW,
         url: () =>
-            getBody(c).siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
+            getBody<'POST /api/openai/siliconflow/models/embedding'>(c).siliconflow_endpoint === SILICONFLOW_ENDPOINT.CN
                 ? 'https://api.siliconflow.cn/v1/models?type=text&sub_type=embedding'
                 : 'https://api.siliconflow.com/v1/models?type=text&sub_type=embedding',
         models: (data) => data?.data,
@@ -429,14 +407,17 @@ router.post('/workers-ai/models/embedding', (c) =>
         name: 'Workers AI',
         secret: SECRET_KEYS.WORKERS_AI,
         url: () => {
-            const accountId = String(getBody(c).workers_ai_account_id || '').trim();
+            const accountId = String(
+                getBody<'POST /api/openai/workers-ai/models/embedding'>(c).workers_ai_account_id || '',
+            ).trim();
             if (!accountId) {
                 console.warn('No Workers AI account ID found');
                 return '';
             }
             return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?task=Text+Embeddings&per_page=100`;
         },
-        models: (data) => (Array.isArray(data?.result) ? data.result.map((m) => ({ ...m, id: m.name })) : undefined),
+        models: (data) =>
+            Array.isArray(data?.result) ? data.result.map((model) => ({ ...model, id: model.name })) : undefined,
     }),
 );
 
@@ -449,7 +430,7 @@ router.post('/generate-image', async (c) => {
             return sendStatus(c, 400);
         }
 
-        const body = getBody(c);
+        const body = getBody<'POST /api/openai/generate-image'>(c);
         console.debug('OpenAI request', body);
         const result = await postJson('https://api.openai.com/v1/images/generations', key, body);
 
