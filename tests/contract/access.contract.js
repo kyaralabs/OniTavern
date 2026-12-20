@@ -70,19 +70,13 @@ describe('accounts', () => {
         const list = await visitor.same({ path: '/api/users/list', json: {} }, 200);
         expect(list.json).toHaveLength(2);
 
-        await visitor.same(
-            { path: '/api/users/login', json: {}, schemaIssue: 'POST /api/users/login body.handle invalid_type' },
-            400,
-        );
+        await visitor.same({ path: '/api/users/login', json: {}, schemaIssue: 'body.handle (expected string)' }, 400);
         await visitor.same({ path: '/api/users/login', json: { handle: 'nobody', password: 'x' } }, 403);
         await visitor.same({ path: '/api/users/login', json: { handle: 'ann', password: 'wrong' } }, 403);
         // A sign-in without the password of an account that has one is an error, not a refusal.
         await visitor.same({ path: '/api/users/login', json: { handle: 'ann' } }, 500);
 
-        const login = await visitor.same(
-            { path: '/api/users/login', json: ANN, schemaIssue: 'POST /api/users/login body unrecognized_keys' },
-            200,
-        );
+        const login = await visitor.same({ path: '/api/users/login', json: ANN }, 200);
         expect(login.headers['set-cookie']).toHaveLength(2);
 
         await visitor.same({ path: '/' }, 200);
@@ -103,10 +97,7 @@ describe('accounts', () => {
         await admin.same({ path: '/api/users/slugify', json: { text: 'Bob  Ünder' } }, 200);
 
         const ann = await servers.open();
-        await ann.same(
-            { path: '/api/users/login', json: ANN, schemaIssue: 'POST /api/users/login body unrecognized_keys' },
-            200,
-        );
+        await ann.same({ path: '/api/users/login', json: ANN }, 200);
         await ann.same({ path: '/api/users/get', json: {} }, 403);
         await ann.same({ path: '/api/users/create', json: { handle: 'eve', name: 'Eve' } }, 403);
         await ann.same({ path: '/api/settings/get', json: {} }, 200);
@@ -114,10 +105,7 @@ describe('accounts', () => {
         // A session ends when its account is turned off.
         await admin.same({ path: '/api/users/disable', json: { handle: 'ann' } }, 204);
         await ann.same({ path: '/api/users/me' }, 403);
-        await ann.same(
-            { path: '/api/users/login', json: ANN, schemaIssue: 'POST /api/users/login body unrecognized_keys' },
-            403,
-        );
+        await ann.same({ path: '/api/users/login', json: ANN }, 403);
         await admin.same({ path: '/api/users/enable', json: { handle: 'ann' } }, 204);
     });
 
@@ -129,7 +117,6 @@ describe('accounts', () => {
             {
                 path: '/api/users/recover-step2',
                 json: { handle: 'ann', code: '0000' },
-                schemaIssue: 'POST /api/users/recover-step2 body.newPassword invalid_type',
             },
             403,
         );

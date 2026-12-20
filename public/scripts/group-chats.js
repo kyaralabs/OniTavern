@@ -10,7 +10,7 @@ import {
     createThumbnail,
     extractAllWords,
     saveBase64AsFile,
-    showRequestSizeError,
+    showRequestError,
     PAGINATION_TEMPLATE,
     getBase64Async,
     resetScrollHeight,
@@ -657,7 +657,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
     const response = await fetch('/api/chats/group/save', saveGroupChatRequest);
 
     if (!response.ok) {
-        if (await showRequestSizeError(response, t`Group Chat could not be saved`)) return;
+        if (await showRequestError(response, t`Group Chat could not be saved`)) return;
         const errorData = await response.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
         if (!isIntegrityError) {
@@ -768,8 +768,7 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
                         const saveChatResponse = await fetch('/api/chats/group/save', saveChatRequest);
 
                         if (!saveChatResponse.ok) {
-                            if (await showRequestSizeError(saveChatResponse, t`Group chat could not be saved`))
-                                continue;
+                            if (await showRequestError(saveChatResponse, t`Group chat could not be saved`)) continue;
                             throw new Error('Group member could not be renamed');
                         }
 
@@ -2389,7 +2388,7 @@ export async function importGroupChat(formData, { refresh = true } = {}) {
         return data?.fileNames || [];
     }
 
-    await showRequestSizeError(fetchResult, t`Failed to import chat`);
+    await showRequestError(fetchResult, t`Failed to import chat`);
     return [];
 }
 
@@ -2429,7 +2428,7 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
     const response = await fetch('/api/chats/group/save', saveChatRequest);
 
     if (!response.ok) {
-        if (await showRequestSizeError(response, t`Group chat could not be saved`)) return false;
+        if (await showRequestError(response, t`Group chat could not be saved`)) return false;
         toastr.error(
             t`Check the server connection and reload the page to prevent data loss.`,
             t`Group chat could not be saved`,

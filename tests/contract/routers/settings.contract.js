@@ -9,10 +9,7 @@ describe('the settings', () => {
     const servers = usePair({ userTemplate: GOLDEN });
     /** @type {(visitor: ReturnType<typeof servers.visitor>, route: string) => (json: any, status: number, issue?: string) => Promise<import('../util/pair.js').Answer>} */
     const to = (visitor, route) => (json, status, issue) =>
-        visitor.same(
-            { path: `/api/settings/${route}`, json, schemaIssue: issue && `POST /api/settings/${route} ${issue}` },
-            status,
-        );
+        visitor.same({ path: `/api/settings/${route}`, json, schemaIssue: issue }, status);
     /** @type {(side: { userDirectory: string }) => string} */
     const backups = (side) => path.join(side.userDirectory, 'backups');
     /**
@@ -48,12 +45,16 @@ describe('the settings', () => {
         await visitor.same({ method: 'POST', path: '/api/settings/get' }, 200);
     });
 
-    test('settings are saved, whatever the body holds', async () => {
+    test('settings accept arbitrary object fields and refuse arrays', async () => {
         const visitor = await servers.open();
         const save = to(visitor, 'save');
         expect((await save({ a: [1, { b: null }], text: 'Zoë ☂' }, 200)).json).toEqual({ result: 'ok' });
         await to(visitor, 'get')({}, 200);
-        await save([1, 2], 200, 'body invalid_type');
+        await save([1, 2], 200, 'body (expected object)');
+        servers.pair.eachSide(({ name, userDirectory }) => {
+            const saved = JSON.parse(fs.readFileSync(path.join(userDirectory, 'settings.json'), 'utf8'));
+            expect(saved).toEqual(name === 'reference' ? [1, 2] : { a: [1, { b: null }], text: 'Zoë ☂' });
+        });
         await visitor.same({ method: 'POST', path: '/api/settings/save' }, 200);
     });
 
@@ -116,13 +117,13 @@ describe('the settings', () => {
             await send({ name: 'settings_default-user_19990101-000000.json' }, 404);
             await send({ name: 'settings_default-user_../settings.json' }, 400);
             // A name that is no text.
-            await send({ name: 7 }, 500, 'body.name invalid_type');
+            await send({ name: 7 }, 500, 'body.name (expected string)');
             await send({ name: '' }, 400);
-            await send({}, 400, 'body.name invalid_type');
+            await send({}, 400, 'body.name (expected string)');
             await visitor.same(
                 {
                     method: 'POST',
-                    schemaIssue: `POST /api/settings/${route} body.name invalid_type`,
+                    schemaIssue: 'body.name (expected string)',
                     path: `/api/settings/${route}`,
                 },
                 400,

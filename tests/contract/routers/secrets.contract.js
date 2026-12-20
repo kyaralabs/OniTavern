@@ -65,19 +65,16 @@ describe('secrets with the default settings', () => {
             {
                 path: base + '/write',
                 json: { key, value: 42 },
-                schemaIssue: 'POST /api/secrets/write body.value invalid_type',
+                schemaIssue: 'body.value (expected string)',
             },
             400,
         );
-        await visitor.same(
-            { path: base + '/rotate', json: { key }, schemaIssue: 'POST /api/secrets/rotate body.id invalid_type' },
-            400,
-        );
+        await visitor.same({ path: base + '/rotate', json: { key }, schemaIssue: 'body.id (expected string)' }, 400);
         await visitor.same(
             {
                 path: base + '/rename',
                 json: { key, id: 'missing' },
-                schemaIssue: 'POST /api/secrets/rename body.label invalid_type',
+                schemaIssue: 'body.label (expected string)',
             },
             400,
         );
@@ -126,7 +123,6 @@ describe('secrets with exposure enabled', () => {
                 {
                     path: base + route,
                     json: { key, id: 'missing', label: 'Work', value: 'test' },
-                    schemaIssue: 'POST ' + base + route + ' body unrecognized_keys',
                 },
                 500,
             );

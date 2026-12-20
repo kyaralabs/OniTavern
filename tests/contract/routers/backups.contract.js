@@ -34,6 +34,18 @@ describe('the backups of chats', () => {
         });
     });
 
+    test('a schema exception cannot cover a different field or a tolerated request', async () => {
+        const visitor = await servers.open();
+        const malformed = { path: download, json: { name: 7 } };
+        await expect(visitor.same({ ...malformed, schemaIssue: 'body.other (expected string)' }, 500)).rejects.toThrow(
+            download,
+        );
+        const { candidate } = await visitor.send(malformed);
+        const { reference } = await visitor.send({ path: download, json: { name: 'chat_mira.jsonl', extra: true } });
+        expect(reference.description.status).toBe(200);
+        expect(() => visitor.compare({ reference, candidate })).toThrow(download);
+    });
+
     test('the list', async () => {
         const visitor = await servers.open();
         const backups = await visitor.same({ path: list, json: {} }, 200);
@@ -73,10 +85,7 @@ describe('the backups of chats', () => {
         await visitor.same({ path: download, json: { name: 'settings_old.json' } }, 400);
         // A folder: the server has nothing to send, and finds no other route.
         await visitor.same({ path: download, json: { name: 'chat_folder.jsonl' } }, 404);
-        await visitor.same(
-            { path: download, json: { name: 7 }, schemaIssue: 'POST ' + download + ' body.name invalid_type' },
-            500,
-        );
+        await visitor.same({ path: download, json: { name: 7 }, schemaIssue: 'body.name (expected string)' }, 500);
     });
 
     test('a backup is deleted', async () => {
@@ -87,9 +96,6 @@ describe('the backups of chats', () => {
         await servers.pair.sameData();
         await visitor.same({ path: remove, json: { name: 'settings_old.json' } }, 400);
         await visitor.same({ path: remove, json: { name: 'chat_folder.jsonl' } }, 500);
-        await visitor.same(
-            { path: remove, json: { name: 7 }, schemaIssue: 'POST ' + remove + ' body.name invalid_type' },
-            500,
-        );
+        await visitor.same({ path: remove, json: { name: 7 }, schemaIssue: 'body.name (expected string)' }, 500);
     });
 });

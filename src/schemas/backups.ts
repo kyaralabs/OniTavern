@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { fields } from './fields.ts';
 
-const backup = fields({ name: z.string() });
+const backup = z.looseObject({ name: z.string() });
 
 export const backups = {
     'POST /api/backups/chat/get': {},

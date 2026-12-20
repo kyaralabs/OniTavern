@@ -28,8 +28,8 @@ import {
     equalsIgnoreCaseAndAccents,
     getSanitizedFilename,
     parseJsonFile,
-    RequestSizeError,
-    showRequestSizeError,
+    RequestRefusedError,
+    showRequestError,
     waitUntilCondition,
 } from './utils.js';
 
@@ -380,8 +380,8 @@ class PresetManager {
         });
 
         if (!response.ok) {
-            if (await showRequestSizeError(response, t`Preset could not be saved`)) {
-                throw new RequestSizeError('Preset could not be saved');
+            if (await showRequestError(response, t`Preset could not be saved`)) {
+                throw new RequestRefusedError('Preset could not be saved');
             }
             toastr.error(
                 t`Check the server connection and reload the page to prevent data loss.`,
@@ -415,7 +415,7 @@ class PresetManager {
             await this.savePreset(newName);
             await this.deletePreset(oldName);
         } catch (error) {
-            if (error instanceof RequestSizeError) throw error;
+            if (error instanceof RequestRefusedError) throw error;
             toastr.error(
                 t`Check the server connection and reload the page to prevent data loss.`,
                 t`Preset could not be renamed`,
@@ -926,7 +926,7 @@ export async function initPresetManager() {
         try {
             await presetManager.savePreset(name, data);
         } catch (error) {
-            if (error instanceof RequestSizeError) return;
+            if (error instanceof RequestRefusedError) return;
             throw error;
         }
         const successToast = !presetManager.isAdvancedFormatting() ? t`Preset imported` : t`Template imported`;
@@ -1050,7 +1050,7 @@ export async function initPresetManager() {
         try {
             await PresetManager.performMasterImport(data, fileName);
         } catch (error) {
-            if (!(error instanceof RequestSizeError)) throw error;
+            if (!(error instanceof RequestRefusedError)) throw error;
         }
     });
 

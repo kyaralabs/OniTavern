@@ -20,6 +20,23 @@ import {
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 const PROVIDER_MESSAGE = 'The mock provider is over its quota.';
 
+test('a refused settings save shows the field error from the server', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    await openConnectedApp(page);
+    await page.route('**/api/settings/save', async (route) => {
+        const headers = route.request().headers();
+        delete headers['content-encoding'];
+        await route.continue({ headers, postData: '[1,2]' });
+    });
+    await page.evaluate(async () => {
+        const { saveSettings } = await import('/script.js');
+        await saveSettings();
+    });
+    await expect(page.locator('#toast-container .toast-error .toast-message').first()).toHaveText(
+        'Invalid request: body (expected object)',
+    );
+});
+
 test('a rejected save or upload shows the limit reported by the server', async ({ page, server, mock }) => {
     connectToMock(server, mock);
     await openConnectedApp(page);

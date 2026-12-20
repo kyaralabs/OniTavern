@@ -103,33 +103,70 @@ function withoutRandom(route) {
         : undefined;
 }
 
-// The generated probes intentionally send empty bodies and every known field
-// with the same wrong type. Pin each diagnostic independently
-// of their HTTP answers. Ordinary contract requests expect no diagnostics.
-const mismatches = useAnswers('routes-schema-issues.txt');
+// The same probe may be refused before validation when signed out.
+/** @type {Map<string, string>} */
+const refusals = new Map();
+for (const line of fs
+    .readFileSync(path.join(import.meta.dirname, 'routes-schema-issues.txt'), 'utf8')
+    .trimEnd()
+    .split('\n')) {
+    const [suite, method, route, probe, ...detail] = line.split(' ');
+    const key = [suite, method, route, probe].join(' ');
+    if (refusals.has(key) || !detail.length) throw new Error('Invalid refusal: ' + line);
+    refusals.set(key, detail.join(' '));
+}
+
+/**
+ * The reference ignores the numeric password on a passwordless account and resets
+ * settings again. Give it something distinct to replace after the preceding reset.
+ * @param {ReturnType<typeof usePair>} servers
+ */
+function probeSettingsReset(servers) {
+    const { reference, candidate } = servers.pair;
+    const log = path.join(reference.userDirectory, 'content.log');
+    const before = fs.readFileSync(log, 'utf8');
+    const settings = path.join(reference.userDirectory, 'settings.json');
+    const defaults = fs.readFileSync(settings, 'utf8');
+    const marker = '{"keep":true}';
+    servers.pair.eachSide((side) => fs.writeFileSync(path.join(side.userDirectory, 'settings.json'), marker));
+    return () => {
+        expect(fs.readFileSync(settings, 'utf8')).toBe(defaults);
+        expect(fs.readFileSync(log, 'utf8')).toBe(before + '\nsettings.json');
+        expect(fs.readFileSync(path.join(candidate.userDirectory, 'content.log'), 'utf8')).toBe(before);
+        const kept = path.join(candidate.userDirectory, 'settings.json');
+        expect(fs.readFileSync(kept, 'utf8')).toBe(marker);
+        fs.writeFileSync(kept, defaults);
+        fs.writeFileSync(log, before);
+    };
+}
 
 /**
  * Sends a route its requests, each from a visitor of its own: a request that ends the session must not change
  * what the next one answers.
  * @param {ReturnType<typeof usePair>} servers The two servers
+ * @param {'in' | 'out'} suite Sign-in state
  * @param {string} route Path of the route
  * @param {Record<string, import('./util/pair.js').RequestSpec>} requests The requests, by name
  * @returns {Promise<string>} A line with the status of each, and how many requests it made the route send to
  * other machines
  */
-async function answersOf(servers, route, requests) {
+async function answersOf(servers, suite, route, requests) {
     const answers = [];
     for (const [name, request] of Object.entries(requests)) {
         const visitor = await servers.open();
         const settle = withoutRandom(route);
+        const key = [suite, request.method, route, name].join(' ');
+        const schemaIssue = refusals.get(key);
+        refusals.delete(key);
+        const checkReset =
+            key === 'in POST /api/users/reset-settings numbers' ? probeSettingsReset(servers) : undefined;
         const answer = await visitor.same({
             ...request,
             timeoutMs: 5_000,
             settle,
-            checkSchema(issues) {
-                for (const issue of issues) mismatches.lines.push(`${name} ${issue}`);
-            },
+            schemaIssue,
         });
+        checkReset?.();
         const asked = await servers.pair.sameOutbound(settle);
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);
         answers.push(`${name} ${status}${asked.length > 0 ? ` (asked ${asked.length})` : ''}`);
@@ -180,7 +217,7 @@ describe('every route, for the user of an install without accounts', () => {
                       'no token': { ...request, json: {}, csrf: false },
                   }
                 : { plain: request, query: { ...request, path: route + QUERY } };
-        answers.lines.push(await answersOf(servers, route, requests));
+        answers.lines.push(await answersOf(servers, 'in', route, requests));
         if (route === '/api/settings/make-snapshot') {
             // Four successful requests, then one refused. Only the reference may overwrite a copy.
             servers.pair.eachSide(({ name, userDirectory }) => {
@@ -208,9 +245,11 @@ describe('every route, for a visitor who has not signed in', () => {
 
     test.for(ROUTES)('$method $path', async ({ method, path: route }) => {
         const request = { method, path: route, json: method === 'POST' ? {} : undefined };
-        answers.lines.push(await answersOf(servers, route, { [method === 'POST' ? 'empty' : 'plain']: request }));
+        answers.lines.push(
+            await answersOf(servers, 'out', route, { [method === 'POST' ? 'empty' : 'plain']: request }),
+        );
     });
     answers.check();
 });
 
-mismatches.check();
+test('every expected refusal names a probe', () => expect([...refusals.keys()]).toEqual([]));

@@ -52,6 +52,13 @@ For a refactor, run the cases before and after the change. Deliberately break a 
 check that the failure points to the mistake, then undo it. A unit test can serve an isolated Hono router
 with `listen(router, prefix)` from `tests/util/listen.js`.
 
+For a deliberate schema refusal, pass `schemaIssue: 'body.handle (expected string)'` to `visitor.same`
+with the reference status. The helper checks the exact 400 JSON and headers and returns the reference answer.
+For a generated probe, add a line like `in POST /api/users/login empty body.handle (expected string)` to
+`routes-schema-issues.txt` (`out` for signed out). The route answer files pin the original statuses.
+Check any reference-only write or outbound request, verify the candidate did neither and restore shared state
+before the next comparison. Leave valid variations and extra fields on the ordinary comparison path.
+
 ## Writing a test
 
 ```js

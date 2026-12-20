@@ -122,7 +122,7 @@ import {
     copyText,
     escapeHtml,
     saveBase64AsFile,
-    showRequestSizeError,
+    showRequestError,
     uuidv4,
     equalsIgnoreCaseAndAccents,
     localizePagination,
@@ -6673,7 +6673,7 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
                 const saveChatResponse = await fetch('/api/chats/save', saveChatRequest);
 
                 if (!saveChatResponse.ok) {
-                    if (await showRequestSizeError(saveChatResponse, t`Past chat could not be updated: ${file_name}`))
+                    if (await showRequestError(saveChatResponse, t`Past chat could not be updated: ${file_name}`))
                         continue;
                     throw new Error('Could not save chat');
                 }
@@ -6773,7 +6773,7 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
         const result = await fetch('/api/chats/save', saveChatRequest);
 
         if (result.ok) return true;
-        if (await showRequestSizeError(result, t`Chat could not be saved`)) return false;
+        if (await showRequestError(result, t`Chat could not be saved`)) return false;
 
         const errorData = await result.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
@@ -7365,7 +7365,7 @@ export async function saveSettings(loopCounter = 0) {
         const result = await fetch('/api/settings/save', saveSettingsRequest);
 
         if (!result.ok) {
-            if (await showRequestSizeError(result, t`Settings could not be saved`)) return;
+            if (await showRequestError(result, t`Settings could not be saved`)) return;
             throw new Error(`Failed to save settings: ${result.statusText}`);
         }
 
@@ -8731,7 +8731,7 @@ export async function importCharacterChat(formData, { refresh = true } = {}) {
         return data?.fileNames || [];
     }
 
-    await showRequestSizeError(fetchResult, t`Failed to import chat`);
+    await showRequestError(fetchResult, t`Failed to import chat`);
     return [];
 }
 
@@ -9108,7 +9108,7 @@ export async function createOrEditCharacter(e) {
             });
 
             if (!fetchResult.ok) {
-                if (await showRequestSizeError(fetchResult, t`Failed to create character`)) return;
+                if (await showRequestError(fetchResult, t`Failed to create character`)) return;
                 throw new Error('Fetch result is not ok');
             }
 
@@ -9212,7 +9212,7 @@ export async function createOrEditCharacter(e) {
             });
 
             if (!fetchResult.ok) {
-                if (await showRequestSizeError(fetchResult, t`Failed to save character`)) return;
+                if (await showRequestError(fetchResult, t`Failed to save character`)) return;
                 throw new Error('Fetch result is not ok');
             }
 
@@ -9927,7 +9927,7 @@ async function importCharacter(file, { preserveFileName = '', importTags = false
         });
 
         if (!result.ok) {
-            if (await showRequestSizeError(result, t`Could not import character`)) return;
+            if (await showRequestError(result, t`Could not import character`)) return;
             throw new Error(`Failed to import character: ${result.statusText}`);
         }
 

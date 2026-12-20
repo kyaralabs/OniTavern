@@ -91,7 +91,7 @@ describe('the default config, on the golden data', () => {
             ['GET', '/login?noauto=true', 302],
             ['GET', '/callback', 307],
             ['HEAD', '/CALLBACK/Open%20Router/?code=one&state=two', 307],
-            ['GET', '/callback/%GG', 400, 'GET /callback/:source? params invalid_format'],
+            ['GET', '/callback/%GG', 400, 'params (invalid encoding)'],
             ['GET', '/callback/openrouter?code=abc&state=x%20y', 307],
             ['GET', '/callback/open%20router/extra', 404],
         ])('%s %s', async ([method, target, status, issue]) => {
@@ -232,11 +232,11 @@ describe('the default config, on the golden data', () => {
             const typed = (type) => ({ body: JSON.stringify(value), headers: { 'content-type': type } });
 
             await expectStored(visitor, { json: value }, value);
-            await expectStored(
-                visitor,
-                { json: [1, 2], schemaIssue: 'POST /api/settings/save body invalid_type' },
-                [1, 2],
-            );
+            await visitor.same({ path: save, json: [1, 2], schemaIssue: 'body (expected object)' }, 200);
+            servers.pair.eachSide(({ name, userDirectory }) => {
+                const saved = JSON.parse(fs.readFileSync(path.join(userDirectory, 'settings.json'), 'utf8'));
+                expect(saved).toEqual(name === 'reference' ? [1, 2] : value);
+            });
             await expectStored(visitor, typed('application/json; charset=utf-8'), value);
             await expectStored(visitor, typed('application/JSON'), value);
             await expectStored(
@@ -523,7 +523,7 @@ describe('the default config, on the golden data', () => {
             ['GET', '/characters/no-such.png', 404],
             ['GET', '/characters/Old%2520Tom.png', 404],
             ['GET', '/characters/a%23b.png', 200],
-            ['GET', '/characters/%', 400, 'ALL /characters/* params invalid_format'],
+            ['GET', '/characters/%', 400, 'params (invalid encoding)'],
             ['GET', '/characters/..%2Fsettings.json', 403],
             ['GET', '/characters/%2e%2e/settings.json', 400],
             ['GET', '/characters/../settings.json', 403],

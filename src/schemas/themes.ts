@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { fields } from './fields.ts';
 
+const named = z.looseObject({ name: z.union([z.string(), z.number()]) });
 export const themes = {
-    'POST /api/themes/save': { body: z.looseObject({ name: z.string() }) },
-    'POST /api/themes/delete': { body: fields({ name: z.string() }) },
+    'POST /api/themes/save': { body: named },
+    'POST /api/themes/delete': { body: named },
 };

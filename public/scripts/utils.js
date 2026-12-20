@@ -1694,18 +1694,33 @@ export async function getSanitizedFilename(fileName) {
     }
 }
 
+/**
+ * @param {Response} response
+ * @returns {Promise<string | undefined>}
+ */
+async function requestError(response) {
+    if (response.status === 413) return response.text();
+    if (response.status !== 400 || !response.headers.get('content-type')?.includes('application/json')) return;
+    const data = await response
+        .clone()
+        .json()
+        .catch(() => null);
+    if (typeof data?.error === 'string' && data.error.startsWith('Invalid request: ')) return data.error;
+}
+
 // Media uploads are shared by several features. Let the caller choose the toast title.
-export class RequestSizeError extends Error {}
+export class RequestRefusedError extends Error {}
 
 /**
- * A size rejection is plain text even on routes that usually return JSON errors.
+ * Keep unrelated errors available for the caller’s route-specific handling.
  * @param {Response} response
  * @param {string} title
  * @returns {Promise<boolean>} Whether the error was handled.
  */
-export async function showRequestSizeError(response, title) {
-    if (response.status !== 413) return false;
-    toastr.error(await response.text(), title);
+export async function showRequestError(response, title) {
+    const reason = await requestError(response);
+    if (!reason) return false;
+    toastr.error(reason, title);
     return true;
 }
 
@@ -1736,7 +1751,8 @@ export async function saveBase64AsFile(base64Data, subFolder, fileName, extensio
         body: JSON.stringify(requestBody),
     });
 
-    if (response.status === 413) throw new RequestSizeError(await response.text());
+    const reason = await requestError(response);
+    if (reason) throw new RequestRefusedError(reason);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Failed to upload the image to the server');
     return data.path;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { fields } from './fields.ts';
 
+const named = z.looseObject({ name: z.union([z.string(), z.number()]) });
 export const quickReplies = {
     'POST /api/quick-replies/save': {
-        body: z.looseObject({ name: z.string(), qrList: z.array(z.looseObject({})).optional() }),
+        body: named,
     },
-    'POST /api/quick-replies/delete': { body: fields({ name: z.string() }) },
+    'POST /api/quick-replies/delete': { body: named },
 };

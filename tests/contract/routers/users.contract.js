@@ -49,10 +49,7 @@ describe('public, private and administrator routes under /api/users', () => {
         const account = { handle, name: handle, password: 'original' };
         await admin.same({ path: '/api/users/create', json: account }, 200);
         const member = await servers.open();
-        await member.same(
-            { path: '/api/users/login', json: account, schemaIssue: 'POST /api/users/login body unrecognized_keys' },
-            200,
-        );
+        await member.same({ path: '/api/users/login', json: account }, 200);
         return { admin, member, account };
     }
 
@@ -70,23 +67,11 @@ describe('public, private and administrator routes under /api/users', () => {
         const form = new FormData();
         form.set('handle', owner.handle);
         form.set('text', 'Renée Smith');
-        await visitor.same(
-            { path: '/api/users/login', form, schemaIssue: 'POST /api/users/login body.handle invalid_type' },
-            400,
-        );
-        await admin.same(
-            { path: '/api/users/slugify', form, schemaIssue: 'POST /api/users/slugify body unrecognized_keys' },
-            200,
-        );
+        await visitor.same({ path: '/api/users/login', form, schemaIssue: 'body.handle (expected string)' }, 400);
+        await admin.same({ path: '/api/users/slugify', form }, 200);
         for (const action of ['create', 'disable', 'enable', 'promote', 'demote', 'delete', 'slugify']) {
             const path = '/api/users/' + action;
-            const issue =
-                action === 'create'
-                    ? 'body.handle invalid_type, body.name invalid_type'
-                    : action === 'slugify'
-                      ? 'body.text invalid_type'
-                      : 'body.handle invalid_type';
-            await member.same({ path, json: {}, schemaIssue: 'POST ' + path + ' ' + issue }, 403);
+            await member.same({ path, json: {} }, 403);
         }
     });
 
@@ -126,16 +111,10 @@ describe('public, private and administrator routes under /api/users', () => {
     test('a password change keeps only the session that made it', async () => {
         const { admin, member, account } = await accounts('password');
         const other = await servers.open();
-        await other.same(
-            { path: '/api/users/login', json: account, schemaIssue: 'POST /api/users/login body unrecognized_keys' },
-            200,
-        );
+        await other.same({ path: '/api/users/login', json: account }, 200);
         const change = '/api/users/change-password';
         const json = { handle: account.handle, oldPassword: account.password, newPassword: 'new' };
-        await member.same(
-            { path: change, json: owner, schemaIssue: 'POST /api/users/change-password body.newPassword invalid_type' },
-            403,
-        );
+        await member.same({ path: change, json: owner }, 403);
         await member.same({ path: change, json: { ...json, oldPassword: 'wrong' } }, 403);
         await member.same({ path: change, json }, 204);
         await member.same(me, 200);

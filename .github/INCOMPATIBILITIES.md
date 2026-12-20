@@ -6,6 +6,8 @@ The list covers what users and hosts notice: HTTP endpoints, slash commands and 
 
 ## HTTP endpoints
 
+OniTavern returns HTTP 400 for missing or wrongly typed request fields that SillyTavern tried to process. The JSON answer names the fields without their values, for example `{"error":"Invalid request: body.handle (expected string)"}`. Supply the named fields with the indicated types. Extra fields are still accepted. The server logs each distinct refusal once per run.
+
 The following TTS routes are gone. For a self-hosted server that implements the OpenAI speech API, select OpenAI Compatible and enter its speech endpoint.
 
 - `POST /api/azure/generate` and `POST /api/azure/list`

@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -66,7 +65,7 @@ export function createDataRoot({ dataRoot, userTemplate } = {}) {
 /**
  * Starts the real server (`server.js`) on a data root and a free port, and waits until it answers.
  * @param {ServerOptions} options
- * @returns {Promise<{ url: string, port: number, stop: () => Promise<void>, readOutput: () => string, takeSchemaIssues: () => string[], hasExited: () => boolean }>}
+ * @returns {Promise<{ url: string, port: number, stop: () => Promise<void>, readOutput: () => string, hasExited: () => boolean }>}
  * `readOutput` gives what the server has printed so far, and `hasExited` says whether its process has ended.
  */
 export async function startServer(options) {
@@ -110,20 +109,10 @@ async function startServerOnPort(
     };
     const args = ['server.js', ...Object.entries(named).flatMap(([name, value]) => [`--${name}`, value])];
 
-    // Synchronous reporting makes issues available by the time the request returns.
-    // Keep them outside the user data tree compared by the contract tests.
-    const schemaLog = path.resolve(dataRoot) + '.schema-issues';
-    function takeSchemaIssues() {
-        if (!fs.existsSync(schemaLog)) return [];
-        const issues = fs.readFileSync(schemaLog, 'utf8').trimEnd().split('\n');
-        fs.unlinkSync(schemaLog);
-        return issues;
-    }
-
     const child = spawn(process.execPath, args, {
         cwd: serverDirectory,
         // UTC, so dates the server writes from the local time do not depend on the machine.
-        env: { ...process.env, FORCE_COLOR: '0', TZ: 'UTC', ONITAVERN_TEST_SCHEMA_LOG: schemaLog, ...env },
+        env: { ...process.env, FORCE_COLOR: '0', TZ: 'UTC', ...env },
         stdio: 'pipe',
     });
 
@@ -146,7 +135,6 @@ async function startServerOnPort(
             await exitPromise;
             clearTimeout(killTimer);
         }
-        assert.deepEqual(takeSchemaIssues(), [], 'Unexpected request schema issues');
     };
 
     const deadline = Date.now() + timeoutMs;
@@ -161,7 +149,7 @@ async function startServerOnPort(
         // Until this server says it listens, the port may belong to another one. Once it does, it accepts
         // connections, whatever it then answers: a server that asks for a password has started too.
         if (/is listening on.*IPv[46]/.test(output)) {
-            return { url, port, stop, takeSchemaIssues, readOutput: () => output, hasExited: () => exited };
+            return { url, port, stop, readOutput: () => output, hasExited: () => exited };
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
     }

@@ -60,7 +60,7 @@ import {
     escapeHtml,
     setInfoBlock,
     clearInfoBlock,
-    showRequestSizeError,
+    showRequestError,
 } from './utils.js';
 import { extension_settings, getContext } from './extensions.js';
 import { NOTE_MODULE_NAME, metadata_keys, shouldWIAddPrompt } from './authors-note.js';
@@ -4567,7 +4567,7 @@ async function _save(name, data) {
         headers: getRequestHeaders(),
         body: JSON.stringify({ name: name, data: data }),
     });
-    if (await showRequestSizeError(response, t`Failed to save World Info`)) return;
+    if (await showRequestError(response, t`Failed to save World Info`)) return;
     await eventSource.emit(event_types.WORLDINFO_UPDATED, name, data);
 }
 
@@ -6487,7 +6487,7 @@ export async function importWorldInfo(file) {
         });
 
         if (!result.ok) {
-            if (await showRequestSizeError(result, t`Failed to import World Info`)) return;
+            if (await showRequestError(result, t`Failed to import World Info`)) return;
             throw new Error(`Failed to import world info: ${result.statusText}`);
         }
 

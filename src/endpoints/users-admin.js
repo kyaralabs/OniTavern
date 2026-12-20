@@ -16,8 +16,11 @@ import {
 } from '../users.js';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
 import { DEFAULT_USER } from '../constants.ts';
+import { usersAdmin } from '../schemas/users-admin.ts';
+import { checkRequests } from '../schemas/check.ts';
 
 export const router = createRouter();
+const checkAdminRequest = checkRequests(usersAdmin);
 
 /** @type {import('../routing.js').Middleware} */
 async function requireAdminMiddleware(c, next) {
@@ -27,7 +30,7 @@ async function requireAdminMiddleware(c, next) {
         console.warn('Unauthorized access to admin endpoint:', c.env.incoming.url);
         return sendStatus(c, 403);
     }
-    await next();
+    return checkAdminRequest(c, next);
 }
 
 /**
@@ -169,7 +172,7 @@ router.post('/delete', requireAdminMiddleware, async (c) => {
     try {
         const body = getBody(c);
         const visitor = getUser(c);
-        if (!body.handle || typeof body.handle !== 'string') {
+        if (!body.handle) {
             console.warn('Delete user failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
         }

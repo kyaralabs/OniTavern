@@ -168,7 +168,7 @@ router.post('/backup', async (c) => {
 
         const handle = body.handle;
 
-        if (!handle || typeof handle !== 'string') {
+        if (!handle) {
             console.warn('Backup failed: Missing required fields');
             return sendJson(c, { error: 'Missing required fields' }, 400);
         }

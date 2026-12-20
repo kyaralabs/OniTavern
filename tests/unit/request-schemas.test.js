@@ -2,7 +2,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createRouter } from '../../src/routing.js';
 import { checkRequests } from '../../src/schemas/check.ts';
-import { fields } from '../../src/schemas/fields.ts';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -10,7 +9,7 @@ afterEach(() => {
 
 function fixture() {
     const app = createRouter();
-    const schema = fields({ password: z.string(), payload: z.unknown() });
+    const schema = z.looseObject({ password: z.string(), payload: z.unknown() });
     app.use(checkRequests({ 'POST /save/:id': { body: schema } }));
     const received = vi.fn();
     app.post('/save/:id', (c) => {
@@ -45,31 +44,30 @@ test('one warning per mismatch uses only the template, field paths and codes', a
     const { received, save } = fixture();
     for (const password of [['sensitive'], ['different']]) {
         const body = { password, payload: 'private' };
-        expect(await (await save(body)).text()).toBe('saved');
-        expect(received.mock.lastCall[0]).toBe(body);
+        const response = await save(body);
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: 'Invalid request: body.password (expected string)' });
     }
+    expect(received).not.toHaveBeenCalled();
     const extra = { password: 'valid', payload: null, 'user data': 'private' };
     await save(extra);
     expect(received.mock.lastCall[0]).toBe(extra);
-    expect(warn.mock.calls).toEqual([
-        ['Request schema mismatch: POST /save/:id body.password invalid_type'],
-        ['Request schema mismatch: POST /save/:id body unrecognized_keys'],
-    ]);
+    expect(warn.mock.calls).toEqual([['Request schema mismatch: POST /save/:id body.password invalid_type']]);
 });
 
 test('HEAD checks the GET template with the original case, decoded parameter and parsed query', async () => {
     const app = createRouter();
     const report = vi.fn();
     const route = 'GET /list/:folder?';
-    const params = fields({ folder: z.literal('My Folder').optional() });
-    const query = fields({ tag: z.array(z.string()) });
+    const params = z.looseObject({ folder: z.literal('My Folder').optional() });
+    const query = z.looseObject({ tag: z.array(z.string()) });
     app.use(checkRequests({ [route]: { params, query } }, report));
     app.get('/list/:folder?', (c) => c.text('ok'));
     // A later catch-all also matches the request but never handles it.
     app.use(async (_c, next) => next());
     for (const url of ['/list/My%20Folder?tag=one&tag=two', '/list?tag=one&tag=two', '/list/wrong?tag=one']) {
         const response = await app.request(url, { method: 'HEAD' }, { incoming: { url } });
-        expect(response.status).toBe(200);
+        expect(response.status).toBe(url.includes('wrong') ? 400 : 200);
     }
     expect(report.mock.calls).toEqual([[route + ' query.tag invalid_type, params.folder invalid_value']]);
 });

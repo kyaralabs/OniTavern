@@ -9,7 +9,6 @@ import { pages, resources } from './server.ts';
 import { settings } from './settings.ts';
 import { stats } from './stats.ts';
 import { themes } from './themes.ts';
-import { usersAdmin } from './users-admin.ts';
 import { usersPrivate } from './users-private.ts';
 import { usersPublic } from './users-public.ts';
 
@@ -26,6 +25,5 @@ export const privateRoutes = {
     ...settings,
     ...stats,
     ...themes,
-    ...usersAdmin,
     ...usersPrivate,
 };

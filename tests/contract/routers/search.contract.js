@@ -48,7 +48,6 @@ describe('visiting web pages', () => {
             {
                 path: visit,
                 json: { url: 'https://pages.test/untyped', html: 0 },
-                schemaIssue: 'POST /api/search/visit body.html invalid_type',
             },
             200,
         );
@@ -59,7 +58,6 @@ describe('visiting web pages', () => {
             {
                 path: visit,
                 json: { url: 'https://pages.test/picture.png', html: null },
-                schemaIssue: 'POST /api/search/visit body.html invalid_type',
             },
             500,
         );
@@ -81,7 +79,7 @@ describe('visiting web pages', () => {
             {
                 path: '/api/search/visit',
                 json: { html: true },
-                schemaIssue: 'POST /api/search/visit body.url invalid_type',
+                schemaIssue: 'body.url (expected string)',
             },
             400,
         );
