@@ -58,8 +58,8 @@ jobs:
       - run: npm run test:unit
       - name: Start the server and fetch the browser bundle
         run: |
-          npm start -- --browserLaunchEnabled false &
-          trap 'kill "$!" 2>/dev/null || true' EXIT
+          setsid npm start -- --browserLaunchEnabled false &
+          trap 'kill -- -"$!" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused --fail --output /dev/null http://127.0.0.1:8000/lib.js
 
   contract:
