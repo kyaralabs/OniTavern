@@ -1,7 +1,7 @@
 import { saveTtsProviderSettings } from './index.js';
 import { event_types, eventSource, getRequestHeaders } from '/script.js';
 import { SECRET_KEYS, secret_state, writeSecret } from '/scripts/secrets.js';
-import { getBase64Async } from '/scripts/utils.js';
+import { getBase64Async, requestError } from '/scripts/utils.js';
 export { ElevenLabsTtsProvider };
 
 class ElevenLabsTtsProvider {
@@ -358,6 +358,8 @@ class ElevenLabsTtsProvider {
             }),
         });
         if (!response.ok) {
+            const reason = await requestError(response);
+            if (reason) throw new Error(reason);
             toastr.error(response.statusText, 'TTS Generation Failed');
             throw new Error(`HTTP ${response.status}. See server console for details.`);
         }
@@ -379,7 +381,9 @@ class ElevenLabsTtsProvider {
             }),
         });
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}. See server console for details.`);
+            throw new Error(
+                (await requestError(response)) ?? `HTTP ${response.status}. See server console for details.`,
+            );
         }
         return response;
     }
@@ -432,7 +436,9 @@ class ElevenLabsTtsProvider {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}. See server console for details.`);
+            throw new Error(
+                (await requestError(response)) ?? `HTTP ${response.status}. See server console for details.`,
+            );
         }
 
         return await response.json();

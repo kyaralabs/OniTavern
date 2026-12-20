@@ -89,11 +89,12 @@ describe('Google AI Studio and Vertex AI', () => {
         const picture = { predictions: [{ bytesBase64Encoded: 'AQI=' }] };
         servers.pair.answerOutbound(provider({ [target]: [200, picture], [studio]: [200, picture] }));
         expect((await visitor.same({ path, json: vertex }, 200)).json).toEqual({ image: 'AQI=' });
-        await visitor.same({ path, json: { ...prompt, ...proxy } }, 200);
+        await visitor.same({ path, json: { ...prompt, ...proxy, aspect_ratio: 0 } }, 200);
         const [project, direct] = await servers.pair.sameOutbound();
         expect(project.headers['x-goog-api-key']).toBe('vertex-key');
         expect(project.body.parameters).toMatchObject({ seed: 0, negativePrompt: 'rain', enhancePrompt: true });
         expect(direct.body.parameters).not.toHaveProperty('seed');
+        expect(direct.body.parameters.aspectRatio).toBe('1:1');
 
         servers.pair.answerOutbound(provider({ [target]: [200, {}] }));
         await visitor.same({ path, json: vertex }, 500);

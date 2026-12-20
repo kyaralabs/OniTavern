@@ -29,6 +29,7 @@ import {
     initScrollHeight,
     isFalseBoolean,
     isTrueBoolean,
+    requestError,
     resetScrollHeight,
     saveBase64AsFile,
     stringFormat,
@@ -1222,7 +1223,7 @@ async function validateSourceUrl() {
             body: JSON.stringify(body),
         });
         if (!result.ok) {
-            throw new Error(`${name} returned an error.`);
+            throw new Error((await requestError(result)) ?? `${name} returned an error.`);
         }
         await loadSettingOptions();
         toastr.success(`${name} API connected.`);
@@ -1320,7 +1321,7 @@ async function updateAutoRemoteModel() {
         });
 
         if (!result.ok) {
-            throw new Error('SD WebUI returned an error.');
+            throw new Error((await requestError(result)) ?? 'SD WebUI returned an error.');
         }
 
         console.log('Model successfully updated on SD WebUI remote.');
@@ -2095,7 +2096,7 @@ async function generateMultimodalPrompt(generationType, quietPrompt) {
         return caption;
     } catch (error) {
         console.error(error);
-        toastr.error('Multimodal captioning failed. Please try again.', 'Image Generation');
+        toastr.error(error.message || 'Multimodal captioning failed. Please try again.', 'Image Generation');
         throw new Error('Multimodal captioning failed.', { cause: error });
     }
 }
@@ -2288,7 +2289,7 @@ async function requestImage(endpoint, body, signal) {
         body: JSON.stringify(body),
     });
     if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error((await requestError(response)) ?? (await response.text()));
     }
     return response.json();
 }
@@ -2571,15 +2572,16 @@ async function generateOpenRouterImage(prompt, signal) {
 }
 
 async function onComfyOpenWorkflowEditorClick() {
-    let workflow = await (
-        await fetch('/api/sd/comfy/workflow', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            body: JSON.stringify({
-                file_name: extension_settings.sd.comfy_workflow,
-            }),
-        })
-    ).json();
+    const result = await fetch('/api/sd/comfy/workflow', {
+        method: 'POST',
+        headers: getRequestHeaders(),
+        body: JSON.stringify({ file_name: extension_settings.sd.comfy_workflow }),
+    });
+    if (!result.ok) {
+        toastr.error((await requestError(result)) ?? (await result.text()), 'Failed to load workflow');
+        return;
+    }
+    let workflow = await result.json();
     const editorHtml = $(await $.get('scripts/extensions/stable-diffusion/comfyWorkflowEditor.html'));
     const saveValue = (/** @type {Popup} */ _popup) => {
         workflow = $('#sd_comfy_workflow_editor_workflow').val().toString();
@@ -2667,7 +2669,7 @@ async function onComfyOpenWorkflowEditorClick() {
             }),
         });
         if (!response.ok) {
-            const text = await response.text();
+            const text = (await requestError(response)) ?? (await response.text());
             toastr.error(`Failed to save workflow.\n\n${text}`);
         }
     }
@@ -2681,19 +2683,20 @@ async function onComfyNewWorkflowClick() {
     if (!String(name).toLowerCase().endsWith('.json')) {
         name += '.json';
     }
-    extension_settings.sd.comfy_workflow = name;
     const response = await fetch('/api/sd/comfy/save-workflow', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({
-            file_name: extension_settings.sd.comfy_workflow,
+            file_name: name,
             workflow: '',
         }),
     });
     if (!response.ok) {
-        const text = await response.text();
+        const text = (await requestError(response)) ?? (await response.text());
         toastr.error(`Failed to save workflow.\n\n${text}`);
+        return;
     }
+    extension_settings.sd.comfy_workflow = name;
     saveSettingsDebounced();
     await loadComfyWorkflows();
     await delay(200);
@@ -2718,7 +2721,7 @@ async function onComfyDeleteWorkflowClick() {
         }),
     });
     if (!response.ok) {
-        const text = await response.text();
+        const text = (await requestError(response)) ?? (await response.text());
         toastr.error(`Failed to save workflow.\n\n${text}`);
     }
     await loadComfyWorkflows();
@@ -2767,7 +2770,7 @@ async function onComfyRenameWorkflowClick() {
     });
 
     if (!response.ok) {
-        const text = await response.text();
+        const text = (await requestError(response)) ?? (await response.text());
         toastr.error(t`Failed to rename workflow.\n\n${text}`);
         return;
     }

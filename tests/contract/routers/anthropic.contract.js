@@ -144,10 +144,12 @@ describe('anthropic: a picture is captioned by Claude', () => {
     test('a request without a picture is refused before the provider is asked', async () => {
         const visitor = await servers.open();
         answerWith({ content: [{ text: 'Never asked' }] });
+        const missing = 'body.image (expected string), body.model (expected string)';
         for (const body of [{}, { ...json, image: undefined }, { ...json, image: 7 }]) {
-            expect((await visitor.same({ path, json: body }, 500)).text).toBe('Internal server error');
+            const schemaIssue = 'model' in body ? 'body.image (expected string)' : missing;
+            expect((await visitor.same({ path, json: body, schemaIssue }, 500)).text).toBe('Internal server error');
         }
-        await visitor.same({ method: 'POST', path }, 500);
+        await visitor.same({ method: 'POST', path, schemaIssue: missing }, 500);
         expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 });

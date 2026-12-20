@@ -1698,7 +1698,7 @@ export async function getSanitizedFilename(fileName) {
  * @param {Response} response
  * @returns {Promise<string | undefined>}
  */
-async function requestError(response) {
+export async function requestError(response) {
     if (response.status === 413) return response.text();
     if (response.status !== 400 || !response.headers.get('content-type')?.includes('application/json')) return;
     const data = await response

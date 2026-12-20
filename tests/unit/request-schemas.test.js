@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { createRouter } from '../../src/routing.js';
 import { characters } from '../../src/schemas/characters.ts';
+import { chatCompletions } from '../../src/schemas/chat-completions.ts';
+import { vectors } from '../../src/schemas/vectors.ts';
 import { images } from '../../src/schemas/images.ts';
 import { checkRequests } from '../../src/schemas/check.ts';
 
@@ -88,4 +90,28 @@ test('media selectors accept numeric strings without converting them', () => {
         expect(body.parse({ folder: 'Mixed', type }).type).toBe(type);
     }
     expect(body.safeParse({ folder: 'Mixed', type: 'audio' }).success).toBe(false);
+});
+
+test('OpenRouter can select the website model and take provider-specific messages', () => {
+    const { body } = chatCompletions['POST /api/backends/chat-completions/generate'];
+    const request = {
+        chat_completion_source: 'openrouter',
+        model: null,
+        messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:' } }] }],
+        temperature: '0.5',
+        stream: false,
+        extra_body: { future_option: true },
+    };
+    expect(body.parse(request)).toEqual(request);
+});
+
+test('embedding errors never use the prompt as a field name', () => {
+    const { body } = vectors['POST /api/vector/query'];
+    const result = body.safeParse({
+        source: 'koboldcpp',
+        collectionId: 'Chat',
+        searchText: 'ask',
+        embeddings: { 'private prompt': [1, 'bad'] },
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['embeddings']]);
 });

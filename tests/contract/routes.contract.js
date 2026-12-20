@@ -103,6 +103,38 @@ function withoutRandom(route) {
         : undefined;
 }
 
+// Provider calls the reference made with malformed input, before request validation.
+const providerCalls = new Map([
+    [
+        'in POST /api/google/generate-image addresses',
+        'POST http://contract.example/v1/v1beta/models/http://contract.example/v1:predict',
+    ],
+    [
+        'in POST /api/google/generate-native-tts empty',
+        'POST https://generativelanguage.googleapis.com/v1beta/models/undefined:generateContent',
+    ],
+    ['in POST /api/openai/custom/generate-voice addresses', 'POST http://contract.example/v1'],
+    ['in POST /api/openai/generate-voice empty', 'POST https://api.openai.com/v1/audio/speech'],
+    ['in POST /api/openai/generate-voice texts', 'POST https://api.openai.com/v1/audio/speech'],
+    ['in POST /api/openai/generate-voice numbers', 'POST https://api.openai.com/v1/audio/speech'],
+    ['in POST /api/openai/generate-voice addresses', 'POST https://api.openai.com/v1/audio/speech'],
+    [
+        'in POST /api/openai/siliconflow/models/embedding numbers',
+        'GET https://api.siliconflow.com/v1/models?type=text&sub_type=embedding',
+    ],
+    ['in POST /api/openrouter/image/generate numbers', 'POST https://openrouter.ai/api/v1/chat/completions'],
+    ['in POST /api/openrouter/models/providers empty', 'GET https://openrouter.ai/api/v1/models/undefined/endpoints'],
+    ['in POST /api/speech/elevenlabs/history-audio numbers', 'GET https://api.elevenlabs.io/v1/history/1/audio'],
+    ['in POST /api/speech/elevenlabs/synthesize texts', 'POST https://api.elevenlabs.io/v1/text-to-speech/contract'],
+    ['in POST /api/speech/elevenlabs/synthesize numbers', 'POST https://api.elevenlabs.io/v1/text-to-speech/1'],
+    [
+        'in POST /api/speech/elevenlabs/synthesize addresses',
+        'POST https://api.elevenlabs.io/v1/text-to-speech/http://contract.example/v1',
+    ],
+    ['in POST /api/speech/elevenlabs/voices/add texts', 'POST https://api.elevenlabs.io/v1/voices/add'],
+    ['in POST /api/speech/elevenlabs/voices/add addresses', 'POST https://api.elevenlabs.io/v1/voices/add'],
+]);
+
 // The data comparison tracks files. These malformed reads also created empty folders.
 const createdFolders = new Map([
     ['in POST /api/chats/get empty', 'chats/undefined'],
@@ -167,6 +199,18 @@ async function answersOf(servers, suite, route, requests) {
         refusals.delete(key);
         const checkReset =
             key === 'in POST /api/users/reset-settings numbers' ? probeSettingsReset(servers) : undefined;
+        // The workflow reads in the reference depended on the earlier malformed saves.
+        // Recreate just their files for those two probes, then remove them again.
+        const workflow =
+            key === 'in POST /api/sd/comfy/workflow empty'
+                ? { path: 'user/workflows/undefined', text: '' }
+                : key === 'in POST /api/sd/comfy/workflow numbers'
+                  ? { path: 'user/workflows/1', text: '1' }
+                  : undefined;
+        if (workflow)
+            fs.writeFileSync(path.join(servers.pair.reference.userDirectory, workflow.path), workflow.text, {
+                flag: 'wx',
+            });
         const answer = await visitor.same({
             ...request,
             timeoutMs: 5_000,
@@ -174,6 +218,10 @@ async function answersOf(servers, suite, route, requests) {
             schemaIssue,
         });
         checkReset?.();
+        if (workflow) {
+            expect(answer.raw.body.toString()).toBe(JSON.stringify(workflow.text));
+            servers.pair.expectReferenceFile(workflow.path, workflow.text);
+        }
         if (suite === 'in' && route === '/api/groups/create' && ['texts', 'numbers', 'addresses'].includes(name)) {
             const created = JSON.parse(answer.raw.body.toString());
             expect(created).toMatchObject({
@@ -196,7 +244,12 @@ async function answersOf(servers, suite, route, requests) {
             expect(fs.existsSync(path.join(servers.pair.candidate.userDirectory, directory))).toBe(false);
             fs.rmdirSync(original);
         }
-        const asked = await servers.pair.sameOutbound(settle);
+        if (key === 'in POST /api/sd/comfy/save-workflow empty')
+            servers.pair.expectReferenceFile('user/workflows/undefined', '');
+        if (key === 'in POST /api/sd/comfy/save-workflow numbers')
+            servers.pair.expectReferenceFile('user/workflows/1', '1');
+        const call = providerCalls.get(key);
+        const asked = call ? await servers.pair.expectReferenceOutbound(call) : await servers.pair.sameOutbound(settle);
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);
         answers.push(`${name} ${status}${asked.length > 0 ? ` (asked ${asked.length})` : ''}`);
     }

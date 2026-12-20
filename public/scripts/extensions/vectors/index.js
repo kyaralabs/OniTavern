@@ -26,6 +26,7 @@ import {
     trimToEndSentence,
     escapeHtml,
     isTrueBoolean,
+    showRequestError,
 } from '../../utils.js';
 import { debounce_timeout } from '../../constants.js';
 import { getSortedEntries } from '../../world-info.js';
@@ -1021,6 +1022,7 @@ async function getSavedHashes(collectionId) {
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error(`Failed to get saved hashes for collection ${collectionId}`);
     }
 
@@ -1050,6 +1052,7 @@ async function insertVectorItems(collectionId, items) {
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error(`Failed to insert vector items for collection ${collectionId}`);
     }
 }
@@ -1132,6 +1135,7 @@ async function deleteVectorItems(collectionId, hashes) {
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error(`Failed to delete vector items for collection ${collectionId}`);
     }
 }
@@ -1159,6 +1163,7 @@ async function queryCollection(collectionId, searchText, topK) {
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error(`Failed to query collection ${collectionId}`);
     }
 
@@ -1190,6 +1195,7 @@ async function queryMultipleCollections(collectionIds, searchText, topK, thresho
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error('Failed to query multiple collections');
     }
 
@@ -1219,6 +1225,7 @@ async function purgeFileVectorIndex(fileUrl) {
         });
 
         if (!response.ok) {
+            await showRequestError(response, 'Vector Storage');
             throw new Error(`Could not delete vector index for collection ${collectionId}`);
         }
 
@@ -1249,6 +1256,7 @@ async function purgeVectorIndex(collectionId) {
         });
 
         if (!response.ok) {
+            await showRequestError(response, 'Vector Storage');
             throw new Error(`Could not delete vector index for collection ${collectionId}`);
         }
 
@@ -1394,6 +1402,7 @@ async function createKoboldCppEmbeddings(items) {
     });
 
     if (!response.ok) {
+        await showRequestError(response, 'Vector Storage');
         throw new Error('Failed to get KoboldCpp embeddings');
     }
 

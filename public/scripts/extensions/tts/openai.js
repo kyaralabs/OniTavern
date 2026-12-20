@@ -1,3 +1,4 @@
+import { requestError } from '/scripts/utils.js';
 import { getRequestHeaders, substituteParams } from '../../../script.js';
 import { saveTtsProviderSettings, sanitizeId } from './index.js';
 
@@ -277,6 +278,8 @@ export async function requestSpeech(path, body) {
         body: JSON.stringify(body),
     });
     if (!response.ok) {
+        const reason = await requestError(response);
+        if (reason) throw new Error(reason);
         toastr.error(response.statusText, 'TTS Generation Failed');
         throw new Error(`HTTP ${response.status}: ${await response.text()}`);
     }

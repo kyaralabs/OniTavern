@@ -131,3 +131,29 @@ test('imagine submits the saved ComfyUI workflow and switches to OpenRouter for 
     expect((await hosted).postDataJSON()).toEqual({ model: 'hosted/ink', prompt: 'ink, harbor', aspect_ratio: '3:2' });
     await expect(page.locator('#chat .mes_img')).toHaveCount(2);
 });
+
+test('ComfyUI shows refused fields without opening the workflow editor', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    server.changeSettings((settings) => {
+        settings.extension_settings.disabledExtensions = [];
+        settings.extension_settings.sd = {
+            source: 'comfy',
+            comfy_url: 'http://pictures.example',
+            comfy_workflow: 'Ink.json',
+        };
+    });
+    await page.route('**/api/sd/comfy/*', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/sd/comfy/workflows', (route) => route.fulfill({ json: ['Ink.json'] }));
+    await openConnectedApp(page);
+    for (const [endpoint, button, field] of [
+        ['ping', '#sd_comfy_validate', 'url'],
+        ['workflow', '#sd_comfy_open_workflow_editor', 'file_name'],
+    ]) {
+        await page.route('**/api/sd/comfy/' + endpoint, (route) => route.continue({ postData: '{}' }));
+        await page.locator(button).dispatchEvent('click');
+        await expect(
+            page.locator('.toast-error').filter({ hasText: `Invalid request: body.${field} (expected string)` }),
+        ).toBeVisible();
+    }
+    await expect(page.locator('#sd_comfy_workflow_editor_workflow')).toHaveCount(0);
+});
