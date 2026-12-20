@@ -73,7 +73,10 @@ describe('the backups of chats', () => {
         await visitor.same({ path: download, json: { name: 'settings_old.json' } }, 400);
         // A folder: the server has nothing to send, and finds no other route.
         await visitor.same({ path: download, json: { name: 'chat_folder.jsonl' } }, 404);
-        await visitor.same({ path: download, json: { name: 7 } }, 500);
+        await visitor.same(
+            { path: download, json: { name: 7 }, schemaIssue: 'POST ' + download + ' body.name invalid_type' },
+            500,
+        );
     });
 
     test('a backup is deleted', async () => {
@@ -84,6 +87,9 @@ describe('the backups of chats', () => {
         await servers.pair.sameData();
         await visitor.same({ path: remove, json: { name: 'settings_old.json' } }, 400);
         await visitor.same({ path: remove, json: { name: 'chat_folder.jsonl' } }, 500);
-        await visitor.same({ path: remove, json: { name: 7 } }, 500);
+        await visitor.same(
+            { path: remove, json: { name: 7 }, schemaIssue: 'POST ' + remove + ' body.name invalid_type' },
+            500,
+        );
     });
 });

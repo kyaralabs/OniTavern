@@ -1,0 +1,8 @@
+empty POST /api/backups/chat/delete body.name invalid_type
+texts POST /api/backups/chat/delete body unrecognized_keys
+numbers POST /api/backups/chat/delete body.name invalid_type
+addresses POST /api/backups/chat/delete body unrecognized_keys
+empty POST /api/backups/chat/download body.name invalid_type
+texts POST /api/backups/chat/download body unrecognized_keys
+numbers POST /api/backups/chat/download body.name invalid_type
+addresses POST /api/backups/chat/download body unrecognized_keys

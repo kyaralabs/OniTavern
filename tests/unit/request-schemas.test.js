@@ -1,0 +1,58 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import { createRouter } from '../../src/routing.js';
+import { checkRequests } from '../../src/schemas/check.ts';
+import { fields } from '../../src/schemas/fields.ts';
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+function fixture() {
+    const app = createRouter();
+    const schema = fields({ password: z.string(), payload: z.unknown() });
+    app.use(checkRequests({ 'POST /save/:id': { body: schema } }));
+    const received = vi.fn();
+    app.post('/save/:id', (c) => {
+        received(c.env.incoming.body);
+        return c.text('saved');
+    });
+    /** @param {unknown} body */
+    const save = (body) => {
+        const incoming = { body, url: '/save/private-name', method: 'POST' };
+        return app.request('http://localhost/save/private-name', { method: 'POST' }, { incoming });
+    };
+    return { received, save };
+}
+
+test('the handler gets the original parsed body and opaque data is never traversed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { received, save } = fixture();
+    const payload = {
+        data: 'x'.repeat(32 * 1024 * 1024),
+        get nested() {
+            throw new Error('read payload');
+        },
+    };
+    const body = Object.freeze({ password: 'valid', payload });
+    expect(await (await save(body)).text()).toBe('saved');
+    expect(received.mock.calls[0][0]).toBe(body);
+    expect(warn).not.toHaveBeenCalled();
+});
+
+test('one warning per mismatch uses only the template, field paths and codes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { received, save } = fixture();
+    for (const password of [['sensitive'], ['different']]) {
+        const body = { password, payload: 'private' };
+        expect(await (await save(body)).text()).toBe('saved');
+        expect(received.mock.lastCall[0]).toBe(body);
+    }
+    const extra = { password: 'valid', payload: null, 'user data': 'private' };
+    await save(extra);
+    expect(received.mock.lastCall[0]).toBe(extra);
+    expect(warn.mock.calls).toEqual([
+        ['Request schema mismatch: POST /save/:id body.password invalid_type'],
+        ['Request schema mismatch: POST /save/:id body unrecognized_keys'],
+    ]);
+});
