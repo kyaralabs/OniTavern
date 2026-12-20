@@ -385,7 +385,9 @@ async function handleIndexError(c, error, collectionId) {
                 await index.deleteIndex();
                 cancelInserts(index.folderPath);
             });
-            return redirect(c, c.env.incoming.url + '?regenerated=true', 307);
+            const retry = new URL(c.req.url);
+            retry.searchParams.set('regenerated', 'true');
+            return redirect(c, retry.pathname + retry.search, 307);
         }
     }
 

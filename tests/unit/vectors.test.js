@@ -30,14 +30,14 @@ test('multi-search rebuilds only the broken index, ignoring an unrelated collect
     const folder = path.join(dataRoot, 'default-user', 'vectors', local.source, 'broken', local.model);
     fs.writeFileSync(path.join(folder, 'index.json'), '{');
 
-    const response = await api.post('/api/vector/query-multi', {
+    const response = await api.post('/api/vector/query-multi?view=compact', {
         ...local,
         collectionIds: ['healthy', 'broken'],
         collectionId: 'unrelated',
         searchText: 'east',
     });
     expect(await api.postJson('/api/vector/list', { ...local, collectionId: 'unrelated' })).toEqual([item.hash]);
-    expect(response.redirected).toBe(true);
+    expect(new URL(response.url).search).toBe('?view=compact&regenerated=true');
     expect(await response.json()).toEqual({ healthy: { hashes: [item.hash], metadata: [item] } });
 });
 
