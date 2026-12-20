@@ -257,7 +257,8 @@ app.post('/api/ping', rejectFiles, (c) => {
 });
 
 app.use(upload(path.join(cliArgs.dataRoot, UPLOADS_DIRECTORY)));
-app.use(checkRequests(privateRoutes));
+// A refused request never reaches the handler that consumes its temporary file.
+app.use(checkRequests(privateRoutes, { discardUpload: (file) => fs.rmSync(file, { force: true }) }));
 app.get('/version', async (c) => page(c, JSON.stringify(await getVersion()), 'application/json; charset=utf-8'));
 
 app.all('/backgrounds/*', serveUserFile('backgrounds'));

@@ -11,8 +11,9 @@ describe('chats', () => {
 
     async function openChats() {
         const visitor = await servers.open();
-        /** @type {(route: string, json: object, status?: number) => Promise<import('../util/pair.js').Answer>} */
-        const post = (route, json, status = 200) => visitor.same({ path: '/api/chats/' + route, json }, status);
+        /** @type {(route: string, json: object, status?: number, issue?: string) => Promise<import('../util/pair.js').Answer>} */
+        const post = (route, json, status = 200, issue) =>
+            visitor.same({ schemaIssue: issue, path: '/api/chats/' + route, json }, status);
         return post;
     }
 
@@ -100,7 +101,7 @@ describe('chats', () => {
         expect((await post('get', target)).json).toEqual({});
         expect((await post('get', target)).json).toEqual([]);
         await post('get', { ...target, avatar_url: 'other/New.png' }, 400);
-        await post('save', { ...target, chat: 'not an array' }, 400);
+        await post('save', { ...target, chat: 'not an array' }, 400, 'body.chat (expected array)');
     });
 
     test('a group import keeps the uploaded bytes and its ID works for reading details and exporting', async () => {

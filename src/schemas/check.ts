@@ -28,7 +28,13 @@ function warnOnce() {
 
 // Hono matches HEAD with GET, and includes middleware registered after a
 // terminating handler. Use the first matching endpoint, not the last middleware.
-export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
+export function checkRequests(
+    routes: Routes,
+    {
+        report = warnOnce(),
+        discardUpload,
+    }: { report?: (message: string) => void; discardUpload?: (path: string) => void } = {},
+): Middleware {
     return async function checkRequest(c, next) {
         const route = matchedRoutes(c).find(({ method, path }) => Object.hasOwn(routes, method + ' ' + path));
         if (route) {
@@ -46,7 +52,7 @@ export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
                         const path = [part, ...issue.path].join('.');
                         const reason =
                             issue.code === 'invalid_type'
-                                ? issue.expected === 'nonoptional'
+                                ? value === undefined || issue.expected === 'nonoptional'
                                     ? 'required'
                                     : 'expected ' + issue.expected
                                 : issue.code === 'invalid_union'
@@ -71,6 +77,7 @@ export function checkRequests(routes: Routes, report = warnOnce()): Middleware {
                 }
             }
             if (issues.length) {
+                if (file) discardUpload?.(file.path);
                 report(key + ' ' + issues.join(', '));
                 return c.json({ error: 'Invalid request: ' + errors.join(', ') }, 400);
             }

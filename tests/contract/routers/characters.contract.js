@@ -17,8 +17,9 @@ describe('character cards', () => {
 
     async function openCharacters() {
         const visitor = await servers.open();
-        /** @type {(route: string, json: object, status?: number) => Promise<import('../util/pair.js').Answer>} */
-        const post = (route, json, status = 200) => visitor.same({ path: prefix + route, json }, status);
+        /** @type {(route: string, json: object, status?: number, issue?: string) => Promise<import('../util/pair.js').Answer>} */
+        const post = (route, json, status = 200, issue) =>
+            visitor.same({ schemaIssue: issue, path: prefix + route, json }, status);
         return post;
     }
 
@@ -83,7 +84,14 @@ describe('character cards', () => {
             200,
         );
         expect(replaced.headers['clear-site-data']).toEqual(['"cache"']);
-        await visitor.same({ path: prefix + 'edit-avatar', json: edit }, 400);
+        await visitor.same(
+            {
+                schemaIssue: 'file (required)',
+                path: prefix + 'edit-avatar',
+                json: edit,
+            },
+            400,
+        );
         await visitor.same({ path: prefix + 'edit', json: { ...edit, ch_name: '.' } }, 400);
         await visitor.same({ path: prefix + 'create', json: { ...fields, file_name: 'bad/path' } }, 400);
     });
@@ -165,6 +173,6 @@ describe('character cards', () => {
         const json = await post('export', { avatar_url, format: 'json' });
         expect(json.json.data.extensions.fav).toBe(false);
         expect(json.raw.body.toString()).toBe(JSON.stringify(json.json, null, 4));
-        await post('export', { avatar_url, format: 'other' }, 400);
+        await post('export', { avatar_url, format: 'other' }, 400, 'body.format (invalid value)');
     });
 });

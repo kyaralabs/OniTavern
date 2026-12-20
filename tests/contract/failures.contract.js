@@ -1,5 +1,5 @@
 /**
- * Requests that make a handler fail outside its own `try`: the server answers 500 and goes on answering.
+ * Malformed inputs that used to escape the handler's `try`, and a handler that still fails on a missing folder.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,19 +14,36 @@ describe('a handler that fails', () => {
         /** @type {[string, import('./util/pair.js').RequestSpec][]} */ ([
             [
                 'the card of a character, with a number for its file',
-                { path: '/api/characters/edit', json: { avatar_url: 1, ch_name: 'Ann' } },
+                {
+                    schemaIssue: 'body.avatar_url (expected string)',
+                    path: '/api/characters/edit',
+                    json: { avatar_url: 1, ch_name: 'Ann' },
+                },
             ],
             [
                 'a character to delete, with a number for its file',
-                { path: '/api/characters/delete', json: { avatar_url: 1 } },
+                {
+                    schemaIssue: 'body.avatar_url (expected string)',
+                    path: '/api/characters/delete',
+                    json: { avatar_url: 1 },
+                },
             ],
             [
                 'a chat to export, with numbers for its names',
-                { path: '/api/chats/export', json: { file: 1, exportfilename: 1, format: 'txt', avatar_url: 1 } },
+                {
+                    schemaIssue:
+                        'body.avatar_url (expected string), body.file (expected string), body.exportfilename (expected string)',
+                    path: '/api/chats/export',
+                    json: { file: 1, exportfilename: 1, format: 'txt', avatar_url: 1 },
+                },
             ],
             [
                 'an asset to delete, with a list for its name',
-                { path: '/api/assets/delete', json: { category: 'bgm', filename: ['a'] } },
+                {
+                    schemaIssue: 'body.filename (expected string)',
+                    path: '/api/assets/delete',
+                    json: { category: 'bgm', filename: ['a'] },
+                },
             ],
         ]),
     )('%s', async ([, request]) => {

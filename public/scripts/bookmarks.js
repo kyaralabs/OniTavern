@@ -395,6 +395,7 @@ export async function convertSoloToGroupChat() {
     });
 
     if (!createGroupResponse.ok) {
+        await showRequestError(createGroupResponse, t`Group could not be created`);
         console.error('Group creation unsuccessful');
         return;
     }

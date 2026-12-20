@@ -148,7 +148,7 @@ describe('importing characters and lorebooks', () => {
     test('missing inputs, blocked hosts, and a download that returns no character', async () => {
         const visitor = await servers.open();
         for (const route of [byUrl, byId]) {
-            await visitor.same({ path: route, json: {} }, 400);
+            await visitor.same({ path: route, schemaIssue: 'body.url (expected string)', json: {} }, 400);
         }
         await visitor.same({ path: byUrl, json: { url: 'https://other.example/card' } }, 404);
         await visitor.same({ path: byUrl, json: { url: 'https://pygmalion.chat/no-id' } }, 404);

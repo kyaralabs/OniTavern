@@ -9,8 +9,16 @@ import { usePair } from '../util/pair.js';
 
 describe('the backgrounds', () => {
     const servers = usePair({ userTemplate: GOLDEN });
-    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number) => Promise<any>} */
-    const to = (visitor, route) => (json, status) => visitor.same({ path: `/api/backgrounds/${route}`, json }, status);
+    /** @type {(visitor: Awaited<ReturnType<typeof servers.open>>, route: string) => (json: any, status: number, issue?: string) => Promise<any>} */
+    const to = (visitor, route) => (json, status, issue) =>
+        visitor.same(
+            {
+                schemaIssue: issue,
+                path: `/api/backgrounds/${route}`,
+                json,
+            },
+            status,
+        );
     const ivy = fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-ivy.png'));
     const wren = fs.readFileSync(path.join(GOLDEN, 'User Avatars', 'persona-wren.png'));
     const animated = fs.readFileSync(path.join(REPO_ROOT, 'tests', 'fixtures', 'pictures', 'animated.avif'));
@@ -39,9 +47,20 @@ describe('the backgrounds', () => {
         await visitor.same(thumbnail('Zo%C3%AB%20%E2%98%82.png'), 200);
 
         // With no file, and with a file in a field the server does not read a file from.
-        expect((await visitor.same({ path: upload, form: new FormData() }, 400)).text).toBe('Bad Request');
-        await visitor.same({ path: upload, json: { avatar: 'a.png' } }, 400);
-        await visitor.same({ method: 'POST', path: upload }, 400);
+        expect(
+            (
+                await visitor.same(
+                    {
+                        schemaIssue: 'file (required)',
+                        path: upload,
+                        form: new FormData(),
+                    },
+                    400,
+                )
+            ).text,
+        ).toBe('Bad Request');
+        await visitor.same({ schemaIssue: 'file (required)', path: upload, json: { avatar: 'a.png' } }, 400);
+        await visitor.same({ schemaIssue: 'file (required)', method: 'POST', path: upload }, 400);
     });
 
     test('the folders of the backgrounds', async () => {
@@ -87,7 +106,7 @@ describe('the backgrounds', () => {
         expect((await rename({ old_bg: 'Old name.png', new_bg: 'x.png' }, 400)).text).toBe('Bad Request');
         await rename({ old_bg: 'New name ☂.png', new_bg: 'Other.png' }, 400);
         await rename({ old_bg: 'Other.png', new_bg: '../up/a:b.png' }, 200);
-        await rename({ old_bg: 'x.png' }, 500);
+        await rename({ old_bg: 'x.png' }, 500, 'body.new_bg (expected string)');
 
         const remove = to(visitor, 'delete');
         await visitor.same(thumbnail('New%20name%20%E2%98%82.png'), 200);
@@ -100,8 +119,8 @@ describe('the backgrounds', () => {
         await remove({ bg: 'a/b.png' }, 400);
         expect((await remove({ bg: 'a:b.png' }, 403)).text).toBe('Forbidden');
         await remove({ bg: '..' }, 403);
-        await remove({}, 500);
-        await remove({ bg: 7 }, 500);
+        await remove({}, 500, 'body.bg (expected string)');
+        await remove({ bg: 7 }, 500, 'body.bg (expected string)');
         const all = await to(visitor, 'all')({}, 200);
         expect(all.json.images.map((/** @type {{ filename: string }} */ image) => image.filename)).toContain(
             '..upab.png',

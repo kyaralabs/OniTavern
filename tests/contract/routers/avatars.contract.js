@@ -75,7 +75,7 @@ describe('the pictures of personas', () => {
         expect(refused.headers['content-type']).toEqual(['text/html; charset=utf-8']);
         const noFile = new FormData();
         noFile.set('overwrite_name', 'x.png');
-        await visitor.same({ path: upload, form: noFile }, 400);
+        await visitor.same({ schemaIssue: 'file (required)', path: upload, form: noFile }, 400);
         // A name that leaves the folder is refused before the picture is read.
         await visitor.same({ path: upload, form: formWithFile('a.png', ivy, { overwrite_name: '../x.png' }) }, 400);
     });
@@ -92,8 +92,15 @@ describe('the pictures of personas', () => {
         await visitor.same({ path: remove, json: { avatar: '../settings.json' } }, 400);
         await visitor.same({ path: remove, json: { avatar: '..' } }, 403);
         await visitor.same({ path: remove, json: { avatar: 'a:b.png' } }, 403);
-        await visitor.same({ path: remove, json: { avatar: ['a/b'] } }, 400);
-        await visitor.same({ path: remove, json: { avatar: 7 } }, 500);
+        await visitor.same(
+            {
+                schemaIssue: 'body.avatar (expected string)',
+                path: remove,
+                json: { avatar: ['a/b'] },
+            },
+            400,
+        );
+        await visitor.same({ schemaIssue: 'body.avatar (expected string)', path: remove, json: { avatar: 7 } }, 500);
     });
 });
 
@@ -106,7 +113,13 @@ describe('the pictures of personas, with the cache of the browser emptied', () =
         const form = formWithFile('a.png', ivy, { overwrite_name: 'persona-wren.png' });
         const replaced = await visitor.same({ path: '/api/avatars/upload', form }, 200);
         expect(replaced.headers['clear-site-data']).toEqual(['"cache"']);
-        const added = await visitor.same({ path: '/api/avatars/upload?x', form: formWithFile('a.png', ivy) }, 200);
+        const added = await visitor.same(
+            {
+                path: '/api/avatars/upload?x',
+                form: formWithFile('a.png', ivy),
+            },
+            200,
+        );
         expect(added.headers['clear-site-data']).toBeUndefined();
     });
 });

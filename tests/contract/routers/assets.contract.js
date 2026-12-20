@@ -102,15 +102,29 @@ describe('the assets', () => {
     test('invalid downloads and deletions are refused before contacting the host', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: download, json: { ...song, url: 'bad URL' } }, 400);
-        await visitor.same({ path: download, json: { url: 'https://other.example/song' } }, 404);
+        await visitor.same(
+            {
+                schemaIssue: 'body.category (invalid type), body.filename (expected string)',
+                path: download,
+                json: { url: 'https://other.example/song' },
+            },
+            404,
+        );
         for (const route of [download, remove]) {
-            const send = (/** @type {object} */ fields) =>
-                visitor.same({ path: route, json: { ...song, url, ...fields } }, 400);
-            await send({ category: 'other' });
-            const forbidden = await send({ filename: 'bad.EXE' });
+            const send = (/** @type {object} */ fields, /** @type {string | undefined} */ issue) =>
+                visitor.same(
+                    {
+                        path: route,
+                        schemaIssue: issue,
+                        json: { ...song, url, ...fields },
+                    },
+                    400,
+                );
+            await send({ category: 'other' }, 'body.category (invalid type)');
+            const forbidden = await send({ filename: 'bad.EXE' }, undefined);
             expect(forbidden.text).toBe('Forbidden file extension.');
             expect(forbidden.headers['content-type']).toEqual(['text/html; charset=utf-8']);
-            await send({ filename: '../song.mp3' });
+            await send({ filename: '../song.mp3' }, undefined);
         }
         expect(await servers.pair.sameOutbound()).toEqual([]);
         servers.pair.answerOutbound(provider({ 'GET /song': [503, {}] }));
@@ -128,11 +142,18 @@ describe('the assets', () => {
             'characters/Mira/live2d/set/physics.json',
             'characters/Mira/live2d/set/nested/model.json',
         ]);
-        /** @param {string} query */
-        const list = (query, status = 200) =>
-            visitor.same({ method: 'POST', path: '/api/assets/character?' + query }, status);
-        await list('category=bgm', 400);
-        await list('name=Mira&category=other', 400);
+        /** @type {(query: string, status?: number, issue?: string) => Promise<import('../util/pair.js').Answer>} */
+        const list = (query, status = 200, issue) =>
+            visitor.same(
+                {
+                    method: 'POST',
+                    schemaIssue: issue,
+                    path: '/api/assets/character?' + query,
+                },
+                status,
+            );
+        await list('category=bgm', 400, 'query.name (expected string)');
+        await list('name=Mira&category=other', 400, 'query.category (invalid type)');
         expect((await list('name=Absent&category=bgm')).json).toEqual([]);
         expect((await list('name=Mira%3F&category=bgm')).json).toEqual(['/characters/Mira/bgm/song.mp3']);
         expect((await list('name=Mira&category=live2d')).json).toEqual([

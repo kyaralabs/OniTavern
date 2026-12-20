@@ -3,7 +3,14 @@ import { Popper } from '../lib.js';
 import { eventSource, event_types, saveSettings, getRequestHeaders, animation_duration } from '../script.js';
 import { POPUP_TYPE, Popup } from './popup.js';
 import { renderTemplate, renderTemplateAsync } from './templates.js';
-import { delay, deleteValueByPath, equalsIgnoreCaseAndAccents, sanitizeSelector, setValueByPath } from './utils.js';
+import {
+    showRequestError,
+    delay,
+    deleteValueByPath,
+    equalsIgnoreCaseAndAccents,
+    sanitizeSelector,
+    setValueByPath,
+} from './utils.js';
 import { getContext } from './st-context.js';
 import { addLocaleData, getCurrentLocale, t } from './i18n.js';
 import { debounce_timeout } from './constants.js';
@@ -900,6 +907,7 @@ export async function writeExtensionField(characterId, key, value) {
     });
 
     if (!mergeResponse.ok) {
+        await showRequestError(mergeResponse, 'Character could not be saved');
         console.error('Failed to save extension field', mergeResponse.statusText);
     }
 }
@@ -964,6 +972,7 @@ export async function writeExtensionFieldBulk(avatars, key, value, { filterPath 
     });
 
     if (!mergeResponse.ok) {
+        await showRequestError(mergeResponse, 'Character could not be saved');
         console.error('Bulk extension field update failed', mergeResponse.statusText);
         return { updated: [], skipped: [], failed: [] };
     }

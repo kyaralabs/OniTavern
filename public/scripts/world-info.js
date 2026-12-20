@@ -4724,6 +4724,7 @@ async function updateWorldInfoLinks(oldName, newName, { retargetPersonaLore } = 
                 });
 
                 if (!response.ok) {
+                    if (await showRequestError(response, t`Character could not be saved`)) continue;
                     throw new Error(`Merge API returned ${response.status}`);
                 }
 
