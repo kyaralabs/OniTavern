@@ -302,7 +302,7 @@ export const OPENAI_FIXED_REASONING_EFFORT: Record<string, string> = {
     'gpt-5.3-chat-latest': 'medium',
 };
 
-export const NANOGPT_REASONING_EFFORT_MAP = {
+export const NANOGPT_REASONING_EFFORT_MAP: Record<string, string | undefined> = {
     min: 'none',
     low: 'minimal',
     medium: 'low',

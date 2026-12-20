@@ -34,7 +34,7 @@ import { router as vectorsRouter } from './endpoints/vectors.ts';
 import { router as searchRouter } from './endpoints/search.ts';
 import { router as openRouterRouter } from './endpoints/openrouter.ts';
 import { router as nanogptRouter } from './endpoints/nanogpt.ts';
-import { router as chatCompletionsRouter } from './endpoints/backends/chat-completions.js';
+import { router as chatCompletionsRouter } from './endpoints/backends/chat-completions.ts';
 import { router as koboldRouter } from './endpoints/backends/kobold.ts';
 import { router as ollamaRouter } from './endpoints/ollama.ts';
 import { router as speechRouter } from './endpoints/speech.ts';
