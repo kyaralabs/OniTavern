@@ -12,7 +12,7 @@ import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.j
 import { write } from '../character-card-parser.ts';
 import { serverDirectory } from '../server-directory.js';
 import { toCardPicture } from '../images.ts';
-import { DEFAULT_AVATAR_PATH } from '../constants.js';
+import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 
 const contentDirectory = path.join(serverDirectory, 'default/content');
 const scaffoldDirectory = path.join(serverDirectory, 'default/scaffold');

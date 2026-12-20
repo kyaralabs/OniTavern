@@ -57,7 +57,7 @@ import {
     setWindowTitle,
     getConfigValue,
 } from './util.js';
-import { UPLOADS_DIRECTORY } from './constants.js';
+import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers
 import {

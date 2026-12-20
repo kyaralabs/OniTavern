@@ -11,7 +11,7 @@ import _ from 'lodash';
 import mime from 'mime-types';
 import storage from 'node-persist';
 
-import { DEFAULT_AVATAR_PATH } from '../constants.js';
+import { DEFAULT_AVATAR_PATH } from '../constants.ts';
 import { forbiddenRegExp, validateFileName } from '../middleware/validateFileName.js';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import {

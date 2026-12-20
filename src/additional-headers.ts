@@ -1,5 +1,5 @@
 import type { UserDirectoryList } from './users.js';
-import { TEXTGEN_TYPES } from './constants.js';
+import { TEXTGEN_TYPES } from './constants.ts';
 import { SECRET_KEYS, readSecret } from './endpoints/secrets.js';
 import { getConfigValue } from './util.js';
 

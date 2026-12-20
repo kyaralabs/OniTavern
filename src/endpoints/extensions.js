@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import { PUBLIC_DIRECTORIES } from '../constants.js';
+import { PUBLIC_DIRECTORIES } from '../constants.ts';
 import { createRouter, send, sendStatus } from '../routing.js';
 import { getConfigValue } from '../util.js';
 

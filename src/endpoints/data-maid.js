@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import mime from 'mime-types';
 import { createRouter, getBody, getQuery, getUser, sendJson, sendStatus } from '../routing.js';
-import { getSettingsBackupFilePrefix } from '../settings-snapshots.js';
+import { getSettingsBackupFilePrefix } from '../settings-snapshots.ts';
 import { CHAT_BACKUPS_PREFIX } from './chats.js';
 import { isPathUnderParent, tryParse } from '../util.js';
-import { SETTINGS_FILE } from '../constants.js';
+import { SETTINGS_FILE } from '../constants.ts';
 
 const sha256 = (str) => crypto.createHash('sha256').update(str).digest('hex');
 

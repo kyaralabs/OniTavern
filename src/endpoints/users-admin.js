@@ -15,7 +15,7 @@ import {
     ensurePublicDirectoriesExist,
 } from '../users.js';
 import { createRouter, getBody, getUser, send, sendJson, sendStatus } from '../routing.js';
-import { DEFAULT_USER } from '../constants.js';
+import { DEFAULT_USER } from '../constants.ts';
 
 export const router = createRouter();
 
