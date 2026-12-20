@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 
 import { createRouter, getBody, send, sendStatus } from '../routing.js';
-import { trimV1 } from '../util.js';
+import { trimV1 } from '../util.ts';
 
 /**
  * Ollama routes used by Image Captioning and Vector Storage: downloading a model, and captioning

@@ -5,7 +5,7 @@ import vectra from 'vectra';
 import sanitize from 'sanitize-filename';
 
 import { createRouter, getBody, getQuery, getUser, redirect, send, sendJson, sendStatus } from '../routing.js';
-import { createTurns, isPathUnderParent } from '../util.js';
+import { createTurns, isPathUnderParent } from '../util.ts';
 import { getNomicAIBatchVector } from '../vectors/nomicai-vectors.ts';
 import { getOpenAIBatchVector } from '../vectors/openai-vectors.ts';
 import { getMakerSuiteBatchVector, getVertexBatchVector } from '../vectors/google-vectors.ts';

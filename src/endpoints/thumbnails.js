@@ -5,7 +5,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { isAnimated, makeThumbnail } from '../images.ts';
-import { getConfigValue, invalidateFirefoxCache } from '../util.js';
+import { getConfigValue, invalidateFirefoxCache } from '../util.ts';
 import { thumbnailDimensions as dimensions } from './image-metadata.js';
 import { createRouter, getQuery, getUser, sendFile, sendStatus } from '../routing.js';
 
@@ -14,7 +14,7 @@ export const router = createRouter();
 const SKIPPED_EXTENSIONS = new Set(['.apng', '.mp4', '.webm', '.avi', '.mkv', '.flv', '.gif']);
 
 const thumbnailsEnabled = !!getConfigValue('thumbnails.enabled', true, 'boolean');
-const quality = Math.min(100, Math.max(1, parseInt(getConfigValue('thumbnails.quality', 95, 'number'))));
+const quality = Math.min(100, Math.max(1, parseInt(String(getConfigValue('thumbnails.quality', 95, 'number')))));
 const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase().trim() === 'png';
 
 /**

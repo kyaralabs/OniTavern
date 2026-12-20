@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import process from 'node:process';
 import { pipeline } from 'node:stream';
 import { Buffer } from 'node:buffer';
-import { promises as dnsPromise } from 'node:dns';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
@@ -21,25 +20,19 @@ import { serverDirectory } from './server-directory.ts';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { isFirefox } from './http-common.ts';
 
-/**
- * Parsed config object.
- */
-let CACHED_CONFIG = null;
-let CONFIG_PATH = null;
+/** Only recovery reads the parsed config directly. Other settings go through getConfigValue. */
+type Config = { dataRoot?: string };
+let CACHED_CONFIG: Config | undefined;
+let CONFIG_PATH: string | null = null;
 
 /**
  * Converts a configuration key to an environment variable key.
- * @param {string} key Configuration key
- * @returns {string} Environment variable key
  * @example keyToEnv('extensions.enabled') // 'SILLYTAVERN_EXTENSIONS_ENABLED'
  */
-export const keyToEnv = (key) => 'SILLYTAVERN_' + String(key).toUpperCase().replace(/\./g, '_');
+export const keyToEnv = (key: string): string => 'SILLYTAVERN_' + String(key).toUpperCase().replace(/\./g, '_');
 
-/**
- * Set the config file path.
- * @param {string} configFilePath Path to the config file
- */
-export function setConfigFilePath(configFilePath) {
+/** Set the config file path. */
+export function setConfigFilePath(configFilePath: string) {
     if (CONFIG_PATH !== null) {
         console.error(
             color.red('Config file path already set. Please restart the server to change the config file path.'),
@@ -48,11 +41,8 @@ export function setConfigFilePath(configFilePath) {
     CONFIG_PATH = path.resolve(configFilePath);
 }
 
-/**
- * Returns the config object from the config.yaml file.
- * @returns {object} Config object
- */
-export function getConfig() {
+/** Returns the config object from the config.yaml file. */
+export function getConfig(): Config {
     if (CONFIG_PATH === null) {
         console.trace();
         console.error(color.red('No config file path set. Please set the config file path using setConfigFilePath().'));
@@ -72,29 +62,36 @@ export function getConfig() {
     }
 
     try {
-        const config = yaml.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+        const config: Config = yaml.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
         CACHED_CONFIG = config;
         return config;
     } catch (error) {
         console.error(color.red('FATAL: Failed to read config.yaml. Please check the file for syntax errors.'));
-        console.error(error.message);
+        console.error(error instanceof Error ? error.message : String(error));
         process.exit(1);
     }
 }
 
 /**
  * Returns the value for the given key from the config object.
- * @param {string} key - Key to get from the config object
- * @param {any} defaultValue - Default value to return if the key is not found
- * @param {'number'|'boolean'|null} typeConverter - Type to convert the value to
- * @returns {any} Value for the given key
+ * @param defaultValue Default value to return if the key is not found
  */
-export function getConfigValue(key, defaultValue = null, typeConverter = null) {
-    function _getValue() {
+export function getConfigValue(key: string, defaultValue: boolean, typeConverter: 'boolean'): boolean;
+export function getConfigValue(key: string, defaultValue: number, typeConverter: 'number'): number;
+export function getConfigValue(key: string, defaultValue: null, typeConverter: 'number'): number | null;
+export function getConfigValue(key: string): unknown;
+/** Environment overrides for scalar settings are strings. Pass the number or boolean converter to require that type. */
+export function getConfigValue<T>(key: string, defaultValue: T): T;
+export function getConfigValue(
+    key: string,
+    defaultValue: unknown = null,
+    typeConverter: 'number' | 'boolean' | null = null,
+): unknown {
+    function _getValue(): unknown {
         const envKey = keyToEnv(key);
-        if (envKey in process.env) {
+        const envValue = process.env[envKey];
+        if (envValue !== undefined) {
             const needsJsonParse = defaultValue && typeof defaultValue === 'object';
-            const envValue = process.env[envKey];
             return needsJsonParse ? (tryParse(envValue) ?? defaultValue) : envValue;
         }
         const config = getConfig();
@@ -103,8 +100,10 @@ export function getConfigValue(key, defaultValue = null, typeConverter = null) {
 
     const value = _getValue();
     switch (typeConverter) {
-        case 'number':
-            return isNaN(parseFloat(value)) ? defaultValue : parseFloat(value);
+        case 'number': {
+            const parsed = parseFloat(String(value));
+            return Number.isNaN(parsed) ? defaultValue : parsed;
+        }
         case 'boolean':
             return toBoolean(value);
         default:
@@ -112,24 +111,16 @@ export function getConfigValue(key, defaultValue = null, typeConverter = null) {
     }
 }
 
-/**
- * Encodes the Basic Auth header value for the given user and password.
- * @param {string} auth username:password
- * @returns {string} Basic Auth header value
- */
-export function getBasicAuthHeader(auth) {
+/** Encodes the Basic Auth header value for the given user and password. */
+export function getBasicAuthHeader(auth: string): string {
     const encoded = Buffer.from(`${auth}`).toString('base64');
     return `Basic ${encoded}`;
 }
 
-/** @type {boolean | undefined} */
-let systemGitAvailable;
+let systemGitAvailable: boolean | undefined;
 
-/**
- * Checks once whether a `git` binary can be run, and remembers the answer.
- * @returns {boolean}
- */
-function isSystemGitAvailable() {
+/** Checks once whether a `git` binary can be run, and remembers the answer. */
+function isSystemGitAvailable(): boolean {
     systemGitAvailable ??= spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0;
     return systemGitAvailable;
 }
@@ -138,17 +129,25 @@ function isSystemGitAvailable() {
  * Returns the version of the running instance. Get the version from the package.json file and the git revision.
  * Also returns an agent string, `SillyTavern:<version>:Cohee#1207`, which the browser exposes as `CLIENT_VERSION`.
  * Extensions read the version from it, so keep its format.
- * @returns {Promise<{agent: string, pkgVersion: string, gitRevision: string | null, gitBranch: string | null, commitDate: string | null, isLatest: boolean}>} Version info object
  */
-export async function getVersion() {
+export async function getVersion(): Promise<{
+    agent: string;
+    pkgVersion: string;
+    gitRevision: string | null;
+    gitBranch: string | null;
+    commitDate: string | null;
+    isLatest: boolean;
+}> {
     let pkgVersion = 'UNKNOWN';
-    let gitRevision = null;
-    let gitBranch = null;
-    let commitDate = null;
+    let gitRevision: string | null = null;
+    let gitBranch: string | null = null;
+    let commitDate: string | null = null;
     let isLatest = true;
 
     try {
-        const pkgJson = JSON.parse(fs.readFileSync(path.join(serverDirectory, 'package.json'), 'utf8'));
+        const pkgJson: { version: string } = JSON.parse(
+            fs.readFileSync(path.join(serverDirectory, 'package.json'), 'utf8'),
+        );
         pkgVersion = pkgJson.version;
         if (isSystemGitAvailable()) {
             const git = simpleGit({ baseDir: serverDirectory });
@@ -173,44 +172,25 @@ export async function getVersion() {
 
 /**
  * Delays the current async function by the given amount of milliseconds.
- * @param {number} ms Milliseconds to wait
- * @returns {Promise<void>} Promise that resolves after the given amount of milliseconds
+ * @returns Promise that resolves after the given amount of milliseconds
  */
-export function delay(ms) {
+export function delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Generates a random hex string of the given length.
- * @param {number} length String length
- * @returns {string} Random hex string
- * @example getHexString(8) // 'a1b2c3d4'
- */
-export function getHexString(length) {
-    const chars = '0123456789abcdef';
-    let result = '';
-    for (let i = 0; i < length; i++) {
-        result += chars[Math.floor(Math.random() * chars.length)];
-    }
-    return result;
-}
-
-/**
- * Formats a byte size into a human-readable string with units
- * @param {number} numBytes - The size in bytes to format
- * @returns {string} The formatted string (e.g., "1.5 MB")
- */
-export function formatBytes(numBytes) {
+/** Formats a byte size into a human-readable string with units */
+export function formatBytes(numBytes: number): string {
     return bytes.format(numBytes) ?? '';
 }
 
 /**
  * Extracts a file with given extension from an ArrayBuffer containing a ZIP archive.
- * @param {ArrayBufferLike} archiveBuffer Buffer containing a ZIP archive
- * @param {string} fileExtension File extension to look for
- * @returns {Promise<Buffer|null>} Buffer containing the extracted file. Null if the file was not found.
+ * @returns Buffer containing the extracted file. Null if the file was not found.
  */
-export async function extractFileFromZipBuffer(archiveBuffer, fileExtension) {
+export async function extractFileFromZipBuffer(
+    archiveBuffer: ArrayBufferLike,
+    fileExtension: string,
+): Promise<Buffer | null> {
     return await new Promise((resolve) => {
         try {
             yauzl.fromBuffer(Buffer.from(archiveBuffer), { lazyEntries: true }, (err, zipfile) => {
@@ -221,15 +201,15 @@ export async function extractFileFromZipBuffer(archiveBuffer, fileExtension) {
 
                 zipfile.readEntry();
 
-                zipfile.on('entry', (entry) => {
+                zipfile.on('entry', (entry: yauzl.Entry) => {
                     if (entry.fileName.endsWith(fileExtension) && !entry.fileName.startsWith('__MACOSX')) {
                         zipfile.openReadStream(entry, (err, readStream) => {
                             if (err) {
                                 console.warn(`Error opening read stream: ${err.message}`);
                                 return zipfile.readEntry();
                             } else {
-                                const chunks = [];
-                                readStream.on('data', (chunk) => {
+                                const chunks: Buffer[] = [];
+                                readStream.on('data', (chunk: Buffer) => {
                                     chunks.push(chunk);
                                 });
 
@@ -264,12 +244,8 @@ export async function extractFileFromZipBuffer(archiveBuffer, fileExtension) {
     });
 }
 
-/**
- * Normalizes a ZIP entry path for safe extraction.
- * @param {string} entryName The entry name from the ZIP archive
- * @returns {string|null} Normalized path or null if invalid
- */
-export function normalizeZipEntryPath(entryName) {
+/** Normalizes a ZIP entry path for safe extraction. */
+export function normalizeZipEntryPath(entryName: string): string | null {
     if (typeof entryName !== 'string') {
         return null;
     }
@@ -296,19 +272,18 @@ export function normalizeZipEntryPath(entryName) {
 
 /**
  * Extracts multiple files from an ArrayBuffer containing a ZIP archive.
- * @param {ArrayBufferLike} archiveBuffer Buffer containing a ZIP archive
- * @param {string[]} fileNames Array of file paths to extract
- * @returns {Promise<Map<string, Buffer>>} Map of normalized paths to their extracted buffers
+ * @returns Map of normalized paths to their extracted buffers
  */
-export async function extractFilesFromZipBuffer(archiveBuffer, fileNames) {
-    const targets = new Map();
+export async function extractFilesFromZipBuffer(
+    archiveBuffer: ArrayBufferLike,
+    fileNames: string[],
+): Promise<Map<string, Buffer>> {
+    const targets = new Set<string>();
 
     if (Array.isArray(fileNames)) {
         for (const fileName of fileNames) {
             const normalized = normalizeZipEntryPath(fileName);
-            if (normalized && !targets.has(normalized)) {
-                targets.set(normalized, true);
-            }
+            if (normalized) targets.add(normalized);
         }
     }
 
@@ -317,7 +292,7 @@ export async function extractFilesFromZipBuffer(archiveBuffer, fileNames) {
     }
 
     return await new Promise((resolve) => {
-        const results = new Map();
+        const results = new Map<string, Buffer>();
 
         try {
             yauzl.fromBuffer(Buffer.from(archiveBuffer), { lazyEntries: true }, (err, zipfile) => {
@@ -337,7 +312,7 @@ export async function extractFilesFromZipBuffer(archiveBuffer, fileNames) {
 
                 zipfile.readEntry();
 
-                zipfile.on('entry', (entry) => {
+                zipfile.on('entry', (entry: yauzl.Entry) => {
                     const normalizedEntry = normalizeZipEntryPath(entry.fileName);
                     if (!normalizedEntry || !targets.has(normalizedEntry)) {
                         return zipfile.readEntry();
@@ -349,8 +324,8 @@ export async function extractFilesFromZipBuffer(archiveBuffer, fileNames) {
                             return zipfile.readEntry();
                         }
 
-                        const chunks = [];
-                        readStream.on('data', (chunk) => {
+                        const chunks: Buffer[] = [];
+                        readStream.on('data', (chunk: Buffer) => {
                             chunks.push(chunk);
                         });
 
@@ -394,10 +369,9 @@ export async function extractFilesFromZipBuffer(archiveBuffer, fileNames) {
 
 /**
  * Ensures a directory exists, creating it if necessary.
- * @param {string} dirPath Path to the directory
- * @returns {boolean} True if the directory exists or was created, false on error
+ * @returns True if the directory exists or was created, false on error
  */
-export function ensureDirectory(dirPath) {
+export function ensureDirectory(dirPath: string): boolean {
     try {
         if (!fs.existsSync(dirPath)) {
             fs.mkdirSync(dirPath, { recursive: true });
@@ -412,12 +386,8 @@ export function ensureDirectory(dirPath) {
     }
 }
 
-/**
- * Extracts all images from a ZIP archive.
- * @param {string} zipFilePath Path to the ZIP archive
- * @returns {Promise<[string, Buffer][]>} Array of image buffers
- */
-export async function getImageBuffers(zipFilePath) {
+/** Extracts all images from a ZIP archive. */
+export async function getImageBuffers(zipFilePath: string): Promise<[string, Buffer][]> {
     return new Promise((resolve, reject) => {
         // Check if the zip file exists
         if (!fs.existsSync(zipFilePath)) {
@@ -425,22 +395,22 @@ export async function getImageBuffers(zipFilePath) {
             return;
         }
 
-        const imageBuffers = [];
+        const imageBuffers: [string, Buffer][] = [];
 
         yauzl.open(zipFilePath, { lazyEntries: true }, (err, zipfile) => {
             if (err) {
                 reject(err);
             } else {
                 zipfile.readEntry();
-                zipfile.on('entry', (entry) => {
+                zipfile.on('entry', (entry: yauzl.Entry) => {
                     const mimeType = mime.lookup(entry.fileName);
                     if (mimeType && mimeType.startsWith('image/') && !entry.fileName.startsWith('__MACOSX')) {
                         zipfile.openReadStream(entry, (err, readStream) => {
                             if (err) {
                                 reject(err);
                             } else {
-                                const chunks = [];
-                                readStream.on('data', (chunk) => {
+                                const chunks: Buffer[] = [];
+                                readStream.on('data', (chunk: Buffer) => {
                                     chunks.push(chunk);
                                 });
 
@@ -467,21 +437,16 @@ export async function getImageBuffers(zipFilePath) {
     });
 }
 
-/**
- * Gets all chunks of data from the given readable stream.
- * @param {any} readableStream Readable stream to read from
- * @returns {Promise<Buffer[]>} Array of chunks
- */
-export async function readAllChunks(readableStream) {
+/** Gets all chunks of data from the given readable stream. */
+export async function readAllChunks(readableStream: NodeJS.ReadableStream): Promise<Buffer[]> {
     return new Promise((resolve, reject) => {
         // Consume the readable stream
-        const chunks = [];
-        readableStream.on('data', (chunk) => {
+        const chunks: Buffer[] = [];
+        readableStream.on('data', (chunk: Buffer) => {
             chunks.push(chunk);
         });
 
         readableStream.on('end', () => {
-            //console.log('Finished reading the stream.');
             resolve(chunks);
         });
 
@@ -495,10 +460,8 @@ export async function readAllChunks(readableStream) {
 /**
  * Creates a precisely-sized ArrayBuffer from a Uint8Array view such as a Node Buffer.
  * This avoids leaking unrelated bytes from the underlying backing store.
- * @param {Uint8Array<ArrayBuffer>} view Source byte view
- * @returns {ArrayBuffer} Exact ArrayBuffer slice for the provided view
  */
-export function getArrayBufferSlice(view) {
+export function getArrayBufferSlice(view: Uint8Array<ArrayBuffer>): ArrayBuffer {
     if (!(view instanceof Uint8Array)) {
         throw new TypeError('Expected Uint8Array');
     }
@@ -506,64 +469,47 @@ export function getArrayBufferSlice(view) {
     return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength);
 }
 
-function isObject(item) {
-    return item && typeof item === 'object' && !Array.isArray(item);
+function isObject(item: unknown): item is Record<string, unknown> {
+    return item !== null && typeof item === 'object' && !Array.isArray(item);
 }
 
-export function deepMerge(target, source) {
-    let output = Object.assign({}, target);
+export function deepMerge(target: unknown, source: unknown): Record<string, unknown> {
+    const output: Record<string, unknown> = Object.assign({}, target);
     if (isObject(target) && isObject(source)) {
-        Object.keys(source).forEach((key) => {
-            if (isObject(source[key])) {
-                if (!(key in target)) {
-                    Object.assign(output, { [key]: source[key] });
-                } else {
-                    output[key] = deepMerge(target[key], source[key]);
-                }
+        for (const [key, value] of Object.entries(source)) {
+            if (isObject(value) && key in target) {
+                output[key] = deepMerge(target[key], value);
             } else {
-                Object.assign(output, { [key]: source[key] });
+                Object.assign(output, { [key]: value });
             }
-        });
+        }
     }
     return output;
 }
 
 export const color = chalk;
 
-/**
- * Gets a random UUIDv4 string.
- * @returns {string} A UUIDv4 string
- */
-export function uuidv4() {
+/** Gets a random UUIDv4 string. */
+export function uuidv4(): string {
     return crypto.randomUUID();
 }
 
 /**
  * Gets a humanized date time string from a given timestamp.
- * @param {number} timestamp Timestamp in milliseconds
- * @returns {string} Humanized date time string in the format `YYYY-MM-DD@HHhMMmSSsMSms`
+ * @param timestamp Timestamp in milliseconds
+ * @returns Humanized date time string in the format `YYYY-MM-DD@HHhMMmSSsMSms`
  */
-export function humanizedDateTime(timestamp = Date.now()) {
+export function humanizedDateTime(timestamp: number = Date.now()): string {
     const date = new Date(timestamp);
-    const dt = {
-        year: date.getFullYear(),
-        month: date.getMonth() + 1,
-        day: date.getDate(),
-        hour: date.getHours(),
-        minute: date.getMinutes(),
-        second: date.getSeconds(),
-        millisecond: date.getMilliseconds(),
-    };
-    for (const key in dt) {
-        const padLength = key === 'millisecond' ? 3 : 2;
-        dt[key] = dt[key].toString().padStart(padLength, '0');
-    }
-    return `${dt.year}-${dt.month}-${dt.day}@${dt.hour}h${dt.minute}m${dt.second}s${dt.millisecond}ms`;
+    const pad = (value: number, width = 2) => String(value).padStart(width, '0');
+    const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((value) => pad(value)).join('-');
+    const time = `${pad(date.getHours())}h${pad(date.getMinutes())}m${pad(date.getSeconds())}s${pad(date.getMilliseconds(), 3)}ms`;
+    return `${day}@${time}`;
 }
 
-export function tryParse(str) {
+export function tryParse<T = unknown>(str: unknown): T | undefined {
     try {
-        return JSON.parse(str);
+        return JSON.parse(String(str));
     } catch {
         return undefined;
     }
@@ -572,11 +518,10 @@ export function tryParse(str) {
 /**
  * Takes a path to a client-accessible file in the data folder and converts it to a relative URL segment that the
  * client can fetch it from. This involves stripping the data root path prefix and always using `/` as the separator.
- * @param {string} root The root directory of the user data folder.
- * @param {string} inputPath The path to be converted.
+ * @param root The root of the user data folder.
  * @returns The relative URL path from which the client can access the file.
  */
-export function clientRelativePath(root, inputPath) {
+export function clientRelativePath(root: string, inputPath: string) {
     if (!inputPath.startsWith(root)) {
         throw new Error('Input path does not start with the root directory');
     }
@@ -586,17 +531,30 @@ export function clientRelativePath(root, inputPath) {
 
 /**
  * Returns a name that is unique among the names that exist.
- * @param {string} baseName The name to check.
- * @param {{ (name: string): boolean; }} exists Function to check if name exists.
- * @param {Object} [options] The options.
- * @param {((baseName: string, i: number) => string)|null} [options.nameBuilder=null] Function to build the name.
- *        Starts with the index provided by `startIndex` (default is 1). If not provided, uses "${baseName} (${i})".
- * @param {number} [options.maxTries=1000] The maximum number of tries to find a unique name. Default is 1000.
- * @param {number} [options.startIndex=1] The index to start with when building the name. Default is 1.
- *        When set to 0, the intention is to also check if the basename (without applied index) is free.
- * @returns {string|null} A unique name. Null if no unique name could be found in `maxTries`.
+ * @returns A unique name. Null if no unique name could be found in `maxTries`.
  */
-export function getUniqueName(baseName, exists, { nameBuilder = null, maxTries = 1000, startIndex = 1 } = {}) {
+export function getUniqueName(
+    baseName: string,
+    exists: (name: string) => boolean,
+    {
+        nameBuilder = null,
+        maxTries = 1000,
+        startIndex = 1,
+    }: {
+        /**
+         * Function to build the name.
+         * Starts with the index provided by `startIndex` (default is 1). If not provided, uses "${baseName} (${i})".
+         */
+        nameBuilder?: ((baseName: string, i: number) => string) | null;
+        /** The maximum number of tries to find a unique name. Default is 1000. */
+        maxTries?: number;
+        /**
+         * The index to start with when building the name. Default is 1.
+         * When set to 0, the intention is to also check if the basename (without applied index) is free.
+         */
+        startIndex?: number;
+    } = {},
+): string | null {
     nameBuilder ??= (baseName, i) => (i === 0 ? baseName : `${baseName} (${i})`);
     let i = startIndex;
     let name;
@@ -610,21 +568,16 @@ export function getUniqueName(baseName, exists, { nameBuilder = null, maxTries =
     return null;
 }
 
-/**
- * Provides safe replacements for characters in filenames. Intended for use with sanitize() from the sanitize-filename package.
- * @param {string} char Character to sanitize
- * @returns {string} Safe replacement character
- */
-export function sanitizeSafeCharacterReplacements(char) {
+/** Provides safe replacements for characters in filenames. Intended for use with sanitize() from the sanitize-filename package. */
+export function sanitizeSafeCharacterReplacements(char: string): string {
     return '_';
 }
 
 /**
  * Strip the last file extension from a given file name. If there are multiple extensions, only the last is removed.
- * @param {string} filename The file name to remove the extension from.
  * @returns The file name, sans extension
  */
-export function removeFileExtension(filename) {
+export function removeFileExtension(filename: string) {
     return filename.replace(/\.[^.]+$/, '');
 }
 
@@ -642,13 +595,16 @@ export function generateTimestamp() {
 
 /**
  * Remove old backups with the given prefix from a specified directory.
- * @param {string} directory The root directory to remove backups from.
- * @param {string} prefix File prefix to filter backups by.
- * @param {number?} limit Maximum number of backups to keep. If null, the limit is determined by the `backups.common.numberOfBackups` config value.
- * @param {(a: string, b: string) => number} [compareNames] Oldest first when modification times tie.
+ * @param compareNames Sort oldest first when modification times tie.
+ * @param limit Maximum number of backups to keep. If null, the limit is determined by the `backups.common.numberOfBackups` config value.
  */
-export function removeOldBackups(directory, prefix, limit = null, compareNames) {
-    const MAX_BACKUPS = limit ?? Number(getConfigValue('backups.common.numberOfBackups', 50, 'number'));
+export function removeOldBackups(
+    directory: string,
+    prefix: string,
+    limit: number | null = null,
+    compareNames?: (a: string, b: string) => number,
+) {
+    const MAX_BACKUPS = limit ?? getConfigValue('backups.common.numberOfBackups', 50, 'number');
 
     const files = fs.readdirSync(directory).filter((f) => f.startsWith(prefix));
     if (files.length > MAX_BACKUPS) {
@@ -666,12 +622,13 @@ export function removeOldBackups(directory, prefix, limit = null, compareNames) 
 
 /**
  * Get a list of images in a directory.
- * @param {string} directoryPath Path to the directory containing the images
- * @param {'name' | 'date'} sortBy Sort images by name or date
- * @param {number} type Bitwise flag representing media types to include
- * @returns {string[]} List of image file names
+ * @param type Bitwise flag representing media types to include
  */
-export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_TYPE.IMAGE) {
+export function getImages(
+    directoryPath: string,
+    sortBy: 'name' | 'date' = 'name',
+    type: number = MEDIA_REQUEST_TYPE.IMAGE,
+): string[] {
     const files = fs
         .readdirSync(directoryPath, { withFileTypes: true })
         .filter((dirent) => dirent.isFile())
@@ -697,18 +654,18 @@ export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_T
         case 'name':
             return files.sort(Intl.Collator().compare);
         case 'date': {
-            const mtimes = new Map();
+            const mtimes = new Map<string, number>();
             for (const file of files) {
                 try {
                     mtimes.set(file, fs.statSync(path.join(directoryPath, file)).mtimeMs);
                 } catch (err) {
-                    if (err?.code !== 'ENOENT') {
+                    if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
                         throw err;
                     }
                     mtimes.set(file, 0);
                 }
             }
-            return files.sort((a, b) => mtimes.get(a) - mtimes.get(b));
+            return files.sort((a, b) => (mtimes.get(a) ?? 0) - (mtimes.get(b) ?? 0));
         }
         default:
             return files;
@@ -717,10 +674,9 @@ export function getImages(directoryPath, sortBy = 'name', type = MEDIA_REQUEST_T
 
 /**
  * Gives a signal that aborts when the visitor leaves before the answer is complete.
- * @param {import('node:http').ServerResponse} response The answer to the visitor.
- * @returns {AbortSignal} The signal, for the requests made on behalf of the visitor.
+ * @returns The signal, for the requests made on behalf of the visitor.
  */
-export function disconnectSignal(response) {
+export function disconnectSignal(response: import('node:http').ServerResponse): AbortSignal {
     const controller = new AbortController();
     response.on('close', () => {
         if (!response.writableEnded) {
@@ -730,15 +686,13 @@ export function disconnectSignal(response) {
     return controller.signal;
 }
 
-/**
- * Pipe a fetch() response to a Node response, including status code.
- * @param {import('node-fetch').Response} from The Fetch API response to pipe from.
- * @param {import('node:http').ServerResponse} to The Node response to pipe to.
- * @returns {Promise<void>}
- */
-export async function forwardFetchResponse(from, to) {
+/** Pipe a fetch() response to a Node response, including status code. */
+export async function forwardFetchResponse(
+    from: import('node-fetch').Response,
+    to: import('node:http').ServerResponse,
+): Promise<void> {
     let statusCode = from.status;
-    let statusText = from.statusText;
+    const statusText = from.statusText;
 
     // Avoid sending 401 responses as they reset the client Basic auth.
     // This can produce an interesting artifact as "400 Unauthorized", but it's not out of spec.
@@ -785,17 +739,14 @@ export async function forwardFetchResponse(from, to) {
 
 /**
  * Adds YAML-serialized object to the object.
- * @param {object} obj Object
- * @param {string} yamlString YAML-serialized object
- * @returns
  */
-export function mergeObjectWithYaml(obj, yamlString) {
+export function mergeObjectWithYaml(obj: object, yamlString: string) {
     if (!yamlString) {
         return;
     }
 
     try {
-        const parsedObject = yaml.parse(yamlString);
+        const parsedObject: unknown = yaml.parse(yamlString);
 
         if (Array.isArray(parsedObject)) {
             for (const item of parsedObject) {
@@ -811,25 +762,20 @@ export function mergeObjectWithYaml(obj, yamlString) {
     }
 }
 
-/**
- * Removes keys from the object by YAML-serialized array.
- * @param {object} obj Object
- * @param {string} yamlString YAML-serialized array
- * @returns {void} Nothing
- */
-export function excludeKeysByYaml(obj, yamlString) {
+/** Removes keys from the object by YAML-serialized array. */
+export function excludeKeysByYaml(obj: Record<string, unknown>, yamlString: string): void {
     if (!yamlString) {
         return;
     }
 
     try {
-        const parsedObject = yaml.parse(yamlString);
+        const parsedObject: unknown = yaml.parse(yamlString);
 
         if (Array.isArray(parsedObject)) {
             parsedObject.forEach((key) => {
                 delete obj[key];
             });
-        } else if (typeof parsedObject === 'object') {
+        } else if (parsedObject && typeof parsedObject === 'object') {
             Object.keys(parsedObject).forEach((key) => {
                 delete obj[key];
             });
@@ -841,45 +787,33 @@ export function excludeKeysByYaml(obj, yamlString) {
     }
 }
 
-/**
- * Removes trailing slash and /v1 from a string.
- * @param {string} str Input string
- * @returns {string} Trimmed string
- */
-export function trimV1(str) {
+/** Removes trailing slash and /v1 from a string. */
+export function trimV1(str: string): string {
     return String(str ?? '')
         .replace(/\/$/, '')
         .replace(/\/v1$/, '');
 }
 
-/**
- * Removes trailing slash from a string.
- * @param {string} str Input string
- * @returns {string} String with trailing slash removed
- */
-export function trimTrailingSlash(str) {
+/** Removes trailing slash from a string. */
+export function trimTrailingSlash(str: string): string {
     return String(str ?? '').replace(/\/$/, '');
 }
 
 /**
  * Simple TTL memory cache.
  */
-export class Cache {
-    /**
-     * @param {number} ttl Time to live in milliseconds
-     */
-    constructor(ttl) {
-        this.cache = new Map();
+export class Cache<T> {
+    private readonly cache = new Map<string, { value: T; expiry: number }>();
+    private readonly ttl: number;
+    /** @param ttl Time to live in milliseconds */
+    constructor(ttl: number) {
         this.ttl = ttl;
     }
 
-    /**
-     * Gets a value from the cache.
-     * @param {string} key Cache key
-     */
-    get(key) {
+    /** Gets a value from the cache. */
+    get(key: string) {
         const value = this.cache.get(key);
-        if (value?.expiry > Date.now()) {
+        if (value && value.expiry > Date.now()) {
             return value.value;
         }
 
@@ -888,23 +822,16 @@ export class Cache {
         return null;
     }
 
-    /**
-     * Sets a value in the cache.
-     * @param {string} key Key
-     * @param {object} value Value
-     */
-    set(key, value) {
+    /** Sets a value in the cache. */
+    set(key: string, value: T) {
         this.cache.set(key, {
-            value: value,
+            value,
             expiry: Date.now() + this.ttl,
         });
     }
 
-    /**
-     * Removes a value from the cache.
-     * @param {string} key Key
-     */
-    remove(key) {
+    /** Removes a value from the cache. */
+    remove(key: string) {
         this.cache.delete(key);
     }
 
@@ -916,31 +843,19 @@ export class Cache {
     }
 }
 
-/**
- * Removes color formatting from a text string.
- * @param {string} text Text with color formatting
- * @returns {string} Text without color formatting
- */
-export function removeColorFormatting(text) {
+/** Removes color formatting from a text string. */
+export function removeColorFormatting(text: string): string {
     // ANSI escape codes for colors are usually in the format \x1b[<codes>m
     return text.replace(/\x1b\[\d{1,2}(;\d{1,2})*m/g, '');
 }
 
-/**
- * Gets a separator string repeated n times.
- * @param {number} n Number of times to repeat the separator
- * @returns {string} Separator string
- */
-export function getSeparator(n) {
+/** Gets a separator string repeated n times. */
+export function getSeparator(n: number): string {
     return '='.repeat(n);
 }
 
-/**
- * Checks if the string is a valid URL.
- * @param {string} url String to check
- * @returns {boolean} If the URL is valid
- */
-export function isValidUrl(url) {
+/** Checks if the string is a valid URL. */
+export function isValidUrl(url: string): boolean {
     try {
         new URL(url);
         return true;
@@ -949,12 +864,8 @@ export function isValidUrl(url) {
     }
 }
 
-/**
- * removes starting `[` or ending `]` from hostname.
- * @param {string} hostname hostname to use
- * @returns {string} hostname plus the modifications
- */
-export function urlHostnameToIPv6(hostname) {
+/** removes starting `[` or ending `]` from hostname. */
+export function urlHostnameToIPv6(hostname: string): string {
     if (hostname.startsWith('[')) {
         hostname = hostname.slice(1);
     }
@@ -964,53 +875,18 @@ export function urlHostnameToIPv6(hostname) {
     return hostname;
 }
 
-/**
- * Test if can resolve a dns name.
- * @param {string} name Domain name to use
- * @param {boolean} useIPv6 If use IPv6
- * @param {boolean} useIPv4 If use IPv4
- * @returns Promise<boolean> If the URL is valid
- */
-export async function canResolve(name, useIPv6 = true, useIPv4 = true) {
-    try {
-        let v6Resolved = false;
-        let v4Resolved = false;
-
-        if (useIPv6) {
-            try {
-                await dnsPromise.resolve6(name);
-                v6Resolved = true;
-            } catch (error) {
-                v6Resolved = false;
-            }
-        }
-
-        if (useIPv4) {
-            try {
-                await dnsPromise.resolve(name);
-                v4Resolved = true;
-            } catch (error) {
-                v4Resolved = false;
-            }
-        }
-
-        return v6Resolved || v4Resolved;
-    } catch (error) {
-        return false;
-    }
-}
-
-/**
- * Checks the network interfaces to determine the presence of IPv6 and IPv4 addresses.
- *
- * @typedef {object} IPQueryResult
- * @property {boolean} hasIPv6Any - Whether the computer has any IPv6 address, including (`::1`).
- * @property {boolean} hasIPv4Any - Whether the computer has any IPv4 address, including (`127.0.0.1`).
- * @property {boolean} hasIPv6Local - Whether the computer has local IPv6 address (`::1`).
- * @property {boolean} hasIPv4Local - Whether the computer has local IPv4 address (`127.0.0.1`).
- * @returns {Promise<IPQueryResult>} A promise that resolves to an array containing:
- */
-export async function getHasIP() {
+type IPQueryResult = {
+    /** Whether the computer has any IPv6 address, including (`::1`). */
+    hasIPv6Any: boolean;
+    /** Whether the computer has any IPv4 address, including (`127.0.0.1`). */
+    hasIPv4Any: boolean;
+    /** Whether the computer has local IPv6 address (`::1`). */
+    hasIPv6Local: boolean;
+    /** Whether the computer has local IPv4 address (`127.0.0.1`). */
+    hasIPv4Local: boolean;
+};
+/** Check the network interfaces for IPv6 and IPv4 addresses. */
+export async function getHasIP(): Promise<IPQueryResult> {
     let hasIPv6Any = false;
     let hasIPv6Local = false;
 
@@ -1049,11 +925,8 @@ export async function getHasIP() {
 /**
  * Converts various JavaScript primitives to boolean values.
  * Handles special case for "true"/"false" strings (case-insensitive)
- *
- * @param {any} value - The value to convert to boolean
- * @returns {boolean} - The boolean representation of the value
  */
-export function toBoolean(value) {
+export function toBoolean(value: unknown): boolean {
     // Handle string values case-insensitively
     if (typeof value === 'string') {
         // Trim and convert to lowercase for case-insensitive comparison
@@ -1068,14 +941,11 @@ export function toBoolean(value) {
     return Boolean(value);
 }
 
-/**
- * converts string to boolean accepts 'true' or 'false' else it returns the string put in
- * @param {string|null} str Input string or null
- * @returns {boolean|string|null} boolean else original input string or null if input is
- */
-export function stringToBool(str) {
-    if (String(str).trim().toLowerCase() === 'true') return true;
-    if (String(str).trim().toLowerCase() === 'false') return false;
+/** Converts 'true' and 'false' and leaves other values (including 'auto') unchanged. */
+export function stringToBool<T extends string | boolean | null | undefined>(str: T): boolean | T {
+    const value = String(str).trim().toLowerCase();
+    if (value === 'true') return true;
+    if (value === 'false') return false;
     return str;
 }
 
@@ -1095,34 +965,32 @@ export function setupLogLevel() {
  * MemoryLimitedMap class that limits the memory usage of string values.
  */
 export class MemoryLimitedMap {
+    private readonly maxMemory: number;
+    private currentMemory = 0;
+    private readonly map = new Map<string, string>();
+    private readonly queue = new Set<string>();
+
     /**
      * Creates an instance of MemoryLimitedMap.
-     * @param {string} cacheCapacity - Maximum memory usage in human-readable format (e.g., '1 GB').
+     * @param cacheCapacity Maximum memory usage in human-readable format (e.g., '1 GB').
      */
-    constructor(cacheCapacity) {
+    constructor(cacheCapacity: string) {
         this.maxMemory = bytes.parse(cacheCapacity) ?? 0;
-        this.currentMemory = 0;
-        this.map = new Map();
-        this.queue = [];
     }
 
     /**
      * Estimates the memory usage of a string in bytes.
      * Assumes each character occupies 2 bytes (UTF-16).
-     * @param {string} str
-     * @returns {number}
      */
-    static estimateStringSize(str) {
+    static estimateStringSize(str: string): number {
         return str ? str.length * 2 : 0;
     }
 
     /**
      * Adds or updates a key-value pair in the map.
      * If adding the new value exceeds the memory limit, evicts oldest entries.
-     * @param {string} key
-     * @param {string} value
      */
-    set(key, value) {
+    set(key: string, value: string) {
         if (this.maxMemory <= 0) {
             return;
         }
@@ -1138,77 +1006,44 @@ export class MemoryLimitedMap {
             return;
         }
 
-        // Check if the key already exists to adjust memory accordingly
-        if (this.map.has(key)) {
-            const oldValue = this.map.get(key);
-            const oldValueSize = MemoryLimitedMap.estimateStringSize(oldValue);
-            this.currentMemory -= oldValueSize;
-            // Remove the key from its current position in the queue
-            const index = this.queue.indexOf(key);
-            if (index > -1) {
-                this.queue.splice(index, 1);
-            }
+        // Updating an entry moves it to the back of the eviction queue without
+        // changing the iteration order of the map.
+        const oldValue = this.map.get(key);
+        if (oldValue !== undefined) {
+            this.currentMemory -= MemoryLimitedMap.estimateStringSize(oldValue);
+            this.queue.delete(key);
         }
-
-        // Evict oldest entries until there's enough space
-        while (this.currentMemory + newValueSize > this.maxMemory && this.queue.length > 0) {
-            const oldestKey = this.queue.shift();
-            const oldestValue = this.map.get(oldestKey);
-            const oldestValueSize = MemoryLimitedMap.estimateStringSize(oldestValue);
-            this.map.delete(oldestKey);
-            this.currentMemory -= oldestValueSize;
-        }
-
-        // After eviction, check again if there's enough space
-        if (this.currentMemory + newValueSize > this.maxMemory) {
-            return;
+        for (const oldestKey of this.queue) {
+            if (this.currentMemory + newValueSize <= this.maxMemory) break;
+            this.delete(oldestKey);
         }
 
         // Add the new key-value pair
         this.map.set(key, value);
-        this.queue.push(key);
+        this.queue.add(key);
         this.currentMemory += newValueSize;
     }
 
-    /**
-     * Retrieves the value associated with the given key.
-     * @param {string} key
-     * @returns {string | undefined}
-     */
-    get(key) {
+    /** Retrieves the value associated with the given key. */
+    get(key: string): string | undefined {
         return this.map.get(key);
     }
 
-    /**
-     * Checks if the map contains the given key.
-     * @param {string} key
-     * @returns {boolean}
-     */
-    has(key) {
+    /** Checks if the map contains the given key. */
+    has(key: string): boolean {
         return this.map.has(key);
     }
 
     /**
      * Deletes the key-value pair associated with the given key.
-     * @param {string} key
-     * @returns {boolean} - Returns true if the key was found and deleted, else false.
+     * @returns Returns true if the key was found and deleted, else false.
      */
-    delete(key) {
-        if (!this.map.has(key)) {
-            return false;
-        }
+    delete(key: string): boolean {
         const value = this.map.get(key);
-        const valueSize = MemoryLimitedMap.estimateStringSize(value);
-        this.map.delete(key);
-        this.currentMemory -= valueSize;
-
-        // Remove the key from the queue
-        const index = this.queue.indexOf(key);
-        if (index > -1) {
-            this.queue.splice(index, 1);
-        }
-
-        return true;
+        if (value === undefined) return false;
+        this.queue.delete(key);
+        this.currentMemory -= MemoryLimitedMap.estimateStringSize(value);
+        return this.map.delete(key);
     }
 
     /**
@@ -1216,77 +1051,50 @@ export class MemoryLimitedMap {
      */
     clear() {
         this.map.clear();
-        this.queue = [];
+        this.queue.clear();
         this.currentMemory = 0;
     }
 
-    /**
-     * Returns the number of key-value pairs in the map.
-     * @returns {number}
-     */
-    size() {
+    /** Returns the number of key-value pairs in the map. */
+    size(): number {
         return this.map.size;
     }
 
-    /**
-     * Returns the current memory usage in bytes.
-     * @returns {number}
-     */
-    totalMemory() {
+    /** Returns the current memory usage in bytes. */
+    totalMemory(): number {
         return this.currentMemory;
     }
 
-    /**
-     * Returns an iterator over the keys in the map.
-     * @returns {IterableIterator<string>}
-     */
-    keys() {
+    /** Returns an iterator over the keys in the map. */
+    keys(): IterableIterator<string> {
         return this.map.keys();
     }
 
-    /**
-     * Returns an iterator over the values in the map.
-     * @returns {IterableIterator<string>}
-     */
-    values() {
+    /** Returns an iterator over the values in the map. */
+    values(): IterableIterator<string> {
         return this.map.values();
     }
 
-    /**
-     * Iterates over the map in insertion order.
-     * @param {Function} callback - Function to execute for each element.
-     */
-    forEach(callback) {
+    /** Iterates over the map in insertion order. */
+    forEach(callback: (value: string, key: string, map: this) => void) {
         this.map.forEach((value, key) => {
             callback(value, key, this);
         });
     }
 
-    /**
-     * Makes the MemoryLimitedMap iterable.
-     * @returns {Iterator} - Iterator over [key, value] pairs.
-     */
+    /** Makes the MemoryLimitedMap iterable. */
     [Symbol.iterator]() {
         return this.map[Symbol.iterator]();
     }
 }
 
-/**
- * A 'safe' version of `fs.readFileSync()`. Returns the contents of a file if it exists, falling back to a default value if not.
- * @param {string} filePath Path of the file to be read.
- * @param {Parameters<typeof fs.readFileSync>[1]} options Options object to pass through to `fs.readFileSync()` (default: `{ encoding: 'utf-8' }`).
- * @returns The contents at `filePath` if it exists, or `null` if not.
- */
-export function safeReadFileSync(filePath, options = { encoding: 'utf-8' }) {
-    if (fs.existsSync(filePath)) return fs.readFileSync(filePath, options);
-    return null;
+/** Read a UTF-8 file if it exists. */
+export function safeReadFileSync(filePath: string): string | null {
+    return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null;
 }
 
-/**
- * Set the title of the terminal window
- * @param {string} title Desired title for the window
- */
-export function setWindowTitle(title) {
+/** Set the title of the terminal window */
+export function setWindowTitle(title: string) {
     if (process.platform === 'win32') {
         process.title = title;
     } else {
@@ -1296,13 +1104,11 @@ export function setWindowTitle(title) {
 
 /**
  * Parses a JSON string and applies a mutation function to the parsed object.
- * @param {string} jsonString JSON string to parse
- * @param {function(any): void} mutation Mutation function to apply to the parsed JSON object
- * @returns {string} Mutated JSON string
+ * @param mutation Mutation function to apply to the parsed JSON object
  */
-export function mutateJsonString(jsonString, mutation) {
+export function mutateJsonString(jsonString: string, mutation: (value: Record<string, unknown>) => void): string {
     try {
-        const json = JSON.parse(jsonString);
+        const json: Record<string, unknown> = JSON.parse(jsonString);
         mutation(json);
         return JSON.stringify(json);
     } catch (error) {
@@ -1311,17 +1117,10 @@ export function mutateJsonString(jsonString, mutation) {
     }
 }
 
-/**
- * Sets the permissions of a file or directory to be writable.
- * @param {string} targetPath Path to the file or directory
- */
-export function setPermissionsSync(targetPath) {
-    /**
-     * Appends writable permission to the file mode.
-     * @param {string} filePath Path to the file
-     * @param {fs.Stats} stats File stats
-     */
-    function appendWritablePermission(filePath, stats) {
+/** Sets the permissions of a file or directory to be writable. */
+export function setPermissionsSync(targetPath: string) {
+    /** Appends writable permission to the file mode. */
+    function appendWritablePermission(filePath: string, stats: fs.Stats) {
         const currentMode = stats.mode;
         const newMode = currentMode | 0o200;
         if (newMode != currentMode) {
@@ -1349,11 +1148,9 @@ export function setPermissionsSync(targetPath) {
 
 /**
  * Checks if a child path is under a parent path.
- * @param {string} parentPath Parent path
- * @param {string} childPath Child path
- * @returns {boolean} Returns true if the child path is under the parent path, false otherwise
+ * @returns Returns true if the child path is under the parent path, false otherwise
  */
-export function isPathUnderParent(parentPath, childPath) {
+export function isPathUnderParent(parentPath: string, childPath: string): boolean {
     const normalizedParent = path.normalize(parentPath);
     const normalizedChild = path.normalize(childPath);
 
@@ -1365,32 +1162,28 @@ export function isPathUnderParent(parentPath, childPath) {
 /**
  * Flattens and simplifies a JSON schema to be compatible with the strict requirements
  * of Google's Generative AI API.
- * @param {object} schema The JSON schema to process.
- * @param {string} api The API source.
- * @returns {object} The flattened and simplified schema.
  */
-export function flattenSchema(schema, api) {
+export function flattenSchema(schema: unknown, api: string): unknown {
     if (!schema || typeof schema !== 'object') {
         return schema;
     }
 
-    const schemaCopy = structuredClone(schema);
+    const schemaCopy: { $defs?: Record<string, unknown> } = structuredClone(schema);
     const isGoogleApi = [CHAT_COMPLETION_SOURCES.VERTEXAI, CHAT_COMPLETION_SOURCES.MAKERSUITE].includes(api);
 
     const definitions = schemaCopy.$defs || {};
     delete schemaCopy.$defs;
 
-    function resolve(obj, parents = []) {
-        if (!obj || typeof obj !== 'object') {
-            return obj;
+    function resolve(value: unknown, parents: string[] = []): unknown {
+        if (Array.isArray(value)) {
+            return value.map((item) => resolve(item, parents));
         }
-        if (Array.isArray(obj)) {
-            return obj.map((item) => resolve(item, parents));
-        }
+        if (!isObject(value)) return value;
 
         // 1. Resolve $refs first
+        const obj: Record<string, unknown> & { $ref?: string } = value;
         if (obj.$ref?.startsWith('#/$defs/')) {
-            const defName = obj.$ref.split('/').pop();
+            const defName = obj.$ref.slice(obj.$ref.lastIndexOf('/') + 1);
             if (parents.includes(defName)) return {}; // Prevent infinite recursion
             if (definitions[defName]) {
                 return resolve(structuredClone(definitions[defName]), [...parents, defName]);
@@ -1399,7 +1192,7 @@ export function flattenSchema(schema, api) {
         }
 
         // 2. Process the object's properties
-        const result = {};
+        const result: Record<string, unknown> = {};
         for (const key in obj) {
             if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
 
@@ -1415,16 +1208,12 @@ export function flattenSchema(schema, api) {
     }
 
     const flattenedSchema = resolve(schemaCopy);
-    delete flattenedSchema.$schema;
+    if (isObject(flattenedSchema)) delete flattenedSchema.$schema;
     return flattenedSchema;
 }
 
-/**
- * Writes to a file, creating it's parent directories if needed.
- * @param {string} filePath
- * @param {string} data
- */
-export function tryWriteFileSync(filePath, data) {
+/** Writes to a file, creating its parent directories if needed. */
+export function tryWriteFileSync(filePath: string, data: string) {
     const directory = path.dirname(filePath);
     //Ensure the directory exists.
     if (!fs.existsSync(directory)) {
@@ -1433,28 +1222,21 @@ export function tryWriteFileSync(filePath, data) {
     writeFileAtomicSync(filePath, data, 'utf8');
 }
 
-/**
- * Attempts to read a file as utf8.
- * @param {string} filePath
- * @returns {string|null}
- */
-export function tryReadFileSync(filePath) {
+/** Attempts to read a file as utf8. */
+export function tryReadFileSync(filePath: string): string | null {
     try {
-        if (fs.existsSync(filePath)) {
-            return fs.readFileSync(filePath, 'utf8');
-        }
+        return safeReadFileSync(filePath);
     } catch (error) {
-        console.error(`Error reading ${filePath}: ${error.message}`);
+        console.error(`Error reading ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
     }
     return null;
 }
 
 /**
  * Attempts to delete a file.
- * @param {string} filePath Target file.
- * @returns {boolean} Returns true if the file was found and deleted.
+ * @returns Returns true if the file was found and deleted.
  */
-export function tryDeleteFile(filePath) {
+export function tryDeleteFile(filePath: string): boolean {
     if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
         console.info(`Deleted file: ${filePath}`);
@@ -1465,12 +1247,8 @@ export function tryDeleteFile(filePath) {
     }
 }
 
-/**
- * Reads the first line of a file asynchronously.
- * @param {string} filePath Path to the file
- * @returns {Promise<string>} The first line of the file
- */
-export function readFirstLine(filePath) {
+/** Reads the first line of a file asynchronously. */
+export function readFirstLine(filePath: string): Promise<string> {
     const stream = fs.createReadStream(filePath, { encoding: 'utf8' });
     const rl = readline.createInterface({ input: stream });
     return new Promise((resolve, reject) => {
@@ -1501,11 +1279,12 @@ export function readFirstLine(filePath) {
  * If the file is an image, and the request's user agent matches Firefox, then the response's headers are set to invalidate the cache.
  * Without this, Firefox ignores updated images even after a refresh.
  * https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control
- * @param {string} file File path
- * @param {import('node:http').IncomingMessage} request Request object
- * @param {import('node:http').ServerResponse} response Response object
  */
-export function invalidateFirefoxCache(file, request, response) {
+export function invalidateFirefoxCache(
+    file: string,
+    request: import('node:http').IncomingMessage,
+    response: import('node:http').ServerResponse,
+) {
     const mimeType = isFirefox(request) && mime.lookup(file);
     if (mimeType && mimeType.startsWith('image/')) {
         response.setHeader('Cache-Control', 'must-understand, no-store');
@@ -1515,17 +1294,17 @@ export function invalidateFirefoxCache(file, request, response) {
 /**
  * Makes a function that runs the tasks it is given for a key one at a time, in the order in which it got them. The
  * tasks of different keys do not wait for each other.
- * @returns {<T>(key: string, task: () => T | Promise<T>) => Promise<T>} Runs a task once the ones before it for that
+ * @returns Runs a task once the ones before it for that
  * key are done, and gives what it gives. A task that throws does not hold up the ones after it.
  */
-export function createTurns() {
-    /** @type {Map<string, Promise<void>>} The end of the last task of each key that has one under way */
-    const lastOfKeys = new Map();
+export function createTurns(): <T>(key: string, task: () => T | Promise<T>) => Promise<T> {
+    /** The end of the last task of each key that has one under way */
+    const lastOfKeys: Map<string, Promise<void>> = new Map();
     return async (key, task) => {
         const earlier = lastOfKeys.get(key);
         let done = () => {};
-        /** @type {Promise<void>} */
-        const mine = new Promise((resolve) => {
+
+        const mine: Promise<void> = new Promise((resolve) => {
             done = () => resolve();
         });
         lastOfKeys.set(key, mine);

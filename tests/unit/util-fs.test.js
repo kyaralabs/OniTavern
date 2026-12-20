@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getImages } from '../../src/util';
+import { getImages } from '../../src/util.ts';
 import { MEDIA_REQUEST_TYPE } from '../../src/constants.ts';
 
 describe('getImages', () => {

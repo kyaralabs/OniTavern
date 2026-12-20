@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Next } from 'hono';
 import type { Context, Middleware } from '../routing.js';
 import { DEFAULT_USER } from '../constants.ts';
-import { getConfigValue } from '../util.js';
+import { getConfigValue } from '../util.ts';
 
 /**
  * Sets the Clear-Site-Data header to bust the browser cache.

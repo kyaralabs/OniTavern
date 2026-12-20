@@ -1,7 +1,7 @@
 import type { UserDirectoryList } from './users.js';
 import { TEXTGEN_TYPES } from './constants.ts';
 import { SECRET_KEYS, readSecret } from './endpoints/secrets.js';
-import { getConfigValue } from './util.js';
+import { getConfigValue } from './util.ts';
 
 /**
  * Secret keys of the local servers that Vector Storage and Image Captioning call.

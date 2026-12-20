@@ -5,7 +5,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { avatarToPng } from '../images.ts';
-import { getImages, tryParse } from '../util.js';
+import { getImages, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getQuery, getUpload, getUser, send, sendStatus } from '../routing.js';
 import { invalidateThumbnail } from './thumbnails.js';

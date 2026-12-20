@@ -8,7 +8,7 @@ import isDocker from 'is-docker';
 
 import { type Middleware, page, requestPath } from '../routing.js';
 import { filterValidIpPatterns, getIpFromRequest, getRealOrForwardedIp } from '../http-common.ts';
-import { color, getConfigValue, safeReadFileSync } from '../util.js';
+import { color, getConfigValue, safeReadFileSync } from '../util.ts';
 
 const whitelistPath = path.join(process.cwd(), './whitelist.txt');
 const enableForwardedWhitelist = !!getConfigValue('enableForwardedWhitelist', false, 'boolean');

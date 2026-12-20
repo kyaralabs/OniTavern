@@ -6,7 +6,7 @@ import { sync as writeFileSyncAtomic } from 'write-file-atomic';
 
 import { validateAssetFileName } from './assets.js';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
-import { clientRelativePath } from '../util.js';
+import { clientRelativePath } from '../util.ts';
 
 export const router = createRouter();
 

@@ -8,7 +8,7 @@ import fetch from 'node-fetch';
 
 import { UNSAFE_EXTENSIONS } from '../constants.ts';
 import { createRouter, getBody, getQuery, getUser, send, sendStatus } from '../routing.js';
-import { clientRelativePath, isValidUrl, uuidv4 } from '../util.js';
+import { clientRelativePath, isValidUrl, uuidv4 } from '../util.ts';
 import { getHostFromUrl, isHostWhitelisted } from './content-manager.js';
 
 const VALID_CATEGORIES = ['bgm', 'ambient', 'blip', 'live2d', 'vrm', 'character', 'temp'];

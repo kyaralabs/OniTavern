@@ -3,7 +3,7 @@ import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import mime from 'mime-types';
 import { createRouter, getBody, getUser, sendJson, sendStatus } from '../routing.js';
-import { forwardFetchResponse } from '../util.js';
+import { forwardFetchResponse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.js';
 
 export const router = createRouter();

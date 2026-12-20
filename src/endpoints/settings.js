@@ -6,7 +6,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
 
 import { SETTINGS_FILE } from '../constants.ts';
-import { getConfigValue } from '../util.js';
+import { getConfigValue } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.js';
 import { validateFileName } from '../middleware/validateFileName.ts';

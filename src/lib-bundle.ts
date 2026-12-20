@@ -5,7 +5,7 @@ import util from 'node:util';
 import zlib from 'node:zlib';
 import * as esbuild from 'esbuild';
 import { serverDirectory } from './server-directory.ts';
-import { color } from './util.js';
+import { color } from './util.ts';
 
 const gzip = util.promisify(zlib.gzip);
 const brotliCompress = util.promisify(zlib.brotliCompress);

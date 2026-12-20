@@ -56,7 +56,7 @@ import {
     setupLogLevel,
     setWindowTitle,
     getConfigValue,
-} from './util.js';
+} from './util.ts';
 import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers

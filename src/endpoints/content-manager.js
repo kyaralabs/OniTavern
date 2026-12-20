@@ -8,7 +8,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { createRouter, getBody, sendStatus } from '../routing.js';
-import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.js';
+import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.ts';
 import { write } from '../character-card-parser.ts';
 import { serverDirectory } from '../server-directory.ts';
 import { toCardPicture } from '../images.ts';

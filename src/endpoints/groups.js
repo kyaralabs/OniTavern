@@ -5,7 +5,7 @@ import path from 'node:path';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync, default as writeFileAtomic } from 'write-file-atomic';
 
-import { color, tryParse } from '../util.js';
+import { color, tryParse } from '../util.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { createRouter, getBody, getUser, send, sendStatus } from '../routing.js';
 
@@ -46,6 +46,7 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     }
                     const groupFilePath = path.join(userDirs.groups, groupFile.name);
                     const groupDataRaw = await fsPromises.readFile(groupFilePath, 'utf8');
+                    /** @type {{id?: string, chat_id?: string, chats?: string[], past_metadata?: Record<string, object>, chat_metadata?: object}} */
                     const groupData = tryParse(groupDataRaw) || {};
                     const needsMigration = ['chat_metadata', 'past_metadata'].some((key) =>
                         Object.hasOwn(groupData, key),
@@ -59,7 +60,7 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                     await fsPromises.copyFile(groupFilePath, path.join(backupPath, groupFile.name));
                     const allMetadata = {
                         ...(groupData.past_metadata || {}),
-                        [groupData.chat_id]: groupData.chat_metadata || {},
+                        [String(groupData.chat_id)]: groupData.chat_metadata || {},
                     };
                     if (!Array.isArray(groupData.chats)) {
                         console.warn(color.yellow(`Group ${groupFile.name} has no chats array, skipping migration.`));
@@ -76,11 +77,13 @@ export async function migrateGroupChatsMetadataFormat(userDirectories) {
                             const chatFilePath = path.join(userDirs.groupChats, chatFileName);
                             const chatMetadata = allMetadata[chatId] || {};
                             const chatDataRaw = await fsPromises.readFile(chatFilePath, 'utf8');
+                            /** @type {(line: string) => object | undefined} */
+                            const parseLine = tryParse;
                             const chatData = chatDataRaw
                                 .split('\n')
                                 .filter((line) => line.trim())
-                                .map((line) => tryParse(line))
-                                .filter(Boolean);
+                                .map(parseLine)
+                                .filter((entry) => !!entry);
                             const alreadyHasMetadata =
                                 chatData.length > 0 && Object.hasOwn(chatData[0], 'chat_metadata');
                             if (alreadyHasMetadata) {
