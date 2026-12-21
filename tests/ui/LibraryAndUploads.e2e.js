@@ -35,60 +35,33 @@ test('compact cards match the full list before any character is selected', async
     expect(result.tags).toBe('lighthouse, golden');
 });
 
-test('a large Unicode save and the following small edit reach the server in order', async ({ page, server }) => {
+test('large Unicode saves round-trip in order, even when the next save is plain', async ({ page, server }) => {
     await openApp(page);
     const api = await new ApiClient(server.url).init();
-    const url = '/api/chats/group/save';
-    const id = 'expedition';
     /** @type {string[]} */
     const encodings = [];
     page.on('request', (request) => {
-        if (request.url().endsWith(url)) encodings.push(request.headers()['content-encoding'] ?? 'plain');
+        if (request.url().endsWith('/api/chats/group/save'))
+            encodings.push(request.headers()['content-encoding'] ?? 'plain');
     });
     const large = '海'.repeat(100_000);
-    const saved = await page.evaluate(
-        async ({ url, id, large }) => {
-            const { sendSave } = await import('/scripts/request-compression.js');
-            const { getRequestHeaders } = await import('/script.js');
-            /** @param {string} mes */
-            const save = (mes) =>
-                sendSave(url, {
-                    method: 'POST',
-                    headers: getRequestHeaders(),
-                    body: JSON.stringify({ id, chat: [{ chat_metadata: {} }, { mes }] }),
-                });
-            const first = await save(large);
-            const firstChat = await fetch('/api/chats/group/get', {
-                method: 'POST',
-                headers: getRequestHeaders(),
-                body: JSON.stringify({ id }),
-            });
-            const rows = await firstChat.json();
-            const edits = await Promise.all([save(large + '!'), save('latest')]);
-            return first.ok && rows[1].mes === large && edits.every((response) => response.ok);
-        },
-        { url, id, large },
-    );
-    expect(saved).toBe(true);
-    expect(encodings).toEqual(['gzip', 'gzip', 'plain']);
-    expect(await api.postJson('/api/chats/group/get', { id })).toEqual([{ chat_metadata: {} }, { mes: 'latest' }]);
-});
-
-test('a browser without gzip can still save a large chat', async ({ page }) => {
-    await page.addInitScript(() => Reflect.deleteProperty(window, 'CompressionStream'));
-    await openApp(page);
-    const request = page.waitForRequest('**/api/chats/group/save');
-    const ok = await page.evaluate(async () => {
-        const { sendSave } = await import('/scripts/request-compression.js');
+    await page.evaluate(async (large) => {
+        const { sendChatWrite } = await import('/scripts/request-compression.js');
         const { getRequestHeaders } = await import('/script.js');
-        return (
-            await sendSave('/api/chats/group/save', {
+        /** @param {string} id @param {string} mes */
+        const save = (id, mes) =>
+            sendChatWrite('/api/chats/group/save', {
                 method: 'POST',
                 headers: getRequestHeaders(),
-                body: JSON.stringify({ id: 'plain', chat: [{ chat_metadata: {} }, { mes: 'A'.repeat(300_000) }] }),
-            })
-        ).ok;
-    });
-    expect(ok).toBe(true);
-    expect((await request).headers()['content-encoding']).toBeUndefined();
+                body: JSON.stringify({ id, chat: [{ chat_metadata: {} }, { mes }] }),
+            });
+        await Promise.all([save('original', large), save('edited', large), save('edited', 'latest')]);
+        Reflect.deleteProperty(window, 'CompressionStream');
+        await save('fallback', large);
+    }, large);
+    expect(encodings).toEqual(['gzip', 'gzip', 'plain', 'plain']);
+    for (const id of ['original', 'edited', 'fallback']) {
+        const chat = await api.postJson('/api/chats/group/get', { id });
+        expect(chat[1].mes).toBe(id === 'edited' ? 'latest' : large);
+    }
 });

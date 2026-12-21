@@ -68,7 +68,8 @@ import {
     getCurrentChatId,
     setCharacterSettingsOverrides,
     system_avatar,
-    isChatSaving,
+    pendingChatSaves,
+    pendingChatRename,
     setExternalAbortController,
     baseChatReplace,
     createLazyFields,
@@ -94,7 +95,7 @@ import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { t } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
-import { sendSave } from './request-compression.js';
+import { sendChatWrite } from './request-compression.js';
 
 export {
     selected_group,
@@ -642,7 +643,8 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         console.warn('Group not found', groupId);
         return;
     }
-    const chatId = group.chat_id;
+    const chatId = pendingChatRename && groupId === selected_group ? await pendingChatRename : group.chat_id;
+    if (chatId === null) return;
     group.date_last_chat = Date.now();
     /** @type {ChatHeader} */
     const chatHeader = {
@@ -650,7 +652,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         user_name: 'unused',
         character_name: 'unused',
     };
-    const response = await sendSave('/api/chats/group/save', {
+    const response = await sendChatWrite('/api/chats/group/save', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: chatId, chat: [chatHeader, ...chat], force: force }),
@@ -760,7 +762,7 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
                             newAvatar,
                         );
 
-                        const saveChatResponse = await sendSave('/api/chats/group/save', {
+                        const saveChatResponse = await sendChatWrite('/api/chats/group/save', {
                             method: 'POST',
                             headers: getRequestHeaders(),
                             body: JSON.stringify({ id: chatId, chat: [...messages] }),
@@ -1363,7 +1365,7 @@ function activateNaturalOrder(members, input, lastMessage, allowSelfResponses, i
 async function deleteGroup(id) {
     const group = groups.find((x) => x.id === id);
 
-    const response = await fetch('/api/groups/delete', {
+    const response = await sendChatWrite('/api/groups/delete', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: id }),
@@ -2051,7 +2053,7 @@ function updateFavButtonState(state) {
  * @returns {Promise<boolean>} Whether the group was opened
  */
 export async function openGroupById(groupId) {
-    if (isChatSaving) {
+    if (pendingChatSaves) {
         toastr.info(
             t`Please wait until the chat is saved before switching characters.`,
             t`Your chat is still saving...`,
@@ -2235,7 +2237,7 @@ export async function getGroupPastChats(groupId) {
  * @returns {Promise<void>}
  */
 export async function openGroupChat(groupId, chatId) {
-    await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
+    await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
     const group = groups.find((x) => x.id === groupId);
 
     if (!group || !group.chats.includes(chatId)) {
@@ -2289,7 +2291,7 @@ export async function deleteGroupChatByName(groupId, chatName) {
 
     group.chats.splice(group.chats.indexOf(chatName), 1);
 
-    const response = await fetch('/api/chats/group/delete', {
+    const response = await sendChatWrite('/api/chats/group/delete', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: chatName }),
@@ -2335,7 +2337,7 @@ export async function deleteGroupChat(groupId, chatId, { jumpToNewChat = true } 
         updateChatMetadata({}, true);
     }
 
-    const response = await fetch('/api/chats/group/delete', {
+    const response = await sendChatWrite('/api/chats/group/delete', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: chatId }),
@@ -2421,7 +2423,7 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
           ? chat.slice(0, Number(mesId) + 1)
           : chat;
 
-    const response = await sendSave('/api/chats/group/save', {
+    const response = await sendChatWrite('/api/chats/group/save', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: name, chat: [chatHeader, ...trimmedChat] }),

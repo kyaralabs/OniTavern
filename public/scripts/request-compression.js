@@ -50,22 +50,27 @@ async function compressRequest(request) {
     }
 }
 
-/** @type {Map<string, Promise<Response>>} */
-const pending = new Map();
-
-/**
- * Keep saves to the same endpoint in order even if only the first one needs compression.
- * @param {string} url
- * @param {RequestInit} request
- */
-export async function sendSave(url, request) {
-    const previous = pending.get(url);
-    const save = async () => fetch(url, await compressRequest(request));
-    const result = previous ? previous.then(save, save) : save();
-    pending.set(url, result);
-    try {
-        return await result;
-    } finally {
-        if (pending.get(url) === result) pending.delete(url);
-    }
+// A small edit, rename or delete must not overtake an earlier save that is still compressing.
+// Settings can be written independently of chat files.
+function orderedWrites() {
+    let pending = Promise.resolve();
+    /**
+     * @param {string} url
+     * @param {RequestInit} request
+     */
+    const send = (url, request) => {
+        const response = pending.then(async () =>
+            fetch(url, url.endsWith('/save') ? await compressRequest(request) : request),
+        );
+        pending = response.then(
+            () => {},
+            () => {},
+        );
+        return response;
+    };
+    send.idle = () => pending;
+    return send;
 }
+
+export const sendChatWrite = orderedWrites();
+export const sendSettingsWrite = orderedWrites();

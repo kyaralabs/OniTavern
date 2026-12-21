@@ -306,7 +306,7 @@ import { MessageFormatter } from './scripts/message-formatter.js';
 import { MacroEngine } from './scripts/macros/engine/MacroEngine.js';
 import { addChatBackupsBrowser } from './scripts/chat-backups.js';
 import { onboardingExperimentalMacroEngine } from './scripts/macros/engine/MacroDiagnostics.js';
-import { sendSave, setRequestCompressionConfig } from './scripts/request-compression.js';
+import { sendChatWrite, sendSettingsWrite, setRequestCompressionConfig } from './scripts/request-compression.js';
 import { canJumpToSwipeForMessage, canOpenSwipePickerForMessage, initSwipePicker } from './scripts/swipe-picker.js';
 
 // API OBJECT FOR EXTERNAL WIRING
@@ -423,7 +423,9 @@ export let chat = [];
 export let swipeState = SWIPE_STATE.NONE;
 let chatSaveTimeout;
 let importFlashTimeout;
-export let isChatSaving = false;
+export let pendingChatSaves = 0;
+/** @type {Promise<string | null> | null} The server sanitizes the new filename, so wait before saving another edit. */
+export let pendingChatRename = null;
 let firstRun = false;
 export let settingsReady = false;
 let currentVersion = '0.0.0';
@@ -871,7 +873,7 @@ export async function selectCharacterById(id, { switchMenu = true } = {}) {
         return;
     }
 
-    if (isChatSaving) {
+    if (pendingChatSaves) {
         toastr.info(
             t`Please wait until the chat is saved before switching characters.`,
             t`Your chat is still saving...`,
@@ -1360,7 +1362,7 @@ export async function getCharacters() {
 }
 
 async function delChat(chatfile) {
-    const response = await fetch('/api/chats/delete', {
+    const response = await sendChatWrite('/api/chats/delete', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({
@@ -1396,7 +1398,7 @@ export async function deleteCharacterChatByName(characterId, fileName) {
         return;
     }
 
-    const response = await fetch('/api/chats/delete', {
+    const response = await sendChatWrite('/api/chats/delete', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({
@@ -6494,7 +6496,7 @@ export async function renameCharacter(name = null, { silent = false, renameChats
     }
 
     const body = JSON.stringify({ avatar_url: oldAvatar, new_name: newValue });
-    const response = await fetch('/api/characters/rename', {
+    const response = await sendChatWrite('/api/characters/rename', {
         method: 'POST',
         headers: getRequestHeaders(),
         body,
@@ -6623,7 +6625,7 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
 
                 await eventSource.emit(event_types.CHARACTER_RENAMED_IN_PAST_CHAT, currentChat, oldAvatar, newAvatar);
 
-                const saveChatResponse = await sendSave('/api/chats/save', {
+                const saveChatResponse = await sendChatWrite('/api/chats/save', {
                     method: 'POST',
                     headers: getRequestHeaders(),
                     body: JSON.stringify({
@@ -6693,7 +6695,7 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
     }
 
     const metadata = { ...chat_metadata, ...(withMetadata || {}) };
-    const fileName = chatName ?? characters[this_chid]?.chat;
+    const fileName = chatName ?? (pendingChatRename ? await pendingChatRename : characters[this_chid]?.chat);
 
     if (!fileName && name2 === neutralCharacterName) {
         // TODO: Do something for a temporary chat with no character.
@@ -6721,7 +6723,7 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
     };
 
     try {
-        const result = await sendSave('/api/chats/save', {
+        const result = await sendChatWrite('/api/chats/save', {
             method: 'POST',
             cache: 'no-cache',
             headers: getRequestHeaders(),
@@ -7040,7 +7042,7 @@ function getFirstMessage() {
 }
 
 export async function openCharacterChat(file_name) {
-    await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
+    await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
     await clearChat({ clearData: true });
     characters[this_chid].chat = file_name;
     chat_metadata = {};
@@ -7307,7 +7309,7 @@ export async function saveSettings(loopCounter = 0) {
     });
 
     try {
-        const result = await sendSave('/api/settings/save', {
+        const result = await sendSettingsWrite('/api/settings/save', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify(payload),
@@ -8632,18 +8634,10 @@ export async function saveMetadata() {
 }
 
 export async function saveChatConditional() {
+    // Capture this edit immediately. sendChatWrite orders the upload with other saves, renames and deletions.
+    cancelDebouncedChatSave();
+    pendingChatSaves++;
     try {
-        await waitUntilCondition(() => !isChatSaving, DEFAULT_SAVE_EDIT_TIMEOUT, 100);
-    } catch {
-        console.warn('Timeout waiting for chat to save');
-        return;
-    }
-
-    try {
-        cancelDebouncedChatSave();
-
-        isChatSaving = true;
-
         if (selected_group) {
             await saveGroupChat(selected_group, true);
         } else {
@@ -8654,7 +8648,7 @@ export async function saveChatConditional() {
     } catch (error) {
         console.error('Error saving chat', error);
     } finally {
-        isChatSaving = false;
+        pendingChatSaves--;
     }
 }
 
@@ -9948,7 +9942,7 @@ export async function doNewChat({ deleteCurrentChat = false } = {}) {
     }
 
     //Fix it; New chat doesn't create while open create character menu
-    await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
+    await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
     await clearChat({ clearData: true });
 
     chat_file_for_del = getCurrentChatDetails()?.sessionName;
@@ -9988,6 +9982,7 @@ export async function renameGroupOrCharacterChat({
     newFileName,
     loader: showLoader,
 }) {
+    if (pendingChatRename) return;
     const currentChatId = getCurrentChatId();
     const body = {
         is_group: !!groupId,
@@ -10014,40 +10009,47 @@ export async function renameGroupOrCharacterChat({
           })
         : null;
 
-    try {
-        const response = await fetch('/api/chats/rename', {
+    const active =
+        currentChatId === oldFileName &&
+        (groupId ? groupId === selected_group : String(characterId) === String(this_chid));
+
+    async function moveFile() {
+        const response = await sendChatWrite('/api/chats/rename', {
             method: 'POST',
             body: JSON.stringify(body),
             headers: getRequestHeaders(),
         });
 
-        if (!response.ok) {
-            throw new Error('Unsuccessful request.');
-        }
+        // A refused move leaves the original in place. On a lost response we cannot safely guess.
+        if (response.status === 400) return oldFileName;
+        const data = response.ok && (await response.json());
+        return data?.ok ? data.sanitizedFileName || newFileName : null;
+    }
 
-        const data = await response.json();
-
-        if (data.error) {
-            throw new Error('Server returned an error.');
+    try {
+        const move = moveFile().catch(() => null);
+        if (active) {
+            pendingChatSaves++;
+            pendingChatRename = move;
         }
-
-        if (data.sanitizedFileName) {
-            newFileName = data.sanitizedFileName;
+        const name = await move;
+        if (active) {
+            pendingChatRename = null;
+            pendingChatSaves--;
         }
+        if (!name || name === oldFileName) throw new Error('Chat rename failed.');
+        newFileName = name;
 
         if (groupId) {
             await renameGroupChat(groupId, oldFileName, newFileName);
-        } else if (
-            characterId !== undefined &&
-            String(characterId) === String(this_chid) &&
-            characters[characterId]?.chat === oldFileName
-        ) {
+        } else if (active) {
             characters[characterId].chat = newFileName;
             $('#selected_chat_pole').val(characters[characterId].chat);
             await createOrEditCharacter();
         }
 
         if (currentChatId) {
+            await sendChatWrite.idle();
             await reloadCurrentChat();
         }
 
@@ -10088,7 +10090,7 @@ export async function renameChat(oldFileName, newName) {
  */
 export async function closeCurrentChat() {
     if (is_send_press == false) {
-        await waitUntilCondition(() => !isChatSaving, debounce_timeout.extended, 10);
+        await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
         await clearChat({ clearData: true });
         resetSelectedGroup();
         setCharacterId(undefined);
@@ -10203,7 +10205,7 @@ export async function deleteCharacter(characterKey, { deleteChats = true } = {})
 
         const msg = { avatar_url: character.avatar, delete_chats: deleteChats };
 
-        const response = await fetch('/api/characters/delete', {
+        const response = await sendChatWrite('/api/characters/delete', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify(msg),
@@ -11991,7 +11993,7 @@ jQuery(async function () {
     await firstLoadInit();
 
     window.addEventListener('beforeunload', (e) => {
-        if (isChatSaving || this_edit_mes_id >= 0) {
+        if (pendingChatSaves || this_edit_mes_id >= 0) {
             e.preventDefault();
             e.returnValue = true;
         }
