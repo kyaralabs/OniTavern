@@ -4770,10 +4770,18 @@ async function getStatusOpen() {
     return resultCheckStatus();
 }
 
-/** Keep the selected preset's extra fields when editing it, renaming it or saving a copy. */
-export function getChatCompletionPreset() {
-    const preset = { ...openai_settings[openai_setting_names[oai_settings.preset_settings_openai]] };
+/** The startup preset can be edited without ever going through the change handler. */
+function readChatCompletionPreset(name) {
+    const preset = structuredClone(openai_settings[openai_setting_names[name]] ?? {});
     migrateChatCompletionSettings(preset);
+    const migrated = name !== 'Default' && migratePromptFields(preset, chatCompletionDefaultPrompts.prompts);
+    return { preset, migrated };
+}
+
+/** Preserve extra fields from the destination, or from the selected preset for a new copy. */
+export function getChatCompletionPreset(name) {
+    const source = Object.hasOwn(openai_setting_names, name) ? name : oai_settings.preset_settings_openai;
+    const { preset } = readChatCompletionPreset(source);
     for (const [presetKey, [, settingsKey]] of Object.entries(settingsToUpdate)) {
         preset[presetKey] = oai_settings[settingsKey];
     }
@@ -4781,7 +4789,7 @@ export function getChatCompletionPreset() {
 }
 
 async function saveOpenAIPreset(name, triggerUi = true) {
-    if (!(await storeOpenAIPreset(name, getChatCompletionPreset(), triggerUi))) {
+    if (!(await storeOpenAIPreset(name, getChatCompletionPreset(name), triggerUi))) {
         throw new Error('Failed to save preset');
     }
 }
@@ -4998,16 +5006,14 @@ function onSettingsPresetChange() {
     const presetName = $('#settings_preset_openai').find(':selected').text();
     oai_settings.preset_settings_openai = presetName;
 
-    const preset = structuredClone(openai_settings[openai_setting_names[oai_settings.preset_settings_openai]]);
-
-    migrateChatCompletionSettings(preset);
+    const { preset, migrated } = readChatCompletionPreset(presetName);
 
     const updateInput = (selector, value) => $(selector).val(value).trigger('input', { source: 'preset' });
     const updateCheckbox = (selector, value) =>
         $(selector).prop('checked', value).trigger('input', { source: 'preset' });
 
     // A migrated preset already uses the on-disk keys (e.g. temperature, not temp_openai).
-    if (presetName !== 'Default' && migratePromptFields(preset, chatCompletionDefaultPrompts.prompts)) {
+    if (migrated) {
         void storeOpenAIPreset(presetName, structuredClone(preset), false);
     }
 

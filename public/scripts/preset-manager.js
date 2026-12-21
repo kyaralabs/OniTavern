@@ -522,10 +522,12 @@ class PresetManager {
      * @returns {object} Preset settings object for the given name
      */
     getPresetSettings(name) {
-        if (this.apiId === 'openai') return getChatCompletionPreset();
+        if (this.apiId === 'openai') return getChatCompletionPreset(name);
 
-        const selected = reasoning_templates.find((template) => template.name === power_user.reasoning.name);
-        const settings = structuredClone({ ...selected, ...power_user.reasoning });
+        const template =
+            reasoning_templates.find((item) => item.name === name) ??
+            reasoning_templates.find((item) => item.name === power_user.reasoning.name);
+        const settings = structuredClone({ ...template, ...power_user.reasoning });
         settings.name = name || power_user.reasoning.name;
 
         // Reasoning settings that are not part of a template
