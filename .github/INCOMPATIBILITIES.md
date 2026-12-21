@@ -289,6 +289,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 - Switching chats during a World Info scan could interrupt generation or apply sticky and cooldown effects to the newly opened chat. The scan now finishes using the original chat's timed effects. No changes to saved chats are needed.
 
+- SillyTavern 1.19.1 could include an in-chat `/inject` prompt even when its filter returned false. Chat Completion now waits for the filter and skips rejected text at every depth. Prompt Itemization also excludes rejected text from the counts before and after the scenario. Remove the filter if the text should always be included.
+
 - Saving settings or updating a Chat Completion preset or reasoning template keeps unrecognized fields. When loading a SillyTavern 1.9 Chat Completion preset, the browser moves the old prompt text into the prompt list and keeps the original sampling values. If an earlier save already dropped those fields, import the original preset again.
 
 - Importing a UI theme adds it to the list and keeps the selected theme active. Select the imported theme to use it. SillyTavern could save the imported name as active while still displaying the previous theme.
