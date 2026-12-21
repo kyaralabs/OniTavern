@@ -64,9 +64,9 @@ function messageDate(value: unknown): string | number | null {
  * A parser for BYAF (Backyard Archive Format) files.
  */
 export class ByafParser {
-    readonly #data: ArrayBufferLike;
+    readonly #data: Buffer;
 
-    constructor(data: ArrayBufferLike) {
+    constructor(data: Buffer) {
         this.#data = data;
     }
 

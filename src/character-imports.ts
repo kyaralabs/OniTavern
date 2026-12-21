@@ -15,13 +15,7 @@ import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { importRisuSprites } from './endpoints/sprites.ts';
 import type { Visitor } from './routing.ts';
 import type { UserDirectoryList } from './users.ts';
-import {
-    clientRelativePath,
-    getArrayBufferSlice,
-    getUniqueName,
-    humanizedDateTime,
-    sanitizeSafeCharacterReplacements,
-} from './util.ts';
+import { clientRelativePath, getUniqueName, humanizedDateTime, sanitizeSafeCharacterReplacements } from './util.ts';
 
 async function importFromYaml(uploadPath: string, user: Visitor, preservedFileName?: string) {
     const fileText = fs.readFileSync(uploadPath, 'utf8');
@@ -52,11 +46,7 @@ async function importFromYaml(uploadPath: string, user: Visitor, preservedFileNa
 }
 
 async function importFromCharX(uploadPath: string, user: Visitor, preservedFileName?: string) {
-    const fileBuffer = fs.readFileSync(uploadPath);
-    // Create a properly-sized ArrayBuffer (Node's buffer pool can cause oversized .buffer)
-    const data = getArrayBufferSlice(fileBuffer);
-
-    const parser = new CharXParser(data);
+    const parser = new CharXParser(fs.readFileSync(uploadPath));
     const { card, avatar, auxiliaryAssets, extractedBuffers } = await parser.parse();
 
     const processedCard = readFromV2(cleanName(card));
@@ -87,7 +77,7 @@ async function importFromCharX(uploadPath: string, user: Visitor, preservedFileN
 }
 
 async function importFromByaf(uploadPath: string, user: Visitor, preservedFileName?: string, userName?: string | null) {
-    const data = getArrayBufferSlice(await fs.promises.readFile(uploadPath));
+    const data = await fs.promises.readFile(uploadPath);
     console.info('Importing from BYAF');
 
     const byafData = await new ByafParser(data).parse();

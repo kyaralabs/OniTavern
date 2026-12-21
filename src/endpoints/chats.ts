@@ -460,24 +460,19 @@ router.post('/delete', validateAvatarUrl, (c) => {
 
 /** Return the transcript or null if a record cannot be printed. */
 async function exportChatAsText(filename: string) {
-    const input = fs.createReadStream(filename);
-    try {
-        const lines = readline.createInterface({ input, crlfDelay: Infinity });
-        let result = '';
-        for await (const line of lines) {
-            try {
-                const { is_system, name, mes, extra }: ChatRecord = JSON.parse(line);
-                if (is_system || !mes) continue;
-                const message = (extra?.display_text || mes).replace(/\r\n/g, '\n');
-                result += `${name}: ${message}\n\n`;
-            } catch {
-                return null;
-            }
+    await using file = await fs.promises.open(filename);
+    let result = '';
+    for await (const line of file.readLines()) {
+        try {
+            const { is_system, name, mes, extra }: ChatRecord = JSON.parse(line);
+            if (is_system || !mes) continue;
+            const message = (extra?.display_text || mes).replace(/\r\n/g, '\n');
+            result += `${name}: ${message}\n\n`;
+        } catch {
+            return null;
         }
-        return result;
-    } finally {
-        input.destroy();
     }
+    return result;
 }
 
 router.post('/export', validateAvatarUrl, async (c) => {
