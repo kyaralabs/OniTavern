@@ -10,8 +10,6 @@ import {
     clientRelativePath,
     getUniqueName,
     removeFileExtension,
-    removeColorFormatting,
-    getSeparator,
     urlHostnameToIPv6,
     toBoolean,
     stringToBool,
@@ -199,26 +197,6 @@ describe('removeFileExtension', () => {
 
     test('should handle dotfiles', () => {
         expect(removeFileExtension('.gitignore')).toBe('');
-    });
-});
-
-describe('removeColorFormatting', () => {
-    test('should strip ANSI color codes', () => {
-        expect(removeColorFormatting('\x1b[31mError\x1b[0m')).toBe('Error');
-    });
-
-    test('should return plain text unchanged', () => {
-        expect(removeColorFormatting('no colors here')).toBe('no colors here');
-    });
-});
-
-describe('getSeparator', () => {
-    test('should return n equals signs', () => {
-        expect(getSeparator(5)).toBe('=====');
-    });
-
-    test('should return empty string for 0', () => {
-        expect(getSeparator(0)).toBe('');
     });
 });
 

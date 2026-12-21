@@ -642,17 +642,6 @@ export class Cache<T> {
     }
 }
 
-/** Removes color formatting from a text string. */
-export function removeColorFormatting(text: string): string {
-    // ANSI escape codes for colors are usually in the format \x1b[<codes>m
-    return text.replace(/\x1b\[\d{1,2}(;\d{1,2})*m/g, '');
-}
-
-/** Gets a separator string repeated n times. */
-export function getSeparator(n: number): string {
-    return '='.repeat(n);
-}
-
 /** removes starting `[` or ending `]` from hostname. */
 export function urlHostnameToIPv6(hostname: string): string {
     if (hostname.startsWith('[')) {

@@ -46,16 +46,7 @@ import initPrivateRequestFilter from './private-request-filter.ts';
 import cacheBuster from './middleware/cacheBuster.ts';
 import hostWhitelistMiddleware from './middleware/hostWhitelist.ts';
 import { userCssMiddleware } from './middleware/userCss.ts';
-import {
-    getVersion,
-    color,
-    removeColorFormatting,
-    getSeparator,
-    safeReadFileSync,
-    setupLogLevel,
-    setWindowTitle,
-    getConfigValue,
-} from './util.ts';
+import { getVersion, color, safeReadFileSync, setupLogLevel, setWindowTitle, getConfigValue } from './util.ts';
 import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers
@@ -451,7 +442,7 @@ async function postSetupTasks(result: ServerStartupResult) {
     }
 
     const goToLog = `Go to: ${color.blue(browserLaunchUrl)} to open SillyTavern`;
-    const plainGoToLog = removeColorFormatting(goToLog);
+    const separator = '\n' + '='.repeat(util.stripVTControlCharacters(goToLog).length) + '\n';
 
     console.log(logListen);
     if (cliArgs.listen) {
@@ -464,9 +455,9 @@ async function postSetupTasks(result: ServerStartupResult) {
             color.green(getAccessLogPath()),
         );
     }
-    console.log('\n' + getSeparator(plainGoToLog.length) + '\n');
+    console.log(separator);
     console.log(goToLog);
-    console.log('\n' + getSeparator(plainGoToLog.length) + '\n');
+    console.log(separator);
 
     setupLogLevel();
     serverEvents.emit(EVENT_NAMES.SERVER_STARTED, { url: browserLaunchUrl });
