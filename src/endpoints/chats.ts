@@ -11,6 +11,7 @@ import _ from 'lodash';
 import { getBody } from '../request-body.ts';
 import type { GroupFile } from './groups.ts';
 import { flattenChubChat, importJsonChats } from './chat-imports.ts';
+import { MiB } from '../middleware/request-limits.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { type Context, createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import {
@@ -21,6 +22,7 @@ import {
     removeOldBackups,
     formatBytes,
     tryWriteFileSync,
+    safeReadFileSync,
     tryReadFileSync,
     tryDeleteFile,
     readFirstLine,
@@ -127,7 +129,10 @@ async function checkChatIntegrity(filePath: string, integritySlug: unknown) {
     }
 
     // Parse the first line of the chat file as JSON. Strip a UTF-8 BOM an external editor may have added.
-    const firstLine = await readFirstLine(filePath);
+    return checkHeaderIntegrity(filePath, await readFirstLine(filePath), integritySlug);
+}
+
+function checkHeaderIntegrity(filePath: string, firstLine: string, integritySlug: unknown) {
     const jsonData = tryParse<ChatRecord>(firstLine.replace(/^\uFEFF/, ''));
 
     // If the first line of a non-empty file is not a JSON object, the file may be corrupted or truncated.
@@ -298,7 +303,14 @@ export async function getChatInfo(
 export const router = createRouter();
 const validateAvatarUrl = validateFileName('avatar_url');
 
+const revisionHeader = 'X-Chat-Revision';
+
+function revision(data: string | null) {
+    return data === null ? 'new' : crypto.hash('sha256', data);
+}
+
 class IntegrityMismatchError extends Error {}
+class ChatConflictError extends Error {}
 
 type ChatSave = ReturnType<typeof getBody<'POST /api/chats/save'>>;
 
@@ -310,6 +322,7 @@ export async function trySaveChat(
     handle: string,
     cardName: string,
     backupDirectory: string,
+    baseRevision?: string,
 ) {
     const jsonlData = chatData.map((m) => JSON.stringify(m)).join('\n');
 
@@ -318,41 +331,72 @@ export async function trySaveChat(
     const chatIntegritySlug =
         metadata && typeof metadata === 'object' && 'integrity' in metadata ? metadata.integrity : undefined;
 
-    if (chatIntegritySlug && !(await checkChatIntegrity(filePath, chatIntegritySlug))) {
+    // From the revision check through the atomic write, never yield to another save.
+    if (baseRevision !== undefined) {
+        const current = safeReadFileSync(filePath);
+        if (revision(current) !== baseRevision) {
+            // A patch can keep CRLF and whitespace that a full retry normalizes.
+            // Acknowledge identical records without rewriting them or changing their revision.
+            if (current !== null && (current === jsonlData || _.isEqual(current.split('\n').map(tryParse), chatData))) {
+                return current;
+            }
+            throw new ChatConflictError();
+        }
+        if (
+            current &&
+            chatIntegritySlug &&
+            !checkHeaderIntegrity(filePath, current.split('\n', 1)[0], chatIntegritySlug)
+        ) {
+            throw new IntegrityMismatchError('Chat integrity check failed');
+        }
+    } else if (chatIntegritySlug && !(await checkChatIntegrity(filePath, chatIntegritySlug))) {
         throw new IntegrityMismatchError(
             `Chat integrity check failed for "${filePath}". The expected integrity slug was "${chatIntegritySlug}".`,
         );
     }
     tryWriteFileSync(filePath, jsonlData);
     getBackupFunction(handle, cardName)(backupDirectory, cardName, jsonlData);
+    return jsonlData;
 }
 
 function groupChatFile(c: Context, id: string | number) {
     return id ? path.join(getUser(c).directories.groupChats, sanitize(`${id}.jsonl`)) : null;
 }
 
-async function saveChat(c: Context, group: boolean) {
+function characterChatFile(c: Context, { avatar_url, file_name }: Pick<ChatSave, 'avatar_url' | 'file_name'>) {
+    const { chats } = getUser(c).directories;
+    const name = avatar_url.replace('.png', '');
+    const file = path.join(chats, name, sanitize(`${file_name}.jsonl`));
+    return isPathUnderParent(chats, file) ? { file, name } : null;
+}
+
+function groupTarget(c: Context, id: string | number) {
+    const file = groupChatFile(c, id);
+    return file ? { file, name: String(id) } : null;
+}
+
+async function saveChat(
+    c: Context,
+    target: { file: string; name: string } | null,
+    body: Pick<ChatSave, 'chat' | 'force' | 'base_revision'>,
+) {
+    if (!target) return sendStatus(c, 400);
     try {
         const { directories, profile } = getUser(c);
-        let name: string;
-        let file: string;
-        let body: ChatSave | ReturnType<typeof getBody<'POST /api/chats/group/save'>>;
-        if (group) {
-            body = getBody<'POST /api/chats/group/save'>(c);
-            const groupFile = groupChatFile(c, body.id);
-            if (!groupFile) return sendStatus(c, 400);
-            name = String(body.id);
-            file = groupFile;
-        } else {
-            body = getBody<'POST /api/chats/save'>(c);
-            name = body.avatar_url.replace('.png', '');
-            file = path.join(directories.chats, name, sanitize(`${body.file_name}.jsonl`));
-            if (!isPathUnderParent(directories.chats, file)) return sendStatus(c, 400);
-        }
 
-        await trySaveChat(body.chat, file, !!body.force, profile.handle, name, directories.backups);
+        const data = await trySaveChat(
+            body.chat,
+            target.file,
+            !!body.force,
+            profile.handle,
+            target.name,
+            directories.backups,
+            body.base_revision,
+        );
+        if (c.req.header(revisionHeader) === '1') c.header(revisionHeader, revision(data));
         return send(c, { ok: true });
     } catch (error) {
+        if (error instanceof ChatConflictError) return send(c, { error: 'conflict' }, 409);
         if (error instanceof IntegrityMismatchError) {
             console.error(error.message);
             return send(c, { error: 'integrity' }, 400);
@@ -362,11 +406,73 @@ async function saveChat(c: Context, group: boolean) {
     }
 }
 
-router.post('/save', validateAvatarUrl, (c) => saveChat(c, false));
+router.post('/save', validateAvatarUrl, (c) => {
+    const body = getBody<'POST /api/chats/save'>(c);
+    return saveChat(c, characterChatFile(c, body), body);
+});
 
-/** An unreadable chat returns an empty list. Keep all readable rows, including legacy fields. */
-function getChatData(chatFilePath: string) {
-    const chatJSON = tryReadFileSync(chatFilePath);
+// Never append in place. A failed write must leave either the old chat or the complete new one.
+// Clone shared blocks where possible. Other filesystems use the existing atomic replacement.
+function writePatch(file: string, data: string, lines: string[], offset: number) {
+    if (!offset) return tryWriteFileSync(file, data);
+    const copy = path.join(path.dirname(file), crypto.randomUUID() + '.tmp');
+    try {
+        try {
+            fs.copyFileSync(file, copy, fs.constants.COPYFILE_FICLONE_FORCE);
+        } catch {
+            return tryWriteFileSync(file, data);
+        }
+        const tail = '\n' + lines.slice(offset + 1).join('\n');
+        fs.truncateSync(copy, Buffer.byteLength(data) - Buffer.byteLength(tail));
+        fs.appendFileSync(copy, tail, { flush: true });
+        fs.renameSync(copy, file);
+    } finally {
+        fs.rmSync(copy, { force: true });
+    }
+}
+
+router.post('/patch', validateAvatarUrl, (c) => {
+    const body = getBody<'POST /api/chats/patch'>(c);
+    const target = 'id' in body ? groupTarget(c, body.id) : characterChatFile(c, body);
+    if (!target || body.offset > body.count) return sendStatus(c, 400);
+
+    const { file, name } = target;
+    const current = safeReadFileSync(file);
+    if (current === null || revision(current) !== body.revision) return send(c, { error: 'conflict' }, 409);
+    const lines = current.split('\n');
+    if (lines.length !== body.count + 1) return sendStatus(c, 422);
+    if (checkIntegrity && !checkHeaderIntegrity(file, lines[0], body.header.chat_metadata.integrity)) {
+        return send(c, { error: 'integrity' }, 400);
+    }
+
+    const header = JSON.stringify(body.header);
+    const offset = header === lines[0] ? body.offset : 0;
+    lines[0] = header;
+    body.messages.forEach((message, index) => {
+        lines[body.offset + index + 1] = JSON.stringify(message);
+    });
+    const data = lines.join('\n');
+    if (Buffer.byteLength(data) > 256 * MiB) return sendStatus(c, 413);
+    if (data !== current) writePatch(file, data, lines, offset);
+    const { profile, directories } = getUser(c);
+    getBackupFunction(profile.handle, name)(directories.backups, name, data);
+    c.header(revisionHeader, revision(data));
+    return send(c, { ok: true });
+});
+
+/** A guarded save needs every record. Keep the legacy best-effort read for other callers. */
+function getChatData(c: Context, chatFilePath: string) {
+    const guarded = c.req.header(revisionHeader) === '1';
+    const chatJSON = guarded ? safeReadFileSync(chatFilePath) : tryReadFileSync(chatFilePath);
+    if (guarded) {
+        const rows = (chatJSON ?? '')
+            .replace(/^\uFEFF/, '')
+            .split('\n')
+            .filter((line) => line.trim())
+            .map((line) => JSON.parse(line));
+        c.header(revisionHeader, revision(chatJSON));
+        return rows;
+    }
     if (!chatJSON) {
         console.warn(`File not found: ${chatFilePath}. The chat does not exist or is empty.`);
         return [];
@@ -385,6 +491,7 @@ router.post('/get', validateAvatarUrl, (c) => {
         }
         if (!fs.existsSync(directoryPath)) {
             fs.mkdirSync(directoryPath);
+            if (c.req.header(revisionHeader) === '1') c.header(revisionHeader, 'new');
             return send(c, {});
         }
 
@@ -395,9 +502,10 @@ router.post('/get', validateAvatarUrl, (c) => {
         const chatFileName = `${body.file_name}.jsonl`;
         const chatFilePath = path.join(directoryPath, sanitize(chatFileName));
 
-        return send(c, getChatData(chatFilePath));
+        return send(c, getChatData(c, chatFilePath));
     } catch (error) {
         console.error(error);
+        if (c.req.header(revisionHeader) === '1') return sendStatus(c, 500);
         return send(c, {});
     }
 });
@@ -618,7 +726,7 @@ router.post('/import', validateAvatarUrl, (c) => {
 
 router.post('/group/get', (c) => {
     const file = groupChatFile(c, getBody<'POST /api/chats/group/get'>(c).id);
-    return file ? send(c, getChatData(file)) : sendStatus(c, 400);
+    return file ? send(c, getChatData(c, file)) : sendStatus(c, 400);
 });
 
 router.post('/group/info', async (c) => {
@@ -646,7 +754,10 @@ router.post('/group/delete', (c) => {
     }
 });
 
-router.post('/group/save', (c) => saveChat(c, true));
+router.post('/group/save', (c) => {
+    const body = getBody<'POST /api/chats/group/save'>(c);
+    return saveChat(c, groupTarget(c, body.id), body);
+});
 
 router.post('/search', validateAvatarUrl, async (c) => {
     try {

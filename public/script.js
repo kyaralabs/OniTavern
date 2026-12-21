@@ -306,6 +306,7 @@ import { MessageFormatter } from './scripts/message-formatter.js';
 import { MacroEngine } from './scripts/macros/engine/MacroEngine.js';
 import { addChatBackupsBrowser } from './scripts/chat-backups.js';
 import { onboardingExperimentalMacroEngine } from './scripts/macros/engine/MacroDiagnostics.js';
+import { clearChatRevision, loadChatFile, renameChatRevision, saveChatFile } from './scripts/chat-save.js';
 import { sendChatWrite, sendSettingsWrite, setRequestCompressionConfig } from './scripts/request-compression.js';
 import { canJumpToSwipeForMessage, canOpenSwipePickerForMessage, initSwipePicker } from './scripts/swipe-picker.js';
 
@@ -1630,7 +1631,10 @@ export async function clearChat({ clearData = false } = {}) {
     await saveItemizedPrompts(getCurrentChatId());
     itemizedPrompts.length = 0;
 
-    if (clearData) chat.length = 0;
+    if (clearData) {
+        chat.length = 0;
+        clearChatRevision();
+    }
 }
 
 export async function deleteLastMessage() {
@@ -6724,18 +6728,10 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
     };
 
     try {
-        const result = await sendChatWrite('/api/chats/save', {
-            method: 'POST',
-            cache: 'no-cache',
-            headers: getRequestHeaders(),
-            body: JSON.stringify({
-                file_name: fileName,
-                chat: [chatHeader, ...trimmedChat],
-                avatar_url: characters[this_chid].avatar,
-                force: force,
-            }),
-        });
+        const target = { avatar_url: characters[this_chid].avatar, file_name: fileName };
+        const result = await saveChatFile(target, chatHeader, trimmedChat, force);
 
+        if (!result) return false;
         if (result.ok) return true;
         if (await showRequestError(result, t`Chat could not be saved`)) return false;
 
@@ -6761,7 +6757,7 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
             return false;
         }
 
-        return await saveChat({ chatName, withMetadata, mesId, force: true });
+        return await saveChat({ chatName, withMetadata, mesId, chatData, force: true });
     } catch (error) {
         console.error(error);
         toastr.error(
@@ -6934,21 +6930,10 @@ export async function getChat() {
     try {
         await unshallowCharacter(this_chid);
 
-        const response = await fetch('/api/chats/get', {
-            method: 'POST',
-            headers: getRequestHeaders(),
-            cache: 'no-cache',
-            body: JSON.stringify({
-                file_name: characters[this_chid].chat,
-                avatar_url: characters[this_chid].avatar,
-            }),
+        const data = await loadChatFile({
+            avatar_url: characters[this_chid].avatar,
+            file_name: characters[this_chid].chat,
         });
-
-        if (!response.ok) {
-            throw new Error('Chat could not be loaded');
-        }
-
-        const data = await response.json();
         if (Array.isArray(data) && data.length > 0) {
             /** @type {ChatHeader} */
             const chatHeader = data.shift();
@@ -6974,8 +6959,8 @@ export async function getChat() {
             $('#send_textarea').trigger('click').trigger('focus');
         });
     } catch (error) {
-        await getChatResult();
-        console.log(error);
+        toastr.error(t`Chat could not be loaded`);
+        console.error(error);
     }
 }
 
@@ -8639,15 +8624,12 @@ export async function saveChatConditional() {
     cancelDebouncedChatSave();
     pendingChatSaves++;
     try {
-        if (selected_group) {
-            await saveGroupChat(selected_group, true);
-        } else {
-            await saveChat();
-        }
-
-        saveItemizedPrompts(getCurrentChatId());
+        const saved = selected_group ? await saveGroupChat(selected_group, true) : await saveChat();
+        if (saved) saveItemizedPrompts(getCurrentChatId());
+        return saved;
     } catch (error) {
         console.error('Error saving chat', error);
+        return false;
     } finally {
         pendingChatSaves--;
     }
@@ -9944,14 +9926,11 @@ export async function doNewChat({ deleteCurrentChat = false } = {}) {
 
     //Fix it; New chat doesn't create while open create character menu
     await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
-    await clearChat({ clearData: true });
-
     chat_file_for_del = getCurrentChatDetails()?.sessionName;
 
-    // Make it easier to find in backups
-    if (deleteCurrentChat) {
-        await saveChatConditional();
-    }
+    // Back up the messages before clearing them.
+    if (deleteCurrentChat && !(await saveChatConditional())) return;
+    await clearChat({ clearData: true });
 
     if (selected_group) {
         await createNewGroupChat(selected_group);
@@ -10035,6 +10014,7 @@ export async function renameGroupOrCharacterChat({
         }
         const name = await move;
         if (active) {
+            if (name) renameChatRevision(groupId ? { id: name } : { avatar_url: body.avatar_url, file_name: name });
             pendingChatRename = null;
             pendingChatSaves--;
         }

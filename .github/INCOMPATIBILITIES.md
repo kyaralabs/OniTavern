@@ -71,6 +71,10 @@ The page that the server answers when a request fails outside what a route answe
 
 A request that makes a route fail outside its own handling of errors, such as `POST /api/characters/edit`, `POST /api/characters/delete` or `POST /api/chats/export` with a number where the name of a file is expected, is answered with 500 and the server goes on. SillyTavern answered nothing and stopped.
 
+The browser now saves edits and appends to long character and group chats with `POST /api/chats/patch`. Proxies should forward this route and the `X-Chat-Revision` request and response header. The existing `get` and `save` routes under `/api/chats/` and `/api/chats/group/` still work for scripts. Send `X-Chat-Revision: 1` to receive the file revision (`new` if missing). With this option an unreadable or malformed file fails to load so a later save cannot silently drop messages. Repair the file or restore a backup before reopening it.
+
+Partial saves and full saves with `base_revision` return 409 if another writer changed the file. Copy unsaved edits before reloading. The browser retries an interrupted partial save with the full chat and the same revision. A retry already on disk succeeds without writing again. Chats and backups remain complete JSONL files. Starting a new chat with deletion now saves the old messages for backup before clearing them.
+
 If a damaged record prevents a text export, `POST /api/chats/export` returns 400 with a JSON message. Choose JSONL to download the original chat. A file read error returns 500. Either error could stop the SillyTavern server during text export.
 
 `POST /api/chats/import` returns 400 and discards the upload if `file_type` is missing or unsupported. SillyTavern left the request open. Send `json` or `jsonl`.

@@ -13,11 +13,21 @@ const pinned = z.looseObject({ file_name: id, avatar: z.string().nullish(), grou
 // JSONL imports preserve legacy message fields and extension data verbatim.
 // A row that the browser can open must also survive the next save.
 const line = z.looseObject({});
-const save = { chat: z.array(line), force: flag };
+const save = { chat: z.array(line), force: flag, base_revision: z.string().optional() };
+const patch = {
+    revision: z.hash('sha256'),
+    count: z.int().nonnegative(),
+    offset: z.int().nonnegative(),
+    header: z.looseObject({ chat_metadata: z.looseObject({ integrity: z.string().min(1) }) }),
+    messages: z.array(line),
+};
 
 export const chats = {
     'POST /api/chats/get': { body: z.looseObject({ ...character, file_name: id.nullish() }) },
     'POST /api/chats/save': { body: z.looseObject({ ...character, ...save }) },
+    'POST /api/chats/patch': {
+        body: z.union([z.strictObject({ ...character, ...patch }), z.strictObject({ id, ...patch })]),
+    },
     'POST /api/chats/delete': { body: z.looseObject({ avatar_url, chatfile: z.string() }) },
     'POST /api/chats/rename': {
         body: z

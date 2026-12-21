@@ -122,6 +122,16 @@ export function performanceDefaults(text, config) {
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
+        reason: 'The browser opts in to a file revision so it can submit and safely retry partial saves.',
+        routes: /^POST \/api\/chats\/(group\/)?(get|save)$/,
+        settle(reference, candidate, request) {
+            const key = 'x-chat-revision';
+            if (request.headers[key] !== '1' || reference.headers?.[key] || candidate.status !== 200) return;
+            expect(candidate.headers?.[key]).toEqual([expect.stringMatching(/^(new|[a-f0-9]{64})$/)]);
+            delete candidate.headers?.[key];
+        },
+    },
+    {
         reason: 'The app and login HTML now name a single immutable set of assets. A file date cannot detect a change to an imported module, so only the page ETag can yield 304.',
         routes: /^(GET|HEAD) \/(index\.html|login(?:\.html)?)?$/i,
         settle(reference, candidate, request) {
