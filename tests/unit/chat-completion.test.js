@@ -1,0 +1,364 @@
+import { expect, test } from 'vitest';
+import { buildChatCompletion } from '../../public/scripts/chat-completion.js';
+import { createChatCompletionTypes } from '../../public/scripts/chat-completion-messages.js';
+import { CompletionPrompts } from '../../public/scripts/chat-completion-prompts.js';
+
+const system = (content, extra = {}) => ({ role: 'system', content, ...extra });
+const user = (content, extra = {}) => ({ role: 'user', content, ...extra });
+const assistant = (content, extra = {}) => ({ role: 'assistant', content, ...extra });
+const main = system('Main');
+const start = system('Start');
+const hello = user('Hello');
+const history = [hello, assistant('Older'), user('First')];
+const examples = [[system('Question', { name: 'example_user' }), system('Answer', { name: 'example_assistant' })]];
+const picture = 'data:image/png;base64,ABCD';
+const imagePart = { type: 'image_url', image_url: { url: picture, detail: 'low' } };
+const invocation = { id: 'call1', name: 'lookup', parameters: '{}', result: 'green', signature: 'token' };
+const toolCall = { id: 'call1', type: 'function', function: { name: 'lookup', arguments: '{}' } };
+const toolResult = { role: 'tool', content: 'green', tool_call_id: 'call1' };
+
+function substituteParams(text = '', { original = '', lastChatMessage = '' } = {}) {
+    return text
+        .replace('{{original}}', original)
+        .replace('{{lastChatMessage}}', lastChatMessage)
+        .replace('{{char}}', 'Mira')
+        .replace('{{user}}', 'Ivy');
+}
+
+// Each nonempty message costs one token, plus one token for the request.
+async function build(options) {
+    const { order = ['main', 'dialogueExamples', 'chatHistory'], disabled = [], budget = 2000, content = {} } = options;
+    const settings = {
+        prompts: order.map((identifier) => ({
+            identifier,
+            role: 'system',
+            system_prompt: true,
+            content: identifier === 'main' ? 'Main' : '',
+            ...options.prompts?.[identifier],
+        })),
+        prompt_order: [
+            {
+                character_id: '100001',
+                order: order.map((identifier) => ({ identifier, enabled: !disabled.includes(identifier) })),
+            },
+        ],
+        openai_max_context: budget + 50,
+        openai_max_tokens: 50,
+        new_chat_prompt: 'Start',
+        new_group_chat_prompt: 'Group',
+        new_example_chat_prompt: 'Examples',
+        continue_nudge_prompt: 'Continue {{lastChatMessage}}',
+        group_nudge_prompt: 'Reply as {{char}}',
+        impersonation_prompt: 'Reply as {{user}}',
+        assistant_prefill: 'Prefill',
+        wi_format: '{0}',
+        chat_completion_source: 'openai',
+        show_thoughts: true,
+        inline_image_quality: 'low',
+        ...options.settings,
+    };
+    const calls = [];
+    let count;
+    const messageTokens = (message) => {
+        calls.push(['message', message]);
+        return 1;
+    };
+    const promptParts = new WeakMap();
+    const messageTypes = createChatCompletionTypes({
+        settings,
+        messageTokens,
+        promptParts,
+        getInputBudget: (response) => settings.openai_max_context - response,
+        defaultImageQuality: 'auto',
+        isDataURL: (url) => url.startsWith('data:'),
+        // Inline PNGs at low detail need no media services.
+        fetchMedia: undefined,
+        getBase64Async: undefined,
+        createThumbnail: undefined,
+        getImageSizeFromDataURL: undefined,
+        getAudioDurationFromDataURL: undefined,
+        getVideoDurationFromDataURL: undefined,
+    });
+    const promptManager = new CompletionPrompts(settings, { id: 100001 }, substituteParams);
+    // Construction splices and reverses the history in place.
+    const input = {
+        type: 'normal',
+        extensionPrompts: {},
+        messageExamples: [],
+        ...content,
+        messages: structuredClone(content.messages ?? [hello]),
+    };
+    const [chat, counts] = await buildChatCompletion(input, options.dryRun ?? false, {
+        settings,
+        promptManager,
+        messageTypes,
+        selectedGroup: options.group,
+        powerUser: options.power ?? {},
+        personaInPrompt: 0,
+        substituteParams,
+        substituteParamsExtended: substituteParams,
+        stringFormat: (format, value) => format.replace('{0}', value),
+        getExtensionPromptMaxDepth: () => options.maxDepth ?? 1,
+        getExtensionPrompt: async (position, depth, separator, role, wrap) => {
+            calls.push(['extension', position, depth, separator, role, wrap]);
+            return options.inject?.(depth, role) ?? '';
+        },
+        isImageInliningSupported: () => true,
+        isVideoInliningSupported: () => false,
+        isAudioInliningSupported: () => false,
+        toolManager: {
+            isToolCallingSupported: () => true,
+            canPerformToolCalls: () => false,
+            registerFunctionToolsOpenAI: async () => {},
+        },
+        requestTokens: () => {
+            calls.push('request');
+            return 1;
+        },
+        messageTokens,
+        onError: () => {},
+        render: () => calls.push(['render', promptManager.tokenCounts.chatHistory]),
+        onPromptReady: async ({ chat }) => {
+            calls.push('ready');
+            await options.onReady?.(chat);
+        },
+        setMessageCount: (value) => {
+            count = value;
+        },
+    });
+    return { chat, counts, count, calls, promptParts, overridden: promptManager.overriddenPrompts };
+}
+
+test('custom order, card overrides, disabled sections and generation triggers', async () => {
+    const { chat, overridden } = await build({
+        order: [
+            'scenario',
+            'main',
+            'custom',
+            'charDescription',
+            'worldInfoAfter',
+            'conditional',
+            'chatHistory',
+            'jailbreak',
+            'worldInfoBefore',
+        ],
+        disabled: ['charDescription'],
+        prompts: {
+            custom: { system_prompt: false, role: 'assistant', content: 'Preamble' },
+            conditional: { system_prompt: false, content: 'Hidden', injection_trigger: ['continue'] },
+            jailbreak: { content: 'End' },
+        },
+        settings: { wi_format: '[{0}]' },
+        content: {
+            scenario: 'Bridge',
+            charDescription: 'Hidden',
+            worldInfoBefore: 'Rain',
+            worldInfoAfter: 'Wind',
+            systemPromptOverride: 'Card {{original}}',
+            jailbreakPromptOverride: '{{original}} PHI',
+        },
+    });
+    expect(chat).toStrictEqual([
+        system('Bridge'),
+        system('Card Main'),
+        assistant('Preamble'),
+        system('[Wind]'),
+        start,
+        hello,
+        system('End PHI'),
+        system('[Rain]'),
+    ]);
+    expect(overridden).toEqual(['main', 'jailbreak']);
+});
+
+test('disabled main still anchors relative extensions and rejects character overrides', async () => {
+    const { chat } = await build({
+        disabled: ['main'],
+        content: {
+            systemPromptOverride: 'Override',
+            extensionPrompts: {
+                '1_memory': { position: 2, role: 0, value: 'Summary' },
+                '2_floating_prompt': { position: 0, role: 1, value: 'Note' },
+                extra: { position: 0, role: 2, value: 'Rejected', filter: async () => false },
+            },
+        },
+    });
+    expect(chat).toStrictEqual([system('Summary'), user('Note'), start, hello]);
+});
+
+test('injections join by order and role, then reverse around history at their specified depths', async () => {
+    const atDepth = { system_prompt: false, injection_position: 1, injection_depth: 1 };
+    const { chat } = await build({
+        order: ['main', 'early', 'lower', 'mid', 'late', 'chatHistory'],
+        prompts: {
+            early: { ...atDepth, injection_order: 150, content: 'High' },
+            lower: { ...atDepth, injection_order: 50, content: 'Low' },
+            mid: { ...atDepth, content: 'Middle' },
+            late: { ...atDepth, injection_depth: 0, role: 'assistant', content: 'End' },
+        },
+        content: { messages: history },
+        inject: (depth, role) => (depth === 1 ? ['Note', 'Other'][role] : ''),
+    });
+    expect(chat).toStrictEqual([
+        main,
+        start,
+        user('First'),
+        assistant('Older'),
+        system('Low'),
+        user('Other'),
+        system('Middle\nNote'),
+        system('High'),
+        hello,
+        assistant('End'),
+    ]);
+});
+
+test('pinned examples fit as complete blocks after protecting the latest user turn', async () => {
+    const content = { messages: history, messageExamples: examples };
+    const power = { pin_examples: true };
+    const pinned = await build({ budget: 7, power, content });
+    expect(pinned.chat).toStrictEqual([main, system('Examples'), ...examples[0], start, hello]);
+    expect(pinned.counts.dialogueExamples).toBe(3);
+    const short = await build({ budget: 6, power, content });
+    expect(short.chat).toStrictEqual([main, start, ...history.toReversed()]);
+    expect((await build({ budget: 7, content })).chat).toStrictEqual(short.chat);
+});
+
+test('history fits at equality, drops only optional messages and reports a mandatory overflow', async () => {
+    const content = { messages: history };
+    const exact = await build({ budget: 6, content });
+    expect(exact.chat).toStrictEqual([main, start, ...history.toReversed()]);
+    expect(exact.chat.map((message) => exact.promptParts.get(message).optional)).toEqual([
+        false,
+        false,
+        true,
+        true,
+        false,
+    ]);
+    expect((await build({ budget: 5, content })).chat).toStrictEqual([main, start, assistant('Older'), hello]);
+    await expect(build({ budget: 3, content })).rejects.toMatchObject({
+        name: 'TokenBudgetExceeded',
+        message:
+            'The required prompt (your latest message) exceeds the configured context. Increase context or shorten the prompt.',
+    });
+});
+
+test('group nudge follows the protected turn, with replacement only when affordable', async () => {
+    const options = {
+        group: true,
+        settings: { send_if_empty: 'Go' },
+        content: { messages: [assistant('Recent'), hello, assistant('Old')] },
+    };
+    const turn = [main, system('Group'), hello, assistant('Recent')];
+    expect((await build({ ...options, budget: 7 })).chat).toStrictEqual([...turn, user('Go'), system('Reply as Mira')]);
+    expect((await build({ ...options, budget: 6 })).chat).toStrictEqual([...turn, system('Reply as Mira')]);
+});
+
+test('continue without prefill moves the last non-injection ahead of its nudge', async () => {
+    const { chat } = await build({
+        content: { type: 'continue', cyclePrompt: '  Partial  ', messages: [assistant('Partial'), hello] },
+        inject: (depth, role) => (depth === 0 && role === 0 ? 'Note' : ''),
+    });
+    expect(chat).toStrictEqual([main, start, hello, system('Note'), assistant('Partial'), system('Continue Partial')]);
+});
+
+test('only Claude prepends the assistant prefill when continuing a named message', async () => {
+    const content = {
+        type: 'continue',
+        messages: [assistant('Partial', { name: 'Old Tom' }), user('Hi', { name: 'Ivy' })],
+    };
+    for (const source of ['openai', 'claude', 'makersuite']) {
+        const { chat } = await build({
+            content,
+            settings: { chat_completion_source: source, continue_prefill: true, names_behavior: 1 },
+        });
+        const text = source === 'claude' ? 'Prefill\n\nPartial' : 'Partial';
+        expect(chat).toStrictEqual([main, start, user('Hi', { name: 'Ivy' }), assistant(text, { name: 'Old_Tom' })]);
+    }
+});
+
+test('impersonation suppresses the group nudge and places the quiet instruction last', async () => {
+    const { chat } = await build({ group: true, content: { type: 'impersonate', quietPrompt: 'Quiet' } });
+    expect(chat).toStrictEqual([main, system('Group'), hello, system('Reply as Ivy'), system('Quiet')]);
+});
+
+test('quiet generation appends an image after the text instruction', async () => {
+    const { chat } = await build({ content: { type: 'quiet', quietPrompt: 'Look', quietImage: picture } });
+    expect(chat).toStrictEqual([main, start, hello, system([{ type: 'text', text: 'Look' }, imagePart])]);
+});
+
+test('inspection sees unsquashed sections and named examples stay separate', async () => {
+    const options = {
+        order: ['main', 'charDescription', 'dialogueExamples', 'chatHistory'],
+        settings: { squash_system_messages: true },
+        content: { charDescription: 'Card', messageExamples: examples },
+    };
+    const live = await build(options);
+    expect(live.chat).toStrictEqual([system('Main\nCard'), system('Examples'), ...examples[0], start, hello]);
+    expect(live.counts.charDescription).toBe(1);
+    expect(live.counts.main).toBe(1);
+    const dry = await build({ ...options, dryRun: true });
+    expect(dry.chat).toStrictEqual([main, system('Card'), ...live.chat.slice(1)]);
+});
+
+test('selected gallery image and model signatures survive Google history and tool calls', async () => {
+    const messages = [
+        assistant('', { invocations: [invocation] }),
+        assistant('Found', { signature: 'thought' }),
+        user('Look', { mediaDisplay: 'gallery', mediaIndex: 1, media: [{ url: 'unused' }, { url: picture }] }),
+    ];
+    const { chat, count } = await build({ content: { messages }, settings: { chat_completion_source: 'makersuite' } });
+    expect(chat).toStrictEqual([
+        main,
+        start,
+        user([{ type: 'text', text: 'Look' }, imagePart]),
+        assistant('Found', { signature: 'thought' }),
+        assistant(undefined, { tool_calls: [{ ...toolCall, signature: 'token' }] }),
+        toolResult,
+    ]);
+    expect(count).toBe(3);
+});
+
+test('tool reasoning falls back to assistant text in the active chain, excluding signatures', async () => {
+    const messages = [
+        assistant('', { invocations: [invocation] }),
+        assistant('Found', { reasoning: 'thinking', signature: 'hidden' }),
+        hello,
+    ];
+    const { chat } = await build({
+        settings: { chat_completion_source: 'custom', tool_reasoning_mode: 'active_chain' },
+        content: { messages },
+    });
+    expect(chat).toStrictEqual([
+        main,
+        start,
+        hello,
+        assistant('Found'),
+        assistant(undefined, { tool_calls: [toolCall], reasoning: 'thinking' }),
+        toolResult,
+    ]);
+});
+
+test('the prompt-ready event runs after rendering and before the returned message count', async () => {
+    const { calls, chat, count } = await build({
+        maxDepth: 0,
+        onReady: async (messages) => {
+            await Promise.resolve();
+            messages.push(user('extension'));
+        },
+    });
+    expect(calls).toEqual([
+        'request',
+        ['message', main],
+        ['message', system('Reply as Ivy')],
+        ['extension', 1, 0, '\n', 0, false],
+        ['extension', 1, 0, '\n', 1, false],
+        ['extension', 1, 0, '\n', 2, false],
+        ['message', start],
+        ['message', hello],
+        ['render', 2],
+        'ready',
+    ]);
+    expect(chat).toStrictEqual([main, start, hello, user('extension')]);
+    expect(count).toBe(2);
+});
