@@ -104,6 +104,8 @@ test('a rejected save or upload shows the limit reported by the server', async (
     await refuse('chats/save', 'Request body exceeds the 256 MiB limit.');
     await page.evaluate(() => window.SillyTavern.getContext().saveChat());
     await expect(errors.first()).toHaveText('Request body exceeds the 256 MiB limit.');
+    // Sending the attachment below also saves the message. Let that save succeed.
+    await page.unroute('**/api/chats/save');
 
     const picture = { name: 'large.png', mimeType: 'image/png', buffer: Buffer.from('image') };
     await refuse('characters/import', 'Form field exceeds the 8 MiB limit.');
