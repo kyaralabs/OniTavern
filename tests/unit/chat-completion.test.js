@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { buildChatCompletion } from '../../public/scripts/chat-completion.js';
+import { formatChatExamples } from '../../public/scripts/chat-completion-history.js';
 import { createChatCompletionTypes } from '../../public/scripts/chat-completion-messages.js';
 import { CompletionPrompts } from '../../public/scripts/chat-completion-prompts.js';
 
@@ -210,6 +211,22 @@ test('injections join by order and role, then reverse around history at their sp
         system('High'),
         hello,
         assistant('End'),
+    ]);
+});
+
+test('group examples take the speaker from the first line of each assistant turn', () => {
+    const blocks = formatChatExamples(
+        [
+            '<START>\nIvy: Hi\nRose: Hey\nIvy: More\nMira: Again',
+            '<START>\nMira: Hi\nRose: Hey',
+            '<START>\nMira:\nRose: Hey',
+        ],
+        { name1: 'Ivy', name2: 'Mira', selectedGroup: 'crew', getGroupNames: () => ['Mira', 'Rose'] },
+    );
+    expect(blocks.map((block) => block.map((message) => message.content))).toEqual([
+        ['Ivy: Hi', 'Rose: Hey', 'Ivy: More', 'Mira: Again'],
+        ['Mira: Hi\nRose: Hey'],
+        ['Mira:\nRose: Hey'],
     ]);
 });
 
