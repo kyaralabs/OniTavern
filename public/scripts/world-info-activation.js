@@ -1069,7 +1069,12 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
         return;
     }
 
-    const removeEntry = (entry) => newEntries.splice(newEntries.indexOf(entry), 1);
+    function removeEntry(entry) {
+        // An entry can lose in more than one group.
+        const index = newEntries.indexOf(entry);
+        if (index !== -1) newEntries.splice(index, 1);
+    }
+
     function removeAllBut(group, chosen, logging = true) {
         for (const entry of group) {
             if (entry === chosen) {
