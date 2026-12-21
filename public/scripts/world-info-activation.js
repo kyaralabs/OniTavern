@@ -360,7 +360,7 @@ class WorldInfoBuffer {
 
 /**
  * Scan newest-first messages. Chat length is the clock for sticky, cooldown and delay.
- * Capture prompt and tag context once, but read settings and metadata live across awaits.
+ * Keep timed effects with the chat that started the scan, even if the user switches chats during an await.
  * Keep listeners inline: they can edit the pending scan, including its next state and budget.
  */
 export async function activateWorldInfo({
@@ -384,6 +384,7 @@ export async function activateWorldInfo({
     onActivated,
 }) {
     const context = getScanContext();
+    const metadata = getMetadata();
     const buffer = new WorldInfoBuffer(chat, globalScanData, settings);
 
     console.debug(
@@ -420,7 +421,7 @@ export async function activateWorldInfo({
         `[WI] Context size: ${maxContext}; WI budget: ${budget} (max% = ${settings.budget}%, cap = ${settings.budgetCap})`,
     );
     const sortedEntries = await getSortedEntries();
-    const timedEffects = new WorldInfoTimedEffects(chat, sortedEntries, getMetadata, isDryRun);
+    const timedEffects = new WorldInfoTimedEffects(chat, sortedEntries, () => metadata, isDryRun);
 
     timedEffects.checkTimedEffects();
 
