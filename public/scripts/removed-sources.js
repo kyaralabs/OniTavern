@@ -35,6 +35,27 @@ export function migrateSpeechRecognitionSettings(settings) {
     return { changed: true, notice: Boolean(provider && provider !== 'None') };
 }
 
+/** Retire the catalogue and its remembered URL confirmations before account storage loads. */
+export function migrateAssetSettings(extensions, accountStorage) {
+    let changed = false;
+    if (Object.hasOwn(extensions, 'assets')) {
+        delete extensions.assets;
+        changed = true;
+    }
+    const disabled = extensions.disabledExtensions;
+    if (Array.isArray(disabled) && disabled.includes('assets')) {
+        extensions.disabledExtensions = disabled.filter((name) => name !== 'assets');
+        changed = true;
+    }
+    for (const key of Object.keys(accountStorage)) {
+        if (key.startsWith('Assets_SkipConfirm_')) {
+            delete accountStorage[key];
+            changed = true;
+        }
+    }
+    return { changed };
+}
+
 /**
  * Retire Translate before loading any extensions, including ones the user has disabled.
  * @param {object} settings Saved extension settings, changed in place.

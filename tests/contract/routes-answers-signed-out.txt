@@ -7,10 +7,6 @@ HEAD /api/extensions/discover: plain 403
 HEAD /api/sprites/get: plain 403
 HEAD /api/users/me: plain 403
 POST /api/anthropic/caption-image: empty 403
-POST /api/assets/character: empty 403
-POST /api/assets/delete: empty 403
-POST /api/assets/download: empty 403
-POST /api/assets/get: empty 403
 POST /api/avatars/delete: empty 403
 POST /api/avatars/get: empty 403
 POST /api/avatars/upload: empty 403

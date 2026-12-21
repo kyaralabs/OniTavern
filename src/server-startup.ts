@@ -19,7 +19,6 @@ import { router as presetsRouter } from './endpoints/presets.ts';
 import { router as secretsRouter } from './endpoints/secrets.ts';
 import { router as thumbnailRouter } from './endpoints/thumbnails.ts';
 import { router as extensionsRouter } from './endpoints/extensions.ts';
-import { router as assetsRouter } from './endpoints/assets.ts';
 import { router as filesRouter } from './endpoints/files.ts';
 import { router as charactersRouter } from './endpoints/characters.ts';
 import { router as chatsRouter } from './endpoints/chats.ts';
@@ -64,7 +63,6 @@ export function setupPrivateEndpoints(app: Router) {
     mount(app, '/api/secrets', secretsRouter);
     mount(app, '/thumbnail', thumbnailRouter);
     mount(app, '/api/extensions', extensionsRouter);
-    mount(app, '/api/assets', assetsRouter);
     mount(app, '/api/files', filesRouter);
     mount(app, '/api/characters', charactersRouter);
     mount(app, '/api/chats', chatsRouter);

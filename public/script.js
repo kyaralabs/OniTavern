@@ -11448,7 +11448,7 @@ jQuery(async function () {
     //Select chat
 
     //**************************CHARACTER IMPORT EXPORT*************************//
-    $('#character_import_button').on('click', function () {
+    $(document).on('click', '.character_import_button, #character_import_button', function () {
         $('#character_import_file').trigger('click');
     });
 
@@ -12021,11 +12021,6 @@ jQuery(async function () {
         event.stopPropagation();
         event.preventDefault();
         await showMoreMessages();
-    });
-
-    $(document).on('click', '.open_characters_library', async function () {
-        await getCharacters();
-        await eventSource.emit(event_types.OPEN_CHARACTER_LIBRARY);
     });
 
     // Added here to prevent execution before script.js is loaded and get rid of quirky timeouts

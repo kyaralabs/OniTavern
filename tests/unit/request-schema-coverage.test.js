@@ -13,7 +13,6 @@ const noInput = [
     'GET /csrf-token',
     'GET /lib.js',
     'GET /version',
-    'POST /api/assets/get',
     'POST /api/avatars/get',
     'POST /api/backends/chat-completions/multimodal-models/aimlapi',
     'POST /api/backends/chat-completions/multimodal-models/chutes',

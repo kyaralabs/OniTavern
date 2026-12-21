@@ -37,14 +37,6 @@ describe('a handler that fails', () => {
                     json: { file: 1, exportfilename: 1, format: 'txt', avatar_url: 1 },
                 },
             ],
-            [
-                'an asset to delete, with a list for its name',
-                {
-                    schemaIssue: 'body.filename (expected string)',
-                    path: '/api/assets/delete',
-                    json: { category: 'bgm', filename: ['a'] },
-                },
-            ],
         ]),
     )('%s', async ([, request]) => {
         const visitor = await servers.open();

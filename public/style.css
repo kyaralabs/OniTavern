@@ -5862,10 +5862,6 @@ body:has(#character_popup.open) #top-settings-holder:has(.drawer-content.openDra
     height: 100%;
 }
 
-.onboarding span.menu_button {
-    display: inline-flex;
-}
-
 .onboarding > h3 {
     align-self: center;
 }

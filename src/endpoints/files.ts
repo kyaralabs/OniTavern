@@ -4,12 +4,27 @@ import fs from 'node:fs';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileSyncAtomic } from 'write-file-atomic';
 
-import { validateAssetFileName } from './assets.ts';
+import { UNSAFE_EXTENSIONS } from '../constants.ts';
 import { createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { clientRelativePath } from '../util.ts';
 
 export const router = createRouter();
+
+function uploadNameError(name: string) {
+    if (!/^[a-zA-Z0-9_\-.]+$/.test(name)) {
+        return "Illegal character in filename; only alphanumeric, '_', '-' are accepted.";
+    }
+    if (UNSAFE_EXTENSIONS.includes(path.extname(name).toLowerCase())) {
+        return 'Forbidden file extension.';
+    }
+    if (name.startsWith('.')) {
+        return "Filename cannot start with '.'";
+    }
+    if (sanitize(name) !== name) {
+        return 'Reserved or long filename.';
+    }
+}
 
 router.post('/sanitize-filename', async (c) => {
     try {
@@ -38,9 +53,8 @@ router.post('/upload', async (c) => {
             return send(c, 'No upload data specified', 400);
         }
 
-        // Validate filename
-        const validation = validateAssetFileName(body.name);
-        if (validation.error) return send(c, validation.message, 400);
+        const error = uploadNameError(body.name);
+        if (error) return send(c, error, 400);
 
         const pathToUpload = path.join(user.directories.files, body.name);
         writeFileSyncAtomic(pathToUpload, body.data, 'base64');

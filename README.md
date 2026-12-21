@@ -26,6 +26,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
 - The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
 - The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
+- The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.
 - MovingUI and saved panel layouts are gone. Panels and the character sprite use the default layout.
 - The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
 - The deprecated `/qrset` slash command is gone.

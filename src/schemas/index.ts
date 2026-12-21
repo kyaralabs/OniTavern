@@ -1,5 +1,4 @@
 import { anthropic } from './anthropic.ts';
-import { assets } from './assets.ts';
 import { avatars } from './avatars.ts';
 import { backgrounds } from './backgrounds.ts';
 import { backups } from './backups.ts';
@@ -39,7 +38,6 @@ import { worldinfo } from './worldinfo.ts';
 export { pages, usersPublic };
 export const privateRoutes = {
     ...anthropic,
-    ...assets,
     ...avatars,
     ...backgrounds,
     ...backups,

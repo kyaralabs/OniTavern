@@ -3315,7 +3315,6 @@
                         </div>
                     </div>
                     <div id="extensions_settings" class="flex1 wide50p">
-                        <div id="assets_container" class="extension_container"></div>
                         <div id="expressions_container" class="extension_container"></div>
                         <div id="sd_container" class="extension_container"></div>
                         <div id="tts_container" class="extension_container"></div>
@@ -4984,19 +4983,16 @@
                     <h3 data-i18n="Looking for AI characters?">
                         Looking for AI characters?
                     </h3>
-                    <span>
-                        <span class="menu_button menu_button_icon external_import_button">
+                    <div class="flex-container justifyCenter">
+                        <button type="button" class="menu_button menu_button_icon character_import_button">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span data-i18n="Import Character from File">Import Character from File</span>
+                        </button>
+                        <button type="button" class="menu_button menu_button_icon external_import_button">
                             <i class="fa-solid fa-cloud-arrow-down"></i>
-                            <span data-i18n="onboarding_import">Import</span>
-                        </span>
-                        <span data-i18n="from supported sources or view">
-                            from supported sources or view
-                        </span>
-                        <span class="open_characters_library menu_button menu_button_icon">
-                            <i class="fa-solid fa-image-portrait"></i>
-                            <span data-i18n="Sample characters">Sample characters</span>
-                        </span>
-                    </span>
+                            <span data-i18n="Import content from external URL">Import content from external URL</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="expander"></div>
                 <h3 data-i18n="Your Persona">
