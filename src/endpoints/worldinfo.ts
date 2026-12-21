@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import sanitize from 'sanitize-filename';
-import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import { readJsonFile, removeJsonFile, replaceJsonFile, replaceJsonText } from '../json-files.ts';
 import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { UserDirectoryList } from '../users.ts';
@@ -25,15 +25,13 @@ export function readWorldInfoFile(
     }
 
     const filename = sanitize(`${worldInfoName}.json`);
-    const pathToWorldInfo = path.join(directories.worlds, filename);
-
-    if (!fs.existsSync(pathToWorldInfo)) {
+    const world = readJsonFile(path.join(directories.worlds, filename));
+    if (world === undefined) {
         console.error(`World info file ${filename} doesn't exist.`);
         return dummyObject;
     }
 
-    const worldInfoText = fs.readFileSync(pathToWorldInfo, 'utf8');
-    return JSON.parse(worldInfoText);
+    return world;
 }
 
 export const router = createRouter();
@@ -60,11 +58,9 @@ router.post('/delete', (c) => {
     const filename = sanitize(`${body.name}.json`);
     const pathToWorldInfo = path.join(directories.worlds, filename);
 
-    if (!fs.existsSync(pathToWorldInfo)) {
+    if (!removeJsonFile(pathToWorldInfo)) {
         throw new Error(`World info file ${filename} doesn't exist.`);
     }
-
-    fs.unlinkSync(pathToWorldInfo);
 
     return sendStatus(c, 200);
 });
@@ -90,7 +86,7 @@ router.post('/import', (c) => {
         return send(c, 'World file must have a name', 400);
     }
 
-    writeFileAtomicSync(pathToNewFile, fileContents);
+    replaceJsonText(pathToNewFile, fileContents);
     return send(c, { name: worldName });
 });
 
@@ -104,7 +100,7 @@ router.post('/edit', (c) => {
     const filename = sanitize(`${body.name}.json`);
     const pathToFile = path.join(directories.worlds, filename);
 
-    writeFileAtomicSync(pathToFile, JSON.stringify(body.data, null, 4));
+    replaceJsonFile(pathToFile, body.data);
 
     return send(c, { ok: true });
 });

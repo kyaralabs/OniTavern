@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 
 import sanitize from 'sanitize-filename';
-import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import { removeJsonFile, replaceJsonFile } from '../json-files.ts';
 import { createRouter, getUser, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
@@ -16,7 +15,7 @@ router.post('/save', (c) => {
     }
 
     const filename = path.join(getUser(c).directories.quickreplies, sanitize(`${body.name}.json`));
-    writeFileAtomicSync(filename, JSON.stringify(body, null, 4), 'utf8');
+    replaceJsonFile(filename, body);
 
     return sendStatus(c, 200);
 });
@@ -28,9 +27,7 @@ router.post('/delete', (c) => {
     }
 
     const filename = path.join(getUser(c).directories.quickreplies, sanitize(`${body.name}.json`));
-    if (fs.existsSync(filename)) {
-        fs.unlinkSync(filename);
-    }
+    removeJsonFile(filename);
 
     return sendStatus(c, 200);
 });

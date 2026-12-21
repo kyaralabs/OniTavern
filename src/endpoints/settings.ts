@@ -11,6 +11,7 @@ import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
 import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
+import { listJsonFiles, readJsonFiles } from '../json-files.ts';
 import { getBody } from '../request-body.ts';
 
 const ENABLE_EXTENSIONS = getConfigValue('extensions.enabled', true, 'boolean');
@@ -35,49 +36,13 @@ function triggerAutoSave(handle: string) {
     save();
 }
 
-/** Reads and parses files from a directory. */
-function readAndParseFromDirectory(directoryPath: string) {
-    const files = fs
-        .readdirSync(directoryPath)
-        .filter((x) => path.extname(x) === '.json')
-        .sort();
-
-    const parsedFiles: unknown[] = [];
-
-    files.forEach((item) => {
-        try {
-            const file = fs.readFileSync(path.join(directoryPath, item), 'utf-8');
-            parsedFiles.push(JSON.parse(file));
-        } catch {
-            // skip
-        }
-    });
-
-    return parsedFiles;
+function readSettingsList(directory: string) {
+    const files = listJsonFiles(directory).sort();
+    return Array.from(readJsonFiles(directory, files), ({ value }) => value);
 }
 
-/** Return OpenAI presets as the original JSON text paired with file names. */
-function readPresetsFromDirectory(directoryPath: string) {
-    const files = fs
-        .readdirSync(directoryPath)
-        .sort((a, b) => a.localeCompare(b))
-        .filter((x) => path.extname(x) === '.json');
-    const fileContents: string[] = [];
-    const fileNames: string[] = [];
-
-    files.forEach((item) => {
-        try {
-            const file = fs.readFileSync(path.join(directoryPath, item), 'utf8');
-            JSON.parse(file);
-            fileContents.push(file);
-            fileNames.push(path.parse(item).name);
-        } catch {
-            // skip
-            console.warn(`${item} is not a valid JSON`);
-        }
-    });
-
-    return { fileContents, fileNames };
+function byName(a: string, b: string) {
+    return a.localeCompare(b);
 }
 
 /** Back up each user's settings at startup. */
@@ -118,29 +83,27 @@ router.post('/get', (c) => {
         return sendStatus(c, 500);
     }
 
-    const { fileContents: openai_settings, fileNames: openai_setting_names } = readPresetsFromDirectory(
-        directories.openAI_Settings,
-    );
+    const presets = listJsonFiles(directories.openAI_Settings).sort(byName);
+    const openai_settings: string[] = [];
+    const openai_setting_names: string[] = [];
+    const warn = (file: string) => console.warn(`${file} is not a valid JSON`);
+    for (const { file, text } of readJsonFiles(directories.openAI_Settings, presets, warn)) {
+        openai_settings.push(text);
+        openai_setting_names.push(path.parse(file).name);
+    }
 
-    const worldFiles = fs
-        .readdirSync(directories.worlds)
-        .filter((file) => path.extname(file).toLowerCase() === '.json')
-        .sort((a, b) => a.localeCompare(b));
-    const world_names = worldFiles.map((item) => path.parse(item).name);
-
-    const themes = readAndParseFromDirectory(directories.themes);
-    const quickReplyPresets = readAndParseFromDirectory(directories.quickreplies);
-
-    const reasoning = readAndParseFromDirectory(directories.reasoning);
+    const world_names = listJsonFiles(directories.worlds, { ignoreCase: true })
+        .sort(byName)
+        .map((file) => path.parse(file).name);
 
     return send(c, {
         settings,
         world_names,
         openai_settings,
         openai_setting_names,
-        themes,
-        quickReplyPresets,
-        reasoning,
+        themes: readSettingsList(directories.themes),
+        quickReplyPresets: readSettingsList(directories.quickreplies),
+        reasoning: readSettingsList(directories.reasoning),
         enable_extensions: ENABLE_EXTENSIONS,
         enable_accounts: ENABLE_ACCOUNTS,
         request_compression: {
