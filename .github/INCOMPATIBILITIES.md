@@ -287,6 +287,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 - When a World Info entry lost in two inclusion groups, SillyTavern could also drop the last matching entry, even if it belonged to neither group. Losing again now leaves the other entries alone. No lorebook changes are needed.
 
+- Switching chats during a World Info scan could interrupt generation or apply sticky and cooldown effects to the newly opened chat. The scan now finishes using the original chat's timed effects. No changes to saved chats are needed.
+
 - Saving settings or updating a Chat Completion preset or reasoning template keeps unrecognized fields. When loading a SillyTavern 1.9 Chat Completion preset, the browser moves the old prompt text into the prompt list and keeps the original sampling values. If an earlier save already dropped those fields, import the original preset again.
 
 - Importing a UI theme adds it to the list and keeps the selected theme active. Select the imported theme to use it. SillyTavern could save the imported name as active while still displaying the previous theme.

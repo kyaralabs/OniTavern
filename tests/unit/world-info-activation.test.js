@@ -21,6 +21,7 @@ async function scan(
         settings = {},
         rolls = [],
         metadata = {},
+        getMetadata = () => metadata,
         books = { data: {} },
         dry = false,
         onScanDone = undefined,
@@ -50,7 +51,7 @@ async function scan(
         globalScanData,
         settings: { depth: 1, budget: 25, ...settings },
         getSortedEntries: () => loadWorldInfoEntries(source),
-        getMetadata: () => metadata,
+        getMetadata,
         getCharaFilename: () => 'Mira',
         getScanContext: () => ({
             extensionPrompts,
@@ -236,6 +237,27 @@ test('delay, sticky and protected cooldown follow chat length, including a retry
     expect((await run(5, 'port')).activated).toEqual([]);
     expect((await run(6, 'port')).activated).toEqual(['0']);
 });
+
+test.each(['loading', 'scan done'])(
+    'a chat switch during %s keeps timed effects in the original chat',
+    async (when) => {
+        const original = {};
+        const next = {};
+        let current = original;
+        const pending = scan([{ sticky: 2, cooldown: 3 }], {
+            getMetadata: () => current,
+            onScanDone: () => {
+                current = next;
+            },
+        });
+        if (when === 'loading') current = next;
+        await pending;
+        expect(next).toEqual({});
+        expect(original).toMatchObject({
+            timedWorldInfo: { sticky: { 'atlas.0': { end: 3 } }, cooldown: { 'atlas.0': { end: 4 } } },
+        });
+    },
+);
 
 test.each([
     [0, ['chat', 'persona', 'global', 'extra', 'character']],
