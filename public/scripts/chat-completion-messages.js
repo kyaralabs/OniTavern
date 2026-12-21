@@ -47,6 +47,7 @@ export function createChatCompletionTypes({
 
         /** @type {number} */
         tokens;
+        #textTokens;
         /** @type {string} */
         identifier;
         /** @type {string} */
@@ -121,6 +122,8 @@ export function createChatCompletionTypes({
          * @returns {any[]} Content as an array
          */
         ensureContentIsArray() {
+            // Remember the text and framing cost before adding any media.
+            this.#textTokens ??= this.tokens;
             const textContent = this.content;
             if (!Array.isArray(this.content)) {
                 this.content = [];
@@ -129,6 +132,33 @@ export function createChatCompletionTypes({
                 }
             }
             return this.content;
+        }
+
+        /** @param {Message} message Next system message to squash into this one. */
+        appendContent(message) {
+            if (typeof this.content === 'string' && typeof message.content === 'string') {
+                this.content += '\n' + message.content;
+                this.tokens = messageTokens({ role: this.role, content: this.content });
+                return;
+            }
+
+            const parts = this.ensureContentIsArray();
+            const next = message.ensureContentIsArray();
+            const mediaTokens = this.tokens - this.#textTokens + (message.tokens - message.#textTokens);
+            const tail = parts.at(-1);
+            if (tail?.type === 'text' && next[0]?.type === 'text') {
+                tail.text += '\n' + next[0].text;
+                parts.push(...next.slice(1));
+            } else {
+                parts.push(...next);
+            }
+
+            const content = parts
+                .filter((part) => part.type === 'text')
+                .map((part) => part.text)
+                .join('\n');
+            this.#textTokens = messageTokens({ role: this.role, content });
+            this.tokens = this.#textTokens + mediaTokens;
         }
 
         /**
@@ -416,37 +446,24 @@ export function createChatCompletionTypes({
          */
         squashSystemMessages() {
             const excludeList = ['newMainChat', 'newChat', 'groupNudge'];
-            this.messages.collection = this.messages.flatten();
+            const shouldSquash = (message) =>
+                !excludeList.includes(message.identifier) && message.role === 'system' && !message.name;
+            const squashedMessages = [];
 
-            let lastMessage = null;
-            let squashedMessages = [];
-
-            for (let message of this.messages.collection) {
+            for (const message of this.messages.flatten()) {
                 // Force exclude empty messages
                 if (message.role === 'system' && !message.content) {
                     continue;
                 }
 
-                const shouldSquash = (message) => {
-                    return !excludeList.includes(message.identifier) && message.role === 'system' && !message.name;
-                };
-
-                if (shouldSquash(message)) {
-                    if (lastMessage && shouldSquash(lastMessage)) {
-                        lastMessage.optionalHistory = lastMessage.optionalHistory && message.optionalHistory;
-                        lastMessage.content += '\n' + message.content;
-                        lastMessage.tokens = messageTokens({
-                            role: lastMessage.role,
-                            content: lastMessage.content,
-                        });
-                    } else {
-                        squashedMessages.push(message);
-                        lastMessage = message;
-                    }
-                } else {
+                const lastMessage = squashedMessages.at(-1);
+                if (!lastMessage || !shouldSquash(message) || !shouldSquash(lastMessage)) {
                     squashedMessages.push(message);
-                    lastMessage = message;
+                    continue;
                 }
+
+                lastMessage.optionalHistory &&= message.optionalHistory;
+                lastMessage.appendContent(message);
             }
 
             this.messages.collection = squashedMessages;

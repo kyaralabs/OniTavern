@@ -293,6 +293,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 - In group chat examples, SillyTavern could put another character's name before the speaker's own name, as in `Rose: Mira: Again`. Chat Completion now uses the speaker at the start of each turn, so the example reads `Mira: Again`. No card edits are needed.
 
+- With **Squash system messages** enabled, SillyTavern could replace an image and its instructions with `[object Object]` when combining them with a note. Chat Completion now joins adjacent text and keeps media in order. You can leave the setting on.
+
 - Saving settings or updating a Chat Completion preset or reasoning template keeps unrecognized fields. When loading a SillyTavern 1.9 Chat Completion preset, the browser moves the old prompt text into the prompt list and keeps the original sampling values. If an earlier save already dropped those fields, import the original preset again.
 
 - Importing a UI theme adds it to the list and keeps the selected theme active. Select the imported theme to use it. SillyTavern could save the imported name as active while still displaying the previous theme.
