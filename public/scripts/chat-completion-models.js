@@ -411,7 +411,7 @@ export function modelSelection(settings, data, defaults, websiteLabel) {
         id ||= models[0]?.id ?? '';
     } else if (source === sources.AZURE_OPENAI && data !== null) {
         id = models[0]?.id ?? '';
-    } else if (id && !ids.has(id) && dynamic && (data === null || !choices.length)) {
+    } else if (id && pending) {
         choices.push({ id, text: id, group: '' });
     } else if (!ids.has(id)) {
         if (source === sources.OPENROUTER) id = OPENROUTER_WEBSITE;

@@ -1041,6 +1041,7 @@ function getAimlapiModelTemplate(option) {
 
 /** @type {import('./chat-completion-models.js').ModelChoice[]} */
 let modelChoices = [];
+let hasModelResponse = false;
 
 function modelSelector(source) {
     if (source === chat_completion_sources.AZURE_OPENAI) return '#azure_openai_model';
@@ -1084,9 +1085,10 @@ function renderModelChoices(source, choices) {
 }
 
 /** A response belongs to the active source only. Switching sources starts with its offline choices. */
-function refreshModelChoices(data) {
+function refreshModelChoices(data = hasModelResponse ? model_list : null) {
     const source = oai_settings.chat_completion_source;
     const selection = modelSelection(oai_settings, data, default_settings, t`Use OpenRouter website setting`);
+    hasModelResponse = data !== null;
     model_list = selection.models;
     modelChoices = selection.choices;
     renderModelChoices(source, modelChoices);
@@ -1097,12 +1099,15 @@ function refreshModelChoices(data) {
 export function restoreProfileModel(id) {
     const source = oai_settings.chat_completion_source;
     if (source === chat_completion_sources.AZURE_OPENAI) return;
-    if (source === chat_completion_sources.CUSTOM || modelChoices.some((choice) => choice.id === id)) {
+    if (
+        source === chat_completion_sources.CUSTOM ||
+        (hasModelResponse && modelChoices.some((choice) => choice.id === id))
+    ) {
         applyModel(id);
     } else {
         // Resolve an unavailable or pending ID just as we do when loading settings.
         oai_settings[modelSetting(source)] = id;
-        refreshModelChoices(model_list.length ? model_list : null);
+        refreshModelChoices();
     }
 }
 
@@ -2449,7 +2454,11 @@ async function getStatusOpen() {
 
         const responseData = await response.json();
 
-        if (data.chat_completion_source !== oai_settings.chat_completion_source) return;
+        if (
+            data.chat_completion_source !== oai_settings.chat_completion_source ||
+            data.reverse_proxy !== oai_settings.reverse_proxy
+        )
+            return;
         if (
             data.chat_completion_source === chat_completion_sources.AZURE_OPENAI &&
             (data.azure_base_url !== oai_settings.azure_base_url ||
@@ -2726,7 +2735,8 @@ function onSettingsPresetChange() {
 
     presetApplicationPromise = Promise.resolve().then(async () => {
         for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
-            if (isConnection && !oai_settings.bind_preset_to_connection) {
+            // Azure detects the model at Connect. An old preset cannot change the deployment's model.
+            if (key === 'azure_openai_model' || (isConnection && !oai_settings.bind_preset_to_connection)) {
                 continue;
             }
 
@@ -3035,6 +3045,7 @@ function getMoonshotMaxContext(model) {
 
 /** The slider may be unlocked independently of the real model limit used by getInputBudget. */
 function contextSliderMaximum(source, id, model) {
+    if (source === chat_completion_sources.MINIMAX) return id === 'M2-her' ? 65536 : 204800;
     if (oai_settings.max_context_unlocked) return unlocked_max;
     switch (source) {
         case chat_completion_sources.OPENAI:
@@ -3095,8 +3106,6 @@ function contextSliderMaximum(source, id, model) {
             return model?.context_length || model?.context_window || max_32k;
         case chat_completion_sources.SILICONFLOW:
             return getSiliconflowMaxContext(id);
-        case chat_completion_sources.MINIMAX:
-            return id === 'M2-her' ? 65536 : 204800;
         case chat_completion_sources.ZAI:
             return getZaiMaxContext(id);
         default:
@@ -3679,6 +3688,7 @@ export function loadProxyPresets(settings) {
 }
 
 function setProxyPreset(name, url, password) {
+    const changed = oai_settings.reverse_proxy !== url || oai_settings.proxy_password !== password;
     const preset = proxies.find((p) => p.name === name);
     if (preset) {
         preset.url = url;
@@ -3695,6 +3705,10 @@ function setProxyPreset(name, url, password) {
     $('#openai_reverse_proxy').val(oai_settings.reverse_proxy);
     oai_settings.proxy_password = password;
     $('#openai_proxy_access_key').val(oai_settings.proxy_password);
+    if (changed && settingsReady) {
+        cancelStatusCheck('Proxy changed');
+        refreshModelChoices(null);
+    }
     reconnectOpenAi();
 }
 
@@ -4165,7 +4179,7 @@ export function initOpenAI() {
     $('#openai_show_external_models').on('input', function (_event, data) {
         oai_settings.show_external_models = !!$(this).prop('checked');
         if (data?.source !== 'preset' && oai_settings.chat_completion_source === chat_completion_sources.OPENAI) {
-            refreshModelChoices(model_list.length ? model_list : null);
+            refreshModelChoices();
         }
         saveSettingsDebounced();
     });
@@ -4286,8 +4300,9 @@ export function initOpenAI() {
         const value = String($(this).val());
         if (oai_settings[this.id] === value) return;
         oai_settings[this.id] = value;
+        oai_settings.azure_openai_model = '';
         if (data?.source !== 'preset' && oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI) {
-            refreshModelChoices([]);
+            refreshModelChoices(null);
         }
         saveSettingsDebounced();
     });

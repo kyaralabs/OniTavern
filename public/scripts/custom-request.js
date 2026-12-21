@@ -54,6 +54,20 @@ import EventSourceStream from './sse-stream.js';
 
 // #endregion
 
+// A profile can outlive the model behind a deployment. Use the current detection when routing to it.
+function applyAzureDeployment(payload, settings) {
+    if (payload.chat_completion_source !== chat_completion_sources.AZURE_OPENAI) return;
+    payload.azure_base_url ??= settings.azure_base_url;
+    payload.azure_deployment_name ??= settings.azure_deployment_name;
+    payload.azure_api_version ??= settings.azure_api_version;
+    if (
+        payload.azure_base_url === oai_settings.azure_base_url &&
+        payload.azure_deployment_name === oai_settings.azure_deployment_name
+    ) {
+        payload.model = oai_settings.azure_openai_model;
+    }
+}
+
 /**
  * Creates & sends a chat completion request.
  */
@@ -213,12 +227,7 @@ export class ChatCompletionService {
             }
         }
 
-        // Azure routes by deployment, even for a profile request made without a preset.
-        if (requestData.chat_completion_source === chat_completion_sources.AZURE_OPENAI) {
-            requestData.azure_base_url ??= oai_settings.azure_base_url;
-            requestData.azure_deployment_name ??= oai_settings.azure_deployment_name;
-            requestData.azure_api_version ??= oai_settings.azure_api_version;
-        }
+        applyAzureDeployment(requestData, oai_settings);
         return await this.sendRequest(requestData, extractData, signal);
     }
 
@@ -248,6 +257,7 @@ export class ChatCompletionService {
 
         // Build provider-specific parameters for the profile even when the preset belongs to another source.
         settings.chat_completion_source = overridePayload.chat_completion_source ?? settings.chat_completion_source;
+        applyAzureDeployment(overridePayload, settings);
 
         // Ensure api-url is properly applied for all sources that accept it
         [

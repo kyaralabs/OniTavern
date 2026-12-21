@@ -115,38 +115,44 @@ test('Azure detects the model behind a deployment without renaming it', async ({
             chat_completion_source: 'azure_openai',
             azure_base_url: 'https://test.example.com',
             azure_deployment_name: 'production',
+            openai_max_context: 200000,
+            max_context_unlocked: false,
         });
     });
-    await connect(page, 'azure_openai', [{ id: 'gpt-4o' }]);
-    await expect(page.locator('#azure_openai_model')).toHaveValue('gpt-4o');
-    expect(await run(page, '/model')).toBe('gpt-4o');
+    await connect(page, 'azure_openai', [{ id: 'o3' }]);
+    await expect(page.locator('#azure_openai_model')).toHaveValue('o3');
+    expect(await run(page, '/model')).toBe('o3');
     expect(await run(page, '/model quiet=true gpt-4')).toBe('');
     await run(page, '/profile-create Azure');
     const profile = JSON.parse(String(await run(page, '/profile-get Azure')));
-    expect(profile.model).toBe('gpt-4o');
+    expect(profile.model).toBe('o3');
     await expect(page.locator('#azure_deployment_name')).toHaveValue('production');
-    expect(await page.evaluate(async () => (await import('/scripts/openai.js')).getChatCompletionModel())).toBe(
-        'gpt-4o',
-    );
-    await page.route('**/api/backends/chat-completions/generate', (route) =>
-        route.fulfill({ json: { choices: [{ message: { content: 'ok' } }] } }),
-    );
-    const request = page.waitForRequest('**/api/backends/chat-completions/generate');
-    await page.evaluate(async (id) => {
-        const { ConnectionManagerRequestService } = await import('/scripts/extensions/shared.js');
-        await ConnectionManagerRequestService.sendRequest(id, 'test', 20, { includePreset: false });
-    }, profile.id);
-    expect((await request).postDataJSON()).toMatchObject({ azure_deployment_name: 'production', model: 'gpt-4o' });
+    expect(await page.evaluate(async () => (await import('/scripts/openai.js')).getChatCompletionModel())).toBe('o3');
     await page.locator('#azure_deployment_name').evaluate((input) => {
         if (input instanceof HTMLInputElement) input.value = 'staging';
         input.dispatchEvent(new Event('input'));
     });
     expect(await run(page, '/model')).toBe('');
+    await expect(page.locator('#openai_max_context')).toHaveValue('200000');
     await page.route('**/api/backends/chat-completions/status', (route) =>
         route.fulfill({ json: { data: [{ id: 'gpt-4.1' }] } }),
     );
     await page.locator('#api_button_openai').dispatchEvent('click');
     await expect(page.locator('#azure_openai_model')).toHaveValue('gpt-4.1');
+    await page.route('**/api/backends/chat-completions/generate', (route) =>
+        route.fulfill({ json: { choices: [{ message: { content: 'ok' } }] } }),
+    );
+    for (const includePreset of [false, true]) {
+        const request = page.waitForRequest('**/api/backends/chat-completions/generate');
+        await page.evaluate(
+            async ({ id, includePreset }) => {
+                const { ConnectionManagerRequestService } = await import('/scripts/extensions/shared.js');
+                await ConnectionManagerRequestService.sendRequest(id, 'test', 20, { includePreset });
+            },
+            { id: profile.id, includePreset },
+        );
+        expect((await request).postDataJSON()).toMatchObject({ azure_deployment_name: 'staging', model: 'gpt-4.1' });
+    }
     await run(page, '/profile timeout=0 Azure');
     expect(await run(page, '/model')).toBe('gpt-4.1');
     await expect(page.locator('#azure_deployment_name')).toHaveValue('staging');
@@ -177,4 +183,39 @@ test('a stale saved Groq ID falls back to the first live model and uses its adve
     await expect(page.locator('#openai_max_context')).toHaveAttribute('max', '2000000');
     await page.locator('#oai_max_context_unlocked').dispatchEvent('click');
     await expect(page.locator('#openai_max_context')).toHaveAttribute('max', '65536');
+});
+
+test('a profile picks its own proxy’s model even when it sorts second', async ({ page, server }) => {
+    const proxies = ['First', 'Second'].map((name) => ({
+        name,
+        url: 'https://' + name.toLowerCase() + '.invalid',
+        password: '',
+    }));
+    server.changeSettings((s) => {
+        s.auto_connect = false;
+        s.proxies = proxies;
+        s.selected_proxy = proxies[0];
+        Object.assign(s.oai_settings, { chat_completion_source: 'mistralai', bind_preset_to_connection: false });
+    });
+    await page.route('**/api/backends/chat-completions/status', (route) => {
+        const ids =
+            route.request().postDataJSON().reverse_proxy === proxies[0].url ? ['first'] : ['second-a', 'second-z'];
+        return route.fulfill({ json: { data: ids.map((id) => ({ id, capabilities: { completion_chat: true } })) } });
+    });
+    await openApp(page);
+    await page.evaluate(async (proxies) => {
+        const { accountStorage } = await import('/scripts/util/AccountStorage.js');
+        const { getStringHash } = await import('/scripts/utils.js');
+        for (const proxy of proxies) accountStorage.setItem('Proxy_SkipConfirm_' + getStringHash(proxy.url), 'true');
+    }, proxies);
+    const control = page.locator('#model_mistralai_select');
+    await run(page, '/proxy Second');
+    await expect(control).toHaveValue('second-a');
+    await run(page, '/model second-z');
+    await run(page, '/profile-create Alternate');
+    await run(page, '/proxy First');
+    await expect(control).toHaveValue('first');
+    await run(page, '/profile timeout=0 Alternate');
+    await expect(control.locator('option')).toHaveCount(2);
+    expect(await run(page, '/model')).toBe('second-z');
 });

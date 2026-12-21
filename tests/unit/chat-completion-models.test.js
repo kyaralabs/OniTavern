@@ -24,6 +24,9 @@ test('Mistral keeps a pending ID but never falls back to an embedding model', ()
     expect(result.id).toBe('large');
     expect(result.choices.map((choice) => choice.id)).toEqual(['large']);
     expect(settings.mistralai_model).toBe('embed');
+    const empty = modelSelection(settings, [data[0]], {}, '');
+    expect(empty.choices).toEqual([]);
+    expect(empty.id).toBe('');
 });
 
 test('Google keeps offline choices and live limits without adding a duplicate', () => {

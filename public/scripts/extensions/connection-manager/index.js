@@ -59,8 +59,8 @@ const CC_COMMANDS = [
     // Do not fix; CC needs to set the API twice because it could be overridden by the preset
     'api',
     'api-url',
-    'model',
     'proxy',
+    'model',
     'stop-strings',
     'start-reply-with',
     'reasoning-template',
