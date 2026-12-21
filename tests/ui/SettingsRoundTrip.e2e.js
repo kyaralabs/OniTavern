@@ -37,7 +37,10 @@ test('migrating and updating a legacy preset keeps sampling values and extra fie
 test('saving over another preset keeps its extra fields and the edited prompt', async ({ page, server }) => {
     const folder = path.join(server.userDir, 'OpenAI Settings');
     for (const name of ['First', 'Second']) {
-        fs.writeFileSync(path.join(folder, name + '.json'), JSON.stringify({ main_prompt: 'Old', extra: name }));
+        fs.writeFileSync(
+            path.join(folder, name + '.json'),
+            JSON.stringify({ main_prompt: 'Old', extra: name, prompts: [{ identifier: 'custom', content: 'Keep' }] }),
+        );
     }
     server.changeSettings((settings) => {
         settings.oai_settings.preset_settings_openai = 'First';

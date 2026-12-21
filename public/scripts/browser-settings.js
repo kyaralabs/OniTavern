@@ -25,8 +25,12 @@ export function migratePromptFields(settings, defaultPrompts) {
         const key = identifier + '_prompt';
         if (!settings[key]) continue;
         if (!settings.prompts?.length) settings.prompts = structuredClone(defaultPrompts);
-        const prompt = settings.prompts.find((item) => item?.identifier === identifier);
-        if (!prompt) continue;
+        let prompt = settings.prompts.find((item) => item?.identifier === identifier);
+        if (!prompt) {
+            // A partially migrated preset can already have custom prompts but no slot for this field.
+            prompt = structuredClone(defaultPrompts.find((item) => item.identifier === identifier));
+            settings.prompts.push(prompt);
+        }
         prompt.content = settings[key];
         delete settings[key];
         changed = true;
