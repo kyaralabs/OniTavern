@@ -28,12 +28,12 @@ import {
     importEmbeddedWorldInfo,
     checkEmbeddedWorld,
     setWorldInfoButtonClass,
-    wi_anchor_position,
     world_info_include_names,
     initWorldInfo,
     charUpdatePrimaryWorld,
     charSetAuxWorlds,
 } from './scripts/world-info.js';
+import { wi_anchor_position } from './scripts/world-info-prompt.js';
 
 import {
     groups,
@@ -201,20 +201,13 @@ import {
     setFloatingPrompt,
     shouldWIAddPrompt,
 } from './scripts/authors-note.js';
-import { registerPromptManagerMigration } from './scripts/PromptManager.js';
+import { chatCompletionDefaultPrompts } from './scripts/PromptManager.js';
 import { getRegexedString, regex_placement } from './scripts/extensions/regex/engine.js';
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { openPopout } from './scripts/popout.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
-import {
-    removeLogitBias,
-    migrateMovingUISettings,
-    migrateSpeechRecognitionSettings,
-    migrateTranslationSettings,
-    migrateTtsProvider,
-} from './scripts/removed-sources.js';
-import { migrateRemovedApis } from './scripts/removed-apis.js';
+import { fetchSettings, readSettings, serializeSettings } from './scripts/browser-settings.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import { getTokenCount, tokenFactor } from './scripts/tokenizers.js';
 import {
@@ -750,7 +743,6 @@ async function firstLoadInit() {
         overlayContent: initLoaderOverlay,
     });
 
-    registerPromptManagerMigration();
     initDomHandlers();
     initStandaloneMode();
     initLibraryShims();
@@ -7143,22 +7135,17 @@ function reloadLoop() {
 //MARK: getSettings()
 ///////////////////////////////////////////
 export async function getSettings(initLoaderHandle = null) {
-    const response = await fetch('/api/settings/get', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({}),
-        cache: 'no-cache',
-    });
-
-    if (!response.ok) {
+    const data = await fetchSettings(getRequestHeaders());
+    if (!data) {
         reloadLoop();
         toastr.error(t`Settings could not be loaded after multiple attempts. Please try again later.`);
         throw new Error('Error getting settings');
     }
 
-    const data = await response.json();
-    if (data.result != 'file not find' && data.settings) {
-        settings = JSON.parse(data.settings);
+    if (data.settings) {
+        const loaded = readSettings(data, chatCompletionDefaultPrompts.prompts);
+        const { notices } = loaded;
+        settings = loaded.settings;
         if (settings.username !== undefined && settings.username !== '') {
             name1 = settings.username;
             $('#your_name').text(name1);
@@ -7168,24 +7155,14 @@ export async function getSettings(initLoaderHandle = null) {
         await setUserControls(data.enable_accounts);
         setRequestCompressionConfig(data.request_compression);
 
-        // Move settings off APIs that are no longer supported
-        const removedApiMigration = migrateRemovedApis(settings);
-
-        // Allow subscribers to mutate settings
-        await eventSource.emit(event_types.SETTINGS_LOADED_BEFORE, settings);
-
-        swipes = settings.swipes !== undefined ? !!settings.swipes : true; // enable swipes by default
+        swipes = loaded.swipes;
         $('#swipes-checkbox').prop('checked', swipes); /// swipecode
         refreshSwipeButtons();
 
         // OpenAI
-        const bias = removeLogitBias(settings.oai_settings ?? settings);
-        const hadPadding = Object.hasOwn(settings.power_user ?? {}, 'token_padding');
-        if (hadPadding) delete settings.power_user.token_padding;
-        loadOpenAISettings(data, settings.oai_settings ?? settings);
+        loadOpenAISettings(data.openai_setting_names, loaded.presets, loaded.chatCompletion);
 
         // Load power user settings
-        const layout = migrateMovingUISettings(settings.power_user ?? {});
         await loadPowerUserSettings(settings, data);
 
         // Apply theme toggles from power user settings
@@ -7200,16 +7177,10 @@ export async function getSettings(initLoaderHandle = null) {
         // Load proxy presets
         loadProxyPresets(settings);
 
-        // Allow subscribers to mutate settings
-        await eventSource.emit(event_types.SETTINGS_LOADED_AFTER, settings);
-
         showChatCompletionSettings();
 
-        if (removedApiMigration.changed) {
-            for (const notice of removedApiMigration.notices) {
-                toastr.info(translate(notice), t`API switched`, { timeOut: 15000, extendedTimeOut: 30000 });
-            }
-            saveSettingsDebounced();
+        for (const notice of notices.api) {
+            toastr.info(translate(notice), t`API switched`, { timeOut: 15000, extendedTimeOut: 30000 });
         }
 
         //Load User's Name and Avatar
@@ -7220,7 +7191,7 @@ export async function getSettings(initLoaderHandle = null) {
         active_character = settings.active_character;
         active_group = settings.active_group;
 
-        setWorldInfoSettings(settings.world_info_settings ?? settings, data);
+        setWorldInfoSettings(loaded.worldInfo, data);
 
         selected_button = settings.selected_button;
 
@@ -7228,8 +7199,7 @@ export async function getSettings(initLoaderHandle = null) {
         // power_user.experimental_macro_engine
         initMacros();
 
-        const savedExtensions = settings.extension_settings ?? {};
-        const tts = migrateTtsProvider(savedExtensions.tts ?? {});
+        const { tts } = notices;
         if (tts.notice) {
             eventSource.once(event_types.APP_READY, () => {
                 toastr.info(
@@ -7239,23 +7209,21 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        const speech = migrateSpeechRecognitionSettings(savedExtensions);
-        if (speech.notice) {
+        if (notices.speech) {
             toastr.info(
                 t`Speech recognition is no longer available. Transcribe audio separately and paste the text into chat.`,
                 t`Speech recognition removed`,
                 { timeOut: 15000 },
             );
         }
-        const translation = migrateTranslationSettings(savedExtensions);
-        if (translation.notice) {
+        if (notices.translation) {
             toastr.info(
                 t`Chat Translation was removed. Messages are now sent and shown as written. You can ask the chat model to reply in your language.`,
                 t`Automatic translation stopped`,
                 { timeOut: 15000 },
             );
         }
-        if (bias.notice) {
+        if (notices.bias) {
             eventSource.once(event_types.APP_READY, () => {
                 toastr.info(
                     t`Logit bias was removed. Use prompt instructions, regex scripts or your server's banned strings instead.`,
@@ -7264,7 +7232,7 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        if (layout.notice) {
+        if (notices.layout) {
             eventSource.once(event_types.APP_READY, () => {
                 toastr.info(
                     t`MovingUI was removed. Panels and the character sprite are back in their default positions and sizes.`,
@@ -7273,7 +7241,7 @@ export async function getSettings(initLoaderHandle = null) {
                 );
             });
         }
-        if (tts.changed || speech.changed || translation.changed || layout.changed || bias.changed || hadPadding) {
+        if (loaded.changed) {
             saveSettingsDebounced();
         }
 
@@ -7333,27 +7301,27 @@ export async function saveSettings(loopCounter = 0) {
         TempResponseLength.restore();
     }
 
-    const payload = {
-        firstRun: firstRun,
+    const payload = serializeSettings(settings, {
+        firstRun,
         accountStorage: accountStorage.getState(),
-        currentVersion: currentVersion,
+        currentVersion,
         username: name1,
-        active_character: active_character,
-        active_group: active_group,
-        user_avatar: user_avatar,
+        active_character,
+        active_group,
+        user_avatar,
         // Always 'openai'. Saved so that removed-apis.js and the server's secret clean-up see these settings as migrated.
-        main_api: main_api,
+        main_api,
         world_info_settings: getWorldInfoSettings(),
-        swipes: swipes,
-        power_user: power_user,
-        extension_settings: extension_settings,
-        tags: tags,
-        tag_map: tag_map,
-        oai_settings: oai_settings,
+        swipes,
+        power_user,
+        extension_settings,
+        tags,
+        tag_map,
+        oai_settings,
         background: background_settings,
-        proxies: proxies,
-        selected_proxy: selected_proxy,
-    };
+        proxies,
+        selected_proxy,
+    });
 
     try {
         const saveSettingsRequest = await compressRequest({

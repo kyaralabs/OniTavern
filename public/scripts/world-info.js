@@ -1,4 +1,12 @@
+import { fetchSettings } from './browser-settings.js';
 import { Fuse } from '../lib.js';
+import {
+    addWorldInfoToAuthorsNote,
+    buildWorldInfoPrompt,
+    byWorldInfoOrder,
+    DEFAULT_DEPTH,
+    world_info_position,
+} from './world-info-prompt.js';
 
 import {
     saveSettings,
@@ -149,7 +157,6 @@ const saveSettingsDebounced = debounce(() => {
     Object.assign(world_info, { globalSelect: selected_world_info });
     saveSettings();
 }, debounce_timeout.relaxed);
-const sortFn = (a, b) => b.order - a.order;
 let updateEditor = (navigation, flashOnNav = true) => {
     console.debug('Triggered WI navigation', navigation, flashOnNav);
 };
@@ -159,7 +166,6 @@ export const worldInfoFilter = new FilterHelper(() => updateEditor());
 export const SORT_ORDER_KEY = 'world_info_sort_order';
 export const METADATA_KEY = 'world_info';
 
-export const DEFAULT_DEPTH = 4;
 export const DEFAULT_WEIGHT = 100;
 export const MAX_SCAN_DEPTH = 1000;
 const MAX_COMMENT_LENGTH = 100;
@@ -213,30 +219,6 @@ const KNOWN_DECORATORS = ['@@activate', '@@dont_activate'];
 /**
  * @typedef TimedEffectType Type of timed effect
  * @type {'sticky'|'cooldown'|'delay'}
- */
-
-/**
- * @typedef {object} WIPromptResult
- * @property {string} worldInfoString - Complete world info string
- * @property {string} worldInfoBefore - World info that goes before the prompt
- * @property {string} worldInfoAfter - World info that goes after the prompt
- * @property {Array} worldInfoExamples - Array of example entries
- * @property {Array} worldInfoDepth - Array of depth entries
- * @property {Array} anBefore - Array of entries before Author's Note
- * @property {Array} anAfter - Array of entries after Author's Note
- * @property {{[key: string]: string[]}} outletEntries - Array of entries to be added to an outlet
- */
-
-/**
- * @typedef {object} WIActivated
- * @property {string} worldInfoBefore The world info before the chat.
- * @property {string} worldInfoAfter The world info after the chat.
- * @property {any[]} EMEntries The entries for examples.
- * @property {any[]} WIDepthEntries The depth entries.
- * @property {any[]} ANBeforeEntries The entries before Author's Note.
- * @property {any[]} ANAfterEntries The entries after Author's Note.
- * @property {{[key: string]: string[]}} outletEntries - Array of entries to be added to an outlet
- * @property {Set<any>} allActivatedEntries All entries.
  */
 
 /**
@@ -927,22 +909,6 @@ export function updateWorldInfoSettings(settings, activeWorldInfo) {
     saveSettingsDebounced();
 }
 
-export const world_info_position = {
-    before: 0,
-    after: 1,
-    ANTop: 2,
-    ANBottom: 3,
-    atDepth: 4,
-    EMTop: 5,
-    EMBottom: 6,
-    outlet: 7,
-};
-
-export const wi_anchor_position = {
-    before: 0,
-    after: 1,
-};
-
 /**
  * The cache of all world info data that was loaded from the backend.
  *
@@ -955,35 +921,6 @@ export const wi_anchor_position = {
  * @type {StructuredCloneMap<string,object>}
  * */
 export const worldInfoCache = new StructuredCloneMap({ cloneOnGet: true, cloneOnSet: false });
-
-/**
- * Gets the world info based on chat messages.
- * @param {string[]} chat - The chat messages to scan, in reverse order.
- * @param {number} maxContext - The maximum context size of the generation.
- * @param {boolean} isDryRun - If true, the function will not emit any events.
- * @param {WIGlobalScanData} globalScanData Chat independent context to be scanned
- * @returns {Promise<WIPromptResult>} The world info string and depth.
- */
-export async function getWorldInfoPrompt(chat, maxContext, isDryRun, globalScanData) {
-    const activatedWorldInfo = await checkWorldInfo(chat, maxContext, isDryRun, globalScanData);
-    const { worldInfoBefore, worldInfoAfter } = activatedWorldInfo;
-
-    if (!isDryRun && activatedWorldInfo.allActivatedEntries && activatedWorldInfo.allActivatedEntries.size > 0) {
-        const arg = Array.from(activatedWorldInfo.allActivatedEntries.values());
-        await eventSource.emit(event_types.WORLD_INFO_ACTIVATED, arg);
-    }
-
-    return {
-        worldInfoString: worldInfoBefore + worldInfoAfter,
-        worldInfoBefore,
-        worldInfoAfter,
-        worldInfoExamples: activatedWorldInfo.EMEntries ?? [],
-        worldInfoDepth: activatedWorldInfo.WIDepthEntries ?? [],
-        anBefore: activatedWorldInfo.ANBeforeEntries ?? [],
-        anAfter: activatedWorldInfo.ANAfterEntries ?? [],
-        outletEntries: activatedWorldInfo.outletEntries ?? {},
-    };
-}
 
 export function setWorldInfoSettings(settings, data) {
     if (settings.world_info_depth !== undefined) world_info_depth = Number(settings.world_info_depth);
@@ -2218,14 +2155,8 @@ export async function loadWorldInfo(name) {
 }
 
 export async function updateWorldInfoList() {
-    const result = await fetch('/api/settings/get', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({}),
-    });
-
-    if (result.ok) {
-        const data = await result.json();
+    const data = await fetchSettings(getRequestHeaders());
+    if (data) {
         const editorSelected = String($('#world_editor_select').find(':selected').text());
         world_names = data.world_names?.length ? data.world_names : [];
         $('#world_info').find('option[value!=""]').remove();
@@ -5045,13 +4976,13 @@ export async function getSortedEntries() {
 
         switch (Number(world_info_character_strategy)) {
             case world_info_insertion_strategy.evenly:
-                entries = [...globalLore, ...characterLore].sort(sortFn);
+                entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
                 break;
             case world_info_insertion_strategy.character_first:
-                entries = [...characterLore.sort(sortFn), ...globalLore.sort(sortFn)];
+                entries = [...characterLore.sort(byWorldInfoOrder), ...globalLore.sort(byWorldInfoOrder)];
                 break;
             case world_info_insertion_strategy.global_first:
-                entries = [...globalLore.sort(sortFn), ...characterLore.sort(sortFn)];
+                entries = [...globalLore.sort(byWorldInfoOrder), ...characterLore.sort(byWorldInfoOrder)];
                 break;
             default:
                 console.error(
@@ -5059,12 +4990,12 @@ export async function getSortedEntries() {
                     world_info_character_strategy,
                     'defaulting to evenly',
                 );
-                entries = [...globalLore, ...characterLore].sort(sortFn);
+                entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
                 break;
         }
 
         // Chat lore always goes first, then persona lore, then the rest
-        entries = [...chatLore.sort(sortFn), ...personaLore.sort(sortFn), ...entries];
+        entries = [...chatLore.sort(byWorldInfoOrder), ...personaLore.sort(byWorldInfoOrder), ...entries];
 
         // Calculate hash and parse decorators. Split maps to preserve old hashes.
         entries = entries
@@ -5149,10 +5080,8 @@ function parseDecorators(content) {
  * @param {number} maxContext The maximum context size of the generation.
  * @param {boolean} isDryRun Whether to perform a dry run.
  * @param {WIGlobalScanData} globalScanData Chat independent context to be scanned
- * @returns {Promise<WIActivated>} The world info activated.
  */
-//MARK: checkWorldInfo
-export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData = defaultGlobalScanData) {
+export async function getWorldInfoPrompt(chat, maxContext, isDryRun, globalScanData = defaultGlobalScanData) {
     const context = getContext();
     const buffer = new WorldInfoBuffer(chat, globalScanData);
 
@@ -5197,16 +5126,7 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
     timedEffects.checkTimedEffects();
 
     if (sortedEntries.length === 0) {
-        return {
-            worldInfoBefore: '',
-            worldInfoAfter: '',
-            WIDepthEntries: [],
-            EMEntries: [],
-            ANBeforeEntries: [],
-            ANAfterEntries: [],
-            outletEntries: {},
-            allActivatedEntries: new Set(),
-        };
+        return buildWorldInfoPrompt([], extension_prompt_roles.SYSTEM);
     }
 
     /** @type {number[]} Represents the delay levels for entries that are delayed until recursion */
@@ -5696,96 +5616,16 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
 
     console.debug('[WI] --- BUILDING PROMPT ---');
 
-    // Forward-sorted list of entries for joining
-    const WIBeforeEntries = [];
-    const WIAfterEntries = [];
-    const EMEntries = [];
-    const ANTopEntries = [];
-    const ANBottomEntries = [];
-    const WIDepthEntries = [];
-    /** @type {{[key: string]: string[]}} */
-    const WIOutletEntries = {};
-
-    // Appends from insertion order 999 to 1. Use unshift for this purpose
-    // TODO (kingbri): Change to use WI Anchor positioning instead of separate top/bottom arrays
-    [...allActivatedEntries.values()].sort(sortFn).forEach((entry) => {
-        const regexDepth = entry.position === world_info_position.atDepth ? (entry.depth ?? DEFAULT_DEPTH) : null;
-        const content = getRegexedString(entry.content, regex_placement.WORLD_INFO, {
-            depth: regexDepth,
-            isMarkdown: false,
-            isPrompt: true,
-        });
-
-        if (!content) {
-            console.debug(`[WI] Entry ${entry.uid}`, 'skipped adding to prompt due to empty content', entry);
-            return;
-        }
-
-        switch (entry.position) {
-            case world_info_position.before:
-                WIBeforeEntries.unshift(content);
-                break;
-            case world_info_position.after:
-                WIAfterEntries.unshift(content);
-                break;
-            case world_info_position.EMTop:
-                EMEntries.unshift({ position: wi_anchor_position.before, content: content });
-                break;
-            case world_info_position.EMBottom:
-                EMEntries.unshift({ position: wi_anchor_position.after, content: content });
-                break;
-            case world_info_position.ANTop:
-                ANTopEntries.unshift(content);
-                break;
-            case world_info_position.ANBottom:
-                ANBottomEntries.unshift(content);
-                break;
-            case world_info_position.atDepth: {
-                const existingDepthIndex = WIDepthEntries.findIndex(
-                    (e) =>
-                        e.depth === (entry.depth ?? DEFAULT_DEPTH) &&
-                        e.role === (entry.role ?? extension_prompt_roles.SYSTEM),
-                );
-                if (existingDepthIndex !== -1) {
-                    WIDepthEntries[existingDepthIndex].entries.unshift(content);
-                } else {
-                    WIDepthEntries.push({
-                        depth: entry.depth,
-                        entries: [content],
-                        role: entry.role ?? extension_prompt_roles.SYSTEM,
-                    });
-                }
-                break;
-            }
-            case world_info_position.outlet: {
-                if (!entry.outletName) {
-                    console.warn(`[WI] Entry ${entry.uid} has position 'outlet' but no outlet name. Skipping.`);
-                    break;
-                }
-                if (Array.isArray(WIOutletEntries[entry.outletName])) {
-                    WIOutletEntries[entry.outletName].push(content);
-                } else {
-                    WIOutletEntries[entry.outletName] = [content];
-                }
-                break;
-            }
-            default:
-                break;
-        }
-    });
-
-    const worldInfoBefore = WIBeforeEntries.length ? WIBeforeEntries.join('\n') : '';
-    const worldInfoAfter = WIAfterEntries.length ? WIAfterEntries.join('\n') : '';
+    const activated = Array.from(allActivatedEntries.values());
+    const prompt = buildWorldInfoPrompt(activated, extension_prompt_roles.SYSTEM, (text, depth) =>
+        getRegexedString(text, regex_placement.WORLD_INFO, { depth, isMarkdown: false, isPrompt: true }),
+    );
 
     if (shouldWIAddPrompt) {
         const originalAN = context.extensionPrompts[NOTE_MODULE_NAME].value;
-        const ANWithWI = `${ANTopEntries.join('\n')}\n${originalAN}\n${ANBottomEntries.join('\n')}`.replace(
-            /(^\n)|(\n$)/g,
-            '',
-        );
         context.setExtensionPrompt(
             NOTE_MODULE_NAME,
-            ANWithWI,
+            addWorldInfoToAuthorsNote(originalAN, prompt),
             chat_metadata[metadata_keys.position],
             chat_metadata[metadata_keys.depth],
             extension_settings.note.allowWIScan,
@@ -5793,26 +5633,20 @@ export async function checkWorldInfo(chat, maxContext, isDryRun, globalScanData 
         );
     }
 
-    timedEffects.setTimedEffects(Array.from(allActivatedEntries.values()));
+    timedEffects.setTimedEffects(activated);
     buffer.resetExternalEffects();
     timedEffects.cleanUp();
 
     console.log(
         `[WI] ${isDryRun ? 'Hypothetically adding' : 'Adding'} ${allActivatedEntries.size} entries to prompt`,
-        Array.from(allActivatedEntries.values()),
+        activated,
     );
     console.debug(`[WI] --- DONE${isDryRun ? ' (DRY RUN)' : ''} ---`);
 
-    return {
-        worldInfoBefore,
-        worldInfoAfter,
-        EMEntries,
-        WIDepthEntries,
-        ANBeforeEntries: ANTopEntries,
-        ANAfterEntries: ANBottomEntries,
-        outletEntries: WIOutletEntries,
-        allActivatedEntries: new Set(allActivatedEntries.values()),
-    };
+    if (!isDryRun && activated.length > 0) {
+        await eventSource.emit(event_types.WORLD_INFO_ACTIVATED, [...new Set(activated)]);
+    }
+    return prompt;
 }
 
 /**
@@ -5996,7 +5830,7 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
         }
 
         // Check for group prio
-        const prios = group.filter((x) => x.groupOverride).sort(sortFn);
+        const prios = group.filter((x) => x.groupOverride).sort(byWorldInfoOrder);
         if (prios.length) {
             console.debug(
                 `[WI] Entry ${prios[0].uid}`,

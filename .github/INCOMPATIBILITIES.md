@@ -283,6 +283,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Data and settings
 
+- Saving settings or updating a Chat Completion preset or reasoning template keeps unrecognized fields. When loading a SillyTavern 1.9 Chat Completion preset, the browser moves the old prompt text into the prompt list and keeps the original sampling values. If an earlier save already dropped those fields, import the original preset again.
+
 - Importing a UI theme adds it to the list and keeps the selected theme active. Select the imported theme to use it. SillyTavern could save the imported name as active while still displaying the previous theme.
 
 - Exporting a character or saving text without an avatar upload keeps the line endings of unchanged fields in the saved card and the JSON or PNG export. SillyTavern converted them to CRLF. Edited fields use LF. Scripts reading cards should accept both LF and CRLF.

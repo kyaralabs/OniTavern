@@ -40,44 +40,6 @@ export const INJECTION_POSITION = {
 };
 
 /**
- * Register migrations for the prompt manager when settings are loaded or an Open AI preset is loaded.
- */
-const registerPromptManagerMigration = () => {
-    const migrate = (settings, savePreset = null, presetName = null) => {
-        if ('Default' === presetName) return;
-
-        if (settings.main_prompt || settings.nsfw_prompt || settings.jailbreak_prompt) {
-            console.log('Running prompt manager configuration migration');
-            if (settings.prompts === undefined || settings.prompts.length === 0)
-                settings.prompts = structuredClone(chatCompletionDefaultPrompts.prompts);
-
-            const findPrompt = (identifier) => settings.prompts.find((prompt) => identifier === prompt.identifier);
-            if (settings.main_prompt) {
-                findPrompt('main').content = settings.main_prompt;
-                delete settings.main_prompt;
-            }
-
-            if (settings.nsfw_prompt) {
-                findPrompt('nsfw').content = settings.nsfw_prompt;
-                delete settings.nsfw_prompt;
-            }
-
-            if (settings.jailbreak_prompt) {
-                findPrompt('jailbreak').content = settings.jailbreak_prompt;
-                delete settings.jailbreak_prompt;
-            }
-
-            if (savePreset && presetName) savePreset(presetName, settings, false);
-        }
-    };
-
-    eventSource.on(event_types.SETTINGS_LOADED_BEFORE, (settings) => migrate(settings));
-    eventSource.on(event_types.OAI_PRESET_CHANGED_BEFORE, (event) =>
-        migrate(event.preset, event.savePreset, event.presetName),
-    );
-};
-
-/**
  * Represents a prompt.
  */
 class Prompt {
@@ -2349,10 +2311,4 @@ const promptManagerDefaultPromptOrder = [
     },
 ];
 
-export {
-    PromptManager,
-    registerPromptManagerMigration,
-    chatCompletionDefaultPrompts,
-    promptManagerDefaultPromptOrders,
-    Prompt,
-};
+export { PromptManager, chatCompletionDefaultPrompts, promptManagerDefaultPromptOrders, Prompt };
