@@ -375,10 +375,11 @@ function replacesOfflineModels(source) {
     return source === sources.GROQ || source === sources.MOONSHOT;
 }
 
-/** Before status arrives, Groq and Moonshot can replace even a listed offline model's limits. */
+/** Groq, Moonshot and Google AI Studio can report different limits even for a listed offline model. */
 export function needsModelStatus(source, id) {
     if (source === sources.CUSTOM || (source === sources.OPENROUTER && id === OPENROUTER_WEBSITE)) return false;
-    return replacesOfflineModels(source) || !offlineModels(source).some((choice) => choice.id === id);
+    if (replacesOfflineModels(source) || source === sources.MAKERSUITE) return true;
+    return !offlineModels(source).some((choice) => choice.id === id);
 }
 
 /**
