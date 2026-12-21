@@ -100,3 +100,32 @@ test('imports a BYAF chat with only character replies and dates its greeting fro
     expect(greeting).toMatchObject({ mes: 'Fish?', send_date: createdAt });
     expect(reply).toMatchObject({ mes: 'No fish.', is_user: false, send_date: createdAt });
 });
+
+test.each([
+    ['2025-01-01T11:00:00.123456+01:00', '2025-01-01T11:00:00.123456+01:00'],
+    ['1735725600000', 1735725600000],
+    [' 1735725600000.5 ', 1735725600000.5],
+    [0, 0],
+    [' ', null],
+    ['2025-02-30T10:00:00Z', null],
+    [1e20, null],
+])('imports BYAF creation date %j consistently for the greeting and both speakers', (createdAt, expected) => {
+    const chat = ByafParser.getChatFromScenario(
+        {
+            firstMessages: [{ text: 'Fish?' }],
+            messages: [
+                { type: 'human', createdAt, text: 'No fish.' },
+                { type: 'ai', outputs: [{ createdAt, activeTimestamp: '2025-01-01T10:00:30Z', text: 'Oh.' }] },
+            ],
+        },
+        'Ivy',
+        'Pip',
+        [],
+    );
+
+    const dates = chat
+        .split('\n')
+        .slice(1)
+        .map((line) => JSON.parse(line).send_date);
+    expect(dates).toEqual([expected, expected, expected]);
+});

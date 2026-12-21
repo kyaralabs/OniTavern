@@ -1,6 +1,7 @@
 import { promises as fsPromises } from 'node:fs';
 import path from 'node:path';
 import urlJoin from 'url-join';
+import { z } from 'zod';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { extractFileFromZipBuffer } from './util.ts';
 import type { CharacterBook, TavernCardV2 } from './types/spec-v2.ts';
@@ -20,7 +21,7 @@ type ByafCharacter = {
     images: { path: string; label: string }[];
 };
 
-type ByafMessage = { createdAt: string; text: string };
+type ByafMessage = { createdAt: string | number; text: string };
 type ByafHumanMessage = ByafMessage & { type: 'human' };
 type ByafAiMessage = { type: 'ai'; outputs: (ByafMessage & { activeTimestamp: string })[] };
 
@@ -47,6 +48,17 @@ export type ByafScenario = {
 
 type ByafChatBackground = { name: string; data: Buffer; paths: string[] };
 type ByafImage = { filename: string; image: Buffer; label: string };
+
+const isoDate = z.union([z.iso.datetime({ offset: true, local: true }), z.iso.date()]);
+
+function messageDate(value: unknown): string | number | null {
+    if (typeof value === 'string') {
+        if (isoDate.safeParse(value).success) return value;
+        if (!value.trim()) return null;
+        value = Number(value);
+    }
+    return typeof value === 'number' && Number.isFinite(new Date(value).getTime()) ? value : null;
+}
 
 /**
  * A parser for BYAF (Backyard Archive Format) files.
@@ -386,12 +398,17 @@ export class ByafParser {
                 : messages?.length === 0
                   ? new Date().toISOString()
                   : characterMessages?.[0]?.outputs[0]?.createdAt;
-            chat.push({ name: characterName, is_user: false, send_date: chatStartDate, mes: greeting });
+            chat.push({ name: characterName, is_user: false, send_date: messageDate(chatStartDate), mes: greeting });
         }
 
         function appendMessage(message: ByafHumanMessage | ByafAiMessage) {
             if (message.type === 'human') {
-                chat.push({ name: userName, is_user: true, send_date: Number(message.createdAt), mes: message.text });
+                chat.push({
+                    name: userName,
+                    is_user: true,
+                    send_date: messageDate(message.createdAt),
+                    mes: message.text,
+                });
                 return;
             }
 
@@ -402,9 +419,7 @@ export class ByafParser {
             chat.push({
                 name: characterName,
                 is_user: false,
-                // Keep the existing numeric conversion for previously importable chats.
-                // For AI-only chats, keep the output timestamp, which can be an ISO string.
-                send_date: datedMessage ? Number(newest.createdAt) : newest.createdAt,
+                send_date: messageDate(newest.createdAt),
                 mes: newest.text,
                 swipes,
                 swipe_id: swipes.indexOf(newest.text),

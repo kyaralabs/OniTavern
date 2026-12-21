@@ -21,6 +21,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 
+// POST /api/characters/import writes these dates to disk only. Sal chose to keep the ISO
+// creation times that the reference lost to Number() in Pip.byaf's mixed chat.
+export const PIP_CHAT_DATES = {
+    reference: [null, null],
+    candidate: ['2025-01-01T10:00:00.000Z', '2025-01-01T10:00:09.000Z'],
+};
+
 // Leave these unset in the route probes. Only null entries may differ in the reference response.
 export const RETIRED_SECRET_KEYS = [
     'api_key_azure_tts',
