@@ -16,15 +16,6 @@ const CHARX_BACKGROUND_TYPES = new Set(['background']);
 // ZIP local file header signature: PK\x03\x04
 const ZIP_SIGNATURE = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 
-/**
- * Find ZIP data start (handles SFX/self-extracting archives).
- * @returns Data starting at ZIP signature, or original if not found
- */
-function findZipStart(data: ArrayBuffer): ArrayBuffer {
-    const index = Buffer.from(data).indexOf(ZIP_SIGNATURE);
-    return index > 0 ? data.slice(index) : data;
-}
-
 type CharXAsset = {
     /** Asset type (emotion, expression, background, etc.) */
     type: string;
@@ -50,11 +41,12 @@ type CharXCard = {
 };
 
 export class CharXParser {
-    readonly #data: ArrayBuffer;
+    readonly #data: Buffer;
 
-    constructor(data: ArrayBuffer) {
-        // Handle SFX (self-extracting) ZIP archives by finding the actual ZIP start
-        this.#data = findZipStart(data);
+    constructor(data: Buffer) {
+        // Self-extracting archives have a prefix before the first ZIP header.
+        const start = data.indexOf(ZIP_SIGNATURE);
+        this.#data = start > 0 ? data.subarray(start) : data;
     }
 
     /** Parse the CharX archive and extract card data and assets. */
@@ -76,12 +68,9 @@ export class CharXParser {
         const iconAsset = this.pickCharXIconAsset(embeddedAssets);
         const auxiliaryAssets = this.mapCharXAssetsForStorage(embeddedAssets);
 
-        const archivePaths = new Set<string>();
-        if (iconAsset) archivePaths.add(iconAsset.zipPath);
-        for (const asset of auxiliaryAssets) archivePaths.add(asset.zipPath);
-        const extractedBuffers = archivePaths.size
-            ? await extractFilesFromZipBuffer(this.#data, [...archivePaths])
-            : new Map<string, Buffer>();
+        const archivePaths = auxiliaryAssets.map((asset) => asset.zipPath);
+        if (iconAsset) archivePaths.push(iconAsset.zipPath);
+        const extractedBuffers = await extractFilesFromZipBuffer(this.#data, archivePaths);
         const avatar = (iconAsset && extractedBuffers.get(iconAsset.zipPath)) || DEFAULT_AVATAR_PATH;
 
         return { card, avatar, auxiliaryAssets, extractedBuffers };

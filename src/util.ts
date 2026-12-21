@@ -4,7 +4,6 @@ import process from 'node:process';
 import { pipeline } from 'node:stream';
 import { Buffer } from 'node:buffer';
 import os from 'node:os';
-import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 
 import yaml from 'yaml';
@@ -174,65 +173,39 @@ export function formatBytes(numBytes: number): string {
     return bytes.format(numBytes) ?? '';
 }
 
-/**
- * Extracts a file with given extension from an ArrayBuffer containing a ZIP archive.
- * @returns Buffer containing the extracted file. Null if the file was not found.
- */
-export async function extractFileFromZipBuffer(
-    archiveBuffer: ArrayBufferLike,
-    fileExtension: string,
-): Promise<Buffer | null> {
-    return await new Promise((resolve) => {
-        try {
-            yauzl.fromBuffer(Buffer.from(archiveBuffer), { lazyEntries: true }, (err, zipfile) => {
-                if (err) {
-                    console.warn(`Error opening ZIP file: ${err.message}`);
-                    return resolve(null);
-                }
-
-                zipfile.readEntry();
-
-                zipfile.on('entry', (entry: yauzl.Entry) => {
-                    if (entry.fileName.endsWith(fileExtension) && !entry.fileName.startsWith('__MACOSX')) {
-                        zipfile.openReadStream(entry, (err, readStream) => {
-                            if (err) {
-                                console.warn(`Error opening read stream: ${err.message}`);
-                                return zipfile.readEntry();
-                            } else {
-                                const chunks: Buffer[] = [];
-                                readStream.on('data', (chunk: Buffer) => {
-                                    chunks.push(chunk);
-                                });
-
-                                readStream.on('end', () => {
-                                    const buffer = Buffer.concat(chunks);
-                                    resolve(buffer);
-                                    zipfile.readEntry(); // Continue to the next entry
-                                });
-
-                                readStream.on('error', (err) => {
-                                    console.warn(`Error reading stream: ${err.message}`);
-                                    zipfile.readEntry();
-                                });
-                            }
-                        });
-                    } else {
-                        zipfile.readEntry();
-                    }
-                });
-
-                zipfile.on('error', (err) => {
-                    console.warn('ZIP processing error', err);
-                    resolve(null);
-                });
-
-                zipfile.on('end', () => resolve(null));
-            });
-        } catch (error) {
-            console.warn('Failed to process ZIP buffer', error);
-            resolve(null);
-        }
+/** Read matching card files in archive order. A bad entry need not prevent a later match. */
+async function* readZipFiles(archive: Buffer, select: (name: string) => string | null) {
+    const zip = await yauzl.fromBufferPromise(archive).catch((error: Error) => {
+        console.warn(`Error opening ZIP file: ${error.message}`);
     });
+    if (!zip) return;
+
+    try {
+        for await (const entry of zip.eachEntry()) {
+            const name = select(entry.fileName);
+            if (!name) continue;
+
+            const stream = await zip.openReadStreamPromise(entry).catch((error: Error) => {
+                console.warn(`Error opening read stream: ${error.message}`);
+            });
+            if (!stream) continue;
+
+            try {
+                yield [name, Buffer.concat(await Array.fromAsync(stream))] as const;
+            } catch (error) {
+                console.warn(`Error reading stream: ${error instanceof Error ? error.message : error}`);
+            }
+        }
+    } catch (error) {
+        console.warn('ZIP processing error', error);
+    }
+}
+
+/** BYAF and CharX use the first readable file with the requested suffix. */
+export async function extractFileFromZipBuffer(archive: Buffer, suffix: string): Promise<Buffer | null> {
+    const select = (name: string) => (name.endsWith(suffix) && !name.startsWith('__MACOSX') ? name : null);
+    for await (const [, data] of readZipFiles(archive, select)) return data;
+    return null;
 }
 
 /** Normalizes a ZIP entry path for safe extraction. */
@@ -261,101 +234,22 @@ export function normalizeZipEntryPath(entryName: string): string | null {
     return normalized;
 }
 
-/**
- * Extracts multiple files from an ArrayBuffer containing a ZIP archive.
- * @returns Map of normalized paths to their extracted buffers
- */
-export async function extractFilesFromZipBuffer(
-    archiveBuffer: ArrayBufferLike,
-    fileNames: string[],
-): Promise<Map<string, Buffer>> {
-    const targets = new Set<string>();
+/** Extract each requested asset once, by normalized path. */
+export async function extractFilesFromZipBuffer(archive: Buffer, fileNames: string[]): Promise<Map<string, Buffer>> {
+    const targets = new Set(fileNames.map(normalizeZipEntryPath).filter(Boolean));
+    const results = new Map<string, Buffer>();
+    if (!targets.size) return results;
 
-    if (Array.isArray(fileNames)) {
-        for (const fileName of fileNames) {
-            const normalized = normalizeZipEntryPath(fileName);
-            if (normalized) targets.add(normalized);
-        }
+    const select = (name: string) => {
+        const path = normalizeZipEntryPath(name);
+        return targets.has(path) ? path : null;
+    };
+    for await (const [name, data] of readZipFiles(archive, select)) {
+        results.set(name, data);
+        targets.delete(name);
+        if (!targets.size) break;
     }
-
-    if (targets.size === 0) {
-        return new Map();
-    }
-
-    return await new Promise((resolve) => {
-        const results = new Map<string, Buffer>();
-
-        try {
-            yauzl.fromBuffer(Buffer.from(archiveBuffer), { lazyEntries: true }, (err, zipfile) => {
-                if (err) {
-                    console.warn(`Error opening ZIP file: ${err.message}`);
-                    return resolve(results);
-                }
-
-                let finished = false;
-                const finalize = () => {
-                    if (finished) {
-                        return;
-                    }
-                    finished = true;
-                    resolve(results);
-                };
-
-                zipfile.readEntry();
-
-                zipfile.on('entry', (entry: yauzl.Entry) => {
-                    const normalizedEntry = normalizeZipEntryPath(entry.fileName);
-                    if (!normalizedEntry || !targets.has(normalizedEntry)) {
-                        return zipfile.readEntry();
-                    }
-
-                    zipfile.openReadStream(entry, (streamErr, readStream) => {
-                        if (streamErr) {
-                            console.warn(`Error opening read stream: ${streamErr.message}`);
-                            return zipfile.readEntry();
-                        }
-
-                        const chunks: Buffer[] = [];
-                        readStream.on('data', (chunk: Buffer) => {
-                            chunks.push(chunk);
-                        });
-
-                        readStream.on('end', () => {
-                            results.set(normalizedEntry, Buffer.concat(chunks));
-                            targets.delete(normalizedEntry);
-
-                            if (targets.size === 0) {
-                                finalize();
-                            } else {
-                                zipfile.readEntry();
-                            }
-                        });
-
-                        readStream.on('error', (streamError) => {
-                            console.warn(`Error reading stream: ${streamError.message}`);
-                            zipfile.readEntry();
-                        });
-                    });
-                });
-
-                zipfile.on('error', (zipError) => {
-                    console.warn('ZIP processing error', zipError);
-                    finalize();
-                });
-
-                zipfile.on('close', () => {
-                    finalize();
-                });
-
-                zipfile.on('end', () => {
-                    finalize();
-                });
-            });
-        } catch (error) {
-            console.warn('Failed to process ZIP buffer', error);
-            resolve(results);
-        }
-    });
+    return results;
 }
 
 /**
@@ -377,67 +271,20 @@ export function ensureDirectory(dirPath: string): boolean {
     }
 }
 
-/** Extracts all images from a ZIP archive. */
+/** Sprite packs keep all images in archive order and fail the whole upload on a read error. */
 export async function getImageBuffers(zipFilePath: string): Promise<[string, Buffer][]> {
-    return new Promise((resolve, reject) => {
-        // Check if the zip file exists
-        if (!fs.existsSync(zipFilePath)) {
-            reject(new Error('File not found'));
-            return;
-        }
+    if (!fs.existsSync(zipFilePath)) throw new Error('File not found');
 
-        const imageBuffers: [string, Buffer][] = [];
+    const images: [string, Buffer][] = [];
+    const zip = await yauzl.openPromise(zipFilePath);
+    for await (const entry of zip.eachEntry()) {
+        const mimeType = mime.lookup(entry.fileName);
+        if (!mimeType || !mimeType.startsWith('image/') || entry.fileName.startsWith('__MACOSX')) continue;
 
-        yauzl.open(zipFilePath, { lazyEntries: true }, (err, zipfile) => {
-            if (err) {
-                reject(err);
-            } else {
-                zipfile.readEntry();
-                zipfile.on('entry', (entry: yauzl.Entry) => {
-                    const mimeType = mime.lookup(entry.fileName);
-                    if (mimeType && mimeType.startsWith('image/') && !entry.fileName.startsWith('__MACOSX')) {
-                        zipfile.openReadStream(entry, (err, readStream) => {
-                            if (err) {
-                                reject(err);
-                            } else {
-                                const chunks: Buffer[] = [];
-                                readStream.on('data', (chunk: Buffer) => {
-                                    chunks.push(chunk);
-                                });
-
-                                readStream.on('end', () => {
-                                    imageBuffers.push([path.parse(entry.fileName).base, Buffer.concat(chunks)]);
-                                    zipfile.readEntry(); // Continue to the next entry
-                                });
-                            }
-                        });
-                    } else {
-                        zipfile.readEntry(); // Continue to the next entry
-                    }
-                });
-
-                zipfile.on('end', () => {
-                    resolve(imageBuffers);
-                });
-
-                zipfile.on('error', (err) => {
-                    reject(err);
-                });
-            }
-        });
-    });
-}
-
-/**
- * Creates a precisely-sized ArrayBuffer from a Uint8Array view such as a Node Buffer.
- * This avoids leaking unrelated bytes from the underlying backing store.
- */
-export function getArrayBufferSlice(view: Uint8Array<ArrayBuffer>): ArrayBuffer {
-    if (!(view instanceof Uint8Array)) {
-        throw new TypeError('Expected Uint8Array');
+        const stream = await zip.openReadStreamPromise(entry);
+        images.push([path.basename(entry.fileName), Buffer.concat(await Array.fromAsync(stream))]);
     }
-
-    return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength);
+    return images;
 }
 
 function isObject(item: unknown): item is Record<string, unknown> {
@@ -1189,32 +1036,11 @@ export function tryDeleteFile(filePath: string): boolean {
     }
 }
 
-/** Reads the first line of a file asynchronously. */
-export function readFirstLine(filePath: string): Promise<string> {
-    const stream = fs.createReadStream(filePath, { encoding: 'utf8' });
-    const rl = readline.createInterface({ input: stream });
-    return new Promise((resolve, reject) => {
-        let resolved = false;
-        rl.on('line', (line) => {
-            resolved = true;
-            rl.close();
-            stream.close();
-            resolve(line);
-        });
-
-        rl.on('error', (error) => {
-            resolved = true;
-            reject(error);
-        });
-
-        // Handle empty files
-        stream.on('end', () => {
-            if (!resolved) {
-                resolved = true;
-                resolve('');
-            }
-        });
-    });
+/** Read just the header, closing the file even when more lines follow. */
+export async function readFirstLine(filePath: string): Promise<string> {
+    await using file = await fs.promises.open(filePath);
+    for await (const line of file.readLines()) return line;
+    return '';
 }
 
 /**
