@@ -10,4 +10,4 @@ fi
 node src/check-node.js || exit 1
 
 export NODE_ENV=production
-exec node --import ./src/install-dependencies.ts server.js "$@"
+node --import ./src/install-dependencies.ts server.js "$@"
