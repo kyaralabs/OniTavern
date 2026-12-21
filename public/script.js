@@ -3437,21 +3437,16 @@ export async function getExtensionPrompt(
     role = undefined,
     wrap = true,
 ) {
-    const filterByFunction = async (prompt) => {
-        const hasFilter = typeof prompt.filter === 'function';
-        if (hasFilter && !(await prompt.filter())) {
-            return false;
-        }
-        return true;
-    };
-    const promptPromises = Object.keys(extension_prompts)
+    const candidates = Object.keys(extension_prompts)
         .sort()
         .map((x) => extension_prompts[x])
         .filter((x) => x.position == position && x.value)
         .filter((x) => depth === undefined || x.depth === undefined || x.depth === depth)
-        .filter((x) => role === undefined || x.role === undefined || x.role === role)
-        .filter(filterByFunction);
-    const prompts = await Promise.all(promptPromises);
+        .filter((x) => role === undefined || x.role === undefined || x.role === role);
+    const passes = await Promise.all(
+        candidates.map((prompt) => typeof prompt.filter !== 'function' || prompt.filter()),
+    );
+    const prompts = candidates.filter((_, index) => passes[index]);
 
     let values = prompts.map((x) => x.value.trim()).join(separator);
     if (wrap && values.length && !values.startsWith(separator)) {
