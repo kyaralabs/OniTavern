@@ -303,12 +303,12 @@ test('listeners can extend scanning, and a failed probability check is final', a
     expect(calls.filter((call) => call === 'roll')).toHaveLength(1);
 });
 
-test('overlapping groups remove an already eliminated entry twice', async () => {
+test('losing two inclusion groups leaves unrelated entries active', async () => {
     const { activated } = await scan([
         { group: 'a, b' },
         { group: 'a', groupOverride: true },
         { group: 'b', groupOverride: true },
         {},
     ]);
-    expect(activated).toEqual(['1', '2']);
+    expect(activated).toEqual(['1', '2', '3']);
 });
