@@ -301,6 +301,9 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 - Exporting a character or saving text without an avatar upload keeps the line endings of unchanged fields in the saved card and the JSON or PNG export. SillyTavern converted them to CRLF. Edited fields use LF. Scripts reading cards should accept both LF and CRLF.
 
+- **API Connections**, `/model` and Connection Profiles now use the same model ID. Use `/model` to read the current selection even before connecting. Profiles restore IDs without fuzzy matching. If a model disappears, check the selection after connecting. The app uses the source default or the first available chat model. OpenRouter falls back to its website setting (`OR_Website` in profiles, `null` in requests).
+- On Azure OpenAI, `/model` reports the model detected on Connect. Change the deployment name and reconnect to switch models. A profile cannot rename a deployment by setting the model. `/api cometapi` and profiles targeting the disabled CometAPI source now fail instead of applying changes to the current source. Choose an available source.
+
 - With **Send inline media** enabled, OpenAI and Azure OpenAI now report images as unsupported for `o1-mini`, `o3-mini` and `gpt-4-turbo-preview`, including dated variants. Choose a vision model to send images.
 
 - The Token Counter, `/tokens` and `/count` now estimate sizes in the browser. The counter no longer shows token IDs or chunks. `/trimtokens` uses the same estimate and keeps whole graphemes. Existing chat counts stay as saved. The old browser token cache and its debug reset are gone.

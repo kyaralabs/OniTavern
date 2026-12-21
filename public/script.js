@@ -803,6 +803,7 @@ export function cancelStatusCheck(reason = 'Manually cancelled status check') {
     abortStatusCheck?.abort(new AbortReason(reason));
     abortStatusCheck = new AbortController();
     setOnlineStatus('no_connection');
+    stopStatusLoading();
 }
 
 export function displayOnlineStatus() {

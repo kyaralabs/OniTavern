@@ -2928,8 +2928,6 @@
     "Name defaulted to {{char}}": "名称默认为 {{char}}",
     "Character for avatar ${0} not found": "未找到头像 ${0} 的角色",
     "No background found with name \"${0}\"": "未找到名称为 \"${0}\" 的背景",
-    "Setting a model for your API is not supported or not implemented yet.": "尚不支持或未实现为您的 API 设置模型。",
-    "Model select control not found: ${0}[${1}]": "未找到模型选择控件：${0}[${1}]",
     "Model set to \"${0}\"": "模型已设置为 \"${0}\"",
     "No model options found. Check your API settings.": "未找到模型选项。请检查您的 API 设置。",
     "No model found with name \"${0}\"": "未找到名称为 \"${0}\" 的模型",

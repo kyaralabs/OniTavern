@@ -23,6 +23,8 @@ import { enumTypes, SlashCommandEnumValue } from '../../slash-commands/SlashComm
 import { SlashCommandClosure } from '../../slash-commands/SlashCommandClosure.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { CONNECT_API_MAP } from '../../slash-commands.js';
+import { oai_settings, restoreProfileModel } from '../../openai.js';
+import { selectedModel } from '../../chat-completion-models.js';
 import { SlashCommandScope } from '../../slash-commands/SlashCommandScope.js';
 import {
     collapseSpaces,
@@ -57,8 +59,8 @@ const CC_COMMANDS = [
     // Do not fix; CC needs to set the API twice because it could be overridden by the preset
     'api',
     'api-url',
-    'model',
     'proxy',
+    'model',
     'stop-strings',
     'start-reply-with',
     'reasoning-template',
@@ -203,6 +205,13 @@ async function readProfileFromCommands(profile) {
     for (const command of CC_COMMANDS) {
         try {
             if (excludeList.includes(command)) {
+                continue;
+            }
+
+            if (command === 'model') {
+                const id = selectedModel(oai_settings);
+                if (id) profile.model = id;
+                else delete profile.model;
                 continue;
             }
 
@@ -405,6 +414,10 @@ async function applyConnectionProfile(profile) {
             continue;
         }
         try {
+            if (command === 'model') {
+                restoreProfileModel(argument);
+                continue;
+            }
             const args = getNamedArguments(allowEmpty ? { force: 'true' } : {});
             await SlashCommandParser.commands[command].callback(args, argument);
         } catch (error) {
