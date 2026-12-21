@@ -141,8 +141,14 @@ test('Azure detects the model behind a deployment without renaming it', async ({
         if (input instanceof HTMLInputElement) input.value = 'staging';
         input.dispatchEvent(new Event('input'));
     });
-    await run(page, '/profile timeout=0 Azure');
     expect(await run(page, '/model')).toBe('');
+    await page.route('**/api/backends/chat-completions/status', (route) =>
+        route.fulfill({ json: { data: [{ id: 'gpt-4.1' }] } }),
+    );
+    await page.locator('#api_button_openai').dispatchEvent('click');
+    await expect(page.locator('#azure_openai_model')).toHaveValue('gpt-4.1');
+    await run(page, '/profile timeout=0 Azure');
+    expect(await run(page, '/model')).toBe('gpt-4.1');
     await expect(page.locator('#azure_deployment_name')).toHaveValue('staging');
 });
 
