@@ -32,8 +32,6 @@ test.describe('/lib.js', () => {
             default: 'object',
             droll: 'object',
             estimateTokenCount: 'function',
-            gzip: 'function',
-            gzipSync: 'function',
             hljs: 'object',
             initLibraryShims: 'function',
             isProbablyReaderable: 'function',
@@ -152,7 +150,7 @@ test.describe('/lib.js', () => {
     test('utility libraries work', async ({ page }) => {
         const results = await page.evaluate(async () => {
             const lib = await import('/lib.js');
-            const { Bowser, DiffMatchPatch, seedrandom, droll, gzipSync, gzip, sha256, chalk } = lib;
+            const { Bowser, DiffMatchPatch, seedrandom, droll, sha256, chalk } = lib;
 
             const chrome =
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -164,28 +162,11 @@ test.describe('/lib.js', () => {
                 throw new Error('droll could not roll 3d1');
             }
 
-            const input = new TextEncoder().encode('hello hello hello');
-            /** @param {Uint8Array} data */
-            const gunzip = async (data) =>
-                new TextDecoder().decode(
-                    await new Response(
-                        new Blob([/** @type {BlobPart} */ (data)])
-                            .stream()
-                            .pipeThrough(new DecompressionStream('gzip')),
-                    ).arrayBuffer(),
-                );
-            /** @type {Uint8Array} */
-            const asyncCompressed = await new Promise((resolve, reject) =>
-                gzip(input, (error, data) => (error ? reject(error) : resolve(data))),
-            );
-
             return {
                 bowser: [parsed.browser.name, parsed.browser.version, parsed.os.name],
                 diff: new DiffMatchPatch().diff_main('abc', 'abd').map((diff) => [diff[0], diff[1]]),
                 seedrandom: [rng(), rng()],
                 droll: [roll.total, roll.rolls, droll.validate('2d6'), droll.validate('two dice')],
-                gzipSync: await gunzip(gzipSync(input)),
-                gzip: await gunzip(asyncCompressed),
                 sha256: [sha256('abc'), sha256.array('abc').length],
                 chalk: chalk.red('x'),
             };
@@ -200,8 +181,6 @@ test.describe('/lib.js', () => {
             ],
             seedrandom: [0.9282578795792454, 0.3752569768646784],
             droll: [3, [1, 1, 1], true, false],
-            gzipSync: 'hello hello hello',
-            gzip: 'hello hello hello',
             sha256: ['ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 32],
             chalk: '\u001b[31mx\u001b[39m',
         });

@@ -406,6 +406,10 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Hosting
 
+- New installations and missing keys use `performance.lazyLoadCharacters: auto` and `performance.requestCompression.enabled: true`. Existing values in `config.yaml` stay in effect. To opt in on an existing server, set those values and restart.
+- With `auto`, the browser requests `POST /api/characters/all?compact=true` and restores the V2 card data and matching text fields from `json_data`. Scripts calling the route without the query still receive full cards. The old boolean settings still select the full list (`false`) or the smallest list (`true`, which omits fields used by search and commands).
+- `POST /api/settings/get` now enables request compression by default. Allow reverse proxies to forward `Content-Encoding: gzip` and the matching body for chat, group chat and settings saves, or set `performance.requestCompression.enabled` to `false`. Browsers without gzip support send plain JSON.
+
 - After updating the app, restart the server. It takes a snapshot of the browser files at startup. Forward the app and login pages and `/_app/*` to the server even if a reverse proxy used to serve `public/` directly. The HTML pages (`/`, `/login`, `/index.html`, `/login.html`) use `Cache-Control: no-cache` and an ETag for the whole version. They no longer send `Last-Modified` or support byte ranges. Browsers can keep versioned files for a year (`public, max-age=31536000, immutable`). Reload an open tab after an update if it needs an old file it hasn't cached. User CSS and data files keep their existing URLs and caching rules.
 
 - With `listen: true`, the server now honors both bare and bracketed IPv6 addresses in `listenAddress.ipv6` and `--listenAddressIPv6`. For example, `'::1'` and `'[::1]'` both restrict IPv6 to loopback. Invalid `listenAddress.ipv4` or `listenAddress.ipv6` settings (also `--listenAddressIPv4` and `--listenAddressIPv6`) stop the affected listener instead of binding to all interfaces. If only one protocol starts, automatic browser launch uses that protocol. To listen on all interfaces, use `0.0.0.0` for IPv4 and `'[::]'` for IPv6.

@@ -25,7 +25,6 @@ const noInput = [
     'POST /api/backgrounds/all',
     'POST /api/backgrounds/folders',
     'POST /api/backups/chat/get',
-    'POST /api/characters/all',
     'POST /api/google/list-native-voices',
     'POST /api/groups/all',
     'POST /api/images/folders',

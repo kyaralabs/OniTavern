@@ -94,7 +94,7 @@ import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { t } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
-import { compressRequest } from './request-compression.js';
+import { sendSave } from './request-compression.js';
 
 export {
     selected_group,
@@ -650,12 +650,11 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         user_name: 'unused',
         character_name: 'unused',
     };
-    const saveGroupChatRequest = await compressRequest({
+    const response = await sendSave('/api/chats/group/save', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: chatId, chat: [chatHeader, ...chat], force: force }),
     });
-    const response = await fetch('/api/chats/group/save', saveGroupChatRequest);
 
     if (!response.ok) {
         if (await showRequestError(response, t`Group Chat could not be saved`)) return;
@@ -761,12 +760,11 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
                             newAvatar,
                         );
 
-                        const saveChatRequest = await compressRequest({
+                        const saveChatResponse = await sendSave('/api/chats/group/save', {
                             method: 'POST',
                             headers: getRequestHeaders(),
                             body: JSON.stringify({ id: chatId, chat: [...messages] }),
                         });
-                        const saveChatResponse = await fetch('/api/chats/group/save', saveChatRequest);
 
                         if (!saveChatResponse.ok) {
                             if (await showRequestError(saveChatResponse, t`Group chat could not be saved`)) continue;
@@ -2423,12 +2421,11 @@ export async function saveGroupBookmarkChat(groupId, name, metadata, mesId, chat
           ? chat.slice(0, Number(mesId) + 1)
           : chat;
 
-    const saveChatRequest = await compressRequest({
+    const response = await sendSave('/api/chats/group/save', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: name, chat: [chatHeader, ...trimmedChat] }),
     });
-    const response = await fetch('/api/chats/group/save', saveChatRequest);
 
     if (!response.ok) {
         if (await showRequestError(response, t`Group chat could not be saved`)) return false;

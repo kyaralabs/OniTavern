@@ -306,7 +306,7 @@ import { MessageFormatter } from './scripts/message-formatter.js';
 import { MacroEngine } from './scripts/macros/engine/MacroEngine.js';
 import { addChatBackupsBrowser } from './scripts/chat-backups.js';
 import { onboardingExperimentalMacroEngine } from './scripts/macros/engine/MacroDiagnostics.js';
-import { compressRequest, setRequestCompressionConfig } from './scripts/request-compression.js';
+import { sendSave, setRequestCompressionConfig } from './scripts/request-compression.js';
 import { canJumpToSwipeForMessage, canOpenSwipePickerForMessage, initSwipePicker } from './scripts/swipe-picker.js';
 
 // API OBJECT FOR EXTERNAL WIRING
@@ -1308,26 +1308,28 @@ export function getCharacterSource(chId = this_chid) {
 }
 
 export async function getCharacters() {
-    const response = await fetch('/api/characters/all', {
+    const response = await fetch('/api/characters/all?compact=true', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({}),
     });
     if (response.ok) {
-        const previousAvatar = this_chid !== undefined ? characters[this_chid]?.avatar : null;
-        characters.splice(0, characters.length);
         const getData = await response.json();
-        for (let i = 0; i < getData.length; i++) {
-            characters[i] = getData[i];
-            characters[i].name = DOMPurify.sanitize(characters[i].name);
-
-            // For dropped-in cards
-            if (!characters[i].chat) {
-                characters[i].chat = `${characters[i].name} - ${humanizedDateTime()}`;
+        for (const character of getData) {
+            // Restore the fields omitted from compact V2 cards before search, groups or commands see them.
+            if (!character.data && character.json_data) {
+                character.data = JSON.parse(character.json_data).data;
+                for (const key of ['description', 'personality', 'scenario', 'first_mes', 'mes_example']) {
+                    if (character.data?.[key] !== undefined) character[key] = character.data[key];
+                }
             }
-
-            characters[i].chat = String(characters[i].chat);
+            character.name = DOMPurify.sanitize(character.name);
+            character.chat = String(character.chat || `${character.name} - ${humanizedDateTime()}`);
         }
+
+        const previousAvatar = characters[this_chid]?.avatar;
+        characters.length = 0;
+        for (const character of getData) characters.push(character);
 
         if (previousAvatar) {
             const newCharacterId = characters.findIndex((x) => x.avatar === previousAvatar);
@@ -6621,7 +6623,7 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
 
                 await eventSource.emit(event_types.CHARACTER_RENAMED_IN_PAST_CHAT, currentChat, oldAvatar, newAvatar);
 
-                const saveChatRequest = await compressRequest({
+                const saveChatResponse = await sendSave('/api/chats/save', {
                     method: 'POST',
                     headers: getRequestHeaders(),
                     body: JSON.stringify({
@@ -6631,7 +6633,6 @@ async function renamePastChats(oldAvatar, newAvatar, newName) {
                     }),
                     cache: 'no-cache',
                 });
-                const saveChatResponse = await fetch('/api/chats/save', saveChatRequest);
 
                 if (!saveChatResponse.ok) {
                     if (await showRequestError(saveChatResponse, t`Past chat could not be updated: ${file_name}`))
@@ -6720,7 +6721,7 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
     };
 
     try {
-        const saveChatRequest = await compressRequest({
+        const result = await sendSave('/api/chats/save', {
             method: 'POST',
             cache: 'no-cache',
             headers: getRequestHeaders(),
@@ -6731,7 +6732,6 @@ export async function saveChat({ chatName, withMetadata, mesId, force = false, c
                 force: force,
             }),
         });
-        const result = await fetch('/api/chats/save', saveChatRequest);
 
         if (result.ok) return true;
         if (await showRequestError(result, t`Chat could not be saved`)) return false;
@@ -7307,13 +7307,12 @@ export async function saveSettings(loopCounter = 0) {
     });
 
     try {
-        const saveSettingsRequest = await compressRequest({
+        const result = await sendSave('/api/settings/save', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify(payload),
             cache: 'no-cache',
         });
-        const result = await fetch('/api/settings/save', saveSettingsRequest);
 
         if (!result.ok) {
             if (await showRequestError(result, t`Settings could not be saved`)) return;

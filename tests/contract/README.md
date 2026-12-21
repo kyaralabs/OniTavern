@@ -25,6 +25,10 @@ complete. Other defaults and existing user data still compare in full. The refer
 handlers the same `public/lib.js`, `public/index.html`, `public/login.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
 servers deliver the files, including their bytes and cache headers, independently of edits to the UI. The app and login pages now revalidate by ETag alone. The comparison checks the full HTML with the asset prefix expanded, and the shell tests cover date-only requests separately.
 
+The accepted differences account for the two new performance defaults in generated configuration files and the
+request compression flag in settings. The unqualified character list still compares as before. The browser tests
+compare the compact list after decoding with the full cards.
+
 ## What is compared
 
 - The status and its text, every header, and the body: JSON as a value, anything else by its text or its bytes. A

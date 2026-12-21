@@ -11,7 +11,7 @@ import yaml from 'yaml';
 
 import { normalizeVolatile, readDataState } from '../../util/data-state.js';
 import { createDataRoot, REPO_ROOT, startServer } from '../../util/test-server.js';
-import { ACCEPTED_DIFFERENCES, undoStatsRecount } from '../accepted-differences.js';
+import { ACCEPTED_DIFFERENCES, performanceDefaults, undoStatsRecount } from '../accepted-differences.js';
 import { describeExchange, settleCookieLifetimes } from './describe.js';
 import { sendRequest } from './http.js';
 import { OutboundMock } from './outbound.js';
@@ -464,6 +464,8 @@ export class Pair {
             }
         }
         const [reference, candidate] = await Promise.all([describeData(this.reference), describeData(this.candidate)]);
+        const config = reference['config.yaml'];
+        config.text = performanceDefaults(config.text, this.reference.options.config);
         expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
     }
 

@@ -49,7 +49,7 @@ const update = z
 const card = { body: z.looseObject({ avatar_url }) };
 
 export const characters = {
-    'POST /api/characters/all': {},
+    'POST /api/characters/all': { query: z.looseObject({ compact: z.string().optional() }) },
     'POST /api/characters/get': card,
     'POST /api/characters/duplicate': card,
     'POST /api/characters/create': {

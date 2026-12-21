@@ -113,8 +113,8 @@ function getCacheKey(inputFile: string, stat = fs.statSync(inputFile, { throwIfN
 }
 
 /** Read card metadata from the memory cache, disk cache or PNG, in that order. */
-export async function readCharacterData(inputFile: string): Promise<string> {
-    const cacheKey = getCacheKey(inputFile);
+export async function readCharacterData(inputFile: string, stat?: fs.Stats): Promise<string> {
+    const cacheKey = getCacheKey(inputFile, stat);
     const inMemory = memoryCache.get(cacheKey);
     if (inMemory !== undefined) return inMemory;
     if (useDiskCache) {
@@ -122,6 +122,7 @@ export async function readCharacterData(inputFile: string): Promise<string> {
             const cache = await diskCache.instance();
             const cachedData: string | undefined = await cache.getItem(cacheKey);
             if (cachedData) {
+                if (!isAndroid) memoryCache.set(cacheKey, cachedData);
                 return cachedData;
             }
         } catch (error) {
