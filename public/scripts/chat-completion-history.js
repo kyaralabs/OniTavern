@@ -142,7 +142,7 @@ export function parseChatExample(messageExampleString, context, appendNamesForGr
     let cur_msg_lines = [];
     let in_user = false;
     let in_bot = false;
-    let botName = context.name2;
+    let botName;
 
     function add_msg(name, role, system_name) {
         // join different newlines (we split them by \n and join by \n)
@@ -153,12 +153,12 @@ export function parseChatExample(messageExampleString, context, appendNamesForGr
             .replace(name + ':', '')
             .trim();
 
-        if (
-            appendNamesForGroup &&
-            context.selectedGroup &&
-            ['example_user', 'example_assistant'].includes(system_name)
-        ) {
-            parsed_msg = `${name}: ${parsed_msg}`;
+        if (appendNamesForGroup && context.selectedGroup) {
+            // Trimming a speaker-only line must not join it to the next speaker's label.
+            const separateLabels =
+                cur_msg_lines[0].trimEnd() === name + ':' &&
+                (parsed_msg.startsWith(name + ':') || groupBotNames.some((prefix) => parsed_msg.startsWith(prefix)));
+            parsed_msg = `${name}:${separateLabels ? '\n' : ' '}${parsed_msg}`;
         }
 
         result.push({ role: role, content: parsed_msg, name: system_name });
@@ -166,7 +166,8 @@ export function parseChatExample(messageExampleString, context, appendNamesForGr
     }
     // skip first line as it'll always be "This is how {bot name} should talk"
     for (let i = 1; i < tmp.length; i++) {
-        let cur_str = tmp[i];
+        const cur_str = tmp[i];
+        const isActiveSpeaker = cur_str.startsWith(context.name2 + ':');
         // if it's the user message, switch into user mode and out of bot mode
         if (cur_str.startsWith(context.name1 + ':')) {
             in_user = true;
@@ -175,11 +176,8 @@ export function parseChatExample(messageExampleString, context, appendNamesForGr
                 add_msg(botName, 'system', 'example_assistant');
             }
             in_bot = false;
-        } else if (cur_str.startsWith(context.name2 + ':') || groupBotNames.some((n) => cur_str.startsWith(n))) {
-            if (!cur_str.startsWith(context.name2 + ':') && groupBotNames.length) {
-                botName = cur_str.split(':')[0];
-            }
-
+        } else if (!in_bot && (isActiveSpeaker || groupBotNames.some((n) => cur_str.startsWith(n)))) {
+            botName = isActiveSpeaker ? context.name2 : cur_str.split(':')[0];
             in_bot = true;
             // we were in the user mode previously, add the message
             if (in_user) {
