@@ -141,9 +141,6 @@ the number of requests it made the route send to other machines. The suite fails
 that a change on purpose shows in the diff of these files: `npx vitest run -u --config vitest.contract.config.js routes`
 writes them.
 
-A route that puts a random value in what it answers or asks, such as a seed, is in the `RANDOM` list of the file
-with the pattern of that value, and the requests that give the value themselves, for which nothing is replaced.
-
 ## The list of routes
 
 `routes.txt` lists every route with the middleware before it, and `tests/unit/route-manifest.test.js` compares it with

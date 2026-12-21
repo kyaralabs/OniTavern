@@ -73,36 +73,6 @@ const SECRET_KEYS = findInReference(/^ {4}[A-Z0-9_]+: '(\w+)',$/gm, 'secrets.js'
  */
 const bodyOf = (value) => Object.fromEntries(BODY_NAMES.map((name) => [name, value]));
 
-/**
- * What a route makes up at random and puts in what it answers or asks of other machines, as it is written in JSON.
- * @type {{ routes: RegExp, patterns: RegExp[] }[]}
- */
-const RANDOM = [
-    // A token for the clean-up, and a hash of each path, which holds the data folder.
-    { routes: /^\/api\/data-maid\/report$/, patterns: [/(?<="(token|hash)":")[0-9a-f]{64}/g] },
-    // The answer to HEAD has the length and the hash of a body that did not come, with the time of the sign-in.
-    { routes: /^\/api\/users\/me$/, patterns: [] },
-];
-/** What follows from a body that holds a random value: its length and its hash. */
-const OF_THE_BODY = [/(?<="content-length":\[?")\d+/g, /(?<="etag":\[")[^\]]+(?="\])/g];
-
-/**
- * @param {string} route Path of a route
- * @returns {(<T>(value: T) => T) | undefined} Replaces what the route makes up at random in a value
- */
-function withoutRandom(route) {
-    const random = RANDOM.find(({ routes }) => routes.test(route));
-    return random
-        ? (value) =>
-              JSON.parse(
-                  [...random.patterns, ...OF_THE_BODY].reduce(
-                      (text, pattern) => text.replace(pattern, '0'),
-                      JSON.stringify(value),
-                  ),
-              )
-        : undefined;
-}
-
 // Provider calls the reference made with malformed input, before request validation.
 const providerCalls = new Map([
     [
@@ -193,7 +163,6 @@ async function answersOf(servers, suite, route, requests) {
     const answers = [];
     for (const [name, request] of Object.entries(requests)) {
         const visitor = await servers.open();
-        const settle = withoutRandom(route);
         const key = [suite, request.method, route, name].join(' ');
         const schemaIssue = refusals.get(key);
         refusals.delete(key);
@@ -214,7 +183,6 @@ async function answersOf(servers, suite, route, requests) {
         const answer = await visitor.same({
             ...request,
             timeoutMs: 5_000,
-            settle,
             schemaIssue,
         });
         checkReset?.();
@@ -249,7 +217,7 @@ async function answersOf(servers, suite, route, requests) {
         if (key === 'in POST /api/sd/comfy/save-workflow numbers')
             servers.pair.expectReferenceFile('user/workflows/1', '1');
         const call = providerCalls.get(key);
-        const asked = call ? await servers.pair.expectReferenceOutbound(call) : await servers.pair.sameOutbound(settle);
+        const asked = call ? await servers.pair.expectReferenceOutbound(call) : await servers.pair.sameOutbound();
         const status = answer.crashed ? 'crashed' : (answer.failed ?? answer.status);
         answers.push(`${name} ${status}${asked.length > 0 ? ` (asked ${asked.length})` : ''}`);
     }

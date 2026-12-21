@@ -28,7 +28,6 @@ const listSelectors = [
     '.tag_view_list_tags',
     '.secretKeyManagerList',
     '.recentChatList',
-    '.dataMaidCategoryContent',
     '#userList',
     '.bg_list',
 ].join(', ');
@@ -42,7 +41,6 @@ const listItemSelectors = [
     '.tag_view_list_tags .tag_view_item',
     '.secretKeyManagerList .secretKeyManagerItem',
     '.recentChatList .recentChat',
-    '.dataMaidCategoryContent .dataMaidItem',
     '#userList .userSelect',
     '.bg_list .bg_example',
 ].join(', ');

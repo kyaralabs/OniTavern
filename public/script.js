@@ -274,7 +274,6 @@ import {
     openPermanentAssistantCard,
     getPermanentAssistantAvatar,
 } from './scripts/welcome-screen.js';
-import { initDataMaid } from './scripts/data-maid.js';
 import {
     clearItemizedPrompts,
     deleteItemizedPromptForMessage,
@@ -777,7 +776,6 @@ async function firstLoadInit() {
     initBulkEdit();
     initReasoning();
     initWelcomeScreen();
-    initDataMaid();
     initItemizedPrompts();
     initAccessibility();
     initSwipePicker();
