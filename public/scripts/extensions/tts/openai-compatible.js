@@ -7,7 +7,6 @@ export { OpenAICompatibleTtsProvider };
 
 class OpenAICompatibleTtsProvider {
     settings;
-    voices = [];
     separator = ' . ';
 
     audioElement = document.createElement('audio');
@@ -98,8 +97,6 @@ class OpenAICompatibleTtsProvider {
             eventSource.on(event, this.handler);
         });
 
-        await this.checkReady();
-
         console.debug('OpenAI Compatible TTS: Settings loaded');
     }
 
@@ -113,15 +110,9 @@ class OpenAICompatibleTtsProvider {
         saveTtsProviderSettings();
     }
 
-    async checkReady() {
-        this.voices = await this.fetchTtsVoiceObjects();
-    }
-
     async getVoice(voiceName) {
-        if (this.voices.length == 0) {
-            this.voices = await this.fetchTtsVoiceObjects();
-        }
-        const match = this.voices.filter((oaicVoice) => oaicVoice.name == voiceName)[0];
+        const voices = await this.fetchTtsVoiceObjects();
+        const match = voices.find((voice) => voice.name === voiceName);
         if (!match) {
             throw `TTS Voice name ${voiceName} not found`;
         }

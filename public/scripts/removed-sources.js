@@ -184,7 +184,9 @@ export function migrateVectorsSource(vectors) {
 const LEGACY_TTS_PROVIDERS = ['System', 'Kokoro', 'SpeechT5', 'Google Translate', 'Novel', 'Coqui', 'Edge'];
 const REMOVED_TTS_PROVIDERS = [
     ...LEGACY_TTS_PROVIDERS,
+    'AllTalk',
     'Azure',
+    'Chatterbox',
     'Chutes',
     'CosyVoice (Unofficial)',
     'Electron Hub',
@@ -198,6 +200,7 @@ const REMOVED_TTS_PROVIDERS = [
     'TTS WebUI',
     'VITS',
     'Volcengine',
+    'XTTSv2',
 ];
 
 /**

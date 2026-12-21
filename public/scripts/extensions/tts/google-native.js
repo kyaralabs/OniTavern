@@ -48,13 +48,6 @@ export class GoogleNativeTtsProvider {
         $('#google-tts-model').val(this.settings.model);
 
         $('#google-tts-api-type, #google-tts-model').on('change', () => this.onSettingsChange());
-
-        try {
-            await this.checkReady();
-            console.debug('Google TTS: Settings loaded');
-        } catch (err) {
-            console.warn('Google TTS: Settings loaded, but not ready.', err.message);
-        }
     }
 
     onSettingsChange() {
@@ -65,17 +58,13 @@ export class GoogleNativeTtsProvider {
         saveTtsProviderSettings();
     }
 
-    async checkReady() {
-        await this.fetchTtsVoiceObjects();
-    }
-
     async onRefreshClick() {
-        await this.checkReady();
+        await this.fetchTtsVoiceObjects();
     }
 
     async getVoice(voiceName) {
         if (this.voices.length === 0) {
-            this.voices = await this.fetchTtsVoiceObjects();
+            await this.fetchTtsVoiceObjects();
         }
 
         const match = this.voices.find((voice) => voice.name === voiceName || voice.voice_id === voiceName);

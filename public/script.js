@@ -7202,11 +7202,12 @@ export async function getSettings(initLoaderHandle = null) {
         const { tts } = notices;
         if (tts.notice) {
             eventSource.once(event_types.APP_READY, () => {
-                toastr.info(
-                    t`The TTS provider ${tts.removedProvider} is no longer available. Choose another provider in the TTS settings to hear messages again.`,
-                    t`TTS`,
-                    { timeOut: 0, extendedTimeOut: 0, closeButton: true, onclick: openTtsSettings },
-                );
+                toastr.info(removedTtsNotice(tts.removedProvider), t`TTS`, {
+                    timeOut: 0,
+                    extendedTimeOut: 0,
+                    closeButton: true,
+                    onclick: openTtsSettings,
+                });
             });
         }
         if (notices.speech) {
@@ -7263,6 +7264,19 @@ export async function getSettings(initLoaderHandle = null) {
     }
     settingsReady = true;
     await eventSource.emit(event_types.SETTINGS_LOADED);
+}
+
+function removedTtsNotice(provider) {
+    switch (provider) {
+        case 'AllTalk':
+            return t`AllTalk was removed. For AllTalk v2 beta, choose OpenAI Compatible and enter http://localhost:7851/v1/audio/speech. Use the voice server’s address as seen by the app host. Keep tts-1 and the six default voices. Set voice mappings and models in AllTalk. Streaming is gone. AllTalk v1 has no replacement.`;
+        case 'Chatterbox':
+            return t`Chatterbox was removed. For Chatterbox TTS Server v1.0.0 or later, choose OpenAI Compatible and enter http://localhost:8004/v1/audio/speech. Use the voice server’s address as seen by the app host. Keep tts-1. Enter filenames like Alice.wav,Axel.wav without spaces after commas, then click Reload. Voice discovery and tuning controls are gone.`;
+        case 'XTTSv2':
+            return t`XTTSv2 was removed. There is no replacement for xtts-api-server. Choose another provider in the TTS settings to hear messages again.`;
+        default:
+            return t`The TTS provider ${provider} is no longer available. Choose another provider in the TTS settings to hear messages again.`;
+    }
 }
 
 /**

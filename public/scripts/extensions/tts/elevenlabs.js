@@ -168,19 +168,8 @@ class ElevenLabsTtsProvider {
         $('#elevenlabs_tts_style_exaggeration_output').text(Math.round(this.settings.style_exaggeration * 100) + '%');
         $('#elevenlabs_tts_speed_output').text(this.settings.speed + 'x');
         $('#elevenlabs_tts_v2_options').toggle(this.shouldInvolveExtendedSettings());
-        try {
-            await this.checkReady();
-            console.debug('ElevenLabs: Settings loaded');
-        } catch {
-            console.debug('ElevenLabs: Settings loaded, but not ready');
-        }
 
         this.setupVoiceCloningMenu();
-    }
-
-    // Perform a simple readiness check by trying to fetch voiceIds
-    async checkReady() {
-        await this.fetchTtsVoiceObjects();
     }
 
     async onRefreshClick() {
@@ -258,9 +247,9 @@ class ElevenLabsTtsProvider {
      */
     async getVoice(voiceName) {
         if (this.voices.length == 0) {
-            this.voices = await this.fetchTtsVoiceObjects();
+            await this.fetchTtsVoiceObjects();
         }
-        const match = this.voices.filter((elevenVoice) => elevenVoice.name == voiceName)[0];
+        const match = this.voices.find((elevenVoice) => elevenVoice.name === voiceName);
         if (!match) {
             throw `TTS Voice name ${voiceName} not found in ElevenLabs account`;
         }
@@ -313,7 +302,8 @@ class ElevenLabsTtsProvider {
             throw new Error(`HTTP ${response.status}. See server console for details.`);
         }
         const responseJson = await response.json();
-        return responseJson.voices;
+        this.voices = responseJson.voices;
+        return this.voices;
     }
 
     async fetchTtsVoiceSettings() {
