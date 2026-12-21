@@ -406,12 +406,13 @@ export function modelSelection(settings, data, defaults, websiteLabel) {
         }
     }
 
-    const pending = data === null && dynamic && source !== sources.CUSTOM && !ids.has(id);
+    // Groq and Moonshot replace even their offline choices with live records and limits.
+    const pending = data === null && dynamic && source !== sources.CUSTOM && (replace || !ids.has(id));
     if (source === sources.CUSTOM) {
         id ||= models[0]?.id ?? '';
     } else if (source === sources.AZURE_OPENAI && data !== null) {
         id = models[0]?.id ?? '';
-    } else if (id && pending) {
+    } else if (id && pending && !ids.has(id)) {
         choices.push({ id, text: id, group: '' });
     } else if (!ids.has(id)) {
         if (source === sources.OPENROUTER) id = OPENROUTER_WEBSITE;

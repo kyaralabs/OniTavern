@@ -133,6 +133,8 @@ test('Azure detects the model behind a deployment without renaming it', async ({
         input.dispatchEvent(new Event('input'));
     });
     expect(await run(page, '/model')).toBe('');
+    await page.locator('#oai_max_context_unlocked').dispatchEvent('click');
+    await page.locator('#oai_max_context_unlocked').dispatchEvent('click');
     await expect(page.locator('#openai_max_context')).toHaveValue('200000');
     await page.route('**/api/backends/chat-completions/status', (route) =>
         route.fulfill({ json: { data: [{ id: 'gpt-4.1' }] } }),
