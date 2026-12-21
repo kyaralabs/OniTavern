@@ -1,5 +1,5 @@
 # Pin the Node major so an LTS change upstream does not silently change it.
-# Keep it at or above the minimum in package.json engines; CI also tests that minimum.
+# Check the minimum at build time too, in case the host cached an older 26 image.
 FROM node:26-alpine
 
 # Arguments
@@ -20,7 +20,7 @@ ENV NODE_ENV=production
 COPY --chown=node:node . ./
 
 RUN \
-  echo "*** Install npm packages ***" && \
+  node src/check-node.js && \
   npm ci --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts && npm cache clean --force
 
 # Create writable directories for non-root runs without mounted volumes.

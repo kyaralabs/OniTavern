@@ -6,11 +6,6 @@ import encode, { type Chunk } from './png/encode.ts';
 import extract from 'png-chunks-extract';
 import PNGtext from 'png-chunk-text';
 
-// Node's type declarations only describe the default return value without info.
-declare module 'zlib' {
-    function inflateSync(buf: InputType, options: ZlibOptions & { info: true }): { buffer: Buffer; engine: Inflate };
-}
-
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The largest colour profile that is checked here. A picture with a larger one is left to the image library. */
@@ -94,17 +89,6 @@ function readSoundChunks(image: Buffer): Chunk<Buffer>[] | undefined {
     return undefined;
 }
 
-/** @returns What the data holds. Nothing unless it is one sound zlib stream and no more. */
-function inflateWhole(data: Buffer, maxLength: number): Buffer | undefined {
-    try {
-        /** With `info`, the result also tells how much of the data was read. */
-        const { buffer, engine } = zlib.inflateSync(data, { info: true, maxOutputLength: maxLength });
-        return engine.bytesWritten === data.length ? buffer : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
 /**
  * @returns Whether it is a colour profile as the image library writes one, as far as its header tells:
  * as long as it says, and for RGB pixels. What follows the header is not checked.
@@ -116,14 +100,20 @@ function isServerProfile(data: Buffer): boolean {
         return false;
     }
 
-    const profile = inflateWhole(data.subarray(nameEnd + 2), MAX_PROFILE_LENGTH);
-    return (
-        profile !== undefined &&
-        profile.length >= 128 &&
-        profile.readUInt32BE(0) === profile.length &&
-        profile.toString('latin1', 36, 40) === 'acsp' &&
-        profile.toString('latin1', 16, 20) === 'RGB '
-    );
+    try {
+        const profile = zlib.inflateSync(data.subarray(nameEnd + 2), {
+            rejectGarbageAfterEnd: true,
+            maxOutputLength: MAX_PROFILE_LENGTH,
+        });
+        return (
+            profile.length >= 128 &&
+            profile.readUInt32BE(0) === profile.length &&
+            profile.toString('latin1', 36, 40) === 'acsp' &&
+            profile.toString('latin1', 16, 20) === 'RGB '
+        );
+    } catch {
+        return false;
+    }
 }
 
 /**

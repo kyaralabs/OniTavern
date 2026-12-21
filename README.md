@@ -7,7 +7,7 @@ A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/Si
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/) 24.15 or newer, which includes npm. Bun and Deno are not supported.
+- [Node.js](https://nodejs.org/) 26.13.0 or newer, which includes npm. Bun and Deno are not supported.
 - [Git](https://git-scm.com/), optional, to update with `git pull` (see `Update-Instructions.txt`).
 
 Then run `./start.sh` on Linux or macOS, or `Start.bat` on Windows.
@@ -33,7 +33,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.
 - The Docker Compose service and container are named `onitavern`, and the image is built from this repository.
 - The global `sillytavern` command is gone. Run `npm start` from a clone or use Docker.
-- Node.js 24.15 or newer is required, and the Bun and Deno start scripts are gone.
+- Node.js 26.13.0 or newer is required, and the Bun and Deno start scripts are gone.
 - The Electron desktop wrapper is gone.
 - Hosting on Android, including through Termux, is not supported.
 - Standalone web search, speech recognition and several unused utility endpoints are gone. Save your SerpApi, Serper and Tavily keys before upgrading. Chat providers still offer their own web search.
