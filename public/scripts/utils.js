@@ -2636,7 +2636,7 @@ export function setDatasetProperty(element, name, value) {
 
 export async function fetchFaFile(name) {
     const style = document.createElement('style');
-    style.innerHTML = await (await fetch(`/css/${name}`)).text();
+    style.innerHTML = await (await fetch(new URL(`../css/${name}`, import.meta.url))).text();
     document.head.append(style);
     const sheet = style.sheet;
     style.remove();

@@ -15,6 +15,7 @@
  * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
+import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
@@ -103,6 +104,27 @@ function adjustJsonLength(reference, before) {
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
+    {
+        reason: 'The app and login HTML now name a single immutable set of assets. A file date cannot detect a change to an imported module, so only the page ETag can yield 304.',
+        routes: /^(GET|HEAD) \/(index\.html|login(?:\.html)?)?$/i,
+        settle(reference, candidate, request) {
+            const headers = reference.headers;
+            const name = request.path.startsWith('/login') ? 'login.html' : 'index.html';
+            const tag = candidate.headers?.etag?.[0] ?? '';
+            const version = /^W\/"([a-f0-9]{24})-/.exec(tag)?.[1];
+            if (!headers || !version || ![200, 304].includes(candidate.status ?? 0)) return;
+            headers.etag = [`W/"${version}-${name}"`];
+            headers['cache-control'] = ['no-cache'];
+            delete headers['last-modified'];
+            delete headers['accept-ranges'];
+            if (reference.status !== 200) return;
+            const template =
+                reference.body.text ?? readFileSync(new URL('../../public/' + name, import.meta.url), 'utf8');
+            const html = template.replaceAll('__APP__/', '/_app/' + version + '/');
+            if (reference.body.text) reference.body.text = html;
+            if (headers['content-length']) headers['content-length'] = [String(Buffer.byteLength(html))];
+        },
+    },
     {
         reason: 'A protected account now refuses a missing password just like a wrong one, instead of throwing.',
         routes: /^POST \/api\/users\/login$/,

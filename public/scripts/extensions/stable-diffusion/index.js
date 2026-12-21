@@ -2582,7 +2582,7 @@ async function onComfyOpenWorkflowEditorClick() {
         return;
     }
     let workflow = await result.json();
-    const editorHtml = $(await $.get('scripts/extensions/stable-diffusion/comfyWorkflowEditor.html'));
+    const editorHtml = $(await $.get(new URL('./comfyWorkflowEditor.html', import.meta.url).href));
     const saveValue = (/** @type {Popup} */ _popup) => {
         workflow = $('#sd_comfy_workflow_editor_workflow').val().toString();
         return true;

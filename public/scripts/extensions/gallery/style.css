@@ -28,7 +28,7 @@
     opacity: 0.8;
     background-color: var(--black30a);
     border: 1px solid var(--SmartThemeBorderColor);
-    background-image: url(/img/down-arrow.svg);
+    background-image: url(../../../img/down-arrow.svg);
     background-repeat: no-repeat;
     background-position: right 6px center;
     background-size: 8px 5px;

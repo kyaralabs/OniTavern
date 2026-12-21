@@ -32,6 +32,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
 - The deprecated `/qrset` slash command is gone.
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.
+- Reverse proxies must forward the HTML pages and `/_app/*` to the server for browser caching across updates.
 - The Docker Compose service and container are named `onitavern`, and the image is built from this repository.
 - The global `sillytavern` command is gone. Run `npm start` from a clone or use Docker.
 - Node.js 26.13.0 or newer is required, and the Bun and Deno start scripts are gone.

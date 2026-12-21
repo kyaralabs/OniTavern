@@ -1178,28 +1178,28 @@
     > #qr--modalEditor
     #qr--modal-debugButtons
     .qr--modal-debugButton#qr--modal-resume:after {
-    mask-image: url('/img/step-resume.svg');
+    mask-image: url('../../../img/step-resume.svg');
 }
 .popup:has(#qr--modalEditor)
     .popup-content
     > #qr--modalEditor
     #qr--modal-debugButtons
     .qr--modal-debugButton#qr--modal-step:after {
-    mask-image: url('/img/step-over.svg');
+    mask-image: url('../../../img/step-over.svg');
 }
 .popup:has(#qr--modalEditor)
     .popup-content
     > #qr--modalEditor
     #qr--modal-debugButtons
     .qr--modal-debugButton#qr--modal-stepInto:after {
-    mask-image: url('/img/step-into.svg');
+    mask-image: url('../../../img/step-into.svg');
 }
 .popup:has(#qr--modalEditor)
     .popup-content
     > #qr--modalEditor
     #qr--modal-debugButtons
     .qr--modal-debugButton#qr--modal-stepOut:after {
-    mask-image: url('/img/step-out.svg');
+    mask-image: url('../../../img/step-out.svg');
 }
 .popup:has(#qr--modalEditor)
     .popup-content

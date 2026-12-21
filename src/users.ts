@@ -833,7 +833,7 @@ export async function requireLoginMiddleware(c: Context, next: Next) {
     await next();
 }
 
-export async function loginPageMiddleware(c: Context) {
+export async function loginPageMiddleware(c: Context, next: Next) {
     const request = c.env.incoming;
     if (!ENABLE_ACCOUNTS) {
         console.log('User accounts are disabled. Redirecting to index page.');
@@ -851,7 +851,7 @@ export async function loginPageMiddleware(c: Context) {
         console.error('Error during auto-login:', error);
     }
 
-    return sendFile(c, 'login.html', { root: path.join(serverDirectory, 'public') });
+    return next();
 }
 
 export function serveUserFile(key: keyof UserDirectoryList): Middleware {

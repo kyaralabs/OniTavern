@@ -103,7 +103,7 @@ export function renderExtensionTemplate(
     localize = true,
 ) {
     return renderTemplate(
-        `scripts/extensions/${extensionName}/${templateId}.html`,
+        new URL(`./extensions/${extensionName}/${templateId}.html`, import.meta.url).href,
         templateData,
         sanitize,
         localize,
@@ -127,7 +127,7 @@ export function renderExtensionTemplateAsync(
     localize = true,
 ) {
     return renderTemplateAsync(
-        `scripts/extensions/${extensionName}/${templateId}.html`,
+        new URL(`./extensions/${extensionName}/${templateId}.html`, import.meta.url).href,
         templateData,
         sanitize,
         localize,
@@ -300,7 +300,7 @@ async function callExtensionHook(name, hookName) {
         return;
     }
 
-    const url = `/scripts/extensions/${name}/${manifest.js}`;
+    const url = `./extensions/${name}/${manifest.js}`;
     console.debug(
         `callExtensionHook: Calling hook "${hookName}" (function "${hookFunctionName}") for extension "${name}"`,
     );
@@ -409,7 +409,7 @@ async function getManifests(names) {
 
     for (const name of names) {
         const promise = new Promise((resolve, reject) => {
-            fetch(`/scripts/extensions/${name}/manifest.json`)
+            fetch(new URL(`./extensions/${name}/manifest.json`, import.meta.url).href)
                 .then(async (response) => {
                     if (response.ok) {
                         const json = await response.json();
@@ -511,7 +511,7 @@ function addExtensionStyle(name, manifest) {
     }
 
     return new Promise((resolve, reject) => {
-        const url = `/scripts/extensions/${name}/${manifest.css}`;
+        const url = new URL(`./extensions/${name}/${manifest.css}`, import.meta.url).href;
         const id = sanitizeSelector(`${name}-css`);
 
         if ($(`link[id="${id}"]`).length === 0) {
@@ -537,34 +537,10 @@ function addExtensionStyle(name, manifest) {
  * @param {object} manifest Extension manifest
  * @returns {Promise<void>} When the script is loaded
  */
-function addExtensionScript(name, manifest) {
-    if (!manifest.js) {
-        return Promise.resolve();
+async function addExtensionScript(name, manifest) {
+    if (manifest.js) {
+        await import(`./extensions/${name}/${manifest.js}`);
     }
-
-    return new Promise((resolve, reject) => {
-        const url = `/scripts/extensions/${name}/${manifest.js}`;
-        const id = sanitizeSelector(`${name}-js`);
-        let ready = false;
-
-        if ($(`script[id="${id}"]`).length === 0) {
-            const script = document.createElement('script');
-            script.id = id;
-            script.type = 'module';
-            script.src = url;
-            script.async = true;
-            script.onerror = function (err) {
-                reject(err);
-            };
-            script.onload = function () {
-                if (!ready) {
-                    ready = true;
-                    resolve();
-                }
-            };
-            document.body.appendChild(script);
-        }
-    });
 }
 
 /**
@@ -586,7 +562,7 @@ function addExtensionLocale(name, manifest) {
         return Promise.resolve();
     }
 
-    return fetch(`/scripts/extensions/${name}/${localeFile}`)
+    return fetch(new URL(`./extensions/${name}/${localeFile}`, import.meta.url).href)
         .then(async (response) => {
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);

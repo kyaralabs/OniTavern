@@ -30,11 +30,11 @@ export function libBundleEncoding(request: IncomingMessage): LibBundleEncoding {
  * smaller than what the compression middleware would send, and costs no CPU per request.
  */
 class LibBundle {
-    readonly #hash: string;
+    readonly hash: string;
     readonly #encoded: Record<LibBundleEncoding, Promise<Buffer>>;
 
     constructor(code: Buffer) {
-        this.#hash = crypto.createHash('sha256').update(code).digest('base64url').slice(0, 27);
+        this.hash = crypto.createHash('sha256').update(code).digest('base64url').slice(0, 27);
         this.#encoded = {
             br: brotliCompress(code, {
                 params: {
@@ -54,7 +54,7 @@ class LibBundle {
     async get(encoding: LibBundleEncoding): Promise<{ body: Buffer; etag: string }> {
         const body = await this.#encoded[encoding];
         // Each encoding is a different representation, so it needs its own strong ETag.
-        return { body, etag: `"${this.#hash}-${encoding}"` };
+        return { body, etag: `"${this.hash}-${encoding}"` };
     }
 }
 

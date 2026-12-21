@@ -49,7 +49,7 @@ export class SettingsUi {
     }
     async render() {
         if (!this.dom) {
-            const response = await fetch('/scripts/extensions/quick-reply/html/settings.html', { cache: 'no-store' });
+            const response = await fetch(new URL('../../html/settings.html', import.meta.url));
             if (response.ok) {
                 this.template = document
                     .createRange()
