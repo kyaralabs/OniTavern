@@ -104,6 +104,7 @@ test('imports a BYAF chat with only character replies and dates its greeting fro
 test.each([
     ['2025-01-01T11:00:00.123456+01:00', '2025-01-01T11:00:00.123456+01:00'],
     ['1735725600000', 1735725600000],
+    [' 1735725600000.5 ', 1735725600000.5],
     [0, 0],
     [' ', null],
     ['2025-02-30T10:00:00Z', null],

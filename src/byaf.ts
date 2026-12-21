@@ -53,9 +53,8 @@ const isoDate = z.union([z.iso.datetime({ offset: true, local: true }), z.iso.da
 
 function messageDate(value: unknown): string | number | null {
     if (typeof value === 'string') {
-        if (!/^-?\d+$/.test(value)) {
-            return isoDate.safeParse(value).success ? value : null;
-        }
+        if (isoDate.safeParse(value).success) return value;
+        if (!value.trim()) return null;
         value = Number(value);
     }
     return typeof value === 'number' && Number.isFinite(new Date(value).getTime()) ? value : null;
