@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { readAllChunks, tryParse } from '../../src/util.ts';
+import { text } from 'node:stream/consumers';
+import { tryParse } from '../../src/util.ts';
 
 /**
  * @typedef {object} ChatBody
@@ -150,9 +151,8 @@ export class MockServer {
         return new Promise((resolve, reject) => {
             const server = http.createServer(async (req, res) => {
                 try {
-                    const body = await readAllChunks(req);
                     /** @type {ChatBody | undefined} */
-                    const jsonBody = tryParse(body.toString());
+                    const jsonBody = tryParse(await text(req));
                     this.requests.push({ method: String(req.method), url: String(req.url), body: jsonBody });
                     if (req.method === 'GET' && req.url === '/v1/models') {
                         MockServer.sendJson(res, 200, {

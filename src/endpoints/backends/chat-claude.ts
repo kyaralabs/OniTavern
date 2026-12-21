@@ -4,7 +4,7 @@ import fetch from 'node-fetch';
 import { type Context, send } from '../../routing.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import * as API from './chat-urls.ts';
-import { color, disconnectSignal, flattenSchema, getConfigValue, tryParse } from '../../util.ts';
+import { color, flattenSchema, getConfigValue, tryParse } from '../../util.ts';
 import {
     convertClaudeMessages,
     cachingAtDepthForClaude,
@@ -58,7 +58,6 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
     }
 
     try {
-        const signal = disconnectSignal(c.env.outgoing);
         const betaHeaders = ['output-128k-2025-02-19', 'context-1m-2025-08-07'];
         const tools = (request.body.tools ?? []) as ChatTool[];
         const useTools = tools.length > 0;
@@ -245,7 +244,7 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
 
         const generateResponse = await fetch(apiUrl + '/messages', {
             method: 'POST',
-            signal,
+            signal: c.env.incoming.signal,
             body: JSON.stringify(requestBody),
             headers: {
                 'Content-Type': 'application/json',

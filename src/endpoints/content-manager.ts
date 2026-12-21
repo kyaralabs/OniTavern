@@ -12,7 +12,7 @@ import type { TavernCardV2 } from '../types/spec-v2.ts';
 import { type Context, createRouter, sendStatus } from '../routing.ts';
 import { readJsonFile } from '../json-files.ts';
 import { getBody } from '../request-body.ts';
-import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.ts';
+import { getConfigValue, color, setPermissionsSync } from '../util.ts';
 import { write } from '../character-card-parser.ts';
 import { serverDirectory } from '../server-directory.ts';
 import { toCardPicture } from '../images.ts';
@@ -533,21 +533,6 @@ async function downloadAICCCharacter(id: string): Promise<ImportedFile> {
     }
 }
 
-/** Parses an aicharactercards URL to extract the path. */
-function parseAICC(url: string): string | null {
-    try {
-        // AICC accepts full URLs and raw paths. The final two segments are the author and character.
-        const pathname = isValidUrl(url) ? new URL(url).pathname : url;
-        const parts = pathname.split('/').filter(Boolean);
-        if (parts.length >= 2) {
-            return parts.slice(-2).join('/');
-        }
-    } catch (e) {
-        console.error('Error parsing AICC URL:', e);
-    }
-    return null;
-}
-
 /** Download character card from generic url. */
 async function downloadGenericPng(url: string): Promise<ImportedFile | null> {
     try {
@@ -737,7 +722,7 @@ async function fetchPerchanceAvatar(avatarUrl: string | undefined, isAvatarBase6
     const defaultAvatarPath = path.join(serverDirectory, DEFAULT_AVATAR_PATH);
     const defaultAvatarBuffer = fs.readFileSync(defaultAvatarPath);
 
-    if (!avatarUrl || (!isAvatarBase64 && !isValidUrl(avatarUrl))) {
+    if (!avatarUrl || (!isAvatarBase64 && !URL.canParse(avatarUrl))) {
         console.warn(
             'Perchance character does not have an avatar, it is not base64, or it is an invalid url, using default avatar',
         );
@@ -796,16 +781,6 @@ function getUuidFromUrl(url: string): string | null {
     return matches?.[0] ?? null;
 }
 
-/** Filter to get the domain host of a url instead of a blanket string search. */
-function getHostFromUrl(url: string): string {
-    try {
-        const urlObj = new URL(url);
-        return urlObj.hostname;
-    } catch {
-        return '';
-    }
-}
-
 /** Keep existing attachment names unless they exceed the Latin-1 range of HTTP headers. */
 function attachmentName(name: string) {
     if (!/[\u0100-\u{10FFFF}]/u.test(name)) {
@@ -840,7 +815,7 @@ router.post('/importurl', async (c) => {
     }
 
     try {
-        const host = getHostFromUrl(url);
+        const { hostname: host = '', pathname = '' } = URL.parse(url) ?? {};
         let result: ImportedFile | null;
         let type: ImportType = 'character';
 
@@ -867,11 +842,12 @@ router.post('/importurl', async (c) => {
 
             result = await downloadJannyCharacter(uuid);
         } else if (isAICharacterCardsContent) {
-            const AICCParsed = parseAICC(url);
-            if (!AICCParsed) {
+            // The last two path segments identify the author and character.
+            const parts = pathname.split('/').filter(Boolean);
+            if (parts.length < 2) {
                 return sendStatus(c, 404);
             }
-            result = await downloadAICCCharacter(AICCParsed);
+            result = await downloadAICCCharacter(parts.slice(-2).join('/'));
         } else if (isChub) {
             const chubParsed = parseChubUrl(url);
 

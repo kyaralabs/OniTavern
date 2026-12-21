@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch, { type RequestInit } from 'node-fetch';
 
@@ -15,15 +15,7 @@ import {
     ZAI_ENDPOINT,
     POLLINATIONS_ENDPOINT,
 } from '../../constants.ts';
-import {
-    disconnectSignal,
-    getConfigValue,
-    tryParse,
-    uuidv4,
-    mergeObjectWithYaml,
-    excludeKeysByYaml,
-    flattenSchema,
-} from '../../util.ts';
+import { getConfigValue, tryParse, mergeObjectWithYaml, excludeKeysByYaml, flattenSchema } from '../../util.ts';
 import {
     type Message,
     convertTextCompletionPrompt,
@@ -265,7 +257,7 @@ router.post('/generate', async (c) => {
             };
 
             if (getConfigValue('openai.randomizeUserId', false, 'boolean')) {
-                bodyParams.user = uuidv4();
+                bodyParams.user = randomUUID();
             }
 
             embedAudio(body.messages as Message[] | string);
@@ -538,8 +530,6 @@ router.post('/generate', async (c) => {
                 ? `${apiUrl}/completions`
                 : `${apiUrl}/chat/completions`;
 
-        const signal = disconnectSignal(c.env.outgoing);
-
         if (!isTextCompletion && Array.isArray(body.tools) && body.tools.length > 0) {
             bodyParams.tools = body.tools;
             bodyParams.tool_choice = body.tool_choice;
@@ -579,7 +569,7 @@ router.post('/generate', async (c) => {
                 ...headers,
             },
             body: JSON.stringify(requestBody),
-            signal,
+            signal: c.env.incoming.signal,
         };
 
         console.debug('Chat Completion request:', requestBody);
