@@ -39,7 +39,7 @@ async function compressRequest(request) {
     try {
         const stream = blob.stream().pipeThrough(new CompressionStream('gzip'), { signal: controller.signal });
         const compressed = await new Response(stream).arrayBuffer();
-        if (compressed.byteLength >= blob.size) return request;
+        if (controller.signal.aborted || compressed.byteLength >= blob.size) return request;
         headers.set('Content-Encoding', 'gzip');
         return { ...request, headers, body: compressed };
     } catch (error) {
