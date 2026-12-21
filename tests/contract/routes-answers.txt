@@ -49,6 +49,7 @@ POST /api/chats/group/import: empty 400, texts 400, numbers 400, addresses 400, 
 POST /api/chats/group/info: empty 400, texts 200, numbers 200, addresses 200, no token 403
 POST /api/chats/group/save: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/chats/import: empty 500, texts 400, numbers 500, addresses 400, no token 403
+POST /api/chats/patch: empty 404, texts 404, numbers 404, addresses 404, no token 403
 POST /api/chats/recent: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/chats/rename: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/chats/save: empty 400, texts 400, numbers 400, addresses 400, no token 403

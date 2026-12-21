@@ -95,6 +95,7 @@ import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { t } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
+import { loadChatFile, saveChatFile } from './chat-save.js';
 import { sendChatWrite } from './request-compression.js';
 
 export {
@@ -274,7 +275,7 @@ export async function getGroupChat(groupId, reload = false) {
     await unshallowGroupMembers(groupId);
 
     const chat_id = group.chat_id;
-    const data = await loadGroupChat(chat_id);
+    const data = await loadChatFile({ id: chat_id });
     const metadata = data?.[0]?.chat_metadata ?? {};
     const freshChat = !metadata.tainted && (!Array.isArray(data) || !data.length);
 
@@ -288,6 +289,7 @@ export async function getGroupChat(groupId, reload = false) {
         metadata.integrity = uuidv4();
     }
 
+    updateChatMetadata(metadata, true);
     await loadItemizedPrompts(getCurrentChatId());
 
     if (group && Array.isArray(group.members) && freshChat) {
@@ -318,8 +320,6 @@ export async function getGroupChat(groupId, reload = false) {
         chatElement.find('.mes').remove();
         await printMessages();
     }
-
-    updateChatMetadata(metadata, true);
 
     if (reload) {
         select_group_chats(groupId, true);
@@ -635,16 +635,16 @@ function resetSelectedGroup() {
  * @param {string} groupId Group ID
  * @param {boolean} shouldSaveGroup Whether to save the group after saving the chat
  * @param {boolean} force Force the saving on integrity error
- * @returns {Promise<void>} A promise that resolves when the group chat has been saved.
+ * @returns {Promise<boolean>} Whether the chat was saved.
  */
 async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
     const group = groups.find((x) => x.id == groupId);
     if (!group) {
         console.warn('Group not found', groupId);
-        return;
+        return false;
     }
     const chatId = pendingChatRename && groupId === selected_group ? await pendingChatRename : group.chat_id;
-    if (chatId === null) return;
+    if (chatId === null) return false;
     group.date_last_chat = Date.now();
     /** @type {ChatHeader} */
     const chatHeader = {
@@ -652,14 +652,11 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         user_name: 'unused',
         character_name: 'unused',
     };
-    const response = await sendChatWrite('/api/chats/group/save', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({ id: chatId, chat: [chatHeader, ...chat], force: force }),
-    });
+    const response = await saveChatFile({ id: chatId }, chatHeader, chat, force);
+    if (!response) return false;
 
     if (!response.ok) {
-        if (await showRequestError(response, t`Group Chat could not be saved`)) return;
+        if (await showRequestError(response, t`Group Chat could not be saved`)) return false;
         const errorData = await response.json();
         const isIntegrityError = errorData?.error === 'integrity' && !force;
         if (!isIntegrityError) {
@@ -668,7 +665,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
                 t`Group Chat could not be saved`,
             );
             console.error('Group chat could not be saved', response);
-            return;
+            return false;
         }
 
         const popupResult = await Popup.show.input(
@@ -684,15 +681,16 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         if (!forceSaveConfirmed) {
             console.warn('Chat integrity check failed, and user did not confirm the overwrite. Reloading the page.');
             window.location.reload();
-            return;
+            return false;
         }
 
-        await saveGroupChat(groupId, shouldSaveGroup, true);
+        return await saveGroupChat(groupId, shouldSaveGroup, true);
     }
 
     if (shouldSaveGroup) {
         await editGroup(groupId, false, false);
     }
+    return true;
 }
 
 /**

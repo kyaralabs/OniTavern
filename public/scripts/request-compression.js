@@ -23,7 +23,7 @@ export function setRequestCompressionConfig(config) {
 }
 
 /** @param {RequestInit} request */
-async function compressRequest(request) {
+export async function compressRequest(request) {
     const { enabled, minPayloadSize, maxPayloadSize, timeout } = requestCompressionConfig;
     const { body } = request;
     if (!enabled || typeof CompressionStream === 'undefined' || typeof body !== 'string' || !body) return request;
@@ -58,10 +58,11 @@ function orderedWrites() {
      * @param {string} url
      * @param {RequestInit} request
      */
-    const send = (url, request) => {
-        const response = pending.then(async () =>
-            fetch(url, url.endsWith('/save') ? await compressRequest(request) : request),
-        );
+    const send = (url, request) =>
+        send.run(async () => fetch(url, url.endsWith('/save') ? await compressRequest(request) : request));
+    /** @param {() => Promise<Response>} task */
+    send.run = (task) => {
+        const response = pending.then(task);
         pending = response.then(
             () => {},
             () => {},

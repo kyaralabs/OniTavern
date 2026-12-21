@@ -49,6 +49,7 @@ POST /api/chats/group/import: empty 403
 POST /api/chats/group/info: empty 403
 POST /api/chats/group/save: empty 403
 POST /api/chats/import: empty 403
+POST /api/chats/patch: empty 403
 POST /api/chats/recent: empty 403
 POST /api/chats/rename: empty 403
 POST /api/chats/save: empty 403

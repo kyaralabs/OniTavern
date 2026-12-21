@@ -17,6 +17,16 @@ describe('chats', () => {
         return post;
     }
 
+    test('opting into a revision leaves the full chat and save response unchanged', async () => {
+        const visitor = await servers.open();
+        const headers = { 'x-chat-revision': '1' };
+        const target = { avatar_url: mira.avatar_url, file_name: 'Revision' };
+        const chat = [{ chat_metadata: { integrity: 'test' } }, { mes: 'First' }];
+        await visitor.same({ path: '/api/chats/save', headers, json: { ...target, chat } }, 200);
+        await visitor.same({ path: '/api/chats/get', headers, json: target }, 200);
+        await servers.pair.sameData();
+    });
+
     test('search finds words across messages, and a pinned chat keeps its metadata and place', async () => {
         const post = await openChats();
         const group = await post('search', { group_id: '1735689600000', query: 'PAPERS   ferry' });

@@ -153,6 +153,11 @@ OPTIONS responses derived from the methods at a mount are checked over HTTP with
 the actual mount prefixes with `node tests/contract/print-routes.js --hono-mounts` to scope the API differences.
 After an intentional change to a route or its middleware, run `node tests/contract/print-routes.js --write`.
 
+For a new route such as `POST /api/chats/patch`, keep the reference's 404 in the answer list. List the
+new route's validation errors in `routes-schema-issues.txt` so each probe also checks the candidate's exact
+400 response. Test valid requests separately. The chat revision header is opt-in and covered by
+`routers/chats.contract.js` and `accepted-differences.js`.
+
 For an intentional removal, drop the route from both answer lists too. While the reference still serves it, use
 `visitor.send` with a harmless request to assert the old status and the new 404 separately. Compare the candidate
 response with a nonexistent sibling route where possible. See `routers/translate.contract.js`. This keeps the
