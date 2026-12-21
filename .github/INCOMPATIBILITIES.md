@@ -178,6 +178,8 @@ When importing Gradio (Pygmalion Notepad) JSON with `POST /api/characters/import
 
 `POST /api/characters/import` now accepts BYAF chats with only AI replies. SillyTavern failed to import the character when no message had a creation date of its own. Import the original archive again to recover the chat. The greeting uses the first AI output's creation date.
 
+When a Backyard AI (BYAF) chat includes both speakers, SillyTavern saved ISO creation dates as `null` on messages and replies. New imports keep the original ISO strings, store numeric timestamps as numbers and use `null` for invalid dates. Existing chats are unchanged. To recover lost dates, import the original archive as a new character.
+
 `POST /api/characters/duplicate` and `/dupe` keep a trailing underscore in the filename and increment decimal integer suffixes exactly, even for large numbers. For example, duplicating `Mira_.png` gives `Mira__1.png`, then `Mira__2.png`. SillyTavern could create `Mira_NaN.png` and freeze on the next copy. Existing cards keep their names. Check for `path` in the response. A failed copy can still return 200 with `{ "error": true }`. Duplicate and `/dupe` now report the failure once. When copying several cards, the character list shows the successful copies and a message names the cards that failed.
 
 `POST /api/avatars/upload`, which stores the picture of a persona, reads the picture with another image library. What it stores differs in these cases:

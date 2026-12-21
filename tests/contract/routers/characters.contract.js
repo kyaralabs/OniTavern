@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import { PIP_CHAT_DATES } from '../accepted-differences.js';
 import { formWithFile, GOLDEN } from '../util/fixtures.js';
 import { usePair } from '../util/pair.js';
 
@@ -150,6 +151,26 @@ describe('character cards', () => {
             const fields = { file_type: type, user_name: 'Ivy', preserved_name: type === 'json' ? 'Existing.png' : '' };
             const imported = await visitor.same({ path: route, form: formWithFile(file, fixture(file), fields) }, 200);
             expect(imported.json).toEqual({ file_name: expected });
+            if (file === 'Pip.byaf') {
+                servers.pair.eachSide(({ name, userDirectory }) => {
+                    const folder = path.join(userDirectory, 'chats', expected);
+                    const chats = fs
+                        .readdirSync(folder)
+                        .filter((entry) => /^Harbour rock - .* imported\.jsonl$/.test(entry));
+                    expect(chats).toHaveLength(1);
+                    const chat = path.join(folder, chats[0]);
+                    const lines = fs
+                        .readFileSync(chat, 'utf8')
+                        .split('\n')
+                        .map((line) => JSON.parse(line));
+                    expect(lines.slice(2).map((message) => message.send_date)).toEqual(PIP_CHAT_DATES[name]);
+                    // Settle just these two fields before the full data comparison.
+                    if (name === 'reference') {
+                        [lines[2].send_date, lines[3].send_date] = PIP_CHAT_DATES.candidate;
+                        fs.writeFileSync(chat, lines.map((line) => JSON.stringify(line)).join('\n'));
+                    }
+                });
+            }
         }
         const png = formWithFile('a.png', picture, { file_type: 'png' });
         expect((await visitor.same({ path: route, form: png }, 200)).json).toEqual({ file_name: 'Nell1' });
