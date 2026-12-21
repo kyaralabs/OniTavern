@@ -204,3 +204,51 @@ export const SWIPE_STATE = {
     SWIPING: 'swiping',
     EDITING: 'editing',
 };
+
+/**
+ * @enum {number} Extension prompt types
+ */
+export const extension_prompt_types = {
+    NONE: -1,
+    IN_PROMPT: 0,
+    IN_CHAT: 1,
+    BEFORE_PROMPT: 2,
+};
+
+/**
+ * @enum {number} Extension prompt roles
+ */
+export const extension_prompt_roles = {
+    SYSTEM: 0,
+    USER: 1,
+    ASSISTANT: 2,
+};
+
+export const chat_completion_sources = {
+    OPENAI: 'openai',
+    CLAUDE: 'claude',
+    OPENROUTER: 'openrouter',
+    AI21: 'ai21',
+    MAKERSUITE: 'makersuite',
+    VERTEXAI: 'vertexai',
+    MISTRALAI: 'mistralai',
+    CUSTOM: 'custom',
+    COHERE: 'cohere',
+    PERPLEXITY: 'perplexity',
+    GROQ: 'groq',
+    ELECTRONHUB: 'electronhub',
+    CHUTES: 'chutes',
+    NANOGPT: 'nanogpt',
+    DEEPSEEK: 'deepseek',
+    AIMLAPI: 'aimlapi',
+    XAI: 'xai',
+    POLLINATIONS: 'pollinations',
+    MOONSHOT: 'moonshot',
+    FIREWORKS: 'fireworks',
+    COMETAPI: 'cometapi',
+    AZURE_OPENAI: 'azure_openai',
+    ZAI: 'zai',
+    SILICONFLOW: 'siliconflow',
+    WORKERS_AI: 'workers_ai',
+    MINIMAX: 'minimax',
+};

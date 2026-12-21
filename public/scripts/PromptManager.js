@@ -4,7 +4,8 @@ import { DOMPurify } from '../lib.js';
 
 import { getMaxPromptTokens, event_types, eventSource, is_send_press, substituteParams } from '../script.js';
 import { is_group_generating } from './group-chats.js';
-import { Message, MessageCollection } from './openai.js';
+import { Message } from './openai.js';
+import { CompletionPrompts, DEFAULT_ORDER, INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
 import { power_user } from './power-user.js';
 import { debounce, waitUntilCondition, escapeHtml, uuidv4 } from './utils.js';
 import { debounce_timeout } from './constants.js';
@@ -29,253 +30,8 @@ function debouncePromise(func, delay) {
 }
 
 const DEFAULT_DEPTH = 4;
-const DEFAULT_ORDER = 100;
 
-/**
- * @enum {number}
- */
-export const INJECTION_POSITION = {
-    RELATIVE: 0,
-    ABSOLUTE: 1,
-};
-
-/**
- * Represents a prompt.
- */
-class Prompt {
-    /**
-     * Indicates if the prompt is enabled.
-     * @type {boolean}
-     */
-    enabled;
-
-    /**
-     * Unique identifier for the prompt.
-     * @type {string}
-     */
-    identifier;
-
-    /**
-     * Role of the prompt, e.g., 'system', 'user', etc.
-     * @type {string}
-     */
-    role;
-
-    /**
-     * Content of the prompt.
-     * @type {string}
-     */
-    content;
-
-    /**
-     * Display name of the prompt.
-     * @type {string}
-     */
-    name;
-
-    /**
-     * Indicates if the prompt is a system prompt.
-     * @type {boolean}
-     */
-    system_prompt;
-
-    /**
-     * Position of the prompt in the prompt list.
-     * @type {string|number}
-     */
-    position;
-
-    /**
-     * Inject position of the prompt (relative = 0 or in-chat = 1)
-     * @type {number}
-     */
-    injection_position;
-
-    /**
-     * Depth of the prompt in the chat.
-     * @type {number}
-     */
-    injection_depth;
-
-    /**
-     * Order of the prompt in the chat.
-     * @type {number}
-     */
-    injection_order;
-
-    /**
-     * Indicates if the prompt should not be overridden.
-     * @type {boolean}
-     */
-    forbid_overrides;
-
-    /**
-     * Prompt is added by an extension.
-     * @type {boolean}
-     */
-    extension;
-
-    /**
-     * A list of generation type triggers for the prompt injection.
-     * @type {string[]}
-     */
-    injection_trigger;
-
-    /**
-     * Indicates if the prompt is a marker prompt.
-     * @type {boolean}
-     */
-    marker;
-
-    /**
-     * Create a new Prompt instance.
-     *
-     * @param {Object} [param0] - Object containing the properties of the prompt.
-     * @param {string} [param0.identifier] - The unique identifier of the prompt.
-     * @param {string} [param0.role] - The role associated with the prompt.
-     * @param {string} [param0.content] - The content of the prompt.
-     * @param {string} [param0.name] - The name of the prompt.
-     * @param {boolean} [param0.system_prompt] - Indicates if the prompt is a system prompt.
-     * @param {string|number} [param0.position] - The position of the prompt in the prompt list.
-     * @param {number} [param0.injection_position] - The insert position of the prompt.
-     * @param {number} [param0.injection_depth] - The depth of the prompt in the chat.
-     * @param {number} [param0.injection_order] - The order of the prompt in the chat.
-     * @param {string[]} [param0.injection_trigger] - The generation type trigger for the prompt injection.
-     * @param {boolean} [param0.forbid_overrides] - Indicates if the prompt should not be overridden.
-     * @param {boolean} [param0.extension] - Prompt is added by an extension.
-     */
-    constructor({
-        identifier,
-        role,
-        content,
-        name,
-        system_prompt,
-        position,
-        injection_depth,
-        injection_position,
-        forbid_overrides,
-        extension,
-        injection_order,
-        injection_trigger,
-    } = {}) {
-        this.identifier = identifier;
-        this.role = role;
-        this.content = content;
-        this.name = name;
-        this.system_prompt = system_prompt;
-        this.position = position;
-        this.injection_depth = injection_depth;
-        this.injection_position = injection_position;
-        this.forbid_overrides = forbid_overrides;
-        this.extension = extension ?? false;
-        this.injection_order = injection_order ?? DEFAULT_ORDER;
-        this.injection_trigger = injection_trigger ?? [];
-    }
-}
-
-/**
- * Representing a collection of prompts.
- */
-export class PromptCollection {
-    /**
-     * List of Prompts in the collection.
-     * @type {Prompt[]}
-     */
-    collection = [];
-
-    /**
-     * List of identifiers of prompts that have been overridden.
-     * @type {string[]}
-     */
-    overriddenPrompts = [];
-
-    /**
-     * Create a new PromptCollection instance.
-     *
-     * @param {...Prompt} prompts - An array of Prompt instances.
-     */
-    constructor(...prompts) {
-        this.add(...prompts);
-    }
-
-    /**
-     * Checks if the provided instances are of the Prompt class.
-     *
-     * @param {...Prompt} prompts - Instances to check.
-     * @throws Will throw an error if one or more instances are not of the Prompt class.
-     */
-    checkPromptInstance(...prompts) {
-        for (let prompt of prompts) {
-            if (!(prompt instanceof Prompt)) {
-                throw new Error('Only Prompt instances can be added to PromptCollection');
-            }
-        }
-    }
-
-    /**
-     * Adds new Prompt instances to the collection.
-     *
-     * @param {...Prompt} prompts - An array of Prompt instances.
-     */
-    add(...prompts) {
-        this.checkPromptInstance(...prompts);
-        this.collection.push(...prompts);
-    }
-
-    /**
-     * Sets a Prompt instance at a specific position in the collection.
-     *
-     * @param {Prompt} prompt - The Prompt instance to set.
-     * @param {number} position - The position in the collection to set the Prompt instance.
-     */
-    set(prompt, position) {
-        this.checkPromptInstance(prompt);
-        this.collection[position] = prompt;
-    }
-
-    /**
-     * Retrieves a Prompt instance from the collection by its identifier.
-     *
-     * @param {string} identifier - The identifier of the Prompt instance to retrieve.
-     * @returns {Prompt} The Prompt instance with the provided identifier, or undefined if not found.
-     */
-    get(identifier) {
-        return this.collection.find((prompt) => prompt.identifier === identifier);
-    }
-
-    /**
-     * Retrieves the index of a Prompt instance in the collection by its identifier.
-     *
-     * @param {string} identifier - The identifier of the Prompt instance to find.
-     * @returns {number} The index of the Prompt instance in the collection, or -1 if not found.
-     */
-    index(identifier) {
-        return this.collection.findIndex((prompt) => prompt.identifier === identifier);
-    }
-
-    /**
-     * Checks if a Prompt instance exists in the collection by its identifier.
-     *
-     * @param {string} identifier - The identifier of the Prompt instance to check.
-     * @returns {boolean} true if the Prompt instance exists in the collection, false otherwise.
-     */
-    has(identifier) {
-        return this.index(identifier) !== -1;
-    }
-
-    /**
-     * Overrides a prompt at a specific position in the collection.
-     *
-     * @param {Prompt} prompt - The Prompt instance to override.
-     * @param {number} position - The position in the collection to override the Prompt instance.
-     */
-    override(prompt, position) {
-        this.set(prompt, position);
-        this.overriddenPrompts.push(prompt.identifier);
-    }
-}
-
-class PromptManager {
+class PromptManager extends CompletionPrompts {
     get promptSources() {
         return {
             charDescription: t`Character Description`,
@@ -288,11 +44,10 @@ class PromptManager {
     }
 
     constructor() {
+        super(null, null, substituteParams, () => power_user.console_log_prompts);
         this.systemPrompts = ['main', 'nsfw', 'jailbreak', 'enhanceDefinitions'];
 
         this.overridablePrompts = ['main', 'jailbreak'];
-
-        this.overriddenPrompts = [];
 
         this.configuration = {
             version: 1,
@@ -316,29 +71,11 @@ class PromptManager {
             },
         };
 
-        // Chatcompletion configuration object
-        this.serviceSettings = null;
-
         // DOM element containing the prompt manager
         this.containerElement = null;
 
         // DOM element containing the prompt list
         this.listElement = null;
-
-        // Currently selected character
-        this.activeCharacter = null;
-
-        // Message collection of the most recent chatcompletion
-        this.messages = null;
-
-        // Counts by prompt identifier
-        this.tokenCounts = {};
-
-        // Token usage of last dry run
-        this.tokenUsage = 0;
-
-        // Error state, contains error message.
-        this.error = null;
 
         /** Dry-run for generate, must return a promise  */
         this.tryGenerate = async () => {};
@@ -987,12 +724,6 @@ class PromptManager {
         });
     }
 
-    isPromptDisabledForActiveCharacter(identifier) {
-        const promptOrderEntry = this.getPromptOrderEntry(this.activeCharacter, identifier);
-        if (promptOrderEntry) return !promptOrderEntry.enabled;
-        return false;
-    }
-
     /**
      * Add a prompt to the current character's prompt list.
      * @param {Prompt} prompt - The prompt to be added.
@@ -1235,18 +966,6 @@ class PromptManager {
     }
 
     /**
-     * Get a list of group characters, regardless of whether they are active or not.
-     *
-     * @returns {string[]}
-     */
-    getActiveGroupCharacters() {
-        // ToDo: Ideally, this should return the actual characters.
-        return (this.activeCharacter?.group?.members || []).map(
-            (member) => member && member.substring(0, member.lastIndexOf('.')),
-        );
-    }
-
-    /**
      * Get the prompts for a specific character. Can be filtered to only include enabled prompts.
      * @returns {Prompt[]} The prompts for the character.
      * @param character
@@ -1262,18 +981,6 @@ class PromptManager {
                     : this.getPromptById(item.identifier),
             )
             .filter((prompt) => null !== prompt);
-    }
-
-    /**
-     * Get the order of prompts for a specific character. If no character is specified or the character doesn't have a prompt list, an empty array is returned.
-     * @param {object|null} character - The character to get the prompt list for.
-     * @returns {Partial<Prompt>[]} The prompt list for the character, or an empty array.
-     */
-    getPromptOrderForCharacter(character) {
-        return !character
-            ? []
-            : (this.serviceSettings.prompt_order.find((list) => String(list.character_id) === String(character.id))
-                  ?.order ?? []);
     }
 
     /**
@@ -1310,60 +1017,12 @@ class PromptManager {
     }
 
     /**
-     * Searches for a prompt list entry for a given character and identifier.
-     * @param {Object} character - Character object
-     * @param {string} identifier - Identifier of the prompt list entry
-     * @returns {Object|null} The prompt list entry object, or null if not found
-     */
-    getPromptOrderEntry(character, identifier) {
-        return this.getPromptOrderForCharacter(character).find((entry) => entry.identifier === identifier) ?? null;
-    }
-
-    /**
-     * Finds and returns a prompt by its identifier.
-     * @param {string} identifier - Identifier of the prompt
-     * @returns {Prompt|null} The prompt object, or null if not found
-     */
-    getPromptById(identifier) {
-        return this.serviceSettings.prompts.find((item) => item && item.identifier === identifier) ?? null;
-    }
-
-    /**
      * Finds and returns the index of a prompt by its identifier.
      * @param {string} identifier - Identifier of the prompt
      * @returns {number|null} Index of the prompt, or null if not found
      */
     getPromptIndexById(identifier) {
         return this.serviceSettings.prompts.findIndex((item) => item.identifier === identifier) ?? null;
-    }
-
-    /**
-     * Enriches a generic object, creating a new prompt object in the process
-     *
-     * @param {Partial<Prompt>} prompt - Prompt object
-     * @param original
-     * @returns {Prompt} An object with "role" and "content" properties
-     */
-    preparePrompt(prompt, original = null) {
-        const groupMembers = this.getActiveGroupCharacters();
-        const preparedPrompt = new Prompt(prompt);
-
-        if (typeof original === 'string') {
-            if (0 < groupMembers.length)
-                preparedPrompt.content = substituteParams(prompt.content ?? '', {
-                    original,
-                    groupOverride: groupMembers.join(', '),
-                });
-            else preparedPrompt.content = substituteParams(prompt.content, { original });
-        } else {
-            if (0 < groupMembers.length)
-                preparedPrompt.content = substituteParams(prompt.content ?? '', {
-                    groupOverride: groupMembers.join(', '),
-                });
-            else preparedPrompt.content = substituteParams(prompt.content);
-        }
-
-        return preparedPrompt;
     }
 
     /**
@@ -1408,23 +1067,6 @@ class PromptManager {
         textarea.value = prompt.content;
 
         return elementId;
-    }
-
-    /**
-     * Checks if a given name is accepted by OpenAi API
-     * @link https://platform.openai.com/docs/api-reference/chat/create
-     *
-     * @param name
-     * @returns {boolean}
-     */
-    isValidName(name) {
-        const regex = /^[a-zA-Z0-9_]{1,64}$/;
-
-        return regex.test(name);
-    }
-
-    sanitizeName(name) {
-        return name.replace(/[^a-zA-Z0-9_]/g, '_').substring(0, 64);
     }
 
     /**
@@ -1535,7 +1177,7 @@ class PromptManager {
 
     /**
      * Loads a given prompt into the inspect form
-     * @param {MessageCollection} messages - Prompt object with properties 'name', 'role', 'content', and 'system_prompt'
+     * @param {import('./chat-completion-messages.js').MessageCollection} messages - Prompt object with properties 'name', 'role', 'content', and 'system_prompt'
      */
     loadMessagesIntoInspectForm(messages) {
         if (!messages) return;
@@ -1649,90 +1291,6 @@ class PromptManager {
             this.configuration.prefix + 'prompt_manager_popup_entry_form_inspect_list',
         );
         messageList.innerHTML = '';
-    }
-
-    /**
-     * Returns a full list of prompts whose content markers have been substituted.
-     * @param {string} generationType - The type of generation, e.g., 'continue' or 'quiet'.
-     * @returns {PromptCollection} A PromptCollection object
-     */
-    getPromptCollection(generationType) {
-        generationType = String(generationType || 'normal')
-            .toLowerCase()
-            .trim();
-        const promptCollection = new PromptCollection();
-        const promptOrder = this.getPromptOrderForCharacter(this.activeCharacter);
-
-        promptOrder.forEach((entry) => {
-            const prompt = this.getPromptById(entry.identifier);
-            const allowedTrigger = entry.enabled && this.shouldTrigger(prompt, generationType);
-
-            if (!prompt) {
-                return;
-            }
-
-            if (allowedTrigger) {
-                promptCollection.add(this.preparePrompt(prompt));
-            } else if (entry.identifier === 'main') {
-                // Some extensions require main prompt to be present for relative inserts.
-                // So we make a GMO-free vegan replacement.
-                const replacementPrompt = structuredClone(prompt);
-                replacementPrompt.content = '';
-                promptCollection.add(this.preparePrompt(replacementPrompt));
-            }
-        });
-
-        return promptCollection;
-    }
-
-    /**
-     * Checks if a prompt should be triggered based on its injection triggers.
-     * @param {Prompt} prompt - The prompt to check.
-     * @param {string} generationType - The type of generation to check against.
-     * @returns {boolean} True if the prompt should be triggered, false otherwise.
-     */
-    shouldTrigger(prompt, generationType) {
-        if (!Array.isArray(prompt?.injection_trigger)) return true;
-        if (!prompt.injection_trigger.length) return true;
-        return prompt.injection_trigger.includes(generationType);
-    }
-
-    /**
-     * Setter for messages property
-     *
-     * @param {import('./openai.js').MessageCollection} messages
-     */
-    setMessages(messages) {
-        this.messages = messages;
-    }
-
-    /**
-     * Set and process a finished chat completion object
-     *
-     * @param {import('./openai.js').ChatCompletion} chatCompletion
-     */
-    setChatCompletion(chatCompletion) {
-        const messages = chatCompletion.getMessages();
-
-        this.setMessages(messages);
-        this.populateTokenCounts(messages);
-        this.overriddenPrompts = chatCompletion.getOverriddenPrompts();
-    }
-
-    /**
-     * Collects counts for the itemized prompt
-     *
-     * @param {import('./openai.js').MessageCollection} messages
-     */
-    populateTokenCounts(messages) {
-        const counts = (this.tokenCounts = {});
-        messages.getCollection().forEach((message) => {
-            counts[message.identifier] = message.getTokens();
-        });
-
-        this.tokenUsage = messages.getTokens();
-
-        this.log('Updated token usage with ' + this.tokenUsage);
     }
 
     /**
@@ -2143,15 +1701,6 @@ class PromptManager {
     }
 
     /**
-     * Write to console with prefix
-     *
-     * @param output
-     */
-    log(output) {
-        if (power_user.console_log_prompts) console.log('[PromptManager] ' + output);
-    }
-
-    /**
      * Start a profiling task
      *
      * @param identifier
@@ -2311,4 +1860,5 @@ const promptManagerDefaultPromptOrder = [
     },
 ];
 
+export { INJECTION_POSITION, PromptCollection } from './chat-completion-prompts.js';
 export { PromptManager, chatCompletionDefaultPrompts, promptManagerDefaultPromptOrders, Prompt };
