@@ -1,46 +1,33 @@
 # Pin the Node major so an LTS change upstream does not silently change it.
-# Check the minimum at build time too, in case the host cached an older 26 image.
-FROM node:26-alpine
+FROM node:26-alpine AS base
 
-# Arguments
 ARG APP_HOME=/home/node/app
+RUN apk add --no-cache busybox gcompat tini su-exec shadow
 
-# Install system dependencies
-# "Don't rely on the base image for tools; if you call it, you install it." ;)
-RUN apk add --no-cache gcompat tini su-exec shadow dos2unix
-
-# Create app directory and set ownership
 WORKDIR ${APP_HOME}
 RUN chown node:node ${APP_HOME}
-
-# Set NODE_ENV to production
 ENV NODE_ENV=production
 
-# Bundle app source and set ownership
+FROM base AS dependencies
+COPY .npmrc package.json package-lock.json ./
+COPY src/check-node.js ./src/
+RUN node src/check-node.js && npm ci --no-audit --no-fund --loglevel=error
+
+FROM base
+COPY --from=dependencies ${APP_HOME}/node_modules ./node_modules
 COPY --chown=node:node . ./
 
-RUN \
-  node src/check-node.js && \
-  npm ci --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts && npm cache clean --force
-
 # Create writable directories for non-root runs without mounted volumes.
-RUN \
-  rm -f "config.yaml" || true && \
-  mkdir -p config data backups && \
-  chown -R node:node config data backups && \
-  ln -s "./config/config.yaml" "config.yaml"
+RUN rm -f config.yaml && \
+    mkdir -p config data backups && \
+    chown -R node:node config data backups && \
+    ln -s ./config/config.yaml config.yaml
 
-# Set the entrypoint script and cleanup
-RUN \
-  echo "*** Cleanup ***" && \
-  mv "./docker/docker-entrypoint.sh" "./" && \
-  echo "*** Make docker-entrypoint.sh executable ***" && \
-  chmod +x "./docker-entrypoint.sh" && \
-  echo "*** Convert line endings to Unix format ***" && \
-  dos2unix "./docker-entrypoint.sh" && \
-  rm -rf "./docker"
+# The build context may come from a Windows checkout.
+RUN mv docker/docker-entrypoint.sh ./ && \
+    busybox dos2unix docker-entrypoint.sh && \
+    chmod +x docker-entrypoint.sh && \
+    rm -rf docker
 
 EXPOSE 8000
-
-# Ensure proper handling of kernel signals
 ENTRYPOINT ["tini", "--", "./docker-entrypoint.sh"]
