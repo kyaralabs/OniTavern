@@ -26,7 +26,7 @@ function substituteParams(text = '', { original = '', lastChatMessage = '' } = {
         .replace('{{user}}', 'Ivy');
 }
 
-// Each nonempty message costs one token, plus one token for the request.
+// By default each nonempty message costs one token, plus one token for the request.
 async function build(options) {
     const { order = ['main', 'dialogueExamples', 'chatHistory'], disabled = [], budget = 2000, content = {} } = options;
     const settings = {
@@ -62,7 +62,7 @@ async function build(options) {
     let count;
     const messageTokens = (message) => {
         calls.push(['message', message]);
-        return 1;
+        return options.messageTokens?.(message) ?? 1;
     };
     const promptParts = new WeakMap();
     const messageTypes = createChatCompletionTypes({
@@ -302,6 +302,25 @@ test('impersonation suppresses the group nudge and places the quiet instruction 
 test('quiet generation appends an image after the text instruction', async () => {
     const { chat } = await build({ content: { type: 'quiet', quietPrompt: 'Look', quietImage: picture } });
     expect(chat).toStrictEqual([main, start, hello, system([{ type: 'text', text: 'Look' }, imagePart])]);
+});
+
+test('squashing a note with a quiet image merges the text and keeps the image', async () => {
+    const { chat, promptParts } = await build({
+        settings: { squash_system_messages: true },
+        messageTokens: ({ content }) => 1 + content.length,
+        content: {
+            type: 'quiet',
+            quietPrompt: 'Describe',
+            quietImage: picture,
+            messages: [system('Scene', { mediaDisplay: 'list', media: [{ url: picture }] }), hello],
+        },
+        inject: (depth, role) => (depth === 0 && role === 0 ? 'Note' : ''),
+    });
+    expect(chat.at(-1)).toStrictEqual(
+        system([{ type: 'text', text: 'Scene' }, imagePart, { type: 'text', text: 'Note\nDescribe' }, imagePart]),
+    );
+    const tokens = 1 + 'Scene\nNote\nDescribe'.length + 2 * 85;
+    expect(promptParts.get(chat.at(-1))).toEqual({ tokens, optional: false });
 });
 
 test('inspection sees unsquashed sections and named examples stay separate', async () => {
