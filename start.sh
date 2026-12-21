@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 
 # Make sure pwd is the directory of the script
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
-if ! command -v npm &> /dev/null
-then
-    echo -e "\033[0;31mnpm could not be found in PATH. If the startup fails, please install Node.js from https://nodejs.org/\033[0m"
+if ! command -v node > /dev/null || ! command -v npm > /dev/null; then
+    echo "Install Node.js 26 LTS with npm from https://nodejs.org/ and start again." >&2
+    exit 1
 fi
+node src/check-node.js || exit 1
 
 echo "Installing Node Modules..."
 export NODE_ENV=production

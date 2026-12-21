@@ -41,18 +41,13 @@ jobs:
       - run: npm run typecheck:tests
 
   unit:
-    name: Unit tests (Node ${{ matrix.node }})
+    name: Unit tests
     runs-on: blacksmith-4vcpu-ubuntu-2604
-    strategy:
-      fail-fast: false
-      matrix:
-        # 24.15.0 is the minimum in package.json engines; 26 is what the Docker image runs.
-        node: ['24.15.0', 26]
     steps:
       - uses: useblacksmith/checkout@v1
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '26.13.0' # Minimum in package.json engines
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit

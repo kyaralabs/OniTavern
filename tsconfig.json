@@ -4,15 +4,12 @@
         "target": "ESNext",
         "noEmit": true,
         "allowJs": true,
-        "allowImportingTsExtensions": true,
         "rewriteRelativeImportExtensions": true,
         "erasableSyntaxOnly": true,
         "verbatimModuleSyntax": true,
         "strict": true,
         "checkJs": true,
-        "maxNodeModuleJsDepth": 0,
         "allowUmdGlobalAccess": true,
-        "allowSyntheticDefaultImports": true,
         "resolveJsonModule": true
     },
     "exclude": [
