@@ -1,3 +1,4 @@
+import { fetchSettings } from '../../browser-settings.js';
 import {
     chat,
     chat_metadata,
@@ -59,14 +60,9 @@ let autoExec;
 export let quickReplyApi;
 
 const loadSets = async () => {
-    const response = await fetch('/api/settings/get', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({}),
-    });
-
-    if (response.ok) {
-        const setList = (await response.json()).quickReplyPresets ?? [];
+    const data = await fetchSettings(getRequestHeaders());
+    if (data) {
+        const setList = data.quickReplyPresets ?? [];
         for (const set of setList) {
             if (set.version !== 2) {
                 // migrate old QR set

@@ -72,6 +72,7 @@ import {
     stringFormat,
     textValueMatcher,
 } from './utils.js';
+import { migratePromptFields } from './browser-settings.js';
 import { removeLogitBias } from './removed-sources.js';
 import { trackPromptUsage } from './token-usage.js';
 import { messageTokens, requestTokens, inputBudget, retryBudget } from './tokenizers.js';
@@ -4519,23 +4520,18 @@ function migrateChatCompletionSettings(settings) {
 
 /**
  * Load OpenAI settings from backend data
- * @param {any} data Settings data from backend
+ * @param {string[]} names Preset names
+ * @param {object[]} presets Parsed presets in the same order
  * @param {ChatCompletionSettings} settings Saved settings from backend
  */
-function loadOpenAISettings(data, settings) {
-    openai_setting_names = data.openai_setting_names;
-    openai_settings = data.openai_settings;
-    openai_settings.forEach(function (item, i) {
-        openai_settings[i] = JSON.parse(item);
-        removeLogitBias(openai_settings[i]);
-    });
-
+function loadOpenAISettings(names, presets, settings) {
+    openai_settings = presets;
     $('#settings_preset_openai').empty();
     const settingNames = {};
-    openai_setting_names.forEach(function (item, i) {
+    names.forEach(function (item, i) {
         settingNames[item] = i;
         const option = document.createElement('option');
-        option.value = i;
+        option.value = String(i);
         option.text = item;
         $('#settings_preset_openai').append(option);
     });
@@ -4774,29 +4770,18 @@ async function getStatusOpen() {
     return resultCheckStatus();
 }
 
-/**
- * Get OpenAI preset body from settings
- * @param {ChatCompletionSettings} settings The settings object
- * @returns {Object} The preset body object
- */
-export function getChatCompletionPreset(settings = oai_settings) {
-    const presetBody = {};
+/** Keep the selected preset's extra fields when editing it, renaming it or saving a copy. */
+export function getChatCompletionPreset() {
+    const preset = { ...openai_settings[openai_setting_names[oai_settings.preset_settings_openai]] };
+    migrateChatCompletionSettings(preset);
     for (const [presetKey, [, settingsKey]] of Object.entries(settingsToUpdate)) {
-        presetBody[presetKey] = settings[settingsKey];
+        preset[presetKey] = oai_settings[settingsKey];
     }
-    return structuredClone(presetBody);
+    return structuredClone(preset);
 }
 
-/**
- * Persist a settings preset with the given name
- *
- * @param {string} name - Name of the preset
- * @param {ChatCompletionSettings} settings The settings object
- * @param {boolean} triggerUi Whether the change event of preset UI element should be emitted
- * @returns {Promise<void>}
- */
-async function saveOpenAIPreset(name, settings, triggerUi = true) {
-    if (!(await storeOpenAIPreset(name, getChatCompletionPreset(settings), triggerUi))) {
+async function saveOpenAIPreset(name, triggerUi = true) {
+    if (!(await storeOpenAIPreset(name, getChatCompletionPreset(), triggerUi))) {
         throw new Error('Failed to save preset');
     }
 }
@@ -4883,12 +4868,13 @@ async function storeOpenAIPreset(name, presetBody, triggerUi) {
 
     const data = await savePresetSettings.json();
 
-    if (Object.keys(openai_setting_names).includes(data.name)) {
-        oai_settings.preset_settings_openai = data.name;
+    if (Object.hasOwn(openai_setting_names, data.name)) {
         const value = openai_setting_names[data.name];
-        Object.assign(openai_settings[value], presetBody);
+        openai_settings[value] = presetBody;
+        if (!triggerUi) return true;
+        oai_settings.preset_settings_openai = data.name;
         $(`#settings_preset_openai option[value="${value}"]`).prop('selected', true);
-        if (triggerUi) $('#settings_preset_openai').trigger('change');
+        $('#settings_preset_openai').trigger('change');
     } else {
         openai_settings.push(presetBody);
         openai_setting_names[data.name] = openai_settings.length - 1;
@@ -4992,7 +4978,7 @@ async function onDeletePresetClick() {
 
 /**
  * Promise that resolves when the most recently started preset application has fully completed.
- * The change handler defers the actual apply behind an event emission, so programmatic preset
+ * The change handler applies settings asynchronously, so programmatic preset
  * switches (e.g. /preset, connection profiles) must await this to sequence follow-up commands
  * such as /api and /model correctly.
  * @type {Promise<void>}
@@ -5009,8 +4995,6 @@ export function getPresetApplicationPromise() {
 
 // Load OpenAI preset settings
 function onSettingsPresetChange() {
-    const presetNameBefore = oai_settings.preset_settings_openai;
-
     const presetName = $('#settings_preset_openai').find(':selected').text();
     oai_settings.preset_settings_openai = presetName;
 
@@ -5022,54 +5006,49 @@ function onSettingsPresetChange() {
     const updateCheckbox = (selector, value) =>
         $(selector).prop('checked', value).trigger('input', { source: 'preset' });
 
-    // Allow subscribers to alter the preset before applying deltas
-    presetApplicationPromise = eventSource
-        .emit(event_types.OAI_PRESET_CHANGED_BEFORE, {
-            preset: preset,
-            presetName: presetName,
-            settingsToUpdate: settingsToUpdate,
-            settings: oai_settings,
-            savePreset: saveOpenAIPreset,
-            presetNameBefore: presetNameBefore,
-        })
-        .finally(async () => {
-            if (oai_settings.bind_preset_to_connection) {
-                $('.model_custom_select').empty();
+    // A migrated preset already uses the on-disk keys (e.g. temperature, not temp_openai).
+    if (presetName !== 'Default' && migratePromptFields(preset, chatCompletionDefaultPrompts.prompts)) {
+        void storeOpenAIPreset(presetName, structuredClone(preset), false);
+    }
+
+    presetApplicationPromise = Promise.resolve().then(async () => {
+        if (oai_settings.bind_preset_to_connection) {
+            $('.model_custom_select').empty();
+        }
+
+        for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
+            if (isConnection && !oai_settings.bind_preset_to_connection) {
+                continue;
             }
 
-            for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
-                if (isConnection && !oai_settings.bind_preset_to_connection) {
-                    continue;
-                }
-
-                // Extensions don't need UI updates and shouldn't fallback to current settings
-                if (key === 'extensions') {
-                    oai_settings.extensions = preset.extensions || {};
-                    continue;
-                }
-
-                if (preset[key] !== undefined) {
-                    if (isCheckbox) {
-                        updateCheckbox(selector, preset[key]);
-                    } else {
-                        updateInput(selector, preset[key]);
-                    }
-                    oai_settings[setting] = preset[key];
-                }
+            // Extensions don't need UI updates and shouldn't fallback to current settings
+            if (key === 'extensions') {
+                oai_settings.extensions = preset.extensions || {};
+                continue;
             }
 
-            // These cannot be changed via preset if unbound to connection
-            if (oai_settings.bind_preset_to_connection) {
-                $('#chat_completion_source').trigger('change');
-                $('#openrouter_providers_chat').trigger('change');
-                $('#openrouter_quantizations_chat').trigger('change');
-                $('#nanogpt_provider').trigger('change');
+            if (preset[key] !== undefined) {
+                if (isCheckbox) {
+                    updateCheckbox(selector, preset[key]);
+                } else {
+                    updateInput(selector, preset[key]);
+                }
+                oai_settings[setting] = preset[key];
             }
+        }
 
-            saveSettingsDebounced();
-            await eventSource.emit(event_types.OAI_PRESET_CHANGED_AFTER);
-            await eventSource.emit(event_types.PRESET_CHANGED, { apiId: 'openai', name: presetName });
-        });
+        // These cannot be changed via preset if unbound to connection
+        if (oai_settings.bind_preset_to_connection) {
+            $('#chat_completion_source').trigger('change');
+            $('#openrouter_providers_chat').trigger('change');
+            $('#openrouter_quantizations_chat').trigger('change');
+            $('#nanogpt_provider').trigger('change');
+        }
+
+        saveSettingsDebounced();
+        await eventSource.emit(event_types.OAI_PRESET_CHANGED_AFTER);
+        await eventSource.emit(event_types.PRESET_CHANGED, { apiId: 'openai', name: presetName });
+    });
 }
 
 function getClaudeMaximum(model) {
@@ -6131,7 +6110,7 @@ async function onNewPresetClick() {
         return;
     }
 
-    await saveOpenAIPreset(name, oai_settings);
+    await saveOpenAIPreset(name);
 }
 
 function onReverseProxyInput() {
@@ -7123,7 +7102,7 @@ export function initOpenAI() {
 
     $('#update_oai_preset').on('click', async function () {
         const name = oai_settings.preset_settings_openai;
-        await saveOpenAIPreset(name, oai_settings, false);
+        await saveOpenAIPreset(name, false);
         toastr.success(t`Preset updated`);
     });
 

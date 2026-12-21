@@ -12,7 +12,13 @@ import {
 } from '../script.js';
 import { groups, selected_group } from './group-chats.js';
 import { t } from './i18n.js';
-import { getPresetApplicationPromise, oai_settings, openai_setting_names, openai_settings } from './openai.js';
+import {
+    getChatCompletionPreset,
+    getPresetApplicationPromise,
+    oai_settings,
+    openai_setting_names,
+    openai_settings,
+} from './openai.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from './popup.js';
 import { power_user } from './power-user.js';
 import { reasoning_templates } from './reasoning.js';
@@ -516,13 +522,10 @@ class PresetManager {
      * @returns {object} Preset settings object for the given name
      */
     getPresetSettings(name) {
-        if (this.apiId !== 'reasoning') {
-            console.warn(`Unknown API ID ${this.apiId}`);
-            return {};
-        }
+        if (this.apiId === 'openai') return getChatCompletionPreset();
 
-        /** @type {Record<string, any>} */
-        const settings = structuredClone(power_user.reasoning);
+        const selected = reasoning_templates.find((template) => template.name === power_user.reasoning.name);
+        const settings = structuredClone({ ...selected, ...power_user.reasoning });
         settings.name = name || power_user.reasoning.name;
 
         // Reasoning settings that are not part of a template
@@ -870,12 +873,6 @@ export async function initPresetManager() {
         await presetManager.renamePreset(newName);
         await presetManager.writePresetExtensionField({ name: newName, path: '', value: extensions });
         await eventSource.emit(event_types.PRESET_RENAMED, { apiId: apiId, oldName: oldName, newName: newName });
-
-        if (apiId === 'openai') {
-            // This is a horrible mess, but prevents the renamed preset from being corrupted.
-            $('#update_oai_preset').trigger('click');
-            return;
-        }
 
         const successToast = !presetManager.isAdvancedFormatting() ? t`Preset renamed` : t`Template renamed`;
         toastr.success(successToast);
