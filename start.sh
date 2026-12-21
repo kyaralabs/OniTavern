@@ -9,9 +9,5 @@ if ! command -v node > /dev/null || ! command -v npm > /dev/null; then
 fi
 node src/check-node.js || exit 1
 
-echo "Installing Node Modules..."
 export NODE_ENV=production
-npm install --no-save --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts
-
-echo "Entering SillyTavern..."
-node "server.js" "$@"
+node --import ./src/install-dependencies.ts server.js "$@"
