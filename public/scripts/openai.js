@@ -4695,15 +4695,10 @@ export function isImageInliningSupported() {
     switch (oai_settings.chat_completion_source) {
         case chat_completion_sources.OPENAI:
         case chat_completion_sources.AZURE_OPENAI: {
-            const modelToCheck =
-                oai_settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI
-                    ? oai_settings.azure_openai_model
-                    : oai_settings.openai_model;
-            return visionSupportedModels.some(
-                (model) =>
-                    modelToCheck.includes(model) &&
-                    ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'].some((x) => !modelToCheck.includes(x)),
-            );
+            const model = getChatCompletionModel();
+            const excluded = ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'];
+            if (excluded.some((name) => model.includes(name))) return false;
+            return visionSupportedModels.some((name) => model.includes(name));
         }
         case chat_completion_sources.MAKERSUITE:
             return visionSupportedModels.some((model) => oai_settings.google_model.includes(model));
