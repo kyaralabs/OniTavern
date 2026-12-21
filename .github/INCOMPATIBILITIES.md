@@ -406,6 +406,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Hosting
 
+- `./start.sh` and `Start.bat` run `npm install` once after this update, then skip it until `package.json`, `package-lock.json`, the platform or the Node module ABI changes, or a direct dependency is missing. A failed install now stops startup and retries on the next launch. To force a reinstall, remove `node_modules/.onitavern-install` before starting. On Linux and macOS the server takes over the launcher's process ID.
+
 - New installations and missing keys use `performance.lazyLoadCharacters: auto` and `performance.requestCompression.enabled: true`. Existing values in `config.yaml` stay in effect. To opt in on an existing server, set those values and restart.
 - With `auto`, the browser requests `POST /api/characters/all?compact=true` and restores the V2 card data and matching text fields from `json_data`. Scripts calling the route without the query still receive full cards. The old boolean settings still select the full list (`false`) or the smallest list (`true`, which omits fields used by search and commands).
 - `POST /api/settings/get` now enables request compression by default. Allow reverse proxies to forward `Content-Encoding: gzip` and the matching body for chat, group chat and settings saves, or set `performance.requestCompression.enabled` to `false`. Browsers without gzip support send plain JSON.

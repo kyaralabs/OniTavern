@@ -4,8 +4,7 @@ where node >nul 2>&1 || goto missing
 where npm >nul 2>&1 || goto missing
 node src/check-node.js || goto failed
 set NODE_ENV=production
-call npm install --no-save --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts
-node server.js %*
+node --import ./src/install-dependencies.ts server.js %* || goto failed
 pause
 popd
 exit /b
