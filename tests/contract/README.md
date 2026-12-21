@@ -22,8 +22,8 @@ the clone does not hold it.
 Until the reference includes the removal of Chat Translation, MovingUI, speech recognition and tokenizers, `util/reference.js` removes only the exact retired
 blocks from the pinned `default/config.yaml`, `default/content/index.json`, `default/content/settings.json` and the default OpenAI preset before installation is marked
 complete. Other defaults and existing user data still compare in full. The reference uses the same esbuild logical assignment transform for tokenx, resolved from the working tree. On every run it gives both static file
-handlers the same `public/lib.js`, `public/index.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
-servers deliver the files, including their bytes and cache headers, independently of edits to the UI.
+handlers the same `public/lib.js`, `public/index.html`, `public/login.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
+servers deliver the files, including their bytes and cache headers, independently of edits to the UI. The app and login pages now revalidate by ETag alone. The comparison checks the full HTML with the asset prefix expanded, and the shell tests cover date-only requests separately.
 
 ## What is compared
 

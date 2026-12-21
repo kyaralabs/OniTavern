@@ -60,9 +60,9 @@ import { ToolManager } from '../../tool-calling.js';
 import { macros, MacroCategory } from '../../macros/macro-system.js';
 import { t, translate } from '../../i18n.js';
 import { oai_settings } from '../../openai.js';
-import { power_user } from '/scripts/power-user.js';
-import { MacrosParser } from '/scripts/macros.js';
-import { ActionLoaderHandle, loader } from '/scripts/action-loader.js';
+import { power_user } from '../../power-user.js';
+import { MacrosParser } from '../../macros.js';
+import { ActionLoaderHandle, loader } from '../../action-loader.js';
 
 export { MODULE_NAME };
 
@@ -2582,7 +2582,7 @@ async function onComfyOpenWorkflowEditorClick() {
         return;
     }
     let workflow = await result.json();
-    const editorHtml = $(await $.get('scripts/extensions/stable-diffusion/comfyWorkflowEditor.html'));
+    const editorHtml = $(await $.get(new URL('./comfyWorkflowEditor.html', import.meta.url).href));
     const saveValue = (/** @type {Popup} */ _popup) => {
         workflow = $('#sd_comfy_workflow_editor_workflow').val().toString();
         return true;

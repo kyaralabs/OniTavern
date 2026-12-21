@@ -1,4 +1,4 @@
-import { requestError } from '/scripts/utils.js';
+import { requestError } from '../../utils.js';
 import { getRequestHeaders, substituteParams } from '../../../script.js';
 import { saveTtsProviderSettings, sanitizeId } from './index.js';
 

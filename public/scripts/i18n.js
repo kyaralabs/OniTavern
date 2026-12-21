@@ -120,7 +120,7 @@ async function getLocaleData(language) {
         return {};
     }
 
-    const data = await fetch(`./locales/${language}.json`).then((response) => {
+    const data = await fetch(new URL(`../locales/${language}.json`, import.meta.url)).then((response) => {
         console.log(`Loading locale data from ./locales/${language}.json`);
         if (!response.ok) {
             return {};
@@ -290,7 +290,7 @@ function addLanguagesToDropdown() {
 }
 
 export async function initLocales() {
-    langs = await fetch('/locales/lang.json').then((response) => response.json());
+    langs = await fetch(new URL('../locales/lang.json', import.meta.url)).then((response) => response.json());
     localeData = await getLocaleData(localeFile);
     document.documentElement.lang = localeFile;
     applyLocale();

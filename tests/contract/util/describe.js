@@ -162,7 +162,9 @@ async function describeBody(body, type, side) {
         const masked = normalizeVolatile(maskSide(text, side), { since: side.since });
         // A long text, such as a script, would make an unreadable report.
         const described =
-            masked.length > 20_000 ? { length: masked.length, sha256: sha256(Buffer.from(masked)) } : masked;
+            masked.length > 20_000 && !type.startsWith('text/html')
+                ? { length: masked.length, sha256: sha256(Buffer.from(masked)) }
+                : masked;
         return { body: { text: described }, masked: masked !== text };
     }
     return { body: { bytes: body.length, sha256: sha256(body) }, masked: false };

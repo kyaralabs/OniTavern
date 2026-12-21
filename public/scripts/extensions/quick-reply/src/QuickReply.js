@@ -404,7 +404,7 @@ export class QuickReply {
     }
 
     async showEditor() {
-        const response = await fetch('/scripts/extensions/quick-reply/html/qrEditor.html', { cache: 'no-store' });
+        const response = await fetch(new URL('../html/qrEditor.html', import.meta.url));
         if (response.ok) {
             this.template = document
                 .createRange()

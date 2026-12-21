@@ -49,6 +49,7 @@ class CacheBuster {
 
     #middleware(c: Context, next: Next) {
         const { incoming: request, outgoing: response } = c.env;
+        if (!this.#isEnabled) return next();
         const handle = request.user?.profile?.handle || DEFAULT_USER.handle;
         const userAgent = request.headers['user-agent'] || '';
         const hash = crypto.createHash('sha256').update(userAgent).digest('hex');

@@ -14,7 +14,7 @@ import {
     isSwipingAllowed,
     swipe,
     syncMesToSwipe,
-} from '/script.js';
+} from '../script.js';
 
 /**
  * Returns whether a swipe picker can be opened for the message.

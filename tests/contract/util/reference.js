@@ -27,7 +27,13 @@ export const REFERENCE_DIRECTORY = path.join(
 export default function prepareReference() {
     installReference();
     // Exercise both static file handlers on the same inputs, including on a warm checkout.
-    for (const file of ['public/index.html', 'public/lib.js', 'public/script.js', 'public/locales/fr-fr.json']) {
+    for (const file of [
+        'public/index.html',
+        'public/login.html',
+        'public/lib.js',
+        'public/script.js',
+        'public/locales/fr-fr.json',
+    ]) {
         fs.copyFileSync(path.join(REPO_ROOT, file), path.join(REFERENCE_DIRECTORY, file));
     }
 }

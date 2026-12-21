@@ -53,10 +53,12 @@ describe('the default config, on the golden data', () => {
             const header = (name, header) => first[name].exchange.headers.find(([key]) => key === header)[1];
 
             await visitor.same((side) => ({ path: '/', headers: { 'if-none-match': header(side.name, 'ETag') } }), 304);
-            await visitor.same(
-                (side) => ({ path: '/', headers: { 'if-modified-since': header(side.name, 'Last-Modified') } }),
-                304,
-            );
+            const byDate = await visitor.send({
+                path: '/',
+                headers: { 'if-modified-since': header('reference', 'Last-Modified') },
+            });
+            expect(byDate.reference.description.status).toBe(304);
+            expect(byDate.candidate.description).toEqual(first.candidate.description);
             await visitor.same({ path: '/', headers: { 'if-none-match': '"other"' } }, 200);
         });
 

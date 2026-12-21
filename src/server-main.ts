@@ -9,7 +9,6 @@ import https from 'node:https';
 
 import cors from 'cors';
 import serveStatic from 'serve-static';
-import vary from 'vary';
 import compression from 'compression';
 import onHeaders from 'on-headers';
 import helmet from 'helmet';
@@ -37,7 +36,8 @@ import {
     migratePublicOverrides,
 } from './users.ts';
 
-import { type LibBundle, buildLibBundle, libBundleEncoding, removeWebpackCache } from './lib-bundle.ts';
+import { appAssets } from './app-assets.ts';
+import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';
 import getWhitelistMiddleware from './middleware/whitelist.ts';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.ts';
@@ -61,7 +61,6 @@ import {
     page,
     redirect,
     requestPath,
-    sendFile,
     serverError,
     statusPage,
 } from './routing.ts';
@@ -188,13 +187,14 @@ app.use(urlencodedParser);
 app.use(checkRequests(pages));
 
 const publicRoot = path.join(serverDirectory, 'public');
+let assets: ReturnType<typeof appAssets>;
 app.get('/', cacheBuster.middleware, (c) => {
     const { incoming } = c.env;
     if (shouldRedirectToLogin(incoming)) {
         const query = incoming.url?.split('?')[1];
         return redirect(c, query ? '/login?' + query : '/login');
     }
-    return sendFile(c, 'index.html', { root: publicRoot });
+    return assets.index(c);
 });
 
 // Decode before method selection, as a malformed callback used to fail even on POST.
@@ -213,22 +213,13 @@ app.get('/callback/:source?', (c) => {
 });
 
 // Host login page
-app.get('/login', loginPageMiddleware);
+app.get('/login', loginPageMiddleware, (c) => assets.login(c));
 
-// Host frontend assets
-// Built before the server listens, see preSetupTasks.
-let libBundle: LibBundle | null = null;
-// Before the static files, which hold the source of lib.js under the same name.
-app.get('/lib.js', async (c) => {
-    if (!libBundle) return statusPage(c, 503);
-    const { incoming, outgoing } = c.env;
-    const encoding = libBundleEncoding(incoming);
-    const { body, etag } = await libBundle.get(encoding);
-    outgoing.setHeader('Cache-Control', 'public, max-age=0');
-    vary(outgoing, 'Accept-Encoding');
-    if (encoding !== 'identity') outgoing.setHeader('Content-Encoding', encoding);
-    return page(c, body, 'application/javascript; charset=utf-8', 200, etag);
-});
+// Keep unversioned static URLs available, including the bundled libraries.
+app.get('/index.html', (c) => assets.index(c));
+app.get('/login.html', (c) => assets.login(c));
+app.get('/lib.js', (c) => assets.lib(c));
+app.get('/_app/*', (c) => assets.asset(c));
 app.use(userCssMiddleware);
 app.use(nodeMiddleware(serveStatic(publicRoot)));
 
@@ -338,7 +329,7 @@ async function preSetupTasks() {
 
     removeWebpackCache(globalThis.DATA_ROOT);
     reportModelCache(globalThis.DATA_ROOT);
-    libBundle = await buildLibBundle();
+    assets = appAssets(publicRoot, await buildLibBundle());
 }
 
 /**

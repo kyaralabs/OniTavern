@@ -402,6 +402,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Hosting
 
+- After updating the app, restart the server. It takes a snapshot of the browser files at startup. Forward the app and login pages and `/_app/*` to the server even if a reverse proxy used to serve `public/` directly. The HTML pages (`/`, `/login`, `/index.html`, `/login.html`) use `Cache-Control: no-cache` and an ETag for the whole version. They no longer send `Last-Modified` or support byte ranges. Browsers can keep versioned files for a year (`public, max-age=31536000, immutable`). Reload an open tab after an update if it needs an old file it hasn't cached. User CSS and data files keep their existing URLs and caching rules.
+
 - With `listen: true`, the server now honors both bare and bracketed IPv6 addresses in `listenAddress.ipv6` and `--listenAddressIPv6`. For example, `'::1'` and `'[::1]'` both restrict IPv6 to loopback. Invalid `listenAddress.ipv4` or `listenAddress.ipv6` settings (also `--listenAddressIPv4` and `--listenAddressIPv6`) stop the affected listener instead of binding to all interfaces. If only one protocol starts, automatic browser launch uses that protocol. To listen on all interfaces, use `0.0.0.0` for IPv4 and `'[::]'` for IPv6.
 
 - The server no longer prints the request body for `POST /api/sd/generate`. The old `SD WebUI request` debug line could include the WebUI username, password and prompt. Earlier logs are unchanged. Use the existing generation and connection errors for troubleshooting.

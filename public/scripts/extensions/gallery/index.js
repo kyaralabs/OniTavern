@@ -22,8 +22,7 @@ import { deleteMediaFromServer } from '../../chats.js';
 import { MEDIA_REQUEST_TYPE, VIDEO_EXTENSIONS } from '../../constants.js';
 
 const isVideo = (/** @type {string} */ url) => VIDEO_EXTENSIONS.some((ext) => new RegExp(`.${ext}$`, 'i').test(url));
-const extensionName = 'gallery';
-const extensionFolderPath = `scripts/extensions/${extensionName}/`;
+const extensionFolderPath = new URL('./', import.meta.url).href;
 let galleryRequest = 0;
 /** @type {Promise<void>} */
 let galleryResources;

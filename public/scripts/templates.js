@@ -75,7 +75,7 @@ export async function renderTemplateAsync(
     }
 
     try {
-        const pathToTemplate = fullPath ? templateId : `/scripts/templates/${templateId}.html`;
+        const pathToTemplate = fullPath ? templateId : new URL(`./templates/${templateId}.html`, import.meta.url).href;
         const template = await fetchTemplateAsync(pathToTemplate);
         let result = template(templateData);
 
@@ -117,7 +117,7 @@ export function renderTemplate(templateId, templateData = {}, sanitize = true, l
     }
 
     try {
-        const pathToTemplate = fullPath ? templateId : `/scripts/templates/${templateId}.html`;
+        const pathToTemplate = fullPath ? templateId : new URL(`./templates/${templateId}.html`, import.meta.url).href;
         const template = fetchTemplateSync(pathToTemplate);
         let result = template(templateData);
 
