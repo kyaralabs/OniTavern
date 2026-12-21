@@ -16,10 +16,10 @@ import { getBody } from '../request-body.ts';
 
 const ENABLE_EXTENSIONS = getConfigValue('extensions.enabled', true, 'boolean');
 const ENABLE_ACCOUNTS = getConfigValue('enableUserAccounts', false, 'boolean');
-const ENABLE_REQUEST_COMPRESSION = getConfigValue('performance.requestCompression.enabled', false, 'boolean');
+const ENABLE_REQUEST_COMPRESSION = getConfigValue('performance.requestCompression.enabled', true, 'boolean');
 const REQUEST_COMPRESSION_MIN = bytes.parse(getConfigValue('performance.requestCompression.minPayloadSize', '256kb'));
 const REQUEST_COMPRESSION_MAX = bytes.parse(getConfigValue('performance.requestCompression.maxPayloadSize', '8mb'));
-const REQUEST_COMPRESSION_TIMEOUT = getConfigValue('performance.requestCompression.timeout', 3000, 'number');
+const REQUEST_COMPRESSION_TIMEOUT = getConfigValue('performance.requestCompression.timeout', 4000, 'number');
 
 // 10 minutes
 const AUTOSAVE_INTERVAL = 10 * 60 * 1000;

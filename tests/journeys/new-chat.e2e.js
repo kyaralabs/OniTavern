@@ -91,3 +91,19 @@ for (const deleteCurrent of [false, true]) {
         expect(files().oldChat).toEqual(deleteCurrent ? undefined : oldChat);
     });
 }
+
+test('saves on either side of a rename leave only the latest edit under the new name', async ({ page, server }) => {
+    await page.evaluate(async () => {
+        const { chat, getCurrentChatId, renameChat, saveChat } = await import('/script.js');
+        chat[1].mes = 'Edited before the rename';
+        // Make the save large enough to compress, then request the rename before it finishes.
+        chat[1].extra = { ...chat[1].extra, note: 'x'.repeat(300_000) };
+        const first = saveChat();
+        const rename = renameChat(getCurrentChatId(), 'Later');
+        chat[1].mes = 'Edited during the rename';
+        await Promise.all([first, rename, saveChat()]);
+    });
+    const chats = readChats(server, SERAPHINA.chatFolder);
+    expect(chats.map((chat) => chat.file)).toEqual(['Later.jsonl']);
+    expect(chats[0].messages[1].mes).toBe('Edited during the rename');
+});

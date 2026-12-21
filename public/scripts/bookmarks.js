@@ -39,7 +39,7 @@ import { commonEnumProviders } from './slash-commands/SlashCommandCommonEnumsPro
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { createTagMapFromList } from './tags.js';
 import { renderTemplateAsync } from './templates.js';
-import { compressRequest } from './request-compression.js';
+import { sendChatWrite } from './request-compression.js';
 import { t } from './i18n.js';
 
 import { getUniqueName, isTrueBoolean, showRequestError, uuidv4 } from './utils.js';
@@ -439,12 +439,11 @@ export async function convertSoloToGroupChat() {
     }
 
     // Save group chat
-    const createChatRequest = await compressRequest({
+    const createChatResponse = await sendChatWrite('/api/chats/group/save', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify({ id: chatName, chat: [chatHeader, ...groupChat] }),
     });
-    const createChatResponse = await fetch('/api/chats/group/save', createChatRequest);
 
     if (!createChatResponse.ok) {
         if (await showRequestError(createChatResponse, t`Group chat creation unsuccessful`)) return;

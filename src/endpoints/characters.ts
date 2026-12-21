@@ -18,7 +18,7 @@ import {
     send,
     sendStatus,
 } from '../routing.ts';
-import { deepMerge, tryParse, getConfigValue, mutateJsonString, createTurns } from '../util.ts';
+import { deepMerge, tryParse, getConfigValue, toBoolean, mutateJsonString, createTurns } from '../util.ts';
 import { TavernCardValidator } from '../validator/TavernCardValidator.ts';
 import { read, write } from '../character-card-parser.ts';
 import { processCharacter, getCharaCardV2, unsetPrivateFields, charaFormatData } from '../character-data.ts';
@@ -28,8 +28,8 @@ import { invalidateThumbnail } from './thumbnails.ts';
 import { getChatInfo } from './chats.ts';
 import cacheBuster from '../middleware/cacheBuster.ts';
 
-// Use shallow character data for the character list
-const useShallowCharacters = getConfigValue('performance.lazyLoadCharacters', false, 'boolean');
+const lazyLoad = getConfigValue<unknown>('performance.lazyLoadCharacters', 'auto');
+const listMode = lazyLoad === 'auto' ? 'auto' : toBoolean(lazyLoad) ? 'shallow' : 'full';
 
 export const router = createRouter();
 const validateAvatarUrl = validateFileName('avatar_url');
@@ -462,10 +462,10 @@ router.post('/all', async (c) => {
     try {
         const files = fs.readdirSync(directories.characters);
         const pngFiles = files.filter((file) => file.endsWith('.png'));
-        const processingPromises = pngFiles.map((file) =>
-            processCharacter(file, directories, { shallow: useShallowCharacters }),
-        );
-        const data = (await Promise.all(processingPromises)).filter((card) => card.name);
+        // Only the app opts in to restoring V2 cards from their raw JSON.
+        const mode = listMode === 'auto' ? (getQuery(c).compact === 'true' ? 'compact' : 'full') : listMode;
+        const cards = await Promise.all(pngFiles.map((file) => processCharacter(file, directories, mode)));
+        const data = cards.filter((card) => card.name);
         return send(c, data);
     } catch (err) {
         console.error(err);
@@ -485,7 +485,7 @@ router.post('/get', validateAvatarUrl, async (c) => {
             return sendStatus(c, 404);
         }
 
-        const data = await processCharacter(item, directories, { shallow: false });
+        const data = await processCharacter(item, directories);
 
         return send(c, data);
     } catch (err) {

@@ -94,16 +94,17 @@ function toShallow(character: Character) {
 export async function processCharacter(
     item: string,
     directories: UserDirectoryList,
-    { shallow }: { shallow: boolean },
+    mode: 'full' | 'shallow' | 'compact' = 'full',
 ) {
     try {
         const imgFile = path.join(directories.characters, item);
-        const imgData = await readCharacterData(imgFile);
+        const charStat = fs.statSync(imgFile);
+        const imgData = await readCharacterData(imgFile, charStat);
 
-        const character = getCharaCardV2(JSON.parse(imgData), directories, false);
+        const card = JSON.parse(imgData);
+        const character = getCharaCardV2(card, directories, false);
         character.avatar = item;
         character.json_data = imgData;
-        const charStat = fs.statSync(imgFile);
         character.date_added = charStat.ctimeMs;
         character.create_date = character.create_date || new Date(Math.round(charStat.ctimeMs)).toISOString();
         const chatsDirectory = path.join(directories.chats, item.replace('.png', ''));
@@ -115,7 +116,17 @@ export async function processCharacter(
             typeof character.data === 'object'
                 ? Object.values(character.data).reduce<number>((acc, val) => acc + String(val).length, 0)
                 : 0;
-        return shallow ? toShallow(character) : character;
+        if (mode === 'shallow') return toShallow(character);
+
+        // A V2 card already has its data in json_data. The browser restores it and its legacy
+        // aliases locally. Keep converted V1 cards intact, as their data is generated here.
+        if (mode === 'compact' && card.spec !== undefined && character.data) {
+            for (const key of ['description', 'personality', 'scenario', 'first_mes', 'mes_example'] as const) {
+                if (character.data[key] !== undefined) delete character[key];
+            }
+            delete character.data;
+        }
+        return character;
     } catch (err) {
         console.error(`Could not process character: ${item}`);
 

@@ -101,6 +101,24 @@ function adjustJsonLength(reference, before) {
     }
 }
 
+/**
+ * Only missing configuration keys receive the new defaults. Leave explicit host choices under comparison.
+ * @param {string} text Reference config.yaml
+ * @param {Record<string, any>} [config] Supplied host configuration
+ */
+export function performanceDefaults(text, config) {
+    if (config?.performance?.lazyLoadCharacters === undefined) {
+        text = text.replace('  lazyLoadCharacters: false\n', '  lazyLoadCharacters: auto\n');
+    }
+    if (config?.performance?.requestCompression?.enabled === undefined) {
+        text = text.replace(
+            '  requestCompression:\n    enabled: false\n',
+            '  requestCompression:\n    enabled: true\n',
+        );
+    }
+    return text;
+}
+
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
     {
@@ -194,6 +212,21 @@ export const ACCEPTED_DIFFERENCES = [
             delete reference.headers['content-security-policy'];
             reference.headers['content-length'] = [String(Buffer.byteLength(text))];
             reference.headers['content-type'] = ['text/plain; charset=UTF-8'];
+        },
+    },
+    {
+        reason: 'New configurations enable compressed saves by default.',
+        routes: /^POST \/api\/settings\/get\/?$/i,
+        settle(reference, candidate) {
+            const settings = reference.body?.json;
+            if (
+                settings?.request_compression?.enabled !== false ||
+                candidate.body?.json?.request_compression?.enabled !== true
+            )
+                return;
+            const before = Buffer.byteLength(JSON.stringify(settings));
+            settings.request_compression.enabled = true;
+            adjustJsonLength(reference, before);
         },
     },
     {

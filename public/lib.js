@@ -27,7 +27,6 @@ import { toggle as slideToggle } from 'slidetoggle';
 import chalk from 'chalk';
 import yaml from 'yaml';
 import * as chevrotain from 'chevrotain';
-import { gzipSync, gzip } from 'fflate';
 import { sha256 } from 'js-sha256';
 
 /**
@@ -108,8 +107,6 @@ export default {
     chalk,
     yaml,
     chevrotain,
-    gzipSync,
-    gzip,
     sha256,
     estimateTokenCount,
     sliceByTokens,
@@ -138,8 +135,6 @@ export {
     chalk,
     yaml,
     chevrotain,
-    gzipSync,
-    gzip,
     sha256,
     estimateTokenCount,
     sliceByTokens,
