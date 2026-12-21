@@ -111,17 +111,31 @@ test.describe('TTS provider switch', () => {
             OpenAI: voiceMap('Alloy'),
             ElevenLabs: voiceMap('Oliver'),
         };
-        saveSettings(server, { ...kept, currentProvider: 'Azure', Azure: voiceMap('Jenny'), Silero: {} }, false);
+        saveSettings(
+            server,
+            {
+                ...kept,
+                currentProvider: 'Chatterbox',
+                Chatterbox: voiceMap('Alice'),
+                AllTalk: voiceMap('voice.wav'),
+                XTTSv2: voiceMap('Nova'),
+                Azure: voiceMap('Jenny'),
+            },
+            false,
+        );
         await openApp(page);
         await expect(page.locator('#tts_provider')).toHaveValue('');
-        await expect(page.locator('.toast').filter({ hasText: 'Azure' })).toHaveCount(1);
+        await expect(page.locator('.toast').filter({ hasText: 'Chatterbox' })).toHaveCount(1);
+        await expect(page.locator('.toast').filter({ hasText: 'Chatterbox' })).toContainText('8004/v1/audio/speech');
         const saved = () =>
             JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8')).extension_settings.tts;
         await expect.poll(saved).toMatchObject({ ...kept, enabled: true, auto_generation: true, currentProvider: '' });
         expect(saved()).not.toHaveProperty('Azure');
-        expect(saved()).not.toHaveProperty('Silero');
+        expect(saved()).not.toHaveProperty('Chatterbox');
+        expect(saved()).not.toHaveProperty('AllTalk');
+        expect(saved()).not.toHaveProperty('XTTSv2');
         await openApp(page);
-        await expect(page.locator('.toast').filter({ hasText: 'Azure' })).toHaveCount(0);
+        await expect(page.locator('.toast').filter({ hasText: 'Chatterbox' })).toHaveCount(0);
     });
 
     test('/speak uses a named character outside the chat with OpenAI Compatible', async ({ page, server }) => {
@@ -132,7 +146,8 @@ test.describe('TTS provider switch', () => {
                 currentProvider: 'OpenAI Compatible',
                 auto_generation: false,
                 'OpenAI Compatible': {
-                    voiceMap: { Seraphina: 'nova' },
+                    voiceMap: { Seraphina: 'Alice.wav' },
+                    available_voices: ['Alice.wav'],
                     provider_endpoint: endpoint,
                     model: 'local',
                     speed: 1.2,
@@ -145,7 +160,7 @@ test.describe('TTS provider switch', () => {
             provider_endpoint: endpoint,
             model: 'local',
             input: 'Hello there',
-            voice: 'nova',
+            voice: 'Alice.wav',
             speed: 1.2,
             response_format: 'mp3',
         });
@@ -204,16 +219,13 @@ test.describe('TTS provider switch', () => {
         expect(requests).toEqual([['/api/openai/generate-voice', 'First line']]);
     });
 
-    test('an unavailable XTTSv2 voice list leaves the provider offline until reload', async ({ page, server }) => {
-        const endpoint = 'http://localhost:9000';
-        saveSettings(server, { currentProvider: 'XTTSv2', XTTSv2: { provider_endpoint: endpoint } }, false);
-        await page.route(endpoint + '/set_tts_settings', (route) => route.fulfill({ json: {} }));
-        await page.route(endpoint + '/speakers', (route) => route.fulfill({ status: 503, json: {} }));
+    test('an unavailable ElevenLabs voice list leaves the provider offline until reload', async ({ page, server }) => {
+        const voices = '**/api/speech/elevenlabs/voices';
+        saveSettings(server, { currentProvider: 'ElevenLabs' }, false);
+        await page.route(voices, (route) => route.fulfill({ status: 503, json: {} }));
         await openApp(page);
         await expect(page.locator('#tts_status')).toContainText('HTTP 503');
-        await page.route(endpoint + '/speakers', (route) =>
-            route.fulfill({ json: [{ name: 'Nova', voice_id: 'nova' }] }),
-        );
+        await page.route(voices, (route) => route.fulfill({ json: { voices: [{ name: 'Nova', voice_id: 'nova' }] } }));
         await page.locator('#tts_refresh').dispatchEvent('click');
         await expect(page.locator('#tts_status')).toHaveText('TTS Provider Loaded');
         await expect(page.locator('#tts_voicemap_block select').first()).toContainText('Nova');
@@ -278,19 +290,16 @@ test.describe('TTS provider switch', () => {
         /** @type {() => void} */
         let answerVoices = () => {};
         const voicesAnswered = new Promise((resolve) => (answerVoices = () => resolve(undefined)));
-        let voiceListRequests = 0;
+        const voiceListRequest = page.waitForRequest('**/api/speech/elevenlabs/voices');
         await page.route('**/api/speech/elevenlabs/voices', async (route) => {
-            // ElevenLabs asks for its voices as it loads its settings, then for the voice map.
-            if (++voiceListRequests === 2) {
-                await voicesAnswered;
-            }
+            await voicesAnswered;
             await route.fulfill({ json: { voices: [{ voice_id: 'oliver', name: 'Oliver' }] } });
         });
         const requests = await recordVoiceRequests(page);
 
         await openSeraphina(page);
         await selectProvider(page, 'ElevenLabs');
-        await expect.poll(() => voiceListRequests).toBe(2);
+        await voiceListRequest;
         await selectProvider(page, 'OpenAI');
 
         // OpenAI does not wait for the voices of ElevenLabs.

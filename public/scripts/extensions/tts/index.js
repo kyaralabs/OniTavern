@@ -14,8 +14,6 @@ import { ElevenLabsTtsProvider } from './elevenlabs.js';
 import { power_user } from '../../power-user.js';
 import { OpenAITtsProvider } from './openai.js';
 import { OpenAICompatibleTtsProvider } from './openai-compatible.js';
-import { XTTSTtsProvider } from './xtts.js';
-import { AllTalkTtsProvider } from './alltalk.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
 import {
@@ -28,7 +26,6 @@ import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashComm
 import { enumIcons } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { POPUP_TYPE, callGenericPopup } from '../../popup.js';
 import { GoogleNativeTtsProvider } from './google-native.js';
-import { ChatterboxTtsProvider } from './chatterbox.js';
 import { applyLocale, t } from '/scripts/i18n.js';
 
 const UPDATE_INTERVAL = 1000;
@@ -89,13 +86,10 @@ export function getPreviewString(lang) {
 }
 
 const ttsProviders = {
-    AllTalk: AllTalkTtsProvider,
-    Chatterbox: ChatterboxTtsProvider,
     ElevenLabs: ElevenLabsTtsProvider,
     'Google Gemini TTS': GoogleNativeTtsProvider,
     OpenAI: OpenAITtsProvider,
     'OpenAI Compatible': OpenAICompatibleTtsProvider,
-    XTTSv2: XTTSTtsProvider,
 };
 let ttsProvider;
 let ttsProviderName;
@@ -216,23 +210,10 @@ function resetTtsPlayback() {
     // Clear any queue items
     ttsJobQueue.splice(0, ttsJobQueue.length);
     audioJobQueue.splice(0, audioJobQueue.length);
-
-    // Set audio ready to process again
-    audioQueueProcessorReady = true;
 }
 
 function isTtsProcessing() {
-    let processing = false;
-
-    // Check job queues
-    if (ttsJobQueue.length > 0 || audioJobQueue.length > 0) {
-        processing = true;
-    }
-    // Check current jobs
-    if (currentTtsJob != null || currentAudioJob != null) {
-        processing = true;
-    }
-    return processing;
+    return ttsJobQueue.length > 0 || audioJobQueue.length > 0 || currentTtsJob != null || currentAudioJob != null;
 }
 
 /**
@@ -269,10 +250,8 @@ function debugTtsPlayback() {
         JSON.stringify({
             ttsProviderName: ttsProviderName,
             voiceMap: voiceMap,
-            audioPaused: audioPaused,
             audioJobQueue: audioJobQueue,
             currentAudioJob: currentAudioJob,
-            audioQueueProcessorReady: audioQueueProcessorReady,
             ttsJobQueue: ttsJobQueue,
             currentTtsJob: currentTtsJob,
             ttsConfig: extension_settings.tts,
@@ -285,51 +264,27 @@ globalThis.debugTtsPlayback = debugTtsPlayback;
 //   Audio Control  //
 //##################//
 
-let audioElement = new Audio();
+const audioElement = new Audio();
 audioElement.id = 'tts_audio';
 audioElement.autoplay = true;
 
-/**
- * @type AudioJob[] Audio job queue
- * @typedef {{audioBlob: Blob | string}} AudioJob Audio job object
- */
+/** @type {Blob[]} */
 const audioJobQueue = [];
-/**
- * @type AudioJob Current audio job
- */
-let currentAudioJob;
-let audioPaused = false;
-let audioQueueProcessorReady = true;
+/** @type {Blob | null} */
+let currentAudioJob = null;
 
-/**
- * Play audio data from audio job object.
- * @param {AudioJob} audioJob Audio job object
- * @returns {Promise<void>} Promise that resolves when audio playback is started
- */
-async function playAudioData(audioJob) {
-    const { audioBlob } = audioJob;
-    // Since current audio job can be cancelled, don't playback if it is null
-    if (currentAudioJob == null) {
-        console.log('Cancelled TTS playback because currentAudioJob was null');
+audioElement.addEventListener('ended', () => {
+    // The silence clip can finish while the next recording is still loading.
+    if (!audioElement.currentSrc.startsWith('data:')) {
+        return;
     }
-    if (audioBlob instanceof Blob) {
-        const src = await getBase64Async(audioBlob);
-        if (currentAudioJob !== audioJob) {
-            return;
-        }
-        audioElement.src = src;
-    } else if (typeof audioBlob === 'string') {
-        audioElement.src = audioBlob;
-    } else {
-        throw `TTS received invalid audio data type ${typeof audioBlob}`;
-    }
-    audioElement.addEventListener('ended', completeCurrentAudioJob);
-    audioElement.addEventListener('canplay', () => {
-        console.debug('Starting TTS playback');
-        audioElement.playbackRate = extension_settings.tts.playback_rate;
-        audioElement.play();
-    });
-}
+    currentAudioJob = null;
+    wrapper.update();
+});
+audioElement.addEventListener('canplay', () => {
+    audioElement.playbackRate = extension_settings.tts.playback_rate;
+    audioElement.play();
+});
 
 globalThis.tts_preview = function (id) {
     const audio = document.getElementById(id);
@@ -428,26 +383,24 @@ function addAudioControl() {
     updateUiAudioPlayState();
 }
 
-function completeCurrentAudioJob() {
-    audioQueueProcessorReady = true;
-    currentAudioJob = null;
-    // updateUiPlayState();
-    wrapper.update();
-}
-
 async function processAudioJobQueue() {
-    // Nothing to do, audio not completed, or audio paused - stop processing.
-    if (audioJobQueue.length == 0 || !audioQueueProcessorReady || audioPaused) {
+    if (currentAudioJob || !audioJobQueue.length) {
         return;
     }
+    const audio = audioJobQueue.shift();
+    currentAudioJob = audio;
     try {
-        audioQueueProcessorReady = false;
-        currentAudioJob = audioJobQueue.shift();
-        playAudioData(currentAudioJob);
+        const src = await getBase64Async(audio);
+        // Playback may have been reset while the recording was loading.
+        if (currentAudioJob === audio) {
+            audioElement.src = src;
+        }
     } catch (error) {
-        toastr.error(error.toString());
-        console.error(error);
-        audioQueueProcessorReady = true;
+        if (currentAudioJob === audio) {
+            currentAudioJob = null;
+            toastr.error(error.toString());
+            console.error(error);
+        }
     }
 }
 
@@ -486,16 +439,15 @@ async function tts(text, voiceId, char, voiceMapKey, isCurrent) {
     if (!isCurrent()) {
         return;
     }
-    // AllTalk and XTTSv2 can return a streaming URL instead of an audio response.
-    const audio = typeof response === 'string' ? response : await response.blob();
+    const audio = await response.blob();
     if (!isCurrent()) {
         return;
     }
-    const mimeType = typeof audio === 'string' ? '' : audio.type;
-    if (typeof audio !== 'string' && !mimeType.startsWith('audio/')) {
+    const mimeType = audio.type;
+    if (!mimeType.startsWith('audio/')) {
         throw new Error(`TTS received HTTP response with invalid data format. Expecting audio/*, got ${mimeType}`);
     }
-    audioJobQueue.push({ audioBlob: audio });
+    audioJobQueue.push(audio);
     await eventSource.emit(event_types.TTS_AUDIO_READY, {
         messageId,
         characterName: char,
@@ -578,7 +530,7 @@ function parseMessageSegments(text) {
 
 async function processTtsQueue() {
     // Called each moduleWorker iteration to pull chat messages from queue
-    if (currentTtsJob || ttsJobQueue.length <= 0 || audioPaused) {
+    if (currentTtsJob || ttsJobQueue.length <= 0) {
         return;
     }
 
@@ -687,10 +639,6 @@ function prepareSegments(text, char, provider) {
 
     // Remove embedded images
     text = text.replace(/!\[.*?]\([^)]*\)/g, '');
-
-    if (provider.processText) {
-        text = provider.processText(text);
-    }
 
     // Collapse newlines and spaces into single space
     text = text.replace(/\s+/g, ' ').trim();
@@ -1357,10 +1305,6 @@ async function initVoiceMapInternal() {
     $('#tts_voicemap_block').empty();
     let voices;
     try {
-        await provider.checkReady();
-        if (ttsProvider !== provider) {
-            return;
-        }
         voices = await provider.fetchTtsVoiceObjects();
     } catch (error) {
         if (ttsProvider === provider) {

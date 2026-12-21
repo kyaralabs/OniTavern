@@ -123,7 +123,6 @@ class OpenAITtsProvider {
 
         $('#openai-tts-speed-output').text(this.settings.speed);
 
-        await this.checkReady();
         // Initialize UI state based on current model (gpt-4o-mini-tts or other)
         this.updateInstructionsUI();
         // Look for voice map changes
@@ -224,10 +223,6 @@ class OpenAITtsProvider {
         }
         this.settings.characterInstructions[characterName] = instructions;
         saveTtsProviderSettings();
-    }
-
-    async checkReady() {
-        await this.fetchTtsVoiceObjects();
     }
 
     async getVoice(voiceName) {
