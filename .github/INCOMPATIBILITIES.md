@@ -101,9 +101,7 @@ The address of a file of the user (`/characters/…`, `/backgrounds/…`, `/User
 
 `POST /api/content/importUUID` now returns the file when its name contains characters outside Latin-1, such as `海.json`. SillyTavern returned 500. For these imports, read `filename*=UTF-8''` in `Content-Disposition` and percent-decode the name once. Existing `filename=` values are unchanged.
 
-Data Maid now recognizes numeric IDs in a group's `chat_id` and `chats`. SillyTavern could list a chat still in use as loose and delete it. Run `POST /api/data-maid/report` again to refresh the list. Existing group files need no changes.
-
-`POST /api/data-maid/delete` now returns 409 and skips the whole selection if a file from the report has disappeared, changed size or modification time, or gained a reference. A retry of a completed deletion or a read error while checking references also returns 409. Run `POST /api/data-maid/report` again and select files from the new report.
+Data Maid is removed for now. **User Settings → Miscellaneous → Clean-Up** and its four routes (POST `report`, `delete` and `finalize`, and GET `view` under `/api/data-maid/`) are gone. No files are removed by this change. Back up `data/<user>/` before reviewing loose files manually on the host. Normal backup rotation and restore still work.
 
 `POST /api/settings/save` answers 500 when the settings cannot be written. SillyTavern answered 200 with the error of the file system as JSON, and the browser took the settings as saved.
 

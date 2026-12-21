@@ -44,9 +44,6 @@ export const RETIRED_SECRET_KEYS = [
 /** The ETag that Express gives a body: its length, then a hash of it. */
 const BODY_ETAG = /^W\/"[0-9a-f]+-[A-Za-z0-9+/]{27}"$/;
 
-/** What stands for it where a body holds a random value: in a description, and in the answers of `routes.contract.js`. */
-const MASKED_ETAGS = ['<hash of the body>', '0'];
-
 // Keep the full mount below /api/, so moving /api/backends/kobold grants nothing to its siblings.
 const API_MOUNTS = String(process.env.CONTRACT_HONO_MOUNTS)
     .split('\n')
@@ -246,7 +243,8 @@ export const ACCEPTED_DIFFERENCES = [
         settle(reference, candidate) {
             const ofReference = reference.headers?.etag;
             const ofBody =
-                ofReference?.length === 1 && (MASKED_ETAGS.includes(ofReference[0]) || BODY_ETAG.test(ofReference[0]));
+                ofReference?.length === 1 &&
+                (ofReference[0] === '<hash of the body>' || BODY_ETAG.test(ofReference[0]));
             if (ofBody && !candidate.headers?.etag) {
                 delete reference.headers?.etag;
             }

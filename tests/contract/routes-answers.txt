@@ -1,8 +1,6 @@
-GET /api/data-maid/view: plain 400, query 403
 GET /api/extensions/discover: plain 200, query 200
 GET /api/sprites/get: plain 200, query 200
 GET /api/users/me: plain 200, query 200
-HEAD /api/data-maid/view: plain 400, query 403
 HEAD /api/extensions/discover: plain 200, query 200
 HEAD /api/sprites/get: plain 200, query 200
 HEAD /api/users/me: plain 200, query 200
@@ -57,9 +55,6 @@ POST /api/chats/save: empty 400, texts 400, numbers 400, addresses 400, no token
 POST /api/chats/search: empty 500, texts 200, numbers 200, addresses 400, no token 403
 POST /api/content/importurl: empty 400, texts 404, numbers 404, addresses 404, no token 403
 POST /api/content/importuuid: empty 400, texts 500 (asked 1), numbers 500, addresses 500 (asked 1), no token 403
-POST /api/data-maid/delete: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/data-maid/finalize: empty 400, texts 403, numbers 403, addresses 403, no token 403
-POST /api/data-maid/report: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/files/delete: empty 400, texts 400, numbers 500, addresses 400, no token 403
 POST /api/files/sanitize-filename: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/files/upload: empty 400, texts 200, numbers 500, addresses 400, no token 403

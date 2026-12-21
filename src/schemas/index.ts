@@ -6,7 +6,6 @@ import { characters } from './characters.ts';
 import { chatCompletions } from './chat-completions.ts';
 import { chats } from './chats.ts';
 import { contentManager } from './content-manager.ts';
-import { dataMaid } from './data-maid.ts';
 import { extensions } from './extensions.ts';
 import { files } from './files.ts';
 import { google } from './google.ts';
@@ -45,7 +44,6 @@ export const privateRoutes = {
     ...chatCompletions,
     ...chats,
     ...contentManager,
-    ...dataMaid,
     ...extensions,
     ...files,
     ...google,

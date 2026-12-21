@@ -24,11 +24,6 @@ export type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit
     chat_size?: number;
 };
 
-/** Older groups store numeric IDs. Match the filename without rewriting the group's IDs. */
-export function groupChatFileStem(id: string | number): string {
-    return typeof id === 'number' ? String(id) : id;
-}
-
 /** Warns if group data contains deprecated metadata keys and removes them. */
 function warnOnGroupMetadata(groupData: Record<string, unknown>) {
     for (const key of metadataKeys) {
@@ -157,7 +152,8 @@ router.post('/all', (c) => {
             let date_last_chat = 0;
 
             if (Array.isArray(group.chats)) {
-                const chatIds = new Set(group.chats.map(groupChatFileStem));
+                // Older group files can store numeric chat IDs.
+                const chatIds = new Set(group.chats.map((id) => (typeof id === 'number' ? String(id) : id)));
                 for (const chat of chats) {
                     if (chatIds.has(path.parse(chat).name)) {
                         const chatStat = fs.statSync(path.join(directories.groupChats, chat));

@@ -20,7 +20,7 @@ const pngFormat = String(getConfigValue('thumbnails.format', 'jpg')).toLowerCase
 
 export type ThumbnailType = keyof typeof dimensions;
 
-export function thumbnailFolders(directories: UserDirectoryList, type: ThumbnailType) {
+function thumbnailFolders(directories: UserDirectoryList, type: ThumbnailType) {
     switch (type) {
         case 'bg':
             return { cache: directories.thumbnailsBg, original: directories.backgrounds };

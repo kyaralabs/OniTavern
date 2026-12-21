@@ -38,7 +38,6 @@ import { router as chatCompletionsRouter } from './endpoints/backends/chat-compl
 import { router as koboldRouter } from './endpoints/backends/kobold.ts';
 import { router as ollamaRouter } from './endpoints/ollama.ts';
 import { router as speechRouter } from './endpoints/speech.ts';
-import { router as dataMaidRouter } from './endpoints/data-maid.ts';
 import { router as backupsRouter } from './endpoints/backups.ts';
 import { router as imageMetadataRouter } from './endpoints/image-metadata.ts';
 
@@ -82,7 +81,6 @@ export function setupPrivateEndpoints(app: Router) {
     mount(app, '/api/backends/kobold', koboldRouter);
     mount(app, '/api/backends/chat-completions', chatCompletionsRouter);
     mount(app, '/api/speech', speechRouter);
-    mount(app, '/api/data-maid', dataMaidRouter);
     mount(app, '/api/backups', backupsRouter);
     mount(app, '/api/image-metadata', imageMetadataRouter);
 }
