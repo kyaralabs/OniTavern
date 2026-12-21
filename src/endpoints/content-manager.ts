@@ -797,18 +797,13 @@ function getUuidFromUrl(url: string): string | null {
 }
 
 /** Filter to get the domain host of a url instead of a blanket string search. */
-export function getHostFromUrl(url: string): string {
+function getHostFromUrl(url: string): string {
     try {
         const urlObj = new URL(url);
         return urlObj.hostname;
     } catch {
         return '';
     }
-}
-
-/** Checks if host is part of generic download source whitelist. */
-export function isHostWhitelisted(host: string): boolean {
-    return WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES.includes(host);
 }
 
 /** Keep existing attachment names unless they exceed the Latin-1 range of HTTP headers. */
@@ -855,7 +850,7 @@ router.post('/importurl', async (c) => {
         const isAICharacterCardsContent = host.includes('aicharactercards.com');
         const isRisu = host.includes('realm.risuai.net');
         const isPerchance = host.includes('perchance.org');
-        const isGeneric = isHostWhitelisted(host);
+        const isGeneric = WHITELIST_GENERIC_URL_DOWNLOAD_SOURCES.includes(host);
 
         if (isPygmalionContent) {
             const uuid = getUuidFromUrl(url);

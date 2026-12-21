@@ -1,5 +1,6 @@
 import { migrateRemovedApis } from './removed-apis.js';
 import {
+    migrateAssetSettings,
     migrateMovingUISettings,
     migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
@@ -54,6 +55,7 @@ export function readSettings(data, defaultPrompts) {
     const layout = migrateMovingUISettings(powerUser);
     const tts = migrateTtsProvider(extensions.tts ?? {});
     const speech = migrateSpeechRecognitionSettings(extensions);
+    const assets = migrateAssetSettings(extensions, settings.accountStorage ?? {});
     const translation = migrateTranslationSettings(extensions);
     const presets = data.openai_settings.map((text) => {
         const preset = JSON.parse(text);
@@ -67,7 +69,8 @@ export function readSettings(data, defaultPrompts) {
         worldInfo,
         presets,
         swipes: settings.swipes === undefined || Boolean(settings.swipes),
-        changed: hadPadding || [api, bias, layout, tts, speech, translation].some((migration) => migration.changed),
+        changed:
+            hadPadding || [api, bias, layout, tts, speech, assets, translation].some((migration) => migration.changed),
         notices: {
             api: api.notices,
             bias: bias.notice,

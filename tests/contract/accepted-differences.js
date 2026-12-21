@@ -190,15 +190,16 @@ export const ACCEPTED_DIFFERENCES = [
         },
     },
     {
-        reason: 'The user removed the built-in Translate extension from the list of available extensions.',
+        reason: 'The user removed the built-in Translate and Assets extensions.',
         routes: /^GET \/api\/extensions\/discover\/?$/i,
         settle(reference) {
             const list = reference.body?.json;
             if (!Array.isArray(list)) return;
-            const index = list.findIndex((entry) => isDeepStrictEqual(entry, { name: 'translate', type: 'system' }));
-            if (index < 0) return;
             const before = Buffer.byteLength(JSON.stringify(list));
-            list.splice(index, 1);
+            for (const name of ['translate', 'assets']) {
+                const index = list.findIndex((entry) => isDeepStrictEqual(entry, { name, type: 'system' }));
+                if (index >= 0) list.splice(index, 1);
+            }
             adjustJsonLength(reference, before);
         },
     },

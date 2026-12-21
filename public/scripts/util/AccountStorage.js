@@ -4,7 +4,6 @@ const MIGRATED_MARKER = '__migrated';
 const MIGRATABLE_KEYS = [
     /^AlertRegex_/,
     /^AlertWI_/,
-    /^Assets_SkipConfirm_/,
     /^Characters_PerPage$/,
     /^DataBank_sortField$/,
     /^DataBank_sortOrder$/,

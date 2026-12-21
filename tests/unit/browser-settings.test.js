@@ -41,6 +41,22 @@ test('saving keeps unknown fields but does not restore deleted or migrated data'
     });
 });
 
+test('loading drops only Marketplace settings and remembered catalogue URLs, once', () => {
+    const data = {
+        settings: JSON.stringify({
+            main_api: 'openai',
+            extension_settings: { assets: {}, disabledExtensions: ['assets', 'third-party/assets'] },
+            accountStorage: { Assets_SkipConfirm_123: 'true', Proxy_SkipConfirm_123: 'true' },
+        }),
+        openai_settings: [],
+    };
+    const { settings, changed } = readSettings(data, []);
+    expect(changed).toBe(true);
+    expect(settings.extension_settings).toEqual({ disabledExtensions: ['third-party/assets'] });
+    expect(settings.accountStorage).toEqual({ Proxy_SkipConfirm_123: 'true' });
+    expect(readSettings({ ...data, settings: JSON.stringify(settings) }, []).changed).toBe(false);
+});
+
 test('legacy flat fields migrate before the browser saves their nested replacements', () => {
     const settings = { main_api: 'openai', amount_gen: 320, openai_max_tokens: 200, world_info_depth: 3, custom: true };
     const loaded = readSettings({ settings: JSON.stringify(settings), openai_settings: [] }, []);
