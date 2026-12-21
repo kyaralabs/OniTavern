@@ -152,9 +152,6 @@ POST /api/speech/elevenlabs/voices/add: empty 500 (asked 1), texts 500 (asked 1)
 POST /api/sprites/delete: empty 400, texts 404, numbers 404, addresses 404, no token 403
 POST /api/sprites/upload: empty 400, texts 400, numbers 400, addresses 400, no token 403
 POST /api/sprites/upload-zip: empty 400, texts 400, numbers 400, addresses 400, no token 403
-POST /api/stats/get: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/stats/recreate: empty 200, texts 200, numbers 200, addresses 200, no token 403
-POST /api/stats/update: empty 200, texts 200, numbers 200, addresses 200, no token 403
 POST /api/themes/delete: empty 400, texts 404, numbers 404, addresses 404, no token 403
 POST /api/themes/save: empty 400, texts 200, numbers 200, addresses 200, no token 403
 POST /api/users/backup: empty 400, texts 404, numbers 400, addresses 404, no token 403

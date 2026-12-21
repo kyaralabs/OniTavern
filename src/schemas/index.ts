@@ -26,7 +26,6 @@ import { settings } from './settings.ts';
 import { speech } from './speech.ts';
 import { sprites } from './sprites.ts';
 import { stableDiffusion } from './stable-diffusion.ts';
-import { stats } from './stats.ts';
 import { themes } from './themes.ts';
 import { thumbnails } from './thumbnails.ts';
 import { usersPrivate } from './users-private.ts';
@@ -64,7 +63,6 @@ export const privateRoutes = {
     ...speech,
     ...sprites,
     ...stableDiffusion,
-    ...stats,
     ...themes,
     ...thumbnails,
     ...usersPrivate,

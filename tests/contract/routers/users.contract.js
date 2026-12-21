@@ -215,6 +215,7 @@ describe('public, private and administrator routes under /api/users', () => {
             // An account from before MovingUI was removed still has that folder.
             fs.mkdirSync(path.join(folder, 'movingUI'), { recursive: true });
             fs.writeFileSync(path.join(folder, 'movingUI/old.json'), '{}');
+            fs.writeFileSync(path.join(folder, 'stats.json'), '{"timestamp": 1}');
             fs.writeFileSync(path.join(folder, 'secrets.json'), '{}');
             fs.writeFileSync(path.join(folder, 'backups/secrets_migration_1.json'), '{}');
         });
@@ -238,6 +239,7 @@ describe('public, private and administrator routes under /api/users', () => {
             );
             expect(archive.headers['content-disposition']).toEqual(['attachment; filename="archive-<timestamp>.zip"']);
             expect(Object.keys(archive.body)).toContain('movingUI/old.json');
+            expect(archive.body['stats.json']).toBe(hash('sha256', '{"timestamp": 1}'));
             expect(archive.body['secrets.json']).toBeUndefined();
             expect(archive.body['backups/secrets_migration_1.json']).toBeUndefined();
         }

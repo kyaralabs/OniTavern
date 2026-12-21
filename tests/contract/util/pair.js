@@ -11,9 +11,8 @@ import yaml from 'yaml';
 
 import { normalizeVolatile, readDataState } from '../../util/data-state.js';
 import { createDataRoot, REPO_ROOT, startServer } from '../../util/test-server.js';
-import { ACCEPTED_DIFFERENCES, settleMiraFirstChat } from '../accepted-differences.js';
+import { ACCEPTED_DIFFERENCES, undoStatsRecount } from '../accepted-differences.js';
 import { describeExchange, settleCookieLifetimes } from './describe.js';
-import { GOLDEN } from './fixtures.js';
 import { sendRequest } from './http.js';
 import { OutboundMock } from './outbound.js';
 import { REFERENCE_DIRECTORY } from './reference.js';
@@ -97,7 +96,9 @@ class Side {
         const env = { ...this.outbound.env, ...this.options.env };
         const isFirst = !this.server;
         this.restartDue = false;
+        const recount = this.name === 'reference' && !fs.existsSync(path.join(this.userDirectory, 'stats.json'));
         this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
+        if (recount) undoStatsRecount(this.userDirectory);
         if (isFirst) {
             // Files written in the same instant have the same time or not, as it falls, and the server orders some
             // lists by that time. Each file that was copied, or written by the server as it started, gets a time
@@ -463,10 +464,6 @@ export class Pair {
             }
         }
         const [reference, candidate] = await Promise.all([describeData(this.reference), describeData(this.candidate)]);
-        if (this.reference.options.userTemplate === GOLDEN) {
-            const file = 'default-user/stats.json';
-            settleMiraFirstChat(reference[file]?.value, candidate[file]?.value);
-        }
         expect(candidate, 'the data folder of the candidate (first) is not that of the reference').toEqual(reference);
     }
 

@@ -70,7 +70,6 @@ import { pages, privateRoutes, usersPublic } from './schemas/index.ts';
 import { jsonParser, urlencodedParser } from './middleware/request-limits.ts';
 import { upload } from './middleware/upload.ts';
 import { router as usersPublicRouter } from './endpoints/users-public.ts';
-import { init as statsInit, onExit as statsOnExit } from './endpoints/stats.ts';
 import { checkForNewContent } from './endpoints/content-manager.ts';
 import { init as settingsInit } from './endpoints/settings.ts';
 import { type ServerStartupResult, ServerStartup, setupPrivateEndpoints } from './server-startup.ts';
@@ -282,15 +281,10 @@ async function preSetupTasks() {
     migrateAccessLog();
 
     await settingsInit();
-    await statsInit();
 
     const consoleTitle = process.title;
 
-    let isExiting = false;
-    const exitProcess = async (code = 0) => {
-        if (isExiting) return;
-        isExiting = true;
-        await statsOnExit();
+    const exitProcess = (code = 0) => {
         diskCache.dispose();
         setWindowTitle(consoleTitle);
         process.exit(code);

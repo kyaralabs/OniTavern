@@ -24,7 +24,6 @@ import { router as charactersRouter } from './endpoints/characters.ts';
 import { router as chatsRouter } from './endpoints/chats.ts';
 import { router as groupsRouter } from './endpoints/groups.ts';
 import { router as worldInfoRouter } from './endpoints/worldinfo.ts';
-import { router as statsRouter } from './endpoints/stats.ts';
 import { router as contentManagerRouter } from './endpoints/content-manager.ts';
 import { router as settingsRouter } from './endpoints/settings.ts';
 import { router as backgroundsRouter } from './endpoints/backgrounds.ts';
@@ -67,7 +66,6 @@ export function setupPrivateEndpoints(app: Router) {
     mount(app, '/api/chats', chatsRouter);
     mount(app, '/api/groups', groupsRouter);
     mount(app, '/api/worldinfo', worldInfoRouter);
-    mount(app, '/api/stats', statsRouter);
     mount(app, '/api/backgrounds', backgroundsRouter);
     mount(app, '/api/sprites', spritesRouter);
     mount(app, '/api/content', contentManagerRouter);

@@ -44,7 +44,15 @@ export function createDataRoot({ dataRoot, userTemplate } = {}) {
     }
 
     if (userTemplate) {
-        fs.cpSync(userTemplate, path.join(dataRoot, 'default-user'), { recursive: true });
+        const user = path.join(dataRoot, 'default-user');
+        fs.cpSync(userTemplate, user, { recursive: true });
+        // The golden startup snapshot expects a stats file. Give this returning user a saved
+        // copy now that startup no longer creates one. Fresh installs still start without it.
+        if (userTemplate === path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user')) {
+            fs.writeFileSync(path.join(user, 'stats.json'), '{"Mira.png":{"user_msg_count":7},"timestamp":1}', {
+                flag: 'wx',
+            });
+        }
     }
 
     return dataRoot;
