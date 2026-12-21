@@ -1,9 +1,8 @@
 import path from 'node:path';
-import fs from 'node:fs';
 
 import sanitize from 'sanitize-filename';
-import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
+import { removeJsonFile, replaceJsonFile } from '../json-files.ts';
 import { createRouter, getUser, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 
@@ -16,7 +15,7 @@ router.post('/save', (c) => {
     }
 
     const filename = path.join(getUser(c).directories.themes, sanitize(`${body.name}.json`));
-    writeFileAtomicSync(filename, JSON.stringify(body, null, 4), 'utf8');
+    replaceJsonFile(filename, body);
 
     return sendStatus(c, 200);
 });
@@ -29,11 +28,10 @@ router.post('/delete', (c) => {
 
     try {
         const filename = path.join(getUser(c).directories.themes, sanitize(`${body.name}.json`));
-        if (!fs.existsSync(filename)) {
+        if (!removeJsonFile(filename)) {
             console.error('Theme file not found:', filename);
             return sendStatus(c, 404);
         }
-        fs.unlinkSync(filename);
         return sendStatus(c, 200);
     } catch (error) {
         console.error(error);

@@ -10,6 +10,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import type { UserDirectoryList } from '../users.ts';
 import type { TavernCardV2 } from '../types/spec-v2.ts';
 import { type Context, createRouter, sendStatus } from '../routing.ts';
+import { readJsonFile } from '../json-files.ts';
 import { getBody } from '../request-body.ts';
 import { getConfigValue, color, setPermissionsSync, isValidUrl } from '../util.ts';
 import { write } from '../character-card-parser.ts';
@@ -68,16 +69,9 @@ export function getDefaultPresets(directories: UserDirectoryList) {
 }
 
 /** Gets a default JSON file from the content directory. */
-export function getDefaultPresetFile(filename: string): object | null {
+export function getDefaultPresetFile(filename: string) {
     try {
-        const contentPath = path.join(contentDirectory, filename);
-
-        if (!fs.existsSync(contentPath)) {
-            return null;
-        }
-
-        const fileContent = fs.readFileSync(contentPath, 'utf8');
-        return JSON.parse(fileContent);
+        return readJsonFile(path.join(contentDirectory, filename)) ?? null;
     } catch (err) {
         console.warn(`Failed to get default file ${filename}`, err);
         return null;
