@@ -81,6 +81,8 @@ import {
     getGroupMembers,
 } from './group-chats.js';
 import {
+    applyModel,
+    getModelChoices,
     chat_completion_sources,
     MINIMAX_ENDPOINT,
     oai_settings,
@@ -89,6 +91,7 @@ import {
     SILICONFLOW_ENDPOINT,
     ZAI_ENDPOINT,
 } from './openai.js';
+import { matchModel, selectedModel } from './chat-completion-models.js';
 import { user_avatar } from './personas.js';
 import {
     addEphemeralStoppingString,
@@ -106,7 +109,6 @@ import {
     getCharIndex,
     isFalseBoolean,
     isTrueBoolean,
-    onlyUnique,
     regexFromString,
     showFontAwesomePicker,
     stringToRange,
@@ -208,7 +210,12 @@ function setupConnectAPIMap() {
 
     // Fill connections map from chat_completion_sources
     for (const chatCompletionSource of Object.values(chat_completion_sources)) {
-        if (result[chatCompletionSource]) continue;
+        // A disabled source has no option. Claiming success would apply its profile to the previous API.
+        if (
+            result[chatCompletionSource] ||
+            !document.querySelector(`#chat_completion_source option[value="${chatCompletionSource}"]`)
+        )
+            continue;
         result[chatCompletionSource] = {
             selected: 'openai',
             button: '#api_button_openai',
@@ -3099,13 +3106,9 @@ export function initDefaultSlashCommands() {
                     description: t`model name`,
                     typeList: [ARGUMENT_TYPE.STRING],
                     enumProvider: () =>
-                        getModelOptions(true)?.options?.map(
-                            (option) =>
-                                new SlashCommandEnumValue(
-                                    option.value,
-                                    option.value !== option.text ? option.text : null,
-                                ),
-                        ) ?? [],
+                        getModelChoices().map(
+                            ({ id, text }) => new SlashCommandEnumValue(id, id !== text ? text : null),
+                        ),
                 }),
             ],
             helpString: t`Sets the model for the current API. Gets the current model name if no argument is provided.`,
@@ -6454,142 +6457,30 @@ function setBackgroundCallback(_, bg) {
     return '';
 }
 
-/**
- * Retrieves the available model options of the selected Chat Completion source
- * @param {boolean} quiet - Whether to suppress toasts
- *
- * @returns {{control: HTMLSelectElement|HTMLInputElement, options: HTMLOptionElement[]}?} An array of objects representing the available model options, or null if not supported
- */
-function getModelOptions(quiet) {
-    const nullResult = { control: null, options: null };
-    const modelSelectMap = [
-        { id: 'model_openai_select', type: chat_completion_sources.OPENAI },
-        { id: 'model_claude_select', type: chat_completion_sources.CLAUDE },
-        { id: 'model_openrouter_select', type: chat_completion_sources.OPENROUTER },
-        { id: 'model_ai21_select', type: chat_completion_sources.AI21 },
-        { id: 'model_google_select', type: chat_completion_sources.MAKERSUITE },
-        { id: 'model_vertexai_select', type: chat_completion_sources.VERTEXAI },
-        { id: 'model_mistralai_select', type: chat_completion_sources.MISTRALAI },
-        { id: 'custom_model_id', type: chat_completion_sources.CUSTOM },
-        { id: 'model_cohere_select', type: chat_completion_sources.COHERE },
-        { id: 'model_perplexity_select', type: chat_completion_sources.PERPLEXITY },
-        { id: 'model_groq_select', type: chat_completion_sources.GROQ },
-        { id: 'model_chutes_select', type: chat_completion_sources.CHUTES },
-        { id: 'model_siliconflow_select', type: chat_completion_sources.SILICONFLOW },
-        { id: 'model_minimax_select', type: chat_completion_sources.MINIMAX },
-        { id: 'model_electronhub_select', type: chat_completion_sources.ELECTRONHUB },
-        { id: 'model_nanogpt_select', type: chat_completion_sources.NANOGPT },
-        { id: 'model_deepseek_select', type: chat_completion_sources.DEEPSEEK },
-        { id: 'model_aimlapi_select', type: chat_completion_sources.AIMLAPI },
-        { id: 'model_xai_select', type: chat_completion_sources.XAI },
-        { id: 'model_pollinations_select', type: chat_completion_sources.POLLINATIONS },
-        { id: 'model_moonshot_select', type: chat_completion_sources.MOONSHOT },
-        { id: 'model_fireworks_select', type: chat_completion_sources.FIREWORKS },
-        { id: 'model_cometapi_select', type: chat_completion_sources.COMETAPI },
-        { id: 'model_zai_select', type: chat_completion_sources.ZAI },
-        { id: 'model_workers_ai_select', type: chat_completion_sources.WORKERS_AI },
-    ];
-
-    const apiSubType = oai_settings.chat_completion_source;
-    const modelSelectItem = modelSelectMap.find((x) => x.type == apiSubType)?.id;
-
-    if (!modelSelectItem) {
-        !quiet && toastr.info(t`Setting a model for your API is not supported or not implemented yet.`);
-        return nullResult;
-    }
-
-    const modelSelectControl = document.getElementById(modelSelectItem);
-
-    if (!(modelSelectControl instanceof HTMLSelectElement) && !(modelSelectControl instanceof HTMLInputElement)) {
-        !quiet && toastr.error(t`Model select control not found: ${apiSubType}`);
-        return nullResult;
-    }
-
-    /**
-     * Get options from a HTMLSelectElement or HTMLInputElement with a list.
-     * @param {HTMLSelectElement | HTMLInputElement} control Control containing the options
-     * @returns {HTMLOptionElement[]} Array of options
-     */
-    const getOptions = (control) => {
-        if (control instanceof HTMLSelectElement) {
-            return Array.from(control.options);
-        }
-
-        const valueOption = new Option(control.value, control.value);
-
-        if (control instanceof HTMLInputElement && control.list instanceof HTMLDataListElement) {
-            return [valueOption, ...Array.from(control.list.options)];
-        }
-
-        return [valueOption];
-    };
-
-    const options = getOptions(modelSelectControl)
-        .filter((x) => x.value)
-        .filter(onlyUnique);
-    return { control: modelSelectControl, options };
-}
-
-/**
- * Sets a model for the current API.
- * @param {object} args Named arguments
- * @param {string} model New model name
- * @returns {string} New or existing model name
- */
 function modelCallback(args, model) {
+    const query = String(model || '').trim();
+    if (!query) return selectedModel(oai_settings);
+
     const quiet = isTrueBoolean(args?.quiet);
-    const { control: modelSelectControl, options } = getModelOptions(quiet);
-
-    // If no model was found, the reason was already logged, we just return here
-    if (options === null) {
+    const choices = getModelChoices();
+    const match = matchModel(
+        oai_settings.chat_completion_source,
+        choices,
+        query,
+        (options, query) => new Fuse(options, { keys: ['text', 'id'] }).search(query)[0]?.item,
+    );
+    if (!match) {
+        if (!quiet)
+            toastr.warning(
+                choices.length
+                    ? t`No model found with name "${query}"`
+                    : t`No model options found. Check your API settings.`,
+            );
         return '';
     }
-
-    model = String(model || '').trim();
-
-    if (!model) {
-        return modelSelectControl.value;
-    }
-
-    console.log('Set model to ' + model);
-
-    if (modelSelectControl instanceof HTMLInputElement) {
-        modelSelectControl.value = model;
-        $(modelSelectControl).trigger('input');
-        !quiet && toastr.success(t`Model set to "${model}"`);
-        return model;
-    }
-
-    if (!options.length) {
-        !quiet && toastr.warning(t`No model options found. Check your API settings.`);
-        return '';
-    }
-
-    let newSelectedOption = null;
-
-    const fuse = new Fuse(options, { keys: ['text', 'value'] });
-    const fuzzySearchResult = fuse.search(model);
-
-    const exactValueMatch = options.find((x) => x.value.trim().toLowerCase() === model.trim().toLowerCase());
-    const exactTextMatch = options.find((x) => x.text.trim().toLowerCase() === model.trim().toLowerCase());
-
-    if (exactValueMatch) {
-        newSelectedOption = exactValueMatch;
-    } else if (exactTextMatch) {
-        newSelectedOption = exactTextMatch;
-    } else if (fuzzySearchResult.length) {
-        newSelectedOption = fuzzySearchResult[0].item;
-    }
-
-    if (newSelectedOption) {
-        modelSelectControl.value = newSelectedOption.value;
-        $(modelSelectControl).trigger('change');
-        !quiet && toastr.success(t`Model set to "${newSelectedOption.text}"`);
-        return newSelectedOption.value;
-    } else {
-        !quiet && toastr.warning(t`No model found with name "${model}"`);
-        return '';
-    }
+    applyModel(match.id);
+    if (!quiet) toastr.success(t`Model set to "${match.text}"`);
+    return match.id;
 }
 
 /**

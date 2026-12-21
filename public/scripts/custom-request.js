@@ -2,6 +2,7 @@ import { getPresetManager } from './preset-manager.js';
 import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '../script.js';
 import { extractReasoningFromData } from './reasoning.js';
 import {
+    chat_completion_sources,
     getStreamingReply,
     getChatCompletionErrorMessage,
     tryParseStreamingError,
@@ -212,6 +213,12 @@ export class ChatCompletionService {
             }
         }
 
+        // Azure routes by deployment, even for a profile request made without a preset.
+        if (requestData.chat_completion_source === chat_completion_sources.AZURE_OPENAI) {
+            requestData.azure_base_url ??= oai_settings.azure_base_url;
+            requestData.azure_deployment_name ??= oai_settings.azure_deployment_name;
+            requestData.azure_api_version ??= oai_settings.azure_api_version;
+        }
         return await this.sendRequest(requestData, extractData, signal);
     }
 
@@ -238,6 +245,9 @@ export class ChatCompletionService {
             if (!settingToUpdate) continue;
             settings[settingToUpdate[1]] = value;
         }
+
+        // Build provider-specific parameters for the profile even when the preset belongs to another source.
+        settings.chat_completion_source = overridePayload.chat_completion_source ?? settings.chat_completion_source;
 
         // Ensure api-url is properly applied for all sources that accept it
         [
