@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
+import { setTimeout as delay } from 'node:timers/promises';
 
 // Dependencies
 import contentDisposition from 'content-disposition';
@@ -27,7 +28,6 @@ import {
 import {
     getConfigValue,
     color,
-    delay,
     generateTimestamp,
     invalidateFirefoxCache,
     isPathUnderParent,

@@ -1,10 +1,10 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, describe, test, expect, vi } from 'vitest';
 import {
     keyToEnv,
     getBasicAuthHeader,
     normalizeZipEntryPath,
     deepMerge,
-    uuidv4,
     humanizedDateTime,
     tryParse,
     clientRelativePath,
@@ -12,7 +12,6 @@ import {
     removeFileExtension,
     removeColorFormatting,
     getSeparator,
-    isValidUrl,
     urlHostnameToIPv6,
     toBoolean,
     stringToBool,
@@ -20,7 +19,6 @@ import {
     trimTrailingSlash,
     mutateJsonString,
     isPathUnderParent,
-    delay,
     formatBytes,
     sanitizeSafeCharacterReplacements,
     generateTimestamp,
@@ -114,19 +112,6 @@ describe('deepMerge', () => {
 
     test('should handle empty source', () => {
         expect(deepMerge({ a: 1 }, {})).toEqual({ a: 1 });
-    });
-});
-
-describe('uuidv4', () => {
-    test('should return a valid UUIDv4 format', () => {
-        const uuid = uuidv4();
-        expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    });
-
-    test('should return unique values', () => {
-        const a = uuidv4();
-        const b = uuidv4();
-        expect(a).not.toBe(b);
     });
 });
 
@@ -235,22 +220,6 @@ describe('getSeparator', () => {
 
     test('should return empty string for 0', () => {
         expect(getSeparator(0)).toBe('');
-    });
-});
-
-describe('isValidUrl', () => {
-    test('should accept valid HTTP URLs', () => {
-        expect(isValidUrl('https://example.com')).toBe(true);
-        expect(isValidUrl('http://localhost:8080/path')).toBe(true);
-    });
-
-    test('should accept file URLs', () => {
-        expect(isValidUrl('file:///tmp/test.txt')).toBe(true);
-    });
-
-    test('should reject non-URL strings', () => {
-        expect(isValidUrl('not a url')).toBe(false);
-        expect(isValidUrl('')).toBe(false);
     });
 });
 
@@ -376,26 +345,6 @@ describe('isPathUnderParent', () => {
 
     test('should accept the parent path itself', () => {
         expect(isPathUnderParent('/data', '/data')).toBe(true);
-    });
-});
-
-describe('delay', () => {
-    test('should resolve after the specified time', async () => {
-        vi.useFakeTimers();
-        let resolved = false;
-        delay(50).then(() => {
-            resolved = true;
-        });
-        expect(resolved).toBe(false);
-        vi.advanceTimersByTime(50);
-        await Promise.resolve();
-        expect(resolved).toBe(true);
-    });
-
-    test('should return a promise', () => {
-        vi.useFakeTimers();
-        const result = delay(0);
-        expect(result).toBeInstanceOf(Promise);
     });
 });
 

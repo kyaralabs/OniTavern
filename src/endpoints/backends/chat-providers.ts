@@ -21,7 +21,7 @@ import {
     type Message,
 } from '../../prompt-converters.ts';
 import { type Context, send } from '../../routing.ts';
-import { disconnectSignal, tryParse } from '../../util.ts';
+import { tryParse } from '../../util.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import {
     type ChatRequest,
@@ -104,7 +104,6 @@ export async function sendAI21Request(request: ChatRequest, c: Context) {
     }
 
     const bodyParams: Options = {};
-    const signal = disconnectSignal(c.env.outgoing);
     if (request.body.json_schema) {
         bodyParams.response_format = { type: 'json_object' };
         (request.body.messages as unknown[]).push(schemaMessage(request.body.json_schema));
@@ -133,7 +132,7 @@ export async function sendAI21Request(request: ChatRequest, c: Context) {
             Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify(body),
-        signal,
+        signal: c.env.incoming.signal,
     };
 
     console.debug('AI21 request:', body);
@@ -168,8 +167,6 @@ export async function sendMistralAIRequest(request: ChatRequest, c: Context) {
             getPromptNames(request.body),
         );
         checkPromptRoles(c, roles, messages);
-        const signal = disconnectSignal(c.env.outgoing);
-
         const extra: Options = {};
         setTools(extra, request.body);
         if (request.body.json_schema) extra.response_format = schemaFormat(request.body.json_schema, true);
@@ -188,7 +185,7 @@ export async function sendMistralAIRequest(request: ChatRequest, c: Context) {
             ...extra,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('MisralAI request:', requestBody);
 
@@ -205,8 +202,6 @@ export async function sendMistralAIRequest(request: ChatRequest, c: Context) {
  */
 export async function sendCohereRequest(request: ChatRequest, c: Context) {
     const apiKey = readSecret(request.user.directories, SECRET_KEYS.COHERE, request.body.secret_id);
-    const signal = disconnectSignal(c.env.outgoing);
-
     if (!apiKey) {
         console.warn('Cohere API key is missing.');
         return send(c, { error: true }, 400);
@@ -246,7 +241,7 @@ export async function sendCohereRequest(request: ChatRequest, c: Context) {
 
         console.debug('Cohere request:', requestBody);
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         const apiUrl = API.COHERE_V2 + '/chat';
 
@@ -271,8 +266,6 @@ export async function sendDeepSeekRequest(request: ChatRequest, c: Context) {
         console.warn('DeepSeek API key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         const bodyParams: Options = {};
@@ -318,7 +311,7 @@ export async function sendDeepSeekRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('DeepSeek request:', requestBody);
 
@@ -344,8 +337,6 @@ export async function sendXaiRequest(request: ChatRequest, c: Context) {
         console.warn('xAI API key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         const bodyParams: Options = {};
@@ -386,7 +377,7 @@ export async function sendXaiRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('xAI request:', requestBody);
 
@@ -410,8 +401,6 @@ export async function sendAimlapiRequest(request: ChatRequest, c: Context) {
         console.warn('AI/ML API key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         const bodyParams: Options = {};
@@ -457,7 +446,7 @@ export async function sendAimlapiRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal, AIMLAPI_HEADERS);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal, AIMLAPI_HEADERS);
 
         console.debug('AI/ML API request:', requestBody);
 
@@ -481,8 +470,6 @@ export async function sendElectronHubRequest(request: ChatRequest, c: Context) {
         console.warn('Electron Hub key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         const bodyParams: Options = {};
@@ -527,7 +514,7 @@ export async function sendElectronHubRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('Electron Hub request:', requestBody);
 
@@ -551,8 +538,6 @@ export async function sendChutesRequest(request: ChatRequest, c: Context) {
         console.warn('Chutes key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         const bodyParams: Options = {};
@@ -583,7 +568,7 @@ export async function sendChutesRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('Chutes request:', requestBody);
 
@@ -607,8 +592,6 @@ export async function sendMinimaxRequest(request: ChatRequest, c: Context) {
         console.warn('MiniMax key is missing.');
         return send(c, { error: true }, 400);
     }
-
-    const signal = disconnectSignal(c.env.outgoing);
 
     try {
         // MiniMax does not allow consecutive messages with the same role.
@@ -634,7 +617,7 @@ export async function sendMinimaxRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, signal);
+        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('MiniMax request:', requestBody);
 
@@ -700,8 +683,6 @@ export async function sendAzureOpenAIRequest(request: ChatRequest, c: Context) {
               request.body.reasoning_effort)
             : undefined;
 
-    const signal = disconnectSignal(c.env.outgoing);
-
     const config = {
         method: 'POST',
         headers: {
@@ -709,7 +690,7 @@ export async function sendAzureOpenAIRequest(request: ChatRequest, c: Context) {
             'api-key': apiKey,
         },
         body: JSON.stringify(apiRequestBody),
-        signal,
+        signal: c.env.incoming.signal,
     };
 
     console.info(`Sending request to Azure OpenAI: ${endpointUrl}`);

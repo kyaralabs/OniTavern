@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
@@ -9,7 +10,7 @@ import urlJoin from 'url-join';
 import _ from 'lodash';
 import mime from 'mime-types';
 
-import { delay, disconnectSignal, getBasicAuthHeader, tryParse } from '../util.ts';
+import { getBasicAuthHeader, tryParse } from '../util.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
@@ -155,7 +156,7 @@ images.post('/set-model', async (c) => {
 
 images.post('/generate', async (c) => {
     const body = getBody<'POST /api/sd/generate'>(c);
-    const signal = disconnectSignal(c.env.outgoing);
+    const { signal } = c.env.incoming;
     try {
         const options = await webUI(body, 'options');
         if (options.ok) {
@@ -300,7 +301,7 @@ images.post('/comfy/generate', async (c) => {
         let item: ComfyJob | undefined;
         const url = new URL(urlJoin(body.url, '/prompt'));
 
-        const signal = disconnectSignal(c.env.outgoing);
+        const { signal } = c.env.incoming;
         signal.addEventListener('abort', () => {
             if (!item) {
                 const interruptUrl = new URL(urlJoin(body.url, '/interrupt'));

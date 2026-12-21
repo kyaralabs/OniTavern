@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -6,7 +7,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import type { UserDirectoryList } from '../users.ts';
 import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
-import { color, getConfigValue, uuidv4 } from '../util.ts';
+import { color, getConfigValue } from '../util.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 
 export const SECRETS_FILE = 'secrets.json';
@@ -184,7 +185,7 @@ class SecretManager {
         this.deactivateAllSecrets(secrets[key]);
 
         const secret = {
-            id: uuidv4(),
+            id: randomUUID(),
             value,
             label,
             active: true,
@@ -337,7 +338,7 @@ class SecretManager {
             if (typeof value === 'string' && value.trim()) {
                 migratedSecrets[key] = [
                     {
-                        id: uuidv4(),
+                        id: randomUUID(),
                         value,
                         label: key,
                         active: true,

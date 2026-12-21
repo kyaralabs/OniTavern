@@ -2,7 +2,7 @@ import process from 'node:process';
 import http from 'node:http';
 import https from 'node:https';
 import { ProxyAgent } from 'proxy-agent';
-import { isValidUrl, color } from './util.ts';
+import { color } from './util.ts';
 
 const LOG_HEADER = '[Request Proxy]';
 
@@ -49,7 +49,7 @@ export default function initRequestProxy({
             return;
         }
 
-        if (!isValidUrl(url)) {
+        if (!URL.canParse(url)) {
             console.error(color.red(LOG_HEADER), 'Invalid proxy URL provided');
             return;
         }

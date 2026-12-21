@@ -5,7 +5,7 @@ import { type Context, send } from '../../routing.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import * as API from './chat-urls.ts';
 import { CHAT_COMPLETION_SOURCES, GEMINI_SAFETY, VERTEX_SAFETY } from '../../constants.ts';
-import { disconnectSignal, getConfigValue, tryParse } from '../../util.ts';
+import { getConfigValue, tryParse } from '../../util.ts';
 import { convertGooglePrompt, getPromptNames, calculateGoogleBudgetTokens } from '../../prompt-converters.ts';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.ts';
 import {
@@ -280,8 +280,6 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
     console.debug(`${apiName} request:`, body);
 
     try {
-        const signal = disconnectSignal(c.env.outgoing);
-
         const apiVersion = getConfigValue('gemini.apiVersion', 'v1beta');
         const responseType = stream ? 'streamGenerateContent' : 'generateContent';
 
@@ -345,8 +343,8 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
         const generateResponse = await fetch(url, {
             body: JSON.stringify(body),
             method: 'POST',
-            headers: headers,
-            signal,
+            headers,
+            signal: c.env.incoming.signal,
         });
 
         if (stream) {

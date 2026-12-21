@@ -12,7 +12,7 @@ import writeFileAtomic from 'write-file-atomic';
 import { describePicture, isAnimated as isAnimatedPicture } from '../images.ts';
 import { type Context, createRouter, getUser, sendJson } from '../routing.ts';
 import { getBody } from '../request-body.ts';
-import { createTurns, getConfigValue, isPathUnderParent, uuidv4 } from '../util.ts';
+import { createTurns, getConfigValue, isPathUnderParent } from '../util.ts';
 
 const METADATA_FILE = 'image-metadata.json';
 
@@ -317,7 +317,7 @@ export function renameMetadata(
 /** Creates a new virtual folder. */
 function createFolder(userDataRoot: string, name: string): Promise<Folder> {
     return changeIndex(userDataRoot, (index) => {
-        const folder = { id: uuidv4(), name, thumbnailFile: '' };
+        const folder = { id: crypto.randomUUID(), name, thumbnailFile: '' };
         index.folders.push(folder);
         return folder;
     });

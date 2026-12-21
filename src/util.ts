@@ -4,7 +4,6 @@ import process from 'node:process';
 import { pipeline } from 'node:stream';
 import { Buffer } from 'node:buffer';
 import os from 'node:os';
-import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 
@@ -168,14 +167,6 @@ export async function getVersion(): Promise<{
 
     const agent = `SillyTavern:${pkgVersion}:Cohee#1207`;
     return { agent, pkgVersion, gitRevision, gitBranch, commitDate: commitDate?.trim() ?? null, isLatest };
-}
-
-/**
- * Delays the current async function by the given amount of milliseconds.
- * @returns Promise that resolves after the given amount of milliseconds
- */
-export function delay(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Formats a byte size into a human-readable string with units */
@@ -437,26 +428,6 @@ export async function getImageBuffers(zipFilePath: string): Promise<[string, Buf
     });
 }
 
-/** Gets all chunks of data from the given readable stream. */
-export async function readAllChunks(readableStream: NodeJS.ReadableStream): Promise<Buffer[]> {
-    return new Promise((resolve, reject) => {
-        // Consume the readable stream
-        const chunks: Buffer[] = [];
-        readableStream.on('data', (chunk: Buffer) => {
-            chunks.push(chunk);
-        });
-
-        readableStream.on('end', () => {
-            resolve(chunks);
-        });
-
-        readableStream.on('error', (error) => {
-            console.error('Error while reading the stream:', error);
-            reject();
-        });
-    });
-}
-
 /**
  * Creates a precisely-sized ArrayBuffer from a Uint8Array view such as a Node Buffer.
  * This avoids leaking unrelated bytes from the underlying backing store.
@@ -488,11 +459,6 @@ export function deepMerge(target: unknown, source: unknown): Record<string, unkn
 }
 
 export const color = chalk;
-
-/** Gets a random UUIDv4 string. */
-export function uuidv4(): string {
-    return crypto.randomUUID();
-}
 
 /**
  * Gets a humanized date time string from a given timestamp.
@@ -672,20 +638,6 @@ export function getImages(
     }
 }
 
-/**
- * Gives a signal that aborts when the visitor leaves before the answer is complete.
- * @returns The signal, for the requests made on behalf of the visitor.
- */
-export function disconnectSignal(response: import('node:http').ServerResponse): AbortSignal {
-    const controller = new AbortController();
-    response.on('close', () => {
-        if (!response.writableEnded) {
-            controller.abort();
-        }
-    });
-    return controller.signal;
-}
-
 /** Pipe a fetch() response to a Node response, including status code. */
 export async function forwardFetchResponse(
     from: import('node-fetch').Response,
@@ -852,16 +804,6 @@ export function removeColorFormatting(text: string): string {
 /** Gets a separator string repeated n times. */
 export function getSeparator(n: number): string {
     return '='.repeat(n);
-}
-
-/** Checks if the string is a valid URL. */
-export function isValidUrl(url: string): boolean {
-    try {
-        new URL(url);
-        return true;
-    } catch (error) {
-        return false;
-    }
 }
 
 /** removes starting `[` or ending `]` from hostname. */
@@ -1302,11 +1244,7 @@ export function createTurns(): <T>(key: string, task: () => T | Promise<T>) => P
     const lastOfKeys: Map<string, Promise<void>> = new Map();
     return async (key, task) => {
         const earlier = lastOfKeys.get(key);
-        let done = () => {};
-
-        const mine: Promise<void> = new Promise((resolve) => {
-            done = () => resolve();
-        });
+        const { promise: mine, resolve: done } = Promise.withResolvers<void>();
         lastOfKeys.set(key, mine);
         await earlier;
         try {
