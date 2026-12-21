@@ -15,12 +15,25 @@
  * Changes the two descriptions so that the accepted difference is gone. It gets the request as the candidate got it.
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, unlinkSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
+import path from 'node:path';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import escapeRegExp from 'lodash/escapeRegExp.js';
+import { expect } from 'vitest';
+
+/**
+ * Only the reference rebuilds missing lifetime statistics at startup and on POST /api/stats/recreate.
+ * Check and undo just that write so existing files and all candidate writes still compare in full.
+ * @param {string} userDirectory Default user of the reference server
+ */
+export function undoStatsRecount(userDirectory) {
+    const file = path.join(userDirectory, 'stats.json');
+    expect(JSON.parse(readFileSync(file, 'utf8')).timestamp).toBeTypeOf('number');
+    unlinkSync(file);
+}
 
 // POST /api/characters/import writes these dates to disk only. Sal chose to keep the ISO
 // creation times that the reference lost to Number() in Pip.byaf's mixed chat.
@@ -60,20 +73,6 @@ const API_MOUNTS = String(process.env.CONTRACT_HONO_MOUNTS)
 function takeCandidate(reference, candidate) {
     Object.keys(reference).forEach((key) => delete reference[/** @type {keyof typeof reference} */ (key)]);
     Object.assign(reference, structuredClone(candidate));
-}
-
-/**
- * The golden chat's first user message is dated "June 1, 2025 6:31pm". Compare the correction
- * in both the HTTP reply and stats.json without ignoring any other date or count.
- * @param {Record<string, any>} reference
- * @param {Record<string, any>} candidate
- */
-export function settleMiraFirstChat(reference, candidate) {
-    const mira = reference?.['Mira.png'];
-    const firstChat = Date.parse('2025-06-01T18:31:00Z');
-    if (mira?.date_first_chat === null && candidate?.['Mira.png']?.date_first_chat === firstChat) {
-        mira.date_first_chat = firstChat;
-    }
 }
 
 /**
@@ -246,15 +245,6 @@ export const ACCEPTED_DIFFERENCES = [
                 if (state[key] === null) delete state[key];
             }
             adjustJsonLength(reference, before);
-        },
-    },
-    {
-        reason:
-            'The reference wrote June as 6 instead of 06 in an ISO date, so the first chat with Mira had ' +
-            'a null date. The server now returns the time of the first user message.',
-        routes: /^POST \/api\/stats\/get$/i,
-        settle(reference, candidate) {
-            settleMiraFirstChat(reference.body?.json, candidate.body?.json);
         },
     },
     {

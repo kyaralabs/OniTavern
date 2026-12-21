@@ -222,7 +222,7 @@ export async function migrateUserData() {
 
     console.log();
     console.log(color.magenta('Preparing to migrate user data...'));
-    console.log(`All public data will be moved to the ${globalThis.DATA_ROOT} directory.`);
+    console.log(`Migrating public data to the ${globalThis.DATA_ROOT} directory.`);
     console.log('This process may take a while depending on the amount of data to move.');
     console.log(`Backups will be placed in the ${PUBLIC_DIRECTORIES.backups} directory.`);
     console.log(`The process will start in ${TIMEOUT} seconds. Press Ctrl+C to cancel.`);
@@ -318,9 +318,11 @@ export async function migrateUserData() {
             file: true,
         },
         {
+            // Keep legacy statistics in backups without removing or overwriting an existing copy.
             old: path.join(publicDirectory, 'stats.json'),
             new: path.join(userDirectories.root, 'stats.json'),
             file: true,
+            copyOnly: true,
         },
     ];
 
@@ -342,13 +344,10 @@ export async function migrateUserData() {
                 continue;
             }
 
-            fs.cpSync(migration.old, migration.new, { recursive: !migration.file, force: true });
-            // Keep the original in the dated backup before removing it from public.
-            fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), {
-                recursive: true,
-                force: true,
-            });
-            fs.rmSync(migration.old, { recursive: true, force: true });
+            const options = { recursive: !migration.file, force: !migration.copyOnly };
+            fs.cpSync(migration.old, migration.new, options);
+            fs.cpSync(migration.old, path.join(backupDirectory, path.basename(migration.old)), options);
+            if (!migration.copyOnly) fs.rmSync(migration.old, { recursive: true, force: true });
         } catch (error) {
             console.error(
                 color.red(`Error migrating ${migration.old} to ${migration.new}:`),

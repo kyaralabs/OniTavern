@@ -48,8 +48,6 @@ const noInput = [
     'POST /api/speech/elevenlabs/history',
     'POST /api/speech/elevenlabs/voice-settings',
     'POST /api/speech/elevenlabs/voices',
-    'POST /api/stats/get',
-    'POST /api/stats/recreate',
     'POST /api/users/get',
     'POST /api/users/list',
     'POST /api/users/logout',

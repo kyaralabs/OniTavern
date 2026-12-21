@@ -18,7 +18,6 @@ import {
     isMobile,
     initRossMods,
 } from './scripts/RossAscends-mods.js';
-import { userStatsHandler, statMesProcess, initStats } from './scripts/stats.js';
 import {
     world_info,
     getWorldInfoPrompt,
@@ -768,7 +767,6 @@ async function firstLoadInit() {
     initMacroAutoComplete();
     initWorldInfo();
     initRossMods();
-    initStats();
     initLogprobs();
     initInputMarkdown();
     initServerHistory();
@@ -5365,7 +5363,6 @@ export async function sendMessageAsUser(
     }
 
     await populateFileAttachment(message);
-    statMesProcess(message, 'user', characters, this_chid, '');
 
     chat_metadata.tainted = true;
 
@@ -5976,10 +5973,8 @@ export async function saveReply({
         reasoning = '';
     }
 
-    let oldMessage = '';
     const generationFinished = new Date();
     if (type === 'swipe') {
-        oldMessage = lastMessage.mes;
         lastMessage.swipes.length++;
         if (lastMessage.swipe_id === lastMessage.swipes.length - 1) {
             lastMessage.title = title;
@@ -6006,7 +6001,6 @@ export async function saveReply({
         }
     } else if (type === 'append' || type === 'continue') {
         console.debug('Trying to append.');
-        oldMessage = lastMessage.mes;
         lastMessage.title = title;
         if (getMessage) delete lastMessage.extra.display_text;
         if (reasoning !== lastMessage.extra.reasoning) delete lastMessage.extra.reasoning_display_text;
@@ -6029,7 +6023,6 @@ export async function saveReply({
         addOneMessage(chat[chat_id], { type: 'swipe' });
         !fromStreaming && (await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, chat_id, type));
     } else if (type === 'appendFinal') {
-        oldMessage = lastMessage.mes;
         console.debug('Trying to appendFinal.');
         if (getMessage !== lastMessage.mes) delete lastMessage.extra.display_text;
         if (reasoning) delete lastMessage.extra.reasoning_display_text;
@@ -6141,7 +6134,6 @@ export async function saveReply({
         item.swipe_info.push(...swipeInfoArray);
     }
 
-    statMesProcess(item, type, characters, this_chid, oldMessage);
     return { type, getMessage };
 }
 
@@ -11936,10 +11928,6 @@ jQuery(async function () {
             }
         }
         isManualInput = false;
-    });
-
-    $('.user_stats_button').on('click', function () {
-        userStatsHandler();
     });
 
     $(document).on('click', '.external_import_button, #external_import_button', async () => {
