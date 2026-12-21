@@ -371,6 +371,16 @@ function liveModels(settings, data) {
     return Array.from(Map.groupBy(models, (model) => vendor(source, model)).values()).flat();
 }
 
+function replacesOfflineModels(source) {
+    return source === sources.GROQ || source === sources.MOONSHOT;
+}
+
+/** Before status arrives, Groq and Moonshot can replace even a listed offline model's limits. */
+export function needsModelStatus(source, id) {
+    if (source === sources.CUSTOM || (source === sources.OPENROUTER && id === OPENROUTER_WEBSITE)) return false;
+    return replacesOfflineModels(source) || !offlineModels(source).some((choice) => choice.id === id);
+}
+
 /**
  * A null response means the provider hasn't answered yet. Keep a saved live ID while connecting.
  * Once the list arrives, resolve stale IDs against the same filtered choices the user sees.
@@ -390,7 +400,7 @@ export function modelSelection(settings, data, defaults, websiteLabel) {
     const offline = offlineModels(source);
     const external = source === sources.OPENAI && settings.show_external_models;
     const google = source === sources.MAKERSUITE;
-    const replace = source === sources.GROQ || source === sources.MOONSHOT;
+    const replace = replacesOfflineModels(source);
     const dynamic = !offline.length || replace || external || google;
     const choices = replace && models.length ? [] : offline;
     if (source === sources.OPENROUTER) {
@@ -406,18 +416,16 @@ export function modelSelection(settings, data, defaults, websiteLabel) {
         }
     }
 
-    // Groq and Moonshot replace even their offline choices with live records and limits.
-    const pending = data === null && dynamic && source !== sources.CUSTOM && (replace || !ids.has(id));
     if (source === sources.CUSTOM) {
         id ||= models[0]?.id ?? '';
     } else if (source === sources.AZURE_OPENAI && data !== null) {
         id = models[0]?.id ?? '';
-    } else if (id && pending && !ids.has(id)) {
+    } else if (id && dynamic && data === null && !ids.has(id)) {
         choices.push({ id, text: id, group: '' });
     } else if (!ids.has(id)) {
         if (source === sources.OPENROUTER) id = OPENROUTER_WEBSITE;
         else if (google && models.length) id = models[0].id;
         else id = (!dynamic || external) && ids.has(fallback) ? fallback : (choices[0]?.id ?? '');
     }
-    return { id, choices, models, pending };
+    return { id, choices, models };
 }

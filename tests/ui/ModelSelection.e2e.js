@@ -221,3 +221,33 @@ test('a profile picks its own proxy’s model even when it sorts second', async 
     await expect(control.locator('option')).toHaveCount(2);
     expect(await run(page, '/model')).toBe('second-z');
 });
+
+test('offline Moonshot commands and slider changes preserve the saved context until status arrives', async ({
+    page,
+    server,
+}) => {
+    server.changeSettings((s) => {
+        s.auto_connect = false;
+        Object.assign(s.oai_settings, {
+            chat_completion_source: 'moonshot',
+            moonshot_model: 'kimi-k2-0711-preview',
+            openai_max_context: 100000,
+            max_context_unlocked: false,
+        });
+    });
+    await page.route('**/api/backends/chat-completions/status', (route) =>
+        route.fulfill({ json: { data: [{ id: 'kimi-k2-0711-preview', context_length: 128000 }] } }),
+    );
+    await openApp(page);
+    const slider = page.locator('#openai_max_context');
+    await expect(slider).toHaveValue('100000');
+    await page.locator('#oai_max_context_unlocked').dispatchEvent('click');
+    await expect(slider).toHaveAttribute('max', '2000000');
+    await page.locator('#oai_max_context_unlocked').dispatchEvent('click');
+    await run(page, '/model kimi-k2-0711-preview');
+    await expect(slider).toHaveValue('100000');
+    await page.locator('#api_key_moonshot').evaluate((input) => input.setAttribute('value', 'test'));
+    await page.locator('#api_button_openai').dispatchEvent('click');
+    await expect(slider).toHaveAttribute('max', '128000');
+    await expect(slider).toHaveValue('100000');
+});

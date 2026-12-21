@@ -83,6 +83,7 @@ import { chat_completion_sources } from './constants.js';
 import {
     OPENROUTER_WEBSITE,
     modelSetting,
+    needsModelStatus,
     selectedModel,
     requestModel,
     offlineModels,
@@ -1042,7 +1043,6 @@ function getAimlapiModelTemplate(option) {
 /** @type {import('./chat-completion-models.js').ModelChoice[]} */
 let modelChoices = [];
 let hasModelResponse = false;
-let modelPending = false;
 
 function modelSelector(source) {
     if (source === chat_completion_sources.AZURE_OPENAI) return '#azure_openai_model';
@@ -1093,7 +1093,7 @@ function refreshModelChoices(data = hasModelResponse ? model_list : null) {
     model_list = selection.models;
     modelChoices = selection.choices;
     renderModelChoices(source, modelChoices);
-    applyModel(selection.id, selection.pending);
+    applyModel(selection.id);
 }
 
 /** Profiles restore an ID, never a fuzzy match. A deployment's reported model is read-only. */
@@ -3138,11 +3138,13 @@ function temperatureMaximum(source, id) {
 }
 
 function updateModelLimits() {
-    if (modelPending) return;
     const source = oai_settings.chat_completion_source;
     const id = selectedModel(oai_settings);
     const model = model_list.find((m) => m.id === id);
-    const maxContext = contextSliderMaximum(source, id, model);
+    // Keep the slider aligned with the saved context until the provider supplies its limit.
+    const provisional = !hasModelResponse && needsModelStatus(source, id);
+    const limit = contextSliderMaximum(source, id, model);
+    const maxContext = provisional ? Math.max(limit, oai_settings.openai_max_context) : limit;
     const maxTemp = temperatureMaximum(source, id);
     $('#openai_max_context_counter').attr('max', maxContext);
     $('#openai_max_context')
@@ -3162,19 +3164,16 @@ function updateModelLimits() {
 }
 
 /** Apply an ID chosen by the control, command, status response or profile. */
-export function applyModel(id, pending = false) {
+export function applyModel(id) {
     const source = oai_settings.chat_completion_source;
-    modelPending = pending;
     oai_settings[modelSetting(source)] = id;
     if (source === chat_completion_sources.CUSTOM) {
         $('#custom_model_id').val(id);
     }
     $(modelSelector(source)).val(id).trigger('change.select2');
-    // A provisional slider limit must not truncate the saved context before status arrives.
-    if (pending) return;
-    if (source === chat_completion_sources.OPENROUTER) {
+    if (hasModelResponse && source === chat_completion_sources.OPENROUTER) {
         syncOpenRouterProvidersForModel(id, '#openrouter_providers_chat');
-    } else if (source === chat_completion_sources.NANOGPT) {
+    } else if (hasModelResponse && source === chat_completion_sources.NANOGPT) {
         syncNanoGptProvidersForModel(id, '#nanogpt_provider');
     }
     updateModelLimits();
