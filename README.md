@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/banner.webp" width="1280" alt="OniTavern. Kohaku, the oni mascot, raises a tankard beside the name.">
+</p>
+
 # OniTavern
 
 A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a cleaner UI and less legacy, built to be easy to host.
@@ -73,3 +77,5 @@ AGPL-3.0, the same as SillyTavern. See [LICENSE](LICENSE).
 - Icon theme by Font Awesome <https://fontawesome.com> (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
 - Default content by @OtisAlejandro (Seraphina character and lorebook) and @kallmeflocc (10K Discord Users Celebratory Background)
 - Docker guide by [@mrguymiah](https://github.com/mrguymiah) and [@Bronya-Rand](https://github.com/Bronya-Rand)
+
+Kohaku, the mascot, and the rest of the project's art and 3D models live in [onitavern-assets](https://github.com/kyaralabs/onitavern-assets).
