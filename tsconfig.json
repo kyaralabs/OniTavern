@@ -17,6 +17,7 @@
         "**/dist/**",
         "**/.git/**",
         "public/**",
+        "web/**",
         "tests/**",
         "backups/**",
         "data/**",

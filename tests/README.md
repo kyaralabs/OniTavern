@@ -4,15 +4,18 @@ Run everything from the repository root, after `npm ci`:
 
 ```sh
 npm test               # unit, contract, then browser tests (installs Chromium for Playwright the first time)
-npm run test:unit      # Vitest only, a few seconds
+npm run test:unit      # Vitest in Node, a few seconds
 npm run test:contract  # the contract tests, about 30 seconds
 npm run test:e2e       # Playwright only, about a minute
+npm run test:web       # Svelte components in Chromium with Vitest browser mode
 npm run typecheck      # includes the tests: typecheck:tests must report no errors
 ```
 
 No server needs to be running: the tests start the ones they need, on data folders of their own under `tests/.cache/`.
 
 ## Kinds of tests
+
+The Svelte component tests live alongside the components in `web/src/` as `*.test.ts`. They run in a real browser without starting the app server. The folders below are under `tests/`.
 
 | Folder      | Runner     | What it is for                                                                                                                                                                                                                                  |
 | ----------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

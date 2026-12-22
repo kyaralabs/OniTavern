@@ -2,13 +2,17 @@ import js from '@eslint/js';
 import parser from '@typescript-eslint/parser';
 import { defineConfig } from 'eslint/config';
 import jsdoc from 'eslint-plugin-jsdoc';
-import playwright from 'eslint-plugin-playwright';
+import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
-import { ignoredFiles, jsRules } from './oxlint.config.ts';
+import { dotNotation, ignoredFiles, jsRules } from './oxlint.config.ts';
 
 export default defineConfig([
     {
         ignores: [
+            '**/*.*',
+            '!public/**/*.js',
+            '!web/**/*.svelte',
+            '!web/**/*.svelte.ts',
             ...ignoredFiles,
             'public/lib/**',
             'public/scripts/extensions/third-party/**',
@@ -16,12 +20,7 @@ export default defineConfig([
         ],
     },
     {
-        // Oxlint's dot-notation requires an extra type-aware backend.
-        rules: { 'dot-notation': ['error', { allowPattern: '[A-Z]\\w*$' }] },
-    },
-    {
-        files: ['*.ts', 'src/**/*.ts', 'scripts/**/*.ts'],
-        languageOptions: { parser },
+        rules: { 'dot-notation': dotNotation },
     },
     {
         // The legacy browser imports names used only in JSDoc types. Mark them before no-unused-vars runs.
@@ -43,7 +42,14 @@ export default defineConfig([
         },
     },
     {
-        files: ['tests/**/*.e2e.js'],
-        ...playwright.configs['flat/recommended'],
+        files: ['web/**/*.svelte', 'web/**/*.svelte.ts'],
+        extends: [js.configs.recommended, ...svelte.configs.recommended],
+        languageOptions: { parserOptions: { parser }, globals: globals.browser },
+        // TypeScript checks names in both the template and script.
+        rules: {
+            'no-undef': 'off',
+            'no-unused-vars': 'off',
+            'svelte/block-lang': ['error', { script: 'ts' }],
+        },
     },
 ]);

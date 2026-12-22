@@ -1,7 +1,8 @@
 import js from '@eslint/js';
+import playwright from 'eslint-plugin-playwright';
 import { defineConfig, type OxlintConfig } from 'oxlint';
 
-// Also used by ESLint while it checks the legacy browser and Playwright.
+// ESLint owns the legacy browser, Svelte components and rune modules.
 export const ignoredFiles = [
     'plugins/**',
     'backups/**',
@@ -25,6 +26,8 @@ export const jsRules = {
     'no-async-promise-executor': 'off',
 } satisfies OxlintConfig['rules'];
 
+export const dotNotation = ['error', { allowPattern: '[A-Z]\\w*$' }] satisfies ['error', object];
+
 // Oxlint's parser already rejects duplicate parameters and legacy octal literals.
 const recommended = { ...js.configs.recommended.rules };
 delete recommended['no-dupe-args'];
@@ -35,16 +38,17 @@ export default defineConfig({
     plugins: [],
     categories: { correctness: 'off' },
     options: { reportUnusedDisableDirectives: 'warn', respectEslintDisableDirectives: false },
-    ignorePatterns: [...ignoredFiles, 'public/**'],
+    ignorePatterns: [...ignoredFiles, 'public/**', '**/*.svelte', '**/*.svelte.ts'],
     env: { builtin: true },
-    rules: { ...recommended, ...jsRules },
+    jsPlugins: ['./scripts/dot-notation.js'],
+    rules: { ...recommended, ...jsRules, 'legacy/dot-notation': dotNotation },
     overrides: [
         {
             files: ['./*.js', 'src/**/*.js', 'scripts/**/*.js'],
             env: { node: true },
         },
         {
-            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts'],
+            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {
                 // Checks already handled by TypeScript, as in typescript-eslint's recommended preset.
@@ -96,7 +100,7 @@ export default defineConfig({
             globals: { SillyTavern: 'readonly' },
         },
         {
-            files: ['tests/unit/**/*.js', 'tests/contract/**/*.contract.js'],
+            files: ['tests/unit/**/*.js', 'tests/contract/**/*.contract.js', 'web/**/*.test.ts'],
             plugins: ['vitest'],
             rules: {
                 'vitest/expect-expect': 'error',
@@ -129,9 +133,9 @@ export default defineConfig({
             },
         },
         {
-            // Match Playwright's recommended preset for destructured fixture parameters.
             files: ['tests/**/*.e2e.js'],
-            rules: { 'no-empty-pattern': 'off' },
+            jsPlugins: ['eslint-plugin-playwright'],
+            rules: playwright.configs['flat/recommended'].rules,
         },
     ],
 });
