@@ -118,7 +118,6 @@
         "custom_stopping_strings_macro": true,
         "fuzzy_search": true,
         "encode_tags": false,
-        "experimental_macro_engine": true,
         "enableLabMode": false,
         "enableZenSliders": false,
         "ui_mode": 1,
@@ -126,8 +125,7 @@
         "stscript": {
             "parser": {
                 "flags": {
-                    "1": true,
-                    "2": true
+                    "1": true
                 }
             }
         }

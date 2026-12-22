@@ -237,59 +237,6 @@ export function resolveVariable(name, scope = null) {
     return name;
 }
 
-/**
- * Returns built-in variable macros.
- * @returns {import('./macros.js').Macro[]}
- */
-export function getVariableMacros() {
-    return [
-        // Replace {{setvar::name::value}} with empty string and set the variable name to value
-        {
-            regex: /{{setvar::([^:]+)::([^}]*)}}/gi,
-            replace: (_, name, value) => {
-                setLocalVariable(name.trim(), value);
-                return '';
-            },
-        },
-        // Replace {{addvar::name::value}} with empty string and add value to the variable value
-        {
-            regex: /{{addvar::([^:]+)::([^}]+)}}/gi,
-            replace: (_, name, value) => {
-                addLocalVariable(name.trim(), value);
-                return '';
-            },
-        },
-        // Replace {{incvar::name}} with empty string and increment the variable name by 1
-        { regex: /{{incvar::([^}]+)}}/gi, replace: (_, name) => incrementLocalVariable(name.trim()) },
-        // Replace {{decvar::name}} with empty string and decrement the variable name by 1
-        { regex: /{{decvar::([^}]+)}}/gi, replace: (_, name) => decrementLocalVariable(name.trim()) },
-        // Replace {{getvar::name}} with the value of the variable name
-        { regex: /{{getvar::([^}]+)}}/gi, replace: (_, name) => getLocalVariable(name.trim()) },
-        // Replace {{setglobalvar::name::value}} with empty string and set the global variable name to value
-        {
-            regex: /{{setglobalvar::([^:]+)::([^}]*)}}/gi,
-            replace: (_, name, value) => {
-                setGlobalVariable(name.trim(), value);
-                return '';
-            },
-        },
-        // Replace {{addglobalvar::name::value}} with empty string and add value to the global variable value
-        {
-            regex: /{{addglobalvar::([^:]+)::([^}]+)}}/gi,
-            replace: (_, name, value) => {
-                addGlobalVariable(name.trim(), value);
-                return '';
-            },
-        },
-        // Replace {{incglobalvar::name}} with empty string and increment the global variable name by 1
-        { regex: /{{incglobalvar::([^}]+)}}/gi, replace: (_, name) => incrementGlobalVariable(name.trim()) },
-        // Replace {{decglobalvar::name}} with empty string and decrement the global variable name by 1
-        { regex: /{{decglobalvar::([^}]+)}}/gi, replace: (_, name) => decrementGlobalVariable(name.trim()) },
-        // Replace {{getglobalvar::name}} with the value of the global variable name
-        { regex: /{{getglobalvar::([^}]+)}}/gi, replace: (_, name) => getGlobalVariable(name.trim()) },
-    ];
-}
-
 async function listVariablesCallback(args) {
     /** @type {import('./slash-commands/SlashCommandReturnHelper.js').SlashCommandReturnType} */
     let returnType = args.return;
@@ -1626,11 +1573,11 @@ export function registerVariableCommands() {
                 <strong>Examples:</strong>
                 <ul>
                     <li>
-                        <pre><code class="language-stscript">/setvar key=i 0 | /while left=i right=10 rule=lte "/addvar key=i 1"</code></pre>
+                        <pre><code class="language-stscript">/setvar key=i 0 | /while left=i right=10 rule=lt {: /addvar key=i 1 :}</code></pre>
                         adds 1 to the value of "i" until it reaches 10.
                     </li>
                     <li>
-                        <pre><code class="language-stscript">/while left={{getvar::currentword}} {: /setvar key=currentword {: /do-something-and-return :}() | /echo The current work is "{{getvar::currentword}}" :}</code></pre>
+                        <pre><code class="language-stscript">/while left=currentword {: /setvar key=currentword {: /do-something-and-return :}() | /echo The current word is "{{getvar::currentword}}" :}</code></pre>
                         executes the defined subcommand as long as the "currentword" variable is truthy (has any content that is not false/empty)
                         </ul>
                         </li>
@@ -1665,7 +1612,7 @@ export function registerVariableCommands() {
             splitUnnamedArgumentCount: 1,
             helpString: `
             <div>
-                Execute any valid slash command enclosed in quotes <code>repeats</code> number of times.
+                Run a command <code>repeats</code> times. Use a closure to evaluate macros on each iteration.
             </div>
             <div>
                 <strong>Examples:</strong>
@@ -1675,8 +1622,8 @@ export function registerVariableCommands() {
                         adds 1 to the value of "i" 5 times.
                     </li>
                     <li>
-                        <pre><code class="language-stscript">/times 4 "/echo {{timesIndex}}"</code></pre>
-                        echos the numbers 0 through 4. <code>{{timesIndex}}</code> is replaced with the iteration number (zero-based).
+                        <pre><code class="language-stscript">/times 4 {: /echo {{timesIndex}} :}</code></pre>
+                        echoes the numbers 0 through 3. <code>{{timesIndex}}</code> is replaced with the iteration number (zero-based).
                     </li>
                 </ul>
             </div>

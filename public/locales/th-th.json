@@ -671,7 +671,6 @@
     "Switch to stricter escaping, allowing all delimiting characters to be escaped with a backslash, and backslashes to be escaped as well.": "เปลี่ยนเป็นการ escape ที่เข้มงวดกว่า อนุญาตให้ตัวอักษรคั่นทั้งหมดถูก escape ด้วยแบ็กสแลช และแบ็กสแลชก็สามารถ escape ได้เช่นกัน",
     "STRICT_ESCAPING": "STRICT_ESCAPING",
     "Replace all {{getvar::}} and {{getglobalvar::}} macros with scoped variables to avoid double macro substitution.": "แทนที่แมโคร {{getvar::}} และ {{getglobalvar::}} ทั้งหมดด้วยตัวแปรขอบเขตเพื่อหลีกเลี่ยงการแทนที่แมโครซ้ำ",
-    "REPLACE_GETVAR": "REPLACE_GETVAR",
     "Change Background Image": "เปลี่ยนรูปภาพพื้นหลัง",
     "Filter": "ตัวกรอง",
     "Automatically select a background based on the chat context": "เลือกพื้นหลังโดยอัตโนมัติตามบริบทของแชท",

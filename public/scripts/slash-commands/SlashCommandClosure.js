@@ -1,5 +1,4 @@
 import { substituteParams } from '../../script.js';
-import { power_user } from '../power-user.js';
 import { delay, escapeRegex, uuidv4 } from '../utils.js';
 import { SlashCommand } from './SlashCommand.js';
 import { SlashCommandAbortController } from './SlashCommandAbortController.js';
@@ -54,10 +53,10 @@ export class SlashCommandClosure {
      * Performs parameter substitution using the macro engine.
      * @param {string} text Text to substitute
      * @param {SlashCommandScope} scope Script scope
-     * @param {{key:string, value:string|SlashCommandClosure}[]} macroList Custom scope macros
      * @returns {string|SlashCommandClosure|(string|SlashCommandClosure)[]} Substituted text or list of strings/closures
      */
-    substituteWithMacroEngine(text, scope, macroList) {
+    substituteParams(text, scope = null) {
+        scope ??= this.scope;
         /** @type {Record<string, import('./../macros/engine/MacroEnv.types.js').DynamicMacroValue>} */
         const dynamicMacros = {
             pipe: () => scope.pipe,
@@ -66,7 +65,6 @@ export class SlashCommandClosure {
                 list: { min: 1, max: 2 },
                 handler: (context) => {
                     try {
-                        // NB: Legacy replacer halted the script execution on unknown variables
                         return scope.getVariable(context.list[0], context.list[1]);
                     } catch (error) {
                         console.warn('{{var}} dynamic macro execution error:', error);
@@ -80,47 +78,40 @@ export class SlashCommandClosure {
         const CLOSURE_BOUNDARY = '\uFFF0~CLOSURE~\uFFF0';
         /** @type {Map<string, SlashCommandClosure>} */
         const closures = new Map();
-        /** @type {Record<string, { args: string[], value: string|SlashCommandClosure }[]>} */
+        /** @type {Record<string, { args: (string|RegExp)[], value: string|SlashCommandClosure }[]>} */
         const customMacros = {};
 
+        // Match exact arguments first, then the most specific wildcard.
+        const macroList = scope.macroList.toSorted((a, b) => {
+            if (a.key.includes('*') && !b.key.includes('*')) return 1;
+            if (!a.key.includes('*') && b.key.includes('*')) return -1;
+            if (a.key.includes('*') && b.key.includes('*')) return b.key.indexOf('*') - a.key.indexOf('*');
+            return 0;
+        });
         for (const macro of macroList) {
             const [name, ...rest] = macro.key.split('::');
             if (!Object.hasOwn(customMacros, name)) {
                 customMacros[name] = [];
             }
-            customMacros[name].push({ args: rest, value: macro.value });
+            // /qr-arg accepts both a catch-all (*) and patterns such as item*.
+            const args = rest.map((arg) =>
+                arg.includes('*') ? new RegExp('^' + arg.split('*').map(escapeRegex).join('.*') + '$', 's') : arg,
+            );
+            customMacros[name].push({ args, value: macro.value });
         }
 
         for (const [macroName, macroArguments] of Object.entries(customMacros)) {
             dynamicMacros[macroName] = {
                 strictArgs: false,
-                list: { min: 0, max: Number.MAX_SAFE_INTEGER },
+                list: true,
                 handler: (context) => {
-                    // Sort to prefer exact matches over wildcard matches
-                    const sortedMacroArgs = macroArguments.toSorted((a, b) => {
-                        const aHasWildcard = a.args.includes('*');
-                        const bHasWildcard = b.args.includes('*');
-                        if (aHasWildcard && !bHasWildcard) return 1;
-                        if (!aHasWildcard && bHasWildcard) return -1;
-                        return 0;
-                    });
-
-                    const findMacroMatch = (/** @type {{args: string[]}} */ i) => {
-                        // Exact match
-                        if (
-                            i.args.length === context.list.length &&
-                            i.args.every((arg, index) => arg === context.list[index])
-                        ) {
-                            return true;
-                        }
-                        // Wildcard match - if any definition arg is '*', it matches any value at that position
-                        if (i.args.length === context.list.length) {
-                            return i.args.every((arg, index) => arg === '*' || arg === context.list[index]);
-                        }
-                        return false;
-                    };
-
-                    const replacer = sortedMacroArgs.find(findMacroMatch)?.value;
+                    const replacer = macroArguments.find(
+                        ({ args }) =>
+                            args.length === context.list.length &&
+                            args.every((arg, index) =>
+                                typeof arg === 'string' ? arg === context.list[index] : arg.test(context.list[index]),
+                            ),
+                    )?.value;
                     if (replacer instanceof SlashCommandClosure) {
                         replacer.abortController = this.abortController;
                         replacer.breakController = this.breakController;
@@ -152,86 +143,6 @@ export class SlashCommandClosure {
 
         // No closures, return substituted text as-is
         return substitutedText;
-    }
-
-    /**
-     *
-     * @param {string} text
-     * @param {SlashCommandScope} scope
-     * @returns {string|SlashCommandClosure|(string|SlashCommandClosure)[]}
-     */
-    substituteParams(text, scope = null) {
-        let isList = false;
-        let listValues = [];
-        scope = scope ?? this.scope;
-        const escapeMacro = (it, isAnchored = false) => {
-            const regexText = escapeRegex(it.key.replace(/\*/g, '~~~WILDCARD~~~')).replaceAll(
-                '~~~WILDCARD~~~',
-                '(?:(?:(?!(?:::|}})).)*)',
-            );
-            if (isAnchored) {
-                return `^${regexText}$`;
-            }
-            return regexText;
-        };
-        const macroList = scope.macroList.toSorted((a, b) => {
-            if (a.key.includes('*') && !b.key.includes('*')) return 1;
-            if (!a.key.includes('*') && b.key.includes('*')) return -1;
-            if (a.key.includes('*') && b.key.includes('*')) return b.key.indexOf('*') - a.key.indexOf('*');
-            return 0;
-        });
-        if (power_user.experimental_macro_engine) {
-            return this.substituteWithMacroEngine(text, scope, macroList);
-        }
-        const macros = macroList.map((it) => escapeMacro(it)).join('|');
-        const re = new RegExp(
-            `(?<pipe>{{pipe}})|(?:{{var::(?<var>[^\\s]+?)(?:::(?<varIndex>(?!}}).+))?}})|(?:{{(?<macro>${macros})}})`,
-        );
-        let done = '';
-        let remaining = text;
-        while (re.test(remaining)) {
-            const match = re.exec(remaining);
-            const before = substituteParams(remaining.slice(0, match.index));
-            const after = remaining.slice(match.index + match[0].length);
-            const replacer = match.groups.pipe
-                ? scope.pipe
-                : match.groups.var
-                  ? scope.getVariable(match.groups.var, match.groups.index)
-                  : macroList.find(
-                        (it) =>
-                            it.key == match.groups.macro || new RegExp(escapeMacro(it, true)).test(match.groups.macro),
-                    )?.value;
-            if (replacer instanceof SlashCommandClosure) {
-                replacer.abortController = this.abortController;
-                replacer.breakController = this.breakController;
-                replacer.scope.parent = this.scope;
-                if (this.debugController && !replacer.debugController) {
-                    replacer.debugController = this.debugController;
-                }
-                isList = true;
-                if (match.index > 0) {
-                    listValues.push(before);
-                }
-                listValues.push(replacer);
-                if (match.index + match[0].length + 1 < remaining.length) {
-                    const rest = this.substituteParams(after, scope);
-                    listValues.push(...(Array.isArray(rest) ? rest : [rest]));
-                }
-                break;
-            } else {
-                done = `${done}${before}${replacer}`;
-                remaining = after;
-            }
-        }
-        if (!isList) {
-            text = `${done}${substituteParams(remaining)}`;
-        }
-
-        if (isList) {
-            if (listValues.length > 1) return listValues;
-            return listValues[0];
-        }
-        return text;
     }
 
     getCopy() {

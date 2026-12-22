@@ -80,7 +80,7 @@ export function registerChatMacros() {
     });
 }
 
-function getLastMessageId({ exclude_swipe_in_propress = true, filter = null } = {}) {
+export function getLastMessageId({ excludeSwipeInProgress = true, filter = null } = {}) {
     if (!Array.isArray(chat) || chat.length === 0) {
         return null;
     }
@@ -88,7 +88,7 @@ function getLastMessageId({ exclude_swipe_in_propress = true, filter = null } = 
     for (let i = chat.length - 1; i >= 0; i--) {
         const message = chat[i];
 
-        if (exclude_swipe_in_propress && message.swipes && message.swipe_id >= message.swipes.length) {
+        if (excludeSwipeInProgress && message.swipes && message.swipe_id >= message.swipes.length) {
             continue;
         }
 
@@ -130,7 +130,7 @@ function getFirstDisplayedMessageId() {
 }
 
 function getLastSwipeId() {
-    const mid = getLastMessageId({ exclude_swipe_in_propress: false });
+    const mid = getLastMessageId({ excludeSwipeInProgress: false });
     if (typeof mid !== 'number') {
         return null;
     }
@@ -139,7 +139,7 @@ function getLastSwipeId() {
 }
 
 function getCurrentSwipeId() {
-    const mid = getLastMessageId({ exclude_swipe_in_propress: false });
+    const mid = getLastMessageId({ excludeSwipeInProgress: false });
     if (typeof mid !== 'number') {
         return null;
     }

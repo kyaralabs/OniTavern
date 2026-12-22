@@ -5,6 +5,14 @@ import { test, expect } from './fixtures.js';
  */
 
 test.describe('MessageFormatter', () => {
+    test('a greeting uses the message speaker for {{char}}', async ({ page }) => {
+        const html = await page.evaluate(async () => {
+            const { messageFormatting } = await import('/script.js');
+            return messageFormatting('Hello, {{char}}!', 'Sim', false, false, 0);
+        });
+        expect(html).toContain('Hello, Sim!');
+    });
+
     // message-formatter.js imports script.js, which requires the full ST module
     // graph to be settled before dynamic import works (otherwise hits SlashCommandParser TDZ):
     // the page fixture hands out a loaded app.

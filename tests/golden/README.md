@@ -16,16 +16,16 @@ The scenarios describe the chat to open and the message to send. Keep page selec
 | `authors-note-and-chat-history`        | Author's note at depth, chat lore, variables, swipes, reasoning, a tool call, a hidden message, a prompt-only regex |
 | `persona-description-at-depth`         | A persona described at depth 1, with its own lorebook                                                               |
 | `group-chat`                           | A group with two members: two requests                                                                              |
-| `macros-in-prompts`                    | Both macro engines share this snapshot of the message, custom prompts and post-history instructions                 |
+| `macros-in-prompts`                    | Macros in the message, custom prompts and post-history instructions                                                 |
 | `preset-reordered-sections`            | A preset that moves the prompt sections around                                                                      |
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
 
 ## Scripting and imported settings
 
-`scripting.e2e.js` starts the app with each saved macro engine setting, first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. Both engines use `commands.txt`. The legacy macro registry lists only registrations, so the tests also exercise regex replacements, command results and changes to chat variables.
+`scripting.e2e.js` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
-A separate case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including the saved choice of engine and an unrecognized field.
+A separate case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including removal of the old engine switch and preservation of an unrecognized field.
 
 ## How the output stays the same on every run
 
@@ -37,7 +37,7 @@ A separate case loads the golden user's original Text Completion connection poin
 
 ## Updating the snapshots
 
-For an intentional change, update only the affected suite and review the diff before committing. Run again without `--update-snapshots` to check that both engines agree on shared files.
+For an intentional change, update only the affected suite and review the diff before committing. Run again without `--update-snapshots` to verify the checked-in files.
 
 ```sh
 npx playwright test prompts.e2e.js --project=golden --update-snapshots

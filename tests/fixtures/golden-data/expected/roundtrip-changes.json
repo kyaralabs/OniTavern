@@ -443,6 +443,14 @@
             "removed": "Default"
         },
         {
+            "path": "value.power_user.experimental_macro_engine",
+            "removed": true
+        },
+        {
+            "path": "value.power_user.stscript.parser.flags.2",
+            "removed": true
+        },
+        {
             "path": "value.oai_settings.bias_preset_selected",
             "removed": "Default (none)"
         },

@@ -665,7 +665,6 @@
     "Switch to stricter escaping, allowing all delimiting characters to be escaped with a backslash, and backslashes to be escaped as well.": "Cambie a un escape más estricto, lo que permitirá que todos los caracteres delimitadores se escapen con una barra invertida y que las barras invertidas también se escapen.",
     "STRICT_ESCAPING": "ESTRICT_ESCAPING",
     "Replace all {{getvar::}} and {{getglobalvar::}} macros with scoped variables to avoid double macro substitution.": "Reemplace todas las macros {{getvar::}} y {{getglobalvar::}} con variables de ámbito para evitar la doble sustitución de macros.",
-    "REPLACE_GETVAR": "REEMPLAZAR_GETVAR",
     "Change Background Image": "Cambiar Imagen de Fondo",
     "Filter": "Filtro",
     "Automatically select a background based on the chat context": "Seleccionar automáticamente un fondo basado en el contexto del chat",

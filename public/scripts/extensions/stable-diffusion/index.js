@@ -60,8 +60,6 @@ import { ToolManager } from '../../tool-calling.js';
 import { macros, MacroCategory } from '../../macros/macro-system.js';
 import { t, translate } from '../../i18n.js';
 import { oai_settings } from '../../openai.js';
-import { power_user } from '../../power-user.js';
-import { MacrosParser } from '../../macros.js';
 import { ActionLoaderHandle, loader } from '../../action-loader.js';
 
 export { MODULE_NAME };
@@ -3764,27 +3762,14 @@ export async function init() {
         return isNegative ? negativePrompt : characterPrompt;
     };
 
-    if (power_user.experimental_macro_engine) {
-        macros.register('charPrefix', {
-            category: MacroCategory.PROMPTS,
-            description: t`Character's positive Image Generation prompt prefix`,
-            handler: () => getMacroValue({ isNegative: false }),
-        });
-        macros.register('charNegativePrefix', {
-            category: MacroCategory.PROMPTS,
-            description: t`Character's negative Image Generation prompt prefix`,
-            handler: () => getMacroValue({ isNegative: true }),
-        });
-    } else {
-        MacrosParser.registerMacro(
-            'charPrefix',
-            () => getMacroValue({ isNegative: false }),
-            t`Character's positive Image Generation prompt prefix`,
-        );
-        MacrosParser.registerMacro(
-            'charNegativePrefix',
-            () => getMacroValue({ isNegative: true }),
-            t`Character's negative Image Generation prompt prefix`,
-        );
-    }
+    macros.register('charPrefix', {
+        category: MacroCategory.PROMPTS,
+        description: t`Character's positive Image Generation prompt prefix`,
+        handler: () => getMacroValue({ isNegative: false }),
+    });
+    macros.register('charNegativePrefix', {
+        category: MacroCategory.PROMPTS,
+        description: t`Character's negative Image Generation prompt prefix`,
+        handler: () => getMacroValue({ isNegative: true }),
+    });
 }

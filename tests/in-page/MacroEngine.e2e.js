@@ -130,6 +130,11 @@ test.describe('MacroEngine', () => {
             expect(output).toBe('StartEnd');
         });
 
+        test('ignores separators and variable updates in an inline comment', async ({ page }) => {
+            const input = '{{setvar::x::0}}{{// skip::{{incvar::x}}}}{{getvar::x}}';
+            expect(await evaluateWithEngine(page, input)).toBe('0');
+        });
+
         test.describe('Scoped comment macro', () => {
             test('should remove scoped comment block (basic)', async ({ page }) => {
                 const input = 'Before{{//}}This entire block is a comment.{{///}}After';
@@ -151,13 +156,13 @@ test.describe('MacroEngine', () => {
             });
 
             test('should remove scoped comment block with macros inside (macros not evaluated)', async ({ page }) => {
-                const input = 'X{{//}}{{user}} should be ignored{{///}}Y';
+                const input = '{{setvar::x::0}}X{{//}}{{incvar::x}}{{///}}Y{{getvar::x}}';
                 const output = await evaluateWithEngine(page, input);
-                expect(output).toBe('XY');
+                expect(output).toBe('XY0');
             });
 
             test('should not treat bare {{//}} without matching closer as scoped', async ({ page }) => {
-                const input = 'A{{// just a comment}}B';
+                const input = 'A{{//}}B';
                 const output = await evaluateWithEngine(page, input);
                 expect(output).toBe('AB');
             });

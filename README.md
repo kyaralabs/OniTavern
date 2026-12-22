@@ -25,6 +25,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.
 - Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
 - The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
+- All cards, presets and scripts use the same macro engine. Check nested macros, escaped braces and the order of variable updates in older scripts.
 - The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
 - Data Maid (Clean-Up) and lifetime statistics are gone for now. Existing files stay in place. Message timers and token estimates still work.
 - The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.

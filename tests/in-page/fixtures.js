@@ -22,7 +22,7 @@ const FRESH_PAGE = process.env.E2E_FRESH_PAGE === '1';
  *   variables), down to every nested object; the `console` methods; macros that a test added to the macro
  *   registry; pre- and post-processors that a test added to the macro engine.
  * - Checked: macros that a test replaced or removed; hooks added to the MessageFormatter singleton and providers
- *   added to the MacroEnvBuilder singleton, which have no remove method; macros added to the legacy MacrosParser;
+ *   added to the MacroEnvBuilder singleton, which have no remove method;
  *   the `name1`, `name2`, `this_chid` and `selected_group` bindings, which cannot be set from outside.
  * @param {string} action `install`, `restore` or `check`
  * @returns {Promise<string[]>} For `check`, a description of each leak
@@ -33,28 +33,17 @@ async function harness(action) {
         return window.__inPageHarness[action]();
     }
 
-    const [
-        script,
-        { power_user },
-        { extension_settings },
-        groupChats,
-        macros,
-        registry,
-        engine,
-        envBuilder,
-        formatter,
-    ] = await Promise.all([
-        import('/script.js'),
-        import('/scripts/power-user.js'),
-        import('/scripts/extensions.js'),
-        import('/scripts/group-chats.js'),
-        import('/scripts/macros.js'),
-        import('/scripts/macros/engine/MacroRegistry.js'),
-        import('/scripts/macros/engine/MacroEngine.js'),
-        import('/scripts/macros/engine/MacroEnvBuilder.js'),
-        import('/scripts/message-formatter.js'),
-    ]);
-    const { MacrosParser } = macros;
+    const [script, { power_user }, { extension_settings }, groupChats, registry, engine, envBuilder, formatter] =
+        await Promise.all([
+            import('/script.js'),
+            import('/scripts/power-user.js'),
+            import('/scripts/extensions.js'),
+            import('/scripts/group-chats.js'),
+            import('/scripts/macros/engine/MacroRegistry.js'),
+            import('/scripts/macros/engine/MacroEngine.js'),
+            import('/scripts/macros/engine/MacroEnvBuilder.js'),
+            import('/scripts/message-formatter.js'),
+        ]);
     const { MacroRegistry } = registry;
     const { MacroEngine } = engine;
     const { MacroEnvBuilder } = envBuilder;
@@ -120,16 +109,6 @@ async function harness(action) {
     };
 
     const consoleMethods = ['log', 'info', 'warn', 'error', 'debug', 'trace'];
-    const legacyMacroNames = () => {
-        // The iterator lists the legacy macros only while the new engine is off. It does not log, unlike `get`.
-        const engineOn = power_user.experimental_macro_engine;
-        power_user.experimental_macro_engine = false;
-        try {
-            return [...MacrosParser].map((macro) => macro.key).sort();
-        } finally {
-            power_user.experimental_macro_engine = engineOn;
-        }
-    };
     const bindings = () => ({
         name1: script.name1,
         name2: script.name2,
@@ -142,7 +121,6 @@ async function harness(action) {
         chatMetadata: script.chat_metadata,
         console: consoleMethods.map((name) => console[name]),
         macros: new Map(MacroRegistry.getAllMacros().map((macro) => [macro.name.toLowerCase(), macro])),
-        legacyMacros: JSON.stringify(legacyMacroNames()),
         bindings: bindings(),
     };
 
@@ -202,10 +180,6 @@ async function harness(action) {
             } else if (current.get(key) !== macro) {
                 leaks.push(`the macro "${macro.name}" was replaced in the registry`);
             }
-        }
-        const legacy = JSON.stringify(legacyMacroNames());
-        if (legacy !== snapshot.legacyMacros) {
-            leaks.push(`the legacy MacrosParser macros changed from ${snapshot.legacyMacros} to ${legacy}`);
         }
         for (const [name, value] of Object.entries(bindings())) {
             if (!Object.is(value, snapshot.bindings[name])) {

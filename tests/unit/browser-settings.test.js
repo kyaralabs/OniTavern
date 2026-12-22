@@ -74,3 +74,26 @@ test('legacy flat fields migrate before the browser saves their nested replaceme
         background: {},
     });
 });
+
+test.each([true, false])('loading drops the macro engine switch (%s) once', (experimental_macro_engine) => {
+    const data = {
+        settings: JSON.stringify({ main_api: 'openai', power_user: { experimental_macro_engine } }),
+        openai_settings: [],
+    };
+    const { settings, changed } = readSettings(data, []);
+    expect(changed).toBe(true);
+    expect(settings.power_user).toEqual({});
+    expect(readSettings({ ...data, settings: JSON.stringify(settings) }, []).changed).toBe(false);
+});
+
+test('retiring the parser workaround preserves other parser flags and account preferences', () => {
+    const saved = {
+        main_api: 'openai',
+        power_user: { stscript: { parser: { flags: { 1: false, 2: true, 3: true } } } },
+        accountStorage: { slash_command_experimental_engine_warning_shown: 'true', keep: 'yes' },
+    };
+    const { settings, changed } = readSettings({ settings: JSON.stringify(saved), openai_settings: [] }, []);
+    expect(changed).toBe(true);
+    expect(settings.power_user.stscript.parser.flags).toEqual({ 1: false, 3: true });
+    expect(settings.accountStorage).toEqual({ keep: 'yes' });
+});

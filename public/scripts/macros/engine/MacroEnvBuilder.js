@@ -5,11 +5,6 @@ import { getStringHash } from '../../utils.js';
 /**
  * MacroEnvBuilder is responsible for constructing the MacroEnv object
  * that is passed to macro handlers.
- *
- * It does **not** depend on the legacy regex macro system. Instead, it
- * works from the same raw inputs that substituteParams receives plus a
- * small bundle of global helpers, so it can eventually replace the
- * environment-building block in substituteParams.
  */
 
 /** @typedef {import('./MacroEnv.types.js').MacroEnv} MacroEnv */
@@ -134,13 +129,7 @@ class MacroEnvBuilder {
         // Names
         env.names.user = ctx.name1Override ?? name1 ?? '';
         env.names.char = ctx.name2Override ?? name2 ?? '';
-        env.names.group = getGroupValue(ctx, { currentChar: env.names.char, includeMuted: true });
-        env.names.groupNotMuted = getGroupValue(ctx, { currentChar: env.names.char, includeMuted: false });
-        env.names.notChar = getGroupValue(ctx, {
-            currentChar: env.names.char,
-            filterOutChar: true,
-            includeUser: env.names.user,
-        });
+        Object.assign(env.names, getGroupNames(ctx.groupOverride, env.names.char, env.names.user));
 
         // System
         env.system.model = getGeneratingModel();
@@ -184,34 +173,25 @@ class MacroEnvBuilder {
 instance = MacroEnvBuilder.instance;
 
 /**
- * @param {MacroEnvRawContext} ctx
- * @param {Object} options
- * @param {string} [options.currentChar=null]
- * @param {boolean} [options.includeMuted=false]
- * @param {boolean} [options.filterOutChar=false]
- * @param {string|null} [options.includeUser=null]
- * @returns {string}
+ * @param {string|null|undefined} override
+ * @param {string} char
+ * @param {string} user
  */
-function getGroupValue(ctx, { currentChar = null, includeMuted = false, filterOutChar = false, includeUser = null }) {
-    if (typeof ctx.groupOverride === 'string') {
-        return ctx.groupOverride;
+function getGroupNames(override, char, user) {
+    if (typeof override === 'string') {
+        return { group: override, groupNotMuted: override, notChar: override };
     }
+    if (!selected_group) return { group: char, groupNotMuted: char, notChar: user };
 
-    if (!selected_group) return filterOutChar ? includeUser || '' : (currentChar ?? '');
-
-    const groupEntry = Array.isArray(groups) ? groups.find((x) => x && x.id === selected_group) : null;
-    const members = /** @type {string[]} */ (groupEntry?.members ?? []);
-    const disabledMembers = /** @type {string[]} */ (groupEntry?.disabled_members ?? []);
-
-    const names = Array.isArray(members)
-        ? members
-              .filter((id) => (includeMuted ? true : !disabledMembers.includes(id)))
-              .map((m) => (Array.isArray(characters) ? characters.find((c) => c && c.avatar === m) : null))
-              .filter((c) => !!c && typeof c.name === 'string')
-              .filter((c) => !filterOutChar || c.name !== currentChar)
-              .map((c) => c.name)
-              .join(', ')
-        : '';
-
-    return names;
+    const group = groups.find((entry) => entry.id === selected_group);
+    const members = Array.isArray(group?.members)
+        ? group.members.map((id) => characters.find((c) => c.avatar === id)).filter((c) => c?.name)
+        : [];
+    const names = members.map((c) => c.name);
+    const unmuted = members.filter((c) => !group.disabled_members?.includes(c.avatar));
+    return {
+        group: names.join(', '),
+        groupNotMuted: unmuted.map((c) => c.name).join(', '),
+        notChar: [...names.filter((name) => name !== char), user].join(', '),
+    };
 }

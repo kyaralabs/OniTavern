@@ -13,6 +13,7 @@ charDescription
 charFirstMessage
 charIfNotGroup -> group
 charInstruction
+charJailbreak -> charInstruction
 charPersonality
 charPrompt
 charScenario

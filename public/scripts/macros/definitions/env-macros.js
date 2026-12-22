@@ -57,6 +57,7 @@ export function registerEnvMacros() {
     });
 
     MacroRegistry.registerMacro('charInstruction', {
+        aliases: [{ alias: 'charJailbreak', visible: false }],
         category: MacroCategory.CHARACTER,
         description: "The character's Post-History Instructions override.",
         returns: 'Character Post-History Instructions override.',
@@ -171,12 +172,9 @@ export function registerEnvMacros() {
 
     MacroRegistry.registerMacro('original', {
         category: MacroCategory.CHARACTER,
-        description: 'Original message content for {{original}} substitution in in character prompt overrides.',
+        description: 'Original message content for {{original}} substitution in character prompt overrides.',
         returns: 'Original message content.',
-        handler: ({ env }) => {
-            const value = env.functions.original();
-            return value;
-        },
+        handler: ({ env, rawOriginal }) => env.functions.original?.() ?? rawOriginal,
     });
 
     // Device / environment macros
