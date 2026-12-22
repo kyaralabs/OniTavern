@@ -52,19 +52,13 @@ export async function compressRequest(request) {
 
 // A small edit, rename or delete must not overtake an earlier save that is still compressing.
 // Settings can be written independently of chat files.
-function orderedWrites(timeout = 0) {
+export function createWriteQueue(timeout = 0) {
     let pending = Promise.resolve();
     /**
-     * @param {string} url
-     * @param {RequestInit} request
+     * @template T
+     * @param {(signal?: AbortSignal) => Promise<T>} task
      */
-    const send = (url, request) =>
-        send.run(async (signal) => {
-            const init = url.endsWith('/save') ? await compressRequest(request) : request;
-            return fetch(url, signal ? { ...init, signal } : init);
-        });
-    /** @param {(signal?: AbortSignal) => Promise<Response>} task */
-    send.run = (task) => {
+    function run(task) {
         // Start the timeout when the write reaches the front. Abort its fetch so later edits can run.
         const response = pending.then(() => task(timeout ? AbortSignal.timeout(timeout) : undefined));
         pending = response.then(
@@ -72,10 +66,7 @@ function orderedWrites(timeout = 0) {
             () => {},
         );
         return response;
-    };
-    send.idle = () => pending;
-    return send;
-}
+    }
 
-export const sendChatWrite = orderedWrites(60_000);
-export const queueSettingsWrite = orderedWrites().run;
+    return { run, idle: () => pending };
+}

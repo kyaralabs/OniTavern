@@ -46,7 +46,7 @@ test('large Unicode saves round-trip in order, even when the next save is plain'
     });
     const large = '海'.repeat(100_000);
     await page.evaluate(async (large) => {
-        const { sendChatWrite } = await import('/scripts/request-compression.js');
+        const { sendChatWrite } = await import('/scripts/chat-save.js');
         const { getRequestHeaders } = await import('/script.js');
         /** @param {string} id @param {string} mes */
         const save = (id, mes) =>
