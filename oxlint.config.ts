@@ -59,6 +59,21 @@ export default defineConfig({
             globals: { structuredClone: 'readonly' },
         },
         {
+            // Web APIs available in Node too. Keep page globals out of the engine.
+            files: ['shared/engine/request-compression.js'],
+            globals: {
+                AbortController: 'readonly',
+                AbortSignal: 'readonly',
+                Blob: 'readonly',
+                CompressionStream: 'readonly',
+                Headers: 'readonly',
+                Response: 'readonly',
+                clearTimeout: 'readonly',
+                console: 'readonly',
+                setTimeout: 'readonly',
+            },
+        },
+        {
             files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {

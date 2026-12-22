@@ -317,8 +317,9 @@ import {
     markChatReady,
     renameChatRevision,
     saveChatFile,
+    sendChatWrite,
 } from './scripts/chat-save.js';
-import { sendChatWrite, setRequestCompressionConfig } from './scripts/request-compression.js';
+import { setRequestCompressionConfig } from '#shared/request-compression.js';
 import { canJumpToSwipeForMessage, canOpenSwipePickerForMessage, initSwipePicker } from './scripts/swipe-picker.js';
 
 // API OBJECT FOR EXTERNAL WIRING

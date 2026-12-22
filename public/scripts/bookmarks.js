@@ -39,7 +39,7 @@ import { commonEnumProviders } from './slash-commands/SlashCommandCommonEnumsPro
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { createTagMapFromList } from './tags.js';
 import { renderTemplateAsync } from './templates.js';
-import { sendChatWrite } from './request-compression.js';
+import { sendChatWrite } from './chat-save.js';
 import { t } from './i18n.js';
 
 import { getUniqueName, isTrueBoolean, showRequestError, uuidv4 } from './utils.js';

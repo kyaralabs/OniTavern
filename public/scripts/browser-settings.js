@@ -1,5 +1,7 @@
 import { createSettingsWriter } from '#shared/settings-writer.js';
-import { compressRequest, queueSettingsWrite } from './request-compression.js';
+import { compressRequest, createWriteQueue } from '#shared/request-compression.js';
+
+const writes = createWriteQueue();
 
 export const settingsWriter = createSettingsWriter(localStorage, navigator.locks);
 let replaced = false;
@@ -16,7 +18,7 @@ export function hasPendingSettings() {
 export async function writeSettings(url, request) {
     pending++;
     try {
-        return await queueSettingsWrite(async () => {
+        return await writes.run(async () => {
             // After a restore or reset this page still holds the old settings until it reloads.
             if (replaced) return null;
             const saving = url === '/api/settings/save';

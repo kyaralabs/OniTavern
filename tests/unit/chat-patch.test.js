@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
+import { createChatWriter } from '#shared/chat-save.js';
 import { ApiClient, createDataRoot, startServer } from '../util/test-server.js';
 
 const root = createDataRoot();
@@ -32,19 +33,61 @@ afterAll(async () => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-/** @param {string} route @param {object} body */
-function withRevision(route, body) {
+/** @param {string} route @param {object} body @param {Record<string, string>} [headers] */
+function withRevision(route, body, headers = { 'X-Chat-Revision': '1' }) {
     return fetch(server.url + route, {
         method: 'POST',
         headers: {
             Cookie: api.cookie,
             'X-CSRF-Token': api.token,
             'Content-Type': 'application/json',
-            'X-Chat-Revision': '1',
+            ...headers,
         },
         body: JSON.stringify(body),
     });
 }
+
+test.each([
+    { route: '/api/chats', target: { avatar_url: 'Mira.png', file_name: 'threshold' } },
+    { route: '/api/chats/group', target: { id: 'threshold' } },
+])('$route patches from 32 saved messages and uses a full save to shorten the chat', async ({ route, target }) => {
+    const messages = Array.from({ length: 31 }, (_, i) => ({ mes: String(i) }));
+    await api.postJson(route + '/save', { ...target, chat: [header, ...messages] });
+    const requests = [];
+    const writer = createChatWriter({
+        getHeaders: () => ({}),
+        post(path, body, { headers }) {
+            requests.push({ path, body });
+            return withRevision(path, body, headers);
+        },
+        onConflict: () => {
+            throw new Error('Unexpected chat conflict');
+        },
+    });
+    await writer.loadChatFile(target);
+    writer.markChatReady();
+    const current = { ...target };
+    const save = () => writer.saveChatFile(current, header, messages, false);
+    messages.push({ mes: '32nd' });
+    const full = await save();
+    messages.push({ mes: '33rd' });
+    const appended = await save();
+    messages.pop();
+    const shortened = save();
+    // A view switching files must not redirect an already queued edit.
+    if ('id' in current) current.id = 'other';
+    else current.file_name = 'other';
+    expect((await shortened).ok).toBe(true);
+    expect(requests.slice(1)).toMatchObject([
+        { path: route + '/save' },
+        {
+            path: patch,
+            body: { count: 32, offset: 32, revision: full.headers.get('X-Chat-Revision'), messages: [{ mes: '33rd' }] },
+        },
+        { path: route + '/save', body: { base_revision: appended.headers.get('X-Chat-Revision') } },
+    ]);
+    expect(await api.postJson(route + '/get', target)).toEqual([header, ...messages]);
+});
 
 test('a broken row fails the whole load, with or without a revision', async () => {
     const target = { avatar_url: 'Mira.png', file_name: 'broken' };

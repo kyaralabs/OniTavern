@@ -96,8 +96,7 @@ import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { t } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
-import { chatOpenId, isChatReady, loadChatFile, markChatReady, saveChatFile } from './chat-save.js';
-import { sendChatWrite } from './request-compression.js';
+import { chatOpenId, isChatReady, loadChatFile, markChatReady, saveChatFile, sendChatWrite } from './chat-save.js';
 
 export {
     selected_group,
