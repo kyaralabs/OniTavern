@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { chat_completion_sources } from '#shared/prompt-constants.js';
 import { setConfigFilePath } from '../../src/util.ts';
+import requests from '../golden/__snapshots__/generation-parameters.json' with { type: 'json' };
 import { listen } from '../util/listen.js';
 
 const upstream = vi.hoisted(() => vi.fn());
@@ -32,12 +34,26 @@ async function generate(options) {
     const response = await fetch(server.url + '/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: 'Hello' }], ...options }),
+        body: JSON.stringify(
+            'messages' in options ? options : { messages: [{ role: 'user', content: 'Hello' }], ...options },
+        ),
     });
     expect(response.status).toBe(200);
     expect(upstream).toHaveBeenCalledOnce();
     return upstream.mock.calls[0][1];
 }
+
+test('provider request bodies match the recorded browser requests after server conversion', async () => {
+    const bodies = [];
+    for (const source of Object.values(chat_completion_sources)) {
+        const request = requests[source];
+        expect(request?.chat_completion_source).toBe(source);
+        const { body } = await generate(request);
+        // Keep the exact outgoing JSON, including field order and omissions.
+        bodies.push(`    ${JSON.stringify(source)}: ${body}`);
+    }
+    await expect(`{\n${bodies.join(',\n')}\n}\n`).toMatchFileSnapshot('../golden/__snapshots__/provider-bodies.json');
+});
 
 test('native parameters merge in order and remove fields after the provider builds its request', async () => {
     const { body, headers } = await generate({

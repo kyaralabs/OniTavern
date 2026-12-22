@@ -162,11 +162,7 @@ declare global {
         paused: boolean;
     }
 
-    interface ChatCompletionMessage {
-        name?: string;
-        role: string;
-        content: string | { type: string; [key: string]: unknown }[];
-    }
+    type ChatCompletionMessage = import('#shared/generation-parameters.js').ChatCompletionMessage;
 
     // Global namespace modules
     interface Window {

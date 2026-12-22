@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { matchModel, modelSelection, requestModel } from '../../public/scripts/chat-completion-models.js';
+import { matchModel, modelSelection, requestModel } from '#shared/chat-completion-models.js';
 
 test('a model ID wins over another model’s label and both win over a fuzzy hit', () => {
     const choices = [

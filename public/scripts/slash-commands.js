@@ -98,7 +98,7 @@ import {
     ZAI_ENDPOINT,
 } from './openai.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
-import { matchModel, selectedModel } from './chat-completion-models.js';
+import { matchModel, selectedModel } from '#shared/chat-completion-models.js';
 import { user_avatar } from './personas.js';
 import {
     addEphemeralStoppingString,

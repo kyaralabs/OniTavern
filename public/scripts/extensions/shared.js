@@ -1,7 +1,7 @@
 import { CONNECT_API_MAP, createModelIcon, getRequestHeaders, substituteParams } from '../../script.js';
 import { extension_settings } from '../extensions.js';
 import { t } from '../i18n.js';
-import { requestModel } from '../chat-completion-models.js';
+import { requestModel } from '#shared/chat-completion-models.js';
 import { oai_settings, proxies, ZAI_ENDPOINT, POLLINATIONS_ENDPOINT } from '../openai.js';
 import { SECRET_KEYS, secret_state } from '../secrets.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
