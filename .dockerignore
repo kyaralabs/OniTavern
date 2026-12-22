@@ -22,6 +22,7 @@
 /node_modules
 /scripts
 /tests
+/web
 
 # --- Sensitive Info ---
 **/.env*

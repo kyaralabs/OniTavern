@@ -1,0 +1,30 @@
+@import 'tailwindcss' source('./');
+
+@custom-variant short (@media (max-height: 32rem));
+@theme {
+    --color-ink: #14141d;
+    --color-paper: #fff6eb;
+    --color-peach: #ff9779;
+    --color-muted: #bbb8c8;
+    --font-display: Georgia, 'Times New Roman', serif;
+}
+
+:root {
+    color-scheme: dark;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-family: system-ui, sans-serif;
+}
+
+body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-peach);
+    outline-offset: 4px;
+}
+
+button {
+    cursor: pointer;
+}

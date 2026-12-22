@@ -35,10 +35,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci --no-audit --no-fund
-      # The server and the tests must be clean; the browser code must not go over its error ceiling.
-      - run: npm run typecheck:server
-      - run: npm run typecheck:browser
-      - run: npm run typecheck:tests
+      - run: npm run typecheck
+      - run: npm run build:web
 
   unit:
     name: Unit tests
@@ -93,6 +91,7 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium
       - if: steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
+      - run: npm run test:web
       # Each Playwright worker starts its own server (see tests/README.md).
       - run: npx playwright test
       - if: failure()

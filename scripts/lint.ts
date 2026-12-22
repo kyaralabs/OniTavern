@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// Run both even when one reports errors. Keep them sequential because --fix can edit the same file.
+// Run both even when one reports errors. Each linter owns a separate set of files.
 for (const name of ['oxlint', 'eslint']) {
     const manifest = import.meta.resolve(`${name}/package.json`);
     const { default: pkg } = await import(manifest, { with: { type: 'json' } });
