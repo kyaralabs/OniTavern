@@ -36,7 +36,6 @@ import { getGroupNames, selected_group } from './group-chats.js';
 import { PromptManager } from './PromptManager.js';
 import {
     chatCompletionDefaultPrompts,
-    promptManagerDefaultPromptOrders,
     default_main_prompt,
     default_nsfw_prompt,
     default_jailbreak_prompt,
@@ -99,14 +98,38 @@ import { ToolManager } from './tool-calling.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { chat_completion_sources } from './constants.js';
 import {
-    OPENROUTER_WEBSITE,
     modelSetting,
     needsModelStatus,
     selectedModel,
-    requestModel,
+    getChatCompletionModel as requestModelForSettings,
     offlineModels,
     modelSelection,
-} from './chat-completion-models.js';
+} from '#shared/chat-completion-models.js';
+import {
+    modelMaximum,
+    contextSliderMaximum,
+    temperatureMaximum,
+    isImageInliningSupported as supportsImages,
+    isAudioInliningSupported as supportsAudio,
+    isVideoInliningSupported as supportsVideo,
+} from '#shared/model-limits.js';
+import {
+    ADDITIONAL_PARAMETER_FIELDS,
+    POLLINATIONS_ENDPOINT,
+    continue_postfix_types,
+    custom_prompt_post_processing_types,
+    default_settings,
+    textCompletionModels,
+    getAdditionalParameters as readAdditionalParameters,
+    applyAdditionalParameters as applyParameters,
+    createGenerationParameters as buildGenerationParameters,
+} from '#shared/generation-parameters.js';
+export {
+    applyOpenAITokenLimit,
+    ZAI_ENDPOINT,
+    SILICONFLOW_ENDPOINT,
+    MINIMAX_ENDPOINT,
+} from '#shared/generation-parameters.js';
 import {
     createChatCompletionTypes,
     IdentifierNotFoundError,
@@ -134,6 +157,8 @@ import {
 
 export { getPromptPosition, getPromptRole } from '#shared/chat-completion.js';
 export {
+    POLLINATIONS_ENDPOINT,
+    custom_prompt_post_processing_types,
     chat_completion_sources,
     tool_reasoning_modes,
     ChatCompletion,
@@ -151,116 +176,7 @@ export {
 
 let openai_messages_count = 0;
 
-const max_2k = 2047;
-const max_4k = 4095;
-const max_8k = 8191;
-const max_16k = 16383;
-const max_32k = 32767;
-const max_64k = 65535;
-const max_128k = 128 * 1000;
-const max_200k = 200 * 1000;
-const max_256k = 256 * 1000;
-const max_400k = 400 * 1000;
-const max_1mil = 1000 * 1000;
-const max_1050k = 1050 * 1000;
-const max_2mil = 2000 * 1000;
-const unlocked_max = max_2mil;
-const oai_max_temp = 2.0;
-const claude_max_temp = 1.0;
-const mistral_max_temp = 1.5;
-const openai_max_stop_strings = 4;
-
-const textCompletionModels = [
-    'gpt-3.5-turbo-instruct',
-    'gpt-3.5-turbo-instruct-0914',
-    'text-davinci-003',
-    'text-davinci-002',
-    'text-davinci-001',
-    'text-curie-001',
-    'text-babbage-001',
-    'text-ada-001',
-    'code-davinci-002',
-    'code-davinci-001',
-    'code-cushman-002',
-    'code-cushman-001',
-    'text-davinci-edit-001',
-    'code-davinci-edit-001',
-    'text-embedding-ada-002',
-    'text-similarity-davinci-001',
-    'text-similarity-curie-001',
-    'text-similarity-babbage-001',
-    'text-similarity-ada-001',
-    'text-search-davinci-doc-001',
-    'text-search-curie-doc-001',
-    'text-search-babbage-doc-001',
-    'text-search-ada-doc-001',
-    'code-search-babbage-code-001',
-    'code-search-ada-code-001',
-];
-
 export let model_list = [];
-
-const continue_postfix_types = {
-    NONE: '',
-    SPACE: ' ',
-    NEWLINE: '\n',
-    DOUBLE_NEWLINE: '\n\n',
-};
-
-export const custom_prompt_post_processing_types = {
-    NONE: '',
-    /** @deprecated Use MERGE instead. */
-    CLAUDE: 'claude',
-    MERGE: 'merge',
-    MERGE_TOOLS: 'merge_tools',
-    SEMI: 'semi',
-    SEMI_TOOLS: 'semi_tools',
-    STRICT: 'strict',
-    STRICT_TOOLS: 'strict_tools',
-    SINGLE: 'single',
-};
-
-const openrouter_middleout_types = {
-    AUTO: 'auto',
-    ON: 'on',
-    OFF: 'off',
-};
-
-export const reasoning_effort_types = {
-    auto: 'auto',
-    low: 'low',
-    medium: 'medium',
-    high: 'high',
-    min: 'min',
-    max: 'max',
-};
-
-export const verbosity_levels = {
-    auto: 'auto',
-    low: 'low',
-    medium: 'medium',
-    high: 'high',
-};
-
-export const ZAI_ENDPOINT = {
-    COMMON: 'common',
-    CODING: 'coding',
-};
-
-export const POLLINATIONS_ENDPOINT = {
-    AUTHENTICATED: 'authenticated',
-    ANONYMOUS: 'anonymous',
-};
-
-export const SILICONFLOW_ENDPOINT = {
-    GLOBAL: 'global',
-    CN: 'cn',
-};
-
-export const MINIMAX_ENDPOINT = {
-    GLOBAL: 'global',
-    CN: 'cn',
-};
 
 const sensitiveFields = [
     'reverse_proxy',
@@ -365,115 +281,6 @@ for (const source of Object.values(chat_completion_sources)) {
     const selector = source === chat_completion_sources.CUSTOM ? '#custom_model_id' : modelSelector(source);
     settingsToUpdate[key] = [selector, key, false, true];
 }
-
-const default_settings = {
-    token_estimates: undefined,
-    preset_settings_openai: 'Default',
-    temp_openai: 1.0,
-    freq_pen_openai: 0,
-    pres_pen_openai: 0,
-    top_p_openai: 1.0,
-    top_k_openai: 0,
-    min_p_openai: 0,
-    top_a_openai: 0,
-    repetition_penalty_openai: 1,
-    stream_openai: false,
-    openai_max_context: max_4k,
-    openai_max_tokens: 300,
-    ...chatCompletionDefaultPrompts,
-    ...promptManagerDefaultPromptOrders,
-    send_if_empty: '',
-    impersonation_prompt: default_impersonation_prompt,
-    new_chat_prompt: default_new_chat_prompt,
-    new_group_chat_prompt: default_new_group_chat_prompt,
-    new_example_chat_prompt: default_new_example_chat_prompt,
-    continue_nudge_prompt: default_continue_nudge_prompt,
-    wi_format: default_wi_format,
-    group_nudge_prompt: default_group_nudge_prompt,
-    scenario_format: default_scenario_format,
-    personality_format: default_personality_format,
-    sort_models: 'alphabetically',
-    group_models: false,
-    openai_model: 'gpt-6-sol',
-    openai_token_limit_parameter: 'auto',
-    claude_model: 'claude-sonnet-5-5',
-    google_model: 'gemini-3.8-flash',
-    vertexai_model: 'gemini-3.8-flash',
-    ai21_model: 'jamba-large',
-    mistralai_model: 'mistral-large-latest',
-    cohere_model: 'command-r-plus',
-    perplexity_model: 'sonar-pro',
-    groq_model: 'llama-3.3-70b-versatile',
-    chutes_model: 'deepseek-ai/DeepSeek-V3-0324',
-    siliconflow_model: 'deepseek-ai/DeepSeek-V3',
-    siliconflow_endpoint: SILICONFLOW_ENDPOINT.GLOBAL,
-    minimax_model: 'MiniMax-M2.7',
-    minimax_endpoint: MINIMAX_ENDPOINT.GLOBAL,
-    electronhub_model: 'gpt-4o-mini',
-    nanogpt_model: 'gpt-4o-mini',
-    nanogpt_provider: '',
-    nanogpt_payg_override: false,
-    deepseek_model: 'deepseek-flash',
-    aimlapi_model: 'chatgpt-4o-latest',
-    xai_model: 'grok-3-beta',
-    pollinations_model: 'openai',
-    pollinations_endpoint: POLLINATIONS_ENDPOINT.AUTHENTICATED,
-    moonshot_model: 'kimi-latest',
-    fireworks_model: 'accounts/fireworks/models/kimi-k2-instruct',
-    zai_model: 'glm-4.6',
-    zai_endpoint: ZAI_ENDPOINT.COMMON,
-    workers_ai_model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-    workers_ai_account_id: '',
-    azure_base_url: '',
-    azure_deployment_name: '',
-    azure_api_version: '2024-02-15-preview',
-    azure_openai_model: '',
-    custom_model: '',
-    custom_url: '',
-    additional_parameters: {},
-    custom_include_body: '',
-    custom_exclude_body: '',
-    custom_include_headers: '',
-    openrouter_model: OPENROUTER_WEBSITE,
-    openrouter_use_fallback: false,
-    openrouter_providers: [],
-    openrouter_quantizations: [],
-    openrouter_allow_fallbacks: true,
-    openrouter_middleout: openrouter_middleout_types.ON,
-    tool_reasoning_mode: tool_reasoning_modes.DISABLED,
-    reverse_proxy: '',
-    chat_completion_source: chat_completion_sources.OPENAI,
-    max_context_unlocked: false,
-    show_external_models: false,
-    proxy_password: '',
-    assistant_prefill: '',
-    assistant_impersonation: '',
-    use_sysprompt: false,
-    vertexai_auth_mode: 'express',
-    vertexai_region: 'us-central1',
-    vertexai_express_project_id: '',
-    squash_system_messages: false,
-    media_inlining: true,
-    inline_image_quality: 'auto',
-    bypass_status_check: false,
-    continue_prefill: false,
-    function_calling: false,
-    tool_call_recurse_limit: 5,
-    names_behavior: character_names_behavior.DEFAULT,
-    continue_postfix: continue_postfix_types.SPACE,
-    custom_prompt_post_processing: custom_prompt_post_processing_types.NONE,
-    show_thoughts: true,
-    reasoning_effort: reasoning_effort_types.auto,
-    verbosity: verbosity_levels.auto,
-    enable_web_search: false,
-    request_images: false,
-    request_image_aspect_ratio: '',
-    request_image_resolution: '',
-    seed: -1,
-    n: 1,
-    bind_preset_to_connection: true,
-    extensions: {},
-};
 
 const oai_settings = structuredClone(default_settings);
 
@@ -781,7 +588,7 @@ function checkModerationError(data, { quiet = false } = {}) {
  */
 export function getChatCompletionModel(settings = null) {
     settings ??= oai_settings;
-    return requestModel(settings.chat_completion_source, selectedModel(settings));
+    return requestModelForSettings(settings);
 }
 
 function getOpenRouterModelTemplate(option) {
@@ -1045,7 +852,7 @@ function getAimlapiModelTemplate(option) {
     `);
 }
 
-/** @type {import('./chat-completion-models.js').ModelChoice[]} */
+/** @type {import('#shared/chat-completion-models.js').ModelChoice[]} */
 let modelChoices = [];
 let hasModelResponse = false;
 
@@ -1119,620 +926,41 @@ export function restoreProfileModel(id) {
 }
 
 /**
- * Get the reasoning effort from chat completion settings
- * @param {ChatCompletionSettings} settings Chat completion settings
- * @param {string} model Model name (optional, used for ElectronHub)
- * @returns {string} Reasoning effort, if present
- */
-function getReasoningEffort(settings = null, model = null) {
-    settings = settings ?? oai_settings;
-    model = model ?? getChatCompletionModel(settings);
-
-    // These sources expect the effort as string.
-    const reasoningEffortSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.CUSTOM,
-        chat_completion_sources.XAI,
-        chat_completion_sources.AIMLAPI,
-        chat_completion_sources.OPENROUTER,
-        chat_completion_sources.POLLINATIONS,
-        chat_completion_sources.PERPLEXITY,
-        chat_completion_sources.ELECTRONHUB,
-        chat_completion_sources.CHUTES,
-        chat_completion_sources.DEEPSEEK,
-        chat_completion_sources.FIREWORKS,
-    ];
-
-    if (!reasoningEffortSources.includes(settings.chat_completion_source)) {
-        return settings.reasoning_effort;
-    }
-
-    function resolveReasoningEffort() {
-        if (settings.chat_completion_source === chat_completion_sources.DEEPSEEK) {
-            switch (settings.reasoning_effort) {
-                case reasoning_effort_types.auto:
-                    return undefined;
-                case reasoning_effort_types.min:
-                case reasoning_effort_types.low:
-                    return reasoning_effort_types.low;
-                case reasoning_effort_types.max:
-                    return reasoning_effort_types.max;
-                default:
-                    return reasoning_effort_types.high;
-            }
-        }
-
-        if (settings.chat_completion_source === chat_completion_sources.FIREWORKS) {
-            switch (settings.reasoning_effort) {
-                case reasoning_effort_types.auto:
-                    return undefined;
-                case reasoning_effort_types.min:
-                    return settings.show_thoughts ? reasoning_effort_types.low : 'none';
-                default:
-                    return settings.reasoning_effort;
-            }
-        }
-
-        if (settings.chat_completion_source === chat_completion_sources.CUSTOM && /^koboldcpp\/(.+)$/.test(model)) {
-            switch (settings.reasoning_effort) {
-                case reasoning_effort_types.auto:
-                    return undefined;
-                case reasoning_effort_types.min:
-                    return 'minimal';
-                case reasoning_effort_types.low:
-                    return 'low';
-                case reasoning_effort_types.medium:
-                    return 'medium';
-                case reasoning_effort_types.high:
-                    return 'high';
-                case reasoning_effort_types.max:
-                    return 'xhigh';
-                default:
-                    return settings.reasoning_effort;
-            }
-        }
-
-        switch (settings.reasoning_effort) {
-            case reasoning_effort_types.auto:
-                return undefined;
-            case reasoning_effort_types.min:
-                if (chat_completion_sources.OPENROUTER === settings.chat_completion_source && !settings.show_thoughts) {
-                    return 'none';
-                }
-
-                if (
-                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
-                        settings.chat_completion_source,
-                    )
-                ) {
-                    if (/^gpt-(?:5\.[456]|6-(?:sol|luna)|6\.1-terra)/.test(model)) {
-                        return 'none';
-                    }
-                    if (/^gpt-5/.test(model)) {
-                        return reasoning_effort_types.min;
-                    }
-                }
-
-                return reasoning_effort_types.low;
-            case reasoning_effort_types.max:
-                if (
-                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
-                        settings.chat_completion_source,
-                    ) &&
-                    /^gpt-6(?:\.\d+)?-/.test(model)
-                ) {
-                    return reasoning_effort_types.max;
-                }
-                if (
-                    [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
-                        settings.chat_completion_source,
-                    ) &&
-                    /^gpt-5\.6/.test(model)
-                ) {
-                    // GPT-5.6 reserves "max" effort for the Responses API.
-                    return 'xhigh';
-                }
-                return reasoning_effort_types.high;
-            default:
-                return settings.reasoning_effort;
-        }
-    }
-
-    const reasoningEffort = resolveReasoningEffort();
-
-    // Check if the resolved effort supported by the model
-    if (settings.chat_completion_source === chat_completion_sources.ELECTRONHUB) {
-        if (Array.isArray(model_list) && reasoningEffort) {
-            const currentModel = model_list.find((m) => m.id === model);
-            const supportedEfforts = currentModel?.metadata?.supported_reasoning_efforts;
-            if (Array.isArray(supportedEfforts) && supportedEfforts.includes(reasoningEffort)) {
-                return reasoningEffort;
-            }
-            return undefined;
-        }
-    }
-
-    return reasoningEffort;
-}
-
-/**
- * Get the verbosity from chat completion settings
- * @param {ChatCompletionSettings} settings Chat completion settings
- * @returns {string} Verbosity level, if present
- */
-function getVerbosity(settings = null) {
-    settings = settings ?? oai_settings;
-
-    if (settings.verbosity === verbosity_levels.auto) {
-        return undefined;
-    }
-
-    // TODO: Adjust verbosity based on model capabilities
-    return settings.verbosity;
-}
-
-/**
- * Apply the token limit after any per-request overrides. A preset can choose the key independently of sampling.
- * @param {Record<string, any>} payload
  * @param {ChatCompletionSettings} settings
- * @param {number} [limit]
+ * @param {string|null} model
+ * @param {string} type
+ * @param {ChatCompletionMessage[]} messages
+ * @param {Parameters<typeof buildGenerationParameters>[5]} [options]
  */
-export function applyOpenAITokenLimit(payload, settings, limit = payload.max_completion_tokens ?? payload.max_tokens) {
-    if (
-        payload.chat_completion_source !== chat_completion_sources.OPENAI ||
-        textCompletionModels.includes(payload.model) ||
-        limit == null
-    )
-        return;
-
-    const mode = settings.openai_token_limit_parameter;
-    const major = /^(?:openai\/)?gpt-(\d+)(?:\.\d+)?(?:-|$)/i.exec(payload.model)?.[1];
-    const modern = Number(major) >= 5 || payload.max_completion_tokens != null || /^o[134]/.test(payload.model);
-    if (mode === 'max_completion_tokens' || (mode !== 'max_tokens' && modern)) {
-        payload.max_completion_tokens = limit;
-        delete payload.max_tokens;
-    } else {
-        payload.max_tokens = limit;
-        delete payload.max_completion_tokens;
-    }
-}
-
-/**
- * Build the generation parameter object for an OAI request.
- * @param {ChatCompletionSettings} settings Initial chat completion settings
- * @param {string} model Model name
- * @param {string} type Request type (impersonate, quiet, continue, etc)
- * @param {ChatCompletionMessage[]} messages Array of chat completion messages
- * @param {import('../script.js').AdditionalRequestOptions & { additionalParameters?: object }} [options] Additional request options
- * @returns {Promise<object>} Final generation parameters object appropriate for the chat completion source
- */
-export async function createGenerationParameters(
-    settings,
-    model,
-    type,
-    messages,
-    { jsonSchema = null, additionalParameters = getAdditionalParameters(settings) } = {},
-) {
-    // HACK: Filter out null and non-object messages
-    if (!Array.isArray(messages)) {
-        throw new Error('messages must be an array');
-    }
-    messages = messages.filter((msg) => msg && typeof msg === 'object');
-
-    // DeepSeek only accepts image blocks in user messages. Media can also be
-    // attached to system and assistant messages by the shared inlining path.
-    const isDeepSeekVisionModel = typeof model === 'string' && /deepseek-(?:v4-)?flash/i.test(model);
-    if (isDeepSeekVisionModel) {
-        messages = messages.flatMap((message) => {
-            if (!['system', 'assistant'].includes(message.role) || !Array.isArray(message.content)) {
-                return [message];
-            }
-
-            const content = message.content.filter((block) => block?.type !== 'image_url');
-            return content.length > 0 ? [{ ...message, content }] : [];
-        });
-    }
-
-    // "OpenAI-like" sources
-    const gptSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.OPENROUTER,
-    ];
-
-    // Sources that support the "seed" parameter
-    const seedSupportedSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.OPENROUTER,
-        chat_completion_sources.MISTRALAI,
-        chat_completion_sources.CUSTOM,
-        chat_completion_sources.COHERE,
-        chat_completion_sources.GROQ,
-        chat_completion_sources.ELECTRONHUB,
-        chat_completion_sources.NANOGPT,
-        chat_completion_sources.XAI,
-        chat_completion_sources.POLLINATIONS,
-        chat_completion_sources.AIMLAPI,
-        chat_completion_sources.VERTEXAI,
-        chat_completion_sources.MAKERSUITE,
-        chat_completion_sources.CHUTES,
-    ];
-
-    // Sources that support proxying
-    const proxySupportedSources = [
-        chat_completion_sources.CLAUDE,
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.MISTRALAI,
-        chat_completion_sources.MAKERSUITE,
-        chat_completion_sources.VERTEXAI,
-        chat_completion_sources.DEEPSEEK,
-        chat_completion_sources.XAI,
-        chat_completion_sources.ZAI,
-        chat_completion_sources.MOONSHOT,
-    ];
-
-    // Sources that support logprobs
-    const logprobsSupportedSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.OPENROUTER,
-        chat_completion_sources.CUSTOM,
-        chat_completion_sources.DEEPSEEK,
-        chat_completion_sources.XAI,
-        chat_completion_sources.AIMLAPI,
-        chat_completion_sources.CHUTES,
-    ];
-
-    // Sources that support "n" parameter for multi-swipe
-    const multiswipeSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.CUSTOM,
-        chat_completion_sources.XAI,
-        chat_completion_sources.AIMLAPI,
-        chat_completion_sources.MOONSHOT,
-    ];
-
-    const isO1 = gptSources.includes(settings.chat_completion_source) && ['o1-2024-12-17', 'o1'].includes(model);
-    const isWorkersAIJsonMode = settings.chat_completion_source === chat_completion_sources.WORKERS_AI && jsonSchema;
-    const stream = settings.stream_openai && type !== 'quiet' && !isO1 && !isWorkersAIJsonMode;
-
-    const noMultiSwipeTypes = ['quiet', 'impersonate', 'continue'];
-    const canMultiSwipe =
-        settings.n > 1 &&
-        !noMultiSwipeTypes.includes(type) &&
-        multiswipeSources.includes(settings.chat_completion_source);
-
-    const generate_data = {
-        type: type,
-        messages: messages,
-        model: model,
-        temperature: Number(settings.temp_openai),
-        frequency_penalty: Number(settings.freq_pen_openai),
-        presence_penalty: Number(settings.pres_pen_openai),
-        top_p: Number(settings.top_p_openai),
-        max_tokens: settings.openai_max_tokens,
-        stream: stream,
-        stop: getCustomStoppingStrings(openai_max_stop_strings),
-        chat_completion_source: settings.chat_completion_source,
-        n: canMultiSwipe ? settings.n : undefined,
-        user_name: name1,
-        char_name: name2,
-        group_names: getGroupNames(),
-        include_reasoning: Boolean(settings.show_thoughts),
-        reasoning_effort: getReasoningEffort(settings, model),
-        enable_web_search: Boolean(settings.enable_web_search),
-        request_images: Boolean(settings.request_images),
-        request_image_resolution: String(settings.request_image_resolution),
-        request_image_aspect_ratio: String(settings.request_image_aspect_ratio),
-        custom_prompt_post_processing: settings.custom_prompt_post_processing,
-        verbosity: getVerbosity(settings),
-    };
-
-    if (settings.chat_completion_source === chat_completion_sources.AZURE_OPENAI) {
-        generate_data.azure_base_url = settings.azure_base_url;
-        generate_data.azure_deployment_name = settings.azure_deployment_name;
-        generate_data.azure_api_version = settings.azure_api_version;
-        // Reasoning effort is not supported on some Azure models (e.g. GPT-3.x, GPT-4.x)
-        if (/^gpt-[34]/.test(model)) {
-            delete generate_data.reasoning_effort;
-        }
-    }
-
-    if (!canMultiSwipe && ToolManager.canPerformToolCalls(type, settings, model)) {
-        await ToolManager.registerFunctionToolsOpenAI(generate_data);
-    }
-
-    // Empty array will produce a validation error
-    if (!Array.isArray(generate_data.stop) || !generate_data.stop.length) {
-        delete generate_data.stop;
-    }
-
-    if (settings.reverse_proxy && proxySupportedSources.includes(settings.chat_completion_source)) {
-        await validateReverseProxy();
-        generate_data.reverse_proxy = settings.reverse_proxy;
-        generate_data.proxy_password = settings.proxy_password;
-    }
-
-    // Add logprobs request (max 5 per OpenAI docs)
-    const useLogprobs = !!power_user.request_token_probabilities;
-    if (useLogprobs && logprobsSupportedSources.includes(settings.chat_completion_source)) {
-        generate_data.logprobs = 5;
-    }
-
-    // Remove logprobs/stop-strings if not supported by the model
-    const isVision = (m) => ['gpt', 'vision'].every((x) => typeof m === 'string' && m.includes(x));
-    if (gptSources.includes(settings.chat_completion_source) && isVision(model)) {
-        delete generate_data.stop;
-        delete generate_data.logprobs;
-    }
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-4.5/.test(model)) {
-        delete generate_data.logprobs;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.CLAUDE) {
-        generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.use_sysprompt = settings.use_sysprompt;
-        generate_data.stop = getCustomStoppingStrings(); // Claude shouldn't have limits on stop strings.
-        // Don't add a prefill on quiet gens (summarization) and when using continue prefill.
-        if (type !== 'quiet' && !(type === 'continue' && settings.continue_prefill)) {
-            generate_data.assistant_prefill =
-                type === 'impersonate'
-                    ? substituteParams(settings.assistant_impersonation)
-                    : substituteParams(settings.assistant_prefill);
-        }
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.OPENROUTER) {
-        generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.min_p = Number(settings.min_p_openai);
-        generate_data.repetition_penalty = Number(settings.repetition_penalty_openai);
-        generate_data.top_a = Number(settings.top_a_openai);
-        generate_data.use_fallback = settings.openrouter_use_fallback;
-        generate_data.provider = settings.openrouter_providers;
-        generate_data.quantizations = settings.openrouter_quantizations;
-        generate_data.allow_fallbacks = settings.openrouter_allow_fallbacks;
-        generate_data.middleout = settings.openrouter_middleout;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.NANOGPT) {
-        generate_data.nanogpt_provider = settings.nanogpt_provider;
-        generate_data.nanogpt_payg_override = settings.nanogpt_payg_override;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.FIREWORKS && type !== 'quiet') {
-        generate_data.chat_id = getCurrentChatId();
-    }
-
-    if (
-        [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(settings.chat_completion_source)
-    ) {
-        const stopStringsLimit = 5;
-        generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.stop = getCustomStoppingStrings(stopStringsLimit)
-            .slice(0, stopStringsLimit)
-            .filter((x) => x.length >= 1 && x.length <= 16);
-        generate_data.use_sysprompt = settings.use_sysprompt;
-        if (settings.chat_completion_source === chat_completion_sources.VERTEXAI) {
-            generate_data.vertexai_auth_mode = settings.vertexai_auth_mode;
-            generate_data.vertexai_region = settings.vertexai_region;
-            generate_data.vertexai_express_project_id = settings.vertexai_express_project_id;
-        }
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.MISTRALAI) {
-        generate_data.safe_prompt = false; // already defaults to false, but just incase they change that in the future.
-        generate_data.stop = getCustomStoppingStrings(); // Mistral shouldn't have limits on stop strings.
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.CUSTOM) {
-        generate_data.custom_url = settings.custom_url;
-    }
-    applyAdditionalParameters(generate_data, settings.chat_completion_source, additionalParameters);
-
-    if (settings.chat_completion_source === chat_completion_sources.COHERE) {
-        // Clamp to 0.01 -> 0.99
-        generate_data.top_p = Math.min(Math.max(Number(settings.top_p_openai), 0.01), 0.99);
-        generate_data.top_k = Number(settings.top_k_openai);
-        // Clamp to 0 -> 1
-        generate_data.frequency_penalty = Math.min(Math.max(Number(settings.freq_pen_openai), 0), 1);
-        generate_data.presence_penalty = Math.min(Math.max(Number(settings.pres_pen_openai), 0), 1);
-        generate_data.stop = getCustomStoppingStrings(5);
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.PERPLEXITY) {
-        generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.frequency_penalty = Number(settings.freq_pen_openai);
-        generate_data.presence_penalty = Number(settings.pres_pen_openai);
-        delete generate_data.stop;
-    }
-
-    // https://console.groq.com/docs/openai
-    if (settings.chat_completion_source === chat_completion_sources.GROQ) {
-        delete generate_data.logprobs;
-        delete generate_data.top_logprobs;
-        delete generate_data.n;
-    }
-
-    // https://api-docs.deepseek.com/api/create-chat-completion
-    if (settings.chat_completion_source === chat_completion_sources.DEEPSEEK) {
-        generate_data.top_p = generate_data.top_p || Number.EPSILON;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.XAI) {
-        if (model.includes('grok-3-mini')) {
-            delete generate_data.presence_penalty;
-            delete generate_data.frequency_penalty;
-            delete generate_data.stop;
-        } else {
-            // As of 2025/09/21, only grok-3-mini accepts reasoning_effort
-            delete generate_data.reasoning_effort;
-        }
-
-        if (model.includes('grok-4') || model.includes('grok-code')) {
-            delete generate_data.presence_penalty;
-            delete generate_data.frequency_penalty;
-
-            // grok-4-fast-non-reasoning accepts stop
-            if (!model.includes('grok-4-fast-non-reasoning')) {
-                delete generate_data.stop;
-            }
-        }
-    }
-
-    // https://docs.electronhub.ai/api-reference/chat/completions
-    if (settings.chat_completion_source === chat_completion_sources.ELECTRONHUB) {
-        generate_data.top_k = Number(settings.top_k_openai);
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.CHUTES) {
-        generate_data.min_p = Number(settings.min_p_openai);
-        generate_data.top_k = settings.top_k_openai > 0 ? Number(settings.top_k_openai) : undefined;
-        generate_data.repetition_penalty = Number(settings.repetition_penalty_openai);
-        generate_data.stop = getCustomStoppingStrings();
-    }
-
-    // https://docs.z.ai/api-reference/llm/chat-completion
-    if (settings.chat_completion_source === chat_completion_sources.ZAI) {
-        generate_data.top_p = generate_data.top_p || 0.01;
-        generate_data.stop = getCustomStoppingStrings(1);
-        generate_data.zai_endpoint = settings.zai_endpoint || ZAI_ENDPOINT.COMMON;
-        delete generate_data.presence_penalty;
-        delete generate_data.frequency_penalty;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.POLLINATIONS) {
-        generate_data.pollinations_endpoint = settings.pollinations_endpoint || POLLINATIONS_ENDPOINT.AUTHENTICATED;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.SILICONFLOW) {
-        generate_data.siliconflow_endpoint = settings.siliconflow_endpoint || SILICONFLOW_ENDPOINT.GLOBAL;
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.MINIMAX) {
-        generate_data.minimax_endpoint = settings.minimax_endpoint || MINIMAX_ENDPOINT.GLOBAL;
-        // MiniMax requires temperature in (0.0, 1.0]; zero is rejected.
-        if (Number.isFinite(generate_data.temperature)) {
-            generate_data.temperature = clamp(generate_data.temperature, Number.EPSILON, 1.0);
-        }
-    }
-
-    if (settings.chat_completion_source === chat_completion_sources.WORKERS_AI) {
-        generate_data.workers_ai_account_id = settings.workers_ai_account_id;
-        generate_data.top_k = settings.top_k_openai > 0 ? Math.min(Number(settings.top_k_openai), 50) : undefined;
-        generate_data.repetition_penalty = Number(settings.repetition_penalty_openai);
-        generate_data.seed = settings.seed >= 1 ? Number(settings.seed) : undefined;
-        generate_data.top_p = Math.max(Number(settings.top_p_openai), 0.001);
-        delete generate_data.n;
-    }
-
-    // https://docs.nano-gpt.com/api-reference/endpoint/chat-completion#temperature-&-nucleus
-    if (settings.chat_completion_source === chat_completion_sources.NANOGPT) {
-        generate_data.top_k = Number(settings.top_k_openai);
-        generate_data.min_p = Number(settings.min_p_openai);
-        generate_data.repetition_penalty = Number(settings.repetition_penalty_openai);
-        generate_data.top_a = Number(settings.top_a_openai);
-    }
-
-    // https://platform.moonshot.ai/docs/api/chat#public-service-address
-    if (settings.chat_completion_source === chat_completion_sources.MOONSHOT) {
-        // >Kimi API is fully compatible with OpenAI's API format
-        if (/kimi-k2.5/.test(model)) {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
-            delete generate_data.frequency_penalty;
-            delete generate_data.presence_penalty;
-        }
-    }
-
-    if (seedSupportedSources.includes(settings.chat_completion_source) && settings.seed >= 0) {
-        generate_data.seed = settings.seed;
-    }
-
-    if (
-        ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
-            settings.chat_completion_source,
-        ) &&
-            /^(o1|o3|o4)/.test(model)) ||
-        (chat_completion_sources.OPENROUTER === settings.chat_completion_source && /^openai\/(o1|o3|o4)/.test(model))
-    ) {
-        generate_data.max_completion_tokens = generate_data.max_tokens;
-        delete generate_data.max_tokens;
-        delete generate_data.logprobs;
-        delete generate_data.top_logprobs;
-        delete generate_data.stop;
-        delete generate_data.temperature;
-        delete generate_data.top_p;
-        delete generate_data.frequency_penalty;
-        delete generate_data.presence_penalty;
-        if (/^(openai\/)?(o1)/.test(model)) {
-            generate_data.messages.forEach((msg) => {
-                if (msg.role === 'system') {
-                    msg.role = 'user';
-                }
-            });
-            delete generate_data.n;
-            delete generate_data.tools;
-            delete generate_data.tool_choice;
-        }
-    }
-
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-5/.test(model)) {
-        generate_data.max_completion_tokens = generate_data.max_tokens;
-        delete generate_data.max_tokens;
-        delete generate_data.logprobs;
-        delete generate_data.top_logprobs;
-        if (/gpt-5-chat-latest/.test(model)) {
-            delete generate_data.tools;
-            delete generate_data.tool_choice;
-        } else if (/gpt-5\.(1|2|3|4)/.test(model) && !/chat-latest/.test(model) && !generate_data.reasoning_effort) {
-            delete generate_data.frequency_penalty;
-            delete generate_data.presence_penalty;
-            delete generate_data.stop;
-        } else {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
-            delete generate_data.frequency_penalty;
-            delete generate_data.presence_penalty;
-            delete generate_data.stop;
-        }
-    }
-
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-6(?:\.\d+)?-/.test(model)) {
-        generate_data.max_completion_tokens = generate_data.max_tokens;
-        delete generate_data.max_tokens;
-        if (/gpt-(?:6-astra|6\.1-sol)/.test(model) || generate_data.reasoning_effort !== 'none') {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
-            delete generate_data.logprobs;
-            delete generate_data.top_logprobs;
-        }
-    }
-
-    // Claude Fable / Claude 5 models removed sampling parameters and reject them with HTTP 400,
-    // including via OpenAI-compatible proxies. Unanchored to also match prefixed ids
-    // like 'anthropic/claude-fable-5' or 'anthropic/claude-opus-5'.
-    if (/claude-(fable|opus-5|sonnet-5|haiku-5)/.test(model)) {
-        delete generate_data.temperature;
-        delete generate_data.top_p;
-        delete generate_data.top_k;
-        delete generate_data.frequency_penalty;
-        delete generate_data.presence_penalty;
-        // Keep reasoning_effort for the native Claude source, where the backend maps it to
-        // adaptive thinking; proxies may translate it into a thinking budget that these models reject.
-        if (settings.chat_completion_source !== chat_completion_sources.CLAUDE) {
-            delete generate_data.reasoning_effort;
-        }
-    }
-
-    if (jsonSchema) {
-        generate_data.json_schema = jsonSchema;
-    }
-
-    applyOpenAITokenLimit(generate_data, settings);
-    return { generate_data, stream, canMultiSwipe };
+export function createGenerationParameters(settings, model, type, messages, options) {
+    return buildGenerationParameters(
+        {
+            get name1() {
+                return name1;
+            },
+            get name2() {
+                return name2;
+            },
+            get modelList() {
+                return model_list;
+            },
+            get requestTokenProbabilities() {
+                return power_user.request_token_probabilities;
+            },
+            getGroupNames,
+            getCurrentChatId,
+            getCustomStoppingStrings,
+            substituteParams,
+            validateReverseProxy,
+            clamp,
+            toolManager: ToolManager,
+        },
+        settings,
+        model,
+        type,
+        messages,
+        options,
+    );
 }
 
 /**
@@ -2835,376 +2063,8 @@ function onSettingsPresetChange() {
     });
 }
 
-function getClaudeMaximum(model) {
-    if (/^claude-(sonnet-4-5|sonnet-4-6|sonnet-5|opus-4-6|opus-4-7|opus-4-8|opus-5|haiku-5|fable)/.test(model))
-        return max_1mil;
-    return /^claude-(3|opus|haiku|sonnet)/.test(model) ? max_200k : null;
-}
-
-// A slider's fallback or unlocked maximum is not a provider limit.
-function modelMaximum() {
-    const model = getChatCompletionModel();
-    if (!model) return null;
-    const record = model_list.find((item) => item.id === model);
-    const limit =
-        record?.inputTokenLimit ??
-        record?.context_length ??
-        record?.max_context_length ??
-        record?.context_window ??
-        record?.info?.contextLength ??
-        record?.tokens;
-    if (Number(limit) > 0) return Number(limit);
-    switch (oai_settings.chat_completion_source) {
-        case chat_completion_sources.OPENAI:
-        case chat_completion_sources.AZURE_OPENAI:
-            return getMaxContextOpenAI(model);
-        case chat_completion_sources.CLAUDE:
-            return getClaudeMaximum(model);
-        case chat_completion_sources.VERTEXAI:
-        case chat_completion_sources.MAKERSUITE:
-            return getGeminiMaxContext(model);
-        default:
-            return null;
-    }
-}
-
 export function getInputBudget(response = oai_settings.openai_max_tokens) {
-    return inputBudget(oai_settings.openai_max_context, response, modelMaximum());
-}
-
-/**
- * Get the maximum context size for the OpenAI model
- * @param {string} value Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getMaxContextOpenAI(value) {
-    /** @type {[RegExp, number][]} */
-    const contextMap = [
-        [/^gpt-6(?:\.\d+)?-/, max_1050k],
-        [/^gpt-5\.6/, max_1050k],
-        [/^gpt-5\.[45]/, max_1mil],
-        [/^gpt-5/, max_400k],
-        [/gpt-4\.1/, max_1mil],
-        [/gpt-audio/, max_128k],
-        [/^o1/, max_128k],
-        [/^o[34]/, max_200k],
-        [/chatgpt-4o-latest|gpt-4-turbo|gpt-4o|gpt-4-1106|gpt-4-0125|gpt-4-vision/, max_128k],
-        [/gpt-3\.5-turbo-1106/, max_16k],
-        [/^(gpt-4|gpt-4-0314|gpt-4-0613)$/, max_8k],
-        [/^(gpt-4-32k|gpt-4-32k-0314|gpt-4-32k-0613)$/, max_32k],
-        [/gpt-realtime/, max_32k],
-        [/^(gpt-3\.5-turbo-16k|gpt-3\.5-turbo-16k-0613)$/, max_16k],
-        [/^code-davinci-002$/, max_8k],
-        [/^(text-curie-001|text-babbage-001|text-ada-001)$/, max_2k],
-        [/gpt-3/, max_4k],
-    ];
-
-    for (const [regex, max] of contextMap) {
-        if (regex.test(value)) {
-            return max;
-        }
-    }
-
-    return null;
-}
-
-/**
- * Get the maximum context size for Gemini models based on model identifier and optional model list.
- * @param {string} model Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getGeminiMaxContext(model) {
-    if (Array.isArray(model_list) && model_list.length > 0) {
-        const contextLength = model_list.find((record) => record.id === model)?.inputTokenLimit;
-        if (Number.isFinite(contextLength) && contextLength > 0) {
-            return contextLength;
-        }
-    }
-
-    /** @type {[RegExp, number][]} */
-    const contextMap = [
-        [/^gemini-(?:4|helium)(?:-|$)/, max_1mil],
-        [/gemini-2\.5-flash-image/, max_32k],
-        [/gemini-3\.1-flash-image/, max_128k],
-        [/gemini-3-pro-image/, max_64k],
-        [/gemini-(?:3[.\d]*|2\.(?:5|0))-(pro|flash)/, max_1mil],
-        [/(gemini-exp|learnlm-2\.0-flash|gemini-robotics)/, max_1mil],
-        [/gemma-3-27b-it/, max_128k],
-        [/gemma-3n-e4b-it/, max_8k],
-        [/gemma-3/, max_32k],
-        [/gemma-4/, max_256k],
-    ];
-
-    for (const [regex, max] of contextMap) {
-        if (regex.test(model)) {
-            return max;
-        }
-    }
-
-    return null;
-}
-
-/**
- * Get the maximum temperature for Gemini models based on model identifier and optional model list.
- * @param {string} model Model identifier
- * @returns {number} Maximum temperature for Gemini models
- */
-function getGeminiMaxTemp(model) {
-    if (Array.isArray(model_list) && model_list.length > 0) {
-        const temp = model_list.find((record) => record.id === model)?.maxTemperature;
-        if (Number.isFinite(temp) && temp > 0) {
-            return temp;
-        }
-    }
-
-    if (/(vision|ultra)/.test(model)) {
-        return 1.0;
-    }
-
-    return 2.0;
-}
-
-/**
- * Get the maximum context size for the Groq model
- * @param {string} model Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getGroqMaxContext(model) {
-    const contextMap = {
-        'gemma2-9b-it': max_8k,
-        'llama-3.3-70b-versatile': max_128k,
-        'llama-3.1-8b-instant': max_128k,
-        'llama3-70b-8192': max_8k,
-        'llama3-8b-8192': max_8k,
-        'llama-guard-3-8b': max_8k,
-        'mixtral-8x7b-32768': max_32k,
-        'deepseek-r1-distill-llama-70b': max_128k,
-        'llama-3.3-70b-specdec': max_8k,
-        'llama-3.2-1b-preview': max_128k,
-        'llama-3.2-3b-preview': max_128k,
-        'llama-3.2-11b-vision-preview': max_128k,
-        'llama-3.2-90b-vision-preview': max_128k,
-        'qwen-2.5-32b': max_128k,
-        'deepseek-r1-distill-qwen-32b': max_128k,
-        'deepseek-r1-distill-llama-70b-specdec': max_128k,
-        'mistral-saba-24b': max_32k,
-        'meta-llama/llama-4-scout-17b-16e-instruct': max_128k,
-        'meta-llama/llama-4-maverick-17b-128e-instruct': max_128k,
-        'compound-beta': max_128k,
-        'compound-beta-mini': max_128k,
-        'qwen/qwen3-32b': max_128k,
-    };
-
-    // Return context size if model found, otherwise default to 128k
-    return Object.entries(contextMap).find(([key]) => model.includes(key))?.[1] || max_128k;
-}
-
-/**
- * Get the maximum context size for the Z.AI model
- * @param {string} model Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getZaiMaxContext(model) {
-    const contextMap = {
-        'glm-5.4': max_1mil,
-        'glm-5.3': max_1mil,
-        'glm-5.2': max_1mil,
-        'glm-5.1': max_200k,
-        'glm-5-turbo': max_200k,
-        'glm-5v-turbo': max_200k,
-        'glm-5': max_200k,
-        'glm-4.7': max_200k,
-        'glm-4.7-flash': max_200k,
-        'glm-4.7-flashx': max_200k,
-        'glm-4.6v': max_128k,
-        'glm-4.6v-flash': max_128k,
-        'glm-4.6v-flashx': max_128k,
-        'glm-4.6': max_200k,
-        'glm-4.5': max_128k,
-        'glm-4-32b-0414-128k': max_128k,
-        'glm-4.5-air': max_128k,
-        'glm-4.5v': max_64k,
-        'autoglm-phone-multilingual': max_64k,
-    };
-
-    // Return context size if model found, otherwise default to 128k
-    return Object.entries(contextMap).find(([key]) => model.includes(key))?.[1] || max_128k;
-}
-
-/**
- * Get the maximum context size for the SiliconFlow model
- * @param {string} model Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getSiliconflowMaxContext(model) {
-    const contextMap = {
-        'baidu/ERNIE-4.5-300B-A47B': max_128k,
-        'ByteDance-Seed/Seed-OSS-36B-Instruct': max_256k,
-        'deepseek-ai/DeepSeek-R1': max_128k,
-        'deepseek-ai/DeepSeek-V3': max_128k,
-        'deepseek-ai/DeepSeek-V3.1': max_128k,
-        'deepseek-ai/DeepSeek-V3.1-Terminus': max_128k,
-        'deepseek-ai/DeepSeek-V3.2-Exp': max_128k,
-        'deepseek-ai/deepseek-vl2': max_4k,
-        'inclusionAI/Ling-1T': max_128k,
-        'inclusionAI/Ling-flash-2.0': max_128k,
-        'inclusionAI/Ling-mini-2.0': max_128k,
-        'inclusionAI/Ring-1T': max_128k,
-        'inclusionAI/Ring-flash-2.0': max_128k,
-        'meta-llama/Llama-3.3-70B-Instruct': max_32k,
-        'meta-llama/Meta-Llama-3.1-8B-Instruct': max_32k,
-        'MiniMaxAI/MiniMax-M1-80k': max_128k,
-        'MiniMaxAI/MiniMax-M2': max_128k,
-        'moonshotai/Kimi-K2-Instruct': max_128k,
-        'moonshotai/Kimi-K2-Instruct-0905': max_256k,
-        'moonshotai/Kimi-K2-Thinking': max_256k,
-        'openai/gpt-oss-120b': max_128k,
-        'openai/gpt-oss-20b': max_128k,
-        'Qwen/Qwen3-235B-A22B-Instruct-2507': max_256k,
-        'Qwen/Qwen3-235B-A22B-Thinking-2507': max_256k,
-        'Qwen/Qwen3-30B-A3B-Instruct-2507': max_256k,
-        'Qwen/Qwen3-30B-A3B-Thinking-2507': max_256k,
-        'Qwen/Qwen3-VL-235B-A22B-Instruct': max_256k,
-        'Qwen/Qwen3-VL-235B-A22B-Thinking': max_256k,
-        'Qwen/Qwen3-VL-30B-A3B-Instruct': max_256k,
-        'Qwen/Qwen3-VL-30B-A3B-Thinking': max_256k,
-        'Qwen/Qwen3-VL-32B-Instruct': max_256k,
-        'Qwen/Qwen3-VL-32B-Thinking': max_256k,
-        'Qwen/Qwen3-VL-8B-Instruct': max_256k,
-        'Qwen/Qwen3-VL-8B-Thinking': max_256k,
-        'stepfun-ai/step3': max_64k,
-        'tencent/Hunyuan-A13B-Instruct': max_128k,
-        'zai-org/GLM-4.5': max_128k,
-        'zai-org/GLM-4.5-Air': max_128k,
-        'zai-org/GLM-4.5V': max_64k,
-        'zai-org/GLM-4.6': max_200k,
-    };
-
-    // Return context size if model found, otherwise default to 32k
-    return Object.entries(contextMap).find(([key]) => model.includes(key))?.[1] || max_32k;
-}
-
-/**
- * Get the maximum context size for the Moonshot model
- * @param {string} model Model identifier
- * @returns {number} Maximum context size in tokens
- */
-function getMoonshotMaxContext(model) {
-    const contextMap = {
-        'moonshot-v1-8k': max_8k,
-        'moonshot-v1-32k': max_32k,
-        'moonshot-v1-128k': max_128k,
-        'moonshot-v1-auto': max_128k,
-        'moonshot-v1-8k-vision-preview': max_8k,
-        'moonshot-v1-32k-vision-preview': max_32k,
-        'moonshot-v1-128k-vision-preview': max_128k,
-        'kimi-k2-0711-preview': max_32k,
-        'kimi-latest': max_256k,
-        'kimi-thinking-preview': max_32k,
-        'kimi-k2.5': max_256k,
-        'kimi-k2-0905-preview': max_256k,
-        'kimi-k2-turbo-preview': max_256k,
-        'kimi-k2-thinking': max_256k,
-        'kimi-k2-thinking-turbo': max_256k,
-    };
-
-    // Return context size if model found, otherwise default to 32k
-    return Object.entries(contextMap).find(([key]) => model.includes(key))?.[1] || max_32k;
-}
-
-/** The slider may be unlocked independently of the real model limit used by getInputBudget. */
-function contextSliderMaximum(source, id, model) {
-    if (source === chat_completion_sources.MINIMAX) {
-        if (id === 'MiniMax-M4') return max_1mil;
-        return id === 'M2-her' ? 65536 : 204800;
-    }
-    if (oai_settings.max_context_unlocked) return unlocked_max;
-    switch (source) {
-        case chat_completion_sources.OPENAI:
-        case chat_completion_sources.AZURE_OPENAI:
-            return getMaxContextOpenAI(id) ?? max_128k;
-        case chat_completion_sources.CLAUDE:
-            return getClaudeMaximum(id) ?? max_200k;
-        case chat_completion_sources.MAKERSUITE:
-        case chat_completion_sources.VERTEXAI:
-            return getGeminiMaxContext(id) ?? max_128k;
-        case chat_completion_sources.OPENROUTER:
-        case chat_completion_sources.NANOGPT:
-            return model?.context_length || max_128k;
-        case chat_completion_sources.MISTRALAI:
-            return model?.max_context_length || max_32k;
-        case chat_completion_sources.COHERE:
-            if (
-                id.includes('command-r') ||
-                ['c4ai-aya-23', 'c4ai-aya-expanse-32b', 'command-nightly', 'command-a-vision-07-2025'].includes(id)
-            )
-                return max_128k;
-            if (id === 'command-a-03-2025') return max_256k;
-            if (['c4ai-aya-23-8b', 'c4ai-aya-expanse-8b'].includes(id)) return max_8k;
-            if (['c4ai-aya-vision-8b', 'c4ai-aya-vision-32b'].includes(id)) return max_16k;
-            return max_4k;
-        case chat_completion_sources.PERPLEXITY:
-            if (['sonar', 'sonar-reasoning', 'sonar-reasoning-pro', 'r1-1776'].includes(id)) return 127000;
-            if (id === 'sonar-pro') return 200000;
-            if (id.includes('llama-3.1')) return 128 * 1024 - (id.includes('online') ? 4000 : 0);
-            return max_128k;
-        case chat_completion_sources.GROQ:
-            return model?.context_window || getGroqMaxContext(id);
-        case chat_completion_sources.AI21:
-            return max_256k;
-        case chat_completion_sources.CUSTOM:
-            return unlocked_max;
-        case chat_completion_sources.CHUTES:
-            return model?.context_length || max_8k;
-        case chat_completion_sources.ELECTRONHUB:
-            return model?.tokens || max_128k;
-        case chat_completion_sources.DEEPSEEK:
-            return max_1mil;
-        case chat_completion_sources.WORKERS_AI: {
-            const property =
-                Array.isArray(model?.properties) && model.properties.find((p) => p.property_id === 'context_window');
-            return Number(property?.value) || max_8k;
-        }
-        case chat_completion_sources.XAI:
-            if (id.includes('grok-2-vision')) return max_32k;
-            if (id.includes('grok-4-fast')) return max_2mil;
-            if (id.includes('grok-4') || id.includes('grok-code')) return max_256k;
-            return max_128k;
-        case chat_completion_sources.AIMLAPI:
-            return (model?.info?.contextLength ?? model?.context_length) || max_32k;
-        case chat_completion_sources.MOONSHOT:
-            return model?.context_length || getMoonshotMaxContext(id);
-        case chat_completion_sources.FIREWORKS:
-            return model?.context_length || model?.context_window || max_32k;
-        case chat_completion_sources.SILICONFLOW:
-            return getSiliconflowMaxContext(id);
-        case chat_completion_sources.ZAI:
-            return getZaiMaxContext(id);
-        default:
-            return max_128k;
-    }
-}
-
-function temperatureMaximum(source, id) {
-    switch (source) {
-        case chat_completion_sources.MAKERSUITE:
-        case chat_completion_sources.VERTEXAI:
-            return getGeminiMaxTemp(id);
-        case chat_completion_sources.OPENROUTER:
-            return id.includes('claude') || id.includes('palm-2') ? claude_max_temp : oai_max_temp;
-        case chat_completion_sources.CLAUDE:
-        case chat_completion_sources.COHERE:
-        case chat_completion_sources.MOONSHOT:
-        case chat_completion_sources.MINIMAX:
-        case chat_completion_sources.ZAI:
-            return claude_max_temp;
-        case chat_completion_sources.MISTRALAI:
-            return mistral_max_temp;
-        case chat_completion_sources.WORKERS_AI:
-            return 5;
-        default:
-            return oai_max_temp;
-    }
+    return inputBudget(oai_settings.openai_max_context, response, modelMaximum(oai_settings, model_list));
 }
 
 function updateModelLimits() {
@@ -3213,9 +2073,9 @@ function updateModelLimits() {
     const model = model_list.find((m) => m.id === id);
     // Keep the slider aligned with the saved context until the provider supplies its limit.
     const provisional = !hasModelResponse && needsModelStatus(source, id);
-    const limit = contextSliderMaximum(source, id, model);
+    const limit = contextSliderMaximum(source, id, model, oai_settings, model_list);
     const maxContext = provisional ? Math.max(limit, oai_settings.openai_max_context) : limit;
-    const maxTemp = temperatureMaximum(source, id);
+    const maxTemp = temperatureMaximum(source, id, model_list);
     $('#openai_max_context_counter').attr('max', maxContext);
     $('#openai_max_context')
         .attr('max', maxContext)
@@ -3464,29 +2324,8 @@ function onProxyAccessKeyShowClick() {
     $(this).toggleClass('fa-eye-slash fa-eye');
 }
 
-const ADDITIONAL_PARAMETER_FIELDS = Object.freeze(['include_body', 'exclude_body', 'include_headers']);
-
-/**
- * Gets the additional parameters of a Chat Completion source.
- * Custom keeps them in its own three settings; every other source has an entry in `additional_parameters`.
- * @param {object} [settings] Chat Completion settings
- * @param {string} [source] Chat Completion source, defaults to the selected one
- * @returns {{include_body: string, exclude_body: string, include_headers: string}} YAML text per field, empty if unset
- */
 export function getAdditionalParameters(settings = oai_settings, source = settings.chat_completion_source) {
-    const stored =
-        source === chat_completion_sources.CUSTOM
-            ? {
-                  include_body: settings.custom_include_body,
-                  exclude_body: settings.custom_exclude_body,
-                  include_headers: settings.custom_include_headers,
-              }
-            : settings.additional_parameters?.[source];
-    return {
-        include_body: String(stored?.include_body ?? ''),
-        exclude_body: String(stored?.exclude_body ?? ''),
-        include_headers: String(stored?.include_headers ?? ''),
-    };
+    return readAdditionalParameters(settings, source);
 }
 
 /**
@@ -3584,282 +2423,20 @@ async function onCustomizeParametersClick() {
     renderAdditionalParametersSummary();
 }
 
-/** Expand macros only in the parameters chosen for this request. */
 export function applyAdditionalParameters(payload, source, parameters) {
-    const custom = source === chat_completion_sources.CUSTOM;
-    if (!custom && !Object.values(parameters).some(Boolean)) return;
-
-    const fields = custom ? payload : (payload.additional_parameters = {});
-    for (const field of ADDITIONAL_PARAMETER_FIELDS) {
-        fields[custom ? `custom_${field}` : field] = substituteParams(String(parameters[field] ?? ''));
-    }
+    applyParameters(payload, source, parameters, substituteParams);
 }
 
-/**
- * Check if the model supports image inlining
- * @returns {boolean} True if the model supports image inlining
- */
 export function isImageInliningSupported() {
-    if (!oai_settings.media_inlining) {
-        return false;
-    }
-
-    // gultra just isn't being offered as multimodal, thanks google.
-    const visionSupportedModels = [
-        // OpenAI
-        'chatgpt-4o-latest',
-        'gpt-4-turbo',
-        'gpt-4-vision',
-        'gpt-4.1',
-        'gpt-4.5-preview',
-        'gpt-4o',
-        'gpt-6-astra',
-        'gpt-6-sol',
-        'gpt-6-luna',
-        'gpt-6.1-sol',
-        'gpt-6.1-terra',
-        'gpt-5',
-        'o1',
-        'o3',
-        'o4-mini',
-        // Claude
-        'claude-3',
-        'claude-fable',
-        'claude-opus-4',
-        'claude-opus-5',
-        'claude-sonnet-4',
-        'claude-sonnet-5',
-        'claude-haiku-4',
-        'claude-haiku-5',
-        // Cohere
-        'c4ai-aya-vision',
-        'command-a-vision',
-        // Google AI Studio
-        'gemini-2.0',
-        'gemini-2.5',
-        'gemini-3',
-        'gemini-4',
-        'gemini-helium',
-        'gemini-exp-1206',
-        'learnlm',
-        'gemini-robotics',
-        'gemma-3-27b',
-        'gemma-3-12b',
-        'gemma-3-4b',
-        'gemma-4',
-        // MistralAI
-        'mistral-small-2503',
-        'mistral-small-2506',
-        'mistral-small-latest',
-        'mistral-medium-latest',
-        'mistral-medium-2505',
-        'mistral-medium-2508',
-        'pixtral',
-        // xAI (Grok)
-        'grok-4',
-        'grok-2-vision',
-        // Moonshot
-        'moonshot-v1-8k-vision-preview',
-        'moonshot-v1-32k-vision-preview',
-        'moonshot-v1-128k-vision-preview',
-        'kimi-k2.5',
-        'kimi-latest',
-        // DeepSeek
-        'deepseek-flash',
-        'deepseek-v4-flash',
-        // Z.AI (GLM)
-        'glm-5.4',
-        'glm-5.3-flash',
-        'glm-4.5v',
-        'glm-4.6v',
-        'glm-5v-turbo',
-        'autoglm-phone',
-        // SiliconFlow
-        'Qwen/Qwen3-VL-32B-Instruct',
-        'Qwen/Qwen3-VL-8B-Instruct',
-        'Qwen/Qwen3-VL-235B-A22B-Instruct',
-        'Qwen/Qwen3-VL-30B-A3B-Instruct',
-        'zai-org/GLM-4.5V',
-    ];
-
-    switch (oai_settings.chat_completion_source) {
-        case chat_completion_sources.OPENAI:
-        case chat_completion_sources.AZURE_OPENAI: {
-            const model = getChatCompletionModel();
-            const excluded = ['gpt-4-turbo-preview', 'o1-mini', 'o3-mini'];
-            if (excluded.some((name) => model.includes(name))) return false;
-            return visionSupportedModels.some((name) => model.includes(name));
-        }
-        case chat_completion_sources.MAKERSUITE:
-            return visionSupportedModels.some((model) => oai_settings.google_model.includes(model));
-        case chat_completion_sources.VERTEXAI:
-            return visionSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
-        case chat_completion_sources.CLAUDE:
-            return visionSupportedModels.some((model) => oai_settings.claude_model.includes(model));
-        case chat_completion_sources.OPENROUTER:
-            return (
-                Array.isArray(model_list) &&
-                model_list
-                    .find((m) => m.id === oai_settings.openrouter_model)
-                    ?.architecture?.input_modalities?.includes('image')
-            );
-        case chat_completion_sources.CUSTOM:
-            return true;
-        case chat_completion_sources.MISTRALAI:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.mistralai_model)?.capabilities?.vision
-            );
-        case chat_completion_sources.COHERE:
-            return visionSupportedModels.some((model) => oai_settings.cohere_model.includes(model));
-        case chat_completion_sources.XAI:
-            // TODO: xAI's /models endpoint doesn't return modality info
-            return visionSupportedModels.some((model) => oai_settings.xai_model.includes(model));
-        case chat_completion_sources.AIMLAPI:
-            return (
-                Array.isArray(model_list) &&
-                model_list
-                    .find((m) => m.id === oai_settings.aimlapi_model)
-                    ?.features?.includes('openai/chat-completion.vision')
-            );
-        case chat_completion_sources.CHUTES:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.chutes_model)?.input_modalities?.includes('image')
-            );
-        case chat_completion_sources.ELECTRONHUB:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.electronhub_model)?.metadata?.vision
-            );
-        case chat_completion_sources.POLLINATIONS:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.pollinations_model)?.input_modalities?.includes('image')
-            );
-        case chat_completion_sources.MOONSHOT:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.moonshot_model)?.supports_image_in
-            );
-        case chat_completion_sources.NANOGPT:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.nanogpt_model)?.capabilities?.vision
-            );
-        case chat_completion_sources.ZAI:
-            return visionSupportedModels.some((model) => oai_settings.zai_model.includes(model));
-        case chat_completion_sources.SILICONFLOW:
-            return visionSupportedModels.some((model) => oai_settings.siliconflow_model.includes(model));
-        case chat_completion_sources.DEEPSEEK:
-            return visionSupportedModels.some((model) => oai_settings.deepseek_model.includes(model));
-        case chat_completion_sources.WORKERS_AI: {
-            const waiModel =
-                Array.isArray(model_list) && model_list.find((m) => m.id === oai_settings.workers_ai_model);
-            return Boolean(
-                waiModel &&
-                Array.isArray(waiModel.properties) &&
-                waiModel.properties.some((p) => p.property_id === 'vision' && p.value === 'true'),
-            );
-        }
-        case chat_completion_sources.FIREWORKS:
-            return (
-                Array.isArray(model_list) &&
-                model_list.find((m) => m.id === oai_settings.fireworks_model)?.supports_image_input
-            );
-        default:
-            return false;
-    }
+    return supportsImages(oai_settings, model_list);
 }
 
-/**
- * Check if the model supports video inlining
- * @returns {boolean} True if the model supports video inlining
- */
 export function isVideoInliningSupported() {
-    if (!oai_settings.media_inlining) {
-        return false;
-    }
-
-    const videoSupportedModels = [
-        // Gemini
-        'gemini-2.0',
-        'gemini-2.5',
-        'gemini-exp-1206',
-        'gemini-3',
-        'gemini-4',
-        'gemini-helium',
-        'gemma-4',
-        // Z.AI (GLM)
-        'glm-5.4',
-        'glm-5.3-flash',
-        'glm-4.5v',
-        'glm-4.6v',
-        'glm-5v-turbo',
-    ];
-
-    switch (oai_settings.chat_completion_source) {
-        case chat_completion_sources.MAKERSUITE:
-            return videoSupportedModels.some((model) => oai_settings.google_model.includes(model));
-        case chat_completion_sources.VERTEXAI:
-            return videoSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
-        case chat_completion_sources.OPENROUTER:
-            return (
-                Array.isArray(model_list) &&
-                model_list
-                    .find((m) => m.id === oai_settings.openrouter_model)
-                    ?.architecture?.input_modalities?.includes('video')
-            );
-        case chat_completion_sources.ZAI:
-            return videoSupportedModels.some((model) => oai_settings.zai_model.includes(model));
-        default:
-            return false;
-    }
+    return supportsVideo(oai_settings, model_list);
 }
 
-/**
- * Check if the model supports video inlining
- * @returns {boolean} True if the model supports audio inlining
- */
 export function isAudioInliningSupported() {
-    if (!oai_settings.media_inlining) {
-        return false;
-    }
-
-    const audioSupportedModels = [
-        'gemini-2.0',
-        'gemini-2.5',
-        'gemini-3',
-        'gemini-4',
-        'gemini-helium',
-        'gemini-exp-1206',
-        'gpt-4o-audio',
-        'gpt-4o-realtime',
-        'gpt-4o-mini-audio',
-        'gpt-4o-mini-realtime',
-        'gpt-audio',
-        'gpt-realtime',
-    ];
-
-    switch (oai_settings.chat_completion_source) {
-        case chat_completion_sources.OPENAI:
-            return audioSupportedModels.some((model) => oai_settings.openai_model.includes(model));
-        case chat_completion_sources.MAKERSUITE:
-            return audioSupportedModels.some((model) => oai_settings.google_model.includes(model));
-        case chat_completion_sources.VERTEXAI:
-            return audioSupportedModels.some((model) => oai_settings.vertexai_model.includes(model));
-        case chat_completion_sources.OPENROUTER:
-            return (
-                Array.isArray(model_list) &&
-                model_list
-                    .find((m) => m.id === oai_settings.openrouter_model)
-                    ?.architecture?.input_modalities?.includes('audio')
-            );
-        case chat_completion_sources.CUSTOM:
-            return true;
-        default:
-            return false;
-    }
+    return supportsAudio(oai_settings, model_list);
 }
 
 export function isReasoningSignatureSupported(settings = oai_settings) {

@@ -149,3 +149,93 @@ export async function scriptingRegistry(page) {
         return { extensionNames, commands: commands.sort(), macros: macros.sort() };
     });
 }
+
+/** @param {Page} page */
+export async function requestEachModel(page) {
+    return page.evaluate(async () => {
+        const api = await import('/scripts/openai.js');
+        const { power_user } = await import('/scripts/power-user.js');
+        power_user.request_token_probabilities = true;
+        power_user.custom_stopping_strings = JSON.stringify([
+            'one',
+            'two',
+            'three',
+            'four',
+            'too long for Google',
+            'six',
+        ]);
+        const initial = {
+            ...api.oai_settings,
+            seed: 42,
+            n: 2,
+            reasoning_effort: 'max',
+            verbosity: 'low',
+            media_inlining: true,
+            function_calling: false,
+            openai_model: 'gpt-6-astra',
+            openrouter_model: 'OR_Website',
+            openrouter_providers: ['Novita', 'Anthropic'],
+            azure_openai_model: 'gpt-4o',
+            azure_base_url: 'https://azure.example',
+            azure_deployment_name: 'production',
+            workers_ai_account_id: 'sample',
+            custom_url: 'https://provider.example/v1',
+            custom_include_body: 'speaker: {{user}}',
+            additional_parameters: { groq: { include_body: 'speaker: {{char}}' } },
+            assistant_prefill: 'As {{char}}',
+        };
+        const limits = {};
+        for (const source of Object.values(api.chat_completion_sources)) {
+            Object.assign(api.oai_settings, initial, { chat_completion_source: source });
+            api.applyModel(source === 'openrouter' ? initial.openrouter_model : api.getChatCompletionModel());
+            limits[source] = {
+                context: document.querySelector('#openai_max_context').getAttribute('max'),
+                temperature: document.querySelector('#temp_openai').getAttribute('max'),
+                budget: api.getInputBudget(),
+                image: api.isImageInliningSupported(),
+                video: api.isVideoInliningSupported(),
+                audio: api.isAudioInliningSupported(),
+            };
+            await api.sendOpenAIRequest('normal', [{ role: 'user', content: 'Hello' }], null);
+        }
+
+        // Start each override from the same settings, independent of the last source's slider limits.
+        const cases = [
+            ['openai', 'o1'],
+            ['openai', 'gpt-4-vision-preview'],
+            ['openai', 'gpt-5.2', 'auto'],
+            ['openai', 'gpt-5.6'],
+            ['openai', 'gpt-6-sol', 'min'],
+            ['openrouter', 'openai/o3'],
+            ['openrouter', 'anthropic/claude-opus-5'],
+            ['custom', 'koboldcpp/local'],
+            ['xai', 'grok-3-mini'],
+            ['xai', 'grok-4-fast-non-reasoning'],
+            ['moonshot', 'kimi-k2.5'],
+            ['deepseek', 'deepseek-v4-flash', 'min'],
+            ['workers_ai', '@cf/meta/llama'],
+        ];
+        const overrides = [];
+        for (const [source, model, effort = 'max'] of cases) {
+            const settings = {
+                ...initial,
+                chat_completion_source: source,
+                reasoning_effort: effort,
+                stream_openai: true,
+            };
+            /** @type {Parameters<typeof api.createGenerationParameters>[3]} */
+            const messages = [
+                { role: 'system', content: 'System' },
+                { role: 'user', content: 'Hello' },
+            ];
+            if (source === 'deepseek') {
+                const image = { type: 'image_url', image_url: { url: 'data:image/png;base64,ABCD' } };
+                messages.unshift({ role: 'assistant', content: [image] });
+            }
+            const jsonSchema = source === 'workers_ai' ? { name: 'answer', value: { type: 'object' } } : null;
+            const result = await api.createGenerationParameters(settings, model, 'normal', messages, { jsonSchema });
+            overrides.push(JSON.stringify(result.generate_data));
+        }
+        return { limits, overrides };
+    });
+}

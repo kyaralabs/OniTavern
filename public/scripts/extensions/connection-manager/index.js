@@ -25,7 +25,7 @@ import { SlashCommandClosure } from '../../slash-commands/SlashCommandClosure.js
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { CONNECT_API_MAP } from '../../slash-commands.js';
 import { oai_settings, restoreProfileModel } from '../../openai.js';
-import { selectedModel } from '../../chat-completion-models.js';
+import { selectedModel } from '#shared/chat-completion-models.js';
 import { SlashCommandScope } from '../../slash-commands/SlashCommandScope.js';
 import {
     collapseSpaces,

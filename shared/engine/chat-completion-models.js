@@ -1,25 +1,74 @@
-import { chat_completion_sources as sources } from './constants.js';
+import { chat_completion_sources as sources } from './prompt-constants.js';
+
+/**
+ * @typedef {Partial<Record<`${string}_model`, string>>} ModelIds
+ * @typedef {ModelIds & {chat_completion_source: string, vertexai_auth_mode?: string, show_external_models?: boolean, sort_models?: string, group_models?: boolean}} ModelSettings
+ * @typedef {{id: string, text: string, group: string}} ModelChoice
+ */
+
+/**
+ * Fields used from provider status responses. Each source supplies different metadata.
+ * @typedef {object} ProviderModel
+ * @property {string} id
+ * @property {string} [name]
+ * @property {string} [type]
+ * @property {string[]} [endpoints]
+ * @property {string[]} [features]
+ * @property {string[]} [input_modalities]
+ * @property {{input_modalities?: string[]}} [architecture]
+ * @property {{completion_chat?: boolean, vision?: boolean}} [capabilities]
+ * @property {{supported_reasoning_efforts?: string[], vision?: boolean}} [metadata]
+ * @property {boolean} [supports_image_in]
+ * @property {boolean} [supports_image_input]
+ * @property {number} [inputTokenLimit]
+ * @property {number} [maxTemperature]
+ * @property {number} [tokens]
+ * @property {number} [context_length]
+ * @property {number} [context_window]
+ * @property {number} [max_context_length]
+ * @property {{name?: string, developer?: string, contextLength?: number}} [info]
+ * @property {{property_id: string, value: string}[]} [properties]
+ * @property {Record<string, number|string>} [pricing]
+ */
 
 export const OPENROUTER_WEBSITE = 'OR_Website';
 
-/** The settings file uses the original Google name for AI Studio. */
+/**
+ * The settings file uses the original Google name for AI Studio.
+ * @param {string} source
+ * @returns {`${string}_model`}
+ */
 export function modelSetting(source) {
     return source === sources.MAKERSUITE ? 'google_model' : `${source}_model`;
 }
 
-/** The ID saved by the picker, /model and Connection Profiles. */
+/**
+ * The ID saved by the picker, /model and Connection Profiles.
+ * @param {ModelSettings} settings
+ */
 export function selectedModel(settings) {
     const id = settings[modelSetting(settings.chat_completion_source)];
     return typeof id === 'string' ? id : '';
 }
 
-/** Only at the request boundary does the OpenRouter website choice mean no explicit model. */
+/**
+ * Only at the request boundary does the OpenRouter website choice mean no explicit model.
+ * @param {string} source
+ * @param {string} id
+ */
 export function requestModel(source, id) {
     return source === sources.OPENROUTER && id === OPENROUTER_WEBSITE ? null : id;
 }
 
 /**
- * @typedef {{id: string, text: string, group: string}} ModelChoice
+ * @param {ModelSettings} settings
+ * @returns {string|null} Model sent to the provider, or null for the OpenRouter website choice.
+ */
+export function getChatCompletionModel(settings) {
+    return requestModel(settings.chat_completion_source, selectedModel(settings));
+}
+
+/**
  * @param {string} source
  * @param {ModelChoice[]} choices
  * @param {string} query
@@ -30,7 +79,7 @@ export function matchModel(source, choices, query, fuzzy) {
     const id = query.trim();
     if (!id) return;
     if (source === sources.CUSTOM) return { id, text: id, group: '' };
-    const exact = (value) => value.trim().toLowerCase() === id.toLowerCase();
+    const exact = (/** @type {string} */ value) => value.trim().toLowerCase() === id.toLowerCase();
     const match = choices.find((choice) => exact(choice.id)) ?? choices.find((choice) => exact(choice.text));
     // Azure reports the model behind the deployment. A near match cannot change that deployment.
     if (match || source === sources.AZURE_OPENAI) return match;
@@ -49,6 +98,7 @@ const GEMINI_MODELS = {
     'Gemini 2.5': ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash-image'],
 };
 
+/** @type {Record<string, Record<string, (string | [string, string])[]>>} */
 const OFFLINE_MODELS = {
     openai: {
         'GPT-6': ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna'],
@@ -284,7 +334,10 @@ const OFFLINE_MODELS = {
     },
 };
 
-/** @returns {ModelChoice[]} */
+/**
+ * @param {string} source
+ * @returns {ModelChoice[]}
+ */
 export function offlineModels(source) {
     return Object.entries(OFFLINE_MODELS[source] ?? {}).flatMap(([group, entries]) =>
         entries.map((entry) => {
@@ -294,6 +347,10 @@ export function offlineModels(source) {
     );
 }
 
+/**
+ * @param {string} source
+ * @param {ProviderModel} model
+ */
 function isChatModel(source, model) {
     if (typeof model?.id !== 'string' || !model.id) return false;
     switch (source) {
@@ -310,6 +367,10 @@ function isChatModel(source, model) {
     }
 }
 
+/**
+ * @param {string} source
+ * @param {ProviderModel} model
+ */
 function label(source, model) {
     switch (source) {
         case sources.AIMLAPI:
@@ -324,6 +385,10 @@ function label(source, model) {
     }
 }
 
+/**
+ * @param {string} source
+ * @param {ProviderModel} model
+ */
 function vendor(source, model) {
     switch (source) {
         case sources.OPENROUTER:
@@ -345,6 +410,11 @@ function vendor(source, model) {
     }
 }
 
+/**
+ * @param {string} source
+ * @param {ProviderModel} model
+ * @param {string|undefined} sort
+ */
 function sortValue(source, model, sort) {
     if (sort === 'context_length') {
         if (source === sources.ELECTRONHUB) return -Number(model.tokens || 0);
@@ -356,36 +426,50 @@ function sortValue(source, model, sort) {
     if (source !== sources.AIMLAPI && (input || output)) {
         const { pricing } = model;
         if (source === sources.CHUTES || source === sources.ELECTRONHUB) {
-            return parseFloat((input ? pricing?.input : pricing?.output) || 0);
+            return parseFloat(/** @type {string} */ ((input ? pricing?.input : pricing?.output) || 0));
         }
-        return parseFloat((input ? pricing?.prompt : pricing?.completion) || 0);
+        return parseFloat(/** @type {string} */ ((input ? pricing?.prompt : pricing?.completion) || 0));
     }
     return label(source, model);
 }
 
-/** Keep metadata for context limits, capabilities and pricing in the same order as the picker. */
+/**
+ * Keep metadata for context limits, capabilities and pricing in the same order as the picker.
+ * @param {ModelSettings} settings
+ * @param {ProviderModel[]} data
+ */
 function liveModels(settings, data) {
     const source = settings.chat_completion_source;
     const models = data.filter((model) => isChatModel(source, model));
     if (source === sources.AZURE_OPENAI) return models.slice(0, 1);
     const sortable = [sources.OPENROUTER, sources.ELECTRONHUB, sources.CHUTES, sources.NANOGPT, sources.AIMLAPI];
+    /** @type {(a: ProviderModel, b: ProviderModel) => number} */
     const byId = (a, b) => a.id.localeCompare(b.id);
     if (!sortable.includes(source) && source !== sources.FIREWORKS) return models.sort(byId);
     const sort = source === sources.FIREWORKS ? 'alphabetically' : settings.sort_models;
     models.sort((a, b) => {
         const x = sortValue(source, a, sort);
         const y = sortValue(source, b, sort);
-        return (typeof x === 'string' ? x.localeCompare(y) : x - y) || byId(a, b);
+        // The source and sort mode determine the type of both keys.
+        return (
+            (typeof x === 'string' ? x.localeCompare(/** @type {string} */ (y)) : x - /** @type {number} */ (y)) ||
+            byId(a, b)
+        );
     });
     if (!settings.group_models || source === sources.FIREWORKS) return models;
     return Array.from(Map.groupBy(models, (model) => vendor(source, model)).values()).flat();
 }
 
+/** @param {string} source */
 function replacesOfflineModels(source) {
     return [sources.GROQ, sources.MOONSHOT, sources.DEEPSEEK].includes(source);
 }
 
-/** Some providers report different limits even for a listed offline model. */
+/**
+ * Some providers report different limits even for a listed offline model.
+ * @param {string} source
+ * @param {string} id
+ */
 export function needsModelStatus(source, id) {
     if (source === sources.CUSTOM || (source === sources.OPENROUTER && id === OPENROUTER_WEBSITE)) return false;
     if (replacesOfflineModels(source) || source === sources.MAKERSUITE) return true;
@@ -395,9 +479,9 @@ export function needsModelStatus(source, id) {
 /**
  * A null response means the provider hasn't answered yet. Keep a saved live ID while connecting.
  * Once the list arrives, resolve stale IDs against the same filtered choices the user sees.
- * @param {Record<string, any>} settings Chat Completion settings
- * @param {object[] | null} data Provider status records, before filtering
- * @param {object} defaults Default Chat Completion settings
+ * @param {ModelSettings} settings Chat Completion settings
+ * @param {ProviderModel[] | null} data Provider status records, before filtering
+ * @param {ModelIds} defaults Default Chat Completion settings
  * @param {string} websiteLabel Localized label for OpenRouter's website choice
  */
 export function modelSelection(settings, data, defaults, websiteLabel) {

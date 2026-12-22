@@ -1,4 +1,4 @@
-# Prompt and scripting snapshots
+# Prompt, generation and scripting snapshots
 
 `prompts.e2e.js` drives the real app in Chromium, sends a message, and compares the exact request body that the Chat Completion provider receives with a stored snapshot: one JSON file per scenario in `__snapshots__/`. A change in how the app builds prompts shows up as a diff in those files.
 
@@ -28,6 +28,12 @@ The scenarios describe the chat to open and the action to take. Keep page select
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
 
+## Models and provider requests
+
+`generation.e2e.js` selects a model for each of the 25 active Chat Completion sources in both builds. It records the slider limits, input budget and media support in `model-limits.json` and intercepts the browser's exact generation POST bodies in `generation-parameters.json`. This includes the OpenRouter website choice, which sends a null model. Another 13 cases in `model-overrides.json` check model-specific changes such as omitted sampling parameters, reasoning effort and image filtering.
+
+`tests/unit/chat-completions.test.js` replays the recorded browser requests through the Hono generation route with a mocked upstream fetch. It compares the outgoing JSON with `provider-bodies.json`. Both request snapshots preserve field order and omissions. No live provider is needed.
+
 ## Scripting and imported settings
 
 `scripting.e2e.js` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
@@ -44,12 +50,20 @@ A separate case loads the golden user's original Text Completion connection poin
 
 ## Updating the snapshots
 
-For an intentional change, update only the affected suite and review the diff before committing. Record prompt changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
+For an intentional change, update only the affected suite and review the diff before committing. Record prompt and generation changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
 
 ```sh
 npx playwright test prompts.e2e.js --project=golden --grep native --update-snapshots
 npx playwright test prompts.e2e.js --project=golden
+npx playwright test generation.e2e.js --project=golden --grep native --update-snapshots
+npx playwright test generation.e2e.js --project=golden
 npx playwright test scripting.e2e.js --project=golden --update-snapshots
+```
+
+Check the provider bodies after a browser request change. Use `--update` only if the outgoing request should change too.
+
+```sh
+npx vitest run tests/unit/chat-completions.test.js -t 'provider request bodies'
 ```
 
 To add a scenario, add an entry to `scenarios` in `prompts.e2e.js`. Use data in the golden folder, or add it there and update the expectations of `tests/unit/golden-data.test.js` too.

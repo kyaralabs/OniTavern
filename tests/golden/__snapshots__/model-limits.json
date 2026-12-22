@@ -1,0 +1,191 @@
+{
+    "openai": {
+        "context": "1050000",
+        "temperature": "2",
+        "budget": 32368,
+        "image": true,
+        "video": false,
+        "audio": false
+    },
+    "claude": {
+        "context": "1000000",
+        "temperature": "1",
+        "budget": 32368,
+        "image": true,
+        "video": false,
+        "audio": false
+    },
+    "openrouter": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 27512
+    },
+    "ai21": {
+        "context": "256000",
+        "temperature": "2",
+        "budget": 28483,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "makersuite": {
+        "context": "1000000",
+        "temperature": "2",
+        "budget": 32368,
+        "image": true,
+        "video": true,
+        "audio": true
+    },
+    "vertexai": {
+        "context": "1000000",
+        "temperature": "2",
+        "budget": 32368,
+        "image": true,
+        "video": true,
+        "audio": true
+    },
+    "mistralai": {
+        "context": "32767",
+        "temperature": "1.5",
+        "budget": 28482,
+        "video": false,
+        "audio": false
+    },
+    "custom": {
+        "context": "2000000",
+        "temperature": "2",
+        "budget": 27512,
+        "image": true,
+        "video": false,
+        "audio": true
+    },
+    "cohere": {
+        "context": "128000",
+        "temperature": "1",
+        "budget": 27512,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "perplexity": {
+        "context": "200000",
+        "temperature": "2",
+        "budget": 27512,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "groq": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 28483,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "electronhub": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 28483,
+        "video": false,
+        "audio": false
+    },
+    "chutes": {
+        "context": "8191",
+        "temperature": "2",
+        "budget": 6856,
+        "video": false,
+        "audio": false
+    },
+    "nanogpt": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 28483,
+        "video": false,
+        "audio": false
+    },
+    "deepseek": {
+        "context": "1000000",
+        "temperature": "2",
+        "budget": 28483,
+        "image": true,
+        "video": false,
+        "audio": false
+    },
+    "aimlapi": {
+        "context": "32767",
+        "temperature": "2",
+        "budget": 28482,
+        "video": false,
+        "audio": false
+    },
+    "xai": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 27512,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "pollinations": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 27512,
+        "video": false,
+        "audio": false
+    },
+    "moonshot": {
+        "context": "256000",
+        "temperature": "1",
+        "budget": 27512,
+        "video": false,
+        "audio": false
+    },
+    "fireworks": {
+        "context": "32767",
+        "temperature": "2",
+        "budget": 27511,
+        "video": false,
+        "audio": false
+    },
+    "azure_openai": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 32368,
+        "image": true,
+        "video": false,
+        "audio": false
+    },
+    "zai": {
+        "context": "200000",
+        "temperature": "1",
+        "budget": 28483,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "siliconflow": {
+        "context": "128000",
+        "temperature": "2",
+        "budget": 28483,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "workers_ai": {
+        "context": "8191",
+        "temperature": "5",
+        "budget": 6856,
+        "image": false,
+        "video": false,
+        "audio": false
+    },
+    "minimax": {
+        "context": "204800",
+        "temperature": "1",
+        "budget": 27512,
+        "image": false,
+        "video": false,
+        "audio": false
+    }
+}
