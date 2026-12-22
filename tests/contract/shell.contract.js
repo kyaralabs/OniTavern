@@ -8,6 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { responses } from '../../shared/contracts/responses.ts';
 import { GOLDEN, keepStartupSnapshot } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 
@@ -135,13 +136,22 @@ describe('the default config, on the golden data', () => {
         test('the version', async () => {
             // The checkout of the reference is inside this repository, so both servers read the commit and the
             // branch from the same place, and say the same.
-            const version = await servers.visitor().same({ path: '/version' }, 200);
-            expect(version.json.pkgVersion).toBeTypeOf('string');
+            await servers.visitor().same({ path: '/version' }, 200);
             await servers.visitor().same({ method: 'HEAD', path: '/version' }, 200);
         });
     });
 
     describe('the session and the CSRF check', () => {
+        // Every registered route must have a successful exchange, even when the ordinary
+        // probes for it only cover failures. The visitor checks the actual response schema.
+        test.for(Object.keys(responses))('preview request %s succeeds', async (route) => {
+            const [method, path] = route.split(' ');
+            const visitor = await servers.open();
+            const result = await visitor.same({ method, path, headers: { 'accept-encoding': 'gzip' } });
+            expect(result.status).toBeGreaterThanOrEqual(200);
+            expect(result.status).toBeLessThan(300);
+        });
+
         test('a visitor gets a token and uses it', async () => {
             const visitor = servers.visitor();
             const first = await visitor.same({ path: '/csrf-token' }, 200);

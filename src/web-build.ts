@@ -4,7 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const output = 'dist/web';
-const inputs = ['web/**/*', 'web/.env*', 'src/web-build.ts', 'package.json', 'package-lock.json', 'tsconfig.json'];
+const inputs = [
+    'web/**/*',
+    'web/.env*',
+    'shared/**/*',
+    'src/web-build.ts',
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+];
 
 function fingerprint(patterns: string[], cwd = '.') {
     const hash = createHash('sha256');

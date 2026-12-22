@@ -4,7 +4,7 @@ import { defineConfig } from 'eslint/config';
 import jsdoc from 'eslint-plugin-jsdoc';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
-import { dotNotation, ignoredFiles, jsRules } from './oxlint.config.ts';
+import { dotNotation, ignoredFiles, jsRules, typedFetch } from './oxlint.config.ts';
 
 export default defineConfig([
     {
@@ -49,6 +49,7 @@ export default defineConfig([
         rules: {
             'no-undef': 'off',
             'no-unused-vars': 'off',
+            'no-restricted-globals': typedFetch,
             'svelte/block-lang': ['error', { script: 'ts' }],
         },
     },

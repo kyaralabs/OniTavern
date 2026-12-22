@@ -46,6 +46,11 @@ conditional request from its cache, which would hide what the server sent.
 
 ## Checking a router
 
+For a route used by the Svelte preview, add its success status and body to `shared/contracts/responses.ts`.
+The typed client accepts only these routes. The contract visitor checks complete candidate replies against the
+same schemas after decompression, before masking or settling any differences. Keep a successful request for
+each route in `shell.contract.js`, supplying a fixture when the route needs one.
+
 Put its HTTP cases in `tests/contract/routers/<name>.contract.js`. Run them with
 `npx vitest run --config vitest.contract.config.js routers/<name>.contract.js`. Cover successful requests and
 refusals. Check the status and the result that proves the handler did its work. For a provider, compare the

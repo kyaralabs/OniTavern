@@ -3,8 +3,9 @@
     import Info from '@lucide/svelte/icons/info';
     import X from '@lucide/svelte/icons/x';
     import { Dialog } from 'bits-ui';
-    import { onMount } from 'svelte';
+    import { getAbortSignal, onMount } from 'svelte';
     import { Toaster, toast } from 'svelte-sonner';
+    import { api } from './api.ts';
     import mark from './oni.svg';
 
     let aboutOpen = $state(false);
@@ -73,6 +74,23 @@
                         <p class="mt-4 text-soft">
                             To come back, bookmark this page or add it to your home screen from your browser’s menu.
                         </p>
+                        <div
+                            class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-edge pt-4 text-sm"
+                        >
+                            <span class="text-soft">Server version</span>
+                            <span aria-live="polite">
+                                {#await api('GET /version', { signal: getAbortSignal() })}
+                                    Loading…
+                                {:then version}
+                                    {version.pkgVersion}
+                                    {#if version.gitRevision}
+                                        <code class="ml-1 text-soft">{version.gitRevision}</code>
+                                    {/if}
+                                {:catch}
+                                    Unavailable
+                                {/await}
+                            </span>
+                        </div>
                     </div>
                 </Dialog.Content>
             </Dialog.Portal>

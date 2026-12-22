@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
 
+import { readResponse, responses } from '../../../shared/contracts/responses.ts';
 import { normalizeVolatile } from '../../util/data-state.js';
 
 /**
@@ -175,6 +176,7 @@ async function describeBody(body, type, side) {
  * @param {import('./http.js').Exchange} exchange What came back
  * @param {SideFacts} side The server
  * @param {object} [options]
+ * @param {{method: string, path: string}} [options.candidate] Request sent to the server under test
  * @param {(body: Buffer) => any} [options.describeBody] Describes the body, for a kind of body that differs from
  * one run to the next in a way this module does not know, such as an archive or a picture the server encodes
  * @returns {Promise<Description>}
@@ -193,6 +195,17 @@ export async function describeExchange(exchange, side, options = {}) {
     // An answer without a body can still name the encoding its body would have.
     const decoded = exchange.body.length > 0 ? decode(exchange.body, headers['content-encoding']?.[0]) : exchange.body;
     const type = (headers['content-type']?.[0] ?? '').toLowerCase();
+    if (options.candidate && !exchange.left) {
+        const { method, path } = options.candidate;
+        const route = method + ' ' + path.split('?')[0].toLowerCase().replace(/\/$/, '');
+        if (Object.hasOwn(responses, route)) {
+            try {
+                readResponse(/** @type {keyof typeof responses} */ (route), exchange.status, type, decoded.toString());
+            } catch (cause) {
+                throw new Error(`${route} returned an invalid HTTP ${exchange.status} response`, { cause });
+            }
+        }
+    }
     const { body, masked } = options.describeBody
         ? { body: await options.describeBody(decoded), masked: true }
         : await describeBody(decoded, type, side);
