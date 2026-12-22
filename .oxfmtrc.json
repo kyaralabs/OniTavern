@@ -3,7 +3,6 @@
     "printWidth": 120,
     "tabWidth": 4,
     "singleQuote": true,
-    "svelte": true,
     "overrides": [
         {
             "files": ["*.yml", "*.yaml", "*.md"],
