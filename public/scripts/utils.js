@@ -911,30 +911,10 @@ export function trimToStartSentence(input) {
         return '';
     }
 
-    let p1 = input.indexOf('.');
-    let p2 = input.indexOf('!');
-    let p3 = input.indexOf('?');
-    let p4 = input.indexOf('\n');
-    let first = p1;
-    let skip1 = false;
-    if (p2 > 0 && p2 < first) {
-        first = p2;
-    }
-    if (p3 > 0 && p3 < first) {
-        first = p3;
-    }
-    if (p4 > 0 && p4 < first) {
-        first = p4;
-        skip1 = true;
-    }
-    if (first > 0) {
-        if (skip1) {
-            return input.substring(first + 1);
-        } else {
-            return input.substring(first + 2);
-        }
-    }
-    return input;
+    // Skip the first character, so that leading punctuation or a leading line break doesn't count as a sentence
+    const sentenceEnd = /(?:[.!?。！？]+["'*”’」)）\]】]*|\n)\s*/g;
+    sentenceEnd.lastIndex = 1;
+    return sentenceEnd.test(input) ? input.slice(sentenceEnd.lastIndex) : input;
 }
 
 /**
@@ -1305,34 +1285,13 @@ export function getVideoThumbnail(videoUrl, maxWidth = null, maxHeight = null, t
  * @returns {{ thumbnailWidth: number, thumbnailHeight: number }} Thumbnail size
  */
 export function calculateThumbnailSize(width, height, maxWidth, maxHeight) {
-    // Calculate the thumbnail dimensions while maintaining the aspect ratio
-    const aspectRatio = width / height;
-    let thumbnailWidth = maxWidth;
-    let thumbnailHeight = maxHeight;
+    // The tighter limit decides. Media that already fits is not upscaled.
+    const scale = Math.min(1, (maxWidth ?? width) / width, (maxHeight ?? height) / height);
 
-    if (maxWidth === null) {
-        thumbnailWidth = width;
-        maxWidth = width;
-    }
-
-    if (maxHeight === null) {
-        thumbnailHeight = height;
-        maxHeight = height;
-    }
-
-    // Do not upscale if image is already smaller than max dimensions
-    if (width <= maxWidth && height <= maxHeight) {
-        thumbnailWidth = width;
-        thumbnailHeight = height;
-    } else {
-        if (width > height) {
-            thumbnailHeight = maxWidth / aspectRatio;
-        } else {
-            thumbnailWidth = maxHeight * aspectRatio;
-        }
-    }
-
-    return { thumbnailWidth: Math.round(thumbnailWidth), thumbnailHeight: Math.round(thumbnailHeight) };
+    return {
+        thumbnailWidth: Math.max(1, Math.round(width * scale)),
+        thumbnailHeight: Math.max(1, Math.round(height * scale)),
+    };
 }
 
 /**

@@ -86,6 +86,13 @@ describe('chats', () => {
             expect((await post(prefix + 'save', save, 400)).json).toEqual({ error: 'integrity' });
             expect((await post(prefix + 'get', target(original))).json).toEqual(existing);
             expect((await post(prefix + 'save', { ...save, force: true })).json).toEqual({ ok: true });
+            // Only the candidate snapshots the chat before replacing it. Compare everything else as usual.
+            const backups = path.join(servers.pair.candidate.userDirectory, 'backups');
+            const copies = fs.readdirSync(backups).filter((file) => file.startsWith('chat_pre_overwrite_'));
+            expect(copies).toHaveLength(1);
+            const snapshot = path.join(backups, copies[0]);
+            expect(fs.readFileSync(snapshot, 'utf8')).toBe(existing.map((item) => JSON.stringify(item)).join('\n'));
+            fs.unlinkSync(snapshot);
             await servers.pair.sameData();
 
             const owner = group ? { is_group: true } : { is_group: false, avatar_url: mira.avatar_url };

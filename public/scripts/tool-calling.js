@@ -825,9 +825,10 @@ export class ToolManager {
     /**
      * Check for function tool calls in the response data and invoke them.
      * @param {any} data Reply data
+     * @param {{reasoningText?: string|null, signal?: AbortSignal|null}} [options] Reply context
      * @returns {Promise<ToolInvocationResult>} Successful tool invocations
      */
-    static async invokeFunctionTools(data, { reasoningText = null } = {}) {
+    static async invokeFunctionTools(data, { reasoningText = null, signal = null } = {}) {
         /** @type {ToolInvocationResult} */
         const result = {
             invocations: [],
@@ -840,62 +841,51 @@ export class ToolManager {
             return result;
         }
 
-        for (const toolCall of toolCalls) {
-            if (!toolCall || !toolCall.function || typeof toolCall.function !== 'object') {
-                continue;
-            }
+        // Stopping generation cannot undo a running tool. Record a result for each requested call.
+        let onStop;
+        const stopped = new Promise((resolve) => {
+            onStop = () => resolve(new Error('Stopped while the tool was running. It may still have taken effect.'));
+            signal?.addEventListener('abort', onStop, { once: true });
+        });
+        try {
+            for (const toolCall of toolCalls) {
+                if (!toolCall || !toolCall.function || typeof toolCall.function !== 'object') {
+                    continue;
+                }
 
-            console.log('[ToolManager] Function tool call:', toolCall);
-            const id = toolCall.id;
-            const parameters = toolCall.function.arguments;
-            const name = toolCall.function.name;
-            const displayName = ToolManager.getDisplayName(name);
-            const isStealth = ToolManager.isStealthTool(name);
-            const message = await ToolManager.formatToolCallMessage(name, parameters);
-            const toast = message && toastr.info(message, 'Tool Calling', { timeOut: 0 });
-            const toolResult = await ToolManager.invokeFunctionTool(name, parameters);
-            toastr.clear(toast);
-            console.log('[ToolManager] Function tool result:', result);
-
-            // Handle tool errors — still create an invocation so the LLM sees the failure
-            if (toolResult instanceof Error) {
-                result.errors.push(toolResult);
+                console.log('[ToolManager] Function tool call:', toolCall);
+                const id = toolCall.id;
+                const parameters = toolCall.function.arguments;
+                const name = toolCall.function.name;
+                const displayName = ToolManager.getDisplayName(name);
+                const isStealth = ToolManager.isStealthTool(name);
+                const message = !signal?.aborted && (await ToolManager.formatToolCallMessage(name, parameters));
+                const toast = message && toastr.info(message, 'Tool Calling', { timeOut: 0 });
+                const toolResult = signal?.aborted
+                    ? new Error('The reply was stopped before this tool ran.')
+                    : await Promise.race([ToolManager.invokeFunctionTool(name, parameters), stopped]);
+                if (toast) toastr.clear(toast);
+                const failed = toolResult instanceof Error;
+                if (failed && !signal?.aborted) result.errors.push(toolResult);
                 if (isStealth) {
                     result.stealthCalls.push(name);
-                } else {
-                    result.invocations.push({
-                        id,
-                        displayName,
-                        name,
-                        parameters: stringify(parameters),
-                        result: toolResult.toString(),
-                        error: true,
-                        signature: toolCall.signature || null,
-                        reasoning: reasoningText || null,
-                    });
+                    continue;
                 }
-                continue;
-            }
 
-            // Don't save stealth tool invocations
-            if (isStealth) {
-                result.stealthCalls.push(name);
-                continue;
+                result.invocations.push({
+                    id,
+                    displayName,
+                    name,
+                    parameters: stringify(parameters),
+                    result: failed ? toolResult.toString() : toolResult,
+                    error: failed,
+                    signature: toolCall.signature || null,
+                    reasoning: reasoningText || null,
+                });
             }
-
-            const invocation = {
-                id,
-                displayName,
-                name,
-                parameters: stringify(parameters),
-                result: toolResult,
-                error: false,
-                signature: toolCall.signature || null,
-                reasoning: reasoningText || null,
-            };
-            result.invocations.push(invocation);
+        } finally {
+            signal?.removeEventListener('abort', onStop);
         }
-
         return result;
     }
 
@@ -919,7 +909,7 @@ export class ToolManager {
      * @param {ToolInvocation[]} invocations Tool invocations.
      * @returns {string} Formatted message with tool invocations.
      */
-    static #formatToolInvocationMessage(invocations) {
+    static formatToolInvocationMessage(invocations) {
         const data = structuredClone(invocations);
         const detailsElement = document.createElement('details');
         const summaryElement = document.createElement('summary');
@@ -939,11 +929,24 @@ export class ToolManager {
     }
 
     /**
-     * Saves function tool invocations to the last user chat message extra metadata.
+     * Stores tool calls on the active swipe or in a separate chat message.
      * @param {ToolInvocation[]} invocations Successful tool invocations
+     * @param {ChatMessage|null} [swipeMessage] Owner of the active swipe
      */
-    static async saveFunctionToolInvocations(invocations) {
+    static async saveFunctionToolInvocations(invocations, swipeMessage = null) {
         if (!Array.isArray(invocations) || invocations.length === 0) {
+            return;
+        }
+        if (swipeMessage) {
+            swipeMessage.extra ??= {};
+            swipeMessage.extra.swipe_tool_calls ??= [];
+            swipeMessage.extra.swipe_tool_calls.push({
+                text: swipeMessage.mes === '...' ? '' : swipeMessage.mes,
+                tool_invocations: invocations,
+                api: getGeneratingApi(),
+                model: getGeneratingModel(),
+            });
+            await eventSource.emit(event_types.TOOL_CALLS_PERFORMED, invocations);
             return;
         }
         const message = {
@@ -951,7 +954,7 @@ export class ToolManager {
             force_avatar: system_avatar,
             is_system: true,
             is_user: false,
-            mes: ToolManager.#formatToolInvocationMessage(invocations),
+            mes: ToolManager.formatToolInvocationMessage(invocations),
             extra: {
                 isSmallSys: true,
                 tool_invocations: invocations,

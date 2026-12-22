@@ -1,11 +1,9 @@
 /**
  * Starts the real server on a copy of the golden user data folder and restores settings snapshots: the one named is
- * restored byte for byte, and one that is not a file or not JSON is refused with an error the app can show, leaving
- * the live settings as they were.
+ * restored without changing its formatting. A damaged snapshot leaves the live settings as they were.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
@@ -51,11 +49,8 @@ describe('restoring a settings snapshot', () => {
         const older = Buffer.from('  {"username": "Older Zoë"}\r\n');
         const olderFile = path.join(backups, 'settings_default-user_20251231-235900.json');
         const newerFile = path.join(backups, 'settings_default-user_20260101-000000.json');
-        fs.writeFileSync(olderFile, older);
-        // The latest snapshot is the one changed last, so the newer one is written once the clock has moved on.
-        await setTimeout(50);
+        fs.writeFileSync(olderFile, '\uFEFF' + older.toString());
         fs.writeFileSync(newerFile, '{"username": "Newer"}');
-        expect(fs.statSync(newerFile).ctimeMs).toBeGreaterThan(fs.statSync(olderFile).ctimeMs);
 
         const response = await restore('settings_default-user_20251231-235900.json');
 
@@ -64,6 +59,11 @@ describe('restoring a settings snapshot', () => {
     });
 
     test.each([
+        [
+            'contains an array',
+            'settings_default-user_20251231-235850.json',
+            (/** @type {string} */ file) => fs.writeFileSync(file, '[]'),
+        ],
         [
             'is not valid JSON',
             'settings_default-user_20251231-235800.json',

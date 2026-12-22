@@ -5,11 +5,23 @@ import { compressRequest, sendChatWrite } from './request-compression.js';
 const revisionHeader = 'X-Chat-Revision';
 
 /** @typedef {{ avatar_url: string, file_name: string } | { id: string }} Target */
-/** @type {{ key: string, revision?: string, rows?: string[] }} */
+// Clearing the chat invalidates work even if the same file is immediately reopened.
+export let chatOpenId = 0;
+
+/** @type {{ key: string, revision?: string, rows?: string[], ready?: boolean }} */
 let active;
 
 export function clearChatRevision() {
+    chatOpenId++;
     active = undefined;
+}
+
+export function markChatReady() {
+    active.ready = true;
+}
+
+export function isChatReady() {
+    return Boolean(active?.ready);
 }
 
 /** @param {Target} target */
@@ -36,8 +48,12 @@ export async function loadChatFile(target) {
     if (active !== session) throw new Error('Chat changed during load');
     // Keep the wire values before the caller migrates media or mutates any messages in place.
     active.revision = response.headers.get(revisionHeader);
-    active.rows = data[0]?.chat_metadata ? snapshot(data.slice(1)) : [];
-    return data;
+    if (!active.revision || !Array.isArray(data)) throw new Error('Incomplete chat response');
+    // Some imports have no header. Their first row is a real message.
+    const fresh = !data.length;
+    const header = !fresh && !Object.hasOwn(data[0], 'mes') ? data.shift() : null;
+    active.rows = header?.chat_metadata ? snapshot(data) : [];
+    return { messages: data, metadata: header?.chat_metadata ?? {}, fresh };
 }
 
 /**
@@ -47,19 +63,20 @@ export async function loadChatFile(target) {
  * @param {ChatHeader} header
  * @param {ChatMessage[]} messages
  * @param {boolean} force
+ * @param {boolean} [copy] Only an explicit checkpoint or branch can save to a different file.
  */
-export async function saveChatFile(target, header, messages, force) {
+export async function saveChatFile(target, header, messages, force, copy = false) {
     const session = active?.key === JSON.stringify(target) ? active : null;
+    // A check inside the queue would be too late. Never enqueue an incomplete snapshot.
+    if (!isChatReady() || (!session && !copy)) return null;
     const rows = snapshot(messages);
     const savedHeader = JSON.parse(JSON.stringify(header));
     const headers = { ...getRequestHeaders(), [revisionHeader]: '1' };
-    /** @param {string} url @param {object} data */
-    async function post(url, data) {
-        return fetch(url, await compressRequest({ method: 'POST', headers, body: JSON.stringify(data) }));
-    }
-
-    const result = await sendChatWrite.run(async () => {
-        if (session && !session.rows) throw new Error('Chat has not loaded');
+    const result = await sendChatWrite.run(async (signal) => {
+        /** @param {string} url @param {object} data */
+        async function post(url, data) {
+            return fetch(url, await compressRequest({ method: 'POST', headers, body: JSON.stringify(data), signal }));
+        }
         const revision = force ? undefined : session?.revision;
         const previous = session?.rows;
         let response;

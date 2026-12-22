@@ -354,6 +354,7 @@ function convertWorldInfoEntry(entry: WorldEntry) {
         id: entry.uid,
         keys: entry.key,
         secondary_keys: entry.keysecondary,
+        character_filter: entry.characterFilter,
         comment: entry.comment,
         content: entry.content,
         constant: entry.constant,

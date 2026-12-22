@@ -158,10 +158,16 @@ describe('trySaveChat integrity check', () => {
         expect(fs.readFileSync(chatFile, 'utf8')).toBe(toJsonl(newChat));
     });
 
-    test('skips the check when the incoming chat has no integrity slug (existing behavior)', async () => {
-        fs.writeFileSync(chatFile, toJsonl(makeChat(SLUG)));
-        const newChat = makeChat(null);
-        await save(newChat);
-        expect(fs.readFileSync(chatFile, 'utf8')).toBe(toJsonl(newChat));
+    test('a missing integrity slug cannot overwrite a protected chat', async () => {
+        const original = toJsonl(makeChat(SLUG));
+        fs.writeFileSync(chatFile, original);
+        await expect(save(makeChat(null))).rejects.toThrow(/integrity check failed/i);
+        expect(fs.readFileSync(chatFile, 'utf8')).toBe(original);
+    });
+
+    test('two concurrent saves cannot both claim a missing file', async () => {
+        const results = await Promise.allSettled([save(makeChat(SLUG)), save(makeChat(OTHER_SLUG))]);
+        expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+        expect(fs.readFileSync(chatFile, 'utf8')).toBe(toJsonl(makeChat(SLUG)));
     });
 });

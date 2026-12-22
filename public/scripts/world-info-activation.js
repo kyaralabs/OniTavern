@@ -1,3 +1,4 @@
+import { matchesCharacterFilter } from './world-info-character-filter.js';
 import { escapeRegex } from './util/strings.js';
 import { buildWorldInfoPrompt, byWorldInfoOrder } from './world-info-prompt.js';
 import { WorldInfoTimedEffects } from './world-info-timed-effects.js';
@@ -372,7 +373,6 @@ export async function activateWorldInfo({
     getScanContext,
     getSortedEntries,
     getMetadata,
-    getCharaFilename,
     forced = new Map(),
     getExtensionPromptByName,
     substituteParams,
@@ -502,30 +502,12 @@ export async function activateWorldInfo({
                 }
             }
 
-            // Check if this entry applies to the character or if it's excluded
-            if (entry.characterFilter && entry.characterFilter?.names?.length > 0) {
-                const nameIncluded = entry.characterFilter.names.includes(getCharaFilename());
-                const filtered = entry.characterFilter.isExclude ? nameIncluded : !nameIncluded;
-
-                if (filtered) {
-                    log('filtered out by character');
-                    continue;
-                }
-            }
-
-            if (entry.characterFilter && entry.characterFilter?.tags?.length > 0) {
-                const tagMapEntry = context.getCharacterTags();
-
-                if (Array.isArray(tagMapEntry)) {
-                    // If tag map intersects with the tag exclusion list, skip
-                    const includesTag = tagMapEntry.some((tag) => entry.characterFilter.tags.includes(tag));
-                    const filtered = entry.characterFilter.isExclude ? includesTag : !includesTag;
-
-                    if (filtered) {
-                        log('filtered out by tag');
-                        continue;
-                    }
-                }
+            if (
+                entry.characterFilter &&
+                !matchesCharacterFilter(entry.characterFilter, context.character, context.tags, context.persona)
+            ) {
+                log('filtered out by character, tag or persona');
+                continue;
             }
 
             const isSticky = timedEffects.isEffectActive('sticky', entry);
@@ -691,18 +673,11 @@ export async function activateWorldInfo({
 
         console.debug(`[WI] Search done. Found ${activatedNow.size} possible entries.`);
 
-        // Sort the entries for the probability and the budget limit checks
-        let newEntries;
-        if (activatedNow.size > 1) {
-            const sortedEntriesIndex = new Map(sortedEntries.map((entry, index) => [entry, index]));
-            newEntries = [...activatedNow].sort((a, b) => {
-                const isASticky = timedEffects.isEffectActive('sticky', a) ? 1 : 0;
-                const isBSticky = timedEffects.isEffectActive('sticky', b) ? 1 : 0;
-                return isBSticky - isASticky || (sortedEntriesIndex.get(a) ?? -1) - (sortedEntriesIndex.get(b) ?? -1);
-            });
-        } else {
-            newEntries = [...activatedNow];
-        }
+        // The set already follows scan order, including external replacements. Keep that order within each group.
+        const newEntries = [...activatedNow].sort(
+            (a, b) =>
+                Number(timedEffects.isEffectActive('sticky', b)) - Number(timedEffects.isEffectActive('sticky', a)),
+        );
 
         let newContent = '';
         const textToScanTokens = getTokenCount(allActivatedText);

@@ -1,3 +1,4 @@
+import { isChatReady } from './chat-save.js';
 import { Fuse, DOMPurify } from '../lib.js';
 import { canUseNegativeLookbehind, copyText, findPersona, flashHighlight, resolveAvatarData } from './utils.js';
 
@@ -51,6 +52,7 @@ import {
     setActiveCharacter,
     setActiveGroup,
     setCharacterId,
+    setChatSavesPaused,
     setCharacterName,
     setExtensionPrompt,
     showMoreMessages,
@@ -4789,7 +4791,7 @@ async function addSwipeCallback(args, value) {
         return '';
     }
 
-    if (!value) {
+    if (value == null) {
         console.warn('WARN: No argument provided for /addswipe command');
         return '';
     }
@@ -4854,7 +4856,26 @@ async function deleteSwipeCallback(_, arg) {
     return String(newSwipeId);
 }
 
+let isAskRunning = false;
+
 async function askCharacter(args, text) {
+    if (this_chid !== undefined && !isChatReady()) {
+        toastr.warning(t`Please wait for the chat to load.`);
+        return '';
+    }
+    if (isAskRunning) {
+        toastr.warning(t`Wait for the running /ask command to finish.`);
+        return '';
+    }
+    isAskRunning = true;
+    try {
+        return await askSelectedCharacter(args, text);
+    } finally {
+        isAskRunning = false;
+    }
+}
+
+async function askSelectedCharacter(args, text) {
     // Prevent generate recursion
     $('#send_textarea')
         .val('')[0]
@@ -4890,14 +4911,15 @@ async function askCharacter(args, text) {
         await sendMessageAsUser(mesText, '');
     }
 
-    // Override character and send a user message
-    setCharacterId(String(chId));
-
-    const { name, force_avatar, original_avatar } = getNameAndAvatarForMessage(character, args?.name);
-
-    setCharacterName(name);
-
+    const { name, force_avatar, original_avatar } = getNameAndAvatarForMessage(character, args.name);
+    // Generation can save even when it fails. Keep those writes out of the guest's own chat.
+    setChatSavesPaused(true);
+    let restored = false;
     const restoreCharacter = () => {
+        if (restored) return;
+        restored = true;
+        eventSource.removeListener(event_types.MESSAGE_RECEIVED, restoreCharacter);
+        setChatSavesPaused(false);
         if (String(this_chid) !== String(chId)) {
             return;
         }
@@ -4923,13 +4945,15 @@ async function askCharacter(args, text) {
 
     // Run generate and restore previous character
     try {
-        eventSource.once(event_types.MESSAGE_RECEIVED, restoreCharacter);
+        setCharacterId(String(chId));
+        setCharacterName(name);
+        eventSource.on(event_types.MESSAGE_RECEIVED, restoreCharacter);
         toastr.info(t`Asking ${name} something...`);
         askResult = await Generate('normal');
     } catch (error) {
-        restoreCharacter();
         console.error('Error running /ask command', error);
     } finally {
+        restoreCharacter();
         if (String(this_chid) === String(prevChId)) {
             await saveChatConditional();
         } else {
@@ -4938,6 +4962,7 @@ async function askCharacter(args, text) {
     }
 
     const message = askResult ? chat[chat.length - 1] : null;
+    if (!message) return '';
 
     return await slashCommandReturnHelper.doReturn(args.return ?? 'pipe', message, {
         objectToStringFunc: (x) => x.mes,

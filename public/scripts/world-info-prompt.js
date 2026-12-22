@@ -22,7 +22,7 @@ export const byWorldInfoOrder = (a, b) => b.order - a.order;
  * @typedef {object} ActivatedEntry
  * @property {number} [uid]
  * @property {number} order
- * @property {number} position
+ * @property {number} [position]
  * @property {string} content
  * @property {number} [depth]
  * @property {number} [role]
@@ -45,8 +45,7 @@ export function buildWorldInfoPrompt(entries, systemRole, applyRegex = (text) =>
     /** @type {Record<string, string[]>} */
     const outletEntries = {};
 
-    // Process higher orders first. Outlets keep this order, other positions prepend
-    // each entry, reversing ties as well as the order within a position.
+    // Prepending reverses the order within each position, including ties.
     for (const entry of entries.toSorted(byWorldInfoOrder)) {
         const depth = entry.position === world_info_position.atDepth ? (entry.depth ?? DEFAULT_DEPTH) : null;
         const content = applyRegex(entry.content, depth);
@@ -54,7 +53,7 @@ export function buildWorldInfoPrompt(entries, systemRole, applyRegex = (text) =>
             continue;
         }
 
-        switch (entry.position) {
+        switch (entry.position ?? world_info_position.before) {
             case world_info_position.before:
                 before.unshift(content);
                 break;
@@ -88,7 +87,7 @@ export function buildWorldInfoPrompt(entries, systemRole, applyRegex = (text) =>
                 if (!name) {
                     console.warn(`[WI] Entry ${entry.uid} has position 'outlet' but no outlet name. Skipping.`);
                 } else if (Array.isArray(outletEntries[name])) {
-                    outletEntries[name].push(content);
+                    outletEntries[name].unshift(content);
                 } else {
                     outletEntries[name] = [content];
                 }

@@ -523,11 +523,18 @@ async function processFiles(chat) {
             return;
         }
 
-        const dataBankCollectionIds = await ingestDataBankAttachments();
-
-        if (dataBankCollectionIds.length) {
-            const queryText = await getQueryText(chat, 'file');
-            await injectDataBankChunks(queryText, dataBankCollectionIds);
+        if (settings.file_position_db !== extension_prompt_types.NONE) {
+            const prompt = await getDataBankPrompt(chat);
+            if (prompt) {
+                setExtensionPrompt(
+                    EXTENSION_PROMPT_TAG_DB,
+                    prompt,
+                    settings.file_position_db,
+                    settings.file_depth_db,
+                    settings.include_wi,
+                    settings.file_depth_role_db,
+                );
+            }
         }
 
         for (const message of chat) {
@@ -622,13 +629,15 @@ async function ingestDataBankAttachments(source) {
 }
 
 /**
- * Inserts file chunks from the Data Bank into the prompt.
- * @param {string} queryText Text to query
- * @param {string[]} collectionIds File collection IDs
- * @returns {Promise<void>}
+ * Builds the same Data Bank text for automatic injection and /vector-files-prompt.
+ * @param {ChatMessage[]} chat Visible messages
+ * @param {string} [source] Optional attachment source
  */
-async function injectDataBankChunks(queryText, collectionIds) {
+async function getDataBankPrompt(chat, source) {
     try {
+        const collectionIds = await ingestDataBankAttachments(source);
+        if (!collectionIds.length) return '';
+        const queryText = await getQueryText(chat, 'file');
         const queryResults = await queryMultipleCollections(
             collectionIds,
             queryText,
@@ -646,25 +655,12 @@ async function injectDataBankChunks(queryText, collectionIds) {
                     ?.sort((a, b) => a.index - b.index)
                     ?.map((x) => x.text)
                     ?.filter(onlyUnique) || [];
-            textResult += metadata.join('\n') + '\n\n';
+            if (metadata.length) textResult += metadata.join('\n') + '\n\n';
         }
-
-        if (!textResult) {
-            console.debug('Vectors: No Data Bank chunks found');
-            return;
-        }
-
-        const insertedText = substituteParamsExtended(settings.file_template_db, { text: textResult });
-        setExtensionPrompt(
-            EXTENSION_PROMPT_TAG_DB,
-            insertedText,
-            settings.file_position_db,
-            settings.file_depth_db,
-            settings.include_wi,
-            settings.file_depth_role_db,
-        );
+        return textResult ? substituteParamsExtended(settings.file_template_db, { text: textResult }) : '';
     } catch (error) {
-        console.error('Vectors: Failed to insert Data Bank chunks', error);
+        console.error('Vectors: Failed to retrieve Data Bank chunks', error);
+        return '';
     }
 }
 
@@ -802,11 +798,12 @@ async function rearrangeChat(chat, _contextSize, _abort, type) {
         }
 
         // Get the most relevant messages, excluding the last few
-        const queryResults = await queryCollection(chatId, queryText, settings.insert);
+        const protect = Math.max(0, settings.protect);
+        const queryResults = await queryCollection(chatId, queryText, settings.insert + protect);
         const queryHashes = queryResults.hashes.filter(onlyUnique);
         const queriedMessages = [];
         const insertedHashes = new Set();
-        const retainMessages = chat.slice(-settings.protect);
+        const retainMessages = protect ? chat.slice(-protect) : [];
 
         for (const message of chat) {
             if (retainMessages.includes(message) || !message.mes) {
@@ -827,11 +824,11 @@ async function rearrangeChat(chat, _contextSize, _abort, type) {
                 queryHashes.indexOf(getStringHash(substituteParams(a.mes))),
         );
 
-        // Remove queried messages from the original chat array
-        for (const message of chat) {
-            if (queriedMessages.includes(message)) {
-                chat.splice(chat.indexOf(message), 1);
-            }
+        // The best results are last. Removing via the selected list avoids skipping neighbours.
+        if (queriedMessages.length > settings.insert)
+            queriedMessages.splice(0, queriedMessages.length - settings.insert);
+        for (const message of queriedMessages) {
+            chat.splice(chat.indexOf(message), 1);
         }
 
         if (queriedMessages.length === 0) {
@@ -2407,6 +2404,33 @@ export async function init() {
                 $('#vectors_enabled_files').prop('checked', parsed).trigger('input');
 
                 return String(settings.enabled_files);
+            },
+        }),
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'vector-files-prompt',
+            helpString:
+                'Returns the Data Bank text for the current conversation, even when automatic insertion is off.',
+            returns: 'the prompt from vectorized files',
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'source',
+                    description: 'Limit the files to one attachment source',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumList: ['global', 'character', 'chat'],
+                }),
+            ],
+            callback: async ({ source }) => {
+                if (!settings.enabled_files) {
+                    toastr.warning('File vectorization is not enabled in extension settings.', 'Vector Storage');
+                    return '';
+                }
+                return getDataBankPrompt(
+                    getContext().chat.filter((message) => !message.is_system),
+                    String(source || ''),
+                );
             },
         }),
     );

@@ -8,7 +8,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import { createRouter, getQuery, getUpload, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { UserDirectoryList } from '../users.ts';
-import { getImageBuffers } from '../util.ts';
+import { encodeMediaPath, getImageBuffers } from '../util.ts';
 
 type SpriteDirectories = Pick<UserDirectoryList, 'characters'>;
 type RisuSprite = [label: string, base64: string];
@@ -86,11 +86,6 @@ export function importRisuSprites(directories: SpriteDirectories, data: RisuCard
     }
 }
 
-/** Escape only characters that would end the path, start an escape or be read as a slash. */
-function toAddressPart(part: string) {
-    return part.replace(/[%#?\\]/g, (character) => encodeURIComponent(character));
-}
-
 export const router = createRouter();
 
 router.get('/get', (c) => {
@@ -121,9 +116,7 @@ router.get('/get', (c) => {
 
                     return {
                         label,
-                        path:
-                            `/characters/${name.split('/').map(toAddressPart).join('/')}/${toAddressPart(file)}` +
-                            (mtime ? `?t=${mtime}` : ''),
+                        path: encodeMediaPath(`/characters/${name}/${file}`) + (mtime ? `?t=${mtime}` : ''),
                     };
                 });
         }

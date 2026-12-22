@@ -223,7 +223,7 @@ export function normalizeZipEntryPath(entryName: string): string | null {
     normalized = normalized.replace(/^\.\/+/g, '');
     normalized = path.posix.normalize(normalized);
 
-    if (!normalized || normalized === '.' || normalized.startsWith('..')) {
+    if (!normalized || normalized === '.' || normalized === '..' || normalized.startsWith('../')) {
         return null;
     }
 
@@ -342,6 +342,11 @@ export function clientRelativePath(root: string, inputPath: string) {
     return inputPath.slice(root.length).split(path.sep).join('/');
 }
 
+/** Escape only characters that would end the path, start an escape or be read as a slash. */
+export function encodeMediaPath(address: string) {
+    return address.replace(/[%#?\\]/g, (character) => encodeURIComponent(character));
+}
+
 /**
  * Returns a name that is unique among the names that exist.
  * @returns A unique name. Null if no unique name could be found in `maxTries`.
@@ -406,30 +411,52 @@ export function generateTimestamp() {
     return `${year}${month}${day}-${hours}${minutes}${seconds}`;
 }
 
-/**
- * Remove old backups with the given prefix from a specified directory.
- * @param compareNames Sort oldest first when modification times tie.
- * @param limit Maximum number of backups to keep. If null, the limit is determined by the `backups.common.numberOfBackups` config value.
- */
+/** Newest first by the timestamp and optional copy number captured in the file name. */
+export function listBackupFiles(directory: string, prefix: string, suffix: RegExp) {
+    const files = [];
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.startsWith(prefix)) continue;
+        const match = suffix.exec(entry.name.slice(prefix.length));
+        if (match) files.push({ name: entry.name, stamp: match[1], copy: Number(match[2] ?? 0) });
+    }
+    return files.sort((a, b) => b.stamp.localeCompare(a.stamp) || b.copy - a.copy);
+}
+
+/** Keep every copy made in the same second, even when an older one has already been pruned. */
+export function copyBackup(
+    source: string,
+    directory: string,
+    prefix: string,
+    files: ReturnType<typeof listBackupFiles>,
+) {
+    const extension = path.extname(source);
+    const stamp = generateTimestamp();
+    const stem = prefix + stamp;
+    const latest = files.find((file) => file.stamp === stamp);
+    let next = latest ? latest.copy + 1 : 0;
+
+    for (;;) {
+        const name = next ? `${stem}-${next}${extension}` : `${stem}${extension}`;
+        try {
+            fs.copyFileSync(source, path.join(directory, name), fs.constants.COPYFILE_EXCL);
+            return;
+        } catch (error) {
+            const exists = typeof error === 'object' && error !== null && 'code' in error && error.code === 'EEXIST';
+            if (!exists || !Number.isSafeInteger(next)) throw error;
+            next++;
+        }
+    }
+}
+
 export function removeOldBackups(
     directory: string,
     prefix: string,
-    limit: number | null = null,
-    compareNames?: (a: string, b: string) => number,
+    suffix: RegExp,
+    limit = getConfigValue('backups.common.numberOfBackups', 50, 'number'),
 ) {
-    const MAX_BACKUPS = limit ?? getConfigValue('backups.common.numberOfBackups', 50, 'number');
-
-    const files = fs.readdirSync(directory).filter((f) => f.startsWith(prefix));
-    if (files.length > MAX_BACKUPS) {
-        const dated = files.map((name) => {
-            const file = path.join(directory, name);
-            return { file, time: fs.statSync(file).mtimeMs };
-        });
-        dated.sort((a, b) => a.time - b.time || compareNames?.(a.file, b.file) || 0);
-
-        for (const { file } of dated.slice(0, Math.ceil(dated.length - MAX_BACKUPS))) {
-            fs.unlinkSync(file);
-        }
+    if (!Number.isFinite(limit) || limit < 0) return;
+    for (const { name } of listBackupFiles(directory, prefix, suffix).slice(limit)) {
+        fs.unlinkSync(path.join(directory, name));
     }
 }
 
@@ -998,16 +1025,6 @@ export function tryWriteFileSync(filePath: string, data: string) {
         fs.mkdirSync(directory, { recursive: true });
     }
     writeFileAtomicSync(filePath, data, 'utf8');
-}
-
-/** Attempts to read a file as utf8. */
-export function tryReadFileSync(filePath: string): string | null {
-    try {
-        return safeReadFileSync(filePath);
-    } catch (error) {
-        console.error(`Error reading ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    return null;
 }
 
 /**

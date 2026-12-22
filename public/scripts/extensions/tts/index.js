@@ -550,6 +550,9 @@ async function processTtsQueue() {
         console.log(`TTS (${segmentType}): ${segmentText}`);
 
         try {
+            // Chat switches only wait briefly for providers. Narration needs the new voices.
+            if (currentInitVoiceMapPromise) await currentInitVoiceMapPromise;
+            if (!isCurrent()) return;
             const voiceMapKey = voiceKey(char, segmentType);
             const voiceMapEntry = resolveVoice(char, voiceMapKey);
 

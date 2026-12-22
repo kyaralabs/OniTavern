@@ -139,12 +139,7 @@ export function getSystemMessageByType(type, text, extra = {}) {
         newMessage.mes = getMacrosHelp();
     }
 
-    if (!newMessage.extra || typeof newMessage.extra !== 'object') {
-        newMessage.extra = {};
-    }
-
-    newMessage.extra = Object.assign(newMessage.extra, extra);
-    newMessage.extra.type = type;
+    newMessage.extra = { ...structuredClone(newMessage.extra), ...extra, type };
     return newMessage;
 }
 

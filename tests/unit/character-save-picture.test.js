@@ -393,6 +393,21 @@ describe('the stored picture of a saved card', () => {
             expect(readAllButCard(fs.readFileSync(cardPath))).toEqual(readAllButCard(animation));
         });
 
+        test.each(['json', 'yaml'])('replacing a card from %s keeps its picture', async (format) => {
+            const file = path.join(charactersDir, 'Existing.png');
+            fs.writeFileSync(file, animation);
+            const form = new FormData();
+            form.set('file_type', format);
+            form.set('preserved_name', 'Existing.png');
+            const card = format === 'json' ? '{"name":"Updated"}' : 'name: Updated';
+            form.set('avatar', new Blob([card]), `card.${format}`);
+
+            expect(await api.postJson('/api/characters/import', form)).toEqual({ file_name: 'Existing' });
+            const saved = fs.readFileSync(file);
+            expect(JSON.parse(read(saved)).name).toBe('Updated');
+            expect(readAllButCard(saved)).toEqual(readAllButCard(animation));
+        });
+
         /**
          * The two kinds of archive that hold a character, with a picture.
          * @type {[string, string, (picture: Buffer) => Record<string, Buffer | object>][]}

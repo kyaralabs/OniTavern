@@ -16,16 +16,9 @@ beforeEach(() => {
     vi.stubEnv('SILLYTAVERN_BACKUPS_COMMON_NUMBEROFBACKUPS', '50');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 3, 30, 12, 13, 14));
-
-    // Some filesystems give adjacent writes the same time, even at millisecond precision.
-    const stat = fs.statSync;
-    vi.spyOn(fs, 'statSync').mockImplementation((file, ...args) =>
-        Object.assign(stat(file, ...args), { ctimeMs: 1, mtimeMs: 1 }),
-    );
 });
 
 afterEach(() => {
-    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.useRealTimers();
     fs.rmSync(root, { recursive: true, force: true });
@@ -63,4 +56,19 @@ test('with room for one snapshot, each copy replaces the oldest even after the o
     expect(names()).toEqual([`${stem}-1.json`]);
     save(2);
     expect(names()).toEqual([`${stem}-2.json`]);
+});
+
+test('only timestamped snapshots count towards the limit, and a negative limit keeps them all', () => {
+    const notes = path.join(backups, 'settings_mira_notes.json');
+    fs.writeFileSync(notes, '{}');
+    vi.stubEnv('SILLYTAVERN_BACKUPS_COMMON_NUMBEROFBACKUPS', '-1');
+    save(0);
+    save(1);
+    // A copy or restore can give the oldest snapshot the newest filesystem timestamp.
+    const later = new Date(2030, 0, 1);
+    fs.utimesSync(path.join(backups, `${stem}.json`), later, later);
+    expect(fs.readdirSync(backups)).toHaveLength(3);
+    vi.stubEnv('SILLYTAVERN_BACKUPS_COMMON_NUMBEROFBACKUPS', '1');
+    save(2);
+    expect(fs.readdirSync(backups).sort()).toEqual([`${stem}-2.json`, path.basename(notes)]);
 });

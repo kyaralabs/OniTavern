@@ -209,28 +209,12 @@ class RegexPresetManager {
 
         this.presetSelect.addEventListener('change', async (event) => {
             const selectedPresetId = this.presetSelect.value;
-            const fromSlashCommand = event instanceof CustomEvent && event?.detail?.fromSlashCommand === true;
-
-            // Check for unsaved changes before switching
-            if (!fromSlashCommand) {
-                const canProceed = await this.checkUnsavedChanges();
-                if (!canProceed) {
-                    // Revert the selection
-                    event.preventDefault();
-                    const currentPreset = extension_settings.regex_presets.find((p) => p.id === this.currentPresetId);
-                    if (currentPreset) {
-                        this.presetSelect.value = currentPreset.id;
-                    }
-                    return;
-                }
+            if (!(await this.checkUnsavedChanges())) {
+                event.preventDefault();
+                this.presetSelect.value = this.currentPresetId;
+                return;
             }
-
-            await this.applyPreset(selectedPresetId);
-            extension_settings.regex_presets.forEach((p) => {
-                p.isSelected = p.id === selectedPresetId;
-            });
-            saveSettingsDebounced();
-            this.updateStoredState(selectedPresetId);
+            await this.selectPreset(selectedPresetId);
         });
 
         this.presetCreateButton = document.getElementById('regex_preset_create');
@@ -311,7 +295,7 @@ class RegexPresetManager {
             SlashCommand.fromProps({
                 name: 'regex-preset',
                 helpString: t`Selects a regex preset by name or ID. Gets the current regex preset ID if no argument is provided.`,
-                callback: (args, name) => {
+                callback: async (args, name) => {
                     if (!this.presetSelect) {
                         return '';
                     }
@@ -326,9 +310,14 @@ class RegexPresetManager {
 
                         if (foundId) {
                             this.presetSelect.value = foundId;
-                            this.presetSelect.dispatchEvent(
-                                new CustomEvent('change', { detail: { fromSlashCommand: true } }),
-                            );
+                            const selection = this.selectPreset(foundId);
+                            if (isFalseBoolean(args?.await?.toString())) {
+                                void selection.catch((error) =>
+                                    console.error('Could not apply the regex preset', error),
+                                );
+                            } else {
+                                await selection;
+                            }
                             return foundId;
                         }
 
@@ -340,6 +329,13 @@ class RegexPresetManager {
                 },
                 returns: 'current preset ID',
                 namedArgumentList: [
+                    SlashCommandNamedArgument.fromProps({
+                        name: 'await',
+                        description: 'Wait for the preset and chat reload to finish',
+                        typeList: [ARGUMENT_TYPE.BOOLEAN],
+                        defaultValue: 'true',
+                        enumList: commonEnumProviders.boolean('trueFalse')(),
+                    }),
                     SlashCommandNamedArgument.fromProps({
                         name: 'quiet',
                         description: 'Suppress the toast message on preset change',
@@ -442,8 +438,14 @@ class RegexPresetManager {
 
         // Render the changes to the UI
         await loadRegexScripts();
-        // Apply the changes to the current chat
-        await reloadCurrentChat();
+        if (getCurrentChatId()) await reloadCurrentChat();
+    }
+
+    async selectPreset(presetId) {
+        await this.applyPreset(presetId);
+        for (const preset of extension_settings.regex_presets) preset.isSelected = preset.id === presetId;
+        saveSettingsDebounced();
+        this.updateStoredState(presetId);
     }
 
     /**

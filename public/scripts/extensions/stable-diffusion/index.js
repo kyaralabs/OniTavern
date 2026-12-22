@@ -1835,7 +1835,7 @@ async function generatePicture(initiator, args, trigger, message, callback) {
             _initiator,
             prefixedPrompt,
         ) {
-            const imgUrl = `url("${encodeURI(imagePath)}")`;
+            const imgUrl = `url("${imagePath}")`;
             await eventSource.emit(event_types.FORCE_SET_BACKGROUND, { url: imgUrl, path: imagePath });
             await (callbackOriginal ?? sendMessage)(
                 prompt,
@@ -3291,7 +3291,8 @@ function registerFunctionTool() {
             if (!args) throw new Error('Missing arguments');
             if (!args.prompt) throw new Error('Missing prompt');
             const url = await generatePicture(initiators.tool, {}, args.prompt);
-            return encodeURI(url);
+            if (!url) throw new Error('No image was generated. The generation failed or was stopped.');
+            return url;
         },
     });
 }
