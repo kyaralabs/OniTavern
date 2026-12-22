@@ -39,6 +39,20 @@ describe('vector collections', () => {
         expect(await servers.pair.sameOutbound()).toEqual([]);
     });
 
+    test('a threshold keeps the original precision and order of tied chunks', async () => {
+        const visitor = await servers.open();
+        const json = {
+            ...local,
+            collectionId: 'boundary',
+            embeddings: { ask: [1, 0], east: [0.8, 0.6], north: [0.799999999, 0.6], both: [4, 3], zero: [0, 0] },
+        };
+        const chunk = { ...both, hash: east.hash };
+        const items = [north, east, chunk, { hash: 44, index: 3, text: 'zero' }];
+        await visitor.same({ path: insert, json: { ...json, items } }, 200);
+        const result = await visitor.same({ path: query, json: { ...json, searchText: 'ask', threshold: 0.8 } }, 200);
+        expect(result.json).toEqual({ hashes: [11, 11, 22, 44], metadata: [east, chunk] });
+    });
+
     test('listing a named model opens its own index for each provider', async () => {
         const visitor = await servers.open();
         // The list is empty either way. The directory comparison catches an ignored model.
@@ -181,6 +195,33 @@ describe('vector collections', () => {
         // Remove just the entry that differs so the rest of the index is still compared on disk.
         const hashes = [operation === 'insert' ? north.hash : east.hash];
         await visitor.same({ path: remove, json: { ...json, hashes } }, 200);
+    });
+
+    test.for(['insert', 'purge'])('a pending search sees a concurrent %s', async (operation) => {
+        const visitor = await servers.open();
+        const { pair } = servers;
+        const json = {
+            source: 'ollama',
+            model: 'small',
+            apiUrl: 'http://local.example',
+            collectionId: 'search-' + operation,
+        };
+        pair.answerOutbound(async ({ body }, reply, mock) => {
+            if (body.input[0] === 'ask') await mock.released;
+            reply.end(JSON.stringify({ embeddings: [[1, 0]] }));
+        });
+        await visitor.same({ path: insert, json: { ...json, items: [east] } }, 200);
+        await pair.sameOutbound();
+        const pending = visitor.send({ path: query, json: { ...json, searchText: 'ask' } });
+        try {
+            await Promise.all([pair.reference.outbound.asked(), pair.candidate.outbound.asked()]);
+            const route = operation === 'insert' ? insert : '/api/vector/purge';
+            await visitor.same({ path: route, json: { ...json, items: [north] }, timeoutMs: 10_000 }, 200);
+        } finally {
+            pair.eachSide(({ outbound }) => outbound.release());
+        }
+        const result = visitor.compare(await pending, operation === 'insert' ? 200 : 500);
+        if (operation === 'insert') expect(result.json.hashes).toEqual([east.hash, north.hash]);
     });
 
     test('a broken index redirects once to rebuild with the same POST', async () => {

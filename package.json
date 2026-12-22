@@ -38,6 +38,7 @@
         "@iconfu/svg-inject": "^1.2.3",
         "@img/sharp-wasm32": "^0.35.6",
         "@mozilla/readability": "^0.6.0",
+        "@orama/orama": "3.1.18",
         "@popperjs/core": "^2.11.8",
         "agent-base": "^9.0.0",
         "archiver": "^8.0.0",
@@ -100,7 +101,6 @@
         "tokenx": "2.4.0",
         "url-join": "5.0.0",
         "vary": "^1.1.2",
-        "vectra": "^0.2.2",
         "write-file-atomic": "^8.0.0",
         "yaml": "^2.8.3",
         "yargs": "^18.2.1",
@@ -173,9 +173,6 @@
     "overrides": {
         "node-fetch": {
             "whatwg-url": "^14.0.0"
-        },
-        "vectra": {
-            "openai": "^4.17.0"
         }
     },
     "engines": {
