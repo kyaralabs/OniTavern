@@ -46,6 +46,14 @@ function withRevision(route, body) {
     });
 }
 
+test('a broken row fails the whole load, with or without a revision', async () => {
+    const target = { avatar_url: 'Mira.png', file_name: 'broken' };
+    const file = path.join(user, 'chats/Mira/broken.jsonl');
+    fs.writeFileSync(file, JSON.stringify(header) + '\nnull\n{"mes":"last"}');
+    expect((await withRevision('/api/chats/get', target)).status).toBe(500);
+    expect((await api.post('/api/chats/get', target)).status).toBe(500);
+});
+
 test('append and edit preserve untouched JSONL bytes and back up the complete chat', async () => {
     const target = { avatar_url: 'Mira.png', file_name: 'editing' };
     const file = path.join(user, 'chats/Mira/editing.jsonl');

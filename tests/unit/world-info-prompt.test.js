@@ -32,7 +32,7 @@ test('world info assembles each position without reordering the activated entrie
         worldInfoDepth: [],
         anBefore: ['Above'],
         anAfter: ['Below'],
-        outletEntries: { weather: ['Wind', 'Rain'] },
+        outletEntries: { weather: ['Rain', 'Wind'] },
     });
     expect(addWorldInfoToAuthorsNote('Note', prompt)).toBe('Above\nNote\nBelow');
 });

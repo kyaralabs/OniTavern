@@ -67,6 +67,7 @@ createentry
 createlore -> createentry
 createwi -> createentry
 css-var
+custom-css
 custom-stop-strings -> stop-strings
 custom-stopping-strings -> stop-strings
 cut
@@ -444,6 +445,7 @@ summarize
 tts -> speak
 uploadsprite -> expression-upload
 vector-chats-state
+vector-files-prompt
 vector-files-state
 vector-max-entries
 vector-query

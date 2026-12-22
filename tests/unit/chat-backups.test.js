@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, test, expect } from 'vitest';
+import { beforeAll, afterAll, describe, test, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,42 @@ describe('getBackupKey', () => {
 });
 
 describe('chat backups', () => {
+    test('same-second overwrite copies are numbered and the oldest alone is pruned', async ({ onTestFinished }) => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+        vi.setSystemTime(new Date(2026, 3, 30, 12, 13, 14));
+        vi.stubEnv('SILLYTAVERN_BACKUPS_COMMON_NUMBEROFBACKUPS', '2');
+        onTestFinished(() => {
+            vi.useRealTimers();
+            vi.unstubAllEnvs();
+        });
+        const directory = path.join(workDir, 'rapid-overwrites');
+        fs.mkdirSync(directory);
+        const stem = 'chat_pre_overwrite_same_20260430-121314';
+        for (const text of ['First', 'Second', 'Third']) {
+            const file = path.join(workDir, text + '.jsonl');
+            fs.writeFileSync(file, text);
+            await chats.trySaveChat(makeChat('New'), file, true, 'test-user', 'Same', directory);
+        }
+        const names = fs
+            .readdirSync(directory)
+            .filter((name) => name.startsWith(stem))
+            .sort();
+        expect(names).toEqual([`${stem}-1.jsonl`, `${stem}-2.jsonl`]);
+        expect(names.map((name) => fs.readFileSync(path.join(directory, name), 'utf8'))).toEqual(['Second', 'Third']);
+    });
+
+    test('a confirmed overwrite keeps the previous file apart from the new backup', async () => {
+        const file = path.join(workDir, 'overwritten.jsonl');
+        const directory = path.join(workDir, 'overwrite-backups');
+        fs.mkdirSync(directory);
+        const original = Buffer.from('{"chat_metadata":{}}\r\n{"mes":"truncated\xE2', 'latin1');
+        fs.writeFileSync(file, original);
+        await chats.trySaveChat(makeChat('New'), file, true, 'test-user', 'Replacement', directory);
+        const copies = fs.readdirSync(directory).map((name) => fs.readFileSync(path.join(directory, name)));
+        expect(copies).toContainEqual(original);
+        expect(copies).toContainEqual(fs.readFileSync(file));
+    });
+
     test('chats with equal-length CJK names get independent backups and quotas', async () => {
         const backupsDir = path.join(workDir, 'backups');
         const chatsDir = path.join(workDir, 'chats');

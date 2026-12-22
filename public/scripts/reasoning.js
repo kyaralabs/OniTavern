@@ -505,6 +505,7 @@ export class ReasoningHandler {
         const message = chat[messageId];
         if (!message) return mesChanged;
 
+        const { prefix, suffix } = power_user.reasoning;
         const parseTarget = promptReasoning?.prefixIncomplete
             ? promptReasoning.prefixReasoningFormatted + message.mes
             : message.mes;
@@ -517,10 +518,7 @@ export class ReasoningHandler {
 
         if (this.state === ReasoningState.None || this.#isHiddenReasoningModel) {
             // If streamed message starts with the opening, cut it out and put all inside reasoning
-            if (
-                parseTarget.startsWith(power_user.reasoning.prefix) &&
-                parseTarget.length > power_user.reasoning.prefix.length
-            ) {
+            if (parseTarget.toLowerCase().startsWith(prefix.toLowerCase()) && parseTarget.length > prefix.length) {
                 this.#isParsingReasoning = true;
 
                 // Manually set starting state here, as we might already have received the ending suffix
@@ -533,14 +531,14 @@ export class ReasoningHandler {
         if (!this.#isParsingReasoning) return mesChanged;
 
         // If we are in manual parsing mode, all currently streaming mes tokens will go to the reasoning block
-        this.reasoning = parseTarget.slice(power_user.reasoning.prefix.length);
+        this.reasoning = parseTarget.slice(prefix.length);
         message.mes = '';
 
         // If the reasoning contains the ending suffix, we cut that off and continue as message streaming
-        if (this.reasoning.includes(power_user.reasoning.suffix)) {
-            this.reasoning = this.reasoning.slice(0, this.reasoning.indexOf(power_user.reasoning.suffix));
-            this.#parsingReasoningMesStartIndex =
-                parseTarget.indexOf(power_user.reasoning.suffix) + power_user.reasoning.suffix.length;
+        const suffixIndex = this.reasoning.toLowerCase().indexOf(suffix.toLowerCase());
+        if (suffixIndex !== -1) {
+            this.reasoning = this.reasoning.slice(0, suffixIndex);
+            this.#parsingReasoningMesStartIndex = prefix.length + suffixIndex + suffix.length;
             message.mes = trimSpaces(parseTarget.slice(this.#parsingReasoningMesStartIndex));
             this.#isParsingReasoning = false;
         }
@@ -739,8 +737,6 @@ export class PromptReasoning {
 
         /** @type {number} */
         this.counter = 0;
-        /** @type {number} */
-        this.prefixLength = -1;
         /** @type {string} */
         this.prefixReasoning = '';
         /** @type {string} */
@@ -790,41 +786,15 @@ export class PromptReasoning {
         const separator = substituteParams(power_user.reasoning.separator || '');
         const suffix = substituteParams(power_user.reasoning.suffix || '');
 
-        // Combine parts with reasoning only
-        if (isPrefix && !content) {
-            const formattedReasoning = `${prefix}${reasoning}`;
-            if (isPrefix) {
-                this.prefixReasoning = reasoning;
-                this.prefixReasoningFormatted = formattedReasoning;
-                this.prefixLength = formattedReasoning.length;
-                this.prefixDuration = duration;
-                this.prefixIncomplete = true;
-            }
-            return formattedReasoning;
-        }
-
-        // Combine parts with reasoning and content
-        const formattedReasoning = `${prefix}${reasoning}${suffix}${separator}`;
+        const incomplete = isPrefix && !content;
+        const formattedReasoning = incomplete ? prefix + reasoning : prefix + reasoning + suffix + separator;
         if (isPrefix) {
             this.prefixReasoning = reasoning;
             this.prefixReasoningFormatted = formattedReasoning;
-            this.prefixLength = formattedReasoning.length;
             this.prefixDuration = duration;
-            this.prefixIncomplete = false;
+            this.prefixIncomplete = incomplete;
         }
-        return `${formattedReasoning}${content}`;
-    }
-
-    /**
-     * Removes the reasoning prefix from the content.
-     * @param {string} content Content with the reasoning prefix
-     * @returns {string} Content without the reasoning prefix
-     */
-    removePrefix(content) {
-        if (this.prefixLength > 0) {
-            return content.slice(this.prefixLength);
-        }
-        return content;
+        return incomplete ? formattedReasoning : formattedReasoning + content;
     }
 }
 
@@ -1388,7 +1358,7 @@ function setReasoningEventHandlers() {
         }
         updateReasoningFromValue(message, newReasoning);
         await saveChatConditional();
-        updateMessageBlock(messageId, message);
+        updateMessageBlock(messageId, message, { rerenderMessage: !messageBlock.find('.edit_textarea').length });
         closeReasoningDetailsWithoutContent(messageBlock);
 
         messageBlock.find('.mes_edit_done:visible').trigger('click');
@@ -1461,7 +1431,7 @@ function setReasoningEventHandlers() {
         delete message.extra.reasoning_type;
         delete message.extra.reasoning_duration;
         await saveChatConditional();
-        updateMessageBlock(messageId, message);
+        updateMessageBlock(messageId, message, { rerenderMessage: !messageBlock.find('.edit_textarea').length });
         const textarea = messageBlock.find('.reasoning_edit_textarea');
         textarea.remove();
         await eventSource.emit(event_types.MESSAGE_REASONING_DELETED, messageId);
@@ -1543,7 +1513,7 @@ export function parseReasoningFromString(str, { strict = true } = {}, template =
     try {
         const regex = new RegExp(
             `${strict ? '^\\s*?' : ''}${escapeRegex(template.prefix)}(.*?)${escapeRegex(template.suffix)}`,
-            's',
+            'is',
         );
 
         let didReplace = false;

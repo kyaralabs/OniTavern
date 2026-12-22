@@ -40,7 +40,7 @@ describe('the settings', () => {
         expect(JSON.parse(got.json.settings)).toBeTypeOf('object');
         expect(got.json).not.toHaveProperty('movingUIPresets');
         expect(got.json.openai_setting_names).toEqual(['Golden Preset', 'Legacy 1.9']);
-        expect(got.json.world_names).toEqual(['Lumen Atlas', 'Old Atlas', 'Shouting']);
+        expect(got.json.world_names).toEqual(['Harbour Rules', 'Lumen Atlas', 'Old Atlas', 'Shouting']);
         expect(got.headers['content-type']).toEqual(['application/json; charset=utf-8']);
         await visitor.same({ method: 'POST', path: '/api/settings/get' }, 200);
     });

@@ -73,6 +73,15 @@ describe('an upload with no name', () => {
         expect(read(kept)).toEqual(pictures[0]);
     });
 
+    test('the returned URL opens and deletes a picture even when the name contains # and %', async () => {
+        const url = await upload(pictures[0], 'Mira #1 100%');
+        expect(url).toContain('/Mira %231 100%25/');
+        const response = await fetch(server.url + url, { headers: { Cookie: api.cookie } });
+        expect(Buffer.from(await response.arrayBuffer())).toEqual(pictures[0]);
+        expect((await api.post('/api/images/delete', { path: url })).status).toBe(200);
+        expect(fs.existsSync(path.join(userDir, decodeURIComponent(url)))).toBe(false);
+    });
+
     test('takes a later time than a file that has the time already', async () => {
         const folder = path.join(userDir, 'user', 'images', 'Taken');
         fs.mkdirSync(folder, { recursive: true });

@@ -6,7 +6,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
 
 import { SETTINGS_FILE } from '../constants.ts';
-import { getConfigValue } from '../util.ts';
+import { getConfigValue, tryParse } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
@@ -182,11 +182,9 @@ router.post('/restore-snapshot', validateFileName('name'), (c) => {
         if (!fs.statSync(snapshotPath).isFile()) {
             return send(c, { error: 'The snapshot is not a file' }, 400);
         }
-        const snapshot = fs.readFileSync(snapshotPath);
-        try {
-            JSON.parse(snapshot.toString('utf8'));
-        } catch {
-            return send(c, { error: 'The snapshot is not valid JSON' }, 400);
+        const snapshot = fs.readFileSync(snapshotPath, 'utf8').replace(/^\uFEFF/, '');
+        if (!_.isPlainObject(tryParse(snapshot))) {
+            return send(c, { error: 'The snapshot is not a valid settings file.' }, 400);
         }
 
         writeFileAtomicSync(path.join(getUser(c).directories.root, SETTINGS_FILE), snapshot);

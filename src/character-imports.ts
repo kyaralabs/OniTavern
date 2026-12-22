@@ -17,12 +17,20 @@ import type { Visitor } from './routing.ts';
 import type { UserDirectoryList } from './users.ts';
 import { clientRelativePath, getUniqueName, humanizedDateTime, sanitizeSafeCharacterReplacements } from './util.ts';
 
+/** JSON and YAML carry no picture. On replacement, edit the card in the existing picture. */
+async function writeTextCard(card: Character, name: string, user: Visitor, preservedFileName?: string) {
+    const fileName = preservedFileName || (await getPngName(name, user.directories));
+    const avatar = `${fileName}.png`;
+    const image = preservedFileName ? path.join(user.directories.characters, avatar) : DEFAULT_AVATAR_PATH;
+    await writeCharacterData(image, JSON.stringify(card), avatar, user, { stored: !!preservedFileName });
+    return fileName;
+}
+
 async function importFromYaml(uploadPath: string, user: Visitor, preservedFileName?: string) {
     const fileText = fs.readFileSync(uploadPath, 'utf8');
     const yamlData: { name: string; context?: string; greeting?: string } = yaml.parse(fileText);
     console.info('Importing from YAML');
     yamlData.name = sanitize(yamlData.name);
-    const fileName = preservedFileName || (await getPngName(yamlData.name, user.directories));
     const char = convertToV2(
         {
             name: yamlData.name,
@@ -41,8 +49,7 @@ async function importFromYaml(uploadPath: string, user: Visitor, preservedFileNa
         },
         user.directories,
     );
-    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(char), `${fileName}.png`, user);
-    return fileName;
+    return writeTextCard(char, yamlData.name, user, preservedFileName);
 }
 
 async function importFromCharX(uploadPath: string, user: Visitor, preservedFileName?: string) {
@@ -188,8 +195,6 @@ function cleanName(card: Character) {
 
 async function importFromJson(uploadPath: string, user: Visitor, preservedFileName?: string) {
     const card: ImportedCard = JSON.parse(fs.readFileSync(uploadPath, 'utf8'));
-    let pngName: string;
-    let converted: Character;
 
     if (card.spec !== undefined) {
         console.info(`Importing from ${card.spec} json`);
@@ -197,21 +202,16 @@ async function importFromJson(uploadPath: string, user: Visitor, preservedFileNa
         unsetPrivateFields(card);
         const v2 = readFromV2(cleanName(card));
         v2.create_date = new Date().toISOString();
-        pngName = preservedFileName || (await getPngName(v2.name, user.directories));
-        converted = v2;
-    } else {
-        const gradio = card.name === undefined;
-        const rawName = gradio ? card.char_name : card.name;
-        if (rawName === undefined) return '';
-        console.info(gradio ? 'Importing from gradio json' : 'Importing from v1 json');
-        const name = sanitize(rawName);
-        cleanCreatorNotes(card);
-        pngName = preservedFileName || (await getPngName(name, user.directories));
-        converted = legacyCard(card, name, user.directories, gradio);
+        return writeTextCard(v2, v2.name, user, preservedFileName);
     }
 
-    await writeCharacterData(DEFAULT_AVATAR_PATH, JSON.stringify(converted), `${pngName}.png`, user);
-    return pngName;
+    const gradio = card.name === undefined;
+    const rawName = gradio ? card.char_name : card.name;
+    if (rawName === undefined) return '';
+    console.info(gradio ? 'Importing from gradio json' : 'Importing from v1 json');
+    const name = sanitize(rawName);
+    cleanCreatorNotes(card);
+    return writeTextCard(legacyCard(card, name, user.directories, gradio), name, user, preservedFileName);
 }
 
 async function importFromPng(uploadPath: string, user: Visitor, preservedFileName?: string) {

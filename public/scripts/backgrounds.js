@@ -283,7 +283,19 @@ async function forceSetBackground(backgroundInfo) {
 }
 
 async function onChatChanged() {
-    const lockedUrl = chat_metadata[BG_METADATA_KEY];
+    let lockedUrl = chat_metadata[BG_METADATA_KEY];
+    const backgrounds = chat_metadata[LIST_METADATA_KEY];
+    if (lockedUrl && Array.isArray(backgrounds) && !isCustomBackgroundUrl(lockedUrl)) {
+        // Old locks escaped the whole raw path. Use the same escapes as image uploads
+        // for the lock and gallery, leaving spaces and Unicode intact for file operations.
+        const index = backgrounds.findIndex((bg) => `url("${encodeURI(bg)}")` === lockedUrl);
+        if (index >= 0) {
+            const path = backgrounds[index].replace(/[%#?\\]/g, encodeURIComponent);
+            backgrounds[index] = path;
+            lockedUrl = generateUrlParameter(path, true);
+            chat_metadata[BG_METADATA_KEY] = lockedUrl;
+        }
+    }
 
     $('#bg1').css('background-image', lockedUrl || background_settings.url);
 
@@ -1463,7 +1475,7 @@ function getUrlParameter(block) {
 }
 
 function generateUrlParameter(bg, isCustom) {
-    return isCustom ? `url("${encodeURI(bg)}")` : `url("${getBackgroundPath(bg)}")`;
+    return `url("${isCustom ? bg : getBackgroundPath(bg)}")`;
 }
 
 function isAnimatedBackgroundExtension(fileName) {

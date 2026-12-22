@@ -40,6 +40,7 @@ import {
     getFileText,
     getSanitizedFilename,
     isOdd,
+    isFalseBoolean,
     isTrueBoolean,
     showRequestError,
     shuffle,
@@ -154,6 +155,7 @@ export const power_user = {
     border_color: `${getComputedStyle(document.documentElement).getPropertyValue('--SmartThemeBorderColor').trim()}`,
 
     custom_css: '',
+    custom_css_enabled: true,
 
     waifuMode: false,
     noShadows: false,
@@ -655,15 +657,21 @@ function applyThemeColor(type) {
 
 function applyCustomCSS() {
     $('#customCSS').val(power_user.custom_css);
-    var styleId = 'custom-style';
-    var style = document.getElementById(styleId);
+    const enabled = power_user.custom_css_enabled !== false;
+    $('#customCSSEnabled').prop('checked', enabled);
+    let style = document.getElementById('custom-style');
     if (!style) {
         style = document.createElement('style');
-        style.setAttribute('type', 'text/css');
-        style.setAttribute('id', styleId);
+        style.id = 'custom-style';
         document.head.appendChild(style);
     }
-    style.innerHTML = power_user.custom_css;
+    style.textContent = enabled ? power_user.custom_css : '';
+}
+
+function setCustomCssEnabled(enabled) {
+    power_user.custom_css_enabled = enabled;
+    applyCustomCSS();
+    saveSettingsDebounced();
 }
 
 function applyBlurStrength() {
@@ -2198,6 +2206,35 @@ jQuery(() => {
         switchWaifuMode();
         saveSettingsDebounced();
     });
+
+    $('#customCSSEnabled').on('input', function () {
+        setCustomCssEnabled(!!$(this).prop('checked'));
+    });
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'custom-css',
+            callback: (_, value) => {
+                const state = String(value ?? '')
+                    .trim()
+                    .toLowerCase();
+                if (state === 'toggle') setCustomCssEnabled(power_user.custom_css_enabled === false);
+                else if (isTrueBoolean(state)) setCustomCssEnabled(true);
+                else if (isFalseBoolean(state)) setCustomCssEnabled(false);
+                return String(power_user.custom_css_enabled !== false);
+            },
+            returns: 'whether Custom CSS is enabled',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'on, off or toggle',
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    enumProvider: commonEnumProviders.boolean('onOffToggle'),
+                }),
+            ],
+            helpString:
+                'Turns Custom CSS on or off without changing the saved text. With no argument, returns the current state.',
+        }),
+    );
 
     $('#customCSS').on('input', () => {
         power_user.custom_css = String($('#customCSS').val());

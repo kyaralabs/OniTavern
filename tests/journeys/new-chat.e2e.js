@@ -107,3 +107,46 @@ test('saves on either side of a rename leave only the latest edit under the new 
     expect(chats.map((chat) => chat.file)).toEqual(['Later.jsonl']);
     expect(chats[0].messages[1].mes).toBe('Edited during the rename');
 });
+
+test('a late chat load cannot replace a newer chat or redirect its edits', async ({ page, server }) => {
+    const [original] = savedChats(server);
+    const late = Promise.withResolvers();
+    await page.route('**/api/chats/get', async (route) => {
+        if (route.request().postDataJSON().file_name === 'Other') return route.continue();
+        await late.promise;
+        await route.continue();
+    });
+
+    const loading = page.waitForRequest('**/api/chats/get');
+    const first = page.evaluate(async () => {
+        const { getCurrentChatId, openCharacterChat } = await import('/script.js');
+        await openCharacterChat(getCurrentChatId());
+    });
+    const pending = await loading;
+    const loadingId = pending.postDataJSON().file_name;
+    await page.evaluate(async (id) => {
+        const { localforage } = await import('/lib.js');
+        await localforage.createInstance({ name: 'SillyTavern_Prompts' }).setItem(id, [{ mesId: 1 }]);
+    }, loadingId);
+    const saved = await page.evaluate(async () => {
+        const { openCharacterChat, saveChatConditional } = await import('/script.js');
+        const incompleteSave = await saveChatConditional();
+        await openCharacterChat('Other');
+        return incompleteSave;
+    });
+    late.resolve(undefined);
+    await first;
+
+    expect(saved).toBe(false);
+    const stored = await page.evaluate(async (id) => {
+        const { localforage } = await import('/lib.js');
+        return localforage.createInstance({ name: 'SillyTavern_Prompts' }).getItem(id);
+    }, loadingId);
+    expect(stored).toEqual([{ mesId: 1 }]);
+    await expect(messages(page)).toHaveCount(1);
+    await sendMessage(page, 'New conversation.');
+    await expect
+        .poll(() => savedChats(server).find((chat) => chat.file === 'Other.jsonl')?.messages[1]?.mes)
+        .toBe('New conversation.');
+    expect(savedChats(server).find((chat) => chat.file === original.file)).toEqual(original);
+});

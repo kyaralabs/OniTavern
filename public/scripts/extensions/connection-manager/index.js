@@ -419,6 +419,8 @@ async function applyConnectionProfile(profile) {
                 continue;
             }
             const args = getNamedArguments(allowEmpty ? { force: 'true' } : {});
+            // Reloading the chat can itself trigger profile selection.
+            if (command === 'regex-preset') args.await = 'false';
             await SlashCommandParser.commands[command].callback(args, argument);
         } catch (error) {
             console.error(`Failed to execute command: ${command} ${argument}`, error);

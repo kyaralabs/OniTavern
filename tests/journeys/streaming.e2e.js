@@ -112,6 +112,68 @@ test('stopping a streamed reply keeps the part received, and ends the request', 
         ]);
 });
 
+test('Stop keeps partial text without executing a tool received before the stream ended', async ({
+    page,
+    mock,
+    server,
+}) => {
+    await page.evaluate(async () => {
+        const { ToolManager } = await import('/scripts/tool-calling.js');
+        const { oai_settings } = await import('/scripts/openai.js');
+        oai_settings.function_calling = true;
+        const { eventSource, event_types } = await import('/script.js');
+        eventSource.once(event_types.STREAM_TOKEN_RECEIVED, (text) => (document.body.dataset.token = text));
+        ToolManager.registerFunctionTool({
+            name: 'lookup',
+            displayName: 'Lookup',
+            description: 'Look up a book',
+            parameters: { type: 'object', properties: {} },
+            action: () => (document.body.dataset.called = 'yes'),
+        });
+    });
+    mock.chatHandler = (_, res) => {
+        const delta = {
+            content: 'Partial.',
+            tool_calls: [{ index: 0, id: 'id', type: 'function', function: { name: 'lookup', arguments: '{}' } }],
+        };
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta }] }) + '\n\n');
+    };
+    await sendMessage(page, 'Look up a book.');
+    await expect(page.locator('body')).toHaveAttribute('data-token', 'Partial.');
+    await page.locator('#mes_stop').click();
+    await expect(page.locator('body')).not.toHaveAttribute('data-called');
+    await waitForIdle(page);
+    await expect.poll(() => saved(server)?.at(-1)?.mes).toBe('Partial.');
+    await expect(page.locator('body')).not.toHaveAttribute('data-called');
+    expect(mock.generations).toHaveLength(1);
+});
+
+for (const stream of [false, true]) {
+    test(`Continue leaves the edited prefix intact (stream = ${stream})`, async ({ page, mock, server }) => {
+        replyInTurn(mock, ['Rest now.', 'Drink your tea.']);
+        await sendMessage(page, 'Thanks.');
+        await expect(lastMessage(page).locator('.mes_text')).toHaveText('Rest now.');
+        await waitForIdle(page);
+        const edited = await page.evaluate(async (stream) => {
+            const { oai_settings } = await import('/scripts/openai.js');
+            oai_settings.stream_openai = stream;
+            const { power_user } = await import('/scripts/power-user.js');
+            power_user.auto_swipe = true;
+            power_user.auto_swipe_minimum_length = 20;
+            const context = window.SillyTavern.getContext();
+            const message = context.chat.at(-1);
+            message.mes = `Rest now.\n${context.name1}: Already?`;
+            context.updateMessageBlock(context.chat.length - 1, message);
+            await context.saveChat();
+            return message.mes;
+        }, stream);
+        await chooseOption(page, 'Continue');
+        await expect.poll(() => saved(server)?.at(-1)?.mes).toBe(edited + ' Drink your tea.');
+        expect(mock.generations.at(-1).body.stream).toBe(stream);
+    });
+}
+
 test('continuing a translated reply keeps the translation of unchanged reasoning', async ({ page, mock }) => {
     replyInTurn(mock, ['Rest now.', 'Drink your tea.']);
     await sendMessage(page, 'Thanks.');
@@ -159,4 +221,29 @@ test('continuing a translated reply keeps the translation of unchanged reasoning
     expect(extra.reasoning).toBe('Offer comfort.');
     expect(extra.reasoning_duration).toBe(1234);
     expect(extra.reasoning_display_text).toBe('La rassurer.');
+});
+
+test('a swipe can stream while the previous reply finishes saving', async ({ page, server, mock }) => {
+    const save = Promise.withResolvers();
+    const waiting = Promise.withResolvers();
+    await page.route('**/api/chats/save', async (route) => {
+        if (route.request().postDataJSON().chat.at(-1).mes === 'First.') {
+            waiting.resolve(undefined);
+            await save.promise;
+        }
+        await route.continue();
+    });
+    replyInTurn(mock, ['First.']);
+    await sendMessage(page, 'Where?');
+    await waiting.promise;
+    const { opened } = holdStream(mock);
+    await lastMessage(page).locator('.swipe_right').click();
+    const second = await opened;
+    save.resolve(undefined);
+    await page.waitForFunction(async () => (await import('/script.js')).pendingChatSaves === 0);
+    second.send('Second.');
+    second.end();
+    await expect(lastMessage(page).locator('.mes_text')).toHaveText('Second.');
+    await waitForIdle(page);
+    await expect.poll(() => saved(server)?.at(-1)?.swipes).toEqual(['First.', 'Second.']);
 });

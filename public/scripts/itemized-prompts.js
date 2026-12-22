@@ -1,5 +1,6 @@
 import { DiffMatchPatch, DOMPurify, localforage } from '../lib.js';
 import { getMaxPromptTokens, chat, event_types, eventSource, getCurrentChatId, reloadCurrentChat } from '../script.js';
+import { chatOpenId } from './chat-save.js';
 import { t } from './i18n.js';
 
 import { Popup, POPUP_TYPE } from './popup.js';
@@ -14,41 +15,44 @@ let priorPromptArrayItemForRawPromptDisplay;
 
 const promptStorage = localforage.createInstance({ name: 'SillyTavern_Prompts' });
 export let itemizedPrompts = [];
+let promptChatId;
+
+export function renameItemizedPrompts(oldId, newId) {
+    if (promptChatId === oldId) promptChatId = newId;
+}
+
+export function unloadItemizedPrompts() {
+    const saving = saveItemizedPrompts();
+    itemizedPrompts = [];
+    promptChatId = undefined;
+    return saving;
+}
 
 /**
  * Gets the itemized prompts for a chat.
  * @param {string} chatId Chat ID to load
  */
 export async function loadItemizedPrompts(chatId) {
+    const openId = chatOpenId;
     try {
-        if (!chatId) {
-            itemizedPrompts = [];
-            return;
-        }
-
-        itemizedPrompts = await promptStorage.getItem(chatId);
-
-        if (!itemizedPrompts) {
-            itemizedPrompts = [];
-        }
-
-        await eventSource.emit(event_types.ITEMIZED_PROMPTS_LOADED, { chatId: chatId });
+        if (!chatId) return;
+        const prompts = await promptStorage.getItem(chatId);
+        if (openId !== chatOpenId) return;
+        promptChatId = chatId;
+        itemizedPrompts = prompts ?? [];
+        await eventSource.emit(event_types.ITEMIZED_PROMPTS_LOADED, { chatId });
     } catch {
         console.log('Error loading itemized prompts for chat', chatId);
-        itemizedPrompts = [];
     }
 }
 
 /**
- * Saves the itemized prompts for a chat.
- * @param {string} chatId Chat ID to save itemized prompts for
+ * Save under the loaded name, even if a different chat is already selected.
+ * @param {string} [chatId] Destination for an explicit bookmark or branch copy.
  */
-export async function saveItemizedPrompts(chatId) {
+export async function saveItemizedPrompts(chatId = promptChatId) {
     try {
-        if (!chatId) {
-            return;
-        }
-
+        if (!chatId || !promptChatId) return;
         await promptStorage.setItem(chatId, itemizedPrompts);
         await eventSource.emit(event_types.ITEMIZED_PROMPTS_SAVED, { chatId: chatId });
     } catch {

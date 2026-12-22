@@ -1,0 +1,57 @@
+{
+    "entries": {
+        "0": {
+            "uid": 0,
+            "key": [
+                "harbour"
+            ],
+            "keysecondary": [],
+            "comment": "",
+            "content": "Ivy can read this map.",
+            "constant": true,
+            "order": 10,
+            "characterFilter": [
+                {
+                    "type": "character",
+                    "name": "Mira",
+                    "state": "oneOf"
+                },
+                {
+                    "type": "tag",
+                    "name": "1735689600123",
+                    "state": "oneOf"
+                },
+                {
+                    "type": "persona",
+                    "name": "persona-ivy.png",
+                    "state": "required"
+                },
+                {
+                    "type": "character",
+                    "name": "Missing sailor",
+                    "state": "excluded"
+                }
+            ]
+        },
+        "1": {
+            "uid": 1,
+            "key": [],
+            "keysecondary": [],
+            "content": "Only the watch knows this signal.",
+            "constant": true,
+            "order": 20,
+            "position": 0,
+            "characterFilter": {
+                "names": [
+                    "Mira",
+                    "Cora"
+                ],
+                "tags": [
+                    "1735689600123",
+                    "missing"
+                ],
+                "isExclude": false
+            }
+        }
+    }
+}

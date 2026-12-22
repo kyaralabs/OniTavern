@@ -20,12 +20,14 @@ async function scan(
         chat = ['port'],
         settings = {},
         rolls = [],
+        forced = new Map(),
         metadata = {},
         getMetadata = () => metadata,
         books = { data: {} },
         dry = false,
         onScanDone = undefined,
         extensionPrompts = {},
+        scanContext = {},
         globalScanData = undefined,
     } = {},
 ) {
@@ -47,17 +49,20 @@ async function scan(
     const prompt = await activateWorldInfo({
         chat,
         maxContext: 1000,
+        forced,
         isDryRun: dry,
         globalScanData,
         settings: { depth: 1, budget: 25, ...settings },
         getSortedEntries: () => loadWorldInfoEntries(source),
         getMetadata,
-        getCharaFilename: () => 'Mira',
         getScanContext: () => ({
             extensionPrompts,
             systemRole: 0,
-            getCharacterTags: () => ['crew'],
+            persona: 'ivy.png',
+            character: 'Mira',
+            tags: ['crew'],
             updateAuthorsNote: () => {},
+            ...scanContext,
         }),
         getExtensionPromptByName: async (name) => {
             calls.push('inject ' + name);
@@ -131,6 +136,50 @@ test('entry overrides, regex, scan depth and character filters', async () => {
         },
     );
     expect(activated).toEqual(['1', '2', '3', '4', '7', '10', '11']);
+});
+
+test('character filters combine alternatives, requirements and exclusions without rewriting old include lists', async () => {
+    const character = { type: 'character', name: 'Mira', state: 'oneOf' };
+    const tag = { type: 'tag', name: 'crew', state: 'required' };
+    const persona = { type: 'persona', name: 'ivy.png', state: 'required' };
+    const { activated, prompt } = await scan([
+        { characterFilter: [character, tag, persona], position: undefined },
+        { characterFilter: [tag, { ...persona, state: 'excluded' }] },
+        { characterFilter: [character, { ...persona, name: 'other.png' }] },
+        { characterFilter: [{ ...character, name: 'Bram' }, tag] },
+        {
+            characterFilter: [
+                { ...character, name: 'Bram' },
+                { ...tag, state: 'oneOf' },
+            ],
+        },
+        { characterFilter: { names: ['Mira', 'Bram'], tags: ['crew', 'other'] } },
+        { characterFilter: { names: ['Bram'], tags: ['crew'] } },
+        { characterFilter: [{ type: 'persona', name: 'ivy.png', exclude: true }] },
+    ]);
+    expect(activated).toEqual(['0', '4', '5']);
+    expect(prompt.worldInfoBefore).toBe('5\n4\n0');
+});
+
+test('legacy filters skip unavailable tags in a neutral chat but check an empty tag list', async () => {
+    const entries = [
+        { characterFilter: { tags: ['crew'] } },
+        { characterFilter: { tags: ['crew'], isExclude: true } },
+        { characterFilter: { names: ['Mira'], tags: ['crew'] } },
+        { characterFilter: [{ type: 'tag', name: 'crew', state: 'required' }] },
+    ];
+    const neutral = await scan(entries, { scanContext: { character: undefined, tags: undefined } });
+    expect(neutral.activated).toEqual(['0', '1']);
+    const untagged = await scan(entries, { scanContext: { tags: [] } });
+    expect(untagged.activated).toEqual(['1']);
+});
+
+test('externally activated content competes for the budget at its original priority', async () => {
+    const external = { ...book([{}])[0], uid: 1, world: 'atlas', content: 'B' };
+    const entries = [{ order: 20, content: 'A' }, { key: [] }];
+    const forced = () => new Map([['atlas.1', external]]);
+    expect((await scan(entries, { forced: forced() })).activated).toEqual(['A', 'B']);
+    expect((await scan(entries, { forced: forced(), settings: { budgetCap: 4 } })).activated).toEqual(['A']);
 });
 
 test('recursion excludes blocked matches, skips prevented text and observes the step limit', async () => {

@@ -19,11 +19,12 @@ import {
     humanizedDateTime,
     tryParse,
     generateTimestamp,
+    copyBackup,
+    listBackupFiles,
     removeOldBackups,
     formatBytes,
     tryWriteFileSync,
     safeReadFileSync,
-    tryReadFileSync,
     tryDeleteFile,
     readFirstLine,
     isPathUnderParent,
@@ -56,25 +57,25 @@ export function getBackupKey(name: string) {
 /**
  * Saves a chat to the backups directory.
  */
-function backupChat(directory: string, name: string, data: string) {
+function backupChat(directory: string, name: string, data: ChatSource) {
     try {
         if (!isBackupEnabled) {
             return;
         }
-        if (!fs.existsSync(directory)) {
-            console.error(`The chat couldn't be backed up because no directory exists at ${directory}!`);
-        }
         name = getBackupKey(name);
 
-        const prefix = `${CHAT_BACKUPS_PREFIX}${name}_`;
-        const backupFile = path.join(directory, `${prefix}${generateTimestamp()}.jsonl`);
+        const backupPrefix = typeof data === 'string' ? CHAT_BACKUPS_PREFIX : 'chat_pre_overwrite_';
+        const prefix = `${backupPrefix}${name}_`;
+        const suffix = /^(\d{8}-\d{6})(?:-(\d+))?\.jsonl$/;
 
-        tryWriteFileSync(backupFile, data);
-        removeOldBackups(directory, prefix);
-        if (maxTotalChatBackups < 0) {
-            return;
+        if (typeof data === 'string') {
+            tryWriteFileSync(path.join(directory, `${prefix}${generateTimestamp()}.jsonl`), data);
+        } else {
+            fs.mkdirSync(directory, { recursive: true });
+            copyBackup(data.path, directory, prefix, listBackupFiles(directory, prefix, suffix));
         }
-        removeOldBackups(directory, CHAT_BACKUPS_PREFIX, maxTotalChatBackups);
+        removeOldBackups(directory, prefix, suffix);
+        removeOldBackups(directory, backupPrefix, /_(\d{8}-\d{6})(?:-(\d+))?\.jsonl$/, maxTotalChatBackups);
     } catch (err) {
         console.error(`Could not backup chat for ${name}`, err);
     }
@@ -114,24 +115,6 @@ process.on('exit', () => {
     }
 });
 
-/**
- * Checks if the chat being saved has the same integrity as the one being loaded.
- */
-async function checkChatIntegrity(filePath: string, integritySlug: unknown) {
-    // If the chat file doesn't exist, assume it's intact
-    if (!fs.existsSync(filePath)) {
-        return true;
-    }
-
-    // If the chat file is empty, there is nothing that could be lost by overwriting it
-    if (fs.statSync(filePath).size === 0) {
-        return true;
-    }
-
-    // Parse the first line of the chat file as JSON. Strip a UTF-8 BOM an external editor may have added.
-    return checkHeaderIntegrity(filePath, await readFirstLine(filePath), integritySlug);
-}
-
 function checkHeaderIntegrity(filePath: string, firstLine: string, integritySlug: unknown) {
     const jsonData = tryParse<ChatRecord>(firstLine.replace(/^\uFEFF/, ''));
 
@@ -170,7 +153,7 @@ type ChatRecord = {
     extra?: { display_text?: string };
 };
 
-type ImportedChat = string | { path: string };
+type ChatSource = string | { path: string };
 type ChatFile = { pngFile?: string; groupId?: GroupFile['id']; filePath: string; mtime: number };
 type ChatOwner = { avatar?: string; group?: GroupFile['id'] };
 type ChatMatchFunction = (lines: string[]) => boolean;
@@ -344,15 +327,30 @@ export async function trySaveChat(
         }
         if (
             current &&
-            chatIntegritySlug &&
+            doIntegrityCheck &&
             !checkHeaderIntegrity(filePath, current.split('\n', 1)[0], chatIntegritySlug)
         ) {
             throw new IntegrityMismatchError('Chat integrity check failed');
         }
-    } else if (chatIntegritySlug && !(await checkChatIntegrity(filePath, chatIntegritySlug))) {
-        throw new IntegrityMismatchError(
-            `Chat integrity check failed for "${filePath}". The expected integrity slug was "${chatIntegritySlug}".`,
-        );
+    } else if (doIntegrityCheck) {
+        // A legacy save reads just the header. Another save may replace the file while it is open.
+        const before = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
+        if (before?.size) {
+            const header = await readFirstLine(filePath);
+            const after = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
+            if (
+                before.ino !== after?.ino ||
+                before.ctimeNs !== after.ctimeNs ||
+                before.size !== after.size ||
+                !checkHeaderIntegrity(filePath, header, chatIntegritySlug)
+            ) {
+                throw new IntegrityMismatchError(`Chat integrity check failed for "${filePath}".`);
+            }
+        }
+    }
+    if (skipIntegrityCheck && isBackupEnabled && fs.statSync(filePath, { throwIfNoEntry: false })?.size) {
+        // Bypass the throttle and keep the prior version separate from the backup of the new one.
+        backupChat(backupDirectory, cardName, { path: filePath });
     }
     tryWriteFileSync(filePath, jsonlData);
     getBackupFunction(handle, cardName)(backupDirectory, cardName, jsonlData);
@@ -460,24 +458,20 @@ router.post('/patch', validateAvatarUrl, (c) => {
     return send(c, { ok: true });
 });
 
-/** A guarded save needs every record. Keep the legacy best-effort read for other callers. */
+/** Dropping even one unreadable row loses it on the next save. */
 function getChatData(c: Context, chatFilePath: string) {
-    const guarded = c.req.header(revisionHeader) === '1';
-    const chatJSON = guarded ? safeReadFileSync(chatFilePath) : tryReadFileSync(chatFilePath);
-    if (guarded) {
-        const rows = (chatJSON ?? '')
-            .replace(/^\uFEFF/, '')
-            .split('\n')
-            .filter((line) => line.trim())
-            .map((line) => JSON.parse(line));
-        c.header(revisionHeader, revision(chatJSON));
-        return rows;
-    }
-    if (!chatJSON) {
-        console.warn(`File not found: ${chatFilePath}. The chat does not exist or is empty.`);
-        return [];
-    }
-    return chatJSON.split('\n').map(tryParse).filter(Boolean);
+    const chatJSON = safeReadFileSync(chatFilePath);
+    const rows = (chatJSON ?? '')
+        .replace(/^\uFEFF/, '')
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => {
+            const row: unknown = JSON.parse(line);
+            if (!_.isPlainObject(row)) throw new Error('Invalid chat record');
+            return row;
+        });
+    if (c.req.header(revisionHeader) === '1') c.header(revisionHeader, revision(chatJSON));
+    return rows;
 }
 
 router.post('/get', validateAvatarUrl, (c) => {
@@ -491,8 +485,7 @@ router.post('/get', validateAvatarUrl, (c) => {
         }
         if (!fs.existsSync(directoryPath)) {
             fs.mkdirSync(directoryPath);
-            if (c.req.header(revisionHeader) === '1') c.header(revisionHeader, 'new');
-            return send(c, {});
+            if (c.req.header(revisionHeader) !== '1') return send(c, {});
         }
 
         if (!body.file_name) {
@@ -505,8 +498,7 @@ router.post('/get', validateAvatarUrl, (c) => {
         return send(c, getChatData(c, chatFilePath));
     } catch (error) {
         console.error(error);
-        if (c.req.header(revisionHeader) === '1') return sendStatus(c, 500);
-        return send(c, {});
+        return sendStatus(c, 500);
     }
 });
 
@@ -629,7 +621,7 @@ router.post('/export', validateAvatarUrl, async (c) => {
  * @param chats Converted JSONL or the original upload to copy byte for byte
  * @param characterName Omitted for group chats
  */
-function saveImportedChats(directory: string, chats: ImportedChat[], characterName?: string) {
+function saveImportedChats(directory: string, chats: ChatSource[], characterName?: string) {
     let time = Date.now();
     return chats.map((chat) => {
         let file;
@@ -679,7 +671,7 @@ router.post('/import', validateAvatarUrl, (c) => {
 
     try {
         const data = fs.readFileSync(upload.path, 'utf8');
-        let chats: ImportedChat[];
+        let chats: ChatSource[];
 
         if (format === 'json') {
             const imported = importJsonChats(data, userName, characterName);

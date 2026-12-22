@@ -158,6 +158,13 @@ html {
     -webkit-perspective: 1000;
 }
 
+/* The root layer used for Chromium flicker breaks transparent backdrops in Firefox 157+. */
+@supports (-moz-appearance: none) {
+    html {
+        -webkit-transform: none;
+    }
+}
+
 body {
     margin: 0;
     padding: 0;

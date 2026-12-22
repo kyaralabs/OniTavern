@@ -18,10 +18,20 @@
                 {
                     "keys": ["lamp"],
                     "content": "The lamp burns whale oil.",
+                    "character_filter": [{ "type": "persona", "name": "ivy.png", "state": "required" }],
                     "extensions": {},
                     "enabled": true,
                     "insertion_order": 100,
                     "id": 1
+                },
+                {
+                    "keys": ["fog"],
+                    "content": "Sound the foghorn.",
+                    "character_filter": { "names": ["Marlow"], "tags": ["crew"], "isExclude": false },
+                    "extensions": {},
+                    "enabled": true,
+                    "insertion_order": 90,
+                    "id": 2
                 }
             ],
             "extensions": {}

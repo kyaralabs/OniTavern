@@ -106,7 +106,14 @@ test('an imported character can be chatted with, and exports as JSON and PNG wit
     const lorebook = path.join(server.userDir, 'worlds', "Marlow's logbook.json");
     await expect.poll(() => fs.existsSync(lorebook)).toBe(true);
     const entries = Object.values(JSON.parse(fs.readFileSync(lorebook, 'utf8')).entries);
-    expect(entries).toEqual([expect.objectContaining({ key: ['lamp'], content: 'The lamp burns whale oil.' })]);
+    const { name: bookName, entries: bookEntries } = CARD.data.character_book;
+    expect(entries).toMatchObject(
+        bookEntries.map((entry) => ({
+            key: entry.keys,
+            content: entry.content,
+            characterFilter: entry.character_filter,
+        })),
+    );
 
     // Importing the lorebook opens it in the World Info panel. The user goes back to the character panel.
     // The panels slide: wait until the World Info panel is open and the character panel closed.
@@ -128,7 +135,6 @@ test('an imported character can be chatted with, and exports as JSON and PNG wit
     expect(exported).toMatchObject({ spec: 'chara_card_v3', spec_version: '3.0' });
     expect(cardFields(exported.data)).toEqual(cardFields(CARD.data));
     expect(exported.data.extensions.world).toBe("Marlow's logbook");
-    const { name: bookName, entries: bookEntries } = CARD.data.character_book;
     expect(exported.data.character_book).toMatchObject({ name: bookName, entries: bookEntries });
 
     // Export as PNG: the same card, in the image.

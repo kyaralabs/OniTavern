@@ -162,7 +162,7 @@ describe('golden data', { shuffle: false }, () => {
         expect(parsedSettings.username).toBe('Ivy');
         expect(parsedSettings.main_api).toBe('textgenerationwebui');
         expect(Object.keys(parsedSettings.power_user.personas)).toEqual(['persona-ivy.png', 'persona-wren.png']);
-        expect(settings.world_names).toEqual(['Lumen Atlas', 'Old Atlas']);
+        expect(settings.world_names).toEqual(['Harbour Rules', 'Lumen Atlas', 'Old Atlas']);
         expect(settings.openai_setting_names).toEqual(['Golden Preset', 'Legacy 1.9']);
         expect(settings.quickReplyPresets.map((x) => x.name)).toEqual(['Golden Replies']);
 

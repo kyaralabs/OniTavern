@@ -226,3 +226,72 @@ test('continuing adds to the end of the last reply', async ({ page, server, mock
         .poll(() => saved(server))
         .toEqual([greeting, { user: true, mes: 'Thank you.' }, { user: false, mes: 'Rest now. Drink your tea.' }]);
 });
+
+test('tool results stay with the swipe that requested them', async ({ page, server, mock }) => {
+    await page.evaluate(async () => {
+        const { ToolManager } = await import('/scripts/tool-calling.js');
+        const { oai_settings } = await import('/scripts/openai.js');
+        oai_settings.function_calling = true;
+        ToolManager.registerFunctionTool({
+            name: 'weather',
+            displayName: 'weather',
+            description: 'Get the weather',
+            parameters: { type: 'object', properties: {} },
+            action: () => 'Sunny',
+        });
+    });
+
+    const tool = { index: 0, id: 'weather_call', type: 'function', function: { name: 'weather', arguments: '{}' } };
+    const replies = [{ content: 'Cloudy.' }, { content: '', tool_calls: [tool] }, { content: 'Sunny.' }];
+    mock.chatHandler = (_, res) => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ choices: [{ index: 0, message: replies.shift() }] }));
+    };
+    await sendMessage(page, 'How is the weather?');
+    const last = lastMessage(page);
+    await expect(last.locator('.mes_text')).toHaveText('Cloudy.');
+    await waitForIdle(page);
+    await last.locator('.swipe_right').click();
+    await expect(last.locator('.mes_text')).toHaveText('Sunny.');
+    await expect(last.locator('.mes_swipe_tool_calls summary')).toContainText('weather');
+    expect(mock.generations.at(-1).body.messages).toContainEqual(
+        expect.objectContaining({ role: 'tool', tool_call_id: tool.id }),
+    );
+    await expect.poll(() => saved(server)?.at(-1)?.swipes).toEqual(['Cloudy.', 'Sunny.']);
+    await last.locator('.swipe_left').click();
+    await expect(last.locator('.mes_text')).toHaveText('Cloudy.');
+    await expect(last.locator('.mes_swipe_tool_calls summary')).toHaveCount(0);
+});
+
+test('Stop during a tool releases sending and skips subsequent calls', async ({ page, mock }) => {
+    await page.evaluate(async () => {
+        const { ToolManager } = await import('/scripts/tool-calling.js');
+        const { oai_settings } = await import('/scripts/openai.js');
+        oai_settings.function_calling = true;
+        ToolManager.registerFunctionTool({
+            name: 'lookup',
+            displayName: 'Lookup',
+            description: 'Look up a book',
+            parameters: { type: 'object', properties: {} },
+            action: () => {
+                document.body.dataset.called = (document.body.dataset.called ?? '') + 'x';
+                return new Promise(() => {});
+            },
+        });
+    });
+    const tool_calls = ['a', 'b'].map((id) => ({
+        id,
+        type: 'function',
+        function: { name: 'lookup', arguments: '{}' },
+    }));
+    mock.chatHandler = (_, res) => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls } }] }));
+    };
+    await sendMessage(page, 'Look up a book.');
+    await expect(page.locator('body')).toHaveAttribute('data-called', 'x');
+    await page.locator('#mes_stop').click();
+    await waitForIdle(page);
+    await expect(page.locator('body')).toHaveAttribute('data-called', 'x');
+    expect(mock.generations).toHaveLength(1);
+});

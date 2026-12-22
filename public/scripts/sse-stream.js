@@ -14,14 +14,14 @@ class EventSourceStream {
         let streamBuffer = '';
         let lastEventId = '';
 
-        function processChunk(controller) {
+        function processChunk(controller, final = false) {
             // Events are separated by two newlines
             const events = streamBuffer.split(/\r\n\r\n|\r\r|\n\n/g);
-            if (events.length === 0) return;
 
             // The leftover text to remain in the buffer is whatever doesn't have two newlines after it. If the buffer ended
             // with two newlines, this will be an empty string.
             streamBuffer = events.pop();
+            if (final && streamBuffer) events.push(streamBuffer);
 
             for (const eventChunk of events) {
                 let eventType = '';
@@ -55,11 +55,15 @@ class EventSourceStream {
                 // Skip the event if the data buffer is the empty string.
                 if (eventData === '') continue;
 
-                if (eventData[eventData.length - 1] === '\n') {
-                    eventData = eventData.slice(0, -1);
+                eventData = eventData.slice(0, -1);
+                // A stream can end without a blank line, or part way through a JSON object.
+                if (final && eventData !== '[DONE]') {
+                    try {
+                        JSON.parse(eventData);
+                    } catch {
+                        continue;
+                    }
                 }
-
-                // Trim the *last* trailing newline only.
                 const event = new MessageEvent(eventType || 'message', { data: eventData, lastEventId });
                 controller.enqueue(event);
             }
@@ -69,6 +73,9 @@ class EventSourceStream {
             transform(chunk, controller) {
                 streamBuffer += chunk;
                 processChunk(controller);
+            },
+            flush(controller) {
+                processChunk(controller, true);
             },
         });
 

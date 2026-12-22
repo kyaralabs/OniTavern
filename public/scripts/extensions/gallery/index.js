@@ -90,15 +90,16 @@ async function getGalleryItems(url) {
         }),
     });
 
-    url = await getSanitizedFilename(url);
+    const folder = (await getSanitizedFilename(url)).replace(/[%#?]/g, encodeURIComponent);
 
     const data = await response.json();
     const items = [];
 
     for (const file of data) {
+        const src = `user/images/${folder}/${file.replace(/[%#?]/g, encodeURIComponent)}`;
         const item = {
-            src: `user/images/${url}/${file}`,
-            srct: `user/images/${url}/${file}`,
+            src,
+            srct: src,
             title: '', // Optional title for each item
         };
 
@@ -233,7 +234,7 @@ async function initGallery(panel, items, onOpen) {
         fnThumbnailOpen: onOpen,
         fnThumbnailInit: function (/** @type {JQuery<HTMLElement>} */ $thumbnail, /** @type {{src: string}} */ item) {
             if (!item?.src) return;
-            $thumbnail.attr('title', String(item.src).split('/').pop());
+            $thumbnail.attr('title', decodeURIComponent(String(item.src).split('/').pop()));
         },
     });
 

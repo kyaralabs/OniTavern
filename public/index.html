@@ -2565,7 +2565,10 @@
                             </label>
                             <div id="CustomCSS-block" class="flex-container flexFlowColumn">
                                 <h4 class="title_restorable" title="Apply a custom CSS style to all of the ST GUI." data-i18n="[title]Apply a custom CSS style to all of the ST GUI">
-                                    <span data-i18n="Custom CSS">Custom CSS</span>
+                                    <label class="checkbox_label margin0" for="customCSSEnabled">
+                                        <input id="customCSSEnabled" type="checkbox" checked />
+                                        <span data-i18n="Custom CSS">Custom CSS</span>
+                                    </label>
                                     <i class="editor_maximize fa-solid fa-maximize right_menu_button" data-for="customCSS" title="Expand the editor" data-i18n="[title]Expand the editor"></i>
                                 </h4>
                                 <div id="CustomCSS-textAreaBlock" class="flex-container flexnowrap alignitemscenter">
@@ -4199,25 +4202,11 @@
                 <div class="flex-container wide100p flexGap10">
                     <div class="flex4 flex-container flexFlowColumn flexNoGap">
                         <div class="flex-container justifySpaceBetween">
-                            <small for="characterFilter" data-i18n="Filter to Characters or Tags">
-                                Filter to Characters or Tags
-                            </small>
-                            <label class="checkbox_label flexNoGap margin-r5" for="character_exclusion">
-                                <input type="checkbox" name="character_exclusion" />
-                                <span>
-                                    <small title="Switch the Character/Tags filter around to exclude the listed characters and tags from matching for this entry" data-i18n="[title]Switch the Character/Tags filter around to exclude the listed characters and tags from matching for this entry">
-                                        <span data-i18n="Exclude">Exclude</span>
-                                        <div class="fa-solid fa-circle-info opacity50p"></div>
-                                    </small>
-                                </span>
-                            </label>
+                            <small data-i18n="Filter to Characters, Tags, or Personas">Filter to Characters, Tags, or Personas</small>
+                            <i class="fa-solid fa-circle-info opacity50p" title="Click a selected item to switch between one of (OR), required (AND) and excluded (NOT)."></i>
                         </div>
                         <div class="range-block-range">
-                            <select name="characterFilter" multiple>
-                                <option value="" data-i18n="-- Characters not found --">
-                                    -- Characters not found --
-                                </option>
-                            </select>
+                            <select name="characterFilter" multiple aria-label="Filter to Characters, Tags, or Personas"></select>
                         </div>
                     </div>
                     <div class="flex4">
@@ -4321,7 +4310,7 @@
                                 <div class="flex-container alignitemscenter wide100p">
                                     <div class="WIEntryTitleAndStatus flex-container flex1 alignitemscenter">
                                         <div class="flex-container flex1">
-                                            <textarea class="text_pole" rows="1" name="comment" data-i18n="[placeholder]Entry Title/Memo" placeholder="Entry Title/Memo"></textarea>
+                                            <textarea class="text_pole" rows="1" name="comment" placeholder="Entry Title/Memo"></textarea>
                                         </div>
                                         <!-- <span class="world_entry_form_position_value"></span> -->
                                         <select data-i18n="[title]WI Entry Status:🔵 Constant🟢 Normal🔗 Vectorized" title="WI Entry Status:&#13;🔵 Constant&#13;🟢 Normal&#13;🔗 Vectorized" name="entryStateSelector" class="text_pole widthNatural margin0">
@@ -4605,6 +4594,7 @@
                         <div class="mes_reasoning"></div>
                     </details>
                     <div class="mes_text"></div>
+                    <div class="mes_swipe_tool_calls"></div>
                     <div class="mes_media_wrapper"></div>
                     <div class="mes_file_wrapper"></div>
                     <div class="mes_bias"></div>

@@ -328,3 +328,20 @@ select.keyselect + span.select2-container .select2-selection--multiple {
     overflow-y: auto;
     overflow-x: hidden;
 }
+
+.world_entry .character-filter-state {
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+}
+
+.world_entry .character-filter-state[data-state='required'] {
+    color: var(--active);
+}
+
+.world_entry .character-filter-state[data-state='excluded'] {
+    border-bottom: 1px dashed currentColor;
+}

@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer';
 
 import sanitize from 'sanitize-filename';
 
-import { clientRelativePath, removeFileExtension, getImages, isPathUnderParent } from '../util.ts';
+import { clientRelativePath, encodeMediaPath, removeFileExtension, getImages, isPathUnderParent } from '../util.ts';
 import { MEDIA_EXTENSIONS, MEDIA_REQUEST_TYPE } from '../constants.ts';
 import { type Context, createRouter, decodeParam, getUser, requestPath, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
@@ -59,7 +59,7 @@ router.post('/upload', async (c) => {
                 pathToNewFile = path.join(path.dirname(pathToNewFile), `${++time}.${format}`);
             }
         }
-        return send(c, { path: clientRelativePath(directories.root, pathToNewFile) });
+        return send(c, { path: encodeMediaPath(clientRelativePath(directories.root, pathToNewFile)) });
     } catch (error) {
         console.error(error);
         return send(c, { error: 'Failed to save the image' }, 500);
@@ -131,18 +131,17 @@ router.post('/delete', async (c) => {
             return send(c, 'No path specified', 400);
         }
 
-        const pathToDelete = path.join(directories.root, body.path);
-        if (!isPathUnderParent(directories.userImages, pathToDelete)) {
-            return send(c, 'Invalid path', 400);
+        // Old messages store raw names, including literal percent signs. Decode only escapes we emit.
+        const decoded = body.path.replace(/%(?:25|23|3f|5c)/gi, (escape) => decodeURIComponent(escape));
+        for (const name of [body.path, decoded]) {
+            const file = path.join(directories.root, name);
+            if (!isPathUnderParent(directories.userImages, file)) return send(c, 'Invalid path', 400);
+            if (!fs.existsSync(file)) continue;
+            fs.unlinkSync(file);
+            console.info(`Deleted image: ${body.path} from ${profile.handle}`);
+            return sendStatus(c, 200);
         }
-
-        if (!fs.existsSync(pathToDelete)) {
-            return send(c, 'File not found', 404);
-        }
-
-        fs.unlinkSync(pathToDelete);
-        console.info(`Deleted image: ${body.path} from ${profile.handle}`);
-        return sendStatus(c, 200);
+        return send(c, 'File not found', 404);
     } catch (error) {
         console.error(error);
         return sendStatus(c, 500);

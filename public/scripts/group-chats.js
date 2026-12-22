@@ -34,6 +34,7 @@ import {
     default_avatar,
     addOneMessage,
     clearChat,
+    handleChatLoadError,
     Generate,
     select_rm_info,
     setCharacterId,
@@ -95,7 +96,7 @@ import { isExternalMediaAllowed } from './chats.js';
 import { POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import { t } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
-import { loadChatFile, saveChatFile } from './chat-save.js';
+import { chatOpenId, isChatReady, loadChatFile, markChatReady, saveChatFile } from './chat-save.js';
 import { sendChatWrite } from './request-compression.js';
 
 export {
@@ -122,6 +123,9 @@ let is_group_automode_enabled = false;
 let hideMutedSprites = false;
 /** @type {Group[]} */
 let groups = [];
+// A deleted file and its group record are saved by separate requests.
+let pendingChatListWrites = 0;
+let chatListRevision = 0;
 /** @type {string|null} */
 let selected_group = null;
 let group_generation_id = null;
@@ -147,7 +151,7 @@ export const DEFAULT_AUTO_MODE_DELAY = 5;
 export const groupCandidatesFilter = new FilterHelper(debounce(printGroupCandidates, debounce_timeout.quick));
 export const groupMembersFilter = new FilterHelper(debounce(printGroupMembers, debounce_timeout.quick));
 let autoModeWorker = null;
-const saveGroupDebounced = debounce(async (group, reload) => await _save(group, reload), debounce_timeout.relaxed);
+const saveGroupDebounced = debounce(saveGroup, debounce_timeout.relaxed);
 /** @type {Map<string, number>} */
 let groupChatQueueOrder = new Map();
 
@@ -159,19 +163,27 @@ function setAutoModeWorker() {
 
 /**
  * Saves a group to the server.
- * @param {Group} group Group object to save
+ * @param {string} groupId Group ID to save
  * @param {boolean} reload Whether to reload characters after saving
  */
-async function _save(group, reload = true) {
+async function saveGroup(groupId, reload = true) {
+    // A group refresh can replace the object while a debounced edit is pending.
+    const group = groups.find((x) => x.id === groupId);
+    if (!group) return false;
     const response = await fetch('/api/groups/edit', {
         method: 'POST',
         headers: getRequestHeaders(),
         body: JSON.stringify(group),
     });
-    if (await showRequestError(response, t`Group could not be saved`)) return;
+    if (!response.ok) {
+        const title = t`Group could not be saved`;
+        if (!(await showRequestError(response, title))) toastr.error(title);
+        return false;
+    }
     if (reload) {
         await getCharacters();
     }
+    return true;
 }
 
 // Group chats
@@ -261,72 +273,62 @@ async function validateGroup(group) {
  * Loads the chat messages for a specific group.
  * @param {string} groupId - The ID of the group to load chat messages for.
  * @param {boolean} reload - Whether to reload the group chat after loading.
- * @returns {Promise<void>} A promise that resolves when the chat messages have been loaded.
+ * @returns {Promise<boolean>} Whether this chat finished loading and is still selected.
  */
 export async function getGroupChat(groupId, reload = false) {
     const group = groups.find((x) => x.id === groupId);
-    if (!group) {
-        console.warn('Group not found', groupId);
-        return;
-    }
+    if (!group || selected_group !== groupId) return false;
+    const openId = chatOpenId;
+    const id = group.chat_id;
+    const isStale = () => openId !== chatOpenId || selected_group !== groupId || getCurrentChatId() !== id;
+    try {
+        await validateGroup(group);
+        await unshallowGroupMembers(groupId);
+        if (isStale()) return false;
+        const { messages, metadata, fresh } = await loadChatFile({ id });
+        if (isStale()) return false;
+        metadata.integrity ||= uuidv4();
+        updateChatMetadata(metadata, true);
+        await loadItemizedPrompts(id);
+        if (isStale()) return false;
 
-    // Run validation before any loading
-    await validateGroup(group);
-    await unshallowGroupMembers(groupId);
-
-    const chat_id = group.chat_id;
-    const data = await loadChatFile({ id: chat_id });
-    const metadata = data?.[0]?.chat_metadata ?? {};
-    const freshChat = !metadata.tainted && (!Array.isArray(data) || !data.length);
-
-    // Remove chat file header if present
-    if (Array.isArray(data) && data.length && Object.hasOwn(data[0], 'chat_metadata')) {
-        data.shift();
-    }
-
-    // Add integrity slug if missing
-    if (!metadata.integrity) {
-        metadata.integrity = uuidv4();
-    }
-
-    updateChatMetadata(metadata, true);
-    await loadItemizedPrompts(getCurrentChatId());
-
-    if (group && Array.isArray(group.members) && freshChat) {
-        chat.splice(0, chat.length);
+        chat.length = 0;
         chatElement.find('.mes').remove();
-        for (let member of group.members) {
-            const character = characters.find((x) => x.avatar === member || x.name === member);
-            if (!character) {
-                continue;
+        if (fresh) {
+            // Callbacks can save the chat. Wait for every greeting before accepting any saves.
+            for (const member of group.members) {
+                const character = characters.find((x) => x.avatar === member || x.name === member);
+                if (!character) continue;
+                const mes = await getFirstCharacterMessage(character);
+                if (isStale()) return false;
+                if (!mes?.mes) continue;
+                chat.push(mes);
+                await eventSource.emit(event_types.MESSAGE_RECEIVED, chat.length - 1, 'first_message');
+                if (isStale()) return false;
+                addOneMessage(mes);
+                await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, chat.length - 1, 'first_message');
+                if (isStale()) return false;
             }
-
-            const mes = await getFirstCharacterMessage(character);
-
-            // No first message
-            if (!mes?.mes) {
-                continue;
+            markChatReady();
+            if (!(await saveGroupChat(groupId, false))) throw new Error('Could not create group chat');
+        } else {
+            for (const message of messages) {
+                ensureMessageMediaIsArray(message);
+                chat.push(message);
             }
-
-            chat.push(mes);
-            await eventSource.emit(event_types.MESSAGE_RECEIVED, chat.length - 1, 'first_message');
-            addOneMessage(mes);
-            await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, chat.length - 1, 'first_message');
+            markChatReady();
+            await printMessages();
         }
-        await saveGroupChat(groupId, false);
-    } else if (Array.isArray(data) && data.length) {
-        chat.splice(0, chat.length, ...data);
-        chat.forEach(ensureMessageMediaIsArray);
-        chatElement.find('.mes').remove();
-        await printMessages();
-    }
 
-    if (reload) {
-        select_group_chats(groupId, true);
+        if (isStale()) return false;
+        if (reload) select_group_chats(groupId, true);
+        await eventSource.emit(event_types.CHAT_CHANGED, id);
+        if (!isStale() && fresh) await eventSource.emit(event_types.GROUP_CHAT_CREATED);
+        return !isStale();
+    } catch (error) {
+        if (!isStale()) await handleChatLoadError(error);
+        return false;
     }
-
-    await eventSource.emit(event_types.CHAT_CHANGED, getCurrentChatId());
-    if (freshChat) await eventSource.emit(event_types.GROUP_CHAT_CREATED);
 }
 
 /**
@@ -643,8 +645,10 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
         console.warn('Group not found', groupId);
         return false;
     }
-    const chatId = pendingChatRename && groupId === selected_group ? await pendingChatRename : group.chat_id;
-    if (chatId === null) return false;
+    if (!isChatReady() || selected_group !== groupId) return false;
+    const openId = chatOpenId;
+    const chatId = pendingChatRename ? await pendingChatRename : group.chat_id;
+    if (chatId === null || openId !== chatOpenId) return false;
     group.date_last_chat = Date.now();
     /** @type {ChatHeader} */
     const chatHeader = {
@@ -684,6 +688,7 @@ async function saveGroupChat(groupId, shouldSaveGroup, force = false) {
             return false;
         }
 
+        if (openId !== chatOpenId || getCurrentChatId() !== chatId) return false;
         return await saveGroupChat(groupId, shouldSaveGroup, true);
     }
 
@@ -786,6 +791,7 @@ export async function renameGroupMember(oldAvatar, newAvatar, newName) {
  * Fetches all groups from the server and processes them.
  */
 async function getGroups() {
+    const revision = chatListRevision;
     const response = await fetch('/api/groups/all', {
         method: 'POST',
         headers: getRequestHeaders({ omitContentType: true }),
@@ -794,7 +800,11 @@ async function getGroups() {
     if (response.ok) {
         /** @type {Group[]} */
         const data = await response.json();
-        groups = data.slice();
+        // Ignore snapshots taken before or during a deletion's group update.
+        if (pendingChatListWrites || revision !== chatListRevision) return;
+        // A refresh started before switching chats must not restore the old file name.
+        const openChatId = selected_group && getCurrentChatId();
+        groups = data;
 
         // Convert groups to new format
         for (const group of groups) {
@@ -817,6 +827,10 @@ async function getGroups() {
             }
             if (Array.isArray(group.chats) && group.chats.some((x) => typeof x === 'number')) {
                 group.chats = group.chats.map((x) => String(x));
+            }
+            if (group.id === selected_group && openChatId) {
+                group.chat_id = openChatId;
+                if (!group.chats.includes(openChatId)) group.chats.push(openChatId);
             }
         }
     }
@@ -1397,17 +1411,11 @@ async function deleteGroup(id) {
  * @returns {Promise<void>} Promise that resolves when the group is edited
  */
 export async function editGroup(id, immediately, reload = true) {
-    let group = groups.find((x) => x.id === id);
-
-    if (!group) {
-        return;
-    }
-
     if (immediately) {
-        return await _save(group, reload);
+        await saveGroup(id, reload);
+    } else {
+        saveGroupDebounced(id, reload);
     }
-
-    saveGroupDebounced(group, reload);
 }
 
 /**
@@ -2072,12 +2080,11 @@ export async function openGroupById(groupId) {
             setCharacterId(undefined);
             setCharacterName('');
             resetSelectedGroup();
-            await clearChat({ clearData: true });
+            if (!(await clearChat({ clearData: true }))) return false;
             selected_group = groupId;
             setEditedMessageId(undefined);
             updateChatMetadata({}, true);
-            await getGroupChat(groupId);
-            return true;
+            return getGroupChat(groupId);
         }
     }
 
@@ -2174,26 +2181,32 @@ async function createGroup() {
     }
 }
 
+function addGroupChatId(group) {
+    let time = Date.now();
+    let id = humanizedDateTime(time);
+    while (id === group.chat_id || group.chats.includes(id)) id = humanizedDateTime(++time);
+    group.chat_id = id;
+    group.chats.push(id);
+    return id;
+}
+
 /**
  * Creates a new group chat within the specified group.
  * @param {string} groupId Group ID
- * @returns {Promise<void>} Promise that resolves when the new group chat is created
+ * @returns {Promise<boolean>} Whether the new chat was created and is still selected.
  */
 export async function createNewGroupChat(groupId) {
+    if (selected_group !== groupId || !(await clearChat({ clearData: true }))) return false;
+    // Clearing the chat can yield to a refresh that replaces every group object.
     const group = groups.find((x) => x.id === groupId);
-
-    if (!group) {
-        return;
-    }
-
-    await clearChat({ clearData: true });
-    const newChatName = humanizedDateTime();
-    group.chats.push(newChatName);
-    group.chat_id = newChatName;
+    if (!group || selected_group !== groupId) return false;
+    const openId = chatOpenId;
+    const id = addGroupChatId(group);
     updateChatMetadata({}, true);
-
-    await editGroup(group.id, true, false);
-    await getGroupChat(group.id);
+    const stillOpen = () => openId === chatOpenId && selected_group === groupId && getCurrentChatId() === id;
+    // A caller may delete the old file only after the new chat and its group record both saved.
+    if (!(await getGroupChat(groupId)) || !stillOpen()) return false;
+    return (await saveGroup(groupId, false)) && stillOpen();
 }
 
 /**
@@ -2235,20 +2248,18 @@ export async function getGroupPastChats(groupId) {
  * @returns {Promise<void>}
  */
 export async function openGroupChat(groupId, chatId) {
+    const openId = chatOpenId;
     await waitUntilCondition(() => !pendingChatSaves, debounce_timeout.extended, 10);
+    if (openId !== chatOpenId || selected_group !== groupId) return;
+    if (!groups.find((x) => x.id === groupId)?.chats.includes(chatId)) return;
+    if (!(await clearChat({ clearData: true }))) return;
     const group = groups.find((x) => x.id === groupId);
-
-    if (!group || !group.chats.includes(chatId)) {
-        return;
-    }
-
-    await clearChat({ clearData: true });
+    if (selected_group !== groupId || !group?.chats.includes(chatId)) return;
     group.chat_id = chatId;
     group.date_last_chat = Date.now();
     updateChatMetadata({}, true);
 
-    await editGroup(groupId, true, false);
-    await getGroupChat(groupId);
+    if (await getGroupChat(groupId)) await editGroup(groupId, true, false);
 }
 
 /**
@@ -2275,19 +2286,8 @@ export async function renameGroupChat(groupId, oldChatId, newChatId) {
     await editGroup(groupId, true, true);
 }
 
-/**
- * Deletes a group chat by its name. Doesn't affect displayed chat.
- * @param {string} groupId Group ID
- * @param {string} chatName Name of the chat to delete
- * @returns {Promise<void>}
- */
-export async function deleteGroupChatByName(groupId, chatName) {
-    const group = groups.find((x) => x.id === groupId);
-    if (!group || !group.chats.includes(chatName)) {
-        return;
-    }
-
-    group.chats.splice(group.chats.indexOf(chatName), 1);
+async function removeGroupChat(groupId, chatName) {
+    if (!groups.find((x) => x.id === groupId)?.chats.includes(chatName)) return;
 
     const response = await sendChatWrite('/api/chats/group/delete', {
         method: 'POST',
@@ -2304,13 +2304,34 @@ export async function deleteGroupChatByName(groupId, chatName) {
         return;
     }
 
-    // If the deleted chat was the current chat, switch to the last chat in the group
+    // getGroups can replace the group during the delete request.
+    const group = groups.find((x) => x.id === groupId);
+    if (!group) return;
+    group.chats = group.chats.filter((id) => id !== chatName);
+    const active = selected_group === groupId && group.chat_id === chatName;
+    const openId = chatOpenId;
     if (group.chat_id === chatName) {
-        const newChatName = group.chats.length ? group.chats[group.chats.length - 1] : humanizedDateTime();
-        group.chat_id = newChatName;
+        if (group.chats.length) group.chat_id = group.chats.at(-1);
+        else addGroupChatId(group);
     }
+    // A refresh while loading the replacement reads this list back from disk.
+    pendingChatListWrites++;
+    try {
+        if (await saveGroup(groupId, false)) return group;
+        throw new Error('Could not save group after deleting chat');
+    } catch (error) {
+        if (active && openId === chatOpenId) await handleChatLoadError(error);
+        else throw error;
+    } finally {
+        pendingChatListWrites--;
+        chatListRevision++;
+    }
+}
 
-    await editGroup(groupId, true, true);
+/** Delete from the welcome screen without opening a different chat. */
+export async function deleteGroupChatByName(groupId, chatName) {
+    if (!(await removeGroupChat(groupId, chatName))) return;
+    await getCharacters();
     await eventSource.emit(event_types.GROUP_CHAT_DELETED, chatName);
 }
 
@@ -2322,36 +2343,13 @@ export async function deleteGroupChatByName(groupId, chatName) {
  * @param {boolean} [options.jumpToNewChat=true] Whether to jump to a new chat after deletion (existing one, or create a new one if none exists)
  */
 export async function deleteGroupChat(groupId, chatId, { jumpToNewChat = true } = {}) {
-    const group = groups.find((x) => x.id === groupId);
-
-    if (!group || !group.chats.includes(chatId)) {
-        return;
+    const openId = chatOpenId;
+    const group = await removeGroupChat(groupId, chatId);
+    if (!group) return;
+    if (jumpToNewChat && selected_group === groupId && openId === chatOpenId) {
+        await openGroupChat(groupId, group.chat_id);
     }
-
-    group.chats.splice(group.chats.indexOf(chatId), 1);
-
-    if (group.chat_id === chatId) {
-        group.chat_id = '';
-        updateChatMetadata({}, true);
-    }
-
-    const response = await sendChatWrite('/api/chats/group/delete', {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        body: JSON.stringify({ id: chatId }),
-    });
-
-    if (response.ok) {
-        if (jumpToNewChat) {
-            if (group.chats.length) {
-                await openGroupChat(groupId, group.chats[group.chats.length - 1]);
-            } else {
-                await createNewGroupChat(groupId);
-            }
-        }
-
-        await eventSource.emit(event_types.GROUP_CHAT_DELETED, chatId);
-    }
+    await eventSource.emit(event_types.GROUP_CHAT_DELETED, chatId);
 }
 
 /**
