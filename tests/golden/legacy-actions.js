@@ -122,17 +122,14 @@ export async function scriptingRegistry(page) {
     return page.evaluate(async () => {
         const { SlashCommandParser } = await import('/scripts/slash-commands/SlashCommandParser.js');
         const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
-        const { MacrosParser } = await import('/scripts/macros.js');
-        const { power_user } = await import('/scripts/power-user.js');
         const { extensionNames } = await import('/scripts/extensions.js');
-        const modern = power_user.experimental_macro_engine;
-        // Read actual lookup keys, including hidden aliases. The legacy regex replacements aren't registered.
+        // Read actual lookup keys, including hidden aliases.
         const commands = Object.entries(SlashCommandParser.commands).map(([key, { name }]) =>
             key === name ? key : `${key} -> ${name}`,
         );
-        const macros = modern
-            ? MacroRegistry.getAllMacros().map(({ name, aliasOf }) => (aliasOf ? `${name} -> ${aliasOf}` : name))
-            : [...MacrosParser].map(({ key }) => key);
-        return { modern, extensionNames, commands: commands.sort(), macros: macros.sort() };
+        const macros = MacroRegistry.getAllMacros().map(({ name, aliasOf }) =>
+            aliasOf ? `${name} -> ${aliasOf}` : name,
+        );
+        return { extensionNames, commands: commands.sort(), macros: macros.sort() };
     });
 }

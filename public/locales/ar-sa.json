@@ -665,7 +665,6 @@
     "Switch to stricter escaping, allowing all delimiting characters to be escaped with a backslash, and backslashes to be escaped as well.": "قم بالتبديل إلى الهروب الأكثر صرامة، مما يسمح بالهروب من جميع الأحرف المحددة باستخدام شرطة مائلة عكسية، كما يمكن الهروب من الخطوط المائلة العكسية أيضًا.",
     "STRICT_ESCAPING": "STRICT_ESCAPING",
     "Replace all {{getvar::}} and {{getglobalvar::}} macros with scoped variables to avoid double macro substitution.": "استبدل كافة وحدات الماكرو {{getvar::}} و{{getglobalvar::}} بمتغيرات محددة النطاق لتجنب استبدال الماكرو المزدوج.",
-    "REPLACE_GETVAR": "REPLACE_GETVAR",
     "Change Background Image": "تغيير صورة الخلفية",
     "Filter": "تصفية",
     "Automatically select a background based on the chat context": "تحديد خلفية تلقائيًا استنادًا إلى سياق الدردشة",

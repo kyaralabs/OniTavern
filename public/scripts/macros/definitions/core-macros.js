@@ -27,11 +27,6 @@ export const ELSE_MARKER = '\u0000\u001FELSE\u001F\u0000';
 
 /**
  * Registers SillyTavern's core built-in macros in the MacroRegistry.
- *
- * These macros correspond to the main {{...}} macros that are available
- * in prompts (time/date/chat info, utility macros, etc.). They are
- * intended to preserve the behavior of the existing regex-based macros
- * in macros.js while using the new MacroRegistry/MacroEngine pipeline.
  */
 export function registerCoreMacros() {
     // {{space}} -> ' '
@@ -294,13 +289,14 @@ export function registerCoreMacros() {
         unnamedArgs: [
             {
                 name: 'comment',
+                optional: true,
                 type: MacroValueType.STRING,
                 description:
                     'Any kind of text as comment. If you want multiline comments, consider using a scoped macro like {{//}}First\nSecond{{///}}.',
             },
         ],
-        // list: true,         // We consume any arguments as if this is a list, but we'll ignore them in the handler anyway
-        // strictArgs: false,  // and we also always remove it, even if the parsing might say it's invalid
+        strictArgs: false, // A separator inside the comment is still part of the comment.
+        delayArgResolution: true,
         description:
             'Comment macro that produces an empty string. Can be used for writing into prompt definitions, without being passed to the context.',
         returns: '',

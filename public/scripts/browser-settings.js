@@ -1,6 +1,7 @@
 import { migrateRemovedApis } from './removed-apis.js';
 import {
     migrateAssetSettings,
+    migrateMacroSettings,
     migrateMovingUISettings,
     migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
@@ -52,6 +53,7 @@ export function readSettings(data, defaultPrompts) {
     const hadPadding = Object.hasOwn(powerUser, 'token_padding');
     delete powerUser.token_padding;
     const bias = removeLogitBias(chatCompletion);
+    const macros = migrateMacroSettings(settings);
     const layout = migrateMovingUISettings(powerUser);
     const tts = migrateTtsProvider(extensions.tts ?? {});
     const speech = migrateSpeechRecognitionSettings(extensions);
@@ -70,7 +72,8 @@ export function readSettings(data, defaultPrompts) {
         presets,
         swipes: settings.swipes === undefined || Boolean(settings.swipes),
         changed:
-            hadPadding || [api, bias, layout, tts, speech, assets, translation].some((migration) => migration.changed),
+            hadPadding ||
+            [api, bias, macros, layout, tts, speech, assets, translation].some((migration) => migration.changed),
         notices: {
             api: api.notices,
             bias: bias.notice,

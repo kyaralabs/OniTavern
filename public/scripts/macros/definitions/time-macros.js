@@ -28,7 +28,7 @@ export function registerTimeMacros() {
         handler: ({ unnamedArgs: [offsetSpec] }) => {
             if (!offsetSpec) return moment().format('LT');
 
-            const match = /^UTC([+-]\d+)$/.exec(offsetSpec);
+            const match = /^UTC([+-]\d+)$/i.exec(offsetSpec);
             if (!match) return moment().format('LT');
 
             const offset = Number.parseInt(match[1], 10);

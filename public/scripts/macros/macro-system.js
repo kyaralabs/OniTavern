@@ -1,8 +1,8 @@
 /**
- * Central entry point for the new macro system.
+ * Central entry point for the macro system.
  *
  * Exposes the MacroEngine / MacroRegistry singletons and provides a
- * single registerMacros() function that wires up all built-in macro
+ * single initRegisterMacros() function that wires up all built-in macro
  * definition sets (core, env, state, chat, time, variables, instruct).
  */
 

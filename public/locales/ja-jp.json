@@ -665,7 +665,6 @@
     "Switch to stricter escaping, allowing all delimiting characters to be escaped with a backslash, and backslashes to be escaped as well.": "より厳密なエスケープに切り替えて、すべての区切り文字をバックスラッシュでエスケープし、バックスラッシュもエスケープできるようにします。",
     "STRICT_ESCAPING": "厳格なエスケープ",
     "Replace all {{getvar::}} and {{getglobalvar::}} macros with scoped variables to avoid double macro substitution.": "二重のマクロ置換を回避するために、すべての {{getvar::}} および {{getglobalvar::}} マクロをスコープ付き変数に置き換えます。",
-    "REPLACE_GETVAR": "REPLACE_GETVAR",
     "Change Background Image": "背景画像を変更",
     "Filter": "フィルター",
     "Automatically select a background based on the chat context": "チャットのコンテキストに基づいて背景を自動選択",

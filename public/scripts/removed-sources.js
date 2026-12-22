@@ -5,6 +5,28 @@
  * can save them and tell the user. This module has no imports, so it can be tested on its own.
  */
 
+function dropFields(fields) {
+    let changed = false;
+    for (const [section, key] of fields) {
+        if (section && Object.hasOwn(section, key)) {
+            delete section[key];
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+/** Discard saved macro options before loading power user and account settings. */
+export function migrateMacroSettings(settings) {
+    const powerUser = settings.power_user;
+    const changed = dropFields([
+        [powerUser, 'experimental_macro_engine'],
+        [powerUser?.stscript?.parser?.flags, '2'], // REPLACE_GETVAR
+        [settings.accountStorage, 'slash_command_experimental_engine_warning_shown'],
+    ]);
+    return { changed };
+}
+
 /**
  * Drop saved layouts before the browser applies power user settings.
  * @param {object} settings Saved power_user settings, changed in place.
@@ -63,18 +85,12 @@ export function migrateAssetSettings(extensions, accountStorage) {
  */
 export function migrateTranslationSettings(settings) {
     const notice = ['responses', 'inputs', 'both'].includes(settings.translate?.auto_mode);
-    let changed = false;
-    for (const [section, key] of [
+    const changed = dropFields([
         [settings, 'translate'],
         [settings.expressions, 'translate'],
         [settings.tts, 'narrate_translated_only'],
         [settings.vectors, 'translate_files'],
-    ]) {
-        if (section && Object.hasOwn(section, key)) {
-            delete section[key];
-            changed = true;
-        }
-    }
+    ]);
 
     return { changed, notice };
 }

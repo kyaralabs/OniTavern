@@ -27,7 +27,7 @@ import {
     selected_group,
 } from './group-chats.js';
 import { loader } from './action-loader.js';
-import { getLastMessageId } from './macros.js';
+import { getLastMessageId } from './macros/definitions/chat-macros.js';
 import { Popup } from './popup.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
 import {

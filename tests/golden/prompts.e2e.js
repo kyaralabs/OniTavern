@@ -26,7 +26,6 @@ const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'defaul
 /**
  * @typedef {object} Scenario
  * @property {string} name Test name
- * @property {string} [snapshot] Shared snapshot, if different from the test name
  * @property {(settings: any) => void} [settings] Changes to the golden settings.json, before the app loads
  * @property {import('./legacy-actions.js').Chat} chat
  * @property {string} message Message sent by the user
@@ -50,12 +49,6 @@ function useDefaultPrompts(settings) {
 const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
 const mira = { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s' };
 const group = { group: '1735689600000' };
-
-const macroScenario = {
-    name: 'macros-in-prompts',
-    chat: vela,
-    message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
-};
 
 /** @type {Scenario[]} */
 const scenarios = [
@@ -100,14 +93,10 @@ const scenarios = [
         message: 'Is the harbour open today?',
         requests: 2,
     },
-    macroScenario,
     {
-        ...macroScenario,
-        name: 'macros-in-prompts-legacy',
-        snapshot: macroScenario.name,
-        settings: (s) => {
-            s.power_user.experimental_macro_engine = false;
-        },
+        name: 'macros-in-prompts',
+        chat: vela,
+        message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
     },
     {
         name: 'preset-reordered-sections',
@@ -146,9 +135,7 @@ test.describe('prompt snapshots', () => {
 
             const bodies = mock.generations.map((r) => r.body);
             expect(bodies).toHaveLength(expected);
-            expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(
-                `${scenario.snapshot ?? scenario.name}.json`,
-            );
+            expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
         });
     }
 });

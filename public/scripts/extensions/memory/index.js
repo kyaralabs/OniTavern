@@ -18,7 +18,6 @@ import {
     streamingProcessor,
 } from '../../../script.js';
 import { is_group_generating, selected_group } from '../../group-chats.js';
-import { power_user } from '../../power-user.js';
 import { getTokenCount } from '../../tokenizers.js';
 import { debounce_timeout } from '../../constants.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
@@ -31,7 +30,6 @@ import {
 import { macros, MacroCategory } from '../../macros/macro-system.js';
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { removeReasoningFromString } from '../../reasoning.js';
-import { MacrosParser } from '../../macros.js';
 export { MODULE_NAME };
 
 const MODULE_NAME = '1_memory';
@@ -882,18 +880,9 @@ export async function init() {
         // Fallback to scanning the chat for the latest summary if the UI summary box is empty
         return getLatestMemoryFromChat(getContext().chat);
     };
-    if (power_user.experimental_macro_engine) {
-        macros.register('summary', {
-            category: MacroCategory.CHAT,
-            description: 'Returns the latest memory/summary from the current chat.',
-            handler: () => summaryMacroHandler(),
-        });
-    } else {
-        // TODO: Remove this when the experimental macro engine is replacing the old macro engine
-        MacrosParser.registerMacro(
-            'summary',
-            () => summaryMacroHandler(),
-            'Returns the latest memory/summary from the current chat.',
-        );
-    }
+    macros.register('summary', {
+        category: MacroCategory.CHAT,
+        description: 'Returns the latest memory/summary from the current chat.',
+        handler: summaryMacroHandler,
+    });
 }

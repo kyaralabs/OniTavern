@@ -8,8 +8,6 @@ import {
     reloadCurrentChat,
     getRequestHeaders,
     substituteParams,
-    eventSource,
-    event_types,
     getCurrentChatId,
     printCharactersDebounced,
     setCharacterId,
@@ -27,7 +25,6 @@ import {
     doNewChat,
     messageFormatting,
     deleteMessage,
-    settingsReady,
 } from '../script.js';
 import { favsToHotswap } from './RossAscends-mods.js';
 import { groups, resetSelectedGroup } from './group-chats.js';
@@ -225,7 +222,6 @@ export const power_user = {
     custom_stopping_strings_macro: true,
     fuzzy_search: false,
     encode_tags: false,
-    experimental_macro_engine: true,
     servers: [],
     bogus_folders: false,
     zoomed_avatar_magnification: false,
@@ -1154,7 +1150,6 @@ export async function loadPowerUserSettings(settings, data) {
     $('#persona_allow_multi_connections').prop('checked', power_user.persona_allow_multi_connections);
     $('#persona_auto_lock').prop('checked', power_user.persona_auto_lock);
     $('#encode_tags').prop('checked', power_user.encode_tags);
-    $('#experimental_macro_engine').prop('checked', power_user.experimental_macro_engine);
     $('#example_messages_behavior').val(getExampleMessagesBehavior());
     $(`#example_messages_behavior option[value="${getExampleMessagesBehavior()}"]`).prop('selected', true);
 
@@ -1223,10 +1218,6 @@ export async function loadPowerUserSettings(settings, data) {
     $('#stscript_parser_flag_strict_escaping').prop(
         'checked',
         power_user.stscript.parser.flags[PARSER_FLAG.STRICT_ESCAPING] ?? false,
-    );
-    $('#stscript_parser_flag_replace_getvar').prop(
-        'checked',
-        power_user.stscript.parser.flags[PARSER_FLAG.REPLACE_GETVAR] ?? false,
     );
     $('#stscript_autocomplete_font_scale').val(
         power_user.stscript.autocomplete.font.scale ?? defaultStscript.autocomplete.font.scale,
@@ -2673,24 +2664,6 @@ jQuery(() => {
         saveSettingsDebounced();
     });
 
-    $('#experimental_macro_engine').on('input', function () {
-        power_user.experimental_macro_engine = !!$(this).prop('checked');
-        saveSettingsDebounced();
-
-        // Check if the app is ready before showing the toast
-        if (!settingsReady) {
-            return;
-        }
-
-        eventSource.once(event_types.SETTINGS_UPDATED, function () {
-            toastr.warning(t`Click here to reload.`, t`Toggling the Experimental Macro Engine requires a reload.`, {
-                onclick: () => window.location.reload(),
-                timeOut: 10000,
-                preventDuplicates: true,
-            });
-        });
-    });
-
     $('#disable_group_trimming').on('input', function () {
         power_user.disable_group_trimming = !!$(this).prop('checked');
         saveSettingsDebounced();
@@ -2801,12 +2774,6 @@ jQuery(() => {
     $('#stscript_parser_flag_strict_escaping').on('click', function () {
         const value = $(this).prop('checked');
         power_user.stscript.parser.flags[PARSER_FLAG.STRICT_ESCAPING] = value;
-        saveSettingsDebounced();
-    });
-
-    $('#stscript_parser_flag_replace_getvar').on('click', function () {
-        const value = $(this).prop('checked');
-        power_user.stscript.parser.flags[PARSER_FLAG.REPLACE_GETVAR] = value;
         saveSettingsDebounced();
     });
 

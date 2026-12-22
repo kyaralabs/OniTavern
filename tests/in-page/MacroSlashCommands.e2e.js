@@ -2,12 +2,9 @@ import { test, expect } from './fixtures.js';
 
 test.describe('MacroSlashCommands', () => {
     test.describe('Parser Flags', () => {
-        test('should bypass REPLACE_GETVAR', async ({ page }) => {
+        test('accepts the retired REPLACE_GETVAR flag without expanding a literal twice', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (
                     await executeSlashCommandsWithOptions(
@@ -24,9 +21,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{pipe}} macro', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (await executeSlashCommandsWithOptions('/pass Hello World || /pass {{pipe}}')).pipe;
             });
@@ -39,9 +33,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{var::key}} macro', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (await executeSlashCommandsWithOptions('/let key=greeting Hello || /pass {{var::greeting}}'))
                     .pipe;
@@ -53,9 +44,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{var::key::index}} macro', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (
                     await executeSlashCommandsWithOptions(
@@ -70,9 +58,7 @@ test.describe('MacroSlashCommands', () => {
         test('should not fail on unknown variable keys', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
 
-                power_user.experimental_macro_engine = true;
                 return (await executeSlashCommandsWithOptions('/pass {{var::unknownKey}}')).pipe;
             });
 
@@ -82,9 +68,6 @@ test.describe('MacroSlashCommands', () => {
         test('should not fail on out-of-bounds variable index', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (
                     await executeSlashCommandsWithOptions('/let key=test {"key":"value"} || /pass {{var::test::error}}')
@@ -99,9 +82,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{arg}} macro with plain value', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (await executeSlashCommandsWithOptions('/qr-arg hello world || /pass {{arg::hello}}')).pipe;
             });
@@ -112,9 +92,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{arg}} macro with closure value', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (await executeSlashCommandsWithOptions('/qr-arg x {: /echo test :} || /echo {{arg::x}}')).pipe;
             });
@@ -125,9 +102,6 @@ test.describe('MacroSlashCommands', () => {
         test('should support mixed type {{arg}} macro values', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 return (
                     await executeSlashCommandsWithOptions(
@@ -139,17 +113,18 @@ test.describe('MacroSlashCommands', () => {
             expect(output).toBe('simple and ,[Closure]');
         });
 
-        test('should support wildcard {{arg}} macro', async ({ page }) => {
+        test('Quick Reply arguments prefer exact names, then prefixes, then the wildcard', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
 
-                power_user.experimental_macro_engine = true;
-
-                return (await executeSlashCommandsWithOptions('/qr-arg * wildcard || /pass {{arg::any}}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions(
+                        '/qr-arg * fallback || /qr-arg item* prefix || /qr-arg item1 exact || /pass {{arg::item1}} {{arg::item2}} {{arg::any}}',
+                    )
+                ).pipe;
             });
 
-            expect(output).toBe('wildcard');
+            expect(output).toBe('exact prefix fallback');
         });
     });
 
@@ -157,23 +132,21 @@ test.describe('MacroSlashCommands', () => {
         test('should support {{timesIndex}} in /times command', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { power_user } = await import('/scripts/power-user.js');
 
-                power_user.experimental_macro_engine = true;
-
-                return (await executeSlashCommandsWithOptions('/times 1 {: /pass {{timesIndex}} :}')).pipe;
+                return (
+                    await executeSlashCommandsWithOptions(
+                        '/setvar key=i 0 | /times 3 {: /pass {{timesIndex}}:{{getvar::i}}/{{incvar::i}} :}',
+                    )
+                ).pipe;
             });
 
-            expect(output).toBe('0');
+            expect(output).toBe('2:2/3');
         });
 
         test('should support custom SlashCommandScope macros', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
                 const { SlashCommandScope } = await import('/scripts/slash-commands/SlashCommandScope.js');
-                const { power_user } = await import('/scripts/power-user.js');
-
-                power_user.experimental_macro_engine = true;
 
                 // Create a custom scope with a macro
                 const customScope = new SlashCommandScope(null);
