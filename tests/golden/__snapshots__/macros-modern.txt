@@ -1,0 +1,141 @@
+[core]
+//
+addglobalvar
+addvar
+allChatRange
+authorsNote
+banned
+char
+charAuthorsNote
+charCreatorNotes
+charDepthPrompt
+charDescription
+charFirstMessage
+charIfNotGroup -> group
+charInstruction
+charPersonality
+charPrompt
+charScenario
+charVersion
+char_version -> charVersion
+chatSeparator -> exampleSeparator
+chatStart
+comment -> //
+creatorNotes -> charCreatorNotes
+currentSwipeId
+date
+datetimeformat
+decglobalvar
+decvar
+defaultAuthorsNote
+defaultSystemPrompt
+deleteglobalvar
+deletevar
+description -> charDescription
+else
+exampleSeparator
+firstDisplayedMessageId
+firstIncludedMessageId
+flushglobalvar -> deleteglobalvar
+flushvar -> deletevar
+getglobalvar
+getglobalvarindex -> getglobalvarkey
+getglobalvarkey
+getvar
+getvarindex -> getvarkey
+getvarkey
+globalvarexists -> hasglobalvar
+greeting -> charFirstMessage
+group
+groupNotMuted
+hasExtension
+hasglobalvar
+hasvar
+idleDuration
+idle_duration -> idleDuration
+if
+incglobalvar
+incvar
+input
+instructAssistantPrefix
+instructAssistantSuffix
+instructFirstAssistantPrefix
+instructFirstInput -> instructFirstUserPrefix
+instructFirstOutput -> instructFirstAssistantPrefix
+instructFirstOutputPrefix -> instructFirstAssistantPrefix
+instructFirstUserPrefix
+instructInput -> instructUserPrefix
+instructLastAssistantPrefix
+instructLastInput -> instructLastUserPrefix
+instructLastOutput -> instructLastAssistantPrefix
+instructLastOutputPrefix -> instructLastAssistantPrefix
+instructLastUserPrefix
+instructOutput -> instructAssistantPrefix
+instructSeparator -> instructAssistantSuffix
+instructStop
+instructStoryStringPrefix
+instructStoryStringSuffix
+instructSystem -> defaultSystemPrompt
+instructSystemInstructionPrefix
+instructSystemPrefix
+instructSystemPrompt -> defaultSystemPrompt
+instructSystemSuffix
+instructUserFiller
+instructUserPrefix
+instructUserSuffix
+isMobile
+isodate
+isotime
+lastCharMessage
+lastGenerationType
+lastMessage
+lastMessageId
+lastSwipeId
+lastUserMessage
+maxContext
+maxContextTokens -> maxContext
+maxPrompt
+maxPromptTokens -> maxPrompt
+maxResponse
+maxResponseTokens -> maxResponse
+mesExamples
+mesExamplesRaw
+model
+newline
+noop
+notChar
+original
+outlet
+persona
+personality -> charPersonality
+pick
+random
+reasoningPrefix
+reasoningSeparator
+reasoningSuffix
+reverse
+roll
+scenario -> charScenario
+setglobalvar
+setglobalvarindex -> setglobalvarkey
+setglobalvarkey
+setvar
+setvarindex -> setvarkey
+setvarkey
+space
+systemPrompt
+time
+timeDiff
+trim
+user
+varexists -> hasvar
+version -> charVersion
+weekday
+
+[built-ins]
+availableExpressions
+charNegativePrefix
+charPrefix
+defaultExpression
+lastExpression
+summary
