@@ -1,8 +1,10 @@
-# Prompt snapshots
+# Prompt and scripting snapshots
 
 `prompts.e2e.js` drives the real app in Chromium, sends a message, and compares the exact request body that the Chat Completion provider receives with a stored snapshot: one JSON file per scenario in `__snapshots__/`. A change in how the app builds prompts shows up as a diff in those files.
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.js`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.js`.
+
+The scenarios describe the chat to open and the message to send. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
 
 ## Scenarios
 
@@ -14,10 +16,16 @@ The tests run in the `golden` Playwright project. Each worker starts its own ser
 | `authors-note-and-chat-history`        | Author's note at depth, chat lore, variables, swipes, reasoning, a tool call, a hidden message, a prompt-only regex |
 | `persona-description-at-depth`         | A persona described at depth 1, with its own lorebook                                                               |
 | `group-chat`                           | A group with two members: two requests                                                                              |
-| `macros-in-prompts`                    | Macros in the message, custom prompts and the post-history instructions                                             |
+| `macros-in-prompts`                    | Both macro engines share this snapshot of the message, custom prompts and post-history instructions                 |
 | `preset-reordered-sections`            | A preset that moves the prompt sections around                                                                      |
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
+
+## Scripting and imported settings
+
+`scripting.e2e.js` starts the app with each saved macro engine setting, first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. Both engines use `commands.txt`. The legacy macro registry lists only registrations, so the tests also exercise regex replacements, command results and changes to chat variables.
+
+A separate case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including the saved choice of engine and an unrecognized field.
 
 ## How the output stays the same on every run
 
@@ -29,10 +37,11 @@ The tests run in the `golden` Playwright project. Each worker starts its own ser
 
 ## Updating the snapshots
 
-When a change to prompt building is on purpose, update the snapshots and review the diff of every file before committing:
+For an intentional change, update only the affected suite and review the diff before committing. Run again without `--update-snapshots` to check that both engines agree on shared files.
 
 ```sh
-npx playwright test --project golden --update-snapshots
+npx playwright test prompts.e2e.js --project=golden --update-snapshots
+npx playwright test scripting.e2e.js --project=golden --update-snapshots
 ```
 
 To add a scenario, add an entry to `scenarios` in `prompts.e2e.js`. Use data in the golden folder, or add it there and update the expectations of `tests/unit/golden-data.test.js` too.

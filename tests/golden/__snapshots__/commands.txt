@@ -1,0 +1,451 @@
+[core]
+# -> /
+/
+?
+abort
+abs
+add
+addchatvar -> addvar
+addglobalvar
+addmember -> member-add
+addswipe
+addvar
+api
+api-url
+array-unwrap
+array-wrap
+ask
+autobg
+background -> bg
+beep
+bg
+bgauto -> autobg
+bgcol
+bglock -> lockbg
+bgunlock -> unlockbg
+bind -> persona-lock
+branch-create
+break
+breakpoint
+bubble
+bubbles -> bubble
+buttons
+call -> run
+cancel -> delname
+char -> go
+char-create
+char-data -> char-get
+char-delete
+char-duplicate
+char-find
+char-get
+char-update
+chat-history -> chat-manager
+chat-jump
+chat-manager
+chat-reload
+chat-render
+chat-scrollto -> chat-jump
+checkpoint-create
+checkpoint-exit
+checkpoint-get
+checkpoint-go
+checkpoint-list
+checkpoint-parent
+clipboard-get
+clipboard-set
+closechat
+closure-deserialize
+closure-serialize
+collapse-reasoning -> reasoning-collapse
+comment
+cont -> continue
+continue
+cos
+countmember -> member-count
+createentry
+createlore -> createentry
+createwi -> createentry
+css-var
+custom-stop-strings -> stop-strings
+custom-stopping-strings -> stop-strings
+cut
+decchatvar -> decvar
+decglobalvar
+decvar
+default -> flat
+del
+delay
+delchat
+delete -> del
+delmode -> del
+delname
+delswipe
+depth -> note-depth
+ding -> beep
+disable -> member-disable
+disablemember -> member-disable
+div
+downmember -> member-down
+dupe -> char-duplicate
+echo
+enable -> member-enable
+enablemember -> member-enable
+exec -> run
+expand-reasoning -> reasoning-expand
+extension-disable
+extension-enable
+extension-exists
+extension-installed -> extension-exists
+extension-state
+extension-toggle
+findchar -> char-find
+findentry
+findlore -> findentry
+findwi -> findentry
+flat
+floor-teleport -> chat-jump
+flushchatvar -> flushvar
+flushglobalvar
+flushinject
+flushinjects -> flushinject
+flushvar
+forcesave
+format-reasoning -> reasoning-format
+freq -> note-frequency
+fuzzy
+gen
+generate-stop -> stop
+genraw
+get-reasoning -> reasoning-get
+getcharbook
+getcharlore -> getcharbook
+getcharwi -> getcharbook
+getchatbook
+getchatlore -> getchatbook
+getchatname
+getchatvar -> getvar
+getchatwi -> getchatbook
+getentryfield
+getglobalbooks
+getgloballore -> getglobalbooks
+getglobalvar
+getglobalwi -> getglobalbooks
+getlorefield -> getentryfield
+getmember -> member-get
+getpersonabook
+getpersonalore -> getpersonabook
+getpersonawi -> getpersonabook
+getpromptentries -> getpromptentry
+getpromptentry
+getvar
+getwifield -> getentryfield
+go
+help -> ?
+hide
+if
+imp -> impersonate
+impersonate
+incchatvar -> incvar
+incglobalvar
+incvar
+inject
+input
+is-mobile
+len
+length -> len
+let
+list-unwrap -> array-unwrap
+list-wrap -> array-wrap
+listchatvar -> listvar
+listinjects
+listvar
+loader-hide
+loader-show
+loader-stop
+loader-wrap
+lock -> persona-lock
+lockbg
+log
+lower
+lowercase -> lower
+manage-chats -> chat-manager
+match
+max
+member-add
+member-count
+member-disable
+member-down
+member-enable
+member-get
+member-peek
+member-remove
+member-up
+memberadd -> member-add
+membercount -> member-count
+memberdisable -> member-disable
+memberdown -> member-down
+memberenable -> member-enable
+memberget -> member-get
+memberpeek -> member-peek
+memberremove -> member-remove
+memberup -> member-up
+message -> messages
+message-name
+message-role
+messages
+min
+mod
+model
+mul
+name -> persona-set
+nar -> sys
+newchat
+note
+note-depth
+note-freq -> note-frequency
+note-frequency
+note-pos -> note-position
+note-position
+note-role
+panels
+parse-reasoning -> reasoning-parse
+parser-flag
+pass
+peek -> member-peek
+peekmember -> member-peek
+persona -> persona-set
+persona-create
+persona-data -> persona-get
+persona-delete
+persona-duplicate
+persona-get
+persona-lock
+persona-set
+persona-sync
+persona-update
+pick-icon
+pm-render
+popup
+pos -> note-position
+pow
+ppp -> prompt-post-processing
+preset
+prompt -> input
+prompt-post-processing
+proxy
+rand
+random
+re -> replace
+reasoning-collapse
+reasoning-expand
+reasoning-format
+reasoning-formatting -> reasoning-template
+reasoning-get
+reasoning-parse
+reasoning-preset -> reasoning-template
+reasoning-set
+reasoning-template
+reasoning-toggle
+regen -> regenerate
+regenerate
+reload-page
+removemember -> member-remove
+rename-char
+renamechat
+replace
+reroll-pick
+return -> pass
+round
+run
+secret-delete
+secret-find -> secret-read
+secret-get -> secret-read
+secret-id
+secret-read
+secret-rename
+secret-rotate -> secret-id
+secret-write
+send
+sendas
+server -> api-url
+set-reasoning -> reasoning-set
+setchatvar -> setvar
+setentryfield
+setglobalvar
+setinput
+setlorefield -> setentryfield
+setpromptentries -> setpromptentry
+setpromptentry
+setvar
+setwifield -> setentryfield
+sin
+single
+sleep -> delay
+sort
+sqrt
+start-reply-with
+stop
+stop-strings
+stopping-strings -> stop-strings
+story -> single
+sub
+substr
+substring -> substr
+swipe
+swipeadd -> addswipe
+swipedel -> delswipe
+sync -> persona-sync
+sys
+sysgen
+sysname
+tag-add
+tag-exists
+tag-import
+tag-list
+tag-remove
+tempchat
+test
+theme
+times
+to-lower -> lower
+to-upper -> upper
+toggle-reasoning -> reasoning-toggle
+togglepanels -> panels
+tokens
+tool-invoke -> tools-invoke
+tool-list -> tools-list
+tool-register -> tools-register
+tool-unregister -> tools-unregister
+tools-invoke
+tools-list
+tools-register
+tools-unregister
+trigger
+trimend
+trimstart
+trimtokens
+unhide
+unlockbg
+upmember -> member-up
+upper
+uppercase -> upper
+var
+vn
+wait -> delay
+while
+wi-get-timed-effect
+wi-set-timed-effect
+world
+
+[built-ins]
+caption
+classify -> expression-classify
+costume -> expression-folder-override
+count
+data-bank -> db
+data-bank-add -> db-add
+data-bank-delete -> db-delete
+data-bank-disable -> db-disable
+data-bank-enable -> db-enable
+data-bank-get -> db-get
+data-bank-ingest -> db-ingest
+data-bank-list -> db-list
+data-bank-purge -> db-purge
+data-bank-search -> db-search
+data-bank-update -> db-update
+databank -> db
+databank-add -> db-add
+databank-delete -> db-delete
+databank-disable -> db-disable
+databank-enable -> db-enable
+databank-get -> db-get
+databank-ingest -> db-ingest
+databank-list -> db-list
+databank-purge -> db-purge
+databank-search -> db-search
+databank-update -> db-update
+db
+db-add
+db-delete
+db-disable
+db-enable
+db-get
+db-ingest
+db-list
+db-purge
+db-search
+db-update
+emote -> expression-set
+expression-classify
+expression-fallback
+expression-folder-override
+expression-last
+expression-list
+expression-set
+expression-upload
+expressions -> expression-list
+icw -> imagine-comfy-workflow
+image -> imagine
+imagine
+imagine-comfy-workflow
+imagine-source
+imagine-style
+img -> imagine
+img-source -> imagine-source
+img-style -> imagine-style
+import
+lastsprite -> expression-last
+lg -> list-gallery
+list-gallery
+narrate -> speak
+profile
+profile-create
+profile-genstream
+profile-get
+profile-list
+profile-update
+qr
+qr-arg
+qr-chat-set
+qr-chat-set-off
+qr-chat-set-on
+qr-contextadd
+qr-contextclear
+qr-contextdel
+qr-create
+qr-delete
+qr-get
+qr-list
+qr-presetadd -> qr-set-create
+qr-presetdelete -> qr-set-delete
+qr-presetupdate -> qr-set-update
+qr-set
+qr-set-create
+qr-set-delete
+qr-set-list
+qr-set-off
+qr-set-on
+qr-set-update
+qr-update
+regex
+regex-preset
+regex-state
+regex-toggle
+sd -> imagine
+sd-source -> imagine-source
+sd-style -> imagine-style
+sg -> show-gallery
+show-gallery
+speak
+sprite -> expression-set
+spriteoverride -> expression-folder-override
+summarize
+tts -> speak
+uploadsprite -> expression-upload
+vector-chats-state
+vector-files-state
+vector-max-entries
+vector-query
+vector-threshold
+vector-worldinfo-state

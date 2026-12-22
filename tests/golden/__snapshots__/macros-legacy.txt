@@ -1,0 +1,14 @@
+[core]
+authorsNote
+charAuthorsNote
+defaultAuthorsNote
+isMobile
+lastGenerationType
+
+[built-ins]
+availableExpressions
+charNegativePrefix
+charPrefix
+defaultExpression
+lastExpression
+summary

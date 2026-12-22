@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { openApp } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
 
 /**
@@ -78,10 +77,10 @@ export function restoreGoldenData(dataRoot, mockUrl, changeSettings) {
 }
 
 /**
- * Opens the app with a clock that starts at FIXED_NOW, and a seeded Math.random, and waits until it has loaded.
+ * Sets the clock and seeds Math.random before the app loads.
  * @param {import('@playwright/test').Page} page
  */
-export async function openGoldenApp(page) {
+export async function prepareGoldenPage(page) {
     await page.clock.setSystemTime(new Date(FIXED_NOW));
     await page.addInitScript(() => {
         // mulberry32: the same sequence on every run
@@ -93,42 +92,4 @@ export async function openGoldenApp(page) {
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
     });
-    await openApp(page);
-    await page.waitForFunction(
-        () => document.querySelectorAll('#rm_print_characters_block .character_select').length > 0,
-    );
-    await page.waitForFunction(() => window['SillyTavern'].getContext().onlineStatus !== 'no_connection');
-}
-
-/**
- * Sends a message from the input box, like the user does.
- * @param {import('@playwright/test').Page} page
- * @param {string} text Message
- */
-export async function sendMessage(page, text) {
-    await page.locator('#send_textarea').fill(text);
-    await page.locator('#send_but').click();
-}
-
-/**
- * Opens a character, then one of its chats, or a new chat if `chat` is null.
- * @param {import('@playwright/test').Page} page
- * @param {string} avatar Character file name
- * @param {string|null} [chat] Chat file name without extension. The character's last chat if undefined.
- */
-export async function openCharacter(page, avatar, chat) {
-    await page.evaluate(
-        async ({ avatar, chat }) => {
-            const script = await import('/script.js');
-            const id = script.characters.findIndex((x) => x.avatar === avatar);
-            if (id < 0) throw new Error(`Character ${avatar} is not loaded`);
-            await script.selectCharacterById(id);
-            if (chat === null) {
-                await script.doNewChat();
-            } else if (chat !== undefined) {
-                await script.openCharacterChat(chat);
-            }
-        },
-        { avatar, chat },
-    );
 }
