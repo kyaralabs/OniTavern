@@ -6,7 +6,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(({ command, isPreview }) => ({
     base: command === 'build' || isPreview ? '/_app/ui/' : '/',
     plugins: [svelte({ configFile: false }), tailwindcss()],
-    optimizeDeps: { include: ['zod/mini'] },
+    // Let the Svelte plugin compile new icons without re-optimizing during a browser test.
+    optimizeDeps: { include: ['zod/mini'], exclude: ['@lucide/svelte'] },
     build: {
         outDir: '../dist/web',
         emptyOutDir: true,

@@ -1,6 +1,144 @@
 import fs from 'node:fs';
-import { test, expect } from '../util/e2e-fixtures.js';
+import path from 'node:path';
+import { test, expect, openApp } from '../util/e2e-fixtures.js';
 import { createDataRoot, startServer } from '../util/test-server.js';
+
+test('a Custom edit survives handoff to the current interface without replacing other settings', async ({
+    page,
+    server,
+}) => {
+    const extra = { keep: [null, 'Zoë', { value: 0 }] };
+    server.changeSettings((settings) => {
+        settings.extra = extra;
+        settings.oai_settings.extra = extra;
+        settings.oai_settings.custom_include_headers = 'X-Example: test';
+        settings.world_info_settings.extra = extra;
+    });
+    const file = path.join(server.userDir, 'settings.json');
+    await openApp(page);
+    const couldLeave = await page.evaluate(async () => {
+        const { saveSettings, saveSettingsDebounced } = await import('/script.js');
+        const { oai_settings } = await import('/scripts/openai.js');
+        // Leave with one write outstanding and the next edit still debounced.
+        void saveSettings();
+        oai_settings.custom_model = 'queued-edit';
+        saveSettingsDebounced();
+        const allowed = window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+        saveSettingsDebounced.cancel(); // Only writes flushed before leaving can finish.
+        return allowed;
+    });
+    expect(couldLeave).toBe(false);
+    await page.waitForFunction(async () => !(await import('/scripts/browser-settings.js')).hasPendingSettings());
+    await page.goto('/next#connections');
+    const form = page.getByRole('dialog');
+    const model = form.getByLabel('Model ID');
+    await expect(model).toHaveValue('queued-edit');
+    await form.getByLabel('Base URL').fill('http://localhost:1234/v1');
+    await model.fill('local-model');
+
+    // Keep the write in flight when the user asks to switch pages.
+    const gate = Promise.withResolvers();
+    await page.route(
+        '**/api/settings/save',
+        async (route) => {
+            await gate.promise;
+            await route.continue();
+        },
+        { times: 1 },
+    );
+    const pending = page.waitForRequest('**/api/settings/save');
+    await form.getByRole('button', { name: 'Save and use Custom' }).click();
+    await pending;
+    await form.getByRole('link', { name: 'Open current interface' }).click();
+    await expect(model).toBeDisabled();
+    gate.resolve(undefined);
+    await expect(page).toHaveURL(server.url + '/');
+    await expect(page.locator('#custom_api_url_text')).toHaveValue('http://localhost:1234/v1');
+    await expect(page.locator('#custom_model_id')).toHaveValue('local-model');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({
+        extra,
+        oai_settings: { extra, chat_completion_source: 'custom', custom_include_headers: 'X-Example: test' },
+        world_info_settings: { extra },
+    });
+});
+
+test('old and preview tabs both refuse stale settings saves and keep the draft', async ({ page, context, server }) => {
+    await openApp(page);
+    await page.evaluate(async () => {
+        const { saveSettingsDebounced } = await import('/script.js');
+        await saveSettingsDebounced.flush();
+    });
+    const preview = await context.newPage();
+    await preview.goto('/next#connections');
+    const model = preview.getByLabel('Model ID');
+    await model.fill('draft');
+    await page.evaluate(async () => {
+        const { saveSettings } = await import('/script.js');
+        await saveSettings();
+    });
+    await expect(preview.getByRole('alert')).toContainText('Settings changed in another tab');
+    await expect(model).toHaveValue('draft');
+    await preview.getByRole('button', { name: 'Reload settings' }).click();
+    await preview.getByLabel('Base URL').fill('http://localhost:1234/v1');
+    await model.fill('new-model');
+    await preview.getByRole('button', { name: 'Save and use Custom' }).click();
+    await expect(preview.getByText('Custom connection saved')).toBeVisible();
+    await page.evaluate(async () => {
+        const { saveSettings } = await import('/script.js');
+        await saveSettings();
+    });
+    await expect(page.getByText(/Settings changed in another tab/)).toBeVisible();
+    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+    expect(settings.oai_settings.custom_model).toBe('new-model');
+});
+
+test('a failed save keeps the phone draft and retry preserves flat prompts and World Info', async ({
+    page,
+    server,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    server.changeSettings((settings) => {
+        delete settings.oai_settings;
+        delete settings.world_info_settings;
+        Object.assign(settings, {
+            main_api: 'textgenerationwebui',
+            textgenerationwebui_settings: {
+                type: 'koboldcpp',
+                server_urls: { koboldcpp: 'http://localhost:1234' },
+                koboldcpp_model: 'old',
+            },
+            main_prompt: 'Hello {{user}}',
+            world_info_depth: 7,
+            openai_max_tokens: 80,
+            bias_presets: {},
+        });
+    });
+    const file = path.join(server.userDir, 'settings.json');
+    const previous = fs.readFileSync(file, 'utf8');
+    await page.goto('/next');
+    await page.getByRole('button', { name: 'API connections' }).click();
+    const model = page.getByLabel('Model ID');
+    await expect(page.getByLabel('Base URL')).toHaveValue('http://localhost:1234/v1');
+    await page.route('**/api/settings/save', (route) => route.fulfill({ status: 500 }), { times: 1 });
+    const save = page.getByRole('button', { name: 'Save changes' });
+    await save.click();
+    await expect(page.getByRole('alert')).toContainText('Could not save');
+    expect(fs.readFileSync(file, 'utf8')).toBe(previous);
+    await expect(model).toHaveValue('old');
+    await model.fill('');
+    await save.click();
+    await expect(page.getByText('Custom connection saved')).toBeVisible();
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(saved).toMatchObject({
+        custom_model: '',
+        main_prompt: 'Hello {{user}}',
+        world_info_depth: 7,
+        openai_max_tokens: 80,
+    });
+    expect(saved).not.toHaveProperty('bias_presets');
+    expect(saved).not.toHaveProperty('oai_settings');
+    expect(saved).not.toHaveProperty('world_info_settings');
+});
 
 test('manual and automatic login return to the requested interface and extend the session on GET', async ({ page }) => {
     const dataRoot = createDataRoot();

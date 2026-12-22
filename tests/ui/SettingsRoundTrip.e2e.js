@@ -2,6 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect, openApp } from '../util/e2e-fixtures.js';
 
+test('a queued save cannot overwrite a restored snapshot before reload', async ({ page, server }) => {
+    const snapshot = 'settings_default-user_20251231-235900.json';
+    fs.writeFileSync(path.join(server.userDir, 'backups', snapshot), JSON.stringify({ username: 'Snapshot' }));
+    await openApp(page);
+    await page.evaluate(async (name) => {
+        const { getRequestHeaders, saveSettings } = await import('/script.js');
+        const { writeSettings } = await import('/scripts/browser-settings.js');
+        await Promise.all([
+            writeSettings('/api/settings/restore-snapshot', {
+                method: 'POST',
+                headers: getRequestHeaders(),
+                body: JSON.stringify({ name }),
+            }),
+            saveSettings(),
+        ]);
+    }, snapshot);
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8')).username).toBe('Snapshot');
+});
+
 test('migrating and updating a legacy preset keeps sampling values and extra fields', async ({ page, server }) => {
     const file = path.join(server.userDir, 'OpenAI Settings/Legacy 1.9.json');
     fs.copyFileSync('tests/fixtures/golden-data/default-user/OpenAI Settings/Legacy 1.9.json', file);

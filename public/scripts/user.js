@@ -1,4 +1,5 @@
 import { getRequestHeaders } from '../script.js';
+import { writeSettings } from './browser-settings.js';
 import { POPUP_RESULT, POPUP_TYPE, callGenericPopup } from './popup.js';
 import { canViewSecrets } from './secrets.js';
 import { renderTemplateAsync } from './templates.js';
@@ -428,11 +429,12 @@ async function resetSettings(handle, callback) {
             throw new Error('Reset settings cancelled');
         }
 
-        const response = await fetch('/api/users/reset-settings', {
+        const response = await writeSettings('/api/users/reset-settings', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify({ handle, password }),
         });
+        if (!response) return;
 
         if (!response.ok) {
             const data = await response.json();
@@ -506,11 +508,12 @@ async function restoreSnapshot(name, callback) {
             throw new Error('Restore snapshot cancelled');
         }
 
-        const response = await fetch('/api/settings/restore-snapshot', {
+        const response = await writeSettings('/api/settings/restore-snapshot', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify({ name }),
         });
+        if (!response) return;
 
         if (!response.ok) {
             const data = await response.json();

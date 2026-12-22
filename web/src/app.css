@@ -17,6 +17,8 @@
     --SmartThemeBlurTintColor: rgb(23 23 26 / 93%);
     --SmartThemeChatTintColor: rgb(21 21 24 / 84%);
     --SmartThemeBorderColor: rgb(222 221 210 / 14%);
+    --SmartThemeShadowColor: rgb(4 5 11 / 34%);
+    --blurStrength: 16;
     --sheldWidth: 760px;
     --fontScale: 1;
     color-scheme: dark;
@@ -38,4 +40,25 @@ body {
 
 button {
     cursor: pointer;
+}
+
+@layer components {
+    .drawer {
+        @apply fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 flex flex-col rounded-t-[15px] border border-edge bg-glass;
+        @apply sm:inset-y-2.5 sm:right-auto sm:left-2.5 sm:w-[321px] sm:rounded-[15px];
+        box-shadow: 0 6px 24px var(--SmartThemeShadowColor);
+        backdrop-filter: blur(calc(var(--blurStrength) * 1px));
+    }
+
+    .drawer-action {
+        @apply grid size-11 place-items-center rounded-lg text-soft hover:bg-ink/8 hover:text-ink sm:size-8;
+    }
+
+    .field {
+        @apply mt-2 h-11 w-full rounded-lg border border-edge bg-ink/4 px-3 font-normal placeholder:text-soft/65 sm:h-[38px];
+    }
+
+    .primary {
+        @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-glass enabled:hover:brightness-110 disabled:cursor-default disabled:opacity-50;
+    }
 }

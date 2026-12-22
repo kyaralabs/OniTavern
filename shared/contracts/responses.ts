@@ -13,6 +13,25 @@ const version = z.object({
     isLatest: z.boolean(),
 });
 
+// Settings and presets travel as the original JSON text. The other lists contain user-supplied JSON values.
+const settingsResponse = z.object({
+    settings: z.string(),
+    world_names: z.array(z.string()),
+    openai_settings: z.array(z.string()),
+    openai_setting_names: z.array(z.string()),
+    themes: z.array(z.unknown()),
+    quickReplyPresets: z.array(z.unknown()),
+    reasoning: z.array(z.unknown()),
+    enable_extensions: z.boolean(),
+    enable_accounts: z.boolean(),
+    request_compression: z.object({
+        enabled: z.boolean(),
+        minPayloadSize: z.number(),
+        maxPayloadSize: z.number(),
+        timeout: z.number(),
+    }),
+});
+
 export const responses = {
     'GET /csrf-token': z.object({
         status: z.literal(200),
@@ -20,6 +39,8 @@ export const responses = {
     }),
     'GET /version': z.object({ status: z.literal(200), body: version }),
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
+    'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
+    'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
 } satisfies Partial<Record<keyof Requests, z.ZodMiniType>>;
 
 export type Route = keyof typeof responses;
