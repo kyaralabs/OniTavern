@@ -96,6 +96,7 @@ export const SECRET_KEYS = {
     VERTEXAI_SERVICE_ACCOUNT: 'vertexai_service_account_json',
     MINIMAX: 'api_key_minimax',
     MOONSHOT: 'api_key_moonshot',
+    // Keep saved keys accessible by ID after retiring the chat source.
     COMETAPI: 'api_key_cometapi',
     AZURE_OPENAI: 'api_key_azure_openai',
     ZAI: 'api_key_zai',

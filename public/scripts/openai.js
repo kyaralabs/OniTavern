@@ -65,6 +65,7 @@ import {
     textValueMatcher,
 } from './utils.js';
 import { migratePromptFields } from '#shared/settings.js';
+import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { removeLogitBias } from '#shared/removed-sources.js';
 import { trackPromptUsage } from './token-usage.js';
 import { messageTokens, requestTokens, inputBudget, retryBudget } from './tokenizers.js';
@@ -416,7 +417,6 @@ const default_settings = {
     xai_model: 'grok-3-beta',
     pollinations_model: 'openai',
     pollinations_endpoint: POLLINATIONS_ENDPOINT.AUTHENTICATED,
-    cometapi_model: 'gpt-4o',
     moonshot_model: 'kimi-latest',
     fireworks_model: 'accounts/fireworks/models/kimi-k2-instruct',
     zai_model: 'glm-4.6',
@@ -1091,6 +1091,7 @@ function renderModelChoices(source, choices) {
 /** A response belongs to the active source only. Switching sources starts with its offline choices. */
 function refreshModelChoices(data = hasModelResponse ? model_list : null) {
     const source = oai_settings.chat_completion_source;
+    if (isRetiredChatSource(source)) return;
     const selection = modelSelection(oai_settings, data, default_settings, t`Use OpenRouter website setting`);
     hasModelResponse = data !== null;
     model_list = selection.models;
@@ -1102,7 +1103,7 @@ function refreshModelChoices(data = hasModelResponse ? model_list : null) {
 /** Profiles restore an ID, never a fuzzy match. A deployment's reported model is read-only. */
 export function restoreProfileModel(id) {
     const source = oai_settings.chat_completion_source;
-    if (source === chat_completion_sources.AZURE_OPENAI) return;
+    if (source === chat_completion_sources.AZURE_OPENAI || isRetiredChatSource(source)) return;
     if (
         source === chat_completion_sources.CUSTOM ||
         (hasModelResponse && modelChoices.some((choice) => choice.id === id))
@@ -1135,7 +1136,6 @@ function getReasoningEffort(settings = null, model = null) {
         chat_completion_sources.OPENROUTER,
         chat_completion_sources.POLLINATIONS,
         chat_completion_sources.PERPLEXITY,
-        chat_completion_sources.COMETAPI,
         chat_completion_sources.ELECTRONHUB,
         chat_completion_sources.CHUTES,
         chat_completion_sources.DEEPSEEK,
@@ -1743,6 +1743,7 @@ export async function createGenerationParameters(
  * @throws {Error}
  */
 async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, itemized = null, depth = 0 } = {}) {
+    if (isRetiredChatSource(oai_settings.chat_completion_source)) throw new Error(retiredSourceNotice);
     // Provide default abort signal
     if (!signal) {
         signal = new AbortController().signal;
@@ -2001,7 +2002,6 @@ export function getStreamingReply(data, state, { chatCompletionSource = null, ov
             chat_completion_sources.POLLINATIONS,
             chat_completion_sources.AIMLAPI,
             chat_completion_sources.MOONSHOT,
-            chat_completion_sources.COMETAPI,
             chat_completion_sources.ELECTRONHUB,
             chat_completion_sources.NANOGPT,
             chat_completion_sources.ZAI,
@@ -2329,7 +2329,13 @@ function loadOpenAISettings(names, presets, settings) {
     refreshOpenRouterProviders();
     $('#openrouter_quantizations_chat').trigger('change');
     $('#nanogpt_provider').trigger('change');
-    $('#chat_completion_source').trigger('change');
+    if (isRetiredChatSource(oai_settings.chat_completion_source)) {
+        $('#chat_completion_source').val('');
+        toggleChatCompletionForms();
+        toastr.warning(retiredSourceNotice);
+    } else {
+        $('#chat_completion_source').trigger('change');
+    }
 }
 
 export function refreshOpenRouterProviders() {
@@ -2397,6 +2403,7 @@ function setToolReasoningControls() {
 }
 
 async function getStatusOpen() {
+    if (isRetiredChatSource(oai_settings.chat_completion_source)) return resultCheckStatus();
     const { signal } = abortStatusCheck;
     const noValidateSources = [
         chat_completion_sources.CLAUDE,
@@ -2696,6 +2703,9 @@ async function onExportPresetClick() {
     const removeConnectionData =
         exportConnectionTemplate.find('input[name="export_connection_data"]:checked').val() === 'false';
     if (removeConnectionData) {
+        // Imported presets can retain connection fields outside settingsToUpdate.
+        delete preset.cometapi_model;
+        delete preset.additional_parameters;
         for (const [, [, settingName, , isConnection]] of Object.entries(settingsToUpdate)) {
             if (isConnection) {
                 delete preset[settingName];
@@ -2782,9 +2792,14 @@ function onSettingsPresetChange() {
     }
 
     presetApplicationPromise = Promise.resolve().then(async () => {
+        const retired = isRetiredChatSource(preset.chat_completion_source);
+        const bindConnection = oai_settings.bind_preset_to_connection && !retired;
+        if (oai_settings.bind_preset_to_connection && retired) {
+            toastr.warning('This preset uses CometAPI, which was removed. Your connection settings are unchanged.');
+        }
         for (const [key, [selector, setting, isCheckbox, isConnection]] of Object.entries(settingsToUpdate)) {
             // Azure detects the model at Connect. An old preset cannot change the deployment's model.
-            if (key === 'azure_openai_model' || (isConnection && !oai_settings.bind_preset_to_connection)) {
+            if (key === 'azure_openai_model' || (isConnection && !bindConnection)) {
                 continue;
             }
 
@@ -2805,7 +2820,7 @@ function onSettingsPresetChange() {
         }
 
         // These cannot be changed via preset if unbound to connection
-        if (oai_settings.bind_preset_to_connection) {
+        if (bindConnection) {
             $('#chat_completion_source').trigger('change');
             refreshOpenRouterProviders();
             $('#openrouter_quantizations_chat').trigger('change');
@@ -3319,7 +3334,6 @@ async function onConnectButtonClick(e) {
             selector: '#api_key_fireworks',
             proxy: false,
         },
-        [chat_completion_sources.COMETAPI]: { key: SECRET_KEYS.COMETAPI, selector: '#api_key_cometapi', proxy: false },
         [chat_completion_sources.AZURE_OPENAI]: {
             key: SECRET_KEYS.AZURE_OPENAI,
             selector: '#api_key_azure_openai',
@@ -3382,9 +3396,17 @@ async function onConnectButtonClick(e) {
     await getStatusOpen();
 }
 
+export const retiredSourceNotice =
+    'CometAPI was removed. Choose another source or set up Custom with your URL, model and key. Your CometAPI settings stay on file.';
+
 function toggleChatCompletionForms() {
-    renderAdditionalParametersSummary();
     const source = oai_settings.chat_completion_source;
+    const retired = isRetiredChatSource(source);
+    $('#chat_completion_source_notice')
+        .text(retired ? retiredSourceNotice : '')
+        .toggle(retired);
+    $('#chat_completion_actions, #prompt_post_processing_form').toggle(!retired);
+    renderAdditionalParametersSummary();
     if (source === chat_completion_sources.VERTEXAI) {
         toggleVertexAIAuthMode();
     } else if (source === chat_completion_sources.POLLINATIONS) {
@@ -3539,7 +3561,7 @@ function renderAdditionalParametersSummary() {
     if (counts.headers) parts.push(t`headers: ${counts.headers}`);
     if (counts.invalid.length) parts.push(t`invalid YAML, ignored`);
     summary.textContent = parts.join(', ');
-    summary.classList.toggle('displayNone', !parts.length);
+    summary.classList.toggle('displayNone', !parts.length || isRetiredChatSource(oai_settings.chat_completion_source));
 }
 
 async function onCustomizeParametersClick() {
@@ -3713,8 +3735,6 @@ export function isImageInliningSupported() {
                 Array.isArray(model_list) &&
                 model_list.find((m) => m.id === oai_settings.pollinations_model)?.input_modalities?.includes('image')
             );
-        case chat_completion_sources.COMETAPI:
-            return true;
         case chat_completion_sources.MOONSHOT:
             return (
                 Array.isArray(model_list) &&
@@ -4331,11 +4351,13 @@ export function initOpenAI() {
     $('#chat_completion_source').on('change', function () {
         const source = $(this).val();
         if (typeof source !== 'string' || !source) return;
+        const replacingRetired = isRetiredChatSource(oai_settings.chat_completion_source);
         cancelStatusCheck('Chat Completion source changed');
         oai_settings.chat_completion_source = source;
         toggleChatCompletionForms();
         saveSettingsDebounced();
-        reconnectOpenAi();
+        // Give the user a chance to check the saved URL and credentials before connecting.
+        if (!replacingRetired) reconnectOpenAi();
         forceCharacterEditorTokenize();
         updateFeatureSupportFlags();
         eventSource.emit(event_types.CHATCOMPLETION_SOURCE_CHANGED, oai_settings.chat_completion_source);

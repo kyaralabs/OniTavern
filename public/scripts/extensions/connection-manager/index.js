@@ -1,4 +1,5 @@
 import { DOMPurify, Fuse } from '../../../lib.js';
+import { isRetiredChatSource } from '#shared/removed-apis.js';
 
 import {
     activateSendButtons,
@@ -386,7 +387,9 @@ function isProfileApiAvailable(profile) {
     }
 
     toastr.warning(
-        t`This connection profile uses an API that OniTavern no longer supports. Create a new profile for a supported API instead.`,
+        isRetiredChatSource(profile.api)
+            ? 'This profile uses CometAPI, which was removed. Set up Custom or another source and create a new profile.'
+            : t`This connection profile uses an API that OniTavern no longer supports. Create a new profile for a supported API instead.`,
     );
     console.warn(`Connection profile "${profile.name}" uses an unsupported API: ${profile.api}`);
     return false;
@@ -398,14 +401,11 @@ function isProfileApiAvailable(profile) {
  * @returns {Promise<boolean>} Whether the profile was applied
  */
 async function applyConnectionProfile(profile) {
-    if (!profile) {
+    // Excluding the API must not apply a retired source's model or credentials to the current source.
+    if (!profile || !isProfileApiAvailable(profile)) {
         return false;
     }
-
     profile = getProfileValues(profile);
-    if (!isProfileApiAvailable(profile)) {
-        return false;
-    }
 
     // Abort any ongoing profile application
     ConnectionManagerSpinner.abort();
@@ -468,7 +468,7 @@ function renderConnectionProfiles(profiles) {
     for (const profile of extension_settings.connectionManager.profiles.sort((a, b) => a.name.localeCompare(b.name))) {
         const option = document.createElement('option');
         option.value = profile.id;
-        option.textContent = profile.name;
+        option.textContent = isRetiredChatSource(profile.api) ? `${profile.name} (CometAPI removed)` : profile.name;
         option.selected = profile.id === extension_settings.connectionManager.selectedProfile;
         profiles.appendChild(option);
     }

@@ -99,10 +99,6 @@ export async function checkStatus(c: Context) {
         } else if (source === CHAT_COMPLETION_SOURCES.GROQ) {
             apiUrl = API.GROQ;
             apiKey = secret(SECRET_KEYS.GROQ);
-        } else if (source === CHAT_COMPLETION_SOURCES.COMETAPI) {
-            apiUrl = API.COMETAPI;
-            apiKey = secret(SECRET_KEYS.COMETAPI);
-            throw new Error('This provider is temporarily disabled.');
         } else if (source === CHAT_COMPLETION_SOURCES.MOONSHOT) {
             apiUrl = new URL(body.reverse_proxy || API.MOONSHOT).toString();
             apiKey = proxyKey(SECRET_KEYS.MOONSHOT);

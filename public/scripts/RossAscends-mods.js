@@ -353,8 +353,6 @@ function RA_autoconnect() {
                 oai_settings.chat_completion_source == chat_completion_sources.MOONSHOT) ||
             (secret_state[SECRET_KEYS.FIREWORKS] &&
                 oai_settings.chat_completion_source == chat_completion_sources.FIREWORKS) ||
-            (secret_state[SECRET_KEYS.COMETAPI] &&
-                oai_settings.chat_completion_source == chat_completion_sources.COMETAPI) ||
             (secret_state[SECRET_KEYS.ZAI] && oai_settings.chat_completion_source == chat_completion_sources.ZAI) ||
             ((secret_state[SECRET_KEYS.POLLINATIONS] ||
                 oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.ANONYMOUS) &&

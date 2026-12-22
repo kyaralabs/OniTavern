@@ -48,42 +48,6 @@ export const inject_ids = {
     CUSTOM_WI_OUTLET: (key) => `customWIOutlet_${key}`,
 };
 
-export const COMETAPI_IGNORE_PATTERNS = [
-    // Image generation models
-    'dall-e',
-    'dalle',
-    'midjourney',
-    'mj_',
-    'stable-diffusion',
-    'sd-',
-    'flux-',
-    'playground-v',
-    'ideogram',
-    'recraft-',
-    'black-forest-labs',
-    '/recraft-v3',
-    'recraftv3',
-    'stability-ai/',
-    'sdxl',
-    // Audio generation models
-    'suno_',
-    'tts',
-    'whisper',
-    // Video generation models
-    'runway',
-    'luma_',
-    'luma-',
-    'veo',
-    'kling_',
-    'minimax_video',
-    'hunyuan-t1',
-    // Utility models
-    'embedding',
-    'search-gpts',
-    'files_retrieve',
-    'moderation',
-];
-
 /**
  * @readonly
  * @enum {string}
@@ -245,7 +209,6 @@ export const chat_completion_sources = {
     POLLINATIONS: 'pollinations',
     MOONSHOT: 'moonshot',
     FIREWORKS: 'fireworks',
-    COMETAPI: 'cometapi',
     AZURE_OPENAI: 'azure_openai',
     ZAI: 'zai',
     SILICONFLOW: 'siliconflow',

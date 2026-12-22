@@ -1,4 +1,4 @@
-import { chat_completion_sources as sources, COMETAPI_IGNORE_PATTERNS } from './constants.js';
+import { chat_completion_sources as sources } from './constants.js';
 
 export const OPENROUTER_WEBSITE = 'OR_Website';
 
@@ -305,8 +305,6 @@ function isChatModel(source, model) {
             return model.endpoints?.includes('/v1/chat/completions');
         case sources.CHUTES:
             return !model.id.toLowerCase().includes('affine');
-        case sources.COMETAPI:
-            return !COMETAPI_IGNORE_PATTERNS.some((pattern) => model.id.toLowerCase().includes(pattern));
         default:
             return true;
     }

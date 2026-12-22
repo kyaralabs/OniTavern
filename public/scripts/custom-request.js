@@ -1,4 +1,5 @@
 import { getPresetManager } from './preset-manager.js';
+import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '../script.js';
 import { extractReasoningFromData } from './reasoning.js';
 import {
@@ -249,10 +250,13 @@ export class ChatCompletionService {
 
         // Convert from preset to ChatCompletionSettings
         const settings = structuredClone(oai_settings);
+        const retired = isRetiredChatSource(preset.chat_completion_source);
         for (const [key, value] of Object.entries(preset)) {
             const settingToUpdate = settingsToUpdate[key];
             if (!settingToUpdate) continue;
-            settings[settingToUpdate[1]] = value;
+            const [, setting, , isConnection] = settingToUpdate;
+            if (retired && isConnection) continue;
+            settings[setting] = value;
         }
 
         // Build provider-specific parameters for the profile even when the preset belongs to another source.
