@@ -34,6 +34,12 @@ The scenarios describe the chat to open and the action to take. Keep page select
 
 `tests/unit/chat-completions.test.js` replays the recorded browser requests through the Hono generation route with a mocked upstream fetch. It compares the outgoing JSON with `provider-bodies.json`. Both request snapshots preserve field order and omissions. No live provider is needed.
 
+## Streaming
+
+`streaming.e2e.js` feeds the chat and connection profile readers one byte at a time, splitting UTF-8 characters and event boundaries. `stream-pieces.json` captures each result as it arrives, before later events can change the same arrays or state. It covers reasoning, images, tool calls, signatures, token probabilities, swipes, smooth streaming, Stop and errors after output.
+
+`stream-retry.json` records both requests received by the mock provider when a context error arrives before the first piece. The retry drops older history and keeps the expanded message. The streaming journeys also check cancellation at the provider and the saved partial reply.
+
 ## Scripting and imported settings
 
 `scripting.e2e.js` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
@@ -45,7 +51,7 @@ A separate case loads the golden user's original Text Completion connection poin
 - **Time.** Each page's clock starts at `FIXED_NOW` (`page.clock.setSystemTime`), so `{{isodate}}`, `{{time}}` and message dates do not change. The clock keeps running from there: a frozen clock would stop every debounced function, and generation would never finish. The page uses the `UTC` time zone and the `en-US` locale, and the server runs with `TZ=UTC`.
 - **Randomness.** An init script replaces `Math.random` with a seeded generator (mulberry32), so the same values come out in the same order. The `{{random}}` macro in the fixture has two identical options anyway.
 - **Data.** Before each test, `restoreGoldenData` puts back the chats, groups, worlds, presets and personas, and writes `settings.json` again, so no test sees what an earlier one saved.
-- **Requests.** Streaming is off, and the mock answers with the last message of the prompt, so its reply depends only on the request. Auto-swipe is off, because it has no retry limit (a product bug), and the summarize extension does not summarize on its own, because its request would race the one under test. Image generation is turned off, so it does not poll a Stable Diffusion server. The test waits for the expected number of requests and for generation to end, then checks that no other request arrived.
+- **Requests.** The prompt scenarios turn streaming off and the mock answers with the last message of the prompt, so its reply depends only on the request. Auto-swipe is off, because it has no retry limit (a product bug), and the summarize extension does not summarize on its own, because its request would race the one under test. Image generation is turned off, so it does not poll a Stable Diffusion server. The test waits for the expected number of requests and for generation to end, then checks that no other request arrived.
 - **Order.** Each Playwright worker has its own server, data root and mock provider, so the scenarios run in parallel.
 
 ## Updating the snapshots
@@ -57,6 +63,8 @@ npx playwright test prompts.e2e.js --project=golden --grep native --update-snaps
 npx playwright test prompts.e2e.js --project=golden
 npx playwright test generation.e2e.js --project=golden --grep native --update-snapshots
 npx playwright test generation.e2e.js --project=golden
+npx playwright test streaming.e2e.js --project=golden --grep native --update-snapshots
+npx playwright test streaming.e2e.js --project=golden
 npx playwright test scripting.e2e.js --project=golden --update-snapshots
 ```
 

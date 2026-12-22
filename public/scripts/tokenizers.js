@@ -2,8 +2,6 @@ import { estimateTokenCount, sliceByTokens } from '../lib.js';
 import { getChatCompletionModel, oai_settings } from './openai.js';
 import { createTokenCounter } from '#shared/tokenizers.js';
 
-export { retryBudget } from '#shared/tokenizers.js';
-
 const counter = createTokenCounter({
     estimateTokenCount,
     sliceByTokens,
@@ -17,7 +15,7 @@ export const {
     getTokenCount,
     requestTokens,
     promptEstimate,
-    learnTokenRatio,
+    trackPromptUsage,
     inputBudget,
     trimTokens,
 } = counter;

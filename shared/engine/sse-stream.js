@@ -1,6 +1,3 @@
-import { power_user } from './power-user.js';
-import { delay } from './utils.js';
-
 // Symbol for not primary swipe error
 const NOT_PRIMARY = Symbol('not_primary_swipe');
 
@@ -14,13 +11,14 @@ class EventSourceStream {
         let streamBuffer = '';
         let lastEventId = '';
 
+        /** @param {TransformStreamDefaultController<MessageEvent<string>>} controller */
         function processChunk(controller, final = false) {
             // Events are separated by two newlines
             const events = streamBuffer.split(/\r\n\r\n|\r\r|\n\n/g);
 
             // The leftover text to remain in the buffer is whatever doesn't have two newlines after it. If the buffer ended
             // with two newlines, this will be an empty string.
-            streamBuffer = events.pop();
+            streamBuffer = events.pop() ?? '';
             if (final && streamBuffer) events.push(streamBuffer);
 
             for (const eventChunk of events) {
@@ -69,6 +67,7 @@ class EventSourceStream {
             }
         }
 
+        /** @type {TransformStream<string, MessageEvent<string>>} */
         const sseStream = new TransformStream({
             transform(chunk, controller) {
                 streamBuffer += chunk;
@@ -87,16 +86,24 @@ class EventSourceStream {
 }
 
 /**
+ * @typedef {object} StreamingPacing
+ * @property {{smooth_streaming: boolean, smooth_streaming_speed: number, smooth_streaming_no_think: boolean}} powerUser
+ * @property {() => boolean} hasFocus
+ * @property {(ms: number) => Promise<void>} delay
+ */
+
+/**
  * Gets a delay based on the character.
  * @param {string} s The character.
+ * @param {StreamingPacing['powerUser']} powerUser
  * @returns {number} The delay in milliseconds.
  */
-function getDelay(s) {
+function getDelay(s, powerUser) {
     if (!s) {
         return 0;
     }
 
-    const speedFactor = Math.max(100 - power_user.smooth_streaming_speed, 1);
+    const speedFactor = Math.max(100 - powerUser.smooth_streaming_speed, 1);
     const defaultDelayMs = speedFactor * 0.4;
     const punctuationDelayMs = defaultDelayMs * 25;
 
@@ -113,7 +120,7 @@ function getDelay(s) {
 
 /**
  * Parses the stream data and returns the parsed data and the chunk to be sent.
- * @param {object} json The JSON data.
+ * @param {Record<string, any>} json The provider-specific event payload.
  * @returns {AsyncGenerator<{data: object, chunk: string, reasoning?: boolean}>} The parsed data and the chunk to be sent.
  */
 async function* parseStreamData(json) {
@@ -333,16 +340,18 @@ async function* parseStreamData(json) {
 /**
  * Like the default one, but multiplies the events by the number of letters in the event data.
  */
-export class SmoothEventSourceStream extends EventSourceStream {
-    constructor() {
+class SmoothEventSourceStream extends EventSourceStream {
+    /** @param {StreamingPacing} pacing */
+    constructor({ powerUser, hasFocus, delay }) {
         super();
         let lastStr = '';
+        /** @type {TransformStream<MessageEvent<string>, MessageEvent<string>>} */
         const transformStream = new TransformStream({
             async transform(chunk, controller) {
                 const event = chunk;
                 const data = event.data;
                 try {
-                    const hasFocus = document.hasFocus();
+                    const focused = hasFocus();
 
                     if (data === '[DONE]') {
                         lastStr = '';
@@ -357,9 +366,9 @@ export class SmoothEventSourceStream extends EventSourceStream {
                     }
 
                     for await (const parsed of parseStreamData(json)) {
-                        !(power_user.smooth_streaming_no_think && parsed.reasoning) &&
-                            hasFocus &&
-                            (await delay(getDelay(lastStr)));
+                        !(powerUser.smooth_streaming_no_think && parsed.reasoning) &&
+                            focused &&
+                            (await delay(getDelay(lastStr, powerUser)));
                         controller.enqueue(new MessageEvent(event.type, { data: JSON.stringify(parsed.data) }));
                         lastStr = parsed.chunk;
                     }
@@ -376,9 +385,10 @@ export class SmoothEventSourceStream extends EventSourceStream {
     }
 }
 
-export function getEventSourceStream() {
-    if (power_user.smooth_streaming) {
-        return new SmoothEventSourceStream();
+/** @param {StreamingPacing} pacing */
+export function getEventSourceStream(pacing) {
+    if (pacing.powerUser.smooth_streaming) {
+        return new SmoothEventSourceStream(pacing);
     }
 
     return new EventSourceStream();

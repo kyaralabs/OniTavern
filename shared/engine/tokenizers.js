@@ -29,6 +29,42 @@ const maxRatio = 2.5;
 /**
  * @typedef {{role: string, content?: unknown, name?: string, tool_calls?: unknown, reasoning?: string | null, tool_call_id?: string, function_call?: unknown}} TokenMessage
  * @typedef {{chat_completion_source: string, token_estimates?: Record<string, {ratio: number, samples: number}>}} TokenSettings
+ * @typedef {Pick<import('./generation-parameters.js').GenerationRequest,
+ *     'chat_completion_source' | 'model' | 'custom_include_body' | 'custom_exclude_body' | 'tools' |
+ *     'json_schema' | 'enable_web_search' | 'request_images' | 'assistant_prefill'> & {messages: TokenMessage[]}} UsageRequest
+ */
+
+/**
+ * @typedef {object} TokenUsage
+ * @property {number} [prompt_tokens]
+ * @property {number} [input_tokens]
+ * @property {number} [output_tokens]
+ * @property {{input_tokens?: number}} [tokens]
+ * @property {{cached_tokens?: number, cache_write_tokens?: number}} [prompt_tokens_details]
+ * @property {{cached_tokens?: number}} [input_tokens_details]
+ * @property {number} [cache_read_input_tokens]
+ * @property {number} [cache_creation_input_tokens]
+ * @property {number} [prompt_cache_hit_tokens]
+ */
+
+/**
+ * @typedef {{tool_calls?: unknown[], function_call?: unknown, images?: unknown[]}} UsagePart
+ * @typedef {{parts?: {functionCall?: unknown, inlineData?: unknown}[]}} UsageContent
+ * @typedef {object} UsageFrame
+ * @property {TokenUsage} [usage]
+ * @property {{model?: string, usage?: TokenUsage, tool_calls?: unknown[]}} [message]
+ * @property {{usage?: TokenUsage, message?: {tool_calls?: unknown[]}}} [delta]
+ * @property {{usage?: TokenUsage}} [x_groq]
+ * @property {{promptTokenCount?: number, cachedContentTokenCount?: number}} [usageMetadata]
+ * @property {{requested?: string, strategy?: string, pipeline?: unknown[]}} [openrouter_metadata]
+ * @property {string} [model]
+ * @property {string} [modelVersion]
+ * @property {{cacheCost?: number, error?: unknown}} [x_nanogpt_pricing]
+ * @property {{delta?: UsagePart, message?: UsagePart}[]} [choices]
+ * @property {{type?: string}} [content_block]
+ * @property {{type?: string}[]} [content]
+ * @property {UsageContent} [responseContent]
+ * @property {{content?: UsageContent}[]} [candidates]
  */
 
 /**
@@ -101,19 +137,7 @@ export function createTokenCounter({ estimateTokenCount, sliceByTokens, getChatC
 
     // Measure the messages actually sent, including a retry's shorter history.
     // The denominator must never include a previously learned correction.
-    /**
-     * @param {object} request
-     * @param {string} request.chat_completion_source
-     * @param {string | null} request.model
-     * @param {TokenMessage[]} request.messages
-     * @param {string} [request.custom_include_body]
-     * @param {string} [request.custom_exclude_body]
-     * @param {unknown[]} [request.tools]
-     * @param {unknown} [request.json_schema]
-     * @param {boolean} [request.enable_web_search]
-     * @param {boolean} [request.request_images]
-     * @param {string} [request.assistant_prefill]
-     */
+    /** @param {UsageRequest} request */
     function promptEstimate(request) {
         const { model, messages, chat_completion_source: source } = request;
         if (
@@ -146,7 +170,7 @@ export function createTokenCounter({ estimateTokenCount, sliceByTokens, getChatC
 
     /**
      * @param {string} source
-     * @param {string} model
+     * @param {string | null} model
      * @param {number} observed
      */
     function learnTokenRatio(source, model, observed) {
@@ -159,6 +183,77 @@ export function createTokenCounter({ estimateTokenCount, sliceByTokens, getChatC
         settings.token_estimates[JSON.stringify([source, model])] = {
             ratio: samples ? 0.75 * ratio + 0.25 * bounded : bounded,
             samples: samples + 1,
+        };
+    }
+
+    // A stream can name the model, report input usage and start a tool call in
+    // different frames. Keep one observation per attempt until it succeeds.
+    /** @param {UsageRequest} request */
+    function trackPromptUsage(request) {
+        const { model, chat_completion_source: source } = request;
+        const estimate = promptEstimate(request);
+        let ambiguous = false;
+        let routingConfirmed = source !== 'openrouter';
+
+        return {
+            tokens: 0,
+            /** @param {UsageFrame} data */
+            read(data) {
+                const usage = data.usage ?? data.message?.usage ?? data.delta?.usage ?? data.x_groq?.usage;
+                const google = data.usageMetadata;
+                const input =
+                    usage?.prompt_tokens ??
+                    usage?.input_tokens ??
+                    usage?.tokens?.input_tokens ??
+                    google?.promptTokenCount;
+                if (input !== undefined && Number.isSafeInteger(input) && input > 0) this.tokens = input;
+
+                // OpenRouter omits no-op stages and strips metadata entirely on
+                // cache replays. In streams it can arrive after the usage count.
+                const route = data.openrouter_metadata;
+                if (source === 'openrouter' && route) {
+                    routingConfirmed = route.requested === model && route.strategy === 'direct';
+                    if (!routingConfirmed || route.pipeline?.length) ambiguous = true;
+                }
+
+                const reported = data.model ?? data.message?.model ?? data.modelVersion;
+                // Direct OpenAI often resolves a named model to its dated snapshot.
+                const snapshot =
+                    source === 'openai' &&
+                    typeof reported === 'string' &&
+                    reported.startsWith(model + '-') &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(reported.slice(/** @type {string} */ (model).length + 1));
+                if (
+                    (reported && reported !== model && !snapshot) ||
+                    usage?.prompt_tokens_details?.cached_tokens ||
+                    usage?.prompt_tokens_details?.cache_write_tokens ||
+                    usage?.input_tokens_details?.cached_tokens ||
+                    usage?.cache_read_input_tokens ||
+                    usage?.cache_creation_input_tokens ||
+                    usage?.prompt_cache_hit_tokens ||
+                    data.x_nanogpt_pricing?.cacheCost ||
+                    data.x_nanogpt_pricing?.error ||
+                    google?.cachedContentTokenCount ||
+                    data.choices?.some((choice) => {
+                        const part = choice.delta ?? choice.message;
+                        return part?.tool_calls?.length || part?.function_call || part?.images?.length;
+                    }) ||
+                    data.content_block?.type === 'tool_use' ||
+                    data.content?.some?.((part) => part.type === 'tool_use') ||
+                    data.message?.tool_calls?.length ||
+                    data.delta?.message?.tool_calls ||
+                    data.responseContent?.parts?.some((part) => part.functionCall || part.inlineData) ||
+                    data.candidates?.some((candidate) =>
+                        candidate.content?.parts?.some((part) => part.functionCall || part.inlineData),
+                    )
+                )
+                    ambiguous = true;
+            },
+            learn() {
+                if (!estimate || !this.tokens || ambiguous || !routingConfirmed) return false;
+                learnTokenRatio(source, model, this.tokens / estimate);
+                return true;
+            },
         };
     }
 
@@ -211,7 +306,7 @@ export function createTokenCounter({ estimateTokenCount, sliceByTokens, getChatC
         requestTokens,
         messageTokens,
         promptEstimate,
-        learnTokenRatio,
+        trackPromptUsage,
         inputBudget,
         trimTokens,
     };
