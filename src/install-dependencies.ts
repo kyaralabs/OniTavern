@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import process from 'node:process';
 
 import manifest from '../package.json' with { type: 'json' };
+import buildWeb, { needsWebBuild } from './web-build.ts';
 
 const receipt = 'node_modules/.onitavern-install';
 
@@ -18,16 +19,45 @@ function fingerprint() {
     return hash.digest('hex');
 }
 
-if (
-    !fs.existsSync(receipt) ||
-    fs.readFileSync(receipt, 'utf8') !== fingerprint() ||
-    Object.keys(manifest.dependencies).some((name) => !fs.existsSync(`node_modules/${name}/package.json`))
-) {
+function install(buildTools: boolean) {
+    if (fs.existsSync(receipt)) {
+        const installed = fs.readFileSync(receipt, 'utf8');
+        const key = fingerprint();
+        const required = buildTools ? { ...manifest.dependencies, ...manifest.devDependencies } : manifest.dependencies;
+        if (
+            (installed === `dev:${key}` || (!buildTools && installed === `prod:${key}`)) &&
+            Object.keys(required).every((name) => fs.existsSync(`node_modules/${name}/package.json`))
+        ) {
+            return;
+        }
+    }
+
     // A failed install may have changed the old tree. Retry even if the host rolls back.
     fs.rmSync(receipt, { force: true });
     console.log('Installing dependencies...');
-    execSync('npm install --no-save --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts', {
-        stdio: 'inherit',
-    });
-    fs.writeFileSync(receipt, fingerprint());
+    const mode = buildTools ? '--include=dev' : '--omit=dev';
+    // Both esbuild and Vite need platform binaries that npm classifies as optional.
+    execSync(
+        `npm install --no-save --no-audit --no-fund --loglevel=error --no-progress ${mode} --include=optional --ignore-scripts`,
+        {
+            stdio: 'inherit',
+        },
+    );
+    fs.writeFileSync(receipt, `${buildTools ? 'dev' : 'prod'}:${fingerprint()}`);
 }
+
+function prepare() {
+    try {
+        if (needsWebBuild()) {
+            install(true);
+            buildWeb();
+            return;
+        }
+    } catch (error) {
+        console.error(error);
+        console.warn('Could not build /next. Keeping the last preview if available. Retrying on next launch.');
+    }
+    install(false);
+}
+
+prepare();

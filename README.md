@@ -10,7 +10,7 @@ A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/Si
 - [Node.js](https://nodejs.org/) 26.13.0 or newer, which includes npm. Bun and Deno are not supported.
 - [Git](https://git-scm.com/), optional, to update with `git pull` (see `Update-Instructions.txt`).
 
-Then run `./start.sh` on Linux or macOS, or `Start.bat` on Windows.
+Then run `./start.sh` on Linux or macOS, or `Start.bat` on Windows. The current interface opens at `/`. From a source checkout, the launcher also installs the build tools and builds the preview at `/next` on first start. The release ZIP and Docker image include the preview prebuilt.
 
 With Docker you need neither: run `docker compose up` in the `docker` folder.
 
