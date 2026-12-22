@@ -1,7 +1,18 @@
-import { chat_completion_sources } from './constants.js';
+import { chat_completion_sources } from './prompt-constants.js';
+
+/**
+ * @typedef {object} ToolInvocation
+ * @property {string} id
+ * @property {string} name
+ * @property {string} parameters
+ * @property {string} result
+ * @property {string?} [signature]
+ * @property {string?} [reasoning]
+ */
 
 // Thrown by ChatCompletion when a requested prompt couldn't be found.
 export class IdentifierNotFoundError extends Error {
+    /** @param {string} identifier */
     constructor(identifier) {
         super(`Identifier ${identifier} not found.`);
         this.name = 'IdentifierNotFoundError';
@@ -23,6 +34,19 @@ export class TokenBudgetExceededError extends Error {
 /**
  * Bind token counting and media access once. The inspector, builder and request retry
  * must all use the same constructors and the same fitting metadata.
+ * @param {object} inputs
+ * @param {{inline_image_quality: string, chat_completion_source: string}} inputs.settings
+ * @param {string} inputs.defaultImageQuality
+ * @param {(message: import('./tokenizers.js').TokenMessage) => number} inputs.messageTokens
+ * @param {(response: number) => number} inputs.getInputBudget
+ * @param {WeakMap<object, {tokens: number, optional: boolean}>} inputs.promptParts
+ * @param {(url: string, options: RequestInit) => Promise<Response>} inputs.fetchMedia
+ * @param {(url: string) => boolean} inputs.isDataURL
+ * @param {(blob: Blob) => Promise<string>} inputs.getBase64Async
+ * @param {(url: string, width: number|null, height: number|null) => Promise<string>} inputs.createThumbnail
+ * @param {(url: string) => Promise<{width: number, height: number}>} inputs.getImageSizeFromDataURL
+ * @param {(url: string) => Promise<number>} inputs.getAudioDurationFromDataURL
+ * @param {(url: string) => Promise<number>} inputs.getVideoDurationFromDataURL
  */
 export function createChatCompletionTypes({
     settings,
@@ -47,16 +71,17 @@ export function createChatCompletionTypes({
 
         /** @type {number} */
         tokens;
+        /** @type {number|undefined} */
         #textTokens;
-        /** @type {string} */
+        /** @type {string|undefined} */
         identifier;
         /** @type {string} */
         role;
-        /** @type {string|any[]} */
+        /** @type {string|any[]|undefined} */
         content;
-        /** @type {string} */
+        /** @type {string|undefined} */
         name;
-        /** @type {object} */
+        /** @type {object?} */
         tool_call = null;
         /** @type {string?} */
         signature = null;
@@ -65,13 +90,13 @@ export function createChatCompletionTypes({
 
         /**
          * @constructor
-         * @param {string} role - The role of the entity creating the message.
-         * @param {string} content - The actual content of the message.
-         * @param {string} identifier - A unique identifier for the message.
+         * @param {string|undefined} role - The role of the entity creating the message.
+         * @param {string|undefined} content - The actual content of the message.
+         * @param {string|undefined} identifier - A unique identifier for the message.
          */
         constructor(role, content, identifier) {
             this.identifier = identifier;
-            this.role = role;
+            this.role = /** @type {string} */ (role);
             this.content = content;
 
             if (!this.role) {
@@ -84,7 +109,7 @@ export function createChatCompletionTypes({
 
         /**
          * Reconstruct the message from a tool invocation.
-         * @param {import('./tool-calling.js').ToolInvocation[]} invocations - The tool invocations to reconstruct the message from.
+         * @param {ToolInvocation[]} invocations - The tool invocations to reconstruct the message from.
          * @param {boolean} includeSignature Whether to include the signature in the tool calls.
          * @param {boolean} includeReasoning Whether to include plaintext reasoning fallback.
          */
@@ -144,7 +169,10 @@ export function createChatCompletionTypes({
 
             const parts = this.ensureContentIsArray();
             const next = message.ensureContentIsArray();
-            const mediaTokens = this.tokens - this.#textTokens + (message.tokens - message.#textTokens);
+            const mediaTokens =
+                this.tokens -
+                /** @type {number} */ (this.#textTokens) +
+                (message.tokens - /** @type {number} */ (message.#textTokens));
             const tail = parts.at(-1);
             if (tail?.type === 'text' && next[0]?.type === 'text') {
                 tail.text += '\n' + next[0].text;
@@ -331,7 +359,7 @@ export function createChatCompletionTypes({
         /**
          * Create a new Message instance from a prompt.
          * @static
-         * @param {Object} prompt - The prompt object.
+         * @param {{role?: string, content?: string, identifier?: string}} prompt - The prompt object.
          * @returns {Message} A new instance of Message.
          */
         static fromPrompt(prompt) {
@@ -353,13 +381,14 @@ export function createChatCompletionTypes({
      * @class MessageCollection
      */
     class MessageCollection {
+        /** @type {(Message|MessageCollection)[]} */
         collection = [];
         identifier;
 
         /**
          * @constructor
          * @param {string} identifier - A unique identifier for the MessageCollection.
-         * @param {...Object} items - An array of Message or MessageCollection instances to be added to the collection.
+         * @param {...(Message|MessageCollection)} items - An array of Message or MessageCollection instances to be added to the collection.
          */
         constructor(identifier, ...items) {
             for (let item of items) {
@@ -374,7 +403,7 @@ export function createChatCompletionTypes({
 
         /**
          * Method to get the collection of messages.
-         * @returns {Array} The collection of Message instances.
+         * @returns {(Message|MessageCollection)[]} The collection of Message instances.
          */
         getCollection() {
             return this.collection;
@@ -382,7 +411,7 @@ export function createChatCompletionTypes({
 
         /**
          * Add a new item to the collection.
-         * @param {Object} item - The Message or MessageCollection instance to be added.
+         * @param {Message|MessageCollection} item - The Message or MessageCollection instance to be added.
          */
         add(item) {
             this.collection.push(item);
@@ -391,7 +420,7 @@ export function createChatCompletionTypes({
         /**
          * Get an item from the collection by its identifier.
          * @param {string} identifier - The identifier of the item to be found.
-         * @returns {Object} The found item, or undefined if no item was found.
+         * @returns {Message|MessageCollection|undefined} The found item, or undefined if no item was found.
          */
         getItemByIdentifier(identifier) {
             return this.collection.find((item) => item?.identifier === identifier);
@@ -426,7 +455,7 @@ export function createChatCompletionTypes({
                     acc.push(message);
                 }
                 return acc;
-            }, []);
+            }, /** @type {Message[]} */ ([]));
         }
     }
 
@@ -445,9 +474,12 @@ export function createChatCompletionTypes({
          * Combines consecutive system messages into one if they have no name attached.
          */
         squashSystemMessages() {
+            /** @type {(string|undefined)[]} */
             const excludeList = ['newMainChat', 'newChat', 'groupNudge'];
+            /** @param {Message} message */
             const shouldSquash = (message) =>
                 !excludeList.includes(message.identifier) && message.role === 'system' && !message.name;
+            /** @type {Message[]} */
             const squashedMessages = [];
 
             for (const message of this.messages.flatten()) {
@@ -477,6 +509,7 @@ export function createChatCompletionTypes({
             this.tokenBudget = 0;
             this.messages = new MessageCollection('root');
             this.loggingEnabled = false;
+            /** @type {string[]} */
             this.overriddenPrompts = [];
         }
 
@@ -492,7 +525,7 @@ export function createChatCompletionTypes({
         /**
          * Calculates and sets the token budget based on context and response.
          *
-         * @param {number} context - Number of tokens in the context.
+         * @param {number|string} context - The prompt editor also supplies the numeric slider value as text.
          * @param {number} response - Number of tokens in the response.
          */
         setTokenBudget(context, response) {
@@ -500,7 +533,7 @@ export function createChatCompletionTypes({
             this.log(`Completion tokens: ${response}`);
 
             this.tokenBudget = getInputBudget(response);
-            this.margin = context - response - this.tokenBudget;
+            this.margin = /** @type {number} */ (context) - response - this.tokenBudget;
 
             this.log(`Token budget: ${this.tokenBudget}`);
         }
@@ -562,10 +595,10 @@ export function createChatCompletionTypes({
 
             const index = this.findMessageIndex(identifier);
             if (message.content || message.tool_calls) {
-                if ('start' === position) this.messages.collection[index].collection.unshift(message);
-                else if ('end' === position) this.messages.collection[index].collection.push(message);
-                else if (typeof position === 'number')
-                    this.messages.collection[index].collection.splice(position, 0, message);
+                const target = /** @type {MessageCollection} */ (this.messages.collection[index]);
+                if ('start' === position) target.collection.unshift(message);
+                else if ('end' === position) target.collection.push(message);
+                else if (typeof position === 'number') target.collection.splice(position, 0, message);
 
                 this.decreaseTokenBudgetBy(message.getTokens());
 
@@ -576,11 +609,11 @@ export function createChatCompletionTypes({
         /**
          * Remove the last item of the collection
          *
-         * @param identifier
+         * @param {string} identifier
          */
         removeLastFrom(identifier) {
             const index = this.findMessageIndex(identifier);
-            const message = this.messages.collection[index].collection.pop();
+            const message = /** @type {MessageCollection} */ (this.messages.collection[index]).collection.pop();
 
             if (!message) {
                 this.log(`No message to remove from ${identifier}`);
@@ -632,8 +665,6 @@ export function createChatCompletionTypes({
 
         /**
          * Retrieves the chat as a flattened array of messages.
-         *
-         * @returns {Array} The chat messages.
          */
         getChat() {
             const chat = [];
@@ -709,10 +740,10 @@ export function createChatCompletionTypes({
          * Throws an error if the budget can't afford the message.
          *
          * @param {Message|MessageCollection} message - The message to check.
-         * @param {string} identifier - The identifier of the message.
+         * @param {string|undefined} identifier - The identifier of the message.
          */
         checkTokenBudget(message, identifier) {
-            if (message.getTokens() > this.tokenBudget + this.margin) {
+            if (message.getTokens() > this.tokenBudget + /** @type {number} */ (this.margin)) {
                 throw new TokenBudgetExceededError(identifier);
             }
         }
@@ -724,7 +755,7 @@ export function createChatCompletionTypes({
          */
         reserveBudget(message) {
             const tokens = typeof message === 'number' ? message : message.getTokens();
-            if (tokens > this.tokenBudget + this.margin) {
+            if (tokens > this.tokenBudget + /** @type {number} */ (this.margin)) {
                 throw new TokenBudgetExceededError(
                     typeof message === 'number' ? 'request overhead or tools' : message.identifier,
                 );

@@ -1,3 +1,12 @@
+export {
+    IGNORE_SYMBOL,
+    MEDIA_DISPLAY,
+    MEDIA_TYPE,
+    extension_prompt_types,
+    extension_prompt_roles,
+    chat_completion_sources,
+} from '#shared/prompt-constants.js';
+
 /**
  * Common debounce timeout values to use with `debounce` calls.
  * @readonly
@@ -15,14 +24,6 @@ export const debounce_timeout = {
     /** [5 sec] For delayed tasks, like auto-saving or completing batch operations that need a significant pause. */
     extended: 5000,
 };
-
-/**
- * Used as an ephemeral key in message extra metadata.
- * When set, the message will be excluded from generation
- * prompts without affecting the number of chat messages,
- * which is needed to preserve world info timed effects.
- */
-export const IGNORE_SYMBOL = Symbol.for('ignore');
 
 /**
  * Common video file extensions. Should be the same as supported by Gemini.
@@ -63,39 +64,9 @@ export const MEDIA_SOURCE = {
  * @readonly
  * @enum {string}
  */
-export const MEDIA_DISPLAY = {
-    LIST: 'list',
-    GALLERY: 'gallery',
-};
-
-/**
- * @readonly
- * @enum {string}
- */
 export const IMAGE_OVERSWIPE = {
     GENERATE: 'generate',
     ROLLOVER: 'rollover',
-};
-
-/**
- * @readonly
- */
-export const MEDIA_TYPE = {
-    getFromMime: (/** @type {string} */ mimeType) => {
-        if (mimeType.startsWith('image/')) {
-            return MEDIA_TYPE.IMAGE;
-        }
-        if (mimeType.startsWith('video/')) {
-            return MEDIA_TYPE.VIDEO;
-        }
-        if (mimeType.startsWith('audio/')) {
-            return MEDIA_TYPE.AUDIO;
-        }
-        return null;
-    },
-    IMAGE: 'image',
-    VIDEO: 'video',
-    AUDIO: 'audio',
 };
 
 /**
@@ -167,51 +138,4 @@ export const SWIPE_STATE = {
     NONE: 'none',
     SWIPING: 'swiping',
     EDITING: 'editing',
-};
-
-/**
- * @enum {number} Extension prompt types
- */
-export const extension_prompt_types = {
-    NONE: -1,
-    IN_PROMPT: 0,
-    IN_CHAT: 1,
-    BEFORE_PROMPT: 2,
-};
-
-/**
- * @enum {number} Extension prompt roles
- */
-export const extension_prompt_roles = {
-    SYSTEM: 0,
-    USER: 1,
-    ASSISTANT: 2,
-};
-
-export const chat_completion_sources = {
-    OPENAI: 'openai',
-    CLAUDE: 'claude',
-    OPENROUTER: 'openrouter',
-    AI21: 'ai21',
-    MAKERSUITE: 'makersuite',
-    VERTEXAI: 'vertexai',
-    MISTRALAI: 'mistralai',
-    CUSTOM: 'custom',
-    COHERE: 'cohere',
-    PERPLEXITY: 'perplexity',
-    GROQ: 'groq',
-    ELECTRONHUB: 'electronhub',
-    CHUTES: 'chutes',
-    NANOGPT: 'nanogpt',
-    DEEPSEEK: 'deepseek',
-    AIMLAPI: 'aimlapi',
-    XAI: 'xai',
-    POLLINATIONS: 'pollinations',
-    MOONSHOT: 'moonshot',
-    FIREWORKS: 'fireworks',
-    AZURE_OPENAI: 'azure_openai',
-    ZAI: 'zai',
-    SILICONFLOW: 'siliconflow',
-    WORKERS_AI: 'workers_ai',
-    MINIMAX: 'minimax',
 };

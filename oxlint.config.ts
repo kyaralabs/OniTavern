@@ -56,7 +56,7 @@ export default defineConfig({
         },
         {
             files: ['shared/engine/**/*.js'],
-            globals: { structuredClone: 'readonly' },
+            globals: { console: 'readonly', structuredClone: 'readonly' },
         },
         {
             // Web APIs available in Node too. Keep page globals out of the engine.
@@ -69,7 +69,6 @@ export default defineConfig({
                 Headers: 'readonly',
                 Response: 'readonly',
                 clearTimeout: 'readonly',
-                console: 'readonly',
                 setTimeout: 'readonly',
             },
         },

@@ -202,7 +202,7 @@ import {
     setFloatingPrompt,
     shouldWIAddPrompt,
 } from './scripts/authors-note.js';
-import { chatCompletionDefaultPrompts } from './scripts/PromptManager.js';
+import { chatCompletionDefaultPrompts } from '#shared/prompt-defaults.js';
 import { getRegexedString, regex_placement } from './scripts/extensions/regex/engine.js';
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';

@@ -33,7 +33,24 @@ import {
 } from '../script.js';
 import { getGroupNames, selected_group } from './group-chats.js';
 
-import { chatCompletionDefaultPrompts, PromptManager, promptManagerDefaultPromptOrders } from './PromptManager.js';
+import { PromptManager } from './PromptManager.js';
+import {
+    chatCompletionDefaultPrompts,
+    promptManagerDefaultPromptOrders,
+    default_main_prompt,
+    default_nsfw_prompt,
+    default_jailbreak_prompt,
+    default_impersonation_prompt,
+    default_enhance_definitions_prompt,
+    default_wi_format,
+    default_new_chat_prompt,
+    default_new_group_chat_prompt,
+    default_new_example_chat_prompt,
+    default_continue_nudge_prompt,
+    default_personality_format,
+    default_scenario_format,
+    default_group_nudge_prompt,
+} from '#shared/prompt-defaults.js';
 
 import {
     forceCharacterEditorTokenize,
@@ -94,20 +111,20 @@ import {
     createChatCompletionTypes,
     IdentifierNotFoundError,
     TokenBudgetExceededError,
-} from './chat-completion-messages.js';
+} from '#shared/chat-completion-messages.js';
 import {
     character_names_behavior,
     formatChatHistory,
     formatChatExamples,
     parseChatExample,
-} from './chat-completion-history.js';
+} from '#shared/chat-completion-history.js';
 import {
     buildChatCompletion,
     formatWorldInfo as formatLore,
     getToolReasoningMode,
     isReasoningSignatureSupported as supportsSignature,
     tool_reasoning_modes,
-} from './chat-completion.js';
+} from '#shared/chat-completion.js';
 import {
     syncNanoGptProvidersForModel,
     syncOpenRouterProvidersForModel,
@@ -115,7 +132,7 @@ import {
     updateOpenRouterProvidersWarning,
 } from './model-providers.js';
 
-export { getPromptPosition, getPromptRole } from './chat-completion.js';
+export { getPromptPosition, getPromptRole } from '#shared/chat-completion.js';
 export {
     chat_completion_sources,
     tool_reasoning_modes,
@@ -133,22 +150,6 @@ export {
 };
 
 let openai_messages_count = 0;
-
-const default_main_prompt = "Write {{char}}'s next reply in a fictional chat between {{charIfNotGroup}} and {{user}}.";
-const default_nsfw_prompt = '';
-const default_jailbreak_prompt = '';
-const default_impersonation_prompt =
-    "[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline for the writing style of {{user}}. Don't write as {{char}} or system. Don't describe actions of {{char}}.]";
-const default_enhance_definitions_prompt =
-    "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.";
-const default_wi_format = '{0}';
-const default_new_chat_prompt = '[Start a new Chat]';
-const default_new_group_chat_prompt = '[Start a new group chat. Group members: {{group}}]';
-const default_new_example_chat_prompt = '[Example Chat]';
-const default_continue_nudge_prompt = '[Continue your last message without repeating its original content.]';
-const default_personality_format = '{{personality}}';
-const default_scenario_format = '{{scenario}}';
-const default_group_nudge_prompt = '[Write the next reply only as {{char}}.]';
 
 const max_2k = 2047;
 const max_4k = 4095;
@@ -546,6 +547,7 @@ const historyContext = {
     getMediaIndex,
 };
 
+/** @param {ChatMessage[]} chat */
 function setOpenAIMessages(chat) {
     return formatChatHistory(chat, historyContext);
 }

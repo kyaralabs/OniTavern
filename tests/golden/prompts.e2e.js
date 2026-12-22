@@ -3,8 +3,7 @@
  * server to a mock Chat Completion provider, and the exact request body the provider receives is compared with
  * golden/__snapshots__/<scenario>.json.
  *
- * To accept a change on purpose: npx playwright test --project golden --update-snapshots, then review the diff.
- * See golden/README.md.
+ * See golden/README.md for how to update the shared snapshots.
  */
 import fs from 'node:fs';
 import { MockServer } from '../util/mock-server.js';
@@ -12,9 +11,13 @@ import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.js';
 import { REPO_ROOT } from '../util/test-server.js';
 import { restoreGoldenData } from './golden-utils.js';
+import { openGoldenAppWithVite } from './vite-prompts.js';
 import {
     openGoldenApp,
     openChat,
+    message,
+    attachImages,
+    chooseOption,
     sendMessage,
     waitForGeneration,
     waitForGroupIdle,
@@ -24,11 +27,12 @@ import {
 const DEFAULT_SETTINGS = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'default/content/settings.json'), 'utf8'));
 
 /**
- * @typedef {object} Scenario
+ * @typedef {object} ScenarioSetup
  * @property {string} name Test name
  * @property {(settings: any) => void} [settings] Changes to the golden settings.json, before the app loads
  * @property {import('./legacy-actions.js').Chat} chat
- * @property {string} message Message sent by the user
+ * @property {string} [edit] Edit the first message before generation
+ * @property {string[]} [images] Images attached to the first message
  * @property {number} [requests] Number of generation requests the message causes (more than one in a group)
  */
 
@@ -50,6 +54,7 @@ const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
 const mira = { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s' };
 const group = { group: '1735689600000' };
 
+/** @typedef {ScenarioSetup & ({message: string} | {action: 'Continue' | 'Impersonate'})} Scenario */
 /** @type {Scenario[]} */
 const scenarios = [
     {
@@ -82,6 +87,20 @@ const scenarios = [
         chat: mira,
         message: 'Show me how, then. Is the barometer still falling?',
     },
+    ...['merge', 'merge_tools', 'semi', 'semi_tools', 'strict', 'strict_tools', 'single'].map((mode) => ({
+        name: `post-process-${mode}`,
+        /** @param {any} s */
+        settings(s) {
+            if (mode.startsWith('strict')) {
+                // With no initial user instruction the strict modes insert a placeholder.
+                useDefaultPrompts(s);
+                s.oai_settings.function_calling = true;
+            }
+            s.oai_settings.custom_prompt_post_processing = mode;
+        },
+        chat: mira,
+        message: 'What did the tool say?',
+    })),
     {
         name: 'persona-description-at-depth',
         chat: { ...vela, persona: 'persona-wren.png' },
@@ -97,6 +116,35 @@ const scenarios = [
         name: 'macros-in-prompts',
         chat: vela,
         message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
+    },
+    {
+        name: 'continue-edited-reply',
+        chat: vela,
+        edit: 'The current is changing.\nIvy: Already?',
+        action: 'Continue',
+    },
+    {
+        name: 'continue-with-prefill',
+        settings: (s) => {
+            s.oai_settings.continue_prefill = true;
+            s.oai_settings.names_behavior = 1; // Put names in the completion's name field.
+        },
+        chat: vela,
+        action: 'Continue',
+    },
+    {
+        name: 'impersonate',
+        chat: vela,
+        action: 'Impersonate',
+    },
+    {
+        name: 'inline-images',
+        settings: (s) => {
+            s.oai_settings.media_inlining = true;
+        },
+        chat: vela,
+        images: ['user/images/Mira/missing.png', 'user/images/Mira/sketch.png'],
+        message: 'Where did you draw this?',
     },
     {
         name: 'preset-reordered-sections',
@@ -119,26 +167,39 @@ const scenarios = [
     },
 ];
 
-test.describe('prompt snapshots', () => {
-    for (const scenario of scenarios) {
-        test(scenario.name, async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await openGoldenApp(page);
-            await openChat(page, scenario.chat);
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {MockServer} mock
+ * @param {Scenario} scenario
+ */
+async function generate(page, mock, scenario) {
+    await openChat(page, scenario.chat);
+    if (scenario.edit) await message(page, 0).edit(scenario.edit);
+    if (scenario.images) await attachImages(page, 0, scenario.images);
+    mock.requests.length = 0;
+    if ('action' in scenario) await chooseOption(page, scenario.action);
+    else await sendMessage(page, scenario.message);
+}
 
-            mock.requests.length = 0;
-            await sendMessage(page, scenario.message);
+for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
+    test.describe(`prompt snapshots (${mode})`, () => {
+        for (const scenario of scenarios) {
+            test(scenario.name, async ({ page, server, mock }) => {
+                restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
+                await open(page);
+                await generate(page, mock, scenario);
 
-            const { requests: expected = 1 } = scenario;
-            await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(expected);
-            await waitForGeneration(page);
+                const { requests: expected = 1 } = scenario;
+                await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(expected);
+                await waitForGeneration(page);
 
-            const bodies = mock.generations.map((r) => r.body);
-            expect(bodies).toHaveLength(expected);
-            expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
-        });
-    }
-});
+                const bodies = mock.generations.map((r) => r.body);
+                expect(bodies).toHaveLength(expected);
+                expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
+            });
+        }
+    });
+}
 
 test('a required prompt that cannot fit stops the group queue', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (s) => {

@@ -1,4 +1,4 @@
-import { IGNORE_SYMBOL } from './constants.js';
+import { IGNORE_SYMBOL } from './prompt-constants.js';
 
 export const character_names_behavior = {
     NONE: -1,
@@ -8,10 +8,32 @@ export const character_names_behavior = {
 };
 
 /**
+ * @typedef {import('./chat-completion-messages.js').ToolInvocation} ToolInvocation
+ * @typedef {{url: string, type?: string}} MediaAttachment
+ * @typedef {object} ChatMessage
+ * @property {string} [mes]
+ * @property {string} [name]
+ * @property {boolean} [is_user]
+ * @property {string} [force_avatar]
+ * @property {{[IGNORE_SYMBOL]?: boolean, type?: string, api?: string, model?: string, media?: MediaAttachment[], tool_invocations?: ToolInvocation[], reasoning?: string, reasoning_signature?: string}} [extra]
+ */
+
+/**
+ * @typedef {object} Speakers
+ * @property {string} name1
+ * @property {string} name2
+ * @property {string|null} selectedGroup
+ * @typedef {Speakers & {getGroupNames: () => string[]}} ExampleContext
+ * @typedef {{role: string, content: string, name: string}} ExampleMessage
+ */
+
+/**
  * Formats chat messages into chat completion messages.
- * @param {ChatMessage[]} chat - Array containing all messages.
- * @param context
- * @returns {object[]} - Array containing all messages formatted for chat completion.
+ * @template {ChatMessage} T
+ * @param {T[]} chat - Array containing all messages.
+ * @param {Speakers & {settings: {chat_completion_source: string, names_behavior: number}, narrator: string,
+ *     getChatCompletionModel: () => string|null, getMediaDisplay: (message: T) => string,
+ *     getMediaIndex: (message: T) => number}} context
  */
 export function formatChatHistory(chat, context) {
     const { settings, getChatCompletionModel, getMediaDisplay, getMediaIndex } = context;
@@ -24,7 +46,7 @@ export function formatChatHistory(chat, context) {
 
     for (let i = chat.length - 1; i >= 0; i--) {
         let role = chat[j].is_user ? 'user' : 'assistant';
-        let content = chat[j].mes;
+        let content = /** @type {string} */ (chat[j].mes);
 
         // If this symbol flag is set, completely ignore the message.
         // This can be used to hide messages without affecting the number of messages in the chat.
@@ -111,8 +133,8 @@ export function formatChatHistory(chat, context) {
 /**
  * Formats chat examples into chat completion messages.
  * @param {string[]} mesExamplesArray - Array containing all examples.
- * @param context
- * @returns {object[]} - Array containing all examples formatted for chat completion.
+ * @param {ExampleContext} context
+ * @returns {ExampleMessage[][]} - Array containing all examples formatted for chat completion.
  */
 export function formatChatExamples(mesExamplesArray, context) {
     // get a nice array of all blocks of all example messages = array of arrays (important!)
@@ -130,20 +152,27 @@ export function formatChatExamples(mesExamplesArray, context) {
 /**
  * Parses the example messages into individual messages.
  * @param {string} messageExampleString - The string containing the example messages
- * @param context
+ * @param {ExampleContext} context
  * @param {boolean} appendNamesForGroup - Whether to append the character name for group chats
- * @returns {object[]} Array of message objects
+ * @returns {ExampleMessage[]} Array of message objects
  */
 export function parseChatExample(messageExampleString, context, appendNamesForGroup = true) {
     const groupBotNames = context.getGroupNames().map((name) => `${name}:`);
 
-    let result = []; // array of msgs
+    /** @type {ExampleMessage[]} */
+    let result = [];
     let tmp = messageExampleString.split('\n');
+    /** @type {string[]} */
     let cur_msg_lines = [];
     let in_user = false;
     let in_bot = false;
     let botName;
 
+    /**
+     * @param {string|undefined} name
+     * @param {string} role
+     * @param {string} system_name
+     */
     function add_msg(name, role, system_name) {
         // join different newlines (we split them by \n and join by \n)
         // remove char name

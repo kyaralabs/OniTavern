@@ -4,7 +4,9 @@
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.js`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.js`.
 
-The scenarios describe the chat to open and the message to send. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
+Each scenario runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared prompt modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings, macros and callbacks in both runs.
+
+The scenarios describe the chat to open and the action to take. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
 
 ## Scenarios
 
@@ -14,9 +16,14 @@ The scenarios describe the chat to open and the message to send. Keep page selec
 | `character-system-prompt-and-examples` | Character system prompt, post-history instructions, example messages, depth prompt, custom prompts                  |
 | `world-info-positions-and-depths`      | Keyword, regex and constant entries at every position and at several depths and roles; a disabled entry stays out   |
 | `authors-note-and-chat-history`        | Author's note at depth, chat lore, variables, swipes, reasoning, a tool call, a hidden message, a prompt-only regex |
+| `post-process-*`                       | Merge, semi-strict and strict with and without tools, and single-message mode with a historical tool exchange       |
 | `persona-description-at-depth`         | A persona described at depth 1, with its own lorebook                                                               |
 | `group-chat`                           | A group with two members: two requests                                                                              |
 | `macros-in-prompts`                    | Macros in the message, custom prompts and post-history instructions                                                 |
+| `continue-edited-reply`                | Continue an edited reply with a second speaker's line, including the edited text in the nudge                       |
+| `continue-with-prefill`                | Continue with a named assistant turn as prefill                                                                     |
+| `impersonate`                          | Reply as the user, including the impersonation instruction                                                          |
+| `inline-images`                        | Skip a missing attachment and embed the next image alongside the text                                               |
 | `preset-reordered-sections`            | A preset that moves the prompt sections around                                                                      |
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
@@ -37,10 +44,11 @@ A separate case loads the golden user's original Text Completion connection poin
 
 ## Updating the snapshots
 
-For an intentional change, update only the affected suite and review the diff before committing. Run again without `--update-snapshots` to verify the checked-in files.
+For an intentional change, update only the affected suite and review the diff before committing. Record prompt changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
 
 ```sh
-npx playwright test prompts.e2e.js --project=golden --update-snapshots
+npx playwright test prompts.e2e.js --project=golden --grep native --update-snapshots
+npx playwright test prompts.e2e.js --project=golden
 npx playwright test scripting.e2e.js --project=golden --update-snapshots
 ```
 
