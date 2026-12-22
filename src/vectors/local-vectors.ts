@@ -5,7 +5,7 @@ import type { UserDirectoryList } from '../users.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { trimV1 } from '../util.ts';
 
-type LocalProvider = { type: 'llamacpp' } | { type: 'vllm'; model: string };
+type LocalProvider = { type: 'llamacpp' | 'vllm'; model: string };
 
 export async function getLocalBatchVector(
     texts: string[],
@@ -25,7 +25,7 @@ export async function getLocalBatchVector(
             'Content-Type': 'application/json',
             ...headers,
         },
-        body: JSON.stringify({ input: texts, model: isVllm ? provider.model : undefined }),
+        body: JSON.stringify({ input: texts, model: isVllm ? provider.model : provider.model || undefined }),
     });
 
     if (!response.ok) {

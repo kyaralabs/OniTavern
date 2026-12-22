@@ -106,7 +106,7 @@ function adjustJsonLength(reference, before) {
  * @param {string} text Reference config.yaml
  * @param {Record<string, any>} [config] Supplied host configuration
  */
-export function performanceDefaults(text, config) {
+export function configDefaults(text, config) {
     if (config?.performance?.lazyLoadCharacters === undefined) {
         text = text.replace('  lazyLoadCharacters: false\n', '  lazyLoadCharacters: auto\n');
     }
@@ -116,11 +116,31 @@ export function performanceDefaults(text, config) {
             '  requestCompression:\n    enabled: true\n',
         );
     }
+    if (config?.nanogpt === undefined) {
+        text += 'nanogpt:\n  useDirectApi: false\n';
+    }
     return text;
 }
 
 /** @type {AcceptedDifference[]} */
 export const ACCEPTED_DIFFERENCES = [
+    {
+        reason: 'NanoGPT image generation forwards the provider error so the user knows what to change.',
+        routes: /^POST \/api\/sd\/nanogpt\/generate$/,
+        settle(reference, candidate) {
+            const reason = JSON.stringify(candidate.body?.json);
+            if (
+                reference.status !== 500 ||
+                !reference.headers ||
+                reference.body?.text !== 'Internal Server Error' ||
+                !['{}', '{"error":{"message":"The mock has no answer for this request."}}'].includes(reason)
+            )
+                return;
+            reference.body = { json: candidate.body.json };
+            reference.headers['content-type'] = ['text/plain; charset=UTF-8'];
+            reference.headers['content-length'] = [String(Buffer.byteLength(reason))];
+        },
+    },
     {
         reason: 'The browser opts in to a file revision so it can submit and safely retry partial saves.',
         routes: /^POST \/api\/chats\/(group\/)?(get|save)$/,

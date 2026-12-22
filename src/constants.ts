@@ -124,6 +124,9 @@ export const UNSAFE_EXTENSIONS = [
     '.ws',
 ];
 
+export const GEMINI_4_MODELS = /^gemini-(?:4|helium)(?:-|$)/;
+export const GEMINI_FLASH_NO_SAMPLING = /gemini-3\.[678]-flash|gemini-3\.5-flash-lite/;
+
 export const GEMINI_SAFETY = [
     {
         category: 'HARM_CATEGORY_HARASSMENT',
@@ -255,7 +258,7 @@ export const AZURE_OPENAI_KEYS = [
     'reasoning_effort',
 ];
 
-export const OPENAI_VERBOSITY_MODELS = /^(?:gpt-5|gpt-6-astra)/;
+export const OPENAI_VERBOSITY_MODELS = /^(?:gpt-5|gpt-6(?:\.\d+)?-)/;
 
 export const OPENAI_REASONING_EFFORT_MODELS = [
     'o1',
@@ -291,6 +294,10 @@ export const OPENAI_REASONING_EFFORT_MODELS = [
     'gpt-5.6-terra',
     'gpt-5.6-luna',
     'gpt-6-astra',
+    'gpt-6-sol',
+    'gpt-6-luna',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
 ];
 
 export const OPENAI_REASONING_EFFORT_MAP: Record<string, string> = {

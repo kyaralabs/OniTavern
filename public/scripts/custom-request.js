@@ -6,6 +6,9 @@ import {
     getStreamingReply,
     getChatCompletionErrorMessage,
     tryParseStreamingError,
+    applyOpenAITokenLimit,
+    applyAdditionalParameters,
+    getAdditionalParameters,
     createGenerationParameters,
     settingsToUpdate,
     oai_settings,
@@ -14,19 +17,13 @@ import EventSourceStream from './sse-stream.js';
 
 // #region Type Definitions
 /**
- * @typedef {Object} ChatCompletionMessage
- * @property {string} [name] - The name of the message author (optional)
- * @property {string} role - The role of the message author (e.g., "user", "assistant", "system")
- * @property {string} content - The content of the message
- */
-
-/**
  * @typedef {Object} ChatCompletionPayloadBase
  * @property {boolean?} [stream=false] - Whether to stream the response
  * @property {ChatCompletionMessage[]} messages - Array of chat messages
  * @property {string} [model] - Optional model name to use for completion
  * @property {string} chat_completion_source - Source provider
- * @property {number} max_tokens - Maximum number of tokens to generate
+ * @property {number} [max_tokens] - Maximum number of tokens to generate
+ * @property {number} [max_completion_tokens] - OpenAI completion token limit
  * @property {number} [temperature] - Optional temperature parameter for response randomness
  * @property {string} [custom_url] - Optional custom URL
  * @property {string} [reverse_proxy] - Optional reverse proxy URL
@@ -202,29 +199,32 @@ export class ChatCompletionService {
      * @param {ChatCompletionPayload} requestData - payload data, overriding preset if given
      * @param {Object} options - Configuration options
      * @param {string?} [options.presetName] - Name of the preset to use for generation settings
+     * @param {object} [options.additionalParameters] - Unexpanded YAML fields saved by a connection profile
      * @param {boolean} [extractData=true] - Whether to extract structured data from response
      * @param {AbortSignal?} [signal] - Abort signal
      * @returns {Promise<ExtractedData | (() => AsyncGenerator<StreamResponse>)>} If not streaming, returns extracted data; if streaming, returns a function that creates an AsyncGenerator
      * @throws {Error}
      */
     static async processRequest(requestData, options, extractData = true, signal = null) {
-        const { presetName } = options;
+        const { presetName, additionalParameters } = options;
         requestData = this.createRequestData(requestData);
 
-        // Apply generation preset if specified
-        if (presetName) {
-            const presetManager = getPresetManager(this.TYPE);
-            if (presetManager) {
-                const preset = presetManager.getCompletionPresetByName(presetName);
-                if (preset) {
-                    // Convert preset to payload and merge with custom parameters
-                    requestData = await this.presetToGeneratePayload(preset, {}, requestData);
-                } else {
-                    console.warn(`Preset "${presetName}" not found, continuing with default settings`);
-                }
-            } else {
-                console.warn('Preset manager not found, continuing with default settings');
-            }
+        const preset = presetName && getPresetManager(this.TYPE)?.getCompletionPresetByName(presetName);
+        if (preset) {
+            requestData = await this.presetToGeneratePayload(preset, {}, requestData, additionalParameters);
+        } else {
+            if (presetName) console.warn(`Preset "${presetName}" not found, continuing with default settings`);
+            const source = requestData.chat_completion_source;
+            if (source === chat_completion_sources.OPENROUTER)
+                requestData.provider ??= oai_settings.openrouter_providers;
+            const fields = {};
+            applyAdditionalParameters(
+                fields,
+                source,
+                additionalParameters ?? getAdditionalParameters(oai_settings, source),
+            );
+            requestData = { ...fields, ...requestData };
+            applyOpenAITokenLimit(requestData, oai_settings);
         }
 
         applyAzureDeployment(requestData, oai_settings);
@@ -233,13 +233,13 @@ export class ChatCompletionService {
 
     /**
      * Converts a preset to a valid chat completion payload
-     * Only supports temperature.
      * @param {Object} preset - The preset configuration
      * @param {Object} overridePreset - Additional parameters to override preset values
      * @param {Object} overridePayload - Additional parameters to override payload values
+     * @param {object} [additionalParameters] - Unexpanded YAML fields saved by a connection profile
      * @returns {Promise<any>} - Formatted payload for chat completion API
      */
-    static async presetToGeneratePayload(preset, overridePreset = {}, overridePayload = {}) {
+    static async presetToGeneratePayload(preset, overridePreset = {}, overridePayload = {}, additionalParameters) {
         if (!preset || typeof preset !== 'object') {
             throw new Error('Invalid preset: must be an object');
         }
@@ -257,6 +257,8 @@ export class ChatCompletionService {
 
         // Build provider-specific parameters for the profile even when the preset belongs to another source.
         settings.chat_completion_source = overridePayload.chat_completion_source ?? settings.chat_completion_source;
+        settings.custom_prompt_post_processing =
+            overridePayload.custom_prompt_post_processing ?? settings.custom_prompt_post_processing;
         applyAzureDeployment(overridePayload, settings);
 
         // Ensure api-url is properly applied for all sources that accept it
@@ -278,10 +280,10 @@ export class ChatCompletionService {
             overridePayload.model,
             'quiet',
             overridePayload.messages,
+            { additionalParameters },
         );
-        const payload = data.generate_data;
-
-        // apply overrides
-        return this.createRequestData({ ...payload, ...overridePayload });
+        const payload = this.createRequestData({ ...data.generate_data, ...overridePayload });
+        applyOpenAITokenLimit(payload, settings, overridePayload.max_completion_tokens ?? overridePayload.max_tokens);
+        return payload;
     }
 }

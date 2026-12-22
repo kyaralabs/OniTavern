@@ -84,7 +84,6 @@ async function requestEmbeddings(
         case 'cohere':
             return getCohereBatchVector(texts, isQuery, directories, settings.model);
         case 'llamacpp':
-            return getLocalBatchVector(texts, settings.apiUrl, directories, { type: source });
         case 'vllm':
             return getLocalBatchVector(texts, settings.apiUrl, directories, {
                 type: source,
@@ -131,16 +130,11 @@ function getSourceSettings(c: Context, body: VectorOptions) {
             // Existing index folders use the stringified model, even when it was omitted.
             return { source, model: String(body.model) || OPENAI_VECTOR_SOURCES[source].model };
         case 'llamacpp':
-            return {
-                source,
-                model: '',
-                apiUrl: String(body.apiUrl),
-            };
         case 'vllm':
             return {
                 source,
                 apiUrl: String(body.apiUrl),
-                model: String(body.model),
+                model: source === 'llamacpp' ? body.model?.trim() || '' : String(body.model),
             };
         case 'ollama':
             return {

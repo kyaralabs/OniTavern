@@ -4,7 +4,13 @@ import fetch from 'node-fetch';
 import { type Context, send } from '../../routing.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import * as API from './chat-urls.ts';
-import { CHAT_COMPLETION_SOURCES, GEMINI_SAFETY, VERTEX_SAFETY } from '../../constants.ts';
+import {
+    CHAT_COMPLETION_SOURCES,
+    GEMINI_4_MODELS,
+    GEMINI_FLASH_NO_SAMPLING,
+    GEMINI_SAFETY,
+    VERTEX_SAFETY,
+} from '../../constants.ts';
 import { getConfigValue, tryParse } from '../../util.ts';
 import { convertGooglePrompt, getPromptNames, calculateGoogleBudgetTokens } from '../../prompt-converters.ts';
 import { getVertexAIAuth, getProjectIdFromServiceAccount } from '../google.ts';
@@ -14,6 +20,7 @@ import {
     type ChatTool,
     type FunctionTool,
     isFunctionTool,
+    generationOptions,
     streamReply,
     promptRoles,
     checkPromptRoles,
@@ -119,12 +126,11 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
             'gemini-3.1-flash-image',
         ];
 
-        const isThinkingConfigModel = (m: string) =>
-            (/^gemini-2.5-(flash|pro)/.test(m) && !/-image(-preview)?$/.test(m)) ||
-            /^gemini-3[.\d]*-(flash|pro)/.test(m);
-        // https://ai.google.dev/gemini-api/docs/latest-model#api-changes-and-parameter-updates
-        const noSamplingModel = /gemini-3\.[67]-flash|gemini-3\.5-flash-lite/.test(model);
-
+        const isGemini4 = GEMINI_4_MODELS.test(model);
+        const supportsThinking =
+            isGemini4 ||
+            (/^gemini-2\.5-(flash|pro)/.test(model) && !/-image(-preview)?$/.test(model)) ||
+            /^gemini-3[.\d]*-(flash|pro)/.test(model);
         const noSearchModels = [
             'gemini-2.0-flash-lite',
             'gemini-2.0-flash-lite-001',
@@ -136,11 +142,16 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
             delete generationConfig.stopSequences;
         }
 
-        if (noSamplingModel) {
+        if (isGemini4 || GEMINI_FLASH_NO_SAMPLING.test(model)) {
             delete generationConfig.temperature;
             delete generationConfig.topP;
             delete generationConfig.topK;
             delete generationConfig.candidateCount;
+        }
+
+        const outputLimit = stream ? 65536 : 32768;
+        if (/^gemini-4-(?:carbon|argon)(?:-|$)/.test(model) && Number(generationConfig.maxOutputTokens) > outputLimit) {
+            generationConfig.maxOutputTokens = outputLimit;
         }
 
         const enableImageModality = requestImages && imageGenerationModels.includes(model);
@@ -204,7 +215,7 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
             }
         }
 
-        if (isThinkingConfigModel(model)) {
+        if (supportsThinking) {
             const thinkingConfig: ThinkingConfig = { includeThoughts: includeReasoning };
 
             const thinkingBudget = calculateGoogleBudgetTokens(
@@ -217,7 +228,7 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
             }
 
             if (typeof thinkingBudget === 'string' && thinkingBudget.length > 0) {
-                thinkingConfig.thinkingLevel = thinkingBudget;
+                thinkingConfig.thinkingLevel = isGemini4 ? thinkingBudget.toUpperCase() : thinkingBudget;
             }
 
             // Vertex doesn't allow mixing disabled thinking with includeThoughts
@@ -340,12 +351,10 @@ export async function sendMakerSuiteRequest(request: ChatRequest, c: Context) {
             url = `${apiUrl.toString().replace(/\/$/, '')}/${apiVersion}/models/${model}:${responseType}?key=${apiKey}${stream ? '&alt=sse' : ''}`;
         }
 
-        const generateResponse = await fetch(url, {
-            body: JSON.stringify(body),
-            method: 'POST',
-            headers,
-            signal: c.env.incoming.signal,
-        });
+        const generateResponse = await fetch(
+            url,
+            generationOptions(request.body, body, headers, c.env.incoming.signal),
+        );
 
         if (stream) {
             return await streamReply(c, generateResponse);

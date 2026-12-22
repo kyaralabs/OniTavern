@@ -328,6 +328,22 @@ describe('local server URLs of captioning and vector storage', () => {
         expect(settings.extension_settings.vectors.server_url).toBe('');
     });
 
+    test('imports a llama.cpp captioning model once and lets users clear it for single-model servers', () => {
+        for (const model of ['llamacpp_current', 'vision']) {
+            const caption = { multimodal_api: 'llamacpp', multimodal_model: model, llamacpp_model: undefined };
+            const settings = {
+                textgenerationwebui_settings: { llamacpp_model: 'loaded' },
+                extension_settings: { caption },
+            };
+            migrateRemovedApis(settings);
+            expect(caption.multimodal_model).toBe('llamacpp_current');
+            expect(caption.llamacpp_model).toBe(model === 'llamacpp_current' ? 'loaded' : model);
+            caption.llamacpp_model = '';
+            expect(migrateRemovedApis(settings).changed).toBe(false);
+            expect(caption.llamacpp_model).toBe('');
+        }
+    });
+
     test('replaces the "currently selected" captioning models with the Text Completion model', () => {
         const ollama = {
             textgenerationwebui_settings,

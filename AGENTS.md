@@ -1,6 +1,6 @@
 # OniTavern
 
-OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/SillyTavern>). The goal is a streamlined, modernised SillyTavern with a cleaner UI and less legacy, built to be easy to host.
+OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/SillyTavern>) with selected compatibility updates and fixes through 1.20.1. The goal is a streamlined, modernised SillyTavern with a cleaner UI and less legacy, built to be easy to host.
 
 - Server: Node and Hono. `server.js` checks the Node version, then Node runs the TypeScript in `src/` directly.
 - Browser: plain JavaScript and jQuery, in `public/`. `public/lib.js` lists the npm libraries the browser code uses; the server bundles them with esbuild at start and serves them as `/lib.js` (`src/lib-bundle.ts`). `public/lib/` holds vendored ones.

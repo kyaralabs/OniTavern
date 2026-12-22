@@ -648,12 +648,13 @@ export class ToolManager {
             return false;
         }
 
-        // GPT-6 Astra supports tool calling only through the Responses API.
+        // GPT-6 Sol and Luna support Chat Completions tools only without reasoning. Astra and 6.1 need Responses.
         if (
             [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
                 settings.chat_completion_source,
             ) &&
-            /^gpt-6-astra/.test(model)
+            (/^gpt-(?:6-astra|6\.1-(?:sol|terra))/.test(model) ||
+                (/^gpt-6-(sol|luna)/.test(model) && settings.reasoning_effort !== 'min'))
         ) {
             return false;
         }

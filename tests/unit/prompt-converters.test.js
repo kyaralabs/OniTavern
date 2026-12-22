@@ -109,8 +109,9 @@ describe('calculateClaudeBudgetTokens', () => {
     });
 
     describe('traditional model', () => {
-        test('auto returns null', () => {
+        test('auto or missing effort leaves thinking off', () => {
             expect(mod.calculateClaudeBudgetTokens(8192, 'auto', true, false)).toBeNull();
+            expect(mod.calculateClaudeBudgetTokens(8192, undefined, true, false)).toBeNull();
         });
 
         test('min returns 1024 regardless of maxTokens', () => {
@@ -166,11 +167,18 @@ describe('calculateGoogleBudgetTokens', () => {
             expect(mod.calculateGoogleBudgetTokens(8192, 'max', 'gemini-3.5-flash')).toBe('high'));
     });
 
-    test('Gemini 3.7 Flash uses Gemini 3 thinking levels without minimal', () => {
-        expect(mod.calculateGoogleBudgetTokens(8192, 'auto', 'gemini-3.7-flash')).toBeNull();
-        expect(mod.calculateGoogleBudgetTokens(8192, 'min', 'gemini-3.7-flash')).toBe('low');
-        expect(mod.calculateGoogleBudgetTokens(8192, 'medium', 'gemini-3.7-flash')).toBe('medium');
-        expect(mod.calculateGoogleBudgetTokens(8192, 'max', 'gemini-3.7-flash')).toBe('high');
+    test.each([
+        ['gemini-3.7-flash', 'low', 'high'],
+        ['gemini-3.8-flash', 'low', 'high'],
+        ['gemini-4-neon', 'low', 'xhigh'],
+        ['gemini-4-hydrogen', 'low', 'xhigh'],
+        ['gemini-4-carbon', 'low', 'high'],
+        ['gemini-helium', 'minimal', 'xhigh'],
+    ])('%s uses its supported thinking levels', (model, min, max) => {
+        expect(mod.calculateGoogleBudgetTokens(8192, 'auto', model)).toBeNull();
+        expect(mod.calculateGoogleBudgetTokens(8192, 'min', model)).toBe(min);
+        expect(mod.calculateGoogleBudgetTokens(8192, 'medium', model)).toBe('medium');
+        expect(mod.calculateGoogleBudgetTokens(8192, 'max', model)).toBe(max);
     });
 
     test('Gemini 3.6 Flash uses Gemini 3 thinking levels', () => {
@@ -999,7 +1007,45 @@ describe('convertGooglePrompt', () => {
         ]);
     });
 
-    for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']) {
+    test('Gemini 4 signs only the last model text and keeps later turns separate', () => {
+        const { contents } = mod.convertGooglePrompt(
+            [
+                {
+                    role: 'assistant',
+                    signature: 'first',
+                    content: [
+                        { type: 'text', text: 'Start' },
+                        { type: 'text', text: 'End' },
+                    ],
+                },
+                { role: 'assistant', content: 'More', signature: 'second' },
+                { role: 'user', content: 'Continue' },
+                { role: 'assistant', content: 'Prefill', signature: 'omit' },
+            ],
+            'gemini-4-neon',
+            false,
+            names,
+        );
+        expect(contents).toEqual([
+            {
+                role: 'model',
+                parts: [
+                    { text: 'Start' },
+                    { text: 'End', thoughtSignature: 'first' },
+                    { text: 'More', thoughtSignature: 'second' },
+                ],
+            },
+            { role: 'user', parts: [{ text: 'Continue\n\nPrefill' }] },
+        ]);
+    });
+
+    for (const model of [
+        'gemini-helium',
+        'gemini-3.8-flash',
+        'gemini-3.7-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+    ]) {
         test(`merges a trailing prefill into the user turn on ${model}`, () => {
             const messages = [
                 { role: 'user', content: 'Hi' },

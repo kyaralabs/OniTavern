@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
-import fetch, { type RequestInit } from 'node-fetch';
+import fetch from 'node-fetch';
 
 import {
     CHAT_COMPLETION_SOURCES,
@@ -15,11 +15,10 @@ import {
     ZAI_ENDPOINT,
     POLLINATIONS_ENDPOINT,
 } from '../../constants.ts';
-import { getConfigValue, tryParse, mergeObjectWithYaml, excludeKeysByYaml, flattenSchema } from '../../util.ts';
+import { getConfigValue, tryParse, flattenSchema } from '../../util.ts';
 import {
     type Message,
     convertTextCompletionPrompt,
-    cachingAtDepthForOpenRouterClaude,
     PROMPT_PROCESSING_TYPE,
     addAssistantPrefix,
     embedAudio,
@@ -37,7 +36,9 @@ import {
     schemaFormat,
     cacheTTL,
     enableSystemPromptCache,
+    markClaudeCache,
     cachingAtDepth,
+    generationOptions,
     streamReply,
     streamUsage,
     processMessages,
@@ -308,7 +309,7 @@ router.post('/generate', async (c) => {
             }
 
             const model = String(body.model);
-            const isClaude = /^anthropic\/claude/.test(model);
+            const isClaude = /^~?anthropic\/claude/.test(model);
             const isGemini = /google\/gemini/.test(model);
             const isCacheableGemini = isGemini && (await isOpenRouterModelCacheable(model));
             const enableGeminiSystemPromptCache = getConfigValue('gemini.enableSystemPromptCache', false, 'boolean');
@@ -318,15 +319,7 @@ router.post('/generate', async (c) => {
                 embedAudio(messages);
                 addOpenRouterSignatures(messages, model);
 
-                if (isClaude) {
-                    if (enableSystemPromptCache) {
-                        cachingSystemPromptForOpenRouter(messages, cacheTTL);
-                    }
-
-                    if (cachingAtDepth !== -1) {
-                        cachingAtDepthForOpenRouterClaude(messages, cachingAtDepth, cacheTTL);
-                    }
-                }
+                if (isClaude) markClaudeCache(messages);
 
                 if (isCacheableGemini && enableGeminiSystemPromptCache) {
                     cachingSystemPromptForOpenRouter(messages);
@@ -341,8 +334,6 @@ router.post('/generate', async (c) => {
             apiKey = secret(SECRET_KEYS.CUSTOM);
             bodyParams = logprobOptions(body.logprobs, isTextCompletion);
 
-            mergeObjectWithYaml(bodyParams, body.custom_include_body ?? '');
-            mergeObjectWithYaml(headers, body.custom_include_headers ?? '');
             embedAudio(body.messages as Message[] | string);
             if (body.json_schema) {
                 bodyParams.response_format = schemaFormat(body.json_schema);
@@ -388,7 +379,7 @@ router.post('/generate', async (c) => {
                     .slice(0, 16);
             }
         } else if (source === CHAT_COMPLETION_SOURCES.NANOGPT) {
-            apiUrl = API.NANOGPT;
+            apiUrl = API.nanoGptUrl();
             apiKey = secret(SECRET_KEYS.NANOGPT);
             bodyParams = { stream_options: streamOptions };
             if (body.nanogpt_provider) {
@@ -408,7 +399,9 @@ router.post('/generate', async (c) => {
             }
 
             const isClaude = /(?:^|\/)claude[-_]/.test(String(body.model));
-            if (enableSystemPromptCache && isClaude) {
+            if (isClaude && (enableSystemPromptCache || cachingAtDepth !== -1)) {
+                // With inline markers NanoGPT stops placing the system marker automatically.
+                if (cachingAtDepth !== -1) markClaudeCache(body.messages);
                 bodyParams.cache_control = {
                     enabled: true,
                     ttl: cacheTTL,
@@ -557,20 +550,16 @@ router.post('/generate', async (c) => {
             ...bodyParams,
         };
 
-        if (source === CHAT_COMPLETION_SOURCES.CUSTOM) {
-            excludeKeysByYaml(requestBody, body.custom_exclude_body ?? '');
-        }
-
-        const config: RequestInit = {
-            method: 'post',
-            headers: {
+        const config = generationOptions(
+            body,
+            requestBody,
+            {
                 'Content-Type': 'application/json',
                 Authorization: 'Bearer ' + apiKey,
                 ...headers,
             },
-            body: JSON.stringify(requestBody),
-            signal: c.env.incoming.signal,
-        };
+            c.env.incoming.signal,
+        );
 
         console.debug('Chat Completion request:', requestBody);
 

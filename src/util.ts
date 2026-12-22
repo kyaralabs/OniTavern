@@ -563,53 +563,35 @@ export async function forwardFetchResponse(
     });
 }
 
-/**
- * Adds YAML-serialized object to the object.
- */
-export function mergeObjectWithYaml(obj: object, yamlString: string) {
-    if (!yamlString) {
-        return;
-    }
-
+function parseParameters(text: string): unknown {
+    if (!text) return;
     try {
-        const parsedObject: unknown = yaml.parse(yamlString);
-
-        if (Array.isArray(parsedObject)) {
-            for (const item of parsedObject) {
-                if (typeof item === 'object' && item && !Array.isArray(item)) {
-                    Object.assign(obj, item);
-                }
-            }
-        } else if (parsedObject && typeof parsedObject === 'object') {
-            Object.assign(obj, parsedObject);
-        }
+        return yaml.parse(text);
     } catch {
-        // Do nothing
+        // The connection panel flags malformed YAML. Other fields can still be applied.
+        return;
     }
 }
 
-/** Removes keys from the object by YAML-serialized array. */
-export function excludeKeysByYaml(obj: Record<string, unknown>, yamlString: string): void {
-    if (!yamlString) {
-        return;
+/** Merge mappings in order. Arrays replace the previous value, including any extra elements. */
+export function mergeObjectWithYaml(obj: object, text: string) {
+    const parsed = parseParameters(text);
+    for (const mapping of Array.isArray(parsed) ? parsed : [parsed]) {
+        if (!isObject(mapping)) continue;
+        _.mergeWith(obj, mapping, (previous: unknown, value: unknown) =>
+            Array.isArray(value) || Array.isArray(previous) ? value : undefined,
+        );
     }
+}
 
-    try {
-        const parsedObject: unknown = yaml.parse(yamlString);
-
-        if (Array.isArray(parsedObject)) {
-            parsedObject.forEach((key) => {
-                delete obj[key];
-            });
-        } else if (parsedObject && typeof parsedObject === 'object') {
-            Object.keys(parsedObject).forEach((key) => {
-                delete obj[key];
-            });
-        } else if (typeof parsedObject === 'string') {
-            delete obj[parsedObject];
-        }
-    } catch {
-        // Do nothing
+/** An exact key wins over a dotted path with the same spelling. */
+export function excludeKeysByYaml(obj: Record<string, unknown>, text: string) {
+    const parsed = parseParameters(text);
+    const keys = Array.isArray(parsed) ? parsed : isObject(parsed) ? Object.keys(parsed) : [parsed];
+    for (const key of keys) {
+        if (typeof key !== 'string' || !key) continue;
+        if (Object.hasOwn(obj, key)) delete obj[key];
+        else _.unset(obj, key.split('.'));
     }
 }
 

@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import { orderedEmbeddings } from './embeddings.ts';
 import type { UserDirectoryList } from '../users.ts';
+import { nanoGptUrl } from '../endpoints/backends/chat-urls.ts';
 import { SECRET_KEYS, readSecret } from '../endpoints/secrets.ts';
 import { OPENROUTER_HEADERS } from '../constants.ts';
 
@@ -38,7 +39,9 @@ export const OPENAI_VECTOR_SOURCES = {
     },
     nanogpt: {
         secretKey: SECRET_KEYS.NANOGPT,
-        url: 'https://nano-gpt.com/api/v1',
+        get url() {
+            return nanoGptUrl();
+        },
         model: 'text-embedding-3-small',
     },
     siliconflow: {

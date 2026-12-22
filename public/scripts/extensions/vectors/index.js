@@ -75,6 +75,7 @@ const settings = {
     cohere_model: 'embed-english-v3.0',
     ollama_model: 'mxbai-embed-large',
     ollama_keep: false,
+    llamacpp_model: '',
     vllm_model: '',
     google_model: 'text-embedding-005',
     chutes_model: 'chutes-qwen-qwen3-embedding-8b',
@@ -945,11 +946,9 @@ function getVectorsRequestBody(args = {}) {
             body.keep = !!extension_settings.vectors.ollama_keep;
             break;
         case 'llamacpp':
-            body.apiUrl = settings.server_url;
-            break;
         case 'vllm':
             body.apiUrl = settings.server_url;
-            body.model = extension_settings.vectors.vllm_model;
+            body.model = settings[`${settings.source}_model`];
             break;
         case 'palm':
             body.model = extension_settings.vectors.google_model;
@@ -1842,20 +1841,14 @@ export async function init() {
             Object.assign(extension_settings.vectors, settings);
             saveSettingsDebounced();
         });
-    $('#vectors_ollama_model')
-        .val(settings.ollama_model)
-        .on('input', () => {
-            settings.ollama_model = String($('#vectors_ollama_model').val());
+    for (const key of ['ollama_model', 'llamacpp_model', 'vllm_model']) {
+        const input = $(`#vectors_${key}`);
+        input.val(settings[key]).on('input', () => {
+            settings[key] = String(input.val());
             Object.assign(extension_settings.vectors, settings);
             saveSettingsDebounced();
         });
-    $('#vectors_vllm_model')
-        .val(settings.vllm_model)
-        .on('input', () => {
-            settings.vllm_model = String($('#vectors_vllm_model').val());
-            Object.assign(extension_settings.vectors, settings);
-            saveSettingsDebounced();
-        });
+    }
     $('#vectors_ollama_keep')
         .prop('checked', settings.ollama_keep)
         .on('input', () => {

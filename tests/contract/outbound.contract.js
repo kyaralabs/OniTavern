@@ -13,6 +13,7 @@ const GENERATE = {
     json: {
         chat_completion_source: 'custom',
         custom_url: 'http://provider.example/v1',
+        custom_include_headers: 'user-agent: Scripted client\nx-title: My app',
         model: 'model-1',
         messages: [{ role: 'user', content: 'Hello' }],
         temperature: 0.7,
@@ -57,9 +58,29 @@ describe('a chat completion from a provider', () => {
         expect(asked).toMatchObject({
             method: 'POST',
             url: 'http://provider.example/v1/chat/completions',
+            headers: { 'user-agent': 'Scripted client', 'x-title': 'My app' },
             body: { model: 'model-1', messages: GENERATE.json.messages, stream: false },
             state: 'answered',
         });
+    });
+
+    test.for(['status', 'generate'])('Custom %s identifies the client by default', async (route) => {
+        const visitor = await servers.open();
+        servers.pair.answerOutbound((request, response) => {
+            response.writeHead(200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(route === 'status' ? { data: [] } : { choices: [] }));
+        });
+        await visitor.same(
+            {
+                path: '/api/backends/chat-completions/' + route,
+                json: { ...GENERATE.json, custom_include_headers: '' },
+            },
+            200,
+        );
+        const reference = await servers.pair.reference.outbound.takeRequests();
+        expect(reference).toHaveLength(1);
+        const headers = { ...reference[0].headers, 'user-agent': 'SillyTavern', 'x-title': 'SillyTavern' };
+        expect(await servers.pair.candidate.outbound.takeRequests()).toEqual([{ ...reference[0], headers }]);
     });
 
     test('Claude keeps the provider error on a non-streaming rejection', async () => {

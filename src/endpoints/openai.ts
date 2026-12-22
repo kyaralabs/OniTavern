@@ -2,6 +2,7 @@ import fetch from 'node-fetch';
 
 import { getConfigValue, mergeObjectWithYaml, excludeKeysByYaml, trimV1 } from '../util.ts';
 import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
+import { nanoGptUrl } from './backends/chat-urls.ts';
 import { getBody } from '../request-body.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
@@ -181,7 +182,7 @@ router.post('/caption-image', async (c) => {
         }
 
         if (api === 'nanogpt') {
-            apiUrl = 'https://nano-gpt.com/api/v1/chat/completions';
+            apiUrl = nanoGptUrl() + '/chat/completions';
         }
 
         if (api === 'chutes') {
@@ -384,7 +385,7 @@ router.post('/nanogpt/models/embedding', (c) =>
     embeddingModels(c, {
         name: 'NanoGPT',
         secret: SECRET_KEYS.NANOGPT,
-        url: 'https://nano-gpt.com/api/v1/embedding-models',
+        url: nanoGptUrl() + '/embedding-models',
         headers: { 'Accept-Encoding': 'identity' },
         models: (data) => data?.data,
     }),

@@ -422,6 +422,19 @@ export function migrateRemovedApis(settings) {
                 changed = true;
             }
 
+            if (
+                api === 'llamacpp' &&
+                (caption.multimodal_model !== 'llamacpp_current' || caption.llamacpp_model == null)
+            ) {
+                const selected =
+                    caption.multimodal_model === 'llamacpp_current'
+                        ? textgenSettings?.llamacpp_model
+                        : caption.multimodal_model;
+                caption.llamacpp_model = selected || caption.llamacpp_model || '';
+                caption.multimodal_model = 'llamacpp_current';
+                changed = true;
+            }
+
             if (caption.multimodal_model === 'vllm_current') {
                 caption.multimodal_model = 'vllm_custom';
                 caption.vllm_model = textgenSettings?.vllm_model || caption.vllm_model || '';

@@ -3,7 +3,7 @@
  * By CncAnon (@CncAnon1)
  * https://github.com/CncAnon1/TavernAITurbo
  */
-import { Fuse, DOMPurify } from '../lib.js';
+import { Fuse, DOMPurify, yaml } from '../lib.js';
 
 import {
     abortStatusCheck,
@@ -310,6 +310,7 @@ export const settingsToUpdate = {
     zai_endpoint: ['#zai_endpoint', 'zai_endpoint', false, true],
     workers_ai_account_id: ['#workers_ai_account_id', 'workers_ai_account_id', false, true],
     openai_max_context: ['#openai_max_context', 'openai_max_context', false, false],
+    openai_token_limit_parameter: ['#openai_token_limit_parameter', 'openai_token_limit_parameter', false, true],
     openai_max_tokens: ['#openai_max_tokens', 'openai_max_tokens', false, false],
     names_behavior: ['#names_behavior', 'names_behavior', false, false],
     send_if_empty: ['#send_if_empty_textarea', 'send_if_empty', false, false],
@@ -391,10 +392,11 @@ const default_settings = {
     personality_format: default_personality_format,
     sort_models: 'alphabetically',
     group_models: false,
-    openai_model: 'gpt-5.6-terra',
-    claude_model: 'claude-sonnet-5',
-    google_model: 'gemini-3.7-flash',
-    vertexai_model: 'gemini-3.7-flash',
+    openai_model: 'gpt-6-sol',
+    openai_token_limit_parameter: 'auto',
+    claude_model: 'claude-sonnet-5-5',
+    google_model: 'gemini-3.8-flash',
+    vertexai_model: 'gemini-3.8-flash',
     ai21_model: 'jamba-large',
     mistralai_model: 'mistral-large-latest',
     cohere_model: 'command-r-plus',
@@ -409,7 +411,7 @@ const default_settings = {
     nanogpt_model: 'gpt-4o-mini',
     nanogpt_provider: '',
     nanogpt_payg_override: false,
-    deepseek_model: 'deepseek-v4-flash',
+    deepseek_model: 'deepseek-flash',
     aimlapi_model: 'chatgpt-4o-latest',
     xai_model: 'grok-3-beta',
     pollinations_model: 'openai',
@@ -427,6 +429,7 @@ const default_settings = {
     azure_openai_model: '',
     custom_model: '',
     custom_url: '',
+    additional_parameters: {},
     custom_include_body: '',
     custom_exclude_body: '',
     custom_include_headers: '',
@@ -1163,7 +1166,7 @@ function getReasoningEffort(settings = null, model = null) {
                 case reasoning_effort_types.auto:
                     return undefined;
                 case reasoning_effort_types.min:
-                    return reasoning_effort_types.low;
+                    return settings.show_thoughts ? reasoning_effort_types.low : 'none';
                 default:
                     return settings.reasoning_effort;
             }
@@ -1201,7 +1204,7 @@ function getReasoningEffort(settings = null, model = null) {
                         settings.chat_completion_source,
                     )
                 ) {
-                    if (/^gpt-5\.(4|5|6)/.test(model)) {
+                    if (/^gpt-(?:5\.[456]|6-(?:sol|luna)|6\.1-terra)/.test(model)) {
                         return 'none';
                     }
                     if (/^gpt-5/.test(model)) {
@@ -1215,7 +1218,7 @@ function getReasoningEffort(settings = null, model = null) {
                     [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
                         settings.chat_completion_source,
                     ) &&
-                    /^gpt-6-astra/.test(model)
+                    /^gpt-6(?:\.\d+)?-/.test(model)
                 ) {
                     return reasoning_effort_types.max;
                 }
@@ -1268,15 +1271,47 @@ function getVerbosity(settings = null) {
 }
 
 /**
+ * Apply the token limit after any per-request overrides. A preset can choose the key independently of sampling.
+ * @param {Record<string, any>} payload
+ * @param {ChatCompletionSettings} settings
+ * @param {number} [limit]
+ */
+export function applyOpenAITokenLimit(payload, settings, limit = payload.max_completion_tokens ?? payload.max_tokens) {
+    if (
+        payload.chat_completion_source !== chat_completion_sources.OPENAI ||
+        textCompletionModels.includes(payload.model) ||
+        limit == null
+    )
+        return;
+
+    const mode = settings.openai_token_limit_parameter;
+    const major = /^(?:openai\/)?gpt-(\d+)(?:\.\d+)?(?:-|$)/i.exec(payload.model)?.[1];
+    const modern = Number(major) >= 5 || payload.max_completion_tokens != null || /^o[134]/.test(payload.model);
+    if (mode === 'max_completion_tokens' || (mode !== 'max_tokens' && modern)) {
+        payload.max_completion_tokens = limit;
+        delete payload.max_tokens;
+    } else {
+        payload.max_tokens = limit;
+        delete payload.max_completion_tokens;
+    }
+}
+
+/**
  * Build the generation parameter object for an OAI request.
  * @param {ChatCompletionSettings} settings Initial chat completion settings
  * @param {string} model Model name
  * @param {string} type Request type (impersonate, quiet, continue, etc)
  * @param {ChatCompletionMessage[]} messages Array of chat completion messages
- * @param {import('../script.js').AdditionalRequestOptions} options Additional request options
+ * @param {import('../script.js').AdditionalRequestOptions & { additionalParameters?: object }} [options] Additional request options
  * @returns {Promise<object>} Final generation parameters object appropriate for the chat completion source
  */
-export async function createGenerationParameters(settings, model, type, messages, { jsonSchema = null } = {}) {
+export async function createGenerationParameters(
+    settings,
+    model,
+    type,
+    messages,
+    { jsonSchema = null, additionalParameters = getAdditionalParameters(settings) } = {},
+) {
     // HACK: Filter out null and non-object messages
     if (!Array.isArray(messages)) {
         throw new Error('messages must be an array');
@@ -1285,8 +1320,7 @@ export async function createGenerationParameters(settings, model, type, messages
 
     // DeepSeek only accepts image blocks in user messages. Media can also be
     // attached to system and assistant messages by the shared inlining path.
-    const isDeepSeekVisionModel =
-        typeof model === 'string' && model.toLowerCase().includes('deepseek-v4-flash-vision-exp');
+    const isDeepSeekVisionModel = typeof model === 'string' && /deepseek-(?:v4-)?flash/i.test(model);
     if (isDeepSeekVisionModel) {
         messages = messages.flatMap((message) => {
             if (!['system', 'assistant'].includes(message.role) || !Array.isArray(message.content)) {
@@ -1493,10 +1527,8 @@ export async function createGenerationParameters(settings, model, type, messages
 
     if (settings.chat_completion_source === chat_completion_sources.CUSTOM) {
         generate_data.custom_url = settings.custom_url;
-        generate_data.custom_include_body = substituteParams(settings.custom_include_body);
-        generate_data.custom_exclude_body = substituteParams(settings.custom_exclude_body);
-        generate_data.custom_include_headers = substituteParams(settings.custom_include_headers);
     }
+    applyAdditionalParameters(generate_data, settings.chat_completion_source, additionalParameters);
 
     if (settings.chat_completion_source === chat_completion_sources.COHERE) {
         // Clamp to 0.01 -> 0.99
@@ -1666,19 +1698,21 @@ export async function createGenerationParameters(settings, model, type, messages
         }
     }
 
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-6-astra/.test(model)) {
+    if (gptSources.includes(settings.chat_completion_source) && /gpt-6(?:\.\d+)?-/.test(model)) {
         generate_data.max_completion_tokens = generate_data.max_tokens;
         delete generate_data.max_tokens;
-        delete generate_data.temperature;
-        delete generate_data.top_p;
-        delete generate_data.logprobs;
-        delete generate_data.top_logprobs;
+        if (/gpt-(?:6-astra|6\.1-sol)/.test(model) || generate_data.reasoning_effort !== 'none') {
+            delete generate_data.temperature;
+            delete generate_data.top_p;
+            delete generate_data.logprobs;
+            delete generate_data.top_logprobs;
+        }
     }
 
     // Claude Fable / Claude 5 models removed sampling parameters and reject them with HTTP 400,
     // including via OpenAI-compatible proxies. Unanchored to also match prefixed ids
     // like 'anthropic/claude-fable-5' or 'anthropic/claude-opus-5'.
-    if (/claude-(fable|opus-5|sonnet-5)/.test(model)) {
+    if (/claude-(fable|opus-5|sonnet-5|haiku-5)/.test(model)) {
         delete generate_data.temperature;
         delete generate_data.top_p;
         delete generate_data.top_k;
@@ -1695,6 +1729,7 @@ export async function createGenerationParameters(settings, model, type, messages
         generate_data.json_schema = jsonSchema;
     }
 
+    applyOpenAITokenLimit(generate_data, settings);
     return { generate_data, stream, canMultiSwipe };
 }
 
@@ -1900,25 +1935,18 @@ export function getStreamingReply(data, state, { chatCompletionSource = null, ov
     } else if (
         [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(chat_completion_source)
     ) {
-        const inlineData =
-            data?.candidates?.[0]?.content?.parts
-                ?.filter((x) => x.inlineData && !x.thought)
-                ?.map((x) => x.inlineData) || [];
-        if (Array.isArray(inlineData) && inlineData.length > 0) {
-            state.images.push(...inlineData.map((x) => `data:${x.mimeType};base64,${x.data}`).filter(isDataURL));
-        }
-        if (show_thoughts) {
-            state.reasoning +=
-                data?.candidates?.[0]?.content?.parts?.filter((x) => x.thought)?.map((x) => x.text)?.[0] || '';
-        }
-        // Extract thought signatures from streaming chunks (typically in final chunk)
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        parts.forEach((part) => {
-            if (part.thoughtSignature && typeof part.text === 'string') {
-                state.signature = part.thoughtSignature;
+        let text = '';
+        for (const part of data?.candidates?.[0]?.content?.parts ?? []) {
+            if (part.inlineData && !part.thought) {
+                const image = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+                if (isDataURL(image)) state.images.push(image);
             }
-        });
-        return data?.candidates?.[0]?.content?.parts?.filter((x) => !x.thought)?.map((x) => x.text)?.[0] || '';
+            if (typeof part.text !== 'string') continue;
+            if (part.thoughtSignature) state.signature = part.thoughtSignature;
+            if (!part.thought) text += part.text;
+            else if (show_thoughts) state.reasoning += part.text;
+        }
+        return text;
     } else if (chat_completion_source === chat_completion_sources.COHERE) {
         return data?.delta?.message?.content?.text || data?.delta?.message?.tool_plan || '';
     } else if (chat_completion_source === chat_completion_sources.DEEPSEEK) {
@@ -2111,6 +2139,12 @@ function parseOpenAITextLogprobs(logprobs) {
  * @param {ChatCompletionSettings} settings Settings to migrate
  */
 function migrateChatCompletionSettings(settings) {
+    if (
+        Object.hasOwn(settings, 'openai_token_limit_parameter') &&
+        !['auto', 'max_tokens', 'max_completion_tokens'].includes(settings.openai_token_limit_parameter)
+    ) {
+        settings.openai_token_limit_parameter = default_settings.openai_token_limit_parameter;
+    }
     const migrateMap = [
         {
             oldKey: 'names_in_completion',
@@ -2181,9 +2215,9 @@ function migrateChatCompletionSettings(settings) {
         },
         {
             oldKey: 'deepseek_model',
-            oldValue: /^deepseek-(chat|reasoner|coder)$/,
+            oldValue: /^deepseek-(chat|reasoner|coder|v4-flash)$/,
             newKey: 'deepseek_model',
-            newValue: 'deepseek-v4-flash',
+            newValue: 'deepseek-flash',
         },
         {
             oldKey: 'openrouter_sort_models',
@@ -2292,10 +2326,22 @@ function loadOpenAISettings(names, presets, settings) {
     setToolReasoningControls();
     ToolManager.RECURSE_LIMIT = oai_settings.tool_call_recurse_limit;
 
-    $('#openrouter_providers_chat').trigger('change');
+    refreshOpenRouterProviders();
     $('#openrouter_quantizations_chat').trigger('change');
     $('#nanogpt_provider').trigger('change');
     $('#chat_completion_source').trigger('change');
+}
+
+export function refreshOpenRouterProviders() {
+    const order = oai_settings.openrouter_providers;
+    const picker = $('#openrouter_providers_chat').val(order);
+    // Select2 displays chips in DOM order. Leave the native mobile list alphabetical.
+    if (!isMobile()) {
+        const selected = /** @type {HTMLOptionElement[]} */ (picker.find('option:selected').get());
+        selected.sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
+        picker.prepend(selected).trigger('change.select2');
+    }
+    updateOpenRouterProvidersWarning('#openrouter_providers_chat');
 }
 
 function setNamesBehaviorControls() {
@@ -2761,7 +2807,7 @@ function onSettingsPresetChange() {
         // These cannot be changed via preset if unbound to connection
         if (oai_settings.bind_preset_to_connection) {
             $('#chat_completion_source').trigger('change');
-            $('#openrouter_providers_chat').trigger('change');
+            refreshOpenRouterProviders();
             $('#openrouter_quantizations_chat').trigger('change');
             $('#nanogpt_provider').trigger('change');
         }
@@ -2773,7 +2819,8 @@ function onSettingsPresetChange() {
 }
 
 function getClaudeMaximum(model) {
-    if (/^claude-(sonnet-4-5|sonnet-4-6|sonnet-5|opus-4-6|opus-4-7|opus-4-8|opus-5|fable)/.test(model)) return max_1mil;
+    if (/^claude-(sonnet-4-5|sonnet-4-6|sonnet-5|opus-4-6|opus-4-7|opus-4-8|opus-5|haiku-5|fable)/.test(model))
+        return max_1mil;
     return /^claude-(3|opus|haiku|sonnet)/.test(model) ? max_200k : null;
 }
 
@@ -2816,7 +2863,7 @@ export function getInputBudget(response = oai_settings.openai_max_tokens) {
 function getMaxContextOpenAI(value) {
     /** @type {[RegExp, number][]} */
     const contextMap = [
-        [/^gpt-6-astra/, max_1050k],
+        [/^gpt-6(?:\.\d+)?-/, max_1050k],
         [/^gpt-5\.6/, max_1050k],
         [/^gpt-5\.[45]/, max_1mil],
         [/^gpt-5/, max_400k],
@@ -2859,6 +2906,7 @@ function getGeminiMaxContext(model) {
 
     /** @type {[RegExp, number][]} */
     const contextMap = [
+        [/^gemini-(?:4|helium)(?:-|$)/, max_1mil],
         [/gemini-2\.5-flash-image/, max_32k],
         [/gemini-3\.1-flash-image/, max_128k],
         [/gemini-3-pro-image/, max_64k],
@@ -2892,7 +2940,7 @@ function getGeminiMaxTemp(model) {
         }
     }
 
-    if (/(vision|ultra|gemma)/.test(model)) {
+    if (/(vision|ultra)/.test(model)) {
         return 1.0;
     }
 
@@ -2941,6 +2989,8 @@ function getGroqMaxContext(model) {
  */
 function getZaiMaxContext(model) {
     const contextMap = {
+        'glm-5.4': max_1mil,
+        'glm-5.3': max_1mil,
         'glm-5.2': max_1mil,
         'glm-5.1': max_200k,
         'glm-5-turbo': max_200k,
@@ -3047,7 +3097,10 @@ function getMoonshotMaxContext(model) {
 
 /** The slider may be unlocked independently of the real model limit used by getInputBudget. */
 function contextSliderMaximum(source, id, model) {
-    if (source === chat_completion_sources.MINIMAX) return id === 'M2-her' ? 65536 : 204800;
+    if (source === chat_completion_sources.MINIMAX) {
+        if (id === 'MiniMax-M4') return max_1mil;
+        return id === 'M2-her' ? 65536 : 204800;
+    }
     if (oai_settings.max_context_unlocked) return unlocked_max;
     switch (source) {
         case chat_completion_sources.OPENAI:
@@ -3167,6 +3220,9 @@ function updateModelLimits() {
 export function applyModel(id) {
     const source = oai_settings.chat_completion_source;
     oai_settings[modelSetting(source)] = id;
+    if (source === chat_completion_sources.OPENAI) {
+        $('#openai_token_limit_parameter').prop('disabled', textCompletionModels.includes(id));
+    }
     if (source === chat_completion_sources.CUSTOM) {
         $('#custom_model_id').val(id);
     }
@@ -3327,9 +3383,10 @@ async function onConnectButtonClick(e) {
 }
 
 function toggleChatCompletionForms() {
+    renderAdditionalParametersSummary();
     const source = oai_settings.chat_completion_source;
     if (source === chat_completion_sources.VERTEXAI) {
-        onVertexAIAuthModeChange.call($('#vertexai_auth_mode')[0]);
+        toggleVertexAIAuthMode();
     } else if (source === chat_completion_sources.POLLINATIONS) {
         $('#pollinations_key_section').toggle(
             oai_settings.pollinations_endpoint === POLLINATIONS_ENDPOINT.AUTHENTICATED,
@@ -3383,34 +3440,135 @@ function onProxyAccessKeyShowClick() {
     $(this).toggleClass('fa-eye-slash fa-eye');
 }
 
+const ADDITIONAL_PARAMETER_FIELDS = Object.freeze(['include_body', 'exclude_body', 'include_headers']);
+
+/**
+ * Gets the additional parameters of a Chat Completion source.
+ * Custom keeps them in its own three settings; every other source has an entry in `additional_parameters`.
+ * @param {object} [settings] Chat Completion settings
+ * @param {string} [source] Chat Completion source, defaults to the selected one
+ * @returns {{include_body: string, exclude_body: string, include_headers: string}} YAML text per field, empty if unset
+ */
+export function getAdditionalParameters(settings = oai_settings, source = settings.chat_completion_source) {
+    const stored =
+        source === chat_completion_sources.CUSTOM
+            ? {
+                  include_body: settings.custom_include_body,
+                  exclude_body: settings.custom_exclude_body,
+                  include_headers: settings.custom_include_headers,
+              }
+            : settings.additional_parameters?.[source];
+    return {
+        include_body: String(stored?.include_body ?? ''),
+        exclude_body: String(stored?.exclude_body ?? ''),
+        include_headers: String(stored?.include_headers ?? ''),
+    };
+}
+
+/**
+ * Sets the additional parameters of a Chat Completion source. Fields that are not passed keep their value.
+ * @param {{include_body?: string, exclude_body?: string, include_headers?: string}} values YAML text per field
+ * @param {string} [source] Chat Completion source, defaults to the selected one
+ */
+export function setAdditionalParameters(values, source = oai_settings.chat_completion_source) {
+    const next = { ...getAdditionalParameters(oai_settings, source) };
+    for (const field of ADDITIONAL_PARAMETER_FIELDS) {
+        if (values[field] !== undefined) next[field] = String(values[field] ?? '');
+    }
+
+    if (source === chat_completion_sources.CUSTOM) {
+        for (const field of ADDITIONAL_PARAMETER_FIELDS) {
+            const key = `custom_${field}`;
+            oai_settings[key] = next[field];
+        }
+    } else {
+        if (!oai_settings.additional_parameters || typeof oai_settings.additional_parameters !== 'object')
+            oai_settings.additional_parameters = {};
+        if (Object.values(next).some(Boolean)) {
+            oai_settings.additional_parameters[source] = next;
+        } else {
+            delete oai_settings.additional_parameters[source];
+        }
+    }
+
+    renderAdditionalParametersSummary();
+    saveSettingsDebounced();
+}
+
+/**
+ * Counts what a set of additional parameters does, for display.
+ * @param {{include_body: string, exclude_body: string, include_headers: string}} parameters YAML text per field
+ * @returns {{added: number, removed: number, headers: number, invalid: string[]}} Counts, and the fields that are not valid YAML
+ */
+function countAdditionalParameters(parameters) {
+    const result = { added: 0, removed: 0, headers: 0, invalid: [] };
+    const parse = (field) => {
+        const text = parameters[field];
+        if (!text.trim()) return undefined;
+        try {
+            return yaml.parse(text);
+        } catch {
+            result.invalid.push(field);
+            return undefined;
+        }
+    };
+    const countKeys = (value) =>
+        (Array.isArray(value) ? value : [value])
+            .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+            .reduce((count, item) => count + Object.keys(item).length, 0);
+
+    result.added = countKeys(parse('include_body'));
+    const removed = parse('exclude_body');
+    result.removed = Array.isArray(removed)
+        ? removed.length
+        : removed && typeof removed === 'object'
+          ? Object.keys(removed).length
+          : typeof removed === 'string'
+            ? 1
+            : 0;
+    result.headers = countKeys(parse('include_headers'));
+    return result;
+}
+
+function renderAdditionalParametersSummary() {
+    const summary = document.getElementById('additional_parameters_summary');
+    const counts = countAdditionalParameters(getAdditionalParameters());
+    const parts = [];
+    if (counts.added) parts.push(t`body added: ${counts.added}`);
+    if (counts.removed) parts.push(t`body removed: ${counts.removed}`);
+    if (counts.headers) parts.push(t`headers: ${counts.headers}`);
+    if (counts.invalid.length) parts.push(t`invalid YAML, ignored`);
+    summary.textContent = parts.join(', ');
+    summary.classList.toggle('displayNone', !parts.length);
+}
+
 async function onCustomizeParametersClick() {
+    const source = oai_settings.chat_completion_source;
     const template = $(await renderTemplateAsync('customEndpointAdditionalParameters'));
-
-    template
-        .find('#custom_include_body')
-        .val(oai_settings.custom_include_body)
-        .on('input', function () {
-            oai_settings.custom_include_body = String($(this).val());
-            saveSettingsDebounced();
-        });
-
-    template
-        .find('#custom_exclude_body')
-        .val(oai_settings.custom_exclude_body)
-        .on('input', function () {
-            oai_settings.custom_exclude_body = String($(this).val());
-            saveSettingsDebounced();
-        });
-
-    template
-        .find('#custom_include_headers')
-        .val(oai_settings.custom_include_headers)
-        .on('input', function () {
-            oai_settings.custom_include_headers = String($(this).val());
-            saveSettingsDebounced();
-        });
+    template.find('#additional_parameters_source').text($('#chat_completion_source option:selected').text() || source);
+    const current = getAdditionalParameters(oai_settings, source);
+    for (const field of ADDITIONAL_PARAMETER_FIELDS) {
+        template
+            .find(`#custom_${field}`)
+            .val(current[field])
+            .on('input', function () {
+                setAdditionalParameters({ [field]: String($(this).val()) }, source);
+            });
+    }
 
     await callGenericPopup(template, POPUP_TYPE.TEXT, '', { wide: true, large: true });
+    renderAdditionalParametersSummary();
+}
+
+/** Expand macros only in the parameters chosen for this request. */
+export function applyAdditionalParameters(payload, source, parameters) {
+    const custom = source === chat_completion_sources.CUSTOM;
+    if (!custom && !Object.values(parameters).some(Boolean)) return;
+
+    const fields = custom ? payload : (payload.additional_parameters = {});
+    for (const field of ADDITIONAL_PARAMETER_FIELDS) {
+        fields[custom ? `custom_${field}` : field] = substituteParams(String(parameters[field] ?? ''));
+    }
 }
 
 /**
@@ -3432,6 +3590,10 @@ export function isImageInliningSupported() {
         'gpt-4.5-preview',
         'gpt-4o',
         'gpt-6-astra',
+        'gpt-6-sol',
+        'gpt-6-luna',
+        'gpt-6.1-sol',
+        'gpt-6.1-terra',
         'gpt-5',
         'o1',
         'o3',
@@ -3444,6 +3606,7 @@ export function isImageInliningSupported() {
         'claude-sonnet-4',
         'claude-sonnet-5',
         'claude-haiku-4',
+        'claude-haiku-5',
         // Cohere
         'c4ai-aya-vision',
         'command-a-vision',
@@ -3451,6 +3614,8 @@ export function isImageInliningSupported() {
         'gemini-2.0',
         'gemini-2.5',
         'gemini-3',
+        'gemini-4',
+        'gemini-helium',
         'gemini-exp-1206',
         'learnlm',
         'gemini-robotics',
@@ -3476,8 +3641,11 @@ export function isImageInliningSupported() {
         'kimi-k2.5',
         'kimi-latest',
         // DeepSeek
-        'deepseek-v4-flash-vision-exp',
+        'deepseek-flash',
+        'deepseek-v4-flash',
         // Z.AI (GLM)
+        'glm-5.4',
+        'glm-5.3-flash',
         'glm-4.5v',
         'glm-4.6v',
         'glm-5v-turbo',
@@ -3597,8 +3765,12 @@ export function isVideoInliningSupported() {
         'gemini-2.5',
         'gemini-exp-1206',
         'gemini-3',
+        'gemini-4',
+        'gemini-helium',
         'gemma-4',
         // Z.AI (GLM)
+        'glm-5.4',
+        'glm-5.3-flash',
         'glm-4.5v',
         'glm-4.6v',
         'glm-5v-turbo',
@@ -3636,6 +3808,8 @@ export function isAudioInliningSupported() {
         'gemini-2.0',
         'gemini-2.5',
         'gemini-3',
+        'gemini-4',
+        'gemini-helium',
         'gemini-exp-1206',
         'gpt-4o-audio',
         'gpt-4o-realtime',
@@ -3794,19 +3968,10 @@ function runProxyCallback(_, value) {
 /**
  * Handle Vertex AI authentication mode change
  */
-function onVertexAIAuthModeChange() {
-    const authMode = String($(this).val());
-    oai_settings.vertexai_auth_mode = authMode;
-
+function toggleVertexAIAuthMode() {
     $('#vertexai_form [data-mode]').each(function () {
-        const mode = $(this).data('mode');
-        $(this).toggle(mode === authMode);
-        $(this)
-            .find('option')
-            .toggle(mode === authMode);
+        $(this).toggle($(this).data('mode') === oai_settings.vertexai_auth_mode);
     });
-
-    saveSettingsDebounced();
 }
 
 /**
@@ -4152,6 +4317,11 @@ export function initOpenAI() {
         saveSettingsDebounced();
     });
 
+    $('#openai_token_limit_parameter').on('input', function () {
+        oai_settings.openai_token_limit_parameter = String($(this).val());
+        saveSettingsDebounced();
+    });
+
     $('#openai_bypass_status_check').on('input', function () {
         oai_settings.bypass_status_check = !!$(this).prop('checked');
         getStatusOpen();
@@ -4463,16 +4633,13 @@ export function initOpenAI() {
     }
 
     $('#openrouter_providers_chat').on('change', function () {
-        const selectedProviders = $(this).val();
-
-        // Not a multiple select?
-        if (!Array.isArray(selectedProviders)) {
-            return;
-        }
-
-        oai_settings.openrouter_providers = selectedProviders;
-
-        updateOpenRouterProvidersWarning('#openrouter_providers_chat');
+        const selected = Array.from(/** @type {HTMLSelectElement} */ (this).selectedOptions, (option) => option.value);
+        const previous = oai_settings.openrouter_providers;
+        oai_settings.openrouter_providers = [
+            ...previous.filter((name) => selected.includes(name)),
+            ...selected.filter((name) => !previous.includes(name)),
+        ];
+        refreshOpenRouterProviders();
         saveSettingsDebounced();
     });
 
@@ -4524,7 +4691,11 @@ export function initOpenAI() {
             if (source === oai_settings.chat_completion_source && id) applyModel(id);
         });
     }
-    $('#vertexai_auth_mode').on('change', onVertexAIAuthModeChange);
+    $('#vertexai_auth_mode').on('change', function () {
+        oai_settings.vertexai_auth_mode = String($(this).val());
+        toggleVertexAIAuthMode();
+        refreshModelChoices();
+    });
     $('#vertexai_region').on('input', function () {
         oai_settings.vertexai_region = String($(this).val());
         saveSettingsDebounced();

@@ -1,3 +1,5 @@
+import { getConfigValue } from '../../util.ts';
+
 export const OPENAI = 'https://api.openai.com/v1';
 export const CLAUDE = 'https://api.anthropic.com/v1';
 export const MISTRAL = 'https://api.mistral.ai/v1';
@@ -10,7 +12,10 @@ export const VERTEX_AI = 'https://us-central1-aiplatform.googleapis.com';
 export const AI21 = 'https://api.ai21.com/studio/v1';
 export const CHUTES = 'https://llm.chutes.ai/v1';
 export const ELECTRONHUB = 'https://api.electronhub.ai/v1';
-export const NANOGPT = 'https://nano-gpt.com/api/v1';
+export function nanoGptUrl(path = '/v1') {
+    const host = getConfigValue('nanogpt.useDirectApi', false, 'boolean') ? 'api.nano-gpt.com' : 'nano-gpt.com';
+    return `https://${host}/api${path}`;
+}
 export const DEEPSEEK = 'https://api.deepseek.com/beta';
 export const XAI = 'https://api.x.ai/v1';
 export const AIMLAPI = 'https://api.aimlapi.com/v1';

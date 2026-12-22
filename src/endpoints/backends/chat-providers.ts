@@ -10,15 +10,12 @@ import {
 import {
     addAssistantPrefix,
     addReasoningContentToToolCalls,
-    cachingAtDepthForOpenRouterClaude,
-    cachingSystemPromptForOpenRouter,
     convertAI21Messages,
     convertCohereMessages,
     convertMistralMessages,
     convertXAIMessages,
     getPromptNames,
     PROMPT_PROCESSING_TYPE,
-    type Message,
 } from '../../prompt-converters.ts';
 import { type Context, send } from '../../routing.ts';
 import { tryParse } from '../../util.ts';
@@ -26,9 +23,8 @@ import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import {
     type ChatRequest,
     type ChatBody,
-    cacheTTL,
-    enableSystemPromptCache,
-    cachingAtDepth,
+    markClaudeCache,
+    generationOptions,
     streamReply,
     streamUsage,
     sendProviderReply,
@@ -54,21 +50,22 @@ type Options = {
 };
 
 function providerOptions(
-    body: object,
+    input: ChatBody,
+    body: Record<string, unknown>,
     apiKey: string | null | undefined,
     signal: AbortSignal,
     headers?: Record<string, string>,
 ) {
-    return {
-        method: 'POST',
-        headers: {
+    return generationOptions(
+        input,
+        body,
+        {
             'Content-Type': 'application/json',
             Authorization: 'Bearer ' + apiKey,
             ...headers,
         },
-        body: JSON.stringify(body),
         signal,
-    };
+    );
 }
 
 function setTools(options: Options, body: ChatBody) {
@@ -124,16 +121,7 @@ export async function sendAI21Request(request: ChatRequest, c: Context) {
         tools: request.body.tools,
         ...bodyParams,
     };
-    const options = {
-        method: 'POST',
-        headers: {
-            accept: 'application/json',
-            'content-type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: c.env.incoming.signal,
-    };
+    const options = providerOptions(request.body, body, apiKey, c.env.incoming.signal, { accept: 'application/json' });
 
     console.debug('AI21 request:', body);
 
@@ -185,7 +173,7 @@ export async function sendMistralAIRequest(request: ChatRequest, c: Context) {
             ...extra,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('MisralAI request:', requestBody);
 
@@ -241,7 +229,7 @@ export async function sendCohereRequest(request: ChatRequest, c: Context) {
 
         console.debug('Cohere request:', requestBody);
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         const apiUrl = API.COHERE_V2 + '/chat';
 
@@ -311,7 +299,7 @@ export async function sendDeepSeekRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('DeepSeek request:', requestBody);
 
@@ -377,7 +365,7 @@ export async function sendXaiRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('xAI request:', requestBody);
 
@@ -446,7 +434,7 @@ export async function sendAimlapiRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal, AIMLAPI_HEADERS);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal, AIMLAPI_HEADERS);
 
         console.debug('AI/ML API request:', requestBody);
 
@@ -488,17 +476,7 @@ export async function sendElectronHubRequest(request: ChatRequest, c: Context) {
             bodyParams.response_format = schemaFormat(request.body.json_schema, true);
         }
 
-        const isClaude = /^claude-/.test(String(request.body.model));
-
-        if (Array.isArray(request.body.messages) && isClaude) {
-            if (enableSystemPromptCache) {
-                cachingSystemPromptForOpenRouter(request.body.messages as Message[], cacheTTL);
-            }
-
-            if (cachingAtDepth !== -1) {
-                cachingAtDepthForOpenRouterClaude(request.body.messages as Message[], cachingAtDepth, cacheTTL);
-            }
-        }
+        if (/^claude-/.test(String(request.body.model))) markClaudeCache(request.body.messages);
 
         const requestBody = {
             messages: request.body.messages,
@@ -514,7 +492,7 @@ export async function sendElectronHubRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('Electron Hub request:', requestBody);
 
@@ -568,7 +546,7 @@ export async function sendChutesRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('Chutes request:', requestBody);
 
@@ -617,7 +595,7 @@ export async function sendMinimaxRequest(request: ChatRequest, c: Context) {
             ...bodyParams,
         };
 
-        const config = providerOptions(requestBody, apiKey, c.env.incoming.signal);
+        const config = providerOptions(request.body, requestBody, apiKey, c.env.incoming.signal);
 
         console.debug('MiniMax request:', requestBody);
 
@@ -683,15 +661,15 @@ export async function sendAzureOpenAIRequest(request: ChatRequest, c: Context) {
               request.body.reasoning_effort)
             : undefined;
 
-    const config = {
-        method: 'POST',
-        headers: {
+    const config = generationOptions(
+        request.body,
+        apiRequestBody,
+        {
             'Content-Type': 'application/json',
             'api-key': apiKey,
         },
-        body: JSON.stringify(apiRequestBody),
-        signal: c.env.incoming.signal,
-    };
+        c.env.incoming.signal,
+    );
 
     console.info(`Sending request to Azure OpenAI: ${endpointUrl}`);
     console.debug('Azure OpenAI Request Body:', apiRequestBody);

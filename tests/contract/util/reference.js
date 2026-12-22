@@ -17,7 +17,7 @@ const REFERENCES_ROOT = path.join(CACHE_ROOT, 'reference');
 /** Where the checkout of the reference commit is, once {@link prepareReference} has run. */
 export const REFERENCE_DIRECTORY = path.join(
     REFERENCES_ROOT,
-    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros',
+    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros-model-defaults',
 );
 
 /**
@@ -66,6 +66,12 @@ function installReference() {
         shell: process.platform === 'win32',
     });
     // Remove just the retired defaults from the pinned inputs. Keep all other defaults under comparison.
+    removeDefault(
+        'default/content/settings.json',
+        `        "openai_model": "gpt-4-turbo",
+        "claude_model": "claude-sonnet-5",
+`,
+    );
     removeDefault('default/content/settings.json', '        "experimental_macro_engine": true,\n');
     removeDefault('default/content/settings.json', ',\n                    "2": true'); // REPLACE_GETVAR
     removeDefault(

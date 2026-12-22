@@ -352,3 +352,8 @@ gemini:
   image:
     # Leave empty to use the API-default value.
     personGeneration: 'allow_adult'
+# -- NANOGPT API CONFIGURATION --
+nanogpt:
+  # Use the direct API host for larger requests and longer inference.
+  # Leave this off on IPv6-only networks. Restart the server after changing it.
+  useDirectApi: false

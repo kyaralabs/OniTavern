@@ -1,6 +1,6 @@
 # Incompatibilities with SillyTavern
 
-Everything listed here works in SillyTavern 1.19.1 but not in OniTavern. Each entry names what to use instead.
+OniTavern started from SillyTavern 1.19.1 and includes selected changes through 1.20.1. This list covers differences that affect your data, scripts and setup.
 
 The list covers what users and hosts notice: HTTP endpoints, slash commands and macros, saved data and settings, configuration, and hosting. OniTavern does not support SillyTavern extensions or server plugins, and no longer loads them (see below), so changes to the code they used (module exports, `SillyTavern.getContext()`, `window` globals, events, bundled libraries and npm packages) are not listed.
 
@@ -310,6 +310,10 @@ Macro names stay available, including `{{charJailbreak}}` as an alias of `{{char
 The remaining engine also fixes group `{{notChar}}` (everyone except the speaker, including the user and muted members), `{{char}}` in greetings (the message speaker), lowercase UTC offsets such as `{{time_utc+2}}` and Quick Reply argument patterns such as `/qr-arg item* fallback`.
 
 ## Data and settings
+
+- Connection Profiles support the built-in Chat Completion sources. For a profile that uses an extension-defined provider, configure a compatible Custom endpoint and save a new profile. Additional Parameters are stored per source. Custom retains its three existing YAML fields.
+- For llama.cpp captions, the first load copies the old model selection to `extension_settings.caption.llamacpp_model`. Set the model in Image Captioning from then on. Leave it empty to let the server choose. Vector Storage has its own optional model ID.
+- For speech, choose a supported voice such as Google or ElevenLabs. Fish Audio, VoxSherpa and the retired speech backends are unavailable.
 
 - World Info accepts both 1.19 character filter objects and 1.20 arrays. Opening or saving an unrelated field leaves the original filter intact. The editor and `/setentryfield field=characterFilter` write 1.20 arrays, which can express personas and mixed one-of, required and excluded items. Back up the book before editing filters if you need to open it in 1.19. Older scripts using the individual name, tag and exclusion fields can still build 1.19 filters.
 - An old include filter with several names and several tags still requires one matching name and one matching tag. A single 1.20 array cannot express both sets of alternatives. Check the required tags when converting such a filter in the editor.

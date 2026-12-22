@@ -165,7 +165,7 @@ declare global {
     interface ChatCompletionMessage {
         name?: string;
         role: string;
-        content: string;
+        content: string | { type: string; [key: string]: unknown }[];
     }
 
     // Global namespace modules
