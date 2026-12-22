@@ -42,6 +42,7 @@ start.sh
 
 # --- Dev Config ---
 eslint.config.js
+oxlint.config.ts
 playwright.config.js
 vitest.config.js
 .vscode

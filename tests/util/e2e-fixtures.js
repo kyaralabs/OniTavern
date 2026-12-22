@@ -113,7 +113,7 @@ const fixtures = {
 
     mock: [
         // Playwright reads the fixtures a fixture needs from this pattern, so it must be there, even empty.
-        // eslint-disable-next-line no-empty-pattern
+        // oxlint-disable-next-line no-empty-pattern
         async ({}, use) => {
             const mock = new MockServer({ port: 0 });
             await mock.start();
