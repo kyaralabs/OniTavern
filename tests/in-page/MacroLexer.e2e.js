@@ -1130,8 +1130,7 @@ async function runLexerGetTokens(page, input) {
  */
 async function runLexerGetTokensAndErrors(page, input) {
     const result = await page.evaluate(async (input) => {
-        /** @type {import('../../public/scripts/macros/engine/MacroLexer.js')} */
-        const { MacroLexer } = await import('/scripts/macros/engine/MacroLexer.js');
+        const { MacroLexer } = await import('#shared/macros/runtime.js');
 
         const result = MacroLexer.tokenize(input);
         return result;

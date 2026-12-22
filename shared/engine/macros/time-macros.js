@@ -1,14 +1,13 @@
-import { moment } from '../../../lib.js';
-import { chat } from '../../../script.js';
-import { timestampToMoment } from '../../utils.js';
-import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
+import { inputs } from './runtime.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from './MacroRegistry.js';
 
 /**
  * Registers time/date related macros and utilities.
  */
 export function registerTimeMacros() {
-    // Time and date macros
-    MacroRegistry.registerMacro('time', {
+    const register = MacroRegistry.registerFrom('time-macros.js');
+    const { moment } = inputs;
+    register('time', {
         category: MacroCategory.TIME,
         // Optional single list argument: UTC offset, e.g. {{time::UTC+2}}
         unnamedArgs: [
@@ -38,35 +37,35 @@ export function registerTimeMacros() {
         },
     });
 
-    MacroRegistry.registerMacro('date', {
+    register('date', {
         category: MacroCategory.TIME,
         description: 'Current local date as a string in the local short format.',
         returns: 'Current local date in local short format.',
         handler: () => moment().format('LL'),
     });
 
-    MacroRegistry.registerMacro('weekday', {
+    register('weekday', {
         category: MacroCategory.TIME,
         description: 'Current weekday name.',
         returns: 'Current weekday name.',
         handler: () => moment().format('dddd'),
     });
 
-    MacroRegistry.registerMacro('isotime', {
+    register('isotime', {
         category: MacroCategory.TIME,
         description: 'Current time in HH:mm format.',
         returns: 'Current time in HH:mm format.',
         handler: () => moment().format('HH:mm'),
     });
 
-    MacroRegistry.registerMacro('isodate', {
+    register('isodate', {
         category: MacroCategory.TIME,
         description: 'Current date in YYYY-MM-DD format.',
         returns: 'Current date in YYYY-MM-DD format.',
         handler: () => moment().format('YYYY-MM-DD'),
     });
 
-    MacroRegistry.registerMacro('datetimeformat', {
+    register('datetimeformat', {
         category: MacroCategory.TIME,
         unnamedArgs: [
             {
@@ -82,7 +81,7 @@ export function registerTimeMacros() {
         handler: ({ unnamedArgs: [format] }) => moment().format(format),
     });
 
-    MacroRegistry.registerMacro('idleDuration', {
+    register('idleDuration', {
         aliases: [{ alias: 'idle_duration', visible: false }],
         category: MacroCategory.TIME,
         description: 'Human-readable duration since the last user message.',
@@ -91,7 +90,7 @@ export function registerTimeMacros() {
     });
 
     // Time difference between two values
-    MacroRegistry.registerMacro('timeDiff', {
+    register('timeDiff', {
         category: MacroCategory.TIME,
         unnamedArgs: [
             {
@@ -120,6 +119,7 @@ export function registerTimeMacros() {
 }
 
 function getTimeSinceLastMessage() {
+    const { moment, chat, timestampToMoment } = inputs;
     const now = moment();
 
     if (Array.isArray(chat) && chat.length > 0) {

@@ -11,10 +11,10 @@ import {
     renderMacroDetails,
 } from '../macros/engine/MacroBrowser.js';
 import { enumIcons } from '../slash-commands/SlashCommandCommonEnumsProvider.js';
-import { ValidFlagSymbols } from '../macros/engine/MacroFlags.js';
-import { MACRO_VARIABLE_SHORTHAND_PATTERN } from '../macros/engine/MacroLexer.js';
+import { ValidFlagSymbols } from '#shared/macros/MacroFlags.js';
+import { MACRO_VARIABLE_SHORTHAND_PATTERN } from '#shared/macros/MacroLexer.js';
 
-/** @typedef {import('../macros/engine/MacroRegistry.js').MacroDefinition} MacroDefinition */
+/** @typedef {import('#shared/macros/MacroRegistry.js').MacroDefinition} MacroDefinition */
 
 /**
  * Macro context passed from the parser to provide cursor position info.
@@ -446,11 +446,11 @@ export class EnhancedMacroAutoCompleteOption extends AutoCompleteOption {
  * Uses default AutoCompleteOption rendering for consistent styling.
  */
 export class MacroFlagAutoCompleteOption extends AutoCompleteOption {
-    /** @type {import('../macros/engine/MacroFlags.js').MacroFlagDefinition} */
+    /** @type {import('#shared/macros/MacroFlags.js').MacroFlagDefinition} */
     #flagDef;
 
     /**
-     * @param {import('../macros/engine/MacroFlags.js').MacroFlagDefinition} flagDef - The flag definition.
+     * @param {import('#shared/macros/MacroFlags.js').MacroFlagDefinition} flagDef - The flag definition.
      */
     constructor(flagDef) {
         // Use the flag symbol as the name, with a flag icon
@@ -459,7 +459,7 @@ export class MacroFlagAutoCompleteOption extends AutoCompleteOption {
         this.#flagDef = flagDef;
     }
 
-    /** @returns {import('../macros/engine/MacroFlags.js').MacroFlagDefinition} */
+    /** @returns {import('#shared/macros/MacroFlags.js').MacroFlagDefinition} */
     get flagDefinition() {
         return this.#flagDef;
     }

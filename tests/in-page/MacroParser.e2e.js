@@ -883,8 +883,7 @@ async function runParser(page, input, options = {}) {
 async function runParserAndGetErrors(page, input, options = {}) {
     const params = { input, options };
     const { result } = await page.evaluate(async ({ input, options }) => {
-        /** @type {import('../../public/scripts/macros/engine/MacroParser.js')} */
-        const { MacroParser } = await import('/scripts/macros/engine/MacroParser.js');
+        const { MacroParser } = await import('#shared/macros/runtime.js');
         const result = MacroParser.test(input);
         return { result };
     }, params);

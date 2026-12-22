@@ -17,6 +17,15 @@ const entries = [
     'prompt-constants.js',
     'prompt-defaults.js',
     'tokenizers.js',
+    'strings.js',
+    'macros/macro-system.js',
+    'macros/runtime.js',
+    'macros/variables.js',
+    'macros/MacroRegistry.js',
+    'macros/MacroLexer.js',
+    'macros/MacroFlags.js',
+    'macros/MacroCstWalker.js',
+    'macros/chat-macros.js',
 ];
 
 async function buildPrompts() {
@@ -26,7 +35,7 @@ async function buildPrompts() {
         build: {
             write: false,
             rolldownOptions: {
-                input: entries.map((name) => `#shared/${name}`),
+                input: Object.fromEntries(entries.map((name) => [name.slice(0, -3), `#shared/${name}`])),
                 preserveEntrySignatures: 'strict',
                 output: { entryFileNames: '[name].js' },
             },
@@ -47,7 +56,7 @@ export async function openGoldenAppWithVite(page) {
     chunks ??= await buildPrompts();
     const loaded = new Set();
     await page.route('**/shared/engine/**', (route) => {
-        const name = path.basename(route.request().url());
+        const name = new URL(route.request().url()).pathname.split('/shared/engine/')[1];
         const body = chunks.get(name);
         if (!body) return route.continue();
         loaded.add(name);

@@ -137,7 +137,7 @@ export async function expandMacros(page, text) {
 export async function scriptingRegistry(page) {
     return page.evaluate(async () => {
         const { SlashCommandParser } = await import('/scripts/slash-commands/SlashCommandParser.js');
-        const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+        const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
         const { extensionNames } = await import('/scripts/extensions.js');
         // Read actual lookup keys, including hidden aliases.
         const commands = Object.entries(SlashCommandParser.commands).map(([key, { name }]) =>
@@ -319,4 +319,68 @@ export async function readReplyStreams(page, cases) {
         }
         return '{\n' + results.join(',\n') + '\n}\n';
     }, cases);
+}
+
+/** @param {Page} page */
+export async function readMacroBehavior(page) {
+    return page.evaluate(async () => {
+        const { substituteParams: expand, chat_metadata } = await import('/script.js');
+        const { extension_settings } = await import('/scripts/extensions.js');
+        const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
+        const order = MacroRegistry.getAllMacros({ excludeAliases: true })
+            .filter((entry) => !entry.source.isExtension)
+            .map(({ name, source }) => name + ' @ ' + source.name);
+
+        const pick = '{{pick::pine::ash::elm}}';
+        const text = pick + ' / {{if true}}' + pick + '{{/if}} / {{reverse::' + pick + '}}';
+        const picks = [expand(text), expand(text)];
+        chat_metadata.pick_reroll_seed = 41;
+        picks.push(expand(text));
+
+        const variables = [
+            expand('{{setvar::tide::3}}{{.tide++}}/{{.tide += 5}}{{getvar::tide}}'),
+            expand('{{$wind = 0}}{{$wind ??= {{.tide++}}}} / {{$wind ||= {{.tide++}}}}'),
+            expand('{{if .tide}}{{incglobalvar::wind}}{{else}}{{incvar::unused}}{{/if}}'),
+            expand('{{setvarindex::boats::0::red}}{{addvar::boats::blue}}{{getvarkey::boats::1}}'),
+            expand('{{setglobalvarkey::port::name::West}}{{getglobalvarindex::port::name}}'),
+            expand('{{setvar::gone::1}}{{flushvar::gone}}{{varexists::gone}}'),
+        ];
+        const local = chat_metadata.variables;
+        const global = extension_settings.variables.global;
+        const context = [
+            expand('{{char}} / {{user}} / {{group}} / {{notChar}} / {{model}}'),
+            expand('{{original}}|{{original}}|{{dynamic}}|{{DYNAMIC}}', {
+                original: 'one',
+                dynamicMacros: { Dynamic: 'two' },
+                postProcessFn: (s) => '[' + s + ']',
+            }),
+            expand('{{greeting}} / {{charDescription}} / {{persona}}'),
+            expand('{{charDescription}} / {{char}}', { name2Override: 'Guest', replaceCharacterCard: false }),
+            expand('{{lastMessageId}} / {{lastCharMessage}} / {{allChatRange}} / {{currentSwipeId}}'),
+            expand('{{firstDisplayedMessageId}} / {{isodate}} / {{time::UTC-2}} / {{idleDuration}}'),
+            expand('{{maxPrompt}} / {{maxContext}} / {{maxResponse}} / {{isMobile}} / {{hasExtension::memory}}'),
+        ];
+        const warnings = [];
+        const warn = console.warn;
+        try {
+            console.warn = (label, message, details) => {
+                if (label === '[Macro] Warning:') {
+                    const { macroName, range, raw, phase, issues } = details;
+                    warnings.push({ message, macroName, range, raw, phase, issues });
+                } else warn(label, message, details);
+            };
+            context.push(expand('bad {{space::blue}} / {{roll::bad}} / {{unknownName}}'));
+        } finally {
+            console.warn = warn;
+        }
+        return {
+            order,
+            picks,
+            context,
+            variables,
+            local: { tide: local.tide, boats: local.boats, gone: local.gone, unused: local.unused },
+            global: { wind: global.wind, port: global.port },
+            warnings,
+        };
+    });
 }

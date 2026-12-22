@@ -1,4 +1,4 @@
-import { MacroParser } from './MacroParser.js';
+import { MacroParser } from './runtime.js';
 import { MacroCstWalker } from './MacroCstWalker.js';
 import { MacroRegistry, MacroValueType } from './MacroRegistry.js';
 import {
@@ -7,7 +7,7 @@ import {
     logMacroRuntimeWarning,
     logMacroSyntaxWarning,
 } from './MacroDiagnostics.js';
-import { ELSE_MARKER } from '../definitions/core-macros.js';
+import { ELSE_MARKER } from './core-macros.js';
 
 /** @typedef {import('./MacroCstWalker.js').MacroCall} MacroCall */
 /** @typedef {import('./MacroEnv.types.js').MacroEnv} MacroEnv */
@@ -30,20 +30,7 @@ import { ELSE_MARKER } from '../definitions/core-macros.js';
  * @property {string} source - Identifier for debugging/tracking.
  */
 
-/**
- * The singleton instance of the MacroEngine.
- *
- * @type {MacroEngine}
- */
-let instance;
-export { instance as MacroEngine };
-
 class MacroEngine {
-    /** @type {MacroEngine} */ static #instance;
-    /** @type {MacroEngine} */ static get instance() {
-        return MacroEngine.#instance ?? (MacroEngine.#instance = new MacroEngine());
-    }
-
     /** @type {RegisteredProcessor[]} */
     #preProcessors = [];
     /** @type {RegisteredProcessor[]} */
@@ -208,7 +195,7 @@ class MacroEngine {
                 } catch (error) {
                     // If building fails, log warning and fall through to check registered macros
                     logMacroRuntimeWarning({
-                        message: `Dynamic macro "${name}" has invalid options: ${error.message}`,
+                        message: `Dynamic macro "${name}" has invalid options: ${/** @type {Error} */ (error).message}`,
                         call,
                     });
                 }
@@ -249,9 +236,13 @@ class MacroEngine {
                 return result;
             }
         } catch (error) {
-            const isRuntimeError = !!(error && (error.name === 'MacroRuntimeError' || error.isMacroRuntimeError));
-            if (isRuntimeError) {
-                logMacroRuntimeWarning({ message: error.message || `Macro "${name}" execution failed.`, call, error });
+            const failure = /** @type {Error & {isMacroRuntimeError?: boolean}} */ (error);
+            if (failure && (failure.name === 'MacroRuntimeError' || failure.isMacroRuntimeError)) {
+                logMacroRuntimeWarning({
+                    message: failure.message || `Macro "${name}" execution failed.`,
+                    call,
+                    error,
+                });
             } else {
                 logMacroInternalError({ message: `Macro "${name}" internal execution error.`, call, error });
             }
@@ -349,7 +340,7 @@ class MacroEngine {
      * Normalizes macro results into a string.
      * This mirrors the behavior of the legacy macro system in a simplified way.
      *
-     * @param {any} value
+     * @param {unknown} value
      * @returns {string}
      */
     normalizeMacroResult(value) {
@@ -359,7 +350,7 @@ class MacroEngine {
         if (value instanceof Date) {
             return value.toISOString();
         }
-        if (typeof value === 'object' || Array.isArray(value)) {
+        if (typeof value === 'object') {
             try {
                 return JSON.stringify(value);
             } catch (_error) {
@@ -436,4 +427,5 @@ class MacroEngine {
     }
 }
 
-instance = MacroEngine.instance;
+const instance = new MacroEngine();
+export { instance as MacroEngine };

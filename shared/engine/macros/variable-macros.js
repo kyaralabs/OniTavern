@@ -1,14 +1,15 @@
-import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from './MacroRegistry.js';
 
 /**
  * Registers variable-related {{...}} macros that operate on local and global
  * variables (e.g. {{setvar}}, {{getvar}}, {{incvar}}, etc.).
+ * @param {import('./variables.js').Variables} variables
  */
-export function registerVariableMacros() {
-    const ctx = SillyTavern.getContext();
+export function registerVariableMacros(variables) {
+    const register = MacroRegistry.registerFrom('variable-macros.js');
 
     // {{setvar::name::value}} -> '' (side-effect on local variable)
-    MacroRegistry.registerMacro('setvar', {
+    register('setvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -26,13 +27,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{setvar::myvar::foo}}', '{{setvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
-            ctx.variables.local.set(name, value);
+            variables.local.set(name, value);
             return '';
         },
     });
 
-    // {{addvar::name::value}} -> '' (side-effect via addLocalVariable)
-    MacroRegistry.registerMacro('addvar', {
+    // {{addvar::name::value}} -> '' (side-effect on local variable)
+    register('addvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -51,13 +52,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{addvar::mystrvar::foo}}', '{{addvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
-            ctx.variables.local.add(name, value);
+            variables.local.add(name, value);
             return '';
         },
     });
 
     // {{incvar::name}} -> returns new value
-    MacroRegistry.registerMacro('incvar', {
+    register('incvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -72,13 +73,13 @@ export function registerVariableMacros() {
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{incvar::myintvar}}', '{{incvar some-local-int-var}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.local.inc(name);
+            const result = variables.local.inc(name);
             return normalize(result);
         },
     });
 
     // {{decvar::name}} -> returns new value
-    MacroRegistry.registerMacro('decvar', {
+    register('decvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -93,13 +94,13 @@ export function registerVariableMacros() {
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{decvar::myintvar}}', '{{decvar some-local-int-var}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.local.dec(name);
+            const result = variables.local.dec(name);
             return normalize(result);
         },
     });
 
     // {{getvar::name}} -> returns current value
-    MacroRegistry.registerMacro('getvar', {
+    register('getvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -113,13 +114,13 @@ export function registerVariableMacros() {
         returnType: [MacroValueType.STRING, MacroValueType.NUMBER],
         exampleUsage: ['{{getvar::myvar}}', '{{getvar myintvar}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.local.get(name);
+            const result = variables.local.get(name);
             return normalize(result);
         },
     });
 
     // {{hasvar::name}} -> returns 'true' or 'false'
-    MacroRegistry.registerMacro('hasvar', {
+    register('hasvar', {
         aliases: [{ alias: 'varexists' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -134,12 +135,12 @@ export function registerVariableMacros() {
         returnType: MacroValueType.STRING,
         exampleUsage: ['{{hasvar::myvar}}', '{{hasvar some-local-var}}'],
         handler: ({ unnamedArgs: [name] }) => {
-            return ctx.variables.local.has(name) ? 'true' : 'false';
+            return variables.local.has(name) ? 'true' : 'false';
         },
     });
 
     // {{deletevar::name}} -> returns ''
-    MacroRegistry.registerMacro('deletevar', {
+    register('deletevar', {
         aliases: [{ alias: 'flushvar' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -153,13 +154,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{deletevar::myvar}}', '{{deletevar some-local-var}}'],
         handler: ({ unnamedArgs: [name] }) => {
-            ctx.variables.local.del(name);
+            variables.local.del(name);
             return '';
         },
     });
 
     // {{setvarkey::name::key::value}} -> ''
-    MacroRegistry.registerMacro('setvarkey', {
+    register('setvarkey', {
         aliases: [{ alias: 'setvarindex' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -184,13 +185,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{setvarkey::myarray::0::foo}}', '{{setvarkey::myobj::uniquekey::somevalue}}'],
         handler: ({ unnamedArgs: [name, key, value] }) => {
-            ctx.variables.local.set(name, value, { index: key });
+            variables.local.set(name, value, { index: key });
             return '';
         },
     });
 
     // {{getvarkey::name::key}} -> returns value at key
-    MacroRegistry.registerMacro('getvarkey', {
+    register('getvarkey', {
         aliases: [{ alias: 'getvarindex' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -210,13 +211,13 @@ export function registerVariableMacros() {
         returnType: [MacroValueType.STRING, MacroValueType.NUMBER],
         exampleUsage: ['{{getvarkey::myarray::0}}', '{{getvarkey::myobj::uniquekey}}'],
         handler: ({ unnamedArgs: [name, key], normalize }) => {
-            const result = ctx.variables.local.get(name, { index: key });
+            const result = variables.local.get(name, { index: key });
             return normalize(result);
         },
     });
 
     // {{setglobalvar::name::value}} -> ''
-    MacroRegistry.registerMacro('setglobalvar', {
+    register('setglobalvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -234,13 +235,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{setglobalvar::myvar::foo}}', '{{setglobalvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
-            ctx.variables.global.set(name, value);
+            variables.global.set(name, value);
             return '';
         },
     });
 
     // {{addglobalvar::name::value}} -> ''
-    MacroRegistry.registerMacro('addglobalvar', {
+    register('addglobalvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -259,13 +260,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{addglobalvar::mystrvar::foo}}', '{{addglobalvar::myintvar::3}}'],
         handler: ({ unnamedArgs: [name, value] }) => {
-            ctx.variables.global.add(name, value);
+            variables.global.add(name, value);
             return '';
         },
     });
 
     // {{incglobalvar::name}} -> returns new value
-    MacroRegistry.registerMacro('incglobalvar', {
+    register('incglobalvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -280,13 +281,13 @@ export function registerVariableMacros() {
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{incglobalvar::myintvar}}', '{{incglobalvar some-global-int-var}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.global.inc(name);
+            const result = variables.global.inc(name);
             return normalize(result);
         },
     });
 
     // {{decglobalvar::name}} -> returns new value
-    MacroRegistry.registerMacro('decglobalvar', {
+    register('decglobalvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -301,13 +302,13 @@ export function registerVariableMacros() {
         returnType: MacroValueType.NUMBER,
         exampleUsage: ['{{decglobalvar::myintvar}}', '{{decglobalvar some-global-int-var}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.global.dec(name);
+            const result = variables.global.dec(name);
             return normalize(result);
         },
     });
 
     // {{getglobalvar::name}} -> returns current value
-    MacroRegistry.registerMacro('getglobalvar', {
+    register('getglobalvar', {
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
             {
@@ -321,13 +322,13 @@ export function registerVariableMacros() {
         returnType: [MacroValueType.STRING, MacroValueType.NUMBER],
         exampleUsage: ['{{getglobalvar::myvar}}', '{{getglobalvar myintvar}}'],
         handler: ({ unnamedArgs: [name], normalize }) => {
-            const result = ctx.variables.global.get(name);
+            const result = variables.global.get(name);
             return normalize(result);
         },
     });
 
     // {{hasglobalvar::name}} -> returns 'true' or 'false'
-    MacroRegistry.registerMacro('hasglobalvar', {
+    register('hasglobalvar', {
         aliases: [{ alias: 'globalvarexists' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -342,12 +343,12 @@ export function registerVariableMacros() {
         returnType: MacroValueType.STRING,
         exampleUsage: ['{{hasglobalvar::myvar}}', '{{hasglobalvar some-global-var}}'],
         handler: ({ unnamedArgs: [name] }) => {
-            return ctx.variables.global.has(name) ? 'true' : 'false';
+            return variables.global.has(name) ? 'true' : 'false';
         },
     });
 
     // {{deleteglobalvar::name}} -> returns ''
-    MacroRegistry.registerMacro('deleteglobalvar', {
+    register('deleteglobalvar', {
         aliases: [{ alias: 'flushglobalvar' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -361,13 +362,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{deleteglobalvar::myvar}}', '{{deleteglobalvar some-global-var}}'],
         handler: ({ unnamedArgs: [name] }) => {
-            ctx.variables.global.del(name);
+            variables.global.del(name);
             return '';
         },
     });
 
     // {{setglobalvarkey::name::key::value}} -> ''
-    MacroRegistry.registerMacro('setglobalvarkey', {
+    register('setglobalvarkey', {
         aliases: [{ alias: 'setglobalvarindex' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -392,13 +393,13 @@ export function registerVariableMacros() {
         returns: '',
         exampleUsage: ['{{setglobalvarkey::myarray::0::foo}}', '{{setglobalvarkey::myobj::uniquekey::bar}}'],
         handler: ({ unnamedArgs: [name, key, value] }) => {
-            ctx.variables.global.set(name, value, { index: key });
+            variables.global.set(name, value, { index: key });
             return '';
         },
     });
 
     // {{getglobalvarkey::name::key}} -> returns value at key
-    MacroRegistry.registerMacro('getglobalvarkey', {
+    register('getglobalvarkey', {
         aliases: [{ alias: 'getglobalvarindex' }],
         category: MacroCategory.VARIABLE,
         unnamedArgs: [
@@ -418,7 +419,7 @@ export function registerVariableMacros() {
         returnType: [MacroValueType.STRING, MacroValueType.NUMBER],
         exampleUsage: ['{{getglobalvarkey::myarray::0}}', '{{getglobalvarkey::myobj::uniquekey}}'],
         handler: ({ unnamedArgs: [name, key], normalize }) => {
-            const result = ctx.variables.global.get(name, { index: key });
+            const result = variables.global.get(name, { index: key });
             return normalize(result);
         },
     });

@@ -1,5 +1,5 @@
 import { matchesCharacterFilter } from './world-info-character-filter.js';
-import { escapeRegex } from './util/strings.js';
+import { escapeRegex } from '#shared/strings.js';
 import { buildWorldInfoPrompt, byWorldInfoOrder } from './world-info-prompt.js';
 import { WorldInfoTimedEffects } from './world-info-timed-effects.js';
 

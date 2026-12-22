@@ -44,7 +44,7 @@
 
 /**
  * @typedef {Object} MacroEnvSystem
- * @property {string} model
+ * @property {string | null} model
  */
 
 /**
@@ -63,6 +63,22 @@
  * @property {MacroEnvFunctions} functions
  * @property {Object<string, DynamicMacroValue>} dynamicMacros
  * @property {Record<string, unknown>} extra
+ */
+
+/**
+ * @typedef {Object} CharacterCardFields
+ * @property {string} system System prompt
+ * @property {string} mesExamples Message examples
+ * @property {string} description Description
+ * @property {string} personality Personality
+ * @property {string} persona Persona
+ * @property {string} scenario Scenario
+ * @property {string} jailbreak Jailbreak instructions
+ * @property {string} version Character version
+ * @property {string} charDepthPrompt Character depth note
+ * @property {string} creatorNotes Character creator notes
+ * @property {string} firstMessage Character first message / greeting
+ * @property {string[]} alternateGreetings Character alternate greetings
  */
 
 export {};

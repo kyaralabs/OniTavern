@@ -1,8 +1,7 @@
-import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
-import { isMobile } from '../../RossAscends-mods.js';
-import { parseMesExamples } from '../../../script.js';
+import { inputs } from './runtime.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from './MacroRegistry.js';
 
-/** @typedef {import('../engine/MacroEnv.types.js').MacroEnv} MacroEnv */
+/** @typedef {import('./MacroEnv.types.js').MacroEnv} MacroEnv */
 
 /**
  * Registers macros that mostly act as simple accessors to MacroEnv fields
@@ -10,22 +9,23 @@ import { parseMesExamples } from '../../../script.js';
  * environment flags.
  */
 export function registerEnvMacros() {
+    const register = MacroRegistry.registerFrom('env-macros.js');
     // Names and participant macros (from MacroEnv.names)
-    MacroRegistry.registerMacro('user', {
+    register('user', {
         category: MacroCategory.NAMES,
         description: 'Your current Persona username.',
         returns: 'Persona username.',
         handler: ({ env }) => env.names.user,
     });
 
-    MacroRegistry.registerMacro('char', {
+    register('char', {
         category: MacroCategory.NAMES,
         description: "The character's name.",
         returns: 'Character name.',
         handler: ({ env }) => env.names.char,
     });
 
-    MacroRegistry.registerMacro('group', {
+    register('group', {
         aliases: [{ alias: 'charIfNotGroup', visible: false }],
         category: MacroCategory.NAMES,
         description:
@@ -34,14 +34,14 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.names.group ?? '',
     });
 
-    MacroRegistry.registerMacro('groupNotMuted', {
+    register('groupNotMuted', {
         category: MacroCategory.NAMES,
         description: 'Comma-separated list of group member names excluding muted members.',
         returns: 'List of group member names excluding muted members.',
         handler: ({ env }) => env.names.groupNotMuted ?? '',
     });
 
-    MacroRegistry.registerMacro('notChar', {
+    register('notChar', {
         category: MacroCategory.NAMES,
         description: 'Comma-separated list of all participants except the current speaker.',
         returns: 'List of all participants except the current speaker.',
@@ -49,14 +49,14 @@ export function registerEnvMacros() {
     });
 
     // Character card field macros (from MacroEnv.character)
-    MacroRegistry.registerMacro('charPrompt', {
+    register('charPrompt', {
         category: MacroCategory.CHARACTER,
         description: "The character's Main Prompt override.",
         returns: 'Character Main Prompt override.',
         handler: ({ env }) => env.character.charPrompt ?? '',
     });
 
-    MacroRegistry.registerMacro('charInstruction', {
+    register('charInstruction', {
         aliases: [{ alias: 'charJailbreak', visible: false }],
         category: MacroCategory.CHARACTER,
         description: "The character's Post-History Instructions override.",
@@ -64,7 +64,7 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.character.charInstruction ?? '',
     });
 
-    MacroRegistry.registerMacro('charDescription', {
+    register('charDescription', {
         aliases: [{ alias: 'description' }],
         category: MacroCategory.CHARACTER,
         description: "The character's description.",
@@ -72,7 +72,7 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.character.description ?? '',
     });
 
-    MacroRegistry.registerMacro('charPersonality', {
+    register('charPersonality', {
         aliases: [{ alias: 'personality' }],
         category: MacroCategory.CHARACTER,
         description: "The character's personality.",
@@ -80,7 +80,7 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.character.personality ?? '',
     });
 
-    MacroRegistry.registerMacro('charScenario', {
+    register('charScenario', {
         aliases: [{ alias: 'scenario' }],
         category: MacroCategory.CHARACTER,
         description: "The character's scenario.",
@@ -88,35 +88,35 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.character.scenario ?? '',
     });
 
-    MacroRegistry.registerMacro('persona', {
+    register('persona', {
         category: MacroCategory.CHARACTER,
         description: 'Your current Persona description.',
         returns: 'Persona description.',
         handler: ({ env }) => env.character.persona ?? '',
     });
 
-    MacroRegistry.registerMacro('mesExamplesRaw', {
+    register('mesExamplesRaw', {
         category: MacroCategory.CHARACTER,
         description: 'Unformatted dialogue examples from the character card.',
         returns: 'Unformatted dialogue examples.',
         handler: ({ env }) => env.character.mesExamplesRaw ?? '',
     });
 
-    MacroRegistry.registerMacro('mesExamples', {
+    register('mesExamples', {
         category: MacroCategory.CHARACTER,
         description: "The character's dialogue examples, each block starting with <START>.",
         returns: 'Formatted dialogue examples.',
-        handler: ({ env }) => parseMesExamples(env.character.mesExamplesRaw ?? '').join(''),
+        handler: ({ env }) => inputs.parseMesExamples(env.character.mesExamplesRaw ?? '').join(''),
     });
 
-    MacroRegistry.registerMacro('charDepthPrompt', {
+    register('charDepthPrompt', {
         category: MacroCategory.CHARACTER,
         description: "The character's @ Depth Note.",
         returns: 'Character @ Depth Note.',
         handler: ({ env }) => env.character.charDepthPrompt ?? '',
     });
 
-    MacroRegistry.registerMacro('charCreatorNotes', {
+    register('charCreatorNotes', {
         aliases: [{ alias: 'creatorNotes' }],
         category: MacroCategory.CHARACTER,
         description: 'Creator notes from the character card.',
@@ -124,7 +124,7 @@ export function registerEnvMacros() {
         handler: ({ env }) => env.character.creatorNotes ?? '',
     });
 
-    MacroRegistry.registerMacro('charFirstMessage', {
+    register('charFirstMessage', {
         aliases: [{ alias: 'greeting' }],
         category: MacroCategory.CHARACTER,
         unnamedArgs: [
@@ -151,7 +151,7 @@ export function registerEnvMacros() {
     });
 
     // Character version macros (legacy variants and documented {{charVersion}})
-    MacroRegistry.registerMacro('charVersion', {
+    register('charVersion', {
         aliases: [
             { alias: 'version', visible: false }, // Legacy alias
             { alias: 'char_version', visible: false }, // Legacy underscore variant
@@ -163,14 +163,14 @@ export function registerEnvMacros() {
     });
 
     // System / env extras macros (from MacroEnv.system / MacroEnv.extra)
-    MacroRegistry.registerMacro('model', {
+    register('model', {
         category: MacroCategory.STATE,
         description: 'Model name for the currently selected API (Chat Completion or Chat Completion).',
         returns: 'Model name.',
-        handler: ({ env }) => env.system.model,
+        handler: ({ env }) => env.system.model ?? '',
     });
 
-    MacroRegistry.registerMacro('original', {
+    register('original', {
         category: MacroCategory.CHARACTER,
         description: 'Original message content for {{original}} substitution in character prompt overrides.',
         returns: 'Original message content.',
@@ -178,11 +178,11 @@ export function registerEnvMacros() {
     });
 
     // Device / environment macros
-    MacroRegistry.registerMacro('isMobile', {
+    register('isMobile', {
         category: MacroCategory.STATE,
         description: '"true" if currently running in a mobile environment, "false" otherwise.',
         returns: 'Whether the environment is mobile.',
         returnType: MacroValueType.BOOLEAN,
-        handler: () => String(isMobile()),
+        handler: () => String(inputs.isMobile()),
     });
 }

@@ -19,7 +19,17 @@
 /**
  * Options for logging macro warnings or errors.
  *
- * @typedef {MacroErrorContext & { message: string, error?: any }} MacroLogOptions
+ * @typedef {MacroErrorContext & { message: string, error?: unknown }} MacroLogOptions
+ */
+
+/**
+ * @typedef {Error & {
+ *     isMacroRuntimeError: true,
+ *     macroName: string,
+ *     macroRange: MacroCall['range'] | null,
+ *     macroCall?: MacroCall,
+ *     macroDefinition?: MacroDefinition
+ * }} MacroRuntimeError
  */
 
 /**
@@ -29,25 +39,17 @@
  * raw in the evaluated text.
  *
  * @param {MacroRuntimeErrorOptions} options
- * @returns {Error}
+ * @returns {MacroRuntimeError}
  */
 export function createMacroRuntimeError({ message, call, def, macroName }) {
-    const inferredName = inferMacroName(call, def, macroName);
-
-    const error = new Error(message);
-    error.name = 'MacroRuntimeError';
-    // @ts-ignore - custom tagging for downstream classification
-    error.isMacroRuntimeError = true;
-    // @ts-ignore - helpful metadata for debugging
-    error.macroName = inferredName;
-    // @ts-ignore - best-effort location information
-    error.macroRange = call && call.range ? call.range : null;
-    // @ts-ignore - attach raw call/definition for convenience
-    if (call) error.macroCall = call;
-    // @ts-ignore
-    if (def) error.macroDefinition = def;
-
-    return error;
+    return Object.assign(new Error(message), {
+        name: 'MacroRuntimeError',
+        isMacroRuntimeError: /** @type {const} */ (true),
+        macroName: inferMacroName(call, def, macroName),
+        macroRange: call?.range || null,
+        ...(call && { macroCall: call }),
+        ...(def && { macroDefinition: def }),
+    });
 }
 
 /**
@@ -76,7 +78,7 @@ export function logMacroInternalError({ message, call, macroName, error }) {
 /**
  * Logs a warning during macro registration.
  *
- * @param {{ message: string, macroName?: string, error?: any }} options
+ * @param {{ message: string, macroName?: string, error?: unknown }} options
  */
 export function logMacroRegisterWarning({ message, macroName, error = undefined }) {
     const payload = buildMacroPayload({ macroName, error });
@@ -87,7 +89,7 @@ export function logMacroRegisterWarning({ message, macroName, error = undefined 
  * Logs an error during macro registration. Used when registration fails
  * and the macro will not be available.
  *
- * @param {{ message: string, macroName?: string, error?: any }} options
+ * @param {{ message: string, macroName?: string, error?: unknown }} options
  */
 export function logMacroRegisterError({ message, macroName, error = undefined }) {
     const payload = buildMacroPayload({ macroName, error });
@@ -97,7 +99,7 @@ export function logMacroRegisterError({ message, macroName, error = undefined })
 /**
  * Logs a macro error with a consistent schema.
  *
- * @param {{ message: string, error?: any }} options
+ * @param {{ message: string, error?: unknown }} options
  */
 export function logMacroGeneralError({ message, error }) {
     console.error('[Macro] Error:', message, error);
@@ -114,29 +116,26 @@ export function logMacroSyntaxWarning({ phase, input, errors }) {
         return;
     }
 
-    /** @type {{ message: string, line: number|null, column: number|null, length: number|null }[]} */
+    // Chevrotain uses -1 when a token has no location, such as the end of the input.
+    const known = (/** @type {number|undefined} */ value) => (value !== undefined && value >= 0 ? value : null);
     const issues = errors.map((err) => {
-        const token =
-            /** @type {{ startLine?: number, startColumn?: number, startOffset?: number, endOffset?: number }|undefined} */ (
-                err.token
-            );
-        // Chevrotain uses -1 when a token has no location, such as the end of the input.
-        const known = (/** @type {number|undefined} */ value) => (value >= 0 ? value : null);
+        // Lexer errors carry the source position directly. Parser errors carry it on the offending token.
+        const token = 'token' in err ? err.token : undefined;
         const startOffset = known(token?.startOffset);
         const endOffset = known(token?.endOffset);
 
         return {
             message: err.message,
-            line: known(err.line) ?? known(token?.startLine),
-            column: known(err.column) ?? known(token?.startColumn),
+            line: known('line' in err ? err.line : undefined) ?? known(token?.startLine),
+            column: known('column' in err ? err.column : undefined) ?? known(token?.startColumn),
             length:
-                known(err.length) ?? (startOffset !== null && endOffset !== null ? endOffset - startOffset + 1 : null),
+                known('length' in err ? err.length : undefined) ??
+                (startOffset !== null && endOffset !== null ? endOffset - startOffset + 1 : null),
         };
     });
 
     const label = phase === 'lexing' ? 'Lexing' : 'Parsing';
 
-    /** @type {Record<string, any>} */
     const payload = {
         phase,
         count: issues.length,
@@ -150,12 +149,12 @@ export function logMacroSyntaxWarning({ phase, input, errors }) {
 /**
  * Builds a structured payload for macro logging.
  *
- * @param {MacroErrorContext & { error?: any }} ctx
+ * @param {MacroErrorContext & { error?: unknown }} ctx
  */
 function buildMacroPayload({ call, def, macroName, error }) {
     const inferredName = inferMacroName(call, def, macroName);
 
-    /** @type {Record<string, any>} */
+    /** @type {Record<string, unknown>} */
     const payload = {
         macroName: inferredName,
     };

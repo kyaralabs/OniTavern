@@ -1,11 +1,6 @@
-import { name1, name2, characters, getCharacterCardFieldsLazy, getGeneratingModel } from '../../../script.js';
-import { groups, selected_group } from '../../../scripts/group-chats.js';
+import { inputs } from './runtime.js';
 import { logMacroGeneralError } from './MacroDiagnostics.js';
-import { getStringHash } from '../../utils.js';
-/**
- * MacroEnvBuilder is responsible for constructing the MacroEnv object
- * that is passed to macro handlers.
- */
+import { getStringHash } from '../strings.js';
 
 /** @typedef {import('./MacroEnv.types.js').MacroEnv} MacroEnv */
 
@@ -26,7 +21,7 @@ import { getStringHash } from '../../utils.js';
  */
 
 /**
- * @enum {number} Exposed ordering buckets for providers. Callers can use envBuilder.providerOrder.* when registering providers.
+ * @enum {number} Registration order for environment providers.
  */
 export const env_provider_order = {
     EARLIEST: 0,
@@ -36,22 +31,9 @@ export const env_provider_order = {
     LATEST: 100,
 };
 
-/** @type {MacroEnvBuilder} */
-let instance;
-export { instance as MacroEnvBuilder };
-
 class MacroEnvBuilder {
-    /** @type {MacroEnvBuilder} */ static #instance;
-    /** @type {MacroEnvBuilder} */ static get instance() {
-        return MacroEnvBuilder.#instance ?? (MacroEnvBuilder.#instance = new MacroEnvBuilder());
-    }
-
     /** @type {{ fn: MacroEnvProvider, order: env_provider_order }[]} */
-    #providers;
-
-    constructor() {
-        this.#providers = [];
-    }
+    #providers = [];
 
     /**
      * Registers a provider that can augment the MacroEnv with additional
@@ -92,7 +74,7 @@ class MacroEnvBuilder {
 
         if (ctx.replaceCharacterCard) {
             // Use lazy fields - each property is only resolved when accessed
-            const fields = getCharacterCardFieldsLazy();
+            const fields = inputs.getCharacterCardFieldsLazy();
             if (fields) {
                 // Define lazy getters on env.character that delegate to fields
                 const fieldMappings = /** @type {const} */ ([
@@ -127,12 +109,12 @@ class MacroEnvBuilder {
         }
 
         // Names
-        env.names.user = ctx.name1Override ?? name1 ?? '';
-        env.names.char = ctx.name2Override ?? name2 ?? '';
+        env.names.user = ctx.name1Override ?? inputs.name1 ?? '';
+        env.names.char = ctx.name2Override ?? inputs.name2 ?? '';
         Object.assign(env.names, getGroupNames(ctx.groupOverride, env.names.char, env.names.user));
 
         // System
-        env.system.model = getGeneratingModel();
+        env.system.model = inputs.getGeneratingModel();
 
         // Functions
         // original (one-shot) and arbitrary additional values
@@ -141,7 +123,7 @@ class MacroEnvBuilder {
             env.functions.original = () => {
                 if (originalSubstituted) return '';
                 originalSubstituted = true;
-                return ctx.original;
+                return /** @type {string} */ (ctx.original);
             };
         }
         env.functions.postProcess = typeof ctx.postProcessFn === 'function' ? ctx.postProcessFn : (x) => x;
@@ -170,7 +152,8 @@ class MacroEnvBuilder {
     }
 }
 
-instance = MacroEnvBuilder.instance;
+const instance = new MacroEnvBuilder();
+export { instance as MacroEnvBuilder };
 
 /**
  * @param {string|null|undefined} override
@@ -181,14 +164,18 @@ function getGroupNames(override, char, user) {
     if (typeof override === 'string') {
         return { group: override, groupNotMuted: override, notChar: override };
     }
-    if (!selected_group) return { group: char, groupNotMuted: char, notChar: user };
+    const { selectedGroup, groups, characters } = inputs;
+    if (!selectedGroup) return { group: char, groupNotMuted: char, notChar: user };
 
-    const group = groups.find((entry) => entry.id === selected_group);
+    const group = groups.find((entry) => entry.id === selectedGroup);
     const members = Array.isArray(group?.members)
-        ? group.members.map((id) => characters.find((c) => c.avatar === id)).filter((c) => c?.name)
+        ? group.members
+              .map((id) => characters.find((c) => c.avatar === id))
+              .filter((c) => c !== undefined)
+              .filter((c) => c.name)
         : [];
     const names = members.map((c) => c.name);
-    const unmuted = members.filter((c) => !group.disabled_members?.includes(c.avatar));
+    const unmuted = members.filter((c) => !group?.disabled_members?.includes(c.avatar));
     return {
         group: names.join(', '),
         groupNotMuted: unmuted.map((c) => c.name).join(', '),

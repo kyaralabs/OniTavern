@@ -1,3 +1,4 @@
+import { createVariables } from '#shared/macros/variables.js';
 import { chat_metadata, getCurrentChatId, saveSettingsDebounced } from '../script.js';
 import { extension_settings, saveMetadataDebounced } from './extensions.js';
 import { executeSlashCommandsWithOptions } from './slash-commands.js';
@@ -23,197 +24,13 @@ import { isFalseBoolean, convertValueType, isTrueBoolean } from './utils.js';
 
 const MAX_LOOPS = 100;
 
-export function getLocalVariable(name, args = {}) {
-    if (!chat_metadata.variables) {
-        chat_metadata.variables = {};
-    }
-
-    let localVariable = chat_metadata?.variables[args.key ?? name];
-    if (args.index !== undefined) {
-        try {
-            localVariable = JSON.parse(localVariable);
-            const numIndex = Number(args.index);
-            if (Number.isNaN(numIndex)) {
-                localVariable = localVariable[args.index];
-            } else {
-                localVariable = localVariable[Number(args.index)];
-            }
-            if (typeof localVariable == 'object') {
-                localVariable = JSON.stringify(localVariable);
-            }
-        } catch {
-            // that didn't work
-        }
-    }
-
-    return localVariable?.trim?.() === '' || isNaN(Number(localVariable)) ? localVariable || '' : Number(localVariable);
-}
-
-export function setLocalVariable(name, value, args = {}) {
-    if (!name) {
-        throw new Error('Variable name cannot be empty or undefined.');
-    }
-
-    if (!chat_metadata.variables) {
-        chat_metadata.variables = {};
-    }
-
-    if (args.index !== undefined) {
-        try {
-            let localVariable = JSON.parse(chat_metadata.variables[name] ?? 'null');
-            const numIndex = Number(args.index);
-            if (Number.isNaN(numIndex)) {
-                if (localVariable === null) {
-                    localVariable = {};
-                }
-                localVariable[args.index] = convertValueType(value, args.as);
-            } else {
-                if (localVariable === null) {
-                    localVariable = [];
-                }
-                localVariable[numIndex] = convertValueType(value, args.as);
-            }
-            chat_metadata.variables[name] = JSON.stringify(localVariable);
-        } catch {
-            // that didn't work
-        }
-    } else {
-        chat_metadata.variables[name] = value;
-    }
-    saveMetadataDebounced();
-    return value;
-}
-
-export function getGlobalVariable(name, args = {}) {
-    let globalVariable = extension_settings.variables.global[args.key ?? name];
-    if (args.index !== undefined) {
-        try {
-            globalVariable = JSON.parse(globalVariable);
-            const numIndex = Number(args.index);
-            if (Number.isNaN(numIndex)) {
-                globalVariable = globalVariable[args.index];
-            } else {
-                globalVariable = globalVariable[Number(args.index)];
-            }
-            if (typeof globalVariable == 'object') {
-                globalVariable = JSON.stringify(globalVariable);
-            }
-        } catch {
-            // that didn't work
-        }
-    }
-
-    return globalVariable?.trim?.() === '' || isNaN(Number(globalVariable))
-        ? globalVariable || ''
-        : Number(globalVariable);
-}
-
-export function setGlobalVariable(name, value, args = {}) {
-    if (!name) {
-        throw new Error('Variable name cannot be empty or undefined.');
-    }
-
-    if (args.index !== undefined) {
-        try {
-            let globalVariable = JSON.parse(extension_settings.variables.global[name] ?? 'null');
-            const numIndex = Number(args.index);
-            if (Number.isNaN(numIndex)) {
-                if (globalVariable === null) {
-                    globalVariable = {};
-                }
-                globalVariable[args.index] = convertValueType(value, args.as);
-            } else {
-                if (globalVariable === null) {
-                    globalVariable = [];
-                }
-                globalVariable[numIndex] = convertValueType(value, args.as);
-            }
-            extension_settings.variables.global[name] = JSON.stringify(globalVariable);
-        } catch {
-            // that didn't work
-        }
-    } else {
-        extension_settings.variables.global[name] = value;
-    }
-    saveSettingsDebounced();
-    return value;
-}
-
-export function addLocalVariable(name, value) {
-    const currentValue = getLocalVariable(name) || 0;
-    try {
-        const parsedValue = JSON.parse(currentValue);
-        if (Array.isArray(parsedValue)) {
-            parsedValue.push(value);
-            setLocalVariable(name, JSON.stringify(parsedValue));
-            return parsedValue;
-        }
-    } catch {
-        // ignore non-array values
-    }
-    const increment = Number(value);
-
-    if (isNaN(increment) || isNaN(Number(currentValue))) {
-        const stringValue = String(currentValue || '') + value;
-        setLocalVariable(name, stringValue);
-        return stringValue;
-    }
-
-    const newValue = Number(currentValue) + increment;
-
-    if (isNaN(newValue)) {
-        return '';
-    }
-
-    setLocalVariable(name, newValue);
-    return newValue;
-}
-
-export function addGlobalVariable(name, value) {
-    const currentValue = getGlobalVariable(name) || 0;
-    try {
-        const parsedValue = JSON.parse(currentValue);
-        if (Array.isArray(parsedValue)) {
-            parsedValue.push(value);
-            setGlobalVariable(name, JSON.stringify(parsedValue));
-            return parsedValue;
-        }
-    } catch {
-        // ignore non-array values
-    }
-    const increment = Number(value);
-
-    if (isNaN(increment) || isNaN(Number(currentValue))) {
-        const stringValue = String(currentValue || '') + value;
-        setGlobalVariable(name, stringValue);
-        return stringValue;
-    }
-
-    const newValue = Number(currentValue) + increment;
-
-    if (isNaN(newValue)) {
-        return '';
-    }
-
-    setGlobalVariable(name, newValue);
-    return newValue;
-}
-
-export function incrementLocalVariable(name) {
-    return addLocalVariable(name, 1);
-}
-
-export function incrementGlobalVariable(name) {
-    return addGlobalVariable(name, 1);
-}
-
-export function decrementLocalVariable(name) {
-    return addLocalVariable(name, -1);
-}
-
-export function decrementGlobalVariable(name) {
-    return addGlobalVariable(name, -1);
-}
+export const variables = createVariables({
+    getChatMetadata: () => chat_metadata,
+    getGlobalVariables: () => extension_settings.variables.global,
+    saveMetadataDebounced: () => saveMetadataDebounced(),
+    saveSettingsDebounced: () => saveSettingsDebounced(),
+    convertValueType,
+});
 
 /**
  * Resolves a variable name to its value or returns the string as is if the variable does not exist.
@@ -226,12 +43,12 @@ export function resolveVariable(name, scope = null) {
         return scope.getVariable(name);
     }
 
-    if (existsLocalVariable(name)) {
-        return getLocalVariable(name);
+    if (variables.local.has(name)) {
+        return variables.local.get(name);
     }
 
-    if (existsGlobalVariable(name)) {
-        return getGlobalVariable(name);
+    if (variables.global.has(name)) {
+        return variables.global.get(name);
     }
 
     return name;
@@ -423,24 +240,6 @@ async function ifCallback(args, value) {
 }
 
 /**
- * Checks if a local variable exists.
- * @param {string} name Local variable name
- * @returns {boolean} True if the local variable exists, false otherwise
- */
-export function existsLocalVariable(name) {
-    return chat_metadata.variables && chat_metadata.variables[name] !== undefined;
-}
-
-/**
- * Checks if a global variable exists.
- * @param {string} name Global variable name
- * @returns {boolean} True if the global variable exists, false otherwise
- */
-export function existsGlobalVariable(name) {
-    return extension_settings.variables.global && extension_settings.variables.global[name] !== undefined;
-}
-
-/**
  * Parses boolean operands from command arguments.
  * @param {object} args Command arguments
  * @returns {{a: string | number, b: string | number?, rule: string}} Boolean operands
@@ -470,13 +269,13 @@ export function parseBooleanOperands(args) {
             return operandVariable ?? '';
         }
 
-        if (existsLocalVariable(operand)) {
-            const operandLocalVariable = getLocalVariable(operand);
+        if (variables.local.has(operand)) {
+            const operandLocalVariable = variables.local.get(operand);
             return operandLocalVariable ?? '';
         }
 
-        if (existsGlobalVariable(operand)) {
-            const operandGlobalVariable = getGlobalVariable(operand);
+        if (variables.global.has(operand)) {
+            const operandGlobalVariable = variables.global.get(operand);
             return operandGlobalVariable ?? '';
         }
 
@@ -598,38 +397,6 @@ async function executeSubCommands(command, scope = null, parserFlags = null, abo
     });
 
     return result;
-}
-
-/**
- * Deletes a local variable.
- * @param {string} name Variable name to delete
- * @returns {string} Empty string
- */
-export function deleteLocalVariable(name) {
-    if (!existsLocalVariable(name)) {
-        console.warn(`The local variable "${name}" does not exist.`);
-        return '';
-    }
-
-    delete chat_metadata.variables[name];
-    saveMetadataDebounced();
-    return '';
-}
-
-/**
- * Deletes a global variable.
- * @param {string} name Variable name to delete
- * @returns {string} Empty string
- */
-export function deleteGlobalVariable(name) {
-    if (!existsGlobalVariable(name)) {
-        console.warn(`The global variable "${name}" does not exist.`);
-        return '';
-    }
-
-    delete extension_settings.variables.global[name];
-    saveSettingsDebounced();
-    return '';
 }
 
 /**
@@ -976,7 +743,8 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'setvar',
-            callback: (args, value) => String(setLocalVariable(args.key || args.name, value, args)),
+            callback: (/** @type {Record<string, string>} */ args, value) =>
+                String(variables.local.set(args.key || args.name, value, args)),
             aliases: ['setchatvar'],
             returns: 'the set variable value',
             namedArgumentList: [
@@ -1038,7 +806,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'getvar',
-            callback: (args, value) => String(getLocalVariable(value, args)),
+            callback: (args, /** @type {string} */ value) => String(variables.local.get(value, args)),
             aliases: ['getchatvar'],
             returns: 'the variable value',
             namedArgumentList: [
@@ -1087,7 +855,8 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'addvar',
-            callback: (args, value) => String(addLocalVariable(args.key || args.name, value)),
+            callback: (/** @type {Record<string, string>} */ args, value) =>
+                String(variables.local.add(args.key || args.name, value)),
             aliases: ['addchatvar'],
             returns: 'the new variable value',
             namedArgumentList: [
@@ -1125,7 +894,8 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'setglobalvar',
-            callback: (args, value) => String(setGlobalVariable(args.key || args.name, value, args)),
+            callback: (/** @type {Record<string, string>} */ args, value) =>
+                String(variables.global.set(args.key || args.name, value, args)),
             returns: 'the set global variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1186,7 +956,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'getglobalvar',
-            callback: (args, value) => String(getGlobalVariable(value, args)),
+            callback: (args, /** @type {string} */ value) => String(variables.global.get(value, args)),
             returns: 'global variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1233,7 +1003,8 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'addglobalvar',
-            callback: (args, value) => String(addGlobalVariable(args.key || args.name, value)),
+            callback: (/** @type {Record<string, string>} */ args, value) =>
+                String(variables.global.add(args.key || args.name, value)),
             returns: 'the new variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1270,7 +1041,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'incvar',
-            callback: (_, value) => String(incrementLocalVariable(value)),
+            callback: (_, /** @type {string} */ value) => String(variables.local.inc(value)),
             aliases: ['incchatvar'],
             returns: 'the new variable value',
             unnamedArgumentList: [
@@ -1301,7 +1072,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'decvar',
-            callback: (_, value) => String(decrementLocalVariable(value)),
+            callback: (_, /** @type {string} */ value) => String(variables.local.dec(value)),
             aliases: ['decchatvar'],
             returns: 'the new variable value',
             unnamedArgumentList: [
@@ -1332,7 +1103,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'incglobalvar',
-            callback: (_, value) => String(incrementGlobalVariable(value)),
+            callback: (_, /** @type {string} */ value) => String(variables.global.inc(value)),
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1362,7 +1133,7 @@ export function registerVariableCommands() {
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
             name: 'decglobalvar',
-            callback: (_, value) => String(decrementGlobalVariable(value)),
+            callback: (_, /** @type {string} */ value) => String(variables.global.dec(value)),
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1637,7 +1408,7 @@ export function registerVariableCommands() {
         SlashCommand.fromProps({
             name: 'flushvar',
             callback: async (_, value) =>
-                deleteLocalVariable(
+                variables.local.del(
                     value instanceof SlashCommandClosure ? (await value.execute())?.pipe : String(value),
                 ),
             aliases: ['flushchatvar'],
@@ -1668,7 +1439,7 @@ export function registerVariableCommands() {
         SlashCommand.fromProps({
             name: 'flushglobalvar',
             callback: async (_, value) =>
-                deleteGlobalVariable(
+                variables.global.del(
                     value instanceof SlashCommandClosure ? (await value.execute())?.pipe : String(value),
                 ),
             namedArgumentList: [],
