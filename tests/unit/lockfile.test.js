@@ -1,7 +1,6 @@
 /**
- * Checks that the lockfile can install the image library on every platform. npm leaves the packages of other
- * platforms out of a lockfile that it writes anew on one of them, and an install from such a lockfile has no
- * image library there.
+ * npm can leave other platforms' native packages out when regenerating the lockfile with node_modules present.
+ * The server and browser build still need those binaries on the host that runs the launchers.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +10,15 @@ import { REPO_ROOT } from '../util/test-server.js';
 
 const lock = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package-lock.json'), 'utf8'));
 
-test('the lockfile holds the build of sharp for every platform, and the WebAssembly build for the others', () => {
+test.each(['sharp', 'esbuild', 'rolldown', '@tailwindcss/oxide', 'lightningcss'])(
+    'the lockfile includes every platform build declared by %s',
+    (name) => {
+        const builds = Object.keys(lock.packages[`node_modules/${name}`].optionalDependencies);
+        expect(builds.filter((build) => !lock.packages[`node_modules/${build}`])).toEqual([]);
+    },
+);
+
+test('sharp supports the main host platforms and has a matching WebAssembly fallback', () => {
     const sharp = lock.packages['node_modules/sharp'];
     const builds = Object.keys(sharp.optionalDependencies);
 
@@ -24,7 +31,6 @@ test('the lockfile holds the build of sharp for every platform, and the WebAssem
             '@img/sharp-linuxmusl-x64',
         ]),
     );
-    expect(builds.filter((name) => !lock.packages[`node_modules/${name}`])).toEqual([]);
     // sharp and its builds are made for one version of each other.
     expect(lock.packages['node_modules/@img/sharp-wasm32'].version).toBe(sharp.version);
 });
