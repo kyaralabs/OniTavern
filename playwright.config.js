@@ -9,7 +9,7 @@ import { defineConfig } from '@playwright/test';
 
 /** @type {import('@playwright/test').PlaywrightTestConfig<import('./tests/util/e2e-fixtures.js').TestOptions>} */
 export default defineConfig({
-    globalSetup: './tests/util/build-web.js',
+    globalSetup: './src/web-build.ts',
     testDir: 'tests',
     testMatch: '*.e2e.js',
     outputDir: 'tests/.cache/test-results',

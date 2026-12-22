@@ -102,6 +102,30 @@ jobs:
             tests/.cache/test-results/
           retention-days: 7
 
+  archive:
+    name: Release ZIP
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    steps:
+      - uses: useblacksmith/checkout@v1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:archive
+      - name: Start the extracted ZIP outside the checkout
+        run: |
+          unzip -q dist/OniTavern.zip -d "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/OniTavern"
+          setsid ./start.sh --browserLaunchEnabled false &
+          trap 'kill -- -"$!" 2>/dev/null || true' EXIT
+          node --input-type=module < "$GITHUB_WORKSPACE/tests/util/check-prebuilt.js"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-zip
+          path: dist/OniTavern.zip
+
   docker:
     name: Docker image
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -118,12 +142,8 @@ jobs:
       # The image runs on musl, for which the image library has a build of its own.
       - run: |
           docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.ts').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
-      - name: Start the production image and fetch the browser bundle
+      - name: Start the production image and fetch both interfaces
         run: |
           container=$(docker run -d onitavern:ci)
           trap 'docker logs "$container"; docker rm -f "$container"' EXIT
-          for attempt in {1..30}; do
-            if docker exec "$container" wget -O /dev/null http://127.0.0.1:8000/lib.js; then exit 0; fi
-            sleep 1
-          done
-          exit 1
+          docker exec -i "$container" node --input-type=module < tests/util/check-prebuilt.js

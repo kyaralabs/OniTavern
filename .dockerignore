@@ -22,7 +22,7 @@
 /node_modules
 /scripts
 /tests
-/web
+/web/node_modules
 
 # --- Sensitive Info ---
 **/.env*
@@ -49,6 +49,7 @@ vitest.config.js
 .vscode
 **/jsconfig.json
 **/tsconfig.json
+!web/tsconfig.json
 .npmignore
 .nomedia
 

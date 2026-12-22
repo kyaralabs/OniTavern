@@ -8,26 +8,36 @@ WORKDIR ${APP_HOME}
 RUN chown node:node ${APP_HOME}
 ENV NODE_ENV=production
 
-FROM base AS dependencies
+FROM base AS packages
 COPY .npmrc package.json package-lock.json ./
 COPY src/check-node.js ./src/
-RUN node src/check-node.js && npm ci --no-audit --no-fund --loglevel=error
+RUN node src/check-node.js
+
+FROM packages AS dependencies
+RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
+
+FROM packages AS web
+RUN npm ci --include=dev --no-audit --no-fund --loglevel=error
+COPY src/web-build.ts ./src/
+COPY web ./web
+RUN npm run build:web
 
 FROM base
 COPY --from=dependencies ${APP_HOME}/node_modules ./node_modules
-COPY --chown=node:node . ./
+COPY --from=web ${APP_HOME}/dist/web ./dist/web
+COPY --chown=node:node .npmrc package.json package-lock.json server.js recover.js LICENSE ./
+COPY --chown=node:node src ./src
+COPY --chown=node:node default ./default
+COPY --chown=node:node public ./public
+COPY --chown=node:node docker/docker-entrypoint.sh ./
 
 # Create writable directories for non-root runs without mounted volumes.
-RUN rm -f config.yaml && \
-    mkdir -p config data backups && \
+RUN mkdir -p config data backups && \
     chown -R node:node config data backups && \
     ln -s ./config/config.yaml config.yaml
 
 # The build context may come from a Windows checkout.
-RUN mv docker/docker-entrypoint.sh ./ && \
-    busybox dos2unix docker-entrypoint.sh && \
-    chmod +x docker-entrypoint.sh && \
-    rm -rf docker
+RUN busybox dos2unix docker-entrypoint.sh && chmod +x docker-entrypoint.sh
 
 EXPOSE 8000
 ENTRYPOINT ["tini", "--", "./docker-entrypoint.sh"]
