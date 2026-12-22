@@ -9,6 +9,8 @@ test('manual and automatic login return to the requested interface and extend th
         await page.goto(server.url + '/next?noauto=true&x=a%2Bb&x=c#about');
         await page.locator('#userList .userSelect').click();
         await expect(page.getByRole('dialog')).toBeVisible();
+        const version = await (await page.request.get(server.url + '/version')).json();
+        await expect(page.getByRole('dialog')).toContainText(version.pkgVersion);
         await expect(page).toHaveURL(server.url + '/next?x=a%2Bb&x=c#about');
 
         await page.context().clearCookies();
@@ -24,6 +26,27 @@ test('manual and automatic login return to the requested interface and extend th
         await server.stop();
         fs.rmSync(dataRoot, { recursive: true, force: true });
     }
+});
+
+test('a session lost while the preview was cached offers a reload and keeps unsaved text', async ({ page }) => {
+    await page.goto('/next');
+    await expect(page.getByRole('button', { name: 'About' })).toBeVisible();
+    const restore = () =>
+        page.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+    const ping = page.waitForResponse('**/api/ping?extend=1');
+    await restore();
+    expect((await ping).status()).toBe(204);
+
+    await page.evaluate(() => {
+        document.body.appendChild(document.createElement('textarea')).value = 'unsent';
+    });
+    await page.context().clearCookies();
+    await restore();
+    await expect(page.getByText('Your session has changed.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveValue('unsent');
 });
 
 test('only hashed preview assets are immutable and missing chunks return 404', async ({ page, request }) => {

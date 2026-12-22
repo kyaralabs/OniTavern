@@ -19,6 +19,7 @@ RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
 FROM packages AS web
 RUN npm ci --include=dev --no-audit --no-fund --loglevel=error
 COPY src/web-build.ts ./src/
+COPY shared ./shared
 COPY web ./web
 RUN npm run build:web
 

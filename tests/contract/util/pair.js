@@ -333,10 +333,11 @@ class Visitor {
                 const { dataRoot, serverDirectory, port, since } = side;
                 const facts = { dataRoot, serverDirectory, port, since, secrets: [this.#tokens[name]].filter(Boolean) };
                 const { describeBody, settle = (/** @type {any} */ described) => described } = ofSide;
+                const candidate = name === 'candidate' ? request : undefined;
                 const description =
-                    name === 'candidate' && ofSide.schemaIssue
-                        ? await describeExchange(exchange, facts)
-                        : settle(await describeExchange(exchange, facts, { describeBody }));
+                    candidate && ofSide.schemaIssue
+                        ? await describeExchange(exchange, facts, { candidate })
+                        : settle(await describeExchange(exchange, facts, { candidate, describeBody }));
                 if (exchange.failed && (await hasStopped(side, exchange.failed))) {
                     // The request stopped the server. Say so, and start it again for the requests that follow.
                     description.crashed = true;

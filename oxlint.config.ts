@@ -27,6 +27,13 @@ export const jsRules = {
 } satisfies OxlintConfig['rules'];
 
 export const dotNotation = ['error', { allowPattern: '[A-Z]\\w*$' }] satisfies ['error', object];
+export const typedFetch = [
+    'error',
+    {
+        globals: [{ name: 'fetch', message: 'Use api() so the preview checks the response schema.' }],
+        checkGlobalObject: true,
+    },
+] satisfies ['error', object];
 
 // Oxlint's parser already rejects duplicate parameters and legacy octal literals.
 const recommended = { ...js.configs.recommended.rules };
@@ -48,7 +55,7 @@ export default defineConfig({
             env: { node: true },
         },
         {
-            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'web/**/*.ts'],
+            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {
                 // Checks already handled by TypeScript, as in typescript-eslint's recommended preset.
@@ -93,6 +100,14 @@ export default defineConfig({
                 'typescript/prefer-namespace-keyword': 'error',
                 'typescript/triple-slash-reference': 'error',
             },
+        },
+        {
+            files: ['web/src/**/*.ts'],
+            rules: { 'no-restricted-globals': typedFetch },
+        },
+        {
+            files: ['web/src/api.ts'],
+            rules: { 'no-restricted-globals': 'off' },
         },
         {
             files: ['tests/**/*.js'],
