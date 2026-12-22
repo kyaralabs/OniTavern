@@ -1,19 +1,20 @@
-import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
-import { chat, chat_metadata } from '../../../script.js';
+import { inputs } from './runtime.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from './MacroRegistry.js';
 
 /**
  * Registers macros that inspect the current chat log and swipe state
  * (message texts, indices, swipes, and context boundaries).
  */
 export function registerChatMacros() {
-    MacroRegistry.registerMacro('lastMessage', {
+    const register = MacroRegistry.registerFrom('chat-macros.js');
+    register('lastMessage', {
         category: MacroCategory.CHAT,
         description: 'Last message in the chat.',
         returns: 'Last message in the chat.',
         handler: () => String(getLastMessage() ?? ''),
     });
 
-    MacroRegistry.registerMacro('lastMessageId', {
+    register('lastMessageId', {
         category: MacroCategory.CHAT,
         description: 'Index of the last message in the chat.',
         returns: 'Index of the last message in the chat.',
@@ -21,21 +22,21 @@ export function registerChatMacros() {
         handler: () => String(getLastMessageId() ?? ''),
     });
 
-    MacroRegistry.registerMacro('lastUserMessage', {
+    register('lastUserMessage', {
         category: MacroCategory.CHAT,
         description: 'Last user message in the chat.',
         returns: 'Last user message in the chat.',
         handler: () => String(getLastUserMessage() ?? ''),
     });
 
-    MacroRegistry.registerMacro('lastCharMessage', {
+    register('lastCharMessage', {
         category: MacroCategory.CHAT,
         description: 'Last character/bot message in the chat.',
         returns: 'Last character/bot message in the chat.',
         handler: () => String(getLastCharMessage() ?? ''),
     });
 
-    MacroRegistry.registerMacro('firstIncludedMessageId', {
+    register('firstIncludedMessageId', {
         category: MacroCategory.CHAT,
         description: 'Index of the first message included in the current context.',
         returns: 'Index of the first message included in the context.',
@@ -43,7 +44,7 @@ export function registerChatMacros() {
         handler: () => String(getFirstIncludedMessageId() ?? ''),
     });
 
-    MacroRegistry.registerMacro('firstDisplayedMessageId', {
+    register('firstDisplayedMessageId', {
         category: MacroCategory.CHAT,
         description: 'Index of the first displayed message in the chat.',
         returns: 'Index of the first displayed message in the chat.',
@@ -51,7 +52,7 @@ export function registerChatMacros() {
         handler: () => String(getFirstDisplayedMessageId() ?? ''),
     });
 
-    MacroRegistry.registerMacro('lastSwipeId', {
+    register('lastSwipeId', {
         category: MacroCategory.CHAT,
         description: '1-based index of the last swipe for the last message.',
         returns: '1-based index of the last swipe.',
@@ -59,7 +60,7 @@ export function registerChatMacros() {
         handler: () => String(getLastSwipeId() ?? ''),
     });
 
-    MacroRegistry.registerMacro('currentSwipeId', {
+    register('currentSwipeId', {
         category: MacroCategory.CHAT,
         description: '1-based index of the current swipe.',
         returns: '1-based index of the current swipe.',
@@ -67,11 +68,12 @@ export function registerChatMacros() {
         handler: () => String(getCurrentSwipeId() ?? ''),
     });
 
-    MacroRegistry.registerMacro('allChatRange', {
+    register('allChatRange', {
         category: MacroCategory.CHAT,
         description: 'Range of all message IDs in the chat (e.g. "0-10"). Empty string if the chat is empty.',
         returns: 'Range string from 0 to last message ID, or empty string.',
         handler: () => {
+            const { chat } = inputs;
             if (!Array.isArray(chat) || chat.length === 0) {
                 return '';
             }
@@ -80,7 +82,9 @@ export function registerChatMacros() {
     });
 }
 
+/** @param {{excludeSwipeInProgress?: boolean, filter?: ((message: import('./runtime.js').ChatMessage) => boolean) | null}} [options] */
 export function getLastMessageId({ excludeSwipeInProgress = true, filter = null } = {}) {
+    const { chat } = inputs;
     if (!Array.isArray(chat) || chat.length === 0) {
         return null;
     }
@@ -88,7 +92,12 @@ export function getLastMessageId({ excludeSwipeInProgress = true, filter = null 
     for (let i = chat.length - 1; i >= 0; i--) {
         const message = chat[i];
 
-        if (excludeSwipeInProgress && message.swipes && message.swipe_id >= message.swipes.length) {
+        if (
+            excludeSwipeInProgress &&
+            message.swipes &&
+            message.swipe_id !== undefined &&
+            message.swipe_id >= message.swipes.length
+        ) {
             continue;
         }
 
@@ -102,27 +111,26 @@ export function getLastMessageId({ excludeSwipeInProgress = true, filter = null 
 
 function getLastMessage() {
     const mid = getLastMessageId();
-    return typeof mid === 'number' ? (chat[mid]?.mes ?? '') : '';
+    return typeof mid === 'number' ? (inputs.chat[mid]?.mes ?? '') : '';
 }
 
 function getLastUserMessage() {
-    const mid = getLastMessageId({ filter: (m) => m.is_user && !m.is_system });
-    return typeof mid === 'number' ? (chat[mid]?.mes ?? '') : '';
+    const mid = getLastMessageId({ filter: (m) => !!m.is_user && !m.is_system });
+    return typeof mid === 'number' ? (inputs.chat[mid]?.mes ?? '') : '';
 }
 
 function getLastCharMessage() {
     const mid = getLastMessageId({ filter: (m) => !m.is_user && !m.is_system });
-    return typeof mid === 'number' ? (chat[mid]?.mes ?? '') : '';
+    return typeof mid === 'number' ? (inputs.chat[mid]?.mes ?? '') : '';
 }
 
 function getFirstIncludedMessageId() {
-    const value = chat_metadata.lastInContextMessageId;
+    const value = inputs.chatMetadata.lastInContextMessageId;
     return typeof value === 'number' ? value : null;
 }
 
 function getFirstDisplayedMessageId() {
-    const mesElement = document.querySelector('#chat .mes');
-    const mesId = Number(mesElement?.getAttribute('mesid'));
+    const mesId = Number(inputs.getFirstDisplayedMessageId());
     if (!Number.isNaN(mesId) && mesId >= 0) {
         return mesId;
     }
@@ -134,7 +142,7 @@ function getLastSwipeId() {
     if (typeof mid !== 'number') {
         return null;
     }
-    const swipes = chat[mid]?.swipes;
+    const swipes = inputs.chat[mid]?.swipes;
     return Array.isArray(swipes) ? swipes.length : null;
 }
 
@@ -143,6 +151,6 @@ function getCurrentSwipeId() {
     if (typeof mid !== 'number') {
         return null;
     }
-    const swipeId = chat[mid]?.swipe_id;
+    const swipeId = inputs.chat[mid]?.swipe_id;
     return typeof swipeId === 'number' ? swipeId + 1 : null;
 }

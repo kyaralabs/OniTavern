@@ -103,22 +103,7 @@ import { getTokenCount } from './tokenizers.js';
 import { ToolManager } from './tool-calling.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { timestampToMoment, uuidv4, importFromExternalUrl } from './utils.js';
-import {
-    addGlobalVariable,
-    addLocalVariable,
-    decrementGlobalVariable,
-    decrementLocalVariable,
-    deleteGlobalVariable,
-    deleteLocalVariable,
-    existsGlobalVariable,
-    existsLocalVariable,
-    getGlobalVariable,
-    getLocalVariable,
-    incrementGlobalVariable,
-    incrementLocalVariable,
-    setGlobalVariable,
-    setLocalVariable,
-} from './variables.js';
+import { variables } from './variables.js';
 import {
     convertCharacterBook,
     getWorldInfoPrompt,
@@ -265,26 +250,7 @@ export function getContext() {
             isAllowed: isSwipingAllowed,
             state: () => swipeState,
         },
-        variables: {
-            local: {
-                get: getLocalVariable,
-                set: setLocalVariable,
-                del: deleteLocalVariable,
-                add: addLocalVariable,
-                inc: incrementLocalVariable,
-                dec: decrementLocalVariable,
-                has: existsLocalVariable,
-            },
-            global: {
-                get: getGlobalVariable,
-                set: setGlobalVariable,
-                del: deleteGlobalVariable,
-                add: addGlobalVariable,
-                inc: incrementGlobalVariable,
-                dec: decrementGlobalVariable,
-                has: existsGlobalVariable,
-            },
-        },
+        variables,
         loadWorldInfo,
         saveWorldInfo,
         reloadWorldInfoEditor: reloadEditor,

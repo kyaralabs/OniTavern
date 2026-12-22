@@ -3,12 +3,12 @@
  * Similar to SlashCommandBrowser but for the macro system.
  */
 
-import { MacroRegistry, MacroCategory } from './MacroRegistry.js';
+import { MacroRegistry, MacroCategory } from '#shared/macros/MacroRegistry.js';
 import { performFuzzySearch } from '../../power-user.js';
 import { escapeRegex } from '../../utils.js';
 
-/** @typedef {import('./MacroRegistry.js').MacroDefinition} MacroDefinition */
-/** @typedef {import('./MacroRegistry.js').MacroValueType} MacroValueType */
+/** @typedef {import('#shared/macros/MacroRegistry.js').MacroDefinition} MacroDefinition */
+/** @typedef {import('#shared/macros/MacroRegistry.js').MacroValueType} MacroValueType */
 
 /**
  * Category display names and order for documentation.

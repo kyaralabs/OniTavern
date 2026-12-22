@@ -52,6 +52,10 @@ declare global {
     }
 
     interface ChatMetadata {
+        lastInContextMessageId?: number;
+        main_chat?: string;
+        pick_reroll_seed?: number;
+        chat_id_hash?: number;
         tainted?: boolean;
         integrity?: string;
         scenario?: string;

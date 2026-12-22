@@ -1,85 +1,81 @@
-/**
- * Central entry point for the macro system.
- *
- * Exposes the MacroEngine / MacroRegistry singletons and provides a
- * single initRegisterMacros() function that wires up all built-in macro
- * definition sets (core, env, state, chat, time, variables, instruct).
- */
+import { chevrotain, droll, moment, seedrandom } from '../../lib.js';
+import {
+    name1,
+    name2,
+    characters,
+    chat,
+    chat_metadata,
+    extension_prompts,
+    getCharacterCardFieldsLazy,
+    getCurrentChatId,
+    getGeneratingModel,
+    getMaxContextTokens,
+    getMaxPromptTokens,
+    getMaxResponseTokens,
+    parseMesExamples,
+} from '../../script.js';
+import { groups, selected_group } from '../group-chats.js';
+import { isMobile } from '../RossAscends-mods.js';
+import { timestampToMoment } from '../utils.js';
+import { inject_ids } from '../constants.js';
+import { eventSource, event_types } from '../events.js';
+import { findExtension, getContext } from '../extensions.js';
+import { initializeMacroRuntime } from '#shared/macros/runtime.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from '#shared/macros/MacroRegistry.js';
 
-// Engine singletons and enums
-import { MacroEngine } from './engine/MacroEngine.js';
-import { MacroRegistry, MacroCategory, MacroValueType } from './engine/MacroRegistry.js';
-import { MacroLexer } from './engine/MacroLexer.js';
-import { MacroParser } from './engine/MacroParser.js';
-import { MacroCstWalker } from './engine/MacroCstWalker.js';
-import { MacroEnvBuilder } from './engine/MacroEnvBuilder.js';
+export { getLastMessageId } from '#shared/macros/chat-macros.js';
+export { initRegisterMacros, substituteParams } from '#shared/macros/macro-system.js';
+export { MacroCategory };
 
-// Macro definition groups
-import { registerCoreMacros } from './definitions/core-macros.js';
-import { registerEnvMacros } from './definitions/env-macros.js';
-import { registerStateMacros } from './definitions/state-macros.js';
-import { registerChatMacros } from './definitions/chat-macros.js';
-import { registerTimeMacros } from './definitions/time-macros.js';
-import { registerVariableMacros } from './definitions/variable-macros.js';
-import { registerInstructMacros } from './definitions/instruct-macros.js';
-
-// Re-export the category enum for external use
-export { MacroCategory, MacroValueType };
-
-// Re-export most-used jsdoc definitions
-/** @typedef {import('./engine/MacroRegistry.js').MacroDefinitionOptions} MacroDefinitionOptions */
-/** @typedef {import('./engine/MacroRegistry.js').MacroDefinition} MacroDefinition */
-/** @typedef {import('./engine/MacroRegistry.js').MacroUnnamedArgDef} MacroUnnamedArgDef */
-/** @typedef {import('./engine/MacroRegistry.js').MacroListSpec} MacroListSpec */
-/** @typedef {import('./engine/MacroRegistry.js').MacroHandler} MacroHandler */
-/** @typedef {import('./engine/MacroRegistry.js').MacroExecutionContext} MacroExecutionContext */
-
-/** @typedef {import('chevrotain').CstNode} CstNode */
-/** @typedef {import('./engine/MacroEnv.types.js').MacroEnv} MacroEnv */
-/** @typedef {import('./engine/MacroEnv.types.js').MacroEnvNames} MacroEnvNames */
-/** @typedef {import('./engine/MacroEnv.types.js').MacroEnvCharacter} MacroEnvCharacter */
-/** @typedef {import('./engine/MacroEnv.types.js').MacroEnvSystem} MacroEnvSystem */
-/** @typedef {import('./engine/MacroEnv.types.js').MacroEnvFunctions} MacroEnvFunctions */
+initializeMacroRuntime({
+    chevrotain,
+    droll,
+    moment,
+    seedrandom,
+    get variables() {
+        return getContext().variables;
+    },
+    get name1() {
+        return name1;
+    },
+    get name2() {
+        return name2;
+    },
+    get characters() {
+        return characters;
+    },
+    get groups() {
+        return groups;
+    },
+    get selectedGroup() {
+        return selected_group;
+    },
+    get chat() {
+        return chat;
+    },
+    get chatMetadata() {
+        return chat_metadata;
+    },
+    getCharacterCardFieldsLazy,
+    getCurrentChatId,
+    getGeneratingModel,
+    getMaxContextTokens,
+    getMaxPromptTokens,
+    getMaxResponseTokens,
+    parseMesExamples,
+    timestampToMoment,
+    isMobile,
+    getInput: () => /** @type {HTMLTextAreaElement} */ (document.querySelector('#send_textarea'))?.value ?? '',
+    getFirstDisplayedMessageId: () => document.querySelector('#chat .mes')?.getAttribute('mesid'),
+    getOutlet: (name) => extension_prompts[inject_ids.CUSTOM_WI_OUTLET(name)]?.value,
+    hasExtension: (name) => findExtension(name)?.enabled ?? false,
+    onGenerationStarted: (handler) => eventSource.on(event_types.GENERATION_STARTED, handler),
+    onChatChanged: (handler) => eventSource.on(event_types.CHAT_CHANGED, handler),
+});
 
 export const macros = {
-    // engine singletons
-    engine: MacroEngine,
     registry: MacroRegistry,
-    envBuilder: MacroEnvBuilder,
-    lexer: MacroLexer,
-    parser: MacroParser,
-    cstWalker: MacroCstWalker,
-
-    // enums
     category: MacroCategory,
     valueType: MacroValueType,
-
-    // shorthand functions
     register: MacroRegistry.registerMacro.bind(MacroRegistry),
-    registerAlias: MacroRegistry.registerMacroAlias.bind(MacroRegistry),
 };
-
-/**
- * Registers all built-in macros in a well-defined order.
- * Intended to be called once during app initialization.
- */
-export function initRegisterMacros() {
-    // Core utilities and generic helpers
-    registerCoreMacros();
-
-    // Env / character / system / extras
-    registerEnvMacros();
-
-    // Runtime state tracking (eventSource etc.)
-    registerStateMacros();
-
-    // Chat/history inspection macros
-    registerChatMacros();
-
-    // Time / date / durations
-    registerTimeMacros();
-
-    // Variable and instruct macros
-    registerVariableMacros();
-    registerInstructMacros();
-}

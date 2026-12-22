@@ -240,8 +240,7 @@ import {
     addDOMPurifyHooks,
 } from './scripts/chats.js';
 import { getPresetManager, initPresetManager } from './scripts/preset-manager.js';
-import { getLastMessageId } from './scripts/macros/definitions/chat-macros.js';
-import { initRegisterMacros } from './scripts/macros/macro-system.js';
+import { getLastMessageId, initRegisterMacros, substituteParams } from './scripts/macros/macro-system.js';
 import { currentUser, setUserControls } from './scripts/user.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup, fixToastrForDialogs } from './scripts/popup.js';
 import { renderTemplate, renderTemplateAsync } from './scripts/templates.js';
@@ -305,9 +304,7 @@ import { applyStreamFadeIn } from './scripts/util/stream-fadein.js';
 import { initDomHandlers } from './scripts/dom-handlers.js';
 import { SimpleMutex } from './scripts/util/SimpleMutex.js';
 import { AudioPlayer } from './scripts/audio-player.js';
-import { MacroEnvBuilder } from './scripts/macros/engine/MacroEnvBuilder.js';
 import { MessageFormatter } from './scripts/message-formatter.js';
-import { MacroEngine } from './scripts/macros/engine/MacroEngine.js';
 import { addChatBackupsBrowser } from './scripts/chat-backups.js';
 import {
     chatOpenId,
@@ -329,6 +326,7 @@ globalThis.SillyTavern = {
 };
 
 export {
+    substituteParams,
     user_avatar,
     setUserAvatar,
     getUserAvatars,
@@ -2988,38 +2986,6 @@ export function substituteParamsExtended(content, additionalMacro = {}, postProc
 }
 
 /**
- * Substitutes {{macros}} in a string.
- *
- * This will replace all registered macros and dynamic additional macros as environment context.
- *
- * @param {string} content - The string to substitute parameters in.
- * @param {Object} [options={}] - Options for the substitution.
- * @param {string} [options.name1Override] - The name of the user. Uses global name1 if not provided.
- * @param {string} [options.name2Override] - The name of the character. Uses global name2 if not provided.
- * @param {string} [options.original] - The original message for {{original}} substitution.
- * @param {string} [options.groupOverride] - The group members list for {{group}} substitution.
- * @param {boolean} [options.replaceCharacterCard=true] - Whether to replace character card macros.
- * @param {Record<string, import('./scripts/macros/engine/MacroEnv.types.js').DynamicMacroValue>} [options.dynamicMacros={}] - Additional environment variables as dynamic macros for substitution. Registered as macro functions.
- * @param {(x: string) => string} [options.postProcessFn=(x) => x] - Post-processing function for each substituted macro.
- * @returns {string} The string with substituted parameters.
- */
-export function substituteParams(content, options = {}) {
-    if (!content) return '';
-
-    if (typeof content !== 'string') {
-        console.warn('substituteParams: content will be coerced to string', content);
-        content = String(content);
-    }
-
-    const env = MacroEnvBuilder.buildFromRawEnv({
-        ...options,
-        content,
-        replaceCharacterCard: options.replaceCharacterCard ?? true,
-    });
-    return MacroEngine.evaluate(content, env);
-}
-
-/**
  * Background generation based on the provided prompt.
  * @typedef {object} GenerateQuietPromptParams
  * @prop {string} [quietPrompt] Instruction prompt for the AI
@@ -3335,21 +3301,7 @@ export function baseChatReplace(value, name1Override = null, name2Override = nul
     return value;
 }
 
-/**
- * @typedef {Object} CharacterCardFields
- * @property {string} system System prompt
- * @property {string} mesExamples Message examples
- * @property {string} description Description
- * @property {string} personality Personality
- * @property {string} persona Persona
- * @property {string} scenario Scenario
- * @property {string} jailbreak Jailbreak instructions
- * @property {string} version Character version
- * @property {string} charDepthPrompt Character depth note
- * @property {string} creatorNotes Character creator notes
- * @property {string} firstMessage Character first message / greeting
- * @property {string[]} alternateGreetings Character alternate greetings
- */
+/** @typedef {import('#shared/macros/MacroEnv.types.js').CharacterCardFields} CharacterCardFields */
 
 /**
  * Helper to create an object with lazy, memoized getters from a map of field resolvers.

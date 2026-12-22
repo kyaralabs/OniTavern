@@ -1,4 +1,4 @@
-import { getStringHash } from './util/strings.js';
+import { getStringHash } from '#shared/strings.js';
 import { byWorldInfoOrder } from './world-info-prompt.js';
 
 export const world_info_insertion_strategy = {

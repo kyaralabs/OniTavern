@@ -1,4 +1,4 @@
-import { getStringHash } from './util/strings.js';
+import { getStringHash, isTrueBoolean } from '#shared/strings.js';
 import { moment, DOMPurify, Readability, isProbablyReaderable, lodash } from '../lib.js';
 
 import { getContext } from './extensions.js';
@@ -20,7 +20,7 @@ import { groups, selected_group } from './group-chats.js';
 import { getCurrentLocale, t } from './i18n.js';
 import { importWorldInfo } from './world-info.js';
 
-export { getStringHash, escapeRegex } from './util/strings.js';
+export { getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean } from '#shared/strings.js';
 
 export const shiftUpByOne = (e, i, a) => (a[i] = e + 1);
 export const shiftDownByOne = (e, i, a) => (a[i] = e - 1);
@@ -982,24 +982,6 @@ export function countOccurrences(string, character) {
     }
 
     return count;
-}
-
-/**
- * Checks if a string is "true" value.
- * @param {string} arg String to check
- * @returns {boolean} True if the string is true, false otherwise.
- */
-export function isTrueBoolean(arg) {
-    return ['on', 'true', '1'].includes(arg?.trim()?.toLowerCase());
-}
-
-/**
- * Checks if a string is "false" value.
- * @param {string} arg String to check
- * @returns {boolean} True if the string is false, false otherwise.
- */
-export function isFalseBoolean(arg) {
-    return ['off', 'false', '0'].includes(arg?.trim()?.toLowerCase());
 }
 
 /**

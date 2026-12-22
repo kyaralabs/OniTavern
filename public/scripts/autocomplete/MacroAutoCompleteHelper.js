@@ -22,16 +22,16 @@ import {
     SimpleAutoCompleteOption,
 } from './EnhancedMacroAutoCompleteOption.js';
 import { macros as macroSystem } from '../macros/macro-system.js';
-import { MacroFlagDefinitions, MacroFlagType } from '../macros/engine/MacroFlags.js';
-import { MacroParser } from '../macros/engine/MacroParser.js';
-import { MacroCstWalker } from '../macros/engine/MacroCstWalker.js';
+import { MacroFlagDefinitions, MacroFlagType } from '#shared/macros/MacroFlags.js';
+import { MacroParser } from '#shared/macros/runtime.js';
+import { MacroCstWalker } from '#shared/macros/MacroCstWalker.js';
 import { chat_metadata } from '../../script.js';
 import { extension_settings } from '../extensions.js';
 
 /** @typedef {import('./EnhancedMacroAutoCompleteOption.js').MacroAutoCompleteContext} MacroAutoCompleteContext */
 /** @typedef {import('./EnhancedMacroAutoCompleteOption.js').EnhancedMacroAutoCompleteOptions} EnhancedMacroAutoCompleteOptions */
 /** @typedef {import('./AutoCompleteOption.js').AutoCompleteOption} AutoCompleteOption */
-/*** @typedef {import('../macros/macro-system.js').MacroDefinition} MacroDefinition */
+/*** @typedef {import('#shared/macros/MacroRegistry.js').MacroDefinition} MacroDefinition */
 
 /**
  * @typedef {Object} MacroInfo

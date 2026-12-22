@@ -4,8 +4,7 @@
 /** @typedef {import('./MacroFlags.js').MacroFlags} MacroFlags */
 
 import { MACRO_IDENTIFIER_PATTERN } from './MacroLexer.js';
-
-import { isFalseBoolean, isTrueBoolean } from '../../utils.js';
+import { isFalseBoolean, isTrueBoolean } from '../strings.js';
 import { MacroEngine } from './MacroEngine.js';
 import {
     createMacroRuntimeError,
@@ -63,6 +62,9 @@ export const MacroValueType = Object.freeze({
     /** Boolean value (true/false, 1/0, yes/no, on/off) */
     BOOLEAN: 'boolean',
 });
+
+/** @type {readonly string[]} */
+const validTypes = Object.values(MacroValueType);
 
 /**
  * @typedef {Object} MacroDefinitionOptions
@@ -124,13 +126,13 @@ export const MacroValueType = Object.freeze({
  * @property {number} globalOffset - The offset of this macro in the original top-level document.
  *           This combines the context's base offset with the local range. Use this for deterministic
  *           seeding (e.g., in {{pick}}) to ensure identical macros at different positions produce different results.
- * @property {(value: any) => string} normalize - Normalize function to use on unsure macro results to make sure they return strings as expected.
+ * @property {(value: unknown) => string} normalize - Normalize function to use on unsure macro results to make sure they return strings as expected.
  * @property {(content: string, options?: { trimIndent?: boolean }) => string} trimContent - Trims scoped content with optional indentation dedent. Defaults to trimming indentation.
  * @property {(text: string, options?: { offsetDelta?: number }) => string} resolve - Evaluates macros in the given text using the same environment.
  *           Use when delayArgResolution is true. By default, preserves the caller's globalOffset so nested
  *           macros like {{pick}} maintain deterministic position-based behavior. Pass offsetDelta to add
  *           an additional offset for uniqueness (e.g., to differentiate between multiple resolve calls).
- * @property {(message: string, error?: any) => void} warn - Logs a runtime warning with automatic macro call context.
+ * @property {(message: string, error?: unknown) => void} warn - Logs a runtime warning with automatic macro call context.
  *           Use this to report issues in how the macro was invoked (e.g., invalid argument values, edge cases).
  */
 
@@ -168,29 +170,17 @@ export const MacroValueType = Object.freeze({
  * @property {boolean} isExtension - True if registered from an extension
  */
 
-/**
- * The singleton instance of the MacroRegistry.
- *
- * @type {MacroRegistry}
- */
-let instance;
-export { instance as MacroRegistry };
-
 class MacroRegistry {
-    /** @type {MacroRegistry} */ static #instance;
-    /** @type {MacroRegistry} */ static get instance() {
-        return MacroRegistry.#instance ?? (MacroRegistry.#instance = new MacroRegistry());
-    }
-
     /** @type {Map<string, MacroDefinition>} */
-    #macros;
+    #macros = new Map();
 
     /**
-     * @private
+     * Keep each built-in definition's source label when a bundler combines the modules.
+     * @param {string} sourceName
+     * @returns {(name: string, options: MacroDefinitionOptions) => MacroDefinition | null}
      */
-    constructor() {
-        /** @type {Map<string, MacroDefinition>} */
-        this.#macros = new Map();
+    registerFrom(sourceName) {
+        return (name, options) => this.registerMacro(name, options, sourceName);
     }
 
     /**
@@ -199,20 +189,16 @@ class MacroRegistry {
      *
      * @param {string} name - Macro name (identifier).
      * @param {MacroDefinitionOptions} options - Macro registration options including handler and metadata.
+     * @param {string} [sourceName] - Source label for a shared built-in definition.
      * @returns {MacroDefinition|null} The registered definition, or null if registration failed.
      */
-    registerMacro(name, options) {
+    registerMacro(name, options, sourceName) {
         // Extract name early for error logging
         name = typeof name === 'string' ? name.trim() : String(name);
 
         try {
-            // Detect extension status from call stack
-            const { isExtension, source } = detectMacroSource();
-
-            // Build the definition using the shared helper
-            const definition = this.buildMacroDefFromOptions(name, options, {
-                source: { name: source, isExtension },
-            });
+            const source = sourceName ? { name: sourceName, isExtension: false } : detectMacroSource();
+            const definition = this.buildMacroDefFromOptions(name, options, { source });
 
             // Register the primary macro
             this.#registerMacroEntry(name, definition);
@@ -278,13 +264,10 @@ class MacroRegistry {
                 throw new Error(`Could not resolve primary definition for target macro "${targetMacroName}".`);
             }
 
-            // Detect extension status from call stack
-            const { isExtension, source } = detectMacroSource();
-
             // Create alias definition with source detection
             const aliasDefinition = {
                 ...primaryDefinition,
-                source: { name: source, isExtension },
+                source: detectMacroSource(),
             };
 
             // Register the alias using the shared utility
@@ -310,8 +293,8 @@ class MacroRegistry {
      * @param {string} name - The registration name (primary macro or alias).
      * @param {MacroDefinition} definition - The definition to register.
      * @param {Object} [options={}] - Options for alias registration.
-     * @param {string} [options.primaryMacroName=null] - For aliases, the primary macro name.
-     * @param {boolean} [options.aliasVisible=null] - For aliases, visibility flag.
+     * @param {string|null} [options.primaryMacroName=null] - For aliases, the primary macro name.
+     * @param {boolean|null} [options.aliasVisible=null] - For aliases, visibility flag.
      */
     #registerMacroEntry(name, definition, { primaryMacroName = null, aliasVisible = null } = {}) {
         const nameKey = name.toLowerCase();
@@ -414,7 +397,7 @@ class MacroRegistry {
      *
      * @param {MacroCall} call - Macro call information.
      * @param {Object} [options] - Additional options.
-     * @param {MacroDefinition} [options.defOverride] - Override the macro definition.
+     * @param {MacroDefinition|null} [options.defOverride] - Override the macro definition.
      * @returns {string}
      */
     executeMacro(call, { defOverride } = {}) {
@@ -586,7 +569,7 @@ class MacroRegistry {
                     }
                     if (def.optional) foundOptional = true;
 
-                    /** @type {MacroUnnamedArgDef} */
+                    /** @satisfies {MacroUnnamedArgDef} */
                     const normalized = {
                         name: def.name.trim(),
                         optional: def.optional || false,
@@ -596,7 +579,6 @@ class MacroRegistry {
                         description: typeof def.description === 'string' ? def.description : undefined,
                     };
 
-                    const validTypes = ['string', 'integer', 'number', 'boolean'];
                     const type = Array.isArray(normalized.type) ? normalized.type : [normalized.type];
                     if (type.some((t) => !validTypes.includes(t))) {
                         throw new Error(
@@ -674,7 +656,6 @@ class MacroRegistry {
             returns = rawReturns || '<empty string>';
         }
 
-        const validTypes = ['string', 'integer', 'number', 'boolean'];
         let returnType = /** @type {MacroValueType|MacroValueType[]} */ ('string');
         if (rawReturnType !== undefined && rawReturnType !== null) {
             returnType = Array.isArray(rawReturnType) && rawReturnType.length === 0 ? 'string' : rawReturnType;
@@ -752,19 +733,18 @@ class MacroRegistry {
     }
 }
 
-instance = MacroRegistry.instance;
+const registry = new MacroRegistry();
+export { registry as MacroRegistry };
 
 /**
  * Validates a macro identifier.
  *
  * @param {string} name - The macro identifier to validate.
- * @param {Object} [options] - Validation options.
- * @param {boolean} [options.allowComment = true] - Whether return that the comment identifier '//' is valid.
  * @returns {boolean} True if the identifier is valid, false otherwise.
  */
-function isIdentifierValid(name, { allowComment = true } = {}) {
+function isIdentifierValid(name) {
     if (typeof name !== 'string' || !name.trim()) return false;
-    if (allowComment && name === '//') return true;
+    if (name === '//') return true;
     return MACRO_IDENTIFIER_PATTERN.test(name);
 }
 
@@ -773,14 +753,12 @@ function isIdentifierValid(name, { allowComment = true } = {}) {
  * Supports required args (minArgs), optional args (up to maxArgs), and list tail.
  *
  * @param {MacroDefinition} def - Macro definition.
- * @param {any[]} args - Arguments to validate.
+ * @param {string[]} args - Arguments to validate.
  * @returns {boolean} True if the arguments are valid, false otherwise.
  */
 function isArgsValid(def, args) {
-    const hasListArgs = def.list !== null;
-
     // Without list: args must be between minArgs and maxArgs (inclusive)
-    if (!hasListArgs) {
+    if (def.list === null) {
         return args.length >= def.minArgs && args.length <= def.maxArgs;
     }
 
@@ -860,34 +838,15 @@ function isValueOfType(value, type) {
 }
 
 /**
- * Detects the source of a macro registration from the call stack.
- * Similar to how SlashCommandParser detects command sources.
- *
- * @returns {{ isExtension: boolean, source: string }}
+ * Page scripts and extensions still register from their own files. Match the
+ * caller's path so minifying the registry cannot change a macro's source.
+ * @returns {MacroSource}
  */
 function detectMacroSource() {
-    const stack = new Error().stack?.split('\n').map((line) => line.trim()) ?? [];
+    const stack = new Error().stack ?? '';
+    const extension = stack.match(/\/scripts\/extensions\/([^/\n]+)\//);
+    if (extension) return { name: extension[1], isExtension: true };
 
-    const isExtension = stack.some((line) => line.includes('/scripts/extensions/'));
-
-    let source = 'unknown';
-    if (isExtension) {
-        const match = stack.find((line) => line.includes('/scripts/extensions/'));
-        if (match) {
-            source = match.replace(/^.*?\/scripts\/extensions\/([^/]+)\/.*$/, '$1');
-        }
-    } else {
-        // Find the first meaningful caller outside MacroRegistry
-        const callerIdx = stack.findIndex((line) => line.includes('registerMacro') && line.includes('MacroRegistry'));
-        if (callerIdx >= 0 && callerIdx + 1 < stack.length) {
-            const callerLine = stack[callerIdx + 1];
-            // Extract script path from stack frame
-            const scriptMatch = callerLine.match(/\/((?:scripts\/)?(?:macros\/)?[^/]+\.js)/);
-            if (scriptMatch) {
-                source = scriptMatch[1];
-            }
-        }
-    }
-
-    return { isExtension, source };
+    const script = stack.match(/\/(scripts\/[^/\n]+\.js)/);
+    return { name: script?.[1] ?? 'unknown', isExtension: false };
 }

@@ -57,7 +57,7 @@ export class SlashCommandClosure {
      */
     substituteParams(text, scope = null) {
         scope ??= this.scope;
-        /** @type {Record<string, import('./../macros/engine/MacroEnv.types.js').DynamicMacroValue>} */
+        /** @type {Record<string, import('#shared/macros/MacroEnv.types.js').DynamicMacroValue>} */
         const dynamicMacros = {
             pipe: () => scope.pipe,
             var: {

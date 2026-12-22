@@ -1,14 +1,13 @@
 import { test, expect } from './fixtures.js';
 
-/** @typedef {import('../../public/scripts/macros/engine/MacroRegistry.js').MacroDefinitionOptions} MacroDefinitionOptions */
+/** @typedef {import('#shared/macros/MacroRegistry.js').MacroDefinitionOptions} MacroDefinitionOptions */
 
 test.describe('MacroEnvBuilder', () => {
     test('builds names from overrides without relying on globals', async ({ page }) => {
         const result = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: 'ignored',
                 name1Override: 'UserOverride',
@@ -31,10 +30,9 @@ test.describe('MacroEnvBuilder', () => {
     test('falls back to global name1/name2 when overrides are not provided', async ({ page }) => {
         const result = await page.evaluate(async () => {
             const script = await import('/script.js');
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
             };
@@ -54,10 +52,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('does not populate character fields when replaceCharacterCard is false', async ({ page }) => {
         const keys = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 replaceCharacterCard: false,
@@ -72,10 +69,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('populates character fields when replaceCharacterCard is true', async ({ page }) => {
         const keys = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 replaceCharacterCard: true,
@@ -106,10 +102,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('wraps original string into a one-shot helper function', async ({ page }) => {
         const result = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 original: 'ORIGINAL_VALUE',
@@ -132,10 +127,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('does not expose original helper when original is not a string', async ({ page }) => {
         const hasFn = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 original: undefined,
@@ -150,10 +144,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('uses groupOverride string for all group-related name fields', async ({ page }) => {
         const result = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 groupOverride: 'Group One, Group Two',
@@ -176,8 +169,7 @@ test.describe('MacroEnvBuilder', () => {
 
     test('uses solo-chat semantics when no group is selected', async ({ page }) => {
         const result = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
             const groupChats = await import('/scripts/group-chats.js');
 
             // Ensure we are in a solo-chat like state for this test
@@ -185,7 +177,7 @@ test.describe('MacroEnvBuilder', () => {
                 groupChats.resetSelectedGroup();
             }
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 name1Override: 'UserSolo',
@@ -211,8 +203,7 @@ test.describe('MacroEnvBuilder', () => {
     test.describe('Dynamic macros in env', () => {
         test('merges dynamicMacros properties into env.dynamicMacros', async ({ page }) => {
             const dynamicMacros = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -233,8 +224,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('normalizes dynamic macro keys to lowercase', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -266,8 +256,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('accepts string values for dynamic macros', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -289,8 +278,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('accepts handler functions for dynamic macros', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -314,10 +302,9 @@ test.describe('MacroEnvBuilder', () => {
 
         test('accepts MacroDefinitionOptions objects for dynamic macros', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+                /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
                 const ctx = {
                     content: '',
                     dynamicMacros: {
@@ -347,8 +334,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('supports mixed dynamic macro value types', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -381,8 +367,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('handles null dynamicMacros gracefully', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -402,8 +387,7 @@ test.describe('MacroEnvBuilder', () => {
 
         test('handles undefined dynamicMacros gracefully', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-                const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
                 const ctx = {
                     content: '',
@@ -424,10 +408,9 @@ test.describe('MacroEnvBuilder', () => {
 
     test('sets system.model field from getGeneratingModel helper', async ({ page }) => {
         const model = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
-            const { MacroEnvBuilder } = await import('/scripts/macros/engine/MacroEnvBuilder.js');
+            const { MacroEnvBuilder } = await import('#shared/macros/MacroEnvBuilder.js');
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
             };
@@ -442,9 +425,8 @@ test.describe('MacroEnvBuilder', () => {
 
     test('applies providers in the expected order buckets', async ({ page }) => {
         const order = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
             const { MacroEnvBuilder: singleton, env_provider_order } =
-                await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                await import('#shared/macros/MacroEnvBuilder.js');
             // The singleton has no way to remove a provider: a new instance of the same class keeps it unchanged.
             // The app registers no providers, so a new instance builds the same env.
             const MacroEnvBuilder = new /** @type {new () => typeof singleton} */ (singleton.constructor)();
@@ -461,7 +443,7 @@ test.describe('MacroEnvBuilder', () => {
                 env.extra.order = [...(/** @type {string[]} */ (env.extra.order) || []), 'NORMAL'];
             }, env_provider_order.NORMAL);
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
             };
@@ -483,9 +465,8 @@ test.describe('MacroEnvBuilder', () => {
 
     test('ignores provider errors without breaking env construction', async ({ page }) => {
         const result = await page.evaluate(async () => {
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js')} */
             const { MacroEnvBuilder: singleton, env_provider_order } =
-                await import('/scripts/macros/engine/MacroEnvBuilder.js');
+                await import('#shared/macros/MacroEnvBuilder.js');
             // The singleton has no way to remove a provider: a new instance of the same class keeps it unchanged.
             // The app registers no providers, so a new instance builds the same env.
             const MacroEnvBuilder = new /** @type {new () => typeof singleton} */ (singleton.constructor)();
@@ -494,7 +475,7 @@ test.describe('MacroEnvBuilder', () => {
                 throw new Error('intentional test error');
             }, env_provider_order.NORMAL);
 
-            /** @type {import('../../public/scripts/macros/engine/MacroEnvBuilder.js').MacroEnvRawContext} */
+            /** @type {import('#shared/macros/MacroEnvBuilder.js').MacroEnvRawContext} */
             const ctx = {
                 content: '',
                 name1Override: 'User',

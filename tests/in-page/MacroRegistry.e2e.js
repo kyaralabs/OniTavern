@@ -5,8 +5,7 @@ test.describe('MacroRegistry', () => {
     test.describe('register valid', () => {
         test('should register a macro with valid options', async ({ page }) => {
             const result = await page.evaluate(async () => {
-                /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                 MacroRegistry.unregisterMacro('test-valid');
                 MacroRegistry.registerMacro('test-valid', {
@@ -297,8 +296,7 @@ test.describe('MacroRegistry', () => {
         test.describe('valid', () => {
             test('should register an alias for an existing macro', async ({ page }) => {
                 const result = await page.evaluate(async () => {
-                    /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                    const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                    const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                     // Clean up any existing registrations
                     MacroRegistry.unregisterMacro('alias-target');
@@ -336,8 +334,7 @@ test.describe('MacroRegistry', () => {
 
             test('should register alias with visible=false option', async ({ page }) => {
                 const result = await page.evaluate(async () => {
-                    /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                    const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                    const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                     MacroRegistry.unregisterMacro('alias-target-hidden');
                     MacroRegistry.unregisterMacro('hidden-alias');
@@ -364,8 +361,7 @@ test.describe('MacroRegistry', () => {
 
             test('should resolve alias of alias to primary definition', async ({ page }) => {
                 const result = await page.evaluate(async () => {
-                    /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                    const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                    const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                     MacroRegistry.unregisterMacro('primary-macro');
                     MacroRegistry.unregisterMacro('first-alias');
@@ -398,8 +394,7 @@ test.describe('MacroRegistry', () => {
 
             test('should have independent source for alias', async ({ page }) => {
                 const result = await page.evaluate(async () => {
-                    /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                    const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                    const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                     MacroRegistry.unregisterMacro('source-target');
                     MacroRegistry.unregisterMacro('source-alias');
@@ -430,8 +425,7 @@ test.describe('MacroRegistry', () => {
 
             test('should be case-insensitive for lookup', async ({ page }) => {
                 const result = await page.evaluate(async () => {
-                    /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                    const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                    const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                     MacroRegistry.unregisterMacro('case-target');
                     MacroRegistry.unregisterMacro('CaseAlias');
@@ -534,8 +528,7 @@ test.describe('MacroRegistry', () => {
                     };
 
                     try {
-                        /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                        const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                        const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                         MacroRegistry.unregisterMacro('overwrite-target');
                         MacroRegistry.unregisterMacro('overwrite-existing');
@@ -577,8 +570,7 @@ test.describe('MacroRegistry', () => {
                     };
 
                     try {
-                        /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                        const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                        const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                         MacroRegistry.unregisterMacro('alias-warn-target1');
                         MacroRegistry.unregisterMacro('alias-warn-target2');
@@ -620,7 +612,7 @@ test.describe('MacroRegistry', () => {
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{ macroName: string, options: Partial<import('../../public/scripts/macros/engine/MacroRegistry.js').MacroDefinitionOptions>|null }} params
+ * @param {{ macroName: string, options: Partial<import('#shared/macros/MacroRegistry.js').MacroDefinitionOptions>|null }} params
  * The options; a handler that returns '' is added when they have none
  * @returns {Promise<{ registered: unknown, errors: CapturedConsoleError[] }>}
  */
@@ -653,8 +645,7 @@ async function registerMacroAndCaptureErrors(page, { macroName, options }) {
             };
 
             try {
-                /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                 /** @type {any} */
                 let resolvedOptions = options;
@@ -712,8 +703,7 @@ async function registerAliasAndCaptureErrors(page, { targetMacroName, aliasName,
             };
 
             try {
-                /** @type {import('../../public/scripts/macros/engine/MacroRegistry.js')} */
-                const { MacroRegistry } = await import('/scripts/macros/engine/MacroRegistry.js');
+                const { MacroRegistry } = await import('#shared/macros/MacroRegistry.js');
 
                 // Registering an invalid alias does not throw. It returns false and logs an error.
                 const success = MacroRegistry.registerMacroAlias(targetMacroName, aliasName, options);

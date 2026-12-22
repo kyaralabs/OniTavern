@@ -1,6 +1,5 @@
-import { MacroRegistry, MacroCategory } from '../engine/MacroRegistry.js';
-import { eventSource, event_types } from '../../events.js';
-import { findExtension } from '../../extensions.js';
+import { inputs } from './runtime.js';
+import { MacroRegistry, MacroCategory } from './MacroRegistry.js';
 
 let lastGenerationTypeValue = '';
 let lastGenerationTypeTrackingInitialized = false;
@@ -12,12 +11,12 @@ function ensureLastGenerationTypeTracking() {
     lastGenerationTypeTrackingInitialized = true;
 
     try {
-        eventSource?.on?.(event_types.GENERATION_STARTED, (type, _params, isDryRun) => {
+        inputs.onGenerationStarted((type, _params, isDryRun) => {
             if (isDryRun) return;
             lastGenerationTypeValue = type || 'normal';
         });
 
-        eventSource?.on?.(event_types.CHAT_CHANGED, () => {
+        inputs.onChatChanged(() => {
             lastGenerationTypeValue = '';
         });
     } catch {
@@ -30,9 +29,10 @@ function ensureLastGenerationTypeTracking() {
  * rather than static environment fields.
  */
 export function registerStateMacros() {
+    const register = MacroRegistry.registerFrom('state-macros.js');
     ensureLastGenerationTypeTracking();
 
-    MacroRegistry.registerMacro('lastGenerationType', {
+    register('lastGenerationType', {
         category: MacroCategory.STATE,
         description:
             'Type of the last queued generation request (e.g. "normal", "impersonate", "regenerate", "quiet", "swipe", "continue"). Empty if none yet or chat was switched.',
@@ -41,7 +41,7 @@ export function registerStateMacros() {
     });
 
     // Macro that checks if an extension is enabled
-    MacroRegistry.registerMacro('hasExtension', {
+    register('hasExtension', {
         category: MacroCategory.STATE,
         unnamedArgs: [
             {
@@ -53,8 +53,7 @@ export function registerStateMacros() {
         description: 'Checks if a specific extension is enabled. If the extension does not exist, returns false.',
         returns: 'true if the extension is enabled, false otherwise.',
         handler: ({ unnamedArgs: [extensionName] }) => {
-            const extension = findExtension(extensionName);
-            return String(extension?.enabled ?? false);
+            return String(inputs.hasExtension(extensionName));
         },
     });
 }

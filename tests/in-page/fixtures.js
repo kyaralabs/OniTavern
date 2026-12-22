@@ -39,9 +39,9 @@ async function harness(action) {
             import('/scripts/power-user.js'),
             import('/scripts/extensions.js'),
             import('/scripts/group-chats.js'),
-            import('/scripts/macros/engine/MacroRegistry.js'),
-            import('/scripts/macros/engine/MacroEngine.js'),
-            import('/scripts/macros/engine/MacroEnvBuilder.js'),
+            import('#shared/macros/MacroRegistry.js'),
+            import('#shared/macros/MacroEngine.js'),
+            import('#shared/macros/MacroEnvBuilder.js'),
             import('/scripts/message-formatter.js'),
         ]);
     const { MacroRegistry } = registry;

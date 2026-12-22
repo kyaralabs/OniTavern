@@ -1,4 +1,4 @@
-import { MacroRegistry, MacroCategory } from '../engine/MacroRegistry.js';
+import { MacroRegistry, MacroCategory } from './MacroRegistry.js';
 
 /**
  * Names of the macros that exposed the instruct template, the Advanced Formatting system prompt and
@@ -34,8 +34,9 @@ export const REMOVED_INSTRUCT_MACROS = [
  * Registers the removed instruct, system prompt and context template macros. Each returns an empty string.
  */
 export function registerInstructMacros() {
+    const register = MacroRegistry.registerFrom('instruct-macros.js');
     for (const [primary, ...aliasNames] of REMOVED_INSTRUCT_MACROS) {
-        MacroRegistry.registerMacro(primary, {
+        register(primary, {
             category: MacroCategory.PROMPTS,
             description: 'Removed with the Text Completion templates. Always empty.',
             aliases: aliasNames.length > 0 ? aliasNames.map((alias) => ({ alias })) : undefined,

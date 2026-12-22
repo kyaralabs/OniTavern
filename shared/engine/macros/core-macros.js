@@ -1,18 +1,8 @@
-import { seedrandom, droll } from '../../../lib.js';
-import {
-    chat_metadata,
-    getMaxPromptTokens,
-    getMaxContextTokens,
-    getMaxResponseTokens,
-    extension_prompts,
-    getCurrentChatId,
-} from '../../../script.js';
-import { getStringHash, isFalseBoolean } from '../../utils.js';
-import { inject_ids } from '../../constants.js';
-import { MacroRegistry, MacroCategory, MacroValueType } from '../engine/MacroRegistry.js';
-import { MACRO_VARIABLE_SHORTHAND_PATTERN } from '../engine/MacroLexer.js';
-import { MacroParser } from '../engine/MacroParser.js';
-import { MacroCstWalker } from '../engine/MacroCstWalker.js';
+import { getStringHash, isFalseBoolean } from '../strings.js';
+import { MacroRegistry, MacroCategory, MacroValueType } from './MacroRegistry.js';
+import { MACRO_VARIABLE_SHORTHAND_PATTERN } from './MacroLexer.js';
+import { inputs, MacroParser } from './runtime.js';
+import { MacroCstWalker } from './MacroCstWalker.js';
 
 /**
  * Marker used by {{else}} to split content in {{if}} blocks.
@@ -29,8 +19,9 @@ export const ELSE_MARKER = '\u0000\u001FELSE\u001F\u0000';
  * Registers SillyTavern's core built-in macros in the MacroRegistry.
  */
 export function registerCoreMacros() {
+    const register = MacroRegistry.registerFrom('core-macros.js');
     // {{space}} -> ' '
-    MacroRegistry.registerMacro('space', {
+    register('space', {
         category: MacroCategory.UTILITY,
         unnamedArgs: [
             {
@@ -48,7 +39,7 @@ export function registerCoreMacros() {
     });
 
     // {{newline}} -> '\n'
-    MacroRegistry.registerMacro('newline', {
+    register('newline', {
         category: MacroCategory.UTILITY,
         unnamedArgs: [
             {
@@ -66,7 +57,7 @@ export function registerCoreMacros() {
     });
 
     // {{noop}} -> ''
-    MacroRegistry.registerMacro('noop', {
+    register('noop', {
         category: MacroCategory.UTILITY,
         description: 'Does nothing and produces an empty string.',
         returns: '',
@@ -75,7 +66,7 @@ export function registerCoreMacros() {
 
     // {{trim}} -> macro will currently replace itself with itself. Trimming is handled in post-processing.
     // Scoped: {{trim}}content{{/trim}} -> trims whitespace from content (handled by engine auto-trim)
-    MacroRegistry.registerMacro('trim', {
+    register('trim', {
         category: MacroCategory.UTILITY,
         description:
             'Trims whitespace. Non-scoped: trims newlines around the macro (post-processing). Scoped: returns the content (auto-trimmed by the engine).',
@@ -133,7 +124,7 @@ export function registerCoreMacros() {
     // {{if condition}}then-content{{else}}else-content{{/if}} -> conditional with else branch
     // {{if !condition}}content{{/if}} -> inverted conditional (negated)
     // Condition can be a macro name (resolved automatically), variable shorthand (.var or $var), or any value
-    MacroRegistry.registerMacro('if', {
+    register('if', {
         category: MacroCategory.UTILITY,
         description:
             'Conditional macro. Returns the content if the condition is truthy, otherwise returns nothing (or the else branch if present). Prefix the condition with ! to invert. If the condition is a registered macro name (without braces), it will be resolved first. Variable shorthands (.varname for local, $varname for global) are also supported.',
@@ -219,7 +210,7 @@ export function registerCoreMacros() {
 
     // {{else}} -> marker for else branch inside {{if}} blocks
     // Only meaningful inside a scoped {{if}} macro
-    MacroRegistry.registerMacro('else', {
+    register('else', {
         category: MacroCategory.UTILITY,
         description:
             'Marks the else branch inside a scoped {{if}} block. Only works inside {{if}}...{{/if}}. If used outside, returns an invisible marker.',
@@ -229,45 +220,45 @@ export function registerCoreMacros() {
     });
 
     // {{input}} -> current textarea content
-    MacroRegistry.registerMacro('input', {
+    register('input', {
         category: MacroCategory.UTILITY,
         description: 'Current text from the send textarea.',
         returns: 'Current text from the send textarea.',
-        handler: () => /** @type {HTMLTextAreaElement} */ (document.querySelector('#send_textarea'))?.value ?? '',
+        handler: () => inputs.getInput(),
     });
 
     // {{maxPrompt}} -> max context size (context minus response)
-    MacroRegistry.registerMacro('maxPrompt', {
+    register('maxPrompt', {
         aliases: [{ alias: 'maxPromptTokens', visible: true }],
         category: MacroCategory.STATE,
         description: 'Maximum prompt context size.',
         returns: 'Maximum prompt context size.',
         returnType: MacroValueType.INTEGER,
-        handler: () => String(getMaxPromptTokens()),
+        handler: () => String(inputs.getMaxPromptTokens()),
     });
 
     // {{maxContext}} -> max context token limit
-    MacroRegistry.registerMacro('maxContext', {
+    register('maxContext', {
         aliases: [{ alias: 'maxContextTokens', visible: true }],
         category: MacroCategory.STATE,
         description: 'Maximum context token limit.',
         returns: 'Maximum context token limit.',
         returnType: MacroValueType.INTEGER,
-        handler: () => String(getMaxContextTokens()),
+        handler: () => String(inputs.getMaxContextTokens()),
     });
 
     // {{maxResponse}} -> max response token limit
-    MacroRegistry.registerMacro('maxResponse', {
+    register('maxResponse', {
         aliases: [{ alias: 'maxResponseTokens', visible: true }],
         category: MacroCategory.STATE,
         description: 'Maximum response token limit.',
         returns: 'Maximum response token limit.',
         returnType: MacroValueType.INTEGER,
-        handler: () => String(getMaxResponseTokens()),
+        handler: () => String(inputs.getMaxResponseTokens()),
     });
 
     // String utilities
-    MacroRegistry.registerMacro('reverse', {
+    register('reverse', {
         category: MacroCategory.UTILITY,
         unnamedArgs: [
             {
@@ -283,7 +274,7 @@ export function registerCoreMacros() {
     });
 
     // Comment macro: {{// ...}} -> '' (consumes any arguments)
-    MacroRegistry.registerMacro('//', {
+    register('//', {
         aliases: [{ alias: 'comment', visible: false }],
         category: MacroCategory.UTILITY,
         unnamedArgs: [
@@ -307,7 +298,7 @@ export function registerCoreMacros() {
 
     // Time and date macros
     // Dice roll macro: {{roll 1d6}} or {{roll: 1d6}}
-    MacroRegistry.registerMacro('roll', {
+    register('roll', {
         category: MacroCategory.RANDOM,
         unnamedArgs: [
             {
@@ -327,20 +318,20 @@ export function registerCoreMacros() {
                 formula = `1d${formula}`;
             }
 
-            const isValid = droll.validate(formula);
+            const isValid = inputs.droll.validate(formula);
             if (!isValid) {
                 warn(`Invalid roll formula: ${formula}`);
                 return '';
             }
 
-            const result = droll.roll(formula);
+            const result = inputs.droll.roll(formula);
             if (result === false) return '';
             return String(result.total);
         },
     });
 
     // Random choice macro: {{random::a::b}} or {{random a,b}}
-    MacroRegistry.registerMacro('random', {
+    register('random', {
         category: MacroCategory.RANDOM,
         list: true,
         description: 'Picks a random item from a list. Will be re-rolled every time macros are resolved.',
@@ -348,22 +339,22 @@ export function registerCoreMacros() {
         exampleUsage: ['{{random::blonde::brown::red::black::blue}}'],
         handler: ({ list }) => {
             // Handle old legacy cases, where we have to split the list manually
-            if (list.length === 1) {
+            if (list?.length === 1) {
                 list = readSingleArgsRandomList(list[0]);
             }
 
-            if (list.length === 0) {
+            if (!list?.length) {
                 return '';
             }
 
-            const rng = seedrandom('added entropy.', { entropy: true });
+            const rng = inputs.seedrandom('added entropy.', { entropy: true });
             const randomIndex = Math.floor(rng() * list.length);
             return list[randomIndex];
         },
     });
 
     // Deterministic choice macro: {{pick::a::b}} or {{pick a,b}}
-    MacroRegistry.registerMacro('pick', {
+    register('pick', {
         category: MacroCategory.RANDOM,
         list: true,
         description:
@@ -377,11 +368,11 @@ export function registerCoreMacros() {
         exampleUsage: ['{{pick::blonde::brown::red::black::blue}}'],
         handler: ({ list, globalOffset, env }) => {
             // Handle old legacy cases, where we have to split the list manually
-            if (list.length === 1) {
+            if (list?.length === 1) {
                 list = readSingleArgsRandomList(list[0]);
             }
 
-            if (!list.length) {
+            if (!list?.length) {
                 return '';
             }
 
@@ -400,13 +391,13 @@ export function registerCoreMacros() {
             const offset = globalOffset;
 
             // Reroll seed allows users to reset all picks in the chat via /reroll-pick command
-            const rerollSeed = chat_metadata.pick_reroll_seed || null;
+            const rerollSeed = inputs.chatMetadata.pick_reroll_seed || null;
 
             const combinedSeedString = [chatIdHash, rawContentHash, offset, rerollSeed]
                 .filter((it) => it !== null)
                 .join('-');
             const finalSeed = getStringHash(combinedSeedString);
-            const rng = seedrandom(String(finalSeed));
+            const rng = inputs.seedrandom(String(finalSeed));
             const randomIndex = Math.floor(rng() * list.length);
             return list[randomIndex];
         },
@@ -428,7 +419,7 @@ export function registerCoreMacros() {
     }
 
     // Banned words macro: {{banned "word"}}
-    MacroRegistry.registerMacro('banned', {
+    register('banned', {
         category: MacroCategory.UTILITY,
         unnamedArgs: [
             {
@@ -446,7 +437,7 @@ export function registerCoreMacros() {
     });
 
     // Outlet macro: {{outlet::key}}
-    MacroRegistry.registerMacro('outlet', {
+    register('outlet', {
         category: MacroCategory.UTILITY,
         unnamedArgs: [
             {
@@ -461,20 +452,20 @@ export function registerCoreMacros() {
         exampleUsage: ['{{outlet::character-achievements}}'],
         handler: ({ unnamedArgs: [outlet] }) => {
             if (!outlet) return '';
-            const value = extension_prompts[inject_ids.CUSTOM_WI_OUTLET(outlet)]?.value;
+            const value = inputs.getOutlet(outlet);
             return value || '';
         },
     });
 }
 
 function getChatIdHash() {
-    const cachedIdHash = chat_metadata.chat_id_hash;
+    const cachedIdHash = inputs.chatMetadata.chat_id_hash;
     if (typeof cachedIdHash === 'number') {
         return cachedIdHash;
     }
 
-    const chatId = chat_metadata.main_chat ?? getCurrentChatId();
+    const chatId = inputs.chatMetadata.main_chat ?? inputs.getCurrentChatId();
     const chatIdHash = getStringHash(chatId);
-    chat_metadata.chat_id_hash = chatIdHash;
+    inputs.chatMetadata.chat_id_hash = chatIdHash;
     return chatIdHash;
 }

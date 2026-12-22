@@ -4,7 +4,7 @@
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.js`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.js`.
 
-Each scenario runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared prompt modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings, macros and callbacks in both runs.
+Each browser snapshot runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared prompt and macro modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings and callbacks in both runs.
 
 The scenarios describe the chat to open and the action to take. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
 
@@ -44,7 +44,9 @@ The scenarios describe the chat to open and the action to take. Keep page select
 
 `scripting.e2e.js` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
-A separate case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including removal of the old engine switch and preservation of an unrecognized field.
+`macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.
+
+A separate native case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including removal of the old engine switch and preservation of an unrecognized field.
 
 ## How the output stays the same on every run
 
@@ -56,7 +58,7 @@ A separate case loads the golden user's original Text Completion connection poin
 
 ## Updating the snapshots
 
-For an intentional change, update only the affected suite and review the diff before committing. Record prompt and generation changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
+For an intentional change, update only the affected suite and review the diff before committing. Record changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
 
 ```sh
 npx playwright test prompts.e2e.js --project=golden --grep native --update-snapshots
@@ -65,7 +67,8 @@ npx playwright test generation.e2e.js --project=golden --grep native --update-sn
 npx playwright test generation.e2e.js --project=golden
 npx playwright test streaming.e2e.js --project=golden --grep native --update-snapshots
 npx playwright test streaming.e2e.js --project=golden
-npx playwright test scripting.e2e.js --project=golden --update-snapshots
+npx playwright test scripting.e2e.js --project=golden --grep native --update-snapshots
+npx playwright test scripting.e2e.js --project=golden
 ```
 
 Check the provider bodies after a browser request change. Use `--update` only if the outgoing request should change too.

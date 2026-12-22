@@ -1,14 +1,16 @@
 /** @typedef {import('chevrotain').CstNode} CstNode */
 /** @typedef {import('chevrotain').IToken} IToken */
+// The macro grammar tracks full positions. Even inserted recovery tokens have an end offset (-1).
+/** @typedef {IToken & TokenRange} PositionedToken */
 /** @typedef {import('./MacroEnv.types.js').MacroEnv} MacroEnv */
 /** @typedef {import('./MacroFlags.js').MacroFlags} MacroFlags */
 
 import { logMacroInternalError, logMacroRuntimeWarning } from './MacroDiagnostics.js';
 import { MacroEngine } from './MacroEngine.js';
 import { parseFlags, createEmptyFlags, MacroFlagType } from './MacroFlags.js';
-import { MacroParser } from './MacroParser.js';
+import { MacroParser, inputs } from './runtime.js';
 import { MacroRegistry } from './MacroRegistry.js';
-import { isFalseBoolean } from '../../utils.js';
+import { isFalseBoolean } from '../strings.js';
 
 /**
  * @typedef {Object} MacroCall
@@ -26,14 +28,6 @@ import { isFalseBoolean } from '../../utils.js';
  *           This combines the context's base offset with the local range. Use this for deterministic
  *           seeding (e.g., in {{pick}}) to ensure identical macros at different positions produce different results.
  * @property {CstNode} cstNode
- */
-
-/**
- * @typedef {Object} VariableExprInfo
- * @property {'local' | 'global'} scope - Whether this is a local (.) or global ($) variable.
- * @property {string} varName - The variable name.
- * @property {'get' | 'set' | 'inc' | 'dec' | 'add'} operation - The operation to perform.
- * @property {string | null} value - The value for set/add operations, null for get/inc/dec.
  */
 
 /**
@@ -70,22 +64,7 @@ import { isFalseBoolean } from '../../utils.js';
  * @property {number} argCount - Number of arguments provided to the macro.
  */
 
-/**
- * The singleton instance of the MacroCstWalker.
- *
- * @type {MacroCstWalker}
- */
-let instance;
-export { instance as MacroCstWalker };
-
 class MacroCstWalker {
-    /** @type {MacroCstWalker} */ static #instance;
-    /** @type {MacroCstWalker} */ static get instance() {
-        return MacroCstWalker.#instance ?? (MacroCstWalker.#instance = new MacroCstWalker());
-    }
-
-    constructor() {}
-
     /**
      * Evaluates a full document CST into a resolved string.
      *
@@ -110,10 +89,16 @@ class MacroCstWalker {
 
         /** @type {EvaluationContext} */
         const context = { text, contextOffset, env, resolveMacro, trimContent };
-        let items = this.#collectDocumentItems(cst);
+        return this.#evaluateItems(cst, context);
+    }
 
-        // Process scoped macros: find opening/closing pairs and merge them
-        items = this.#processScopedMacros(items, text);
+    /**
+     * @param {CstNode} cst
+     * @param {EvaluationContext} context
+     */
+    #evaluateItems(cst, context) {
+        const { text } = context;
+        const items = this.#processScopedMacros(this.#collectDocumentItems(cst));
 
         if (items.length === 0) {
             return text;
@@ -128,12 +113,8 @@ class MacroCstWalker {
                 result += text.slice(cursor, item.startOffset);
             }
 
-            // Items can be either plaintext or macro nodes
-            if (item.type === 'plaintext') {
-                result += text.slice(item.startOffset, item.endOffset + 1);
-                cursor = item.endOffset + 1;
-            } else if (item.keepRaw) {
-                // Unmatched closing macros stay as raw text
+            // Unmatched closing macros are kept as raw text.
+            if (item.type === 'plaintext' || item.keepRaw) {
                 result += text.slice(item.startOffset, item.endOffset + 1);
                 cursor = item.endOffset + 1;
             } else {
@@ -170,8 +151,8 @@ class MacroCstWalker {
         }
 
         // Get start/end tokens for position
-        const startToken = /** @type {IToken?} */ ((children['Macro.Start'] || [])[0]);
-        const endToken = /** @type {IToken?} */ ((children['Macro.End'] || [])[0]);
+        const startToken = /** @type {PositionedToken?} */ ((children['Macro.Start'] || [])[0]);
+        const endToken = /** @type {PositionedToken?} */ ((children['Macro.End'] || [])[0]);
         if (!startToken || !endToken) {
             return null;
         }
@@ -232,7 +213,7 @@ class MacroCstWalker {
             return [];
         }
 
-        let items = this.#collectDocumentItems(cst);
+        const items = this.#collectDocumentItems(cst);
         // Don't process scoped macros - we want to find the raw opening/closing pairs
         // Just extract macro info and find unmatched openers
 
@@ -285,8 +266,8 @@ class MacroCstWalker {
      */
     #extractMacroPadding(macroNode, text) {
         const children = macroNode.children || {};
-        const startToken = /** @type {IToken?} */ ((children['Macro.Start'] || [])[0]);
-        const endToken = /** @type {IToken?} */ ((children['Macro.End'] || [])[0]);
+        const startToken = /** @type {PositionedToken?} */ ((children['Macro.Start'] || [])[0]);
+        const endToken = /** @type {PositionedToken?} */ ((children['Macro.End'] || [])[0]);
 
         if (!startToken || !endToken) {
             return { paddingBefore: '', paddingAfter: '' };
@@ -308,7 +289,7 @@ class MacroCstWalker {
         return { paddingBefore, paddingAfter };
     }
 
-    /** @typedef {{ type: 'plaintext', startOffset: number, endOffset: number, token: IToken }} DocumentItemPlaintext */
+    /** @typedef {{ type: 'plaintext', startOffset: number, endOffset: number }} DocumentItemPlaintext */
     /** @typedef {{ type: 'macro', startOffset: number, endOffset: number, node: CstNode, scopedContent?: { startOffset: number, endOffset: number, closingEndOffset: number }, keepRaw?: boolean }} DocumentItemMacro */
     /** @typedef {DocumentItemPlaintext | DocumentItemMacro} DocumentItem */
 
@@ -334,13 +315,12 @@ class MacroCstWalker {
                 type: 'plaintext',
                 startOffset: token.startOffset,
                 endOffset: token.endOffset,
-                token,
             });
         }
 
         for (const macroNode of macroNodes) {
             const children = macroNode.children || {};
-            const endToken = /** @type {IToken?} */ ((children['Macro.End'] || [])[0]);
+            const endToken = /** @type {PositionedToken?} */ ((children['Macro.End'] || [])[0]);
 
             // If the end token was inserted during error recovery, treat this macro as plaintext
             if (this.#isRecoveryToken(endToken)) {
@@ -399,8 +379,8 @@ class MacroCstWalker {
         const flags = flagSymbols.length > 0 ? parseFlags(flagSymbols) : createEmptyFlags();
 
         const range = this.#getMacroRange(macroNode);
-        const startToken = /** @type {IToken?} */ ((children['Macro.Start'] || [])[0]);
-        const endToken = /** @type {IToken?} */ ((children['Macro.End'] || [])[0]);
+        const startToken = /** @type {PositionedToken?} */ ((children['Macro.Start'] || [])[0]);
+        const endToken = /** @type {PositionedToken?} */ ((children['Macro.End'] || [])[0]);
 
         const innerStart = startToken ? startToken.endOffset + 1 : range.startOffset;
         const innerEnd = endToken ? endToken.startOffset - 1 : range.endOffset;
@@ -635,25 +615,18 @@ class MacroCstWalker {
      * Creates a lazy value resolver that caches its result on first call.
      * This ensures the value expression is only evaluated when actually needed.
      *
-     * @param {Record<string, any>} operatorChildren - The children of the variableOperator node.
+     * @param {CstNode['children']} operatorChildren - The children of the variableOperator node.
      * @param {EvaluationContext} context - The evaluation context.
      * @returns {() => string} A function that returns the evaluated value, caching the result.
      */
     #createLazyValue(operatorChildren, context) {
-        let cached = null;
-        let resolved = false;
-
-        return () => {
-            if (!resolved) {
-                cached = this.#evaluateVariableValue(operatorChildren, context);
-                resolved = true;
-            }
-            return cached;
-        };
+        /** @type {string|undefined} */
+        let cached;
+        return () => (cached ??= this.#evaluateVariableValue(operatorChildren, context));
     }
 
     /**
-     * Executes a variable operation using the SillyTavern context API.
+     * Executes a variable operation against the current local or global scope.
      *
      * @param {string} varName - The variable name.
      * @param {boolean} isGlobal - Whether this is a global ($) or local (.) variable.
@@ -662,19 +635,18 @@ class MacroCstWalker {
      * @returns {string} The result of the operation.
      */
     #executeVariableOperation(varName, isGlobal, operation, lazyValue) {
-        const ctx = SillyTavern.getContext();
-        const vars = isGlobal ? ctx.variables.global : ctx.variables.local;
+        const vars = isGlobal ? inputs.variables.global : inputs.variables.local;
 
         /**
          * Normalizes macro results into a string.
-         * @param {any} value
+         * @param {unknown} value
          * @returns {string}
          */
         const normalize = MacroEngine.normalizeMacroResult.bind(MacroEngine);
 
         /**
          * Checks if a value is falsy (empty string, 0, '0', false, 'false', null, undefined).
-         * @param {any} val
+         * @param {unknown} val
          * @returns {boolean}
          */
         const isFalsy = (val) => !val || isFalseBoolean(normalize(val));
@@ -820,7 +792,7 @@ class MacroCstWalker {
      * Evaluates the value part of a variable expression (after = or +=).
      * Resolves any nested macros in the value.
      *
-     * @param {Record<string, any>} operatorChildren - The children of the variableOperator node.
+     * @param {CstNode['children']} operatorChildren - The children of the variableOperator node.
      * @param {EvaluationContext} context - The evaluation context.
      * @returns {string}
      */
@@ -837,8 +809,8 @@ class MacroCstWalker {
         const valueChildren = valueNode.children || {};
 
         // Get all tokens and nested macros from the value
-        const identifierTokens = /** @type {IToken[]} */ (valueChildren.Identifier || []);
-        const unknownTokens = /** @type {IToken[]} */ (valueChildren.Unknown || []);
+        const identifierTokens = /** @type {PositionedToken[]} */ (valueChildren.Identifier || []);
+        const unknownTokens = /** @type {PositionedToken[]} */ (valueChildren.Unknown || []);
         const nestedMacros = /** @type {CstNode[]} */ (valueChildren.macro || []);
 
         // Get the range of the value
@@ -944,50 +916,7 @@ class MacroCstWalker {
         // Create a new context with the content as the text and updated contextOffset
         // This is important: positions in the parsed CST are relative to rawContent,
         // but contextOffset tracks the absolute position in the original document
-        /** @type {EvaluationContext} */
-        const contentContext = { ...context, text: rawContent, contextOffset: newContextOffset };
-
-        // Collect items and process scoped macros
-        let items = this.#collectDocumentItems(cst);
-        items = this.#processScopedMacros(items, rawContent);
-
-        // If no items, return raw content
-        if (items.length === 0) {
-            return rawContent;
-        }
-
-        // Evaluate items in order
-        let result = '';
-        let cursor = 0;
-
-        for (const item of items) {
-            if (item.startOffset > cursor) {
-                result += rawContent.slice(cursor, item.startOffset);
-            }
-
-            if (item.type === 'plaintext') {
-                result += rawContent.slice(item.startOffset, item.endOffset + 1);
-                cursor = item.endOffset + 1;
-            } else if (item.keepRaw) {
-                // Unmatched closing macros stay as raw text
-                result += rawContent.slice(item.startOffset, item.endOffset + 1);
-                cursor = item.endOffset + 1;
-            } else {
-                result += this.#evaluateMacroNode(item.node, contentContext, item.scopedContent);
-                // If this macro has scoped content, skip past the closing macro
-                if (item.scopedContent && item.scopedContent.closingEndOffset > item.endOffset) {
-                    cursor = item.scopedContent.closingEndOffset + 1;
-                } else {
-                    cursor = item.endOffset + 1;
-                }
-            }
-        }
-
-        if (cursor < rawContent.length) {
-            result += rawContent.slice(cursor);
-        }
-
-        return result;
+        return this.#evaluateItems(cst, { ...context, text: rawContent, contextOffset: newContextOffset });
     }
 
     /**
@@ -998,14 +927,15 @@ class MacroCstWalker {
      * @returns {TokenRange}
      */
     #getMacroRange(macroNode) {
-        const startToken = /** @type {IToken?} */ (((macroNode.children || {})['Macro.Start'] || [])[0]);
-        const endToken = /** @type {IToken?} */ (((macroNode.children || {})['Macro.End'] || [])[0]);
+        const startToken = /** @type {PositionedToken?} */ (((macroNode.children || {})['Macro.Start'] || [])[0]);
+        const endToken = /** @type {PositionedToken?} */ (((macroNode.children || {})['Macro.End'] || [])[0]);
 
         if (startToken && endToken) {
             return { startOffset: startToken.startOffset, endOffset: endToken.endOffset };
         }
         if (macroNode.location) {
-            return { startOffset: macroNode.location.startOffset, endOffset: macroNode.location.endOffset };
+            const { startOffset, endOffset } = /** @type {TokenRange} */ (macroNode.location);
+            return { startOffset, endOffset };
         }
         return { startOffset: 0, endOffset: 0 };
     }
@@ -1015,7 +945,7 @@ class MacroCstWalker {
      * Tokens from the incomplete macro become plaintext, but nested complete macros are preserved.
      *
      * @param {CstNode} macroNode
-     * @param {IToken} excludeToken - The recovery-inserted token to exclude
+     * @param {IToken|null} excludeToken - The recovery-inserted token to exclude
      * @param {Array<DocumentItem>} items - The items array to add to
      */
     #flattenIncompleteMacro(macroNode, excludeToken, items) {
@@ -1032,7 +962,6 @@ class MacroCstWalker {
                         type: 'plaintext',
                         startOffset: element.startOffset,
                         endOffset: element.endOffset ?? element.startOffset,
-                        token: element,
                     });
                 } else if ('children' in element) {
                     // Handle nested CstNode (macro or argument)
@@ -1072,7 +1001,7 @@ class MacroCstWalker {
      * @returns {boolean}
      */
     #isRecoveryToken(token) {
-        return token?.isInsertedInRecovery === true || !(token?.startOffset >= 0);
+        return !token || token.isInsertedInRecovery === true || !(token.startOffset >= 0);
     }
 
     /**
@@ -1089,26 +1018,10 @@ class MacroCstWalker {
 
         for (const key of Object.keys(children)) {
             for (const element of children[key] || []) {
-                if (this.#isCstNode(element)) {
-                    const location = element.location;
-                    if (!location) {
-                        continue;
-                    }
-
-                    if (location.startOffset < startOffset) {
-                        startOffset = location.startOffset;
-                    }
-                    if (location.endOffset > endOffset) {
-                        endOffset = location.endOffset;
-                    }
-                } else if (element) {
-                    if (element.startOffset < startOffset) {
-                        startOffset = element.startOffset;
-                    }
-                    if (element.endOffset > endOffset) {
-                        endOffset = element.endOffset;
-                    }
-                }
+                const location = this.#isCstNode(element) ? element.location : element;
+                if (!location) continue;
+                if (location.startOffset < startOffset) startOffset = location.startOffset;
+                if (location.endOffset !== undefined && location.endOffset > endOffset) endOffset = location.endOffset;
             }
         }
 
@@ -1122,7 +1035,7 @@ class MacroCstWalker {
     /**
      * Determines whether the given value is a CST node.
      *
-     * @param {any} value
+     * @param {unknown} value
      * @returns {value is CstNode}
      */
     #isCstNode(value) {
@@ -1193,10 +1106,9 @@ class MacroCstWalker {
      * Everything between the opening and closing macros becomes the last unnamed argument.
      *
      * @param {Array<DocumentItem>} items - The collected document items.
-     * @param {string} text - The original document text.
      * @returns {Array<DocumentItem>} - The processed items with scoped macros merged.
      */
-    #processScopedMacros(items, text) {
+    #processScopedMacros(items) {
         // Build a list of scoped macro info for each macro item
         /** @type {Array<{ index: number, item: DocumentItemMacro, name: string, isClosing: boolean, matched: boolean }>} */
         const macroInfos = [];
@@ -1389,4 +1301,5 @@ class MacroCstWalker {
     }
 }
 
-instance = MacroCstWalker.instance;
+const instance = new MacroCstWalker();
+export { instance as MacroCstWalker };
