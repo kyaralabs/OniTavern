@@ -5,6 +5,7 @@
  * can save them and tell the user. This module has no imports, so it can be tested on its own.
  */
 
+/** @param {[Record<string, unknown> | undefined, string][]} fields */
 function dropFields(fields) {
     let changed = false;
     for (const [section, key] of fields) {
@@ -16,7 +17,10 @@ function dropFields(fields) {
     return changed;
 }
 
-/** Discard saved macro options before loading power user and account settings. */
+/**
+ * Discard saved macro options before loading power user and account settings.
+ * @param {Record<string, any>} settings
+ */
 export function migrateMacroSettings(settings) {
     const powerUser = settings.power_user;
     const changed = dropFields([
@@ -29,7 +33,7 @@ export function migrateMacroSettings(settings) {
 
 /**
  * Drop saved layouts before the browser applies power user settings.
- * @param {object} settings Saved power_user settings, changed in place.
+ * @param {Record<string, unknown>} settings Saved power_user settings, changed in place.
  */
 export function migrateMovingUISettings(settings) {
     const notice = settings.movingUI === true;
@@ -44,7 +48,7 @@ export function migrateMovingUISettings(settings) {
 }
 
 /**
- * @param {object} settings Saved extension settings, changed in place.
+ * @param {Record<string, any>} settings Saved extension settings, changed in place.
  * @returns {{ changed: boolean, notice: boolean }} Only a selected provider needs a notice.
  */
 export function migrateSpeechRecognitionSettings(settings) {
@@ -57,7 +61,11 @@ export function migrateSpeechRecognitionSettings(settings) {
     return { changed: true, notice: Boolean(provider && provider !== 'None') };
 }
 
-/** Retire the catalogue and its remembered URL confirmations before account storage loads. */
+/**
+ * Retire the catalogue and its remembered URL confirmations before account storage loads.
+ * @param {Record<string, unknown>} extensions
+ * @param {Record<string, unknown>} accountStorage
+ */
 export function migrateAssetSettings(extensions, accountStorage) {
     let changed = false;
     if (Object.hasOwn(extensions, 'assets')) {
@@ -80,7 +88,7 @@ export function migrateAssetSettings(extensions, accountStorage) {
 
 /**
  * Retire Translate before loading any extensions, including ones the user has disabled.
- * @param {object} settings Saved extension settings, changed in place.
+ * @param {Record<string, any>} settings Saved extension settings, changed in place.
  * @returns {{ changed: boolean, notice: boolean }} Only automatic translation needs a notice.
  */
 export function migrateTranslationSettings(settings) {
@@ -102,7 +110,7 @@ const EXPRESSIONS_API_NONE = 99;
  * Moves the Character Expressions classifier off removed APIs: the local classifier (0), the Extras API (1)
  * and the WebLLM extension (3). None of them has a replacement that runs without a paid or remote API,
  * so they switch to no classifier.
- * @param {object} expressions `extension_settings.expressions`. Changed in place.
+ * @param {Record<string, any>} expressions `extension_settings.expressions`. Changed in place.
  * @returns {{ changed: boolean, notice: boolean }} Whether anything changed, and whether to tell the user that classification stopped.
  */
 export function migrateExpressionsApi(expressions) {
@@ -138,7 +146,7 @@ export function migrateExpressionsApi(expressions) {
  * Moves Image Captioning off its removed sources. Captioning now always uses the API in `multimodal_api`, so the
  * `source` key is deleted. The local model, AI Horde and the Extras API have no replacement that runs without a
  * paid or remote API: they leave captioning without an API, and turn automatic captioning off.
- * @param {object} caption `extension_settings.caption`. Changed in place.
+ * @param {Record<string, unknown>} caption `extension_settings.caption`. Changed in place.
  * @param {object} options
  * @param {boolean} options.keepApi Keep the saved API even for a removed source, because Image Generation uses it
  * to caption portraits.
@@ -185,7 +193,7 @@ const VECTORS_FEATURES = ['enabled_chats', 'enabled_files', 'enabled_world_info'
  * Moves Vector Storage off removed vectorization sources and deletes settings that only they used. None of the
  * removed sources has a replacement that runs without a paid or remote API, so they leave Vector Storage without a
  * source and turn its features off: with a feature on, every message would fail to vectorize.
- * @param {object} vectors `extension_settings.vectors`. Changed in place.
+ * @param {Record<string, any>} vectors `extension_settings.vectors`. Changed in place.
  * @returns {{ changed: boolean, notice: boolean }} Whether anything changed, and whether to tell the user that
  * features they used were turned off.
  */
@@ -260,7 +268,7 @@ function hasVoices(voiceMap) {
 
 /**
  * Moves text to speech off removed providers, to no provider, and deletes their settings.
- * @param {object} tts `extension_settings.tts`. Changed in place.
+ * @param {Record<string, any>} tts `extension_settings.tts`. Changed in place.
  * @returns {{ changed: boolean, removedProvider: string | null, notice: boolean }} Whether anything changed, the
  * removed provider that was selected, if any, and whether to tell the user.
  */
@@ -271,7 +279,7 @@ export function migrateTtsProvider(tts) {
     let notice = false;
 
     if (REMOVED_TTS_PROVIDERS.includes(tts.currentProvider)) {
-        removedProvider = tts.currentProvider;
+        removedProvider = /** @type {string} */ (tts.currentProvider);
         notice =
             !LEGACY_TTS_PROVIDERS.includes(removedProvider) ||
             !!tts.enabled ||
@@ -291,7 +299,10 @@ export function migrateTtsProvider(tts) {
     return { changed, removedProvider, notice };
 }
 
-/** Strip retired Chat Completion settings from the active settings or a preset. */
+/**
+ * Strip retired Chat Completion settings from the active settings or a preset.
+ * @param {Record<string, unknown>} settings
+ */
 export function removeLogitBias(settings) {
     const selected = settings.bias_preset_selected;
     const changed = Object.hasOwn(settings, 'bias_presets') || Object.hasOwn(settings, 'bias_preset_selected');

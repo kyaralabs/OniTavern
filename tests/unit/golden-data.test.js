@@ -12,11 +12,7 @@ import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import extract from 'png-chunks-extract';
 
-import {
-    migrateMacroSettings,
-    migrateMovingUISettings,
-    removeLogitBias,
-} from '../../public/scripts/removed-sources.js';
+import { migrateMacroSettings, migrateMovingUISettings, removeLogitBias } from '#shared/removed-sources.js';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.js';
 import { diffDataStates, expectJsonSnapshot, normalizeVolatile, readDataState } from '../util/data-state.js';
 

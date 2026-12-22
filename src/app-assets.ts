@@ -63,7 +63,9 @@ export function appAssets(root: string, bundle: LibBundle) {
         'favicon.ico',
         'sounds/*',
     ];
-    const files = snapshot(root, patterns, ['css/user.css', 'scripts/extensions/third-party/**']);
+    const files = snapshot(path.join(root, 'public'), patterns, ['css/user.css', 'scripts/extensions/third-party/**']);
+    // The import map pins shared modules to the same snapshot as the page that uses them.
+    for (const [key, body] of snapshot(root, ['shared/engine/**/*.js'])) files.set(key, body);
     for (const [key, body] of files) {
         hash.update(JSON.stringify([key, body.length])).update(body);
     }

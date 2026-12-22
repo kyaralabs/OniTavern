@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { migrateRemovedApis } from '../../public/scripts/removed-apis.js';
+import { migrateRemovedApis } from '#shared/removed-apis.js';
 
 describe('migrateRemovedApis', () => {
     test('only an active RunPod configuration switches away from ComfyUI', () => {

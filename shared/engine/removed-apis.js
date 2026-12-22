@@ -35,7 +35,7 @@ const LOCAL_VECTOR_SOURCES = ['ollama', 'llamacpp', 'vllm', 'koboldcpp'];
  * Gives an extension that used a Text Completion server URL its own `server_url`.
  * Captioning and Vector Storage used the URL saved in the Text Completion settings, or their
  * `alt_endpoint_url` when their "secondary URL" checkbox was on. Runs once: `server_url` marks it done.
- * @param {object} target Extension settings. Changed in place.
+ * @param {Record<string, unknown>} target Extension settings. Changed in place.
  * @param {string} enabledKey Key of the old checkbox.
  * @param {string|undefined} textCompletionUrl Text Completion server URL for the extension's API, if any.
  * @returns {boolean} Whether anything changed.
@@ -71,7 +71,7 @@ const LOCAL_TEXT_COMPLETION_TYPES = [
     'generic',
 ];
 
-/** OpenAI-compatible base URLs of the hosted Text Completion services. */
+/** @type {Record<string, string>} OpenAI-compatible base URLs of the hosted Text Completion services. */
 const HOSTED_TEXT_COMPLETION_URLS = {
     togetherai: 'https://api.together.xyz/v1',
     infermaticai: 'https://api.totalgpt.ai/v1',
@@ -110,7 +110,7 @@ function toOpenAiBaseUrl(url) {
 /**
  * Points the Custom Chat Completion source at a new server. Drops the extra headers and body
  * parameters set for the previous Custom server, so they are not sent to the new one.
- * @param {object} chatCompletionSettings Chat Completion settings. Changed in place.
+ * @param {Record<string, unknown>} chatCompletionSettings Chat Completion settings. Changed in place.
  * @param {string} url Base URL of the new server
  */
 function setCustomUrl(chatCompletionSettings, url) {
@@ -123,7 +123,7 @@ function setCustomUrl(chatCompletionSettings, url) {
 /**
  * Finds the Chat Completion source, URL and model that replace a Text Completion type.
  * @param {string} type Text Completion type
- * @param {object} textgenSettings Text Completion settings
+ * @param {Record<string, any>} textgenSettings Text Completion settings
  * @param {unknown} legacyServerUrl Server URL that very old settings files keep for every type
  * @returns {{ source: string, url: string, model: string }|null} Replacement, or null if there is none
  */
@@ -152,7 +152,7 @@ function getChatCompletionReplacement(type, textgenSettings, legacyServerUrl) {
 
 /**
  * Moves a user who was on Text Completion to the Chat Completion source that reaches the same server.
- * @param {object} settings Settings as parsed from settings.json. Changed in place.
+ * @param {Record<string, any>} settings Settings as parsed from settings.json. Changed in place.
  * @returns {string} Message to show the user
  */
 function migrateTextCompletion(settings) {
@@ -259,7 +259,7 @@ export const REMOVED_IMAGE_SOURCES = [
 ];
 
 /**
- * @param {object} sd Saved Image Generation settings
+ * @param {Record<string, any>} sd Saved Image Generation settings
  * @param {string[]} notices Messages to show once on load
  * @returns {boolean} Whether the settings changed
  */
@@ -321,7 +321,7 @@ function migrateImageSources(sd, notices) {
 
 /**
  * Changes saved settings that use a removed API to a supported one.
- * @param {object} settings Settings as parsed from settings.json. Changed in place.
+ * @param {Record<string, any>} settings Settings as parsed from settings.json. Changed in place.
  * @returns {{ changed: boolean, notices: string[] }} Whether anything changed, and one message per API switch to show the user.
  */
 export function migrateRemovedApis(settings) {

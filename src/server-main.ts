@@ -326,7 +326,7 @@ async function preSetupTasks() {
 
     removeWebpackCache(globalThis.DATA_ROOT);
     reportModelCache(globalThis.DATA_ROOT);
-    assets = appAssets(publicRoot, await buildLibBundle());
+    assets = appAssets(serverDirectory, await buildLibBundle());
 }
 
 /**

@@ -43,7 +43,7 @@ import { Popup, POPUP_RESULT } from '../../popup.js';
 import { t } from '../../i18n.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { macros } from '../../macros/macro-system.js';
-import { migrateExpressionsApi } from '../../removed-sources.js';
+import { migrateExpressionsApi } from '#shared/removed-sources.js';
 export { MODULE_NAME };
 
 /**

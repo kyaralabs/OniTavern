@@ -10,6 +10,7 @@ buildWeb();
 const paths = [
     'default',
     'public',
+    'shared/engine',
     'src',
     '.npmrc',
     'package.json',

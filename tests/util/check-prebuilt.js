@@ -16,7 +16,10 @@ async function get(path) {
 }
 
 assert.equal(fs.existsSync('node_modules/vite'), false);
-await get('/');
+const index = await get('/');
+const shared = index.match(/"#shared\/"\s*:\s*"(\/_app\/[^"]+\/)"/);
+assert.ok(shared, 'missing shared module prefix');
+assert.ok(await get(shared[1] + 'settings.js'));
 await get('/lib.js');
 const html = await get('/next');
 const script = html.match(/src="(\/_app\/ui\/assets\/[^"]+\.js)"/);

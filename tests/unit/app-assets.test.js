@@ -7,17 +7,16 @@ import { createRouter } from '../../src/routing.ts';
 import { listen } from '../util/listen.js';
 import { createDataRoot } from '../util/test-server.js';
 
-test('a change to a transitive import invalidates the page and never changes the bytes under an old URL', async ({
-    onTestFinished,
-}) => {
+test.for(['scripts', 'shared/engine'])('imports from %s are immutable', async (folder, { onTestFinished }) => {
     const root = createDataRoot();
     onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
-    fs.mkdirSync(path.join(root, 'scripts'));
-    fs.mkdirSync(path.join(root, 'css'));
-    fs.writeFileSync(path.join(root, 'index.html'), '__APP__/script.js');
-    fs.writeFileSync(path.join(root, 'login.html'), '__APP__/login.js');
-    fs.writeFileSync(path.join(root, 'script.js'), 'import "./scripts/child.js"');
-    const child = path.join(root, 'scripts', 'child.js');
+    const publicRoot = path.join(root, 'public');
+    fs.mkdirSync(path.join(publicRoot, 'css'), { recursive: true });
+    const dir = folder === 'scripts' ? path.join(publicRoot, 'scripts') : path.join(root, folder);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(publicRoot, 'index.html'), '__APP__/script.js');
+    fs.writeFileSync(path.join(publicRoot, 'login.html'), '__APP__/login.js');
+    const child = path.join(dir, 'child.js');
     fs.writeFileSync(child, 'old');
     const bundle = await buildLibBundle();
     let assets = appAssets(root, bundle);
@@ -30,8 +29,8 @@ test('a change to a transitive import invalidates the page and never changes the
     const first = await fetch(server.url);
     const headers = { 'If-None-Match': first.headers.get('etag'), 'Cache-Control': 'max-age=0' };
     const entry = new URL(await first.text(), server.url);
-    const url = new URL('./scripts/child.js', entry);
-    fs.writeFileSync(path.join(root, 'css', 'user.css'), 'custom');
+    const url = new URL(folder + '/child.js', entry);
+    fs.writeFileSync(path.join(publicRoot, 'css', 'user.css'), 'custom');
     assets = appAssets(root, bundle);
     expect((await fetch(server.url, { headers })).status).toBe(304);
     expect((await fetch(new URL('./css/user.css', entry))).status).toBe(404);
@@ -46,5 +45,5 @@ test('a change to a transitive import invalidates the page and never changes the
     expect(updated.status).toBe(200);
     const next = new URL(await updated.text(), server.url);
     expect((await fetch(url)).status).toBe(404);
-    expect(await (await fetch(new URL('./scripts/child.js', next))).text()).toBe('new');
+    expect(await (await fetch(new URL(folder + '/child.js', next))).text()).toBe('new');
 });

@@ -208,7 +208,8 @@ import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.j
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { openPopout } from './scripts/popout.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
-import { fetchSettings, readSettings, serializeSettings } from './scripts/browser-settings.js';
+import { fetchSettings } from './scripts/browser-settings.js';
+import { readSettings, serializeSettings } from '#shared/settings.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import { getTokenCount, tokenFactor } from './scripts/tokenizers.js';
 import {
