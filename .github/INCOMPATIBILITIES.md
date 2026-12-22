@@ -6,6 +6,8 @@ The list covers what users and hosts notice: HTTP endpoints, slash commands and 
 
 ## HTTP endpoints
 
+Automatic login now keeps the query string when returning to the app, including OpenRouter callback parameters. As with manual login, the `noauto` flag is removed. Use `/login` without a query for a plain redirect to `/`.
+
 For a password-protected account, omitting the current password or sending `null` now gives the same response as a wrong password. Previously these requests returned HTTP 500. Supply `password` for `POST /api/users/login` and `POST /api/users/reset-settings` (403 on refusal), or for `POST /api/users/reset-step2` (400). For `POST /api/users/change-password`, non-admins supply `oldPassword` (403). Passwordless accounts and administrators changing passwords still work as before.
 
 OniTavern returns HTTP 400 for missing or wrongly typed request fields that SillyTavern tried to process. The JSON answer names the fields without their values, for example `{"error":"Invalid request: body.handle (expected string)"}`. Supply the named fields with the indicated types. Extra fields are still accepted. The server logs each distinct refusal once per run.
@@ -426,6 +428,8 @@ The remaining engine also fixes group `{{notChar}}` (everyone except the speaker
 - Office documents (`.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` and `.odp`) can no longer be attached to a message or added to the Data Bank, because only the Office server plugin could convert them to text; OniTavern now refuses them with a message. Save the document as PDF, HTML, Markdown or plain text first; those are still converted.
 
 ## Hosting
+
+- The optional interface preview uses `/next`. Forward `/next`, `/next/*` and `/_app/ui/*` to the same server. In a git checkout, install development dependencies with `npm ci`, run `npm run build:web` and restart the server. Without a build the preview returns HTTP 503 and the current interface remains available at `/`. Only the files under `/_app/ui/assets/` have immutable URLs. Let the browser revalidate the preview HTML, manifest and icons.
 
 - `./start.sh` and `Start.bat` run `npm install` once after this update. They skip it on later starts unless `package.json`, `package-lock.json`, npm's installed package list, the platform or the Node module ABI changes, or a direct dependency is missing. A failed install stops startup and retries on the next launch. To force a reinstall, remove `node_modules/.onitavern-install` before starting.
 

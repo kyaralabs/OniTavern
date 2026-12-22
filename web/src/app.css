@@ -1,19 +1,30 @@
 @import 'tailwindcss' source('./');
+@source '../index.html';
 
-@custom-variant short (@media (max-height: 32rem));
-@theme {
-    --color-ink: #14141d;
-    --color-paper: #fff6eb;
-    --color-peach: #ff9779;
-    --color-muted: #bbb8c8;
-    --font-display: Georgia, 'Times New Roman', serif;
+@theme inline {
+    --color-ink: var(--SmartThemeBodyColor);
+    --color-soft: var(--SmartThemeEmColor);
+    --color-accent: var(--SmartThemeQuoteColor);
+    --color-glass: var(--SmartThemeBlurTintColor);
+    --color-chat: var(--SmartThemeChatTintColor);
+    --color-edge: var(--SmartThemeBorderColor);
 }
 
 :root {
+    --SmartThemeBodyColor: #e8e7df;
+    --SmartThemeEmColor: #b9b8b8;
+    --SmartThemeQuoteColor: #ffb467;
+    --SmartThemeBlurTintColor: rgb(23 23 26 / 93%);
+    --SmartThemeChatTintColor: rgb(21 21 24 / 84%);
+    --SmartThemeBorderColor: rgb(222 221 210 / 14%);
+    --sheldWidth: 760px;
+    --fontScale: 1;
     color-scheme: dark;
-    background: var(--color-ink);
-    color: var(--color-paper);
-    font-family: system-ui, sans-serif;
+    background: #0e1013;
+    color: var(--SmartThemeBodyColor);
+    font:
+        calc(16px * var(--fontScale)) / 1.45 system-ui,
+        sans-serif;
 }
 
 body {
@@ -21,8 +32,8 @@ body {
 }
 
 :focus-visible {
-    outline: 2px solid var(--color-peach);
-    outline-offset: 4px;
+    outline: 2px solid var(--SmartThemeQuoteColor);
+    outline-offset: 1px;
 }
 
 button {

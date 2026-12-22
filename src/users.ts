@@ -819,8 +819,8 @@ export async function setUserDataMiddleware(c: Context, next: Next) {
         directories,
     };
 
-    // Touch the session if loading the home page
-    if (request.method === 'GET' && requestPath(request) === '/') {
+    // Both interfaces extend the session on a page load, never on HEAD or an asset request.
+    if (request.method === 'GET' && (c.req.path === '/' || c.req.path === '/next')) {
         request.session.touch = Date.now();
     }
 
@@ -834,9 +834,15 @@ export async function requireLoginMiddleware(c: Context, next: Next) {
 
 export async function loginPageMiddleware(c: Context, next: Next) {
     const request = c.env.incoming;
+    function home() {
+        const url = new URL(c.req.url);
+        if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
+        return redirect(c, (c.req.path === '/next/login' ? '/next' : '/') + url.search);
+    }
+
     if (!ENABLE_ACCOUNTS) {
         console.log('User accounts are disabled. Redirecting to index page.');
-        return redirect(c, '/');
+        return home();
     }
 
     try {
@@ -844,7 +850,7 @@ export async function loginPageMiddleware(c: Context, next: Next) {
         const autoLogin = await tryAutoLogin(request, basicAuthMode);
 
         if (autoLogin) {
-            return redirect(c, '/');
+            return home();
         }
     } catch (error) {
         console.error('Error during auto-login:', error);

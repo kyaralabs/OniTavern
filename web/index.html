@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#14141d" />
+        <meta name="theme-color" content="#17171a" />
         <link rel="icon" href="/src/oni.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
         <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
@@ -11,6 +11,20 @@
     </head>
     <body>
         <div id="app"></div>
+        <div id="load-error" class="p-4 text-center" hidden>
+            <p>The preview could not load.</p>
+            <button type="button" class="min-h-11 px-2 text-accent underline">Reload this page</button>
+            <a href="/" class="inline-flex min-h-11 items-center px-2 underline">Open current interface</a>
+        </div>
+        <script>
+            // A stale entry script cannot display the app's own recovery notice.
+            document.addEventListener('DOMContentLoaded', () => {
+                if (document.getElementById('app').hasChildNodes()) return;
+                const error = document.getElementById('load-error');
+                error.hidden = false;
+                error.querySelector('button').onclick = () => location.reload();
+            });
+        </script>
         <noscript>Enable JavaScript to open OniTavern.</noscript>
         <script type="module" src="/src/main.ts"></script>
     </body>
