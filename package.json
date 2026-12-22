@@ -8,6 +8,9 @@
     },
     "type": "module",
     "main": "server.js",
+    "imports": {
+        "#shared/*": "./shared/engine/*"
+    },
     "scripts": {
         "init": "node src/server-init.ts",
         "start": "node server.js",

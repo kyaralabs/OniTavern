@@ -30,7 +30,7 @@ import {
 import { commonEnumProviders } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { callGenericPopup, Popup, POPUP_TYPE } from '../../popup.js';
 import { debounce_timeout, MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../constants.js';
-import { migrateCaptionSource } from '../../removed-sources.js';
+import { migrateCaptionSource } from '#shared/removed-sources.js';
 import { t } from '../../i18n.js';
 export { MODULE_NAME };
 

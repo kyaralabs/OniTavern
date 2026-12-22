@@ -64,8 +64,8 @@ import {
     stringFormat,
     textValueMatcher,
 } from './utils.js';
-import { migratePromptFields } from './browser-settings.js';
-import { removeLogitBias } from './removed-sources.js';
+import { migratePromptFields } from '#shared/settings.js';
+import { removeLogitBias } from '#shared/removed-sources.js';
 import { trackPromptUsage } from './token-usage.js';
 import { messageTokens, requestTokens, inputBudget, retryBudget } from './tokenizers.js';
 import { isMobile } from './RossAscends-mods.js';

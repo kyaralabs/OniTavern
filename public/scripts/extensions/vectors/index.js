@@ -44,7 +44,7 @@ import { slashCommandReturnHelper } from '../../slash-commands/SlashCommandRetur
 import { downloadOllamaModel } from '../shared.js';
 import { removeReasoningFromString } from '../../reasoning.js';
 import { oai_settings } from '../../openai.js';
-import { migrateVectorsSource } from '../../removed-sources.js';
+import { migrateVectorsSource } from '#shared/removed-sources.js';
 import { callGenericPopup, POPUP_RESULT, POPUP_TYPE } from '../../popup.js';
 
 /**

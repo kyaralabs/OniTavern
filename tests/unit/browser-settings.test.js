@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readSettings, serializeSettings } from '../../public/scripts/browser-settings.js';
+import { readSettings, serializeSettings } from '#shared/settings.js';
 
 test('saving keeps unknown fields but does not restore deleted or migrated data', () => {
     const extra = { custom: [null, { name: '灯' }] };

@@ -55,6 +55,10 @@ export default defineConfig({
             env: { node: true },
         },
         {
+            files: ['shared/engine/**/*.js'],
+            globals: { structuredClone: 'readonly' },
+        },
+        {
             files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {

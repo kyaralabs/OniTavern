@@ -6,7 +6,7 @@ import {
     migrateTranslationSettings,
     migrateTtsProvider,
     migrateVectorsSource,
-} from '../../public/scripts/removed-sources.js';
+} from '#shared/removed-sources.js';
 
 test.each([
     ['None', false],

@@ -18,7 +18,7 @@ import {
     user_avatar,
 } from '../../../script.js';
 import { extension_settings, getContext, renderExtensionTemplateAsync, writeExtensionField } from '../../extensions.js';
-import { REMOVED_IMAGE_SOURCES } from '../../removed-apis.js';
+import { REMOVED_IMAGE_SOURCES } from '#shared/removed-apis.js';
 import { selected_group } from '../../group-chats.js';
 import {
     debounce,
