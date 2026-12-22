@@ -11,7 +11,7 @@ npm run test:web       # Svelte components in Chromium with Vitest browser mode
 npm run typecheck      # includes the tests: typecheck:tests must report no errors
 ```
 
-No server needs to be running: the tests start the ones they need, on data folders of their own under `tests/.cache/`.
+Playwright builds the Svelte interface once before starting workers so `/next` runs the production build. The tests start their own servers on isolated data folders.
 
 ## Kinds of tests
 

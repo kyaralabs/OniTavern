@@ -8,11 +8,51 @@ import { type Context, decodeParam, page, requestPath } from './routing.ts';
 
 const immutable = 'public, max-age=31536000, immutable';
 
-// A relative import resolves against its parent module, so one versioned directory
-// covers the whole graph. Keep the bytes we hashed: even a git pull while this
-// process is serving requests must not put new code under yesterday's URL.
-export function appAssets(root: string, bundle: LibBundle) {
+// A git pull or rebuild must not put different bytes under an open tab's asset URLs.
+function snapshot(root: string, patterns: string[], exclude?: string[]) {
     const files = new Map<string, Buffer>();
+    for (const name of fs.globSync(patterns, { cwd: root, exclude }).sort()) {
+        const file = path.join(root, name);
+        if (fs.lstatSync(file).isFile()) files.set(name.split(path.sep).join('/'), fs.readFileSync(file));
+    }
+    return files;
+}
+
+function serveAsset(c: Context, name: string, body: Buffer | undefined, cacheControl: string) {
+    if (!body) return c.notFound();
+    c.env.outgoing.setHeader('Cache-Control', cacheControl);
+    return page(c, body, mime.contentType(path.extname(name)) || 'application/octet-stream');
+}
+
+// Vite fingerprints the files in assets/ but copies the manifest and icons as-is.
+export function webAssets(root: string) {
+    const files = snapshot(root, ['index.html', 'manifest.webmanifest', 'icon-*.png', 'assets/*']);
+    const index = files.get('index.html');
+    files.delete('index.html');
+
+    return {
+        index(c: Context) {
+            c.env.outgoing.setHeader('Cache-Control', 'no-cache');
+            if (!index) {
+                return page(
+                    c,
+                    'The preview is unavailable. <a href="/">Open the current interface</a>.',
+                    'text/html; charset=UTF-8',
+                    503,
+                );
+            }
+            return page(c, index, 'text/html; charset=UTF-8');
+        },
+        asset(c: Context) {
+            const name = decodeParam(requestPath(c.env.incoming).slice('/_app/ui/'.length));
+            return serveAsset(c, name, files.get(name), name.startsWith('assets/') ? immutable : 'no-cache');
+        },
+    };
+}
+
+// A relative import resolves against its parent module, so one versioned directory
+// covers the whole graph.
+export function appAssets(root: string, bundle: LibBundle) {
     const hash = createHash('sha256').update(bundle.hash);
     const patterns = [
         '{index,login}.html',
@@ -23,13 +63,8 @@ export function appAssets(root: string, bundle: LibBundle) {
         'favicon.ico',
         'sounds/*',
     ];
-    const names = fs.globSync(patterns, { cwd: root, exclude: ['css/user.css', 'scripts/extensions/third-party/**'] });
-    for (const name of names.sort()) {
-        const file = path.join(root, name);
-        if (!fs.lstatSync(file).isFile()) continue;
-        const key = name.split(path.sep).join('/');
-        const body = fs.readFileSync(file);
-        files.set(key, body);
+    const files = snapshot(root, patterns, ['css/user.css', 'scripts/extensions/third-party/**']);
+    for (const [key, body] of files) {
         hash.update(JSON.stringify([key, body.length])).update(body);
     }
 
@@ -65,10 +100,7 @@ export function appAssets(root: string, bundle: LibBundle) {
             if (!url.startsWith(prefix)) return c.notFound();
             const name = url.slice(prefix.length);
             if (name === 'lib.js') return libraries(c, immutable);
-            const body = files.get(name);
-            if (!body) return c.notFound();
-            c.env.outgoing.setHeader('Cache-Control', immutable);
-            return page(c, body, mime.contentType(path.extname(name)) || 'application/octet-stream');
+            return serveAsset(c, name, files.get(name), immutable);
         },
     };
 }

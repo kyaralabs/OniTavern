@@ -7,6 +7,7 @@ ALL /user/files/* csrfSynchronisedProtection jsonParser urlencodedParser checkRe
 ALL /user/images/* csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 GET / csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
 GET /_app/* csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+GET /_app/ui/* csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 GET /api/extensions/discover csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest extensionsEnabledFeatureGuard
 GET /api/sprites/get csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 GET /api/users/me csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
@@ -16,10 +17,14 @@ GET /index.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequ
 GET /lib.js csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 GET /login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 GET /login.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+GET /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+GET /next/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+GET /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 GET /thumbnail/ csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 GET /version csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 HEAD / csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
 HEAD /_app/* csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+HEAD /_app/ui/* csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 HEAD /api/extensions/discover csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest extensionsEnabledFeatureGuard
 HEAD /api/sprites/get csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 HEAD /api/users/me csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
@@ -29,6 +34,9 @@ HEAD /index.html csrfSynchronisedProtection jsonParser urlencodedParser checkReq
 HEAD /lib.js csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 HEAD /login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 HEAD /login.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+HEAD /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+HEAD /next/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+HEAD /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 HEAD /thumbnail/ csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 HEAD /version csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 POST /api/anthropic/caption-image csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest

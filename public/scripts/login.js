@@ -183,23 +183,12 @@ function displayError(message) {
     $('#errorMessage').text(message);
 }
 
-/**
- * Redirects the user to the home page.
- * Preserves the query string.
- */
+/** Return to the interface that requested sign-in, keeping its query and fragment. */
 function redirectToHome() {
-    // Create a URL object based on the current location
-    const currentUrl = new URL(window.location.href);
-
-    // After a login there's no need to preserve the
-    // noauto parameter (if present)
-    currentUrl.searchParams.delete('noauto');
-
-    // Set the pathname to root and keep the updated query string
-    currentUrl.pathname = '/';
-
-    // Redirect to the new URL
-    window.location.href = currentUrl.toString();
+    const url = new URL(window.location.href);
+    url.pathname = url.pathname.toLowerCase().startsWith('/next/') ? '/next' : '/';
+    if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
+    window.location.href = url.toString();
 }
 
 /**

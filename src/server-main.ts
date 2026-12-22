@@ -36,7 +36,7 @@ import {
     migratePublicOverrides,
 } from './users.ts';
 
-import { appAssets } from './app-assets.ts';
+import { appAssets, webAssets } from './app-assets.ts';
 import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';
 import getWhitelistMiddleware from './middleware/whitelist.ts';
@@ -51,6 +51,7 @@ import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers
 import {
+    type Context,
     type NodeHandler,
     createRouter,
     decodeParam,
@@ -187,13 +188,13 @@ app.use(checkRequests(pages));
 
 const publicRoot = path.join(serverDirectory, 'public');
 let assets: ReturnType<typeof appAssets>;
-app.get('/', cacheBuster.middleware, (c) => {
-    const { incoming } = c.env;
-    if (shouldRedirectToLogin(incoming)) {
-        const query = incoming.url?.split('?')[1];
-        return redirect(c, query ? '/login?' + query : '/login');
+const preview = webAssets(path.join(serverDirectory, 'dist', 'web'));
+app.on('GET', ['/', '/next'], cacheBuster.middleware, (c) => {
+    const isPreview = c.req.path === '/next';
+    if (shouldRedirectToLogin(c.env.incoming)) {
+        return redirect(c, (isPreview ? '/next/login' : '/login') + new URL(c.req.url).search);
     }
-    return assets.index(c);
+    return isPreview ? preview.index(c) : assets.index(c);
 });
 
 // Decode before method selection, as a malformed callback used to fail even on POST.
@@ -202,22 +203,24 @@ app.use('/callback/:source?', async function decodeCallback(c, next) {
     c.set('source', decodeParam(encoded));
     await next();
 });
-app.get('/callback/:source?', (c) => {
-    const source = c.get('source');
-    const query = c.env.incoming.url?.split('?')[1];
+function callback(c: Context, home: string, source?: string) {
+    const query = new URL(c.req.url).search.slice(1);
     const search = new URLSearchParams();
     if (source) search.set('source', source);
     if (query) search.set('query', query);
-    return redirect(c, '/?' + search, 307);
-});
+    return redirect(c, home + '?' + search, 307);
+}
+app.get('/callback/:source?', (c) => callback(c, '/', c.get('source')));
+app.get('/next/callback/openrouter', (c) => callback(c, '/next', 'openrouter'));
 
 // Host login page
-app.get('/login', loginPageMiddleware, (c) => assets.login(c));
+app.on('GET', ['/login', '/next/login'], loginPageMiddleware, (c) => assets.login(c));
 
 // Keep unversioned static URLs available, including the bundled libraries.
 app.get('/index.html', (c) => assets.index(c));
 app.get('/login.html', (c) => assets.login(c));
 app.get('/lib.js', (c) => assets.lib(c));
+app.get('/_app/ui/*', (c) => preview.asset(c));
 app.get('/_app/*', (c) => assets.asset(c));
 app.use(userCssMiddleware);
 app.use(nodeMiddleware(serveStatic(publicRoot)));
