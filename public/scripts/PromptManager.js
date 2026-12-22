@@ -5,7 +5,8 @@ import { DOMPurify } from '../lib.js';
 import { getMaxPromptTokens, event_types, eventSource, is_send_press, substituteParams } from '../script.js';
 import { is_group_generating } from './group-chats.js';
 import { Message } from './openai.js';
-import { CompletionPrompts, DEFAULT_ORDER, INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
+import { chatCompletionDefaultPrompts, promptManagerDefaultPromptOrder } from '#shared/prompt-defaults.js';
+import { CompletionPrompts, DEFAULT_ORDER, INJECTION_POSITION, Prompt } from '#shared/chat-completion-prompts.js';
 import { power_user } from './power-user.js';
 import { debounce, waitUntilCondition, escapeHtml, uuidv4 } from './utils.js';
 import { debounce_timeout } from './constants.js';
@@ -13,6 +14,8 @@ import { renderTemplateAsync } from './templates.js';
 import { Popup } from './popup.js';
 import { t } from './i18n.js';
 import { isMobile } from './RossAscends-mods.js';
+
+/** @typedef {import('#shared/chat-completion-prompts.js').PromptDefinition} PromptDefinition */
 
 function debouncePromise(func, delay) {
     let timeoutId;
@@ -31,7 +34,7 @@ function debouncePromise(func, delay) {
 
 const DEFAULT_DEPTH = 4;
 
-class PromptManager extends CompletionPrompts {
+export class PromptManager extends CompletionPrompts {
     get promptSources() {
         return {
             charDescription: t`Character Description`,
@@ -704,7 +707,7 @@ class PromptManager extends CompletionPrompts {
     /**
      * Find a prompt by its identifier and update it with the provided object.
      * @param {string} identifier - The identifier of the prompt.
-     * @param {Prompt} updatePrompt - An object with properties to be updated in the prompt.
+     * @param {Partial<Prompt>} updatePrompt - An object with properties to be updated in the prompt.
      * @returns {void}
      */
     updatePromptByIdentifier(identifier, updatePrompt) {
@@ -726,7 +729,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Add a prompt to the current character's prompt list.
-     * @param {Prompt} prompt - The prompt to be added.
+     * @param {PromptDefinition} prompt - The prompt to be added.
      * @param {object} character - The character whose prompt list will be updated.
      * @returns {void}
      */
@@ -739,7 +742,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Remove a prompt from the current character's prompt list.
-     * @param {Prompt} prompt - The prompt to be removed.
+     * @param {PromptDefinition} prompt - The prompt to be removed.
      * @param {object} character - The character whose prompt list will be updated.
      * @returns {void}
      */
@@ -842,7 +845,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Check whether a prompt can be inspected.
-     * @param {Prompt} prompt - The prompt to check.
+     * @param {PromptDefinition} prompt - The prompt to check.
      * @returns {boolean} True if the prompt is a marker, false otherwise.
      */
     isPromptInspectionAllowed(prompt) {
@@ -851,7 +854,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Check whether a prompt can be deleted. System prompts cannot be deleted.
-     * @param {Prompt} prompt - The prompt to check.
+     * @param {PromptDefinition} prompt - The prompt to check.
      * @returns {boolean} True if the prompt can be deleted, false otherwise.
      */
     isPromptDeletionAllowed(prompt) {
@@ -860,7 +863,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Check whether a prompt can be edited.
-     * @param {Prompt} prompt - The prompt to check.
+     * @param {PromptDefinition} prompt - The prompt to check.
      * @returns {boolean} True if the prompt can be edited, false otherwise.
      */
     isPromptEditAllowed(prompt) {
@@ -877,7 +880,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Check whether a prompt can be toggled on or off.
-     * @param {Prompt} prompt - The prompt to check.
+     * @param {PromptDefinition} prompt - The prompt to check.
      * @returns {boolean} True if the prompt can be deleted, false otherwise.
      */
     isPromptToggleAllowed(prompt) {
@@ -967,7 +970,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Get the prompts for a specific character. Can be filtered to only include enabled prompts.
-     * @returns {Prompt[]} The prompts for the character.
+     * @returns {PromptDefinition[]} The prompts for the character.
      * @param character
      * @param onlyEnabled
      */
@@ -985,7 +988,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Set the prompts for the manager.
-     * @param {Partial<Prompt>[]} prompts - The prompts to be set.
+     * @param {PromptDefinition[]} prompts - The prompts to be set.
      * @returns {void}
      */
     setPrompts(prompts) {
@@ -1058,7 +1061,7 @@ class PromptManager extends CompletionPrompts {
     /**
      * Updates the quick edit textarea for a specific prompt.
      * @param {string} identifier - The identifier of the prompt.
-     * @param {Prompt} prompt - The updated prompt object.
+     * @param {PromptDefinition} prompt - The updated prompt object.
      * @returns {string} The ID of the updated textarea element.
      */
     updateQuickEdit(identifier, prompt) {
@@ -1177,7 +1180,7 @@ class PromptManager extends CompletionPrompts {
 
     /**
      * Loads a given prompt into the inspect form
-     * @param {import('./chat-completion-messages.js').MessageCollection} messages - Prompt object with properties 'name', 'role', 'content', and 'system_prompt'
+     * @param {import('#shared/chat-completion-messages.js').MessageCollection | InstanceType<typeof Message>} messages
      */
     loadMessagesIntoInspectForm(messages) {
         if (!messages) return;
@@ -1721,144 +1724,3 @@ class PromptManager extends CompletionPrompts {
         }
     }
 }
-
-const chatCompletionDefaultPrompts = {
-    prompts: [
-        {
-            name: 'Main Prompt',
-            system_prompt: true,
-            role: 'system',
-            content: "Write {{char}}'s next reply in a fictional chat between {{charIfNotGroup}} and {{user}}.",
-            identifier: 'main',
-        },
-        {
-            name: 'Auxiliary Prompt',
-            system_prompt: true,
-            role: 'system',
-            content: '',
-            identifier: 'nsfw',
-        },
-        {
-            identifier: 'dialogueExamples',
-            name: 'Chat Examples',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            name: 'Post-History Instructions',
-            system_prompt: true,
-            role: 'system',
-            content: '',
-            identifier: 'jailbreak',
-        },
-        {
-            identifier: 'chatHistory',
-            name: 'Chat History',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'worldInfoAfter',
-            name: 'World Info (after)',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'worldInfoBefore',
-            name: 'World Info (before)',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'enhanceDefinitions',
-            role: 'system',
-            name: 'Enhance Definitions',
-            content:
-                "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.",
-            system_prompt: true,
-            marker: false,
-        },
-        {
-            identifier: 'charDescription',
-            name: 'Char Description',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'charPersonality',
-            name: 'Char Personality',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'scenario',
-            name: 'Scenario',
-            system_prompt: true,
-            marker: true,
-        },
-        {
-            identifier: 'personaDescription',
-            name: 'Persona Description',
-            system_prompt: true,
-            marker: true,
-        },
-    ],
-};
-
-const promptManagerDefaultPromptOrders = {
-    prompt_order: [],
-};
-
-const promptManagerDefaultPromptOrder = [
-    {
-        identifier: 'main',
-        enabled: true,
-    },
-    {
-        identifier: 'worldInfoBefore',
-        enabled: true,
-    },
-    {
-        identifier: 'personaDescription',
-        enabled: true,
-    },
-    {
-        identifier: 'charDescription',
-        enabled: true,
-    },
-    {
-        identifier: 'charPersonality',
-        enabled: true,
-    },
-    {
-        identifier: 'scenario',
-        enabled: true,
-    },
-    {
-        identifier: 'enhanceDefinitions',
-        enabled: false,
-    },
-    {
-        identifier: 'nsfw',
-        enabled: true,
-    },
-    {
-        identifier: 'worldInfoAfter',
-        enabled: true,
-    },
-    {
-        identifier: 'dialogueExamples',
-        enabled: true,
-    },
-    {
-        identifier: 'chatHistory',
-        enabled: true,
-    },
-    {
-        identifier: 'jailbreak',
-        enabled: true,
-    },
-];
-
-export { INJECTION_POSITION, PromptCollection } from './chat-completion-prompts.js';
-export { PromptManager, chatCompletionDefaultPrompts, promptManagerDefaultPromptOrders, Prompt };

@@ -4,11 +4,41 @@ import {
     extension_prompt_types,
     MEDIA_DISPLAY,
     MEDIA_TYPE,
-} from './constants.js';
+} from './prompt-constants.js';
 import { character_names_behavior } from './chat-completion-history.js';
 import { INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
 
 /** @typedef {import('./chat-completion-messages.js').ChatCompletion} ChatCompletion */
+
+/**
+ * @typedef {import('./chat-completion-history.js').MediaAttachment} MediaAttachment
+ * @typedef {import('./chat-completion-history.js').ExampleMessage} ExampleMessage
+ * @typedef {ReturnType<typeof import('./chat-completion-history.js').formatChatHistory>[number]} FormattedMessage
+ * @typedef {Partial<FormattedMessage> & {role: string, content: string, injected?: boolean}} HistoryMessage
+ * @typedef {Record<string, {value: string, position: number, role: number, filter?: () => boolean|Promise<boolean>}>} ExtensionPrompts
+ */
+
+/**
+ * @typedef {object} ChatCompletionSettings
+ * @property {string} chat_completion_source
+ * @property {string} openrouter_model
+ * @property {string} tool_reasoning_mode
+ * @property {boolean} show_thoughts
+ * @property {string} wi_format
+ * @property {string} new_chat_prompt
+ * @property {string} new_group_chat_prompt
+ * @property {string} new_example_chat_prompt
+ * @property {string} group_nudge_prompt
+ * @property {string} continue_nudge_prompt
+ * @property {boolean} continue_prefill
+ * @property {string} assistant_prefill
+ * @property {string} impersonation_prompt
+ * @property {string} send_if_empty
+ * @property {string} scenario_format
+ * @property {string} personality_format
+ * @property {number} names_behavior
+ * @property {boolean} squash_system_messages
+ */
 
 /**
  * @typedef {object} CompletionInputs
@@ -28,10 +58,10 @@ import { INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
  * @property {() => boolean} isAudioInliningSupported
  * @property {{isToolCallingSupported: () => boolean, canPerformToolCalls: (type: string) => boolean, registerFunctionToolsOpenAI: (data: object) => Promise<void>}} toolManager
  * @property {() => number} requestTokens
- * @property {(message: object) => number} messageTokens
- * @property {(error: Error, completion: ChatCompletion, dryRun: boolean) => void} onError
+ * @property {(message: import('./tokenizers.js').TokenMessage) => number} messageTokens
+ * @property {(error: unknown, completion: ChatCompletion, dryRun: boolean) => void} onError
  * @property {() => void} render
- * @property {(data: {chat: object[], dryRun: boolean}) => Promise<unknown>} onPromptReady
+ * @property {(data: {chat: ReturnType<ChatCompletion['getChat']>, dryRun: boolean}) => Promise<unknown>} onPromptReady
  * @property {(count: number) => void} setMessageCount
  */
 
@@ -88,6 +118,12 @@ export function isReasoningSignatureSupported(settings) {
     return isGoogle || isOpenRouterGemini;
 }
 
+/**
+ * @param {string} value
+ * @param {Pick<ChatCompletionSettings, 'wi_format'>} settings
+ * @param {CompletionInputs['stringFormat']} stringFormat
+ * @param {string|null} [wiFormat]
+ */
 export function formatWorldInfo(value, settings, stringFormat, wiFormat = null) {
     if (!value) {
         return '';
@@ -106,14 +142,15 @@ export function formatWorldInfo(value, settings, stringFormat, wiFormat = null) 
  * This function populates the injections in the conversation.
  *
  * @param {Prompt[]} prompts - Array containing injection prompts.
- * @param {Object[]} messages - Array containing all messages.
+ * @param {HistoryMessage[]} messages - Array containing all messages.
  * @param {CompletionInputs} inputs
- * @returns {Promise<Object[]>} - Array containing all messages with injections.
+ * @returns {Promise<HistoryMessage[]>} - Array containing all messages with injections.
  */
 async function injectPrompts(prompts, messages, inputs) {
     const { getExtensionPromptMaxDepth, getExtensionPrompt } = inputs;
     let totalInsertedMessages = 0;
 
+    /** @type {Record<string, number>} */
     const roleTypes = {
         system: extension_prompt_roles.SYSTEM,
         user: extension_prompt_roles.USER,
@@ -131,6 +168,7 @@ async function injectPrompts(prompts, messages, inputs) {
 
         // Group prompts by priority
         const extensionPromptsOrder = '100';
+        /** @type {Record<string, Prompt[]>} */
         const orderGroups = {
             [extensionPromptsOrder]: [],
         };
@@ -185,12 +223,12 @@ async function injectPrompts(prompts, messages, inputs) {
 /**
  * Populates the chat history of the conversation.
  * @param {CompletionInputs} inputs
- * @param {object[]} messages - Array containing all messages.
+ * @param {HistoryMessage[]} messages - Array containing all messages.
  * @param {import('./chat-completion-prompts.js').PromptCollection} prompts - Map object containing all prompts where the key is the prompt identifier and the value is the prompt object.
  * @param {ChatCompletion} chatCompletion - An instance of ChatCompletion class that will be populated with the prompts.
- * @param type
- * @param cyclePrompt
- * @param {object[]} messageExamples
+ * @param {string|null} [type]
+ * @param {string|null} [cyclePrompt]
+ * @param {ExampleMessage[][]} messageExamples
  */
 async function populateChatHistory(
     inputs,
@@ -227,9 +265,10 @@ async function populateChatHistory(
 
     // Reserve budget for group nudge
     let groupNudgeMessage = null;
+    /** @type {(string|null)[]} */
     const noGroupNudgeTypes = ['impersonate'];
     if (inputs.selectedGroup && prompts.has('groupNudge') && !noGroupNudgeTypes.includes(type)) {
-        groupNudgeMessage = Message.fromPrompt(prompts.get('groupNudge'));
+        groupNudgeMessage = Message.fromPrompt(/** @type {Prompt} */ (prompts.get('groupNudge')));
         chatCompletion.reserveBudget(groupNudgeMessage);
     }
 
@@ -328,7 +367,7 @@ async function populateChatHistory(
                 }
             }
             if (chatPrompt.mediaDisplay === MEDIA_DISPLAY.GALLERY) {
-                const media = chatPrompt.media[chatPrompt.mediaIndex];
+                const media = chatPrompt.media[/** @type {number} */ (chatPrompt.mediaIndex)];
                 await inlineMediaAttachment(media);
             }
         }
@@ -378,7 +417,7 @@ async function populateChatHistory(
                     }
                 }
             }
-            /** @type {import('./tool-calling.js').ToolInvocation[]} */
+            /** @type {import('./chat-completion-messages.js').ToolInvocation[]} */
             const invocations = chatPrompt.invocations.map((invocation) => {
                 const clone = structuredClone(invocation);
                 if (!reasoningIsEligible) {
@@ -444,7 +483,7 @@ async function populateChatHistory(
  * @param {CompletionInputs} inputs
  * @param {import('./chat-completion-prompts.js').PromptCollection} prompts - Map object containing all prompts where the key is the prompt identifier and the value is the prompt object.
  * @param {ChatCompletion} chatCompletion - An instance of ChatCompletion class that will be populated with the prompts.
- * @param {Object[]} messageExamples - Array containing all message examples.
+ * @param {ExampleMessage[][]} messageExamples - Array containing all message examples.
  */
 function populateDialogueExamples(inputs, prompts, chatCompletion, messageExamples) {
     const { settings, substituteParams } = inputs;
@@ -528,8 +567,8 @@ export function getPromptRole(role) {
  * @param {string} options.quietImage - Image prompt for extensions
  * @param {string} options.type - The type of the chat, can be 'impersonate'.
  * @param {string} options.cyclePrompt - The last prompt in the conversation.
- * @param {object[]} options.messages - Array containing all messages.
- * @param {object[]} options.messageExamples - Array containing all message examples.
+ * @param {HistoryMessage[]} options.messages - Array containing all messages.
+ * @param {ExampleMessage[][]} options.messageExamples - Array containing all message examples.
  * @returns {Promise<void>}
  */
 async function populateChatCompletion(
@@ -549,6 +588,7 @@ async function populateChatCompletion(
     } = inputs;
     const { Message, MessageCollection } = inputs.messageTypes;
     // Helper function for preparing a prompt, that already exists within the prompt collection, for completion
+    /** @param {string} source */
     const addToChatCompletion = (source) => {
         // We need the prompts array to determine a position for the source.
         if (false === prompts.has(source)) return;
@@ -558,7 +598,7 @@ async function populateChatCompletion(
             return;
         }
 
-        const prompt = prompts.get(source);
+        const prompt = /** @type {Prompt} */ (prompts.get(source));
 
         if (prompt.injection_position === INJECTION_POSITION.ABSOLUTE) {
             promptManager.log(`Skipping prompt ${source} because it is an absolute prompt`);
@@ -586,12 +626,12 @@ async function populateChatCompletion(
     chatCompletion.setOverriddenPrompts(prompts.overriddenPrompts);
     const controlPrompts = new MessageCollection('controlPrompts');
 
-    const impersonateMessage = Message.fromPrompt(prompts.get('impersonate')) ?? null;
+    const impersonateMessage = Message.fromPrompt(/** @type {Prompt} */ (prompts.get('impersonate'))) ?? null;
     if (type === 'impersonate') controlPrompts.add(impersonateMessage);
 
     // Add quiet prompt to control prompts
     // This should always be last, even in control prompts. Add all further control prompts BEFORE this prompt
-    const quietPromptMessage = Message.fromPrompt(prompts.get('quietPrompt')) ?? null;
+    const quietPromptMessage = Message.fromPrompt(/** @type {Prompt} */ (prompts.get('quietPrompt'))) ?? null;
     if (quietPromptMessage && quietPromptMessage.content) {
         if (isImageInliningSupported() && quietImage) {
             await quietPromptMessage.addImage(quietImage);
@@ -606,7 +646,7 @@ async function populateChatCompletion(
     const systemPrompts = ['nsfw', 'jailbreak'];
     const userRelativePrompts = prompts.collection
         .filter((prompt) => false === prompt.system_prompt && prompt.injection_position !== INJECTION_POSITION.ABSOLUTE)
-        .map((prompt) => prompt.identifier);
+        .map((prompt) => /** @type {string} */ (prompt.identifier));
     const absolutePrompts = prompts.collection.filter(
         (prompt) => prompt.injection_position === INJECTION_POSITION.ABSOLUTE,
     );
@@ -647,7 +687,7 @@ async function populateChatCompletion(
     // Known relative extension prompts
     for (const key of knownPrompts) {
         if (prompts.has(key)) {
-            const prompt = prompts.get(key);
+            const prompt = /** @type {Prompt} */ (prompts.get(key));
             if (prompt.position) {
                 injectToMain(prompt, prompt.position);
             }
@@ -656,7 +696,7 @@ async function populateChatCompletion(
 
     // Other relative extension prompts
     for (const prompt of prompts.collection.filter((p) => p.extension && p.position)) {
-        injectToMain(prompt, prompt.position);
+        injectToMain(prompt, /** @type {string|number} */ (prompt.position));
     }
 
     // Pre-allocation of tokens for tool data
@@ -669,7 +709,7 @@ async function populateChatCompletion(
     // Displace the message to be continued from its original position before performing in-chat injections
     // In case if it is an assistant message, we want to prepend the users assistant prefill on the message
     if (type === 'continue' && settings.continue_prefill && messages.length) {
-        const chatMessage = messages.shift();
+        const chatMessage = /** @type {HistoryMessage} */ (messages.shift());
         const isAssistantRole = chatMessage.role === 'assistant';
         const supportsAssistantPrefill = settings.chat_completion_source === chat_completion_sources.CLAUDE;
         const namesInCompletion = settings.names_behavior === character_names_behavior.COMPLETION;
@@ -702,11 +742,11 @@ async function populateChatCompletion(
  * @param {string} options.charDescription - Description of the character.
  * @param {string} options.quietPrompt - The quiet prompt to be used in the conversation.
  * @param {string} options.bias - The bias to be added in the conversation.
- * @param {Object} options.extensionPrompts - An object containing additional prompts.
+ * @param {ExtensionPrompts} options.extensionPrompts - An object containing additional prompts.
  * @param {string} options.systemPromptOverride - Character card override of the main prompt
  * @param {string} options.jailbreakPromptOverride - Character card override of the PHI
  * @param {string} options.type - The type of generation that triggered the prompt
- * @returns {Promise<Object>} prompts - The prepared and merged system and user-defined prompts.
+ * @returns {Promise<import('./chat-completion-prompts.js').PromptCollection>} prompts - The prepared and merged system and user-defined prompts.
  */
 async function preparePromptsForChatCompletion(
     inputs,
@@ -735,6 +775,7 @@ async function preparePromptsForChatCompletion(
     const impersonationPrompt = settings.impersonation_prompt ? substituteParams(settings.impersonation_prompt) : '';
 
     // Create entries for system prompts
+    /** @type {import('./chat-completion-prompts.js').PromptDefinition[]} */
     const systemPrompts = [
         // Ordered prompts for which a marker should exist
         {
@@ -824,8 +865,7 @@ async function preparePromptsForChatCompletion(
             if (![extension_prompt_types.BEFORE_PROMPT, extension_prompt_types.IN_PROMPT].includes(prompt.position))
                 continue;
 
-            const hasFilter = typeof prompt.filter === 'function';
-            if (hasFilter && !(await prompt.filter())) continue;
+            if (typeof prompt.filter === 'function' && !(await prompt.filter())) continue;
 
             systemPrompts.push({
                 identifier: key.replace(/\W/g, '_'),
@@ -908,12 +948,12 @@ async function preparePromptsForChatCompletion(
  * @param {string} content.cyclePrompt - The last prompt used for chat message continuation.
  * @param {string} content.systemPromptOverride - The system prompt override.
  * @param {string} content.jailbreakPromptOverride - The jailbreak prompt override.
- * @param {object} content.extensionPrompts - Additional prompts keyed by extension.
- * @param {object[]} content.messages - An array of messages to be used as chat history.
- * @param {object[][]} content.messageExamples - Blocks of example messages.
+ * @param {ExtensionPrompts} content.extensionPrompts - Additional prompts keyed by extension.
+ * @param {HistoryMessage[]} content.messages - An array of messages to be used as chat history.
+ * @param {ExampleMessage[][]} content.messageExamples - Blocks of example messages.
  * @param {boolean} dryRun - Whether to calculate a preview.
  * @param {CompletionInputs} inputs Live settings, prompt order, message constructors and generation callbacks.
- * @returns {Promise<[any[], object | false]>} Prepared chat and counts by prompt.
+ * @returns {Promise<[ReturnType<ChatCompletion['getChat']>, Record<string, number>] | [null, false]>} Prepared chat and counts by prompt.
  */
 export async function buildChatCompletion(
     {

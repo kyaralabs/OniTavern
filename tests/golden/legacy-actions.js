@@ -1,7 +1,7 @@
 import { expect, openApp } from '../util/e2e-fixtures.js';
 import { prepareGoldenPage } from './golden-utils.js';
 
-export { sendMessage } from '../journeys/journey-utils.js';
+export { chooseOption, sendMessage } from '../journeys/journey-utils.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -57,6 +57,22 @@ export async function openChat(page, target) {
             await setUserAvatar(persona, { toastPersonaNameChange: false });
         }
     }, target);
+}
+
+/**
+ * @param {Page} page
+ * @param {number} id
+ * @param {string[]} urls
+ */
+export async function attachImages(page, id, urls) {
+    await page.evaluate(
+        ({ id, urls }) => {
+            const { extra } = window['SillyTavern'].getContext().chat[id];
+            extra.media_display = 'list';
+            extra.media = urls.map((url) => ({ type: 'image', url }));
+        },
+        { id, urls },
+    );
 }
 
 /** @param {Page} page */

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
-import { buildChatCompletion } from '../../public/scripts/chat-completion.js';
-import { formatChatExamples } from '../../public/scripts/chat-completion-history.js';
-import { createChatCompletionTypes } from '../../public/scripts/chat-completion-messages.js';
-import { CompletionPrompts } from '../../public/scripts/chat-completion-prompts.js';
+import { buildChatCompletion } from '#shared/chat-completion.js';
+import { formatChatExamples, formatChatHistory } from '#shared/chat-completion-history.js';
+import { IGNORE_SYMBOL } from '#shared/prompt-constants.js';
+import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
+import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
 
 const system = (content, extra = {}) => ({ role: 'system', content, ...extra });
 const user = (content, extra = {}) => ({ role: 'user', content, ...extra });
@@ -77,8 +78,8 @@ async function build(options) {
         getBase64Async: undefined,
         createThumbnail: undefined,
         getImageSizeFromDataURL: undefined,
-        getAudioDurationFromDataURL: undefined,
-        getVideoDurationFromDataURL: undefined,
+        getAudioDurationFromDataURL: async () => 1,
+        getVideoDurationFromDataURL: async () => 1,
     });
     const promptManager = new CompletionPrompts(settings, { id: 100001 }, substituteParams);
     // Construction splices and reverses the history in place.
@@ -105,8 +106,8 @@ async function build(options) {
             return options.inject?.(depth, role) ?? '';
         },
         isImageInliningSupported: () => true,
-        isVideoInliningSupported: () => false,
-        isAudioInliningSupported: () => false,
+        isVideoInliningSupported: () => true,
+        isAudioInliningSupported: () => true,
         toolManager: {
             isToolCallingSupported: () => true,
             canPerformToolCalls: () => false,
@@ -127,6 +128,7 @@ async function build(options) {
             count = value;
         },
     });
+    if (counts === false) throw new Error('Expected prompt counts for the active character');
     return { chat, counts, count, calls, promptParts, overridden: promptManager.overriddenPrompts };
 }
 
@@ -337,23 +339,75 @@ test('inspection sees unsquashed sections and named examples stay separate', asy
     expect(dry.chat).toStrictEqual([main, system('Card'), ...live.chat.slice(1)]);
 });
 
-test('selected gallery image and model signatures survive Google history and tool calls', async () => {
-    const messages = [
-        assistant('', { invocations: [invocation] }),
-        assistant('Found', { signature: 'thought' }),
-        user('Look', { mediaDisplay: 'gallery', mediaIndex: 1, media: [{ url: 'unused' }, { url: picture }] }),
+test('group history keeps ignored slots and strips tool signatures only on a model mismatch', () => {
+    const extra = { api: 'vertexai', model: 'gemini', reasoning_signature: 'thought', tool_invocations: [invocation] };
+    const messages = formatChatHistory(
+        [
+            { name: 'Mira', mes: 'First\r\nline', extra },
+            { name: 'Ivy', mes: 'Hidden', extra: { [IGNORE_SYMBOL]: true } },
+            { name: 'Vela', mes: 'Next', extra },
+            { name: 'Mira', mes: 'Last', extra: { ...extra, model: 'other' } },
+        ],
+        {
+            settings: { chat_completion_source: 'vertexai', names_behavior: 0 },
+            name1: 'Ivy',
+            name2: 'Mira',
+            narrator: 'narrator',
+            selectedGroup: 'crew',
+            getChatCompletionModel: () => 'gemini',
+            getMediaDisplay: () => 'list',
+            getMediaIndex: () => 0,
+        },
+    );
+    expect(messages[3]).toMatchObject({ content: 'Mira: First\nline', signature: 'thought' });
+    expect(2 in messages).toBe(false);
+    expect(messages[1]).toMatchObject({ signature: null, invocations: [invocation] });
+    expect(messages[0].invocations[0]).not.toHaveProperty('signature');
+    expect(invocation.signature).toBe('token');
+});
+
+test('inline audio and video follow the text in attachment order', async () => {
+    const audio = 'data:audio/wav;base64,ABCD';
+    const video = 'data:video/mp4;base64,ABCD';
+    const media = [
+        { type: 'audio', url: audio },
+        { type: 'video', url: video },
     ];
-    const { chat, count } = await build({ content: { messages }, settings: { chat_completion_source: 'makersuite' } });
+    const { chat } = await build({ content: { messages: [user('Look', { mediaDisplay: 'list', media })] } });
     expect(chat).toStrictEqual([
         main,
         start,
-        user([{ type: 'text', text: 'Look' }, imagePart]),
-        assistant('Found', { signature: 'thought' }),
-        assistant(undefined, { tool_calls: [{ ...toolCall, signature: 'token' }] }),
-        toolResult,
+        user([
+            { type: 'text', text: 'Look' },
+            { type: 'audio_url', audio_url: { url: audio } },
+            { type: 'video_url', video_url: { url: video, detail: 'low' } },
+        ]),
     ]);
-    expect(count).toBe(3);
 });
+
+test.each(['makersuite', 'vertexai', 'openrouter'])(
+    'selected gallery image and Gemini signatures survive %s history and tool calls',
+    async (source) => {
+        const messages = [
+            assistant('', { invocations: [invocation] }),
+            assistant('Found', { signature: 'thought' }),
+            user('Look', { mediaDisplay: 'gallery', mediaIndex: 1, media: [{ url: 'unused' }, { url: picture }] }),
+        ];
+        const { chat, count } = await build({
+            content: { messages },
+            settings: { chat_completion_source: source, openrouter_model: 'google/gemini-3-pro' },
+        });
+        expect(chat).toStrictEqual([
+            main,
+            start,
+            user([{ type: 'text', text: 'Look' }, imagePart]),
+            assistant('Found', { signature: 'thought' }),
+            assistant(undefined, { tool_calls: [{ ...toolCall, signature: 'token' }] }),
+            toolResult,
+        ]);
+        expect(count).toBe(3);
+    },
+);
 
 test('tool reasoning falls back to assistant text in the active chain, excluding signatures', async () => {
     const messages = [
@@ -370,6 +424,28 @@ test('tool reasoning falls back to assistant text in the active chain, excluding
         start,
         hello,
         assistant('Found'),
+        assistant(undefined, { tool_calls: [toolCall], reasoning: 'thinking' }),
+        toolResult,
+    ]);
+});
+
+test('OpenRouter can forward reasoning across an intervening reply since the last user', async () => {
+    const messages = [
+        assistant('', { invocations: [invocation] }),
+        assistant('Next'),
+        assistant('Found', { reasoning: 'thinking' }),
+        hello,
+    ];
+    const { chat } = await build({
+        settings: { chat_completion_source: 'openrouter', tool_reasoning_mode: 'since_last_user' },
+        content: { messages },
+    });
+    expect(chat).toStrictEqual([
+        main,
+        start,
+        hello,
+        assistant('Found'),
+        assistant('Next'),
         assistant(undefined, { tool_calls: [toolCall], reasoning: 'thinking' }),
         toolResult,
     ]);
