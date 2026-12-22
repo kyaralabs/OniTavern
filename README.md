@@ -6,8 +6,6 @@
 
 A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a cleaner UI and less legacy, built to be easy to host.
 
-Kohaku, the mascot, and the rest of the project's art and 3D models live in [onitavern-assets](https://github.com/kyaralabs/onitavern-assets).
-
 > [!NOTE]
 > OniTavern works today, but it is still a work in progress. It is based on SillyTavern 1.19.1 with selected fixes, data formats and provider updates through 1.20.1. More legacy features will be removed over time. Check the incompatibilities below before you switch from SillyTavern.
 
@@ -79,3 +77,5 @@ AGPL-3.0, the same as SillyTavern. See [LICENSE](LICENSE).
 - Icon theme by Font Awesome <https://fontawesome.com> (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
 - Default content by @OtisAlejandro (Seraphina character and lorebook) and @kallmeflocc (10K Discord Users Celebratory Background)
 - Docker guide by [@mrguymiah](https://github.com/mrguymiah) and [@Bronya-Rand](https://github.com/Bronya-Rand)
+
+Kohaku, the mascot, and the rest of the project's art and 3D models live in [onitavern-assets](https://github.com/kyaralabs/onitavern-assets).
