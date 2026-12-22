@@ -1,6 +1,7 @@
 # --- Git & CI ---
 .git
 .gitignore
+/.github
 
 # --- Docker ---
 /Dockerfile
