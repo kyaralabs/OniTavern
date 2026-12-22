@@ -91,11 +91,13 @@ import {
     chat_completion_sources,
     MINIMAX_ENDPOINT,
     oai_settings,
+    retiredSourceNotice,
     POLLINATIONS_ENDPOINT,
     promptManager,
     SILICONFLOW_ENDPOINT,
     ZAI_ENDPOINT,
 } from './openai.js';
+import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { matchModel, selectedModel } from './chat-completion-models.js';
 import { user_avatar } from './personas.js';
 import {
@@ -215,12 +217,7 @@ function setupConnectAPIMap() {
 
     // Fill connections map from chat_completion_sources
     for (const chatCompletionSource of Object.values(chat_completion_sources)) {
-        // A disabled source has no option. Claiming success would apply its profile to the previous API.
-        if (
-            result[chatCompletionSource] ||
-            !document.querySelector(`#chat_completion_source option[value="${chatCompletionSource}"]`)
-        )
-            continue;
+        if (result[chatCompletionSource]) continue;
         result[chatCompletionSource] = {
             selected: 'openai',
             button: '#api_button_openai',
@@ -249,13 +246,14 @@ export function initDefaultSlashCommands() {
                         return key;
                     }
 
-                    console.error('FIXME: The current API is not in the API map');
                     return '';
                 }
 
                 const apiConfig = CONNECT_API_MAP[text?.toString()?.toLowerCase() ?? ''];
                 if (!apiConfig) {
-                    toastr.error(t`Error: ${text} is not a valid API`);
+                    toastr.error(
+                        isRetiredChatSource(text) ? retiredSourceNotice : t`Error: ${text} is not a valid API`,
+                    );
                     return '';
                 }
 

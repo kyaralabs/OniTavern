@@ -1,3 +1,4 @@
+import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import * as z from 'zod/mini';
@@ -21,6 +22,7 @@ export class Connection {
 
     ready = $derived(!!this.#settings);
     active = $derived(this.#original?.chat_completion_source === 'custom');
+    retired = $derived(isRetiredChatSource(this.#original?.chat_completion_source));
     autoConnect = $derived(this.#settings?.power_user?.auto_connect);
     dirty = $derived(
         this.ready &&

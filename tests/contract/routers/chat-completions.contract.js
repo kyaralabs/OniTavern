@@ -87,6 +87,29 @@ describe('chat completion providers', () => {
     });
 
     const messages = [{ role: 'user', content: 'Hello' }];
+
+    test('a saved CometAPI key cannot route a stale request to another provider', async () => {
+        const visitor = await servers.open();
+        await visitor.same(key('cometapi'), 200);
+        const json = {
+            chat_completion_source: 'cometapi',
+            model: 'old',
+            messages,
+            custom_url: 'https://example.invalid/v1',
+        };
+        for (const path of [status, generate]) {
+            const { reference, candidate } = await visitor.send({ path, json });
+            expect(reference.description.status).toBe(path === status ? 200 : 502);
+            const unsupported = await visitor.send({ path, json: { ...json, chat_completion_source: 'unknown' } });
+            expect(visitor.compare(unsupported, 400).json).toEqual({ error: true });
+            expect(candidate.description).toEqual(unsupported.candidate.description);
+        }
+        expect(await servers.pair.sameOutbound()).toEqual([]);
+        const keys = await visitor.same({ path: '/api/secrets/read', json: {} }, 200);
+        expect(keys.json.api_key_cometapi).toMatchObject([{ active: true }]);
+        expect(keys.json.api_key_custom).toBeNull();
+    });
+
     test('text completion models send a prompt even for a list of messages', async () => {
         const visitor = await servers.open();
         await visitor.same(key('openai'), 200);

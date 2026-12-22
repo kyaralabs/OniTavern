@@ -20,6 +20,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 
 - SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
 - AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
+- The disabled CometAPI chat source is gone. Old connections stay offline until you choose another source. Saved keys and models are kept.
 - Image Generation supports Automatic1111 / Forge, SD.Next, standard ComfyUI, OpenAI, Google, OpenRouter and NanoGPT. Video generation is gone. Saved images and videos still display.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.

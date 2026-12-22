@@ -55,6 +55,13 @@ function migrateLocalServerUrl(target, enabledKey, textCompletionUrl) {
 /** Chat Completion source used in place of a removed API. */
 export const FALLBACK_CHAT_COMPLETION_SOURCE = 'openrouter';
 
+/** Keep this source disconnected until the user chooses a replacement.
+ * @param {unknown} source Saved Chat Completion source or profile API
+ */
+export function isRetiredChatSource(source) {
+    return typeof source === 'string' && source.toLowerCase() === 'cometapi';
+}
+
 /**
  * Text Completion types whose server URL the user typed in. Each of them serves an
  * OpenAI-compatible API under /v1, which the Custom Chat Completion source can use.
@@ -341,7 +348,9 @@ export function migrateRemovedApis(settings) {
         settings.main_api = 'openai';
         // Old settings files keep the Chat Completion settings at the top level.
         const chatCompletionSettings = settings.oai_settings ?? settings;
-        chatCompletionSettings.chat_completion_source = FALLBACK_CHAT_COMPLETION_SOURCE;
+        if (mainApi !== undefined || !isRetiredChatSource(chatCompletionSettings.chat_completion_source)) {
+            chatCompletionSettings.chat_completion_source = FALLBACK_CHAT_COMPLETION_SOURCE;
+        }
         changed = true;
 
         if (mainApi === 'koboldhorde') {

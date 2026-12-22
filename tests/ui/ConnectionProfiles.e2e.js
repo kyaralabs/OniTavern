@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect, openApp } from '../util/e2e-fixtures.js';
 import { runScript } from '../golden/legacy-actions.js';
 
@@ -18,6 +20,88 @@ async function send(page, id, includePreset) {
 
 test.beforeEach(async ({ page }) => {
     await page.route(generation, (route) => route.fulfill({ json: { choices: [{ message: { content: 'ok' } }] } }));
+});
+
+test('a saved CometAPI connection stays offline until the user chooses Custom', async ({ page, server }) => {
+    const saved = {
+        cometapi_model: 'old-model',
+        additional_parameters: { cometapi: { include_body: 'old: true' } },
+        custom_url: 'https://custom.invalid/v1',
+        custom_model: 'local',
+    };
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = true;
+        Object.assign(s.oai_settings, saved, { chat_completion_source: 'cometapi' });
+    });
+    const keys = {
+        api_key_cometapi: [{ id: 'old-id', value: 'old-key', label: 'Old', active: true }],
+        api_key_custom: [{ id: 'custom-id', value: 'custom-key', label: 'Custom', active: true }],
+    };
+    const secrets = path.join(server.userDir, 'secrets.json');
+    fs.writeFileSync(secrets, JSON.stringify(keys));
+    /** @type {string[]} */
+    const requests = [];
+    await page.route('**/api/backends/chat-completions/**', (route) => {
+        requests.push(route.request().url());
+        return route.fulfill({ json: { data: [] } });
+    });
+    await openApp(page);
+    await page.locator('#API-status-top').click();
+    await expect(page.locator('#chat_completion_source_notice')).toContainText('CometAPI was removed');
+    await expect(page.locator('#api_button_openai')).toBeHidden();
+    await expect(page.locator('#custom_api_url_text')).toBeHidden();
+    expect(await runScript(page, '/secret-id key=api_key_cometapi')).toBe('old-id');
+    await page.evaluate(async () => {
+        const { saveSettings, saveSettingsDebounced } = await import('/script.js');
+        await saveSettingsDebounced.flush();
+        await saveSettings();
+    });
+    await page.goto('/next#connections');
+    await expect(page.getByText(/CometAPI was removed/)).toBeVisible();
+    await expect(page.getByLabel('Base URL')).toHaveValue(saved.custom_url);
+    await expect(page.getByLabel('Model ID')).toHaveValue(saved.custom_model);
+    await page.getByRole('button', { name: 'Save and use Custom' }).click();
+    await expect(page.getByText('Custom connection saved')).toBeVisible();
+    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+    expect(settings.oai_settings).toMatchObject({ ...saved, chat_completion_source: 'custom' });
+    expect(JSON.parse(fs.readFileSync(secrets, 'utf8'))).toEqual(keys);
+    expect(requests).toEqual([]);
+});
+
+test('a retired profile or bound preset cannot overwrite the current connection', async ({ page, server }) => {
+    const profile = { id: 'old', name: 'Old', mode: 'cc', api: 'cometapi', model: 'wrong', exclude: ['api'] };
+    const active = { id: 'local', name: 'Local', mode: 'cc', api: 'custom', model: 'local', preset: 'Legacy' };
+    const connection = {
+        chat_completion_source: 'custom',
+        custom_model: 'local',
+        custom_url: 'https://local.invalid/v1',
+    };
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = false;
+        s.extension_settings.connectionManager = { profiles: [profile, active] };
+        Object.assign(s.oai_settings, connection, { bind_preset_to_connection: true });
+    });
+    fs.writeFileSync(
+        path.join(server.userDir, 'OpenAI Settings/Legacy.json'),
+        JSON.stringify({
+            chat_completion_source: 'cometapi',
+            custom_url: 'https://wrong.invalid',
+            custom_model: 'wrong',
+            temperature: 0.41,
+        }),
+    );
+    await page.route('**/api/backends/chat-completions/status', (route) => route.fulfill({ json: { data: [] } }));
+    await openApp(page);
+    await page.locator('#API-status-top').click();
+    await page.locator('#connection_profiles').selectOption('old');
+    await expect(page.locator('.toast-message').filter({ hasText: 'This profile uses CometAPI' })).toBeVisible();
+    expect(await runScript(page, '/api cometapi')).toBe('');
+    expect(await runScript(page, '/profile Old')).toBe('');
+    await runScript(page, '/preset Legacy');
+    const current = await page.evaluate(async () => (await import('/scripts/openai.js')).oai_settings);
+    expect(current).toMatchObject({ ...connection, temp_openai: 0.41 });
+    // A profile request can use the preset without applying it to the page.
+    expect(await send(page, active.id, true)).toMatchObject({ custom_url: connection.custom_url, temperature: 0.41 });
 });
 
 test('OpenRouter profiles save and clear providers and parameters independently', async ({ page, server }) => {

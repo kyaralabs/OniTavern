@@ -32,6 +32,16 @@ describe('migrateRemovedApis', () => {
         expect(notices).toEqual([expect.stringContaining(model)]);
     });
 
+    test('keeps CometAPI disconnected even in settings without a main API', () => {
+        const source = { chat_completion_source: 'cometapi', cometapi_model: 'saved' };
+        for (const settings of [{ ...source }, { oai_settings: { ...source } }]) {
+            const expected = { ...structuredClone(settings), main_api: 'openai' };
+            expect(migrateRemovedApis(settings)).toEqual({ changed: true, notices: [] });
+            expect(settings).toEqual(expected);
+            expect(migrateRemovedApis(settings)).toEqual({ changed: false, notices: [] });
+        }
+    });
+
     test('moves AI Horde to Chat Completion with OpenRouter', () => {
         const settings = { main_api: 'koboldhorde', oai_settings: { chat_completion_source: 'openai' } };
         const result = migrateRemovedApis(settings);

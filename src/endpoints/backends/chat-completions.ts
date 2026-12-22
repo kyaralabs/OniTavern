@@ -197,9 +197,9 @@ router.post('/generate', async (c) => {
     const body = getBody<'POST /api/backends/chat-completions/generate'>(c);
     const request = { user: getUser(c), body };
     try {
-        if (!body) return send(c, { error: true }, 400);
-
         const source = body.chat_completion_source;
+        if (!Object.values(CHAT_COMPLETION_SOURCES).includes(source)) return send(c, { error: true }, 400);
+
         const postProcessingType = body.custom_prompt_post_processing;
         if (Array.isArray(body.messages) && postProcessingType) {
             console.info('Applying custom prompt post-processing of type', postProcessingType);
@@ -438,8 +438,6 @@ router.post('/generate', async (c) => {
             body.json_schema
                 ? setJsonObjectFormat(bodyParams, body.messages as unknown[], body.json_schema)
                 : addAssistantPrefix(body.messages as Message[], [], 'partial');
-        } else if (source === CHAT_COMPLETION_SOURCES.COMETAPI) {
-            throw new Error('This provider is temporarily disabled.');
         } else if (source === CHAT_COMPLETION_SOURCES.ZAI) {
             const defaultApiUrl = body.zai_endpoint === ZAI_ENDPOINT.CODING ? API.ZAI_CODING : API.ZAI_COMMON;
             apiUrl = new URL(body.reverse_proxy || defaultApiUrl).toString();

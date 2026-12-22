@@ -21,6 +21,11 @@
         novalidate
     >
         <h3 class="font-semibold">Custom (OpenAI-compatible)</h3>
+        {#if connection.retired}
+            <p role="status" class="mt-3 border-l-2 border-accent pl-3 text-sm">
+                CometAPI was removed. Any saved keys and models stay separate from Custom.
+            </p>
+        {/if}
         <p class="mt-1 text-soft">
             {connection.active ? 'Custom is the current chat source.' : 'Saving switches both interfaces to Custom.'}
         </p>
@@ -59,7 +64,7 @@
                 interface.
             </p>
             {#if connection.autoConnect}
-                <p>Auto-connect is on. Opening the current interface will contact this server.</p>
+                <p>Auto-connect is on. After you save, opening the current interface will contact this server.</p>
             {/if}
             {#if connection.migrated}
                 <p>Saving will also update older settings, as in the current interface.</p>

@@ -23,7 +23,6 @@ export const POLLINATIONS = 'https://gen.pollinations.ai/v1';
 export const POLLINATIONS_ANON = 'https://text.pollinations.ai/v1';
 export const MOONSHOT = 'https://api.moonshot.ai/v1';
 export const FIREWORKS = 'https://api.fireworks.ai/inference/v1';
-export const COMETAPI = 'https://api.cometapi.com/v1';
 export const ZAI_COMMON = 'https://api.z.ai/api/paas/v4';
 export const ZAI_CODING = 'https://api.z.ai/api/coding/paas/v4';
 export const SILICONFLOW = 'https://api.siliconflow.com/v1';
