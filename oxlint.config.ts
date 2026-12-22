@@ -1,0 +1,137 @@
+import js from '@eslint/js';
+import { defineConfig, type OxlintConfig } from 'oxlint';
+
+// Also used by ESLint while it checks the legacy browser and Playwright.
+export const ignoredFiles = [
+    'plugins/**',
+    'backups/**',
+    'data/**',
+    'cache/**',
+    'docker/**',
+    'tests/.cache/**',
+    '**/dist/**',
+    '**/*.min.js',
+    '**/*.d.ts',
+];
+
+export const jsRules = {
+    'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
+    'no-control-regex': 'off',
+    'no-constant-condition': ['error', { checkLoops: false }],
+    'require-yield': 'off',
+    'no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+    'no-unneeded-ternary': 'error',
+    'no-irregular-whitespace': ['error', { skipStrings: true, skipTemplates: true }],
+    'no-async-promise-executor': 'off',
+} satisfies OxlintConfig['rules'];
+
+// Oxlint's parser already rejects duplicate parameters and legacy octal literals.
+const recommended = { ...js.configs.recommended.rules };
+delete recommended['no-dupe-args'];
+delete recommended['no-octal'];
+
+export default defineConfig({
+    // Start from the same recommended rules as the legacy browser, including no-undef and no-useless-assignment.
+    plugins: [],
+    categories: { correctness: 'off' },
+    options: { reportUnusedDisableDirectives: 'warn', respectEslintDisableDirectives: false },
+    ignorePatterns: [...ignoredFiles, 'public/**'],
+    env: { builtin: true },
+    rules: { ...recommended, ...jsRules },
+    overrides: [
+        {
+            files: ['./*.js', 'src/**/*.js', 'scripts/**/*.js'],
+            env: { node: true },
+        },
+        {
+            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts'],
+            plugins: ['typescript'],
+            rules: {
+                // Checks already handled by TypeScript, as in typescript-eslint's recommended preset.
+                'constructor-super': 'off',
+                'getter-return': 'off',
+                'no-class-assign': 'off',
+                'no-const-assign': 'off',
+                'no-dupe-class-members': 'off',
+                'no-dupe-keys': 'off',
+                'no-func-assign': 'off',
+                'no-import-assign': 'off',
+                'no-new-native-nonconstructor': 'off',
+                'no-obj-calls': 'off',
+                'no-redeclare': 'off',
+                'no-setter-return': 'off',
+                'no-this-before-super': 'off',
+                'no-undef': 'off',
+                'no-unreachable': 'off',
+                'no-unsafe-negation': 'off',
+                'no-with': 'off',
+                'no-array-constructor': 'error',
+                'no-var': 'error',
+                'prefer-const': 'error',
+                'prefer-rest-params': 'error',
+                'prefer-spread': 'error',
+                'typescript/ban-ts-comment': 'error',
+                'typescript/no-duplicate-enum-values': 'error',
+                'typescript/no-empty-object-type': 'error',
+                'typescript/no-explicit-any': 'error',
+                'typescript/no-extra-non-null-assertion': 'error',
+                'typescript/no-misused-new': 'error',
+                'typescript/no-namespace': 'error',
+                'typescript/no-non-null-asserted-optional-chain': 'error',
+                'typescript/no-non-null-assertion': 'error',
+                'typescript/no-require-imports': 'error',
+                'typescript/no-this-alias': 'error',
+                'typescript/no-unnecessary-type-constraint': 'error',
+                'typescript/no-unsafe-declaration-merging': 'error',
+                'typescript/no-unsafe-function-type': 'error',
+                'typescript/no-wrapper-object-types': 'error',
+                'typescript/prefer-as-const': 'error',
+                'typescript/prefer-namespace-keyword': 'error',
+                'typescript/triple-slash-reference': 'error',
+            },
+        },
+        {
+            files: ['tests/**/*.js'],
+            env: { node: true, browser: true, jquery: true },
+            globals: { SillyTavern: 'readonly' },
+        },
+        {
+            files: ['tests/unit/**/*.js', 'tests/contract/**/*.contract.js'],
+            plugins: ['vitest'],
+            rules: {
+                'vitest/expect-expect': 'error',
+                'vitest/no-commented-out-tests': 'error',
+                'vitest/no-conditional-expect': 'error',
+                'vitest/no-disabled-tests': 'warn',
+                'vitest/no-focused-tests': 'error',
+                'vitest/no-identical-title': 'error',
+                'vitest/no-import-node-test': 'error',
+                'vitest/no-interpolation-in-snapshots': 'error',
+                'vitest/no-mocks-import': 'error',
+                'vitest/no-standalone-expect': 'error',
+                'vitest/no-unneeded-async-expect-function': 'error',
+                'vitest/prefer-called-exactly-once-with': 'error',
+                'vitest/require-local-test-context-for-concurrent-snapshots': 'error',
+                'vitest/valid-describe-callback': 'error',
+                'vitest/valid-expect': 'error',
+                'vitest/valid-expect-in-promise': 'error',
+                'vitest/valid-title': 'error',
+            },
+        },
+        {
+            // Contract tests can assert inside a helper or on just one server. Some pass a path to expect as context.
+            files: ['tests/contract/**/*.contract.js'],
+            plugins: ['vitest'],
+            rules: {
+                'vitest/expect-expect': 'off',
+                'vitest/no-conditional-expect': 'off',
+                'vitest/valid-expect': ['error', { maxArgs: 2 }],
+            },
+        },
+        {
+            // Match Playwright's recommended preset for destructured fixture parameters.
+            files: ['tests/**/*.e2e.js'],
+            rules: { 'no-empty-pattern': 'off' },
+        },
+    ],
+});
