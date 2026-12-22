@@ -11,6 +11,7 @@ import _ from 'lodash';
 import mime from 'mime-types';
 
 import { getBasicAuthHeader, tryParse } from '../util.ts';
+import { nanoGptUrl } from './backends/chat-urls.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
@@ -389,7 +390,7 @@ async function nanoGPT(c: Context, operation: 'models' | 'generate-image') {
     if (generate) {
         console.debug('NanoGPT request:', body);
     }
-    const result = await fetch('https://nano-gpt.com/api/' + operation, {
+    const result = await fetch(nanoGptUrl('/' + operation), {
         method: generate ? 'POST' : 'GET',
         body: JSON.stringify(body),
         headers: {
@@ -398,19 +399,29 @@ async function nanoGPT(c: Context, operation: 'models' | 'generate-image') {
         },
     });
     if (!result.ok) {
-        console.warn('NanoGPT returned an error.');
+        const reason = await result.text();
+        console.warn('NanoGPT returned an error.', reason);
+        if (generate && reason) return c.text(reason, 500);
         return sendStatus(c, 500);
     }
 
     const data = (await result.json()) as {
-        data?: { b64_json?: string }[];
+        data?: { b64_json?: string; url?: string }[];
         models?: { image?: Record<string, { model: string; name: string }> };
     } | null;
     if (generate) {
-        const image = data?.data?.[0]?.b64_json;
-        if (image) {
-            return send(c, { image });
+        const choice = data?.data?.[0];
+        let image = choice?.b64_json;
+        // Large images arrive as a download URL instead of inline base64.
+        if (!image && choice?.url) {
+            const download = await fetch(choice.url);
+            if (!download.ok) {
+                console.warn('NanoGPT image download failed.', download.status);
+                return sendStatus(c, 500);
+            }
+            image = Buffer.from(await download.arrayBuffer()).toString('base64');
         }
+        if (image) return send(c, { image });
     } else {
         const imageModels = data?.models?.image;
         if (imageModels && typeof imageModels === 'object') {

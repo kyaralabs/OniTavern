@@ -10,10 +10,11 @@ import {
 } from '../../constants.ts';
 import { getBody } from '../../request-body.ts';
 import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../../routing.ts';
-import { color, getConfigValue, mergeObjectWithYaml, trimTrailingSlash } from '../../util.ts';
+import { color, getConfigValue, trimTrailingSlash } from '../../util.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';
 import * as API from './chat-urls.ts';
+import { customHeaders } from './chat-request.ts';
 
 type FireworksModel = {
     name: string;
@@ -67,7 +68,7 @@ export async function checkStatus(c: Context) {
         } else if (source === CHAT_COMPLETION_SOURCES.CUSTOM) {
             apiUrl = body.custom_url ?? '';
             apiKey = secret(SECRET_KEYS.CUSTOM);
-            if (body.custom_include_headers) mergeObjectWithYaml(headers, body.custom_include_headers);
+            headers = customHeaders(body.custom_include_headers, 'Bearer ' + apiKey);
         } else if (source === CHAT_COMPLETION_SOURCES.COHERE) {
             apiUrl = API.COHERE_V1;
             apiKey = secret(SECRET_KEYS.COHERE);
@@ -78,7 +79,7 @@ export async function checkStatus(c: Context) {
             apiUrl = API.ELECTRONHUB;
             apiKey = secret(SECRET_KEYS.ELECTRONHUB);
         } else if (source === CHAT_COMPLETION_SOURCES.NANOGPT) {
-            apiUrl = API.NANOGPT;
+            apiUrl = API.nanoGptUrl();
             apiKey = secret(SECRET_KEYS.NANOGPT);
             queryParams = { detailed: 'true' };
         } else if (source === CHAT_COMPLETION_SOURCES.DEEPSEEK) {
@@ -133,20 +134,19 @@ export async function checkStatus(c: Context) {
                               }))
                         : [];
 
-                    // Add fast router versions for models that have them
-                    const fastRouters = {
-                        'accounts/fireworks/models/glm-5p2': 'accounts/fireworks/routers/glm-5p2-fast',
-                        'accounts/fireworks/models/kimi-k2p6': 'accounts/fireworks/routers/kimi-k2p6-fast',
-                        'accounts/fireworks/models/kimi-k2p7-code': 'accounts/fireworks/routers/kimi-k2p7-code-fast',
-                        'accounts/fireworks/models/kimi-k3': 'accounts/fireworks/routers/kimi-k3-fast',
+                    // A router has the same capabilities as the base model and is only offered alongside it.
+                    const routers = {
+                        fast: ['glm-5p2', 'kimi-k2p6', 'kimi-k2p7-code', 'glm-5p3', 'kimi-k3'],
+                        ultrafast: ['deepseek-v4p1-flash-1017', 'kimi-k3p1-pro'],
                     };
-                    for (const [standardId, fastId] of Object.entries(fastRouters)) {
-                        const standard = models.find((m) => m.id === standardId);
-                        if (standard) {
+                    for (const [variant, names] of Object.entries(routers)) {
+                        for (const name of names) {
+                            const standard = models.find((m) => m.id === `accounts/fireworks/models/${name}`);
+                            if (!standard) continue;
                             models.push({
                                 ...standard,
-                                id: fastId,
-                                name: standard.name + ' (fast)',
+                                id: `accounts/fireworks/routers/${name}-${variant}`,
+                                name: `${standard.name} (${variant})`,
                             });
                         }
                     }
@@ -488,7 +488,7 @@ visionModels.post('/aimlapi', (c) =>
 );
 
 visionModels.post('/nanogpt', (c) =>
-    listVisionModels(c, API.NANOGPT + '/models?detailed=true', (data) =>
+    listVisionModels(c, API.nanoGptUrl() + '/models?detailed=true', (data) =>
         Array.isArray(data?.data) ? data.data.filter((m) => m?.capabilities?.vision).map((m) => m.id) : [],
     ),
 );

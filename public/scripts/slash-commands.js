@@ -83,6 +83,9 @@ import {
     getGroupMembers,
 } from './group-chats.js';
 import {
+    getAdditionalParameters,
+    setAdditionalParameters,
+    refreshOpenRouterProviders,
     applyModel,
     getModelChoices,
     chat_completion_sources,
@@ -3680,6 +3683,120 @@ export function initDefaultSlashCommands() {
         }),
     );
 
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'additional-parameters',
+            aliases: ['api-params'],
+            returns: t`the additional parameters of the selected Chat Completion source as JSON, or an empty string if it has none`,
+            helpString: `
+            <div>
+                ${t`Gets or sets the "Additional Parameters" of the selected Chat Completion source: request body fields to add or overwrite, body fields to remove, and request headers to add. Each one is YAML text. The values are sent as they are.`}
+            </div>
+            <div>
+                ${t`Without arguments, returns the current values as JSON. The unnamed argument takes such a JSON value and replaces all three, which is how Connection Profiles save and restore them.`}
+            </div>
+            <div>
+                <strong>${t`Examples:`}</strong>
+            </div>
+            <ul>
+                <li><pre><code class="language-stscript">/additional-parameters | /echo</code></pre></li>
+                <li><pre><code class="language-stscript">/additional-parameters include_body="reasoning_effort: xhigh"</code></pre></li>
+                <li><pre><code class="language-stscript">/additional-parameters exclude_body="- temperature"</code></pre></li>
+                <li><pre><code class="language-stscript">/additional-parameters force=true</code></pre> ${t`removes all of them`}</li>
+            </ul>
+        `,
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'include_body',
+                    description: t`YAML mapping merged into the request body`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'exclude_body',
+                    description: t`YAML list of body fields to remove. Dotted paths reach nested fields`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'include_headers',
+                    description: t`YAML mapping of request headers to add`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                }),
+                SlashCommandNamedArgument.fromProps({
+                    name: 'force',
+                    description: t`with no other argument, removes all additional parameters of the source`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                    defaultValue: 'false',
+                }),
+            ],
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: t`JSON with include_body, exclude_body and include_headers`,
+                    typeList: [ARGUMENT_TYPE.STRING],
+                    acceptsMultiple: false,
+                    isRequired: false,
+                }),
+            ],
+            callback: (args, value) => {
+                const jsonValue = String(value ?? '').trim();
+                const named = {
+                    include_body: args.include_body,
+                    exclude_body: args.exclude_body,
+                    include_headers: args.include_headers,
+                };
+                const hasNamed = Object.values(named).some((item) => item !== undefined);
+
+                const empty = { include_body: '', exclude_body: '', include_headers: '' };
+                if (jsonValue) {
+                    const parsed = JSON.parse(jsonValue);
+                    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                        throw new Error(t`The value must be JSON with include_body, exclude_body and include_headers.`);
+                    }
+                    setAdditionalParameters({ ...empty, ...parsed });
+                } else if (hasNamed) {
+                    setAdditionalParameters(
+                        Object.fromEntries(
+                            Object.entries(named)
+                                .filter(([, item]) => item !== undefined)
+                                .map(([field, item]) => [field, String(item)]),
+                        ),
+                    );
+                } else if (isTrueBoolean(String(args.force))) {
+                    setAdditionalParameters(empty);
+                }
+
+                const current = getAdditionalParameters();
+                return Object.values(current).some(Boolean) ? JSON.stringify(current) : '';
+            },
+        }),
+    );
+
+    SlashCommandParser.addCommandObject(
+        SlashCommand.fromProps({
+            name: 'openrouter-providers',
+            callback: (_args, value) => {
+                if (value) {
+                    const providers = JSON.parse(String(value));
+                    if (!Array.isArray(providers) || !providers.every((provider) => typeof provider === 'string')) {
+                        throw new Error('OpenRouter providers must be a JSON array of strings.');
+                    }
+                    oai_settings.openrouter_providers = providers;
+                    refreshOpenRouterProviders();
+                    saveSettingsDebounced();
+                }
+                return JSON.stringify(oai_settings.openrouter_providers);
+            },
+            returns: 'JSON array of selected OpenRouter providers',
+            unnamedArgumentList: [
+                SlashCommandArgument.fromProps({
+                    description: 'JSON array of provider names. [] clears the selection',
+                    typeList: [ARGUMENT_TYPE.LIST],
+                }),
+            ],
+            helpString:
+                'Gets or sets the OpenRouter providers for Chat Completion. Omit the argument to read the current selection.',
+        }),
+    );
+
     const promptPostProcessingEnumProvider = () =>
         Array.from(document.getElementById('custom_prompt_post_processing').querySelectorAll('option')).map(
             (option) => new SlashCommandEnumValue(option.value || 'none', option.textContent, enumTypes.enum),
@@ -3700,27 +3817,33 @@ export function initDefaultSlashCommands() {
                 <li><pre><code class="language-stscript">/prompt-post-processing single</code></pre></li>
             </ul>
         `,
-            namedArgumentList: [],
+            namedArgumentList: [
+                SlashCommandNamedArgument.fromProps({
+                    name: 'force',
+                    description: t`Clear the setting when no value is supplied`,
+                    typeList: [ARGUMENT_TYPE.BOOLEAN],
+                }),
+            ],
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
                     description: t`value`,
                     typeList: [ARGUMENT_TYPE.STRING],
                     acceptsMultiple: false,
-                    isRequired: true,
+                    isRequired: false,
                     forceEnum: true,
                     enumProvider: promptPostProcessingEnumProvider,
                 }),
             ],
-            callback: (_args, value) => {
+            callback: (args, value) => {
                 const stringValue = String(value ?? '')
                     .trim()
                     .toLowerCase();
-                if (!stringValue) {
+                if (!stringValue && !isTrueBoolean(String(args.force))) {
                     return oai_settings.custom_prompt_post_processing || 'none';
                 }
 
                 const validValues = promptPostProcessingEnumProvider().map((option) => option.value);
-                if (!validValues.includes(stringValue)) {
+                if (stringValue && !validValues.includes(stringValue)) {
                     throw new Error(t`Invalid value "${stringValue}". Valid values are: ${validValues.join(', ')}`);
                 }
 

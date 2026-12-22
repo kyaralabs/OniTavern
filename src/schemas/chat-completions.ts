@@ -32,6 +32,7 @@ const generate = z.looseObject({
     group_names: strings,
     custom_include_body: text,
     custom_exclude_body: text,
+    additional_parameters: z.object({ include_body: text, exclude_body: text, include_headers: text }).nullish(),
     custom_prompt_post_processing: text,
     vertexai_auth_mode: text,
     vertexai_region: text,

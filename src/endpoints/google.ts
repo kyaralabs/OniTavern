@@ -2,6 +2,10 @@ import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import crypto from 'node:crypto';
 
+import {
+    isGeminiDeveloperTts,
+    resolveGoogleTtsModel,
+} from '../../public/scripts/extensions/tts/google-native-models.js';
 import { type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { GoogleConnection } from '../schemas/google.ts';
@@ -320,7 +324,8 @@ router.post('/list-native-voices', (c) => {
 router.post('/generate-native-tts', async (c) => {
     try {
         const request = { user: getUser(c), body: getBody<'POST /api/google/generate-native-tts'>(c) };
-        const { text, voice, model } = request.body;
+        const { text, voice, api, reverse_proxy } = request.body;
+        const model = resolveGoogleTtsModel(request.body.model, api, reverse_proxy);
         const { url, headers, apiName, safetySettings } = await getGoogleApiConfig(request, model);
 
         console.debug(`${apiName} TTS request`, { model, text, voice });
@@ -342,7 +347,7 @@ router.post('/generate-native-tts', async (c) => {
                     },
                 },
             },
-            safetySettings,
+            safetySettings: isGeminiDeveloperTts(api, reverse_proxy) ? undefined : safetySettings,
         };
 
         const result = await fetch(url, {

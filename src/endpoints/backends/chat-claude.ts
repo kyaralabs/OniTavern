@@ -19,6 +19,7 @@ import {
     cacheTTL,
     enableSystemPromptCache,
     cachingAtDepth,
+    generationOptions,
     streamReply,
     promptRoles,
     checkPromptRoles,
@@ -72,24 +73,14 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
         );
         const model = String(request.body.model);
         // Unanchored to also match prefixed ids passed through proxies, e.g. 'anthropic/claude-fable-5'
-        const isFableModel = /claude-fable/.test(model);
-        const isFable51Model = /claude-fable-5-1/.test(model);
-        const isClaude5Model = /claude-(opus-5|sonnet-5)/.test(model);
-        const useThinking =
-            /^claude-(3-7|opus-4|sonnet-4|haiku-4-5|opus-4-5|opus-4-6|sonnet-4-6|opus-4-7)/.test(model) ||
-            isFableModel ||
-            isClaude5Model;
-        const useWebSearch =
-            (/^claude-(3-5|3-7|opus-4|sonnet-4|haiku-4-5|opus-4-5|opus-4-6|sonnet-4-6|opus-4-7)/.test(model) ||
-                isFableModel ||
-                isClaude5Model) &&
-            Boolean(request.body.enable_web_search);
+        const isClaude5Model = /claude-(?:fable|(?:opus|sonnet|haiku)-5)/.test(model);
+        const useNativeJsonOutput = /claude-(?:fable-5-[12]|(?:opus|sonnet|haiku)-5-5)/.test(model);
+        const useThinking = isClaude5Model || /^claude-(3-7|opus-4|sonnet-4|haiku-4-5)/.test(model);
+        const useWebSearch = (useThinking || /^claude-3-5/.test(model)) && Boolean(request.body.enable_web_search);
         const isLimitedSampling = /^claude-(opus-4-1|sonnet-4-5|haiku-4-5|opus-4-5|opus-4-6|sonnet-4-6)/.test(model);
-        const useVerbosity =
-            /^claude-(opus-4-5|opus-4-6|sonnet-4-6|opus-4-7|opus-4-8)/.test(model) || isFableModel || isClaude5Model;
-        const noPrefillModel =
-            /^claude-(opus-4-6|sonnet-4-6|opus-4-7|opus-4-8)/.test(model) || isFableModel || isClaude5Model;
-        const noSamplingModel = /^claude-(opus-4-7|opus-4-8)/.test(model) || isFableModel || isClaude5Model;
+        const noSamplingModel = isClaude5Model || /^claude-opus-4-[78]/.test(model);
+        const noPrefillModel = noSamplingModel || /^claude-(opus|sonnet)-4-6/.test(model);
+        const useVerbosity = noPrefillModel || /^claude-opus-4-5/.test(model);
         const isAdaptiveModel =
             noSamplingModel || (enableAdaptiveThinking && /^claude-(opus-4-6|sonnet-4-6)/.test(model));
         let fixThinkingPrefill = false;
@@ -124,9 +115,9 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
             }
         }
 
-        // Fable 5.1 rejects forced tools, but supports native JSON outputs.
+        // A forced tool is rejected by Fable 5.1/5.2 and Opus/Sonnet 5.5, and disables thinking on Haiku 5.5.
         if (request.body.json_schema) {
-            if (isFable51Model) {
+            if (useNativeJsonOutput) {
                 requestBody.output_config = {
                     format: {
                         type: 'json_schema',
@@ -178,7 +169,7 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
         }
 
         const maxTokens = Number(requestBody.max_tokens);
-        const reasoningEffort = request.body.reasoning_effort ?? '';
+        const reasoningEffort = request.body.reasoning_effort || 'auto';
         const includeReasoning = Boolean(request.body.include_reasoning);
         const budgetTokens = calculateClaudeBudgetTokens(
             maxTokens,
@@ -198,7 +189,7 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
             requestBody.output_config.effort = budgetTokens;
             // top_k is not allowed in adaptive mode
             delete requestBody.top_k;
-        } else if (useThinking && (isFableModel || isClaude5Model) && reasoningEffort === 'auto' && includeReasoning) {
+        } else if (isClaude5Model && reasoningEffort === 'auto' && includeReasoning) {
             // Fable/Claude 5 auto thinking is already enabled, but readable summaries require an explicit display request.
             fixThinkingPrefill = true;
             requestBody.thinking = { type: 'adaptive', display: 'summarized' };
@@ -242,17 +233,20 @@ export async function sendClaudeRequest(request: ChatRequest, c: Context) {
 
         console.debug('Claude request:', requestBody);
 
-        const generateResponse = await fetch(apiUrl + '/messages', {
-            method: 'POST',
-            signal: c.env.incoming.signal,
-            body: JSON.stringify(requestBody),
-            headers: {
-                'Content-Type': 'application/json',
-                'anthropic-version': '2023-06-01',
-                'x-api-key': apiKey,
-                'anthropic-beta': betaHeaders.join(','),
-            },
-        });
+        const generateResponse = await fetch(
+            apiUrl + '/messages',
+            generationOptions(
+                request.body,
+                requestBody,
+                {
+                    'Content-Type': 'application/json',
+                    'anthropic-version': '2023-06-01',
+                    'x-api-key': apiKey,
+                    'anthropic-beta': betaHeaders.join(','),
+                },
+                c.env.incoming.signal,
+            ),
+        );
 
         if (request.body.stream) {
             return await streamReply(c, generateResponse);

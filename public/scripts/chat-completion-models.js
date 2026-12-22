@@ -38,7 +38,9 @@ export function matchModel(source, choices, query, fuzzy) {
 }
 
 // Each entry is an ID, or [ID, label] where the label differs. Empty group names mean ungrouped.
+const GEMINI_4 = ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen'];
 const GEMINI_MODELS = {
+    'Gemini 3.8': ['gemini-3.8-flash'],
     'Gemini 3.7': ['gemini-3.7-flash'],
     'Gemini 3.6': ['gemini-3.6-flash'],
     'Gemini 3.5': ['gemini-3.5-flash', 'gemini-3.5-flash-lite'],
@@ -49,7 +51,7 @@ const GEMINI_MODELS = {
 
 const OFFLINE_MODELS = {
     openai: {
-        'GPT-6': ['gpt-6-astra'],
+        'GPT-6': ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna'],
         'GPT-5.6': ['gpt-5.6', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
         'GPT-5.5': ['gpt-5.5', 'gpt-5.5-2026-04-23'],
         'GPT-5.4': [
@@ -62,11 +64,11 @@ const OFFLINE_MODELS = {
         ],
         'GPT-5.3': [['gpt-5.3-chat-latest', 'gpt-5.3-chat-latest (deprecated)']],
         'GPT-5.2': ['gpt-5.2', 'gpt-5.2-2025-12-11', ['gpt-5.2-chat-latest', 'gpt-5.2-chat-latest (deprecated)']],
-        'GPT-5.1': ['gpt-5.1', 'gpt-5.1-2025-11-13', 'gpt-5.1-chat-latest'],
+        'GPT-5.1': ['gpt-5.1', 'gpt-5.1-2025-11-13', ['gpt-5.1-chat-latest', 'gpt-5.1-chat-latest (deprecated)']],
         'GPT-5': [
             'gpt-5',
             ['gpt-5-2025-08-07', 'gpt-5-2025-08-07 (deprecated)'],
-            'gpt-5-chat-latest',
+            ['gpt-5-chat-latest', 'gpt-5-chat-latest (deprecated)'],
             'gpt-5-mini',
             ['gpt-5-mini-2025-08-07', 'gpt-5-mini-2025-08-07 (deprecated)'],
             'gpt-5-nano',
@@ -108,28 +110,31 @@ const OFFLINE_MODELS = {
             ['gpt-3.5-turbo-1106', 'gpt-3.5-turbo-1106 (2023, deprecated)'],
             ['gpt-3.5-turbo-instruct', 'gpt-3.5-turbo-instruct (deprecated)'],
         ],
-        Other: ['babbage-002', 'davinci-002'],
+        Other: [
+            ['babbage-002', 'babbage-002 (deprecated)'],
+            ['davinci-002', 'davinci-002 (deprecated)'],
+        ],
     },
     claude: {
         Versions: [
+            'claude-fable-5-2',
             'claude-fable-5-1',
             'claude-fable-5',
+            'claude-opus-5-5',
             'claude-opus-5',
+            'claude-sonnet-5-5',
             'claude-sonnet-5',
+            'claude-haiku-5-5',
             'claude-opus-4-8',
             'claude-opus-4-7',
             'claude-opus-4-6',
             'claude-opus-4-5',
             'claude-opus-4-5-20251101',
             'claude-sonnet-4-6',
-            'claude-sonnet-4-5',
-            'claude-sonnet-4-5-20250929',
+            ['claude-sonnet-4-5', 'claude-sonnet-4-5 (deprecated)'],
+            ['claude-sonnet-4-5-20250929', 'claude-sonnet-4-5-20250929 (deprecated)'],
             'claude-haiku-4-5',
             'claude-haiku-4-5-20251001',
-            ['claude-opus-4-0', 'claude-opus-4-0 (deprecated)'],
-            ['claude-opus-4-20250514', 'claude-opus-4-20250514 (deprecated)'],
-            ['claude-sonnet-4-0', 'claude-sonnet-4-0 (deprecated)'],
-            ['claude-sonnet-4-20250514', 'claude-sonnet-4-20250514 (deprecated)'],
         ],
     },
     ai21: {
@@ -140,6 +145,7 @@ const OFFLINE_MODELS = {
         'Jamba-Instruct (Deprecated)': ['jamba-instruct-preview'],
     },
     makersuite: {
+        'Gemini 4': GEMINI_4,
         ...GEMINI_MODELS,
         'Gemini 2.0': [
             ['gemini-2.0-flash-001', 'gemini-2.0-flash-001 (deprecated)'],
@@ -161,6 +167,7 @@ const OFFLINE_MODELS = {
         'Robotics-ER': ['gemini-robotics-er-1.5-preview'],
     },
     vertexai: {
+        'Gemini 4': [...GEMINI_4, 'gemini-helium'],
         ...GEMINI_MODELS,
         'Gemini 2.0': [
             ['gemini-2.0-flash', 'gemini-2.0-flash (deprecated)'],
@@ -183,8 +190,10 @@ const OFFLINE_MODELS = {
             'mistral-saba-24b',
         ],
     },
+    deepseek: { '': ['deepseek-flash', 'deepseek-v4-pro'] },
     minimax: {
         '': [
+            'MiniMax-M4',
             'MiniMax-M2.7',
             'MiniMax-M2.7-highspeed',
             'MiniMax-M2.5',
@@ -248,6 +257,9 @@ const OFFLINE_MODELS = {
     },
     zai: {
         '': [
+            'glm-5.4',
+            'glm-5.3',
+            'glm-5.3-flash',
             'glm-5.2',
             'glm-5-turbo',
             'glm-5v-turbo',
@@ -372,10 +384,10 @@ function liveModels(settings, data) {
 }
 
 function replacesOfflineModels(source) {
-    return source === sources.GROQ || source === sources.MOONSHOT;
+    return [sources.GROQ, sources.MOONSHOT, sources.DEEPSEEK].includes(source);
 }
 
-/** Groq, Moonshot and Google AI Studio can report different limits even for a listed offline model. */
+/** Some providers report different limits even for a listed offline model. */
 export function needsModelStatus(source, id) {
     if (source === sources.CUSTOM || (source === sources.OPENROUTER && id === OPENROUTER_WEBSITE)) return false;
     if (replacesOfflineModels(source) || source === sources.MAKERSUITE) return true;
@@ -398,7 +410,11 @@ export function modelSelection(settings, data, defaults, websiteLabel) {
     if (source === sources.AI21 && id.startsWith('j2-')) id = fallback;
 
     const models = liveModels(settings, data ?? []);
-    const offline = offlineModels(source);
+    // Express mode cannot use the service-account-only group. /model and profiles use this same list.
+    const offline = offlineModels(source).filter(
+        (choice) =>
+            source !== sources.VERTEXAI || settings.vertexai_auth_mode === 'full' || choice.group !== 'Gemini 4',
+    );
     const external = source === sources.OPENAI && settings.show_external_models;
     const google = source === sources.MAKERSUITE;
     const replace = replacesOfflineModels(source);

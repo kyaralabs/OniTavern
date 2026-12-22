@@ -38,7 +38,7 @@ import { t } from '../../i18n.js';
 import { getSecretLabelById } from '../../secrets.js';
 import { performFuzzySearch } from '../../power-user.js';
 import { StreamingDisplay } from '../../streaming-display.js';
-import { ConnectionManagerRequestService } from '../shared.js';
+import { ConnectionManagerRequestService, getProfileValues } from '../shared.js';
 import { formatReasoning } from '../../reasoning.js';
 
 const MODULE_NAME = 'connection-manager';
@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS = {
 };
 
 // Commands that can record an empty value into the profile
-const ALLOW_EMPTY = ['stop-strings', 'start-reply-with'];
+const ALLOW_EMPTY = ['stop-strings', 'start-reply-with', 'prompt-post-processing', 'additional-parameters'];
 
 const CC_COMMANDS = [
     'api',
@@ -61,10 +61,12 @@ const CC_COMMANDS = [
     'api-url',
     'proxy',
     'model',
+    'openrouter-providers',
     'stop-strings',
     'start-reply-with',
     'reasoning-template',
     'prompt-post-processing',
+    'additional-parameters',
     'secret-id',
     'regex-preset',
 ];
@@ -74,11 +76,13 @@ const FANCY_NAMES = {
     'api-url': 'Server URL',
     preset: 'Settings Preset',
     model: 'Model',
+    'openrouter-providers': 'OpenRouter Providers',
     proxy: 'Proxy Preset',
     'stop-strings': 'Custom Stopping Strings',
     'start-reply-with': 'Start Reply With',
     'reasoning-template': 'Reasoning Template',
     'prompt-post-processing': 'Prompt Post-Processing',
+    'additional-parameters': 'Additional Parameters',
     'secret-id': 'Secret',
     'regex-preset': 'Regex Preset',
 };
@@ -160,11 +164,13 @@ const profilesProvider = () => [
  * @property {string} [api] API
  * @property {string} [preset] Settings Preset
  * @property {string} [model] Model
+ * @property {string} [openrouter-providers] JSON array of OpenRouter providers
  * @property {string} [proxy] Proxy Preset
  * @property {string} [stop-strings] Custom Stopping Strings
  * @property {string} [start-reply-with] Start Reply With
  * @property {string} [reasoning-template] Reasoning Template
  * @property {string} [prompt-post-processing] Prompt Post-Processing
+ * @property {string} [additional-parameters] JSON of YAML request overrides, empty to clear
  * @property {string} [api-url] Server URL
  * @property {string} [secret-id] Secret ID
  * @property {string} [regex-preset] Regex Preset ID
@@ -204,7 +210,11 @@ async function readProfileFromCommands(profile) {
     const excludeList = Array.isArray(profile.exclude) ? profile.exclude : [];
     for (const command of CC_COMMANDS) {
         try {
-            if (excludeList.includes(command)) {
+            if (
+                excludeList.includes(command) ||
+                (command === 'openrouter-providers' && oai_settings.chat_completion_source !== 'openrouter')
+            ) {
+                delete profile[command];
                 continue;
             }
 
@@ -219,8 +229,7 @@ async function readProfileFromCommands(profile) {
             const args = getNamedArguments();
             const result = await SlashCommandParser.commands[command].callback(args, '');
             if (result || (allowEmpty && result === '')) {
-                profile[command] = result;
-                continue;
+                profile[command] = command === 'prompt-post-processing' && result === 'none' ? '' : result;
             }
         } catch (error) {
             console.error(`Failed to execute command: ${command}`, error);
@@ -393,6 +402,7 @@ async function applyConnectionProfile(profile) {
         return false;
     }
 
+    profile = getProfileValues(profile);
     if (!isProfileApiAvailable(profile)) {
         return false;
     }
@@ -408,6 +418,7 @@ async function applyConnectionProfile(profile) {
             throw new Error('Profile application aborted');
         }
 
+        if (command === 'openrouter-providers' && oai_settings.chat_completion_source !== 'openrouter') continue;
         const argument = profile[command];
         const allowEmpty = ALLOW_EMPTY.includes(command);
         if (!argument && !(allowEmpty && argument === '')) {

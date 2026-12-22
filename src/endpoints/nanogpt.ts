@@ -1,10 +1,10 @@
 import fetch from 'node-fetch';
+import { nanoGptUrl } from './backends/chat-urls.ts';
 import { createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 
 export const router = createRouter();
-const API_NANOGPT = 'https://nano-gpt.com/api';
 
 /** Parses a numeric API value, returning 0 for missing or invalid values. */
 function parseNumber(value: unknown): number {
@@ -80,8 +80,8 @@ router.post('/credits', async (c) => {
 
         // Fetch both Pay-As-You-Go balance and subscription usage at the same time.
         const [balanceReq, subReq] = await Promise.allSettled([
-            fetch(`${API_NANOGPT}/check-balance`, { method: 'POST', headers }),
-            fetch(`${API_NANOGPT}/subscription/v1/usage`, { method: 'GET', headers }),
+            fetch(nanoGptUrl('/check-balance'), { method: 'POST', headers }),
+            fetch(nanoGptUrl('/subscription/v1/usage'), { method: 'GET', headers }),
         ]);
 
         if (balanceReq.status !== 'fulfilled' || !balanceReq.value.ok) {
@@ -125,7 +125,7 @@ router.post('/models/providers', async (c) => {
         }
 
         const encodedModel = encodeURIComponent(model);
-        const response = await fetch(`${API_NANOGPT}/models/${encodedModel}/providers`, {
+        const response = await fetch(nanoGptUrl(`/models/${encodedModel}/providers`), {
             method: 'GET',
             headers: {
                 Accept: 'application/json',

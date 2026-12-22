@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { GEMINI_4_MODELS, GEMINI_FLASH_NO_SAMPLING } from './constants.ts';
 import { getConfigValue, tryParse } from './util.ts';
 
 const PROMPT_PLACEHOLDER = getConfigValue('promptPlaceholder', "Let's get started.");
@@ -410,7 +411,9 @@ export function convertGooglePrompt(
     const toolNameMap: Record<string, string> = {};
 
     // https://ai.google.dev/gemini-api/docs/latest-model#prefilled-model-turn-validation
-    const noPrefillModel = /gemini-3\.[67]-flash|gemini-3\.5-flash-lite/.test(model);
+    const isGemini4 = GEMINI_4_MODELS.test(model);
+    const isGemini3 = /gemini-3/.test(model);
+    const noPrefillModel = isGemini4 || GEMINI_FLASH_NO_SAMPLING.test(model);
 
     const contents: { role: string; parts: GooglePart[] }[] = [];
     messages.forEach((message, index) => {
@@ -483,7 +486,7 @@ export function convertGooglePrompt(
                     };
 
                     // https://ai.google.dev/gemini-api/docs/gemini-3#media_resolution
-                    if (/gemini-3/.test(model) && mediaResolution) {
+                    if (isGemini3 && mediaResolution) {
                         part.mediaResolution = {
                             level: mediaResolution,
                         };
@@ -529,47 +532,39 @@ export function convertGooglePrompt(
             }
         });
 
-        // https://ai.google.dev/gemini-api/docs/gemini-3#migrating_from_other_models
-        // Inject stored thought signatures, or fall back to bypass magic for Gemini 3
-        if (/gemini-3/.test(model) || /gemini-2\.5/.test(model)) {
-            const skipSignatureMagic = 'skip_thought_signature_validator';
-            const textSignature = message.signature;
-
-            parts.forEach((part) => {
-                if (enableThoughtSignatures && textSignature && typeof part.text === 'string') {
-                    part.thoughtSignature = textSignature;
-                } else if (/gemini-3/.test(model)) {
-                    // Gemini 3: Fall back to bypass magic for function calls (mandatory) and images
-                    if (part.functionCall && !part.thoughtSignature) {
-                        part.thoughtSignature = skipSignatureMagic;
-                    }
-                    if (/-image/.test(model) && message.role === 'model') {
-                        if (typeof part.text === 'string' || part.inlineData) {
-                            part.thoughtSignature = skipSignatureMagic;
-                        }
-                    }
+        if (enableThoughtSignatures && message.signature) {
+            if (isGemini4 && message.role === 'model') {
+                // A Gemini 4 signature belongs only to the last text part of the original model turn.
+                const lastText = parts.findLast((part) => typeof part.text === 'string');
+                if (lastText) lastText.thoughtSignature = message.signature;
+            } else if (isGemini3 || /gemini-2\.5/.test(model)) {
+                for (const part of parts) {
+                    if (typeof part.text === 'string') part.thoughtSignature = message.signature;
                 }
-                // Gemini 2.5 without stored signatures: signatures are optional, no bypass needed
-            });
+            }
         }
 
-        // Keep signed parts intact and in order when merging consecutive turns.
+        // https://ai.google.dev/gemini-api/docs/gemini-3#migrating_from_other_models
+        if (isGemini3 || isGemini4) {
+            const imageReply = isGemini3 && /-image/.test(model) && message.role === 'model';
+            for (const part of parts) {
+                if (part.functionCall || (imageReply && (typeof part.text === 'string' || part.inlineData))) {
+                    part.thoughtSignature ??= 'skip_thought_signature_validator';
+                }
+            }
+        }
+
+        // Only adjacent, unsigned text can be joined without changing the order or a signed part.
         const previous = contents.at(-1);
         if (previous && message.role === previous.role) {
-            const target = previous.parts;
-            parts.forEach((part) => {
-                if (part.thoughtSignature || part.inlineData || part.functionCall || part.functionResponse) {
-                    target.push(part);
-                } else if (part.text) {
-                    const lastSigned = target.findLastIndex((p) => p.thoughtSignature);
-                    const textPart = target.find((p, i) => i > lastSigned && typeof p.text === 'string');
-                    if (textPart) {
-                        textPart.text += '\n\n' + part.text;
-                    } else {
-                        target.push(part);
-                    }
+            for (const part of parts) {
+                const last = previous.parts.at(-1);
+                if (part.text && !part.thoughtSignature && typeof last?.text === 'string' && !last.thoughtSignature) {
+                    last.text += '\n\n' + part.text;
+                } else if (part.text !== '' || part.thoughtSignature) {
+                    previous.parts.push(part);
                 }
-            });
+            }
         } else {
             contents.push({ role: message.role, parts });
         }
@@ -1030,15 +1025,15 @@ export function cachingSystemPromptForOpenRouter(messages: Message[], ttl?: stri
  */
 export function calculateClaudeBudgetTokens(
     maxTokens: number,
-    reasoningEffort: string,
+    reasoningEffort: string | null | undefined,
     stream: boolean,
     isAdaptiveModel: boolean,
 ): number | string | null {
+    if (!reasoningEffort || reasoningEffort === REASONING_EFFORT.auto) return null;
+
     // Adaptive thinking for Opus 4.6+: return effort string (like Gemini 3)
     if (isAdaptiveModel) {
         switch (reasoningEffort) {
-            case REASONING_EFFORT.auto:
-                return null;
             case REASONING_EFFORT.min:
                 return 'low';
             case REASONING_EFFORT.low:
@@ -1056,8 +1051,6 @@ export function calculateClaudeBudgetTokens(
     let budgetTokens = 0;
 
     switch (reasoningEffort) {
-        case REASONING_EFFORT.auto:
-            return null;
         case REASONING_EFFORT.min:
             budgetTokens = 1024;
             break;
@@ -1172,9 +1165,9 @@ export function calculateGoogleBudgetTokens(
         return budgetTokens;
     }
 
-    function getGemini3FlashBudget() {
-        // https://ai.google.dev/gemini-api/docs/models/gemini-3.7-flash
-        const noMinimalThinking = /gemini-3\.7-flash/.test(model);
+    function getGeminiThinkingLevel() {
+        const noMinimalThinking = /^gemini-4(?:-|$)|gemini-3\.[78]-flash/.test(model);
+        const supportsXHigh = /^gemini-(?:helium|4-(?:hydrogen|neon))(?:-|$)/.test(model);
         switch (reasoningEffort) {
             case REASONING_EFFORT.auto:
                 return null;
@@ -1187,7 +1180,7 @@ export function calculateGoogleBudgetTokens(
             case REASONING_EFFORT.high:
                 return 'high';
             case REASONING_EFFORT.max:
-                return 'high';
+                return supportsXHigh ? 'xhigh' : 'high';
         }
 
         return null;
@@ -1216,8 +1209,8 @@ export function calculateGoogleBudgetTokens(
         return getGemini3ProBudget();
     }
 
-    if (/gemini-3[.\d]*-flash/.test(model)) {
-        return getGemini3FlashBudget();
+    if (GEMINI_4_MODELS.test(model) || /gemini-3[.\d]*-flash/.test(model)) {
+        return getGeminiThinkingLevel();
     }
 
     if (/flash-lite/.test(model)) {

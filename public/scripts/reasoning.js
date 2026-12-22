@@ -214,11 +214,10 @@ export function extractReasoningSignatureFromData(data, { chatCompletionSource =
 
     // Direct Gemini format: Extract from responseContent.parts if available (only text parts)
     if (isGemini && Array.isArray(data?.responseContent?.parts)) {
-        data.responseContent.parts.forEach((part) => {
-            if (part.thoughtSignature && typeof part.text === 'string') {
-                return part.thoughtSignature;
-            }
-        });
+        const signed = data.responseContent.parts.findLast(
+            (part) => part.thoughtSignature && typeof part.text === 'string',
+        );
+        return signed?.thoughtSignature ?? null;
     }
 
     return null;

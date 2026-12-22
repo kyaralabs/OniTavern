@@ -3,7 +3,7 @@
 A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a cleaner UI and less legacy, built to be easy to host.
 
 > [!NOTE]
-> OniTavern works today, but it is still a work in progress. It is based on SillyTavern 1.19.1, and more legacy features will be removed over time. Check the incompatibilities below before you switch from SillyTavern.
+> OniTavern works today, but it is still a work in progress. It is based on SillyTavern 1.19.1 with selected fixes, data formats and provider updates through 1.20.1. More legacy features will be removed over time. Check the incompatibilities below before you switch from SillyTavern.
 
 ## Requirements
 

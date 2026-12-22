@@ -7,10 +7,12 @@ abs
 add
 addchatvar -> addvar
 addglobalvar
+additional-parameters
 addmember -> member-add
 addswipe
 addvar
 api
+api-params -> additional-parameters
 api-url
 array-unwrap
 array-wrap
@@ -209,6 +211,7 @@ note-frequency
 note-pos -> note-position
 note-position
 note-role
+openrouter-providers
 panels
 parse-reasoning -> reasoning-parse
 parser-flag

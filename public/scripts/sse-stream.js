@@ -159,39 +159,23 @@ async function* parseStreamData(json) {
         return;
     } else if (Array.isArray(json.candidates)) {
         // Google VertexAI / AI Studio
-        for (let i = 0; i < json.candidates.length; i++) {
-            const isNotPrimary = json.candidates?.[0]?.index > 0;
-            const hasToolCalls = json?.candidates?.[0]?.content?.parts?.some((p) => p?.functionCall);
-            const hasInlineData = json?.candidates?.[0]?.content?.parts?.some((p) => p?.inlineData);
-            if (isNotPrimary || json.candidates.length === 0) {
-                return null;
-            }
-            if (hasToolCalls || hasInlineData) {
-                yield { data: json, chunk: '' };
-                return;
-            }
-            if (typeof json.candidates[0].content === 'object' && Array.isArray(json.candidates[i].content.parts)) {
-                for (let j = 0; j < json.candidates[i].content.parts.length; j++) {
-                    if (typeof json.candidates[i].content.parts[j].text === 'string') {
-                        for (let k = 0; k < json.candidates[i].content.parts[j].text.length; k++) {
-                            const moreThanOnePart = json.candidates[i].content.parts.length > 1;
-                            const isNotLastPart = j !== json.candidates[i].content.parts.length - 1;
-                            const isLastSymbol = k === json.candidates[i].content.parts[j].text.length - 1;
-                            const addNewline = moreThanOnePart && isNotLastPart && isLastSymbol;
-                            const str = json.candidates[i].content.parts[j].text[k] + (addNewline ? '\n\n' : '');
-                            const candidateClone = structuredClone(json.candidates[0]);
-                            candidateClone.content.parts[j].text = str;
-                            candidateClone.content.parts = [candidateClone.content.parts[j]];
-                            const candidates = [candidateClone];
-                            const reasoning = json.candidates[i].content.parts[j].thought ?? false;
-                            yield {
-                                data: { ...json, candidates },
-                                chunk: str,
-                                reasoning,
-                            };
-                        }
-                    }
-                }
+        const primary = json.candidates[0];
+        const parts = primary?.content?.parts;
+        if (primary?.index > 0 || !Array.isArray(parts)) return;
+        if (parts.some((part) => part.functionCall || part.inlineData)) {
+            yield { data: json, chunk: '' };
+            return;
+        }
+        // A final empty text part can carry the signature for the whole reply.
+        for (const [index, part] of parts.entries()) {
+            if (typeof part.text !== 'string') continue;
+            const hasMoreText = parts.slice(index + 1).some((next) => next.text);
+            const length = part.text.length || (part.thoughtSignature ? 1 : 0);
+            for (let i = 0; i < length; i++) {
+                const addNewline = hasMoreText && i === part.text.length - 1;
+                const text = part.text.charAt(i) + (addNewline ? '\n\n' : '');
+                const candidate = { ...primary, content: { ...primary.content, parts: [{ ...part, text }] } };
+                yield { data: { ...json, candidates: [candidate] }, chunk: text, reasoning: part.thought ?? false };
             }
         }
         return;

@@ -2,11 +2,66 @@ import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import type { Response as FetchResponse } from 'node-fetch';
 import { type Context, type Visitor, send } from '../../routing.ts';
 import { getBody } from '../../request-body.ts';
-import { getPromptNames, postProcessPrompt, type Message } from '../../prompt-converters.ts';
-import { getConfigValue, forwardFetchResponse, tryParse } from '../../util.ts';
+import {
+    cachingAtDepthForOpenRouterClaude,
+    cachingSystemPromptForOpenRouter,
+    getPromptNames,
+    postProcessPrompt,
+    type Message,
+} from '../../prompt-converters.ts';
+import { CHAT_COMPLETION_SOURCES } from '../../constants.ts';
+import { getConfigValue, forwardFetchResponse, tryParse, mergeObjectWithYaml, excludeKeysByYaml } from '../../util.ts';
 
 export type ChatBody = ReturnType<typeof getBody<'POST /api/backends/chat-completions/generate'>>;
 export type ChatRequest = { user: Visitor; body: ChatBody };
+/** Native sources own their credentials. Custom connections can supply their own headers. */
+const nativeHeaders =
+    /^(authorization|proxy-authorization|x-api-key|api-key|x-goog-api-key|cookie|set-cookie|host|content-length)$/i;
+
+function addHeaders(headers: Record<string, string>, text: string, custom: boolean) {
+    const fields: Record<string, unknown> = {};
+    mergeObjectWithYaml(fields, text);
+    for (const [name, value] of Object.entries(fields)) {
+        if (!custom && nativeHeaders.test(name)) continue;
+        if (value == null || typeof value === 'object') continue;
+        // node-fetch would join differently cased versions of the same header.
+        const existing = Object.keys(headers).find((key) => key.toLowerCase() === name.toLowerCase());
+        headers[existing ?? name] = String(value);
+    }
+}
+
+export function customHeaders(text?: string | null, authorization?: string) {
+    const headers: Record<string, string> = { 'User-Agent': 'SillyTavern', 'X-Title': 'SillyTavern' };
+    if (authorization) headers.Authorization = authorization;
+    if (text) addHeaders(headers, text, true);
+    return headers;
+}
+
+/** Apply overrides after the provider has built its complete payload. */
+export function generationOptions(
+    input: ChatBody,
+    body: Record<string, unknown>,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+) {
+    const custom = input.chat_completion_source === CHAT_COMPLETION_SOURCES.CUSTOM;
+    const parameters = custom
+        ? {
+              include_body: input.custom_include_body,
+              exclude_body: input.custom_exclude_body,
+              include_headers: input.custom_include_headers,
+          }
+        : input.additional_parameters;
+    const stream = body.stream;
+    if (parameters?.include_body) mergeObjectWithYaml(body, parameters.include_body);
+    if (parameters?.exclude_body) excludeKeysByYaml(body, parameters.exclude_body);
+    // The client has already selected a JSON or SSE reader. Allow omitting stream: false.
+    if (stream || body.stream !== undefined) body.stream = stream;
+    if (custom) Object.assign(headers, customHeaders());
+    if (parameters?.include_headers) addHeaders(headers, parameters.include_headers, custom);
+    return { method: 'POST', headers, body: JSON.stringify(body), signal };
+}
+
 export type ChatTool = { type: string; [key: string]: unknown };
 export type FunctionTool = ChatTool & {
     type: 'function';
@@ -29,6 +84,13 @@ export const cachingAtDepth = (() => {
     const value = getConfigValue('claude.cachingAtDepth', -1, 'number');
     return Number.isInteger(value) && value >= 0 ? value : -1;
 })();
+
+// OpenRouter, Electron Hub and NanoGPT use the same inline Claude cache markers.
+export function markClaudeCache(messages: ChatBody['messages']) {
+    if (!Array.isArray(messages)) return;
+    if (enableSystemPromptCache) cachingSystemPromptForOpenRouter(messages as Message[], cacheTTL);
+    if (cachingAtDepth !== -1) cachingAtDepthForOpenRouterClaude(messages as Message[], cachingAtDepth, cacheTTL);
+}
 
 /**
  * The Node response belongs to the stream from here on, including when the client stops it.

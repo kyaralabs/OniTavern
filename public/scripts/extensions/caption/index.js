@@ -616,24 +616,13 @@ export async function init() {
             extension_settings.caption.show_in_chat = !!$('#caption_show_in_chat').prop('checked');
             saveSettingsDebounced();
         });
-    $('#caption_ollama_custom_model')
-        .val(extension_settings.caption.ollama_custom_model || '')
-        .on('input', () => {
-            extension_settings.caption.ollama_custom_model = String($('#caption_ollama_custom_model').val()).trim();
+    for (const key of ['ollama_custom_model', 'llamacpp_model', 'vllm_model', 'custom_model']) {
+        const input = $(`#caption_${key}`);
+        input.val(extension_settings.caption[key] || '').on('input', () => {
+            extension_settings.caption[key] = String(input.val()).trim();
             saveSettingsDebounced();
         });
-    $('#caption_vllm_model')
-        .val(extension_settings.caption.vllm_model || '')
-        .on('input', () => {
-            extension_settings.caption.vllm_model = String($('#caption_vllm_model').val()).trim();
-            saveSettingsDebounced();
-        });
-    $('#caption_custom_model')
-        .val(extension_settings.caption.custom_model || '')
-        .on('input', () => {
-            extension_settings.caption.custom_model = String($('#caption_custom_model').val()).trim();
-            saveSettingsDebounced();
-        });
+    }
     $('#caption_refresh_models').on('click', async () => {
         extension_settings.caption.multimodal_model = '';
         await switchMultimodalBlocks();

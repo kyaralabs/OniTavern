@@ -118,6 +118,10 @@ export async function getMultimodalCaption(base64Img, prompt) {
         requestBody.model = extension_settings.caption.ollama_custom_model;
     }
 
+    if (requestBody.api === 'llamacpp') {
+        requestBody.model = extension_settings.caption.llamacpp_model || undefined;
+    }
+
     if (isVllm && extension_settings.caption.multimodal_model === 'vllm_custom') {
         requestBody.model = extension_settings.caption.vllm_model;
     }
@@ -307,9 +311,25 @@ function throwIfInvalidModel(useReverseProxy) {
     }
 }
 
-/**
- * It uses the profiles to send a generate request to the API.
- */
+/** @param {import('./connection-manager/index.js').ConnectionProfile} profile */
+export function getProfileValues(profile) {
+    const values = { ...profile };
+    for (const command of values.exclude ?? []) delete values[command];
+    // Older profiles saved the post-processing command's display value.
+    if (values['prompt-post-processing'] === 'none') values['prompt-post-processing'] = '';
+    return values;
+}
+
+function parseProfileJson(value) {
+    if (typeof value !== 'string') return;
+    try {
+        return JSON.parse(value);
+    } catch {
+        return undefined;
+    }
+}
+
+/** Send a generation request without switching the active connection. */
 export class ConnectionManagerRequestService {
     static defaultSendRequestParams = {
         stream: false,
@@ -326,7 +346,7 @@ export class ConnectionManagerRequestService {
 
     /**
      * @param {string} profileId
-     * @param {string | import('../custom-request.js').ChatCompletionMessage[]} prompt
+     * @param {string | ChatCompletionMessage[]} prompt
      * @param {number} maxTokens
      * @param {Object} custom
      * @param {boolean?} [custom.stream=false]
@@ -350,7 +370,7 @@ export class ConnectionManagerRequestService {
             throw new Error('Connection Manager is not available');
         }
 
-        const profile = this.getProfile(profileId);
+        const profile = getProfileValues(this.getProfile(profileId));
         const selectedApiMap = this.validateProfile(profile);
 
         try {
@@ -359,6 +379,11 @@ export class ConnectionManagerRequestService {
             }
 
             const proxyPreset = proxies.find((p) => p.name === profile.proxy);
+            const providers =
+                selectedApiMap.source === 'openrouter' ? parseProfileJson(profile['openrouter-providers']) : undefined;
+            // An empty string explicitly clears the preset's parameters. Missing fields inherit them.
+            const saved = profile['additional-parameters'];
+            const parameters = saved === '' ? {} : parseProfileJson(saved);
 
             const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
             return await context.ChatCompletionService.processRequest(
@@ -378,10 +403,15 @@ export class ConnectionManagerRequestService {
                     reverse_proxy: proxyPreset?.url,
                     proxy_password: proxyPreset?.password,
                     custom_prompt_post_processing: profile['prompt-post-processing'],
+                    provider: Array.isArray(providers) ? providers : undefined,
                     ...overridePayload,
                 },
                 {
                     presetName: includePreset ? profile.preset : undefined,
+                    additionalParameters:
+                        parameters && typeof parameters === 'object' && !Array.isArray(parameters)
+                            ? parameters
+                            : undefined,
                 },
                 extractData,
                 signal,
