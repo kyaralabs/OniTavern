@@ -1,13 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import samples from '../fixtures/token-counts.json' with { type: 'json' };
-import { trackPromptUsage } from '../../public/scripts/token-usage.js';
+import { retryBudget } from '#shared/tokenizers.js';
 import {
     tokenFactor,
     getTokenCount,
     messageTokens,
     requestTokens,
     inputBudget,
-    retryBudget,
+    trackPromptUsage,
     trimTokens,
 } from '../../public/scripts/tokenizers.js';
 
@@ -166,7 +166,8 @@ test('Claude start and Gemini final frames retain input usage even when output u
 });
 
 test('ambiguous reports remain visible without training', () => {
-    for (const [changes, frame] of [
+    /** @type {[Partial<import('#shared/tokenizers.js').UsageRequest>, import('#shared/tokenizers.js').UsageFrame][]} */
+    const cases = [
         [{ model: 'openrouter/auto' }, {}],
         [{ model: null }, {}],
         [{ messages: [{ role: 'user', content: [{ type: 'image_url' }] }] }, {}],
@@ -180,7 +181,8 @@ test('ambiguous reports remain visible without training', () => {
         [{}, { choices: [{ delta: { tool_calls: [{}] } }] }],
         [{}, { content_block: { type: 'tool_use' } }],
         [{}, { responseContent: { parts: [{ functionCall: {} }] } }],
-    ]) {
+    ];
+    for (const [changes, frame] of cases) {
         const usage = trackPromptUsage({ ...request, ...changes });
         usage.read(frame);
         usage.read({ usage: { prompt_tokens: 42 } });

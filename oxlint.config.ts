@@ -73,6 +73,14 @@ export default defineConfig({
             },
         },
         {
+            files: ['shared/engine/sse-stream.js'],
+            globals: {
+                MessageEvent: 'readonly',
+                TextDecoderStream: 'readonly',
+                TransformStream: 'readonly',
+            },
+        },
+        {
             files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {

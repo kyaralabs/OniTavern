@@ -1,0 +1,61 @@
+{
+    "custom": { "attempts": 1, "frames": [
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Look","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Café 🌊","swipes":[],"logprobs":null,"toolCalls":[[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{\"page\":"}}]],"state":{"reasoning":"Look","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Café 🌊","swipes":[],"logprobs":null,"toolCalls":[[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{\"page\":2}"}}]],"state":{"reasoning":"Look","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "stop": { "attempts": 1, "frames": [
+        {"text":"Café 🌊","swipes":[],"logprobs":null,"toolCalls":[[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{\"page\":"}}]],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"error":"AbortError","message":"signal is aborted without reason"}
+    ] },
+    "error": { "attempts": 1, "frames": [
+        {"text":"Café 🌊","swipes":[],"logprobs":null,"toolCalls":[[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{\"page\":"}}]],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"error":"Error","message":"maximum context length exceeded"}
+    ] },
+    "smooth": { "attempts": 1, "frames": [
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"a","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"x","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"ab","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"xy","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"ab","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"xyz","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"ab","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "swipes": { "attempts": 1, "frames": [
+        {"text":"","swipes":["Alt"],"logprobs":null,"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"A","swipes":["Alt"],"logprobs":[{"token":"A","topLogprobs":[["A",-1]]}],"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"A","swipes":["Alt two"],"logprobs":null,"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "claude": { "attempts": 1, "frames": [
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Ready","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Ready","swipes":[],"logprobs":null,"toolCalls":[[{"type":"tool_use","id":"id","name":"read","input":{}}]],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Ready","swipes":[],"logprobs":null,"toolCalls":[[{"type":"tool_use","id":"id","name":"read","input":{},"__input_json_delta":"{\"page\":"}]],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Ready","swipes":[],"logprobs":null,"toolCalls":[[{"type":"tool_use","id":"id","name":"read","input":{},"__input_json_delta":"{\"page\":3}"}]],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Ready","swipes":[],"logprobs":null,"toolCalls":[[{"type":"tool_use","id":"id","name":"read","input":{"page":3}}]],"state":{"reasoning":"Consider","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "cohere": { "attempts": 1, "frames": [
+        {"text":"Plan","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Plan","swipes":[],"logprobs":null,"toolCalls":[[{"id":"id","function":{"name":"read","arguments":"{"}}]],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Plan","swipes":[],"logprobs":null,"toolCalls":[[{"id":"id","function":{"name":"read","arguments":"{}"}}]],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "makersuite": { "attempts": 1, "frames": [
+        {"text":"Hi","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Think","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Hi","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Think","images":["data:image/png;base64,YWJj"],"signature":"","toolSignatures":{}}},
+        {"text":"Hi","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Think","images":["data:image/png;base64,YWJj"],"signature":"reply","toolSignatures":{}}},
+        {"text":"Hi","swipes":[],"logprobs":null,"toolCalls":[[{"thoughtSignature":"tool","name":"read"}]],"state":{"reasoning":"Think","images":["data:image/png;base64,YWJj"],"signature":"reply","toolSignatures":{}}}
+    ] },
+    "openrouter": { "attempts": 1, "frames": [
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Think","images":[],"signature":"","toolSignatures":{"call_1":"sig"}}},
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[[{"index":0,"id":"call_1","type":"function","function":{"name":"read","arguments":"{}"},"signature":"sig"}]],"state":{"reasoning":"Think","images":[],"signature":"","toolSignatures":{"call_1":"sig"}}}
+    ] },
+    "mistralai": { "attempts": 1, "frames": [
+        {"text":"Yes","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"Why","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "deepseek": { "attempts": 1, "frames": [
+        {"text":"","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Shown","swipes":[],"logprobs":null,"toolCalls":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}}
+    ] },
+    "profile": { "attempts": 1, "frames": [
+        {"text":"Text","swipes":[],"state":{"reasoning":"","images":[],"signature":"","toolSignatures":{}}},
+        {"text":"Text","swipes":["Other"],"state":{"reasoning":"Think","images":[],"signature":"","toolSignatures":{}}},
+        {"error":"Error","message":"maximum context length exceeded"}
+    ] }
+}

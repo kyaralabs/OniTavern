@@ -59,7 +59,7 @@ import {
 } from './power-user.js';
 import { SECRET_KEYS, secret_state, writeSecret } from './secrets.js';
 
-import { getEventSourceStream } from './sse-stream.js';
+import { requestChatCompletion } from '#shared/chat-completion-request.js';
 import {
     clamp,
     createThumbnail,
@@ -83,8 +83,7 @@ import {
 import { migratePromptFields } from '#shared/settings.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { removeLogitBias } from '#shared/removed-sources.js';
-import { trackPromptUsage } from './token-usage.js';
-import { messageTokens, requestTokens, inputBudget, retryBudget } from './tokenizers.js';
+import { messageTokens, requestTokens, inputBudget, trackPromptUsage } from './tokenizers.js';
 import { isMobile } from './RossAscends-mods.js';
 import { saveLogprobsForActiveMessage } from './logprobs.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
@@ -980,388 +979,44 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
     }
 
     const model = getChatCompletionModel(oai_settings);
-    const { generate_data, stream, canMultiSwipe } = await createGenerationParameters(
-        oai_settings,
-        model,
-        type,
-        messages,
-        { jsonSchema },
-    );
-    await eventSource.emit(event_types.CHAT_COMPLETION_SETTINGS_READY, generate_data);
+    const parameters = await createGenerationParameters(oai_settings, model, type, messages, { jsonSchema });
+    await eventSource.emit(event_types.CHAT_COMPLETION_SETTINGS_READY, parameters.generate_data);
 
-    // Historical tool pairs are never marked optional. A live tool
-    // continuation has already had side effects and must not retry.
-    let canRetry = !depth;
-
-    // Retry only the transport. Re-entering Generate would replay macros,
-    // World Info activation, extension hooks and the user's send.
-    function retry(message) {
-        const parts = generate_data.messages;
-        const estimate =
-            requestTokens() + parts.reduce((total, part) => total + (promptParts.get(part)?.tokens ?? 0), 0);
-        const budget = retryBudget(message, estimate, generate_data.max_tokens ?? generate_data.max_completion_tokens);
-        if (budget !== null && canRetry && !signal.aborted) {
-            canRetry = false;
-            let removed = 0;
-            const shorter = parts.filter((part) => {
-                const info = promptParts.get(part);
-                if (!info?.optional || estimate - removed <= budget) return true;
-                removed += info.tokens;
-                return false;
-            });
-            if (removed) {
-                generate_data.messages = shorter;
-                if (itemized) {
-                    itemized.rawPrompt = shorter;
-                    itemized.oaiConversationTokens -= removed;
-                    itemized.oaiTotalTokens -= removed;
-                }
-                toastr.info(message, t`Retrying without older messages`, { escapeHtml: true });
-                return;
-            }
-        }
-        toastr.error(message, budget === null ? t`API returned an error` : t`Lower the context size and try again`, {
-            escapeHtml: true,
-        });
-        throw new Error(message);
-    }
-
-    return request();
-
-    async function request() {
-        const usage = trackPromptUsage(generate_data);
-        function finish() {
-            if (signal.aborted || !usage.tokens) return;
-            if (itemized) itemized.reportedPromptTokens = usage.tokens;
-            if (!response.headers.has('X-Prompt-Transformed') && usage.learn()) saveSettingsDebounced();
-        }
-
-        const generate_url = '/api/backends/chat-completions/generate';
-        const response = await fetch(generate_url, {
-            method: 'POST',
-            body: JSON.stringify(generate_data),
-            headers: getRequestHeaders(),
-            signal: signal,
-        });
-
-        if (!response.ok) {
-            const text = await response.text();
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch {
-                data = text;
-            }
-            retry(getChatCompletionErrorMessage(data, response));
-            return request();
-        }
-        if (stream) {
-            const eventStream = getEventSourceStream();
-            response.body.pipeThrough(eventStream);
-            const reader = eventStream.readable.getReader();
-            return async function* streamData() {
-                let text = '';
-                const swipes = [];
-                const toolCalls = [];
-                const state = { reasoning: '', images: [], signature: '', toolSignatures: {} };
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done || value.data === '[DONE]') {
-                        finish();
-                        return;
-                    }
-                    const parsed = JSON.parse(value.data);
-                    if (parsed.error || parsed.detail || typeof parsed.message === 'string') {
-                        await reader.cancel();
-                        retry(getChatCompletionErrorMessage(parsed, response));
-                        const next = await request();
-                        yield* next();
-                        return;
-                    }
-
-                    usage.read(parsed);
-                    if (parsed.usage && parsed.choices?.length === 0) continue;
-                    if (canMultiSwipe && Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
-                        const swipeIndex = parsed.choices[0].index - 1;
-                        // FIXME: state.reasoning should be an array to support multi-swipe
-                        swipes[swipeIndex] =
-                            (swipes[swipeIndex] || '') +
-                            getStreamingReply(parsed, state, { overrideShowThoughts: false });
-                    } else {
-                        text += getStreamingReply(parsed, state);
-                    }
-
-                    ToolManager.parseToolCalls(toolCalls, parsed, state.toolSignatures);
-                    if (
-                        text ||
-                        state.reasoning ||
-                        state.images.length ||
-                        swipes.some(Boolean) ||
-                        toolCalls.length ||
-                        parsed?.choices?.some(
-                            (choice) =>
-                                choice.delta?.tool_calls ||
-                                choice.delta?.function_call ||
-                                choice.delta?.reasoning ||
-                                choice.delta?.reasoning_content,
-                        ) ||
-                        parsed?.delta?.thinking ||
-                        parsed?.candidates?.some((candidate) => candidate.content?.parts?.length) ||
-                        parsed?.content_block?.type === 'tool_use'
-                    )
-                        canRetry = false;
-
-                    yield {
-                        text,
-                        swipes: swipes,
-                        logprobs: parseChatCompletionLogprobs(parsed),
-                        toolCalls: toolCalls,
-                        state: state,
-                    };
-                }
-            };
-        } else {
-            const data = await response.json();
-
-            checkQuotaError(data);
-            checkModerationError(data);
-
-            if (data.error || data.detail) {
-                retry(getChatCompletionErrorMessage(data, response));
-                return request();
-            }
-
-            usage.read(data);
-            finish();
-            if (type !== 'quiet') {
-                const logprobs = parseChatCompletionLogprobs(data);
-                // Delay is required to allow the active message to be updated to
-                // the one we are generating (happens right after sendOpenAIRequest)
+    return requestChatCompletion(
+        parameters,
+        { type, signal, itemized, depth },
+        {
+            settings: oai_settings,
+            pacing: { powerUser: power_user, hasFocus: () => document.hasFocus(), delay },
+            send: (body, signal) =>
+                fetch('/api/backends/chat-completions/generate', {
+                    method: 'POST',
+                    body: JSON.stringify(body),
+                    headers: getRequestHeaders(),
+                    signal,
+                }),
+            promptParts,
+            requestTokens,
+            trackPromptUsage,
+            saveSettingsDebounced,
+            isToolCallingSupported: () => ToolManager.isToolCallingSupported(),
+            isDataURL,
+            getChatCompletionErrorMessage,
+            checkQuotaError,
+            checkModerationError,
+            onRetry: (message) => toastr.info(message, t`Retrying without older messages`, { escapeHtml: true }),
+            onError: (message, contextError) =>
+                toastr.error(
+                    message,
+                    contextError ? t`Lower the context size and try again` : t`API returned an error`,
+                    { escapeHtml: true },
+                ),
+            onLogprobs(logprobs) {
+                // Let the page switch to the message we just generated.
                 delay(1).then(() => saveLogprobsForActiveMessage(logprobs, null));
-            }
-
-            return data;
-        }
-    }
-}
-
-/**
- * Extracts the reply from the response data from a chat completions-like source
- * @param {object} data Response data from the chat completions-like source
- * @param {object} state Additional state to keep track of
- * @param {object} [options] Additional options
- * @param {string?} [options.chatCompletionSource] Chat completion source
- * @param {boolean?} [options.overrideShowThoughts] Override show thoughts
- * @returns {string} The reply extracted from the response data
- */
-export function getStreamingReply(data, state, { chatCompletionSource = null, overrideShowThoughts = null } = {}) {
-    const chat_completion_source = chatCompletionSource ?? oai_settings.chat_completion_source;
-    const show_thoughts = overrideShowThoughts ?? oai_settings.show_thoughts;
-
-    if (chat_completion_source === chat_completion_sources.CLAUDE) {
-        if (show_thoughts) {
-            state.reasoning += data?.delta?.thinking || '';
-        }
-        return data?.delta?.text || '';
-    } else if (
-        [chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI].includes(chat_completion_source)
-    ) {
-        let text = '';
-        for (const part of data?.candidates?.[0]?.content?.parts ?? []) {
-            if (part.inlineData && !part.thought) {
-                const image = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-                if (isDataURL(image)) state.images.push(image);
-            }
-            if (typeof part.text !== 'string') continue;
-            if (part.thoughtSignature) state.signature = part.thoughtSignature;
-            if (!part.thought) text += part.text;
-            else if (show_thoughts) state.reasoning += part.text;
-        }
-        return text;
-    } else if (chat_completion_source === chat_completion_sources.COHERE) {
-        return data?.delta?.message?.content?.text || data?.delta?.message?.tool_plan || '';
-    } else if (chat_completion_source === chat_completion_sources.DEEPSEEK) {
-        if (show_thoughts) {
-            state.reasoning +=
-                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '';
-        }
-        return data.choices?.[0]?.delta?.content || '';
-    } else if (chat_completion_source === chat_completion_sources.XAI) {
-        if (show_thoughts) {
-            state.reasoning +=
-                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content || '';
-        }
-        return data.choices?.[0]?.delta?.content || '';
-    } else if (chat_completion_source === chat_completion_sources.OPENROUTER) {
-        const imageUrls =
-            data?.choices?.[0]?.delta?.images?.filter((x) => x.type === 'image_url')?.map((x) => x?.image_url?.url) ||
-            [];
-        if (Array.isArray(imageUrls) && imageUrls.length > 0) {
-            state.images.push(...imageUrls.filter(isDataURL));
-        }
-        if (show_thoughts) {
-            state.reasoning +=
-                data.choices?.filter((x) => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
-                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
-                data.choices?.filter((x) => x?.message?.reasoning)?.[0]?.message?.reasoning ??
-                data.choices?.filter((x) => x?.message?.reasoning_content)?.[0]?.message?.reasoning_content ??
-                '';
-        }
-        // Extract thought signatures from OpenRouter streaming.
-        const reasoningDetails = [
-            ...(data?.choices?.[0]?.delta?.reasoning_details || []),
-            ...(data?.choices?.[0]?.message?.reasoning_details || []),
-        ];
-        reasoningDetails.forEach((detail) => {
-            if (detail.type === 'reasoning.encrypted' && detail.data) {
-                const isToolLikeId = typeof detail.id === 'string' && /^(tool_|call_)/.test(detail.id);
-                if (typeof detail.id === 'string' && detail.id.length > 0) {
-                    state.toolSignatures[detail.id] = detail.data;
-                }
-                if (!isToolLikeId) {
-                    state.signature = detail.data;
-                }
-            }
-        });
-        return (
-            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
-        );
-    } else if (
-        [
-            chat_completion_sources.CUSTOM,
-            chat_completion_sources.POLLINATIONS,
-            chat_completion_sources.AIMLAPI,
-            chat_completion_sources.MOONSHOT,
-            chat_completion_sources.ELECTRONHUB,
-            chat_completion_sources.NANOGPT,
-            chat_completion_sources.ZAI,
-            chat_completion_sources.SILICONFLOW,
-            chat_completion_sources.CHUTES,
-            chat_completion_sources.WORKERS_AI,
-            chat_completion_sources.FIREWORKS,
-        ].includes(chat_completion_source)
-    ) {
-        if (show_thoughts) {
-            state.reasoning +=
-                data.choices?.filter((x) => x?.delta?.reasoning_content)?.[0]?.delta?.reasoning_content ??
-                data.choices?.filter((x) => x?.delta?.reasoning)?.[0]?.delta?.reasoning ??
-                '';
-        }
-        return (
-            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
-        );
-    } else if (chat_completion_source === chat_completion_sources.MISTRALAI) {
-        if (show_thoughts) {
-            state.reasoning +=
-                data.choices?.filter((x) => x?.delta?.content?.[0]?.thinking)?.[0]?.delta?.content?.[0]?.thinking?.[0]
-                    ?.text || '';
-        }
-        const content =
-            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
-        return Array.isArray(content)
-            ? content
-                  .map((x) => x.text)
-                  .filter((x) => x)
-                  .join('')
-            : content;
-    } else {
-        return (
-            data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? ''
-        );
-    }
-}
-
-/**
- * parseChatCompletionLogprobs converts the response data returned from a chat
- * completions-like source into an array of TokenLogprobs found in the response.
- * @param {Object} data - response data from a chat completions-like source
- * @returns {import('./logprobs.js').TokenLogprobs[] | null} converted logprobs
- */
-function parseChatCompletionLogprobs(data) {
-    if (!data) {
-        return null;
-    }
-
-    switch (oai_settings.chat_completion_source) {
-        case chat_completion_sources.AIMLAPI:
-            return Object.keys(data?.choices?.[0]?.logprobs ?? {}).includes('content')
-                ? parseOpenAIChatLogprobs(data.choices[0]?.logprobs)
-                : parseOpenAITextLogprobs(data.choices[0]?.logprobs);
-        case chat_completion_sources.OPENAI:
-        case chat_completion_sources.AZURE_OPENAI:
-        case chat_completion_sources.OPENROUTER:
-        case chat_completion_sources.DEEPSEEK:
-        case chat_completion_sources.XAI:
-        case chat_completion_sources.CUSTOM:
-        case chat_completion_sources.CHUTES:
-            if (!data.choices?.length) {
-                return null;
-            }
-            // OpenAI Text Completion API is treated as a chat completion source
-            // by SillyTavern, hence its presence in this function.
-            return textCompletionModels.includes(getChatCompletionModel())
-                ? parseOpenAITextLogprobs(data.choices[0]?.logprobs)
-                : parseOpenAIChatLogprobs(data.choices[0]?.logprobs);
-        default:
-        // implement other chat completion sources here
-    }
-    return null;
-}
-
-/**
- * parseOpenAIChatLogprobs receives a `logprobs` response from OpenAI's chat
- * completion API and converts into the structure used by the Token Probabilities
- * view.
- * @param {{content: { token: string, logprob: number, top_logprobs: { token: string, logprob: number }[] }[]}} logprobs
- * @returns {import('./logprobs.js').TokenLogprobs[] | null} converted logprobs
- */
-function parseOpenAIChatLogprobs(logprobs) {
-    const { content } = logprobs ?? {};
-
-    if (!Array.isArray(content)) {
-        return null;
-    }
-
-    /** @type {(x: { token: string, logprob: number }) => [string, number]} */
-    const toTuple = (x) => [x.token, x.logprob];
-
-    return content.map(({ token, logprob, top_logprobs = [] }) => {
-        // Add the chosen token to top_logprobs if it's not already there, then
-        // convert to a list of [token, logprob] pairs
-        const chosenTopToken = top_logprobs.some((top) => token === top.token);
-        /** @type {import('./logprobs.js').Candidate[]} */
-        const topLogprobs = chosenTopToken
-            ? top_logprobs.map(toTuple)
-            : [...top_logprobs.map(toTuple), [token, logprob]];
-        return { token, topLogprobs };
-    });
-}
-
-/**
- * parseOpenAITextLogprobs receives a `logprobs` response from OpenAI's text
- * completion API and converts into the structure used by the Token Probabilities
- * view.
- * @param {{tokens: string[], token_logprobs: number[], top_logprobs: { token: string, logprob: number }[][]}} logprobs
- * @returns {import('./logprobs.js').TokenLogprobs[] | null} converted logprobs
- */
-function parseOpenAITextLogprobs(logprobs) {
-    const { tokens, token_logprobs, top_logprobs } = logprobs ?? {};
-
-    if (!Array.isArray(tokens)) {
-        return null;
-    }
-
-    return tokens.map((token, i) => {
-        // Add the chosen token to top_logprobs if it's not already there, then
-        // convert to a list of [token, logprob] pairs
-        /** @type {any[]} */
-        const topLogprobs = top_logprobs[i] ? Object.entries(top_logprobs[i]) : [];
-        const chosenTopToken = topLogprobs.some(([topToken]) => token === topToken);
-        if (!chosenTopToken) {
-            topLogprobs.push([token, token_logprobs[i]]);
-        }
-        return { token, topLogprobs };
-    });
+            },
+        },
+    );
 }
 
 /**

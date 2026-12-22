@@ -3882,7 +3882,7 @@ class StreamingProcessor {
     }
 
     /**
-     * @returns {AsyncGenerator<{ text: string, swipes: string[], logprobs: import('./scripts/logprobs.js').TokenLogprobs, toolCalls: any[], state: any }, void, void>}
+     * @returns {AsyncGenerator<import('#shared/chat-completion-request.js').ChatStreamResponse, void, void>}
      */
     async *nullStreamingGeneration() {
         throw new Error('Generation function for streaming is not hooked up');
@@ -5429,7 +5429,7 @@ function setInContextMessages(msgInContextCount, type) {
 
 /**
  * @typedef {object} AdditionalRequestOptions
- * @property {object} [itemized]
+ * @property {import('#shared/chat-completion-request.js').PromptUsage} [itemized]
  * @property {number} [depth]
  * @property {JsonSchema} [jsonSchema]
  */

@@ -239,3 +239,84 @@ export async function requestEachModel(page) {
         return { limits, overrides };
     });
 }
+
+/**
+ * Feed the real request readers one byte at a time, including inside UTF-8 characters.
+ * @param {Page} page
+ * @param {Record<string, {events: object[], source?: string, stop?: boolean, smooth?: boolean, hideThoughts?: boolean, profile?: boolean}>} cases
+ */
+export async function readReplyStreams(page, cases) {
+    return page.evaluate(async (cases) => {
+        const { sendOpenAIRequest, oai_settings, chat_completion_sources } = await import('/scripts/openai.js');
+        const { ChatCompletionService } = await import('/scripts/custom-request.js');
+        const { power_user } = await import('/scripts/power-user.js');
+        const original = window.fetch;
+        const results = [];
+        try {
+            for (const [name, sample] of Object.entries(cases)) {
+                const source =
+                    sample.source ?? Object.values(chat_completion_sources).find((s) => s === name) ?? 'custom';
+                Object.assign(oai_settings, {
+                    chat_completion_source: source,
+                    openai_model: 'gpt-4o',
+                    stream_openai: true,
+                    function_calling: true,
+                    custom_prompt_post_processing: '',
+                    n: name === 'swipes' ? 2 : 1,
+                    show_thoughts: !sample.hideThoughts,
+                });
+                power_user.smooth_streaming = !!sample.smooth;
+                power_user.smooth_streaming_speed = 100;
+                const abort = new AbortController();
+                const messages = [{ role: 'user', content: 'Hello' }];
+                const frames = [];
+                let attempts = 0;
+                window.fetch = async (url, options) => {
+                    if (url !== '/api/backends/chat-completions/generate') return original(url, options);
+                    attempts++;
+                    const stream = new ReadableStream({
+                        start(controller) {
+                            const bytes = new TextEncoder();
+                            for (const event of sample.events) {
+                                for (const byte of bytes.encode('data: ' + JSON.stringify(event) + '\r\n\r\n')) {
+                                    controller.enqueue(Uint8Array.of(byte));
+                                }
+                            }
+                            if (sample.stop) {
+                                options.signal.addEventListener('abort', () => controller.error(options.signal.reason));
+                            } else {
+                                controller.enqueue(bytes.encode('data: [DONE]'));
+                                controller.close();
+                            }
+                        },
+                    });
+                    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+                };
+                const read = sample.profile
+                    ? await ChatCompletionService.sendRequest({
+                          chat_completion_source: source,
+                          messages,
+                          stream: true,
+                      })
+                    : await sendOpenAIRequest('normal', messages, abort.signal);
+                if (typeof read !== 'function') throw new Error('Expected a stream');
+                try {
+                    for await (const frame of read()) {
+                        // State, swipes and tools are live objects shared by successive yields.
+                        frames.push(JSON.stringify(frame));
+                        if (sample.stop) abort.abort();
+                    }
+                } catch (error) {
+                    if (!(error instanceof Error)) throw error;
+                    frames.push(JSON.stringify({ error: error.name, message: error.message }));
+                }
+                results.push(
+                    `    "${name}": { "attempts": ${attempts}, "frames": [\n        ${frames.join(',\n        ')}\n    ] }`,
+                );
+            }
+        } finally {
+            window.fetch = original;
+        }
+        return '{\n' + results.join(',\n') + '\n}\n';
+    }, cases);
+}

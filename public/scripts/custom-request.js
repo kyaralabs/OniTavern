@@ -4,7 +4,6 @@ import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '
 import { extractReasoningFromData } from './reasoning.js';
 import {
     chat_completion_sources,
-    getStreamingReply,
     getChatCompletionErrorMessage,
     tryParseStreamingError,
     applyOpenAITokenLimit,
@@ -14,7 +13,8 @@ import {
     settingsToUpdate,
     oai_settings,
 } from './openai.js';
-import EventSourceStream from './sse-stream.js';
+import { readProfileStream } from '#shared/chat-completion-request.js';
+import { isDataURL } from './utils.js';
 
 // #region Type Definitions
 /**
@@ -41,14 +41,7 @@ import EventSourceStream from './sse-stream.js';
  * @property {string} reasoning - Extracted reasoning.
  */
 
-/**
- * @typedef {Object} StreamResponse
- * @property {string} text - Generated text.
- * @property {string[]} swipes - Generated swipes
- * @property {Object} state - Generated state
- * @property {string?} [state.reasoning] - Generated reasoning
- * @property {string?} [state.image] - Generated image
- */
+/** @typedef {import('#shared/chat-completion-request.js').StreamResponse} StreamResponse */
 
 // #endregion
 
@@ -164,35 +157,11 @@ export class ChatCompletionService {
             throw new Error(`Got response status ${response.status}`);
         }
 
-        const eventStream = new EventSourceStream();
-        response.body.pipeThrough(eventStream);
-        const reader = eventStream.readable.getReader();
-        return async function* streamData() {
-            let text = '';
-            const swipes = [];
-            const state = { reasoning: '', images: [], signature: '', toolSignatures: {} };
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) return;
-                const rawData = value.data;
-                if (rawData === '[DONE]') return;
-                tryParseStreamingError(response, rawData, { quiet: true });
-                const parsed = JSON.parse(rawData);
-
-                const reply = getStreamingReply(parsed, state, {
-                    chatCompletionSource: data.chat_completion_source,
-                    overrideShowThoughts: true,
-                });
-                if (Array.isArray(parsed?.choices) && parsed?.choices?.[0]?.index > 0) {
-                    const swipeIndex = parsed.choices[0].index - 1;
-                    swipes[swipeIndex] = (swipes[swipeIndex] || '') + reply;
-                } else {
-                    text += reply;
-                }
-
-                yield { text, swipes: swipes, state };
-            }
-        };
+        return readProfileStream(response, {
+            getSource: () => data.chat_completion_source ?? oai_settings.chat_completion_source,
+            checkError: (rawData) => tryParseStreamingError(response, rawData, { quiet: true }),
+            isDataURL,
+        });
     }
 
     /**
