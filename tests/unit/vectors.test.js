@@ -63,3 +63,20 @@ test('deleting a listed hash removes every matching vector, including hashes sto
     expect(response.status).toBe(200);
     expect(await api.postJson('/api/vector/list', collection)).toEqual([13]);
 });
+
+test('recovering the default llama.cpp index leaves a restored named model intact', async () => {
+    const collection = { source: 'llamacpp', collectionId: 'restored' };
+    const named = { ...collection, model: 'named' };
+    const folder = path.join(dataRoot, 'default-user', 'vectors', collection.source, collection.collectionId);
+    expect(await api.postJson('/api/vector/list', named)).toEqual([]);
+
+    const saved = { id: 'existing', metadata: item, vector: [1, 0], norm: 1 };
+    const file = path.join(folder, named.model, 'index.json');
+    fs.writeFileSync(file, JSON.stringify({ version: 1, metadata_config: {}, items: [saved] }));
+    expect(await api.postJson('/api/vector/list', named)).toEqual([item.hash]);
+
+    fs.writeFileSync(path.join(folder, 'index.json'), '{');
+    expect(await api.postJson('/api/vector/list', collection)).toEqual([]);
+    expect(await api.postJson('/api/vector/list', named)).toEqual([item.hash]);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).items).toEqual([saved]);
+});
