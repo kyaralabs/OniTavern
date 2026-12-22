@@ -78,4 +78,4 @@ function orderedWrites(timeout = 0) {
 }
 
 export const sendChatWrite = orderedWrites(60_000);
-export const sendSettingsWrite = orderedWrites();
+export const queueSettingsWrite = orderedWrites().run;

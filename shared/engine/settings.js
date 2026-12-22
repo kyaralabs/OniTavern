@@ -39,13 +39,14 @@ export function migratePromptFields(settings, defaultPrompts) {
 /**
  * Decode the server response and run migrations before the views apply their settings.
  * @param {{settings: string, openai_settings: string[]}} data
- * @param {Prompt[]} defaultPrompts
+ * @param {Prompt[]} [defaultPrompts] Only the prompt editor can fill in missing prompt slots.
  */
 export function readSettings(data, defaultPrompts) {
     /** @type {Record<string, any>} */
     const settings = JSON.parse(data.settings);
     const api = migrateRemovedApis(settings);
-    migratePromptFields(settings, defaultPrompts);
+    // A connection-only edit must leave legacy prompt text intact for the prompt editor.
+    if (defaultPrompts) migratePromptFields(settings, defaultPrompts);
     // Older files kept these sections at the top level.
     const chatCompletion = settings.oai_settings ?? settings;
     const worldInfo = settings.world_info_settings ?? settings;
@@ -112,11 +113,14 @@ const retiredFields = [
  * Keep fields the browser doesn't edit. Only three views rebuild parts of a section.
  * Elsewhere replace the whole value so deleted tags, prompts and extension settings stay deleted.
  * @param {Record<string, any> | undefined} previous
- * @param {Record<string, any>} current
+ * @param {Record<string, any>} [current] Sections rebuilt by the current interface, if any.
  */
 export function serializeSettings(previous, current) {
     const saved = { ...previous, ...current };
     for (const key of retiredFields) delete saved[key];
+    // A complete edited copy keeps its original layout. Introducing an empty
+    // nested section here would hide all the flat fields on the next load.
+    if (!current) return saved;
     for (const section of ['oai_settings', 'world_info_settings', 'background']) {
         saved[section] = { ...previous?.[section], ...current[section] };
     }

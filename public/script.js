@@ -208,7 +208,7 @@ import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.j
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
 import { openPopout } from './scripts/popout.js';
 import { initLocales, t, translate } from './scripts/i18n.js';
-import { fetchSettings } from './scripts/browser-settings.js';
+import { fetchSettings, hasPendingSettings, settingsWriter, writeSettings } from './scripts/browser-settings.js';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { initModelProviderSelects } from './scripts/model-providers.js';
 import { getTokenCount, tokenFactor } from './scripts/tokenizers.js';
@@ -318,7 +318,7 @@ import {
     renameChatRevision,
     saveChatFile,
 } from './scripts/chat-save.js';
-import { sendChatWrite, sendSettingsWrite, setRequestCompressionConfig } from './scripts/request-compression.js';
+import { sendChatWrite, setRequestCompressionConfig } from './scripts/request-compression.js';
 import { canJumpToSwipeForMessage, canOpenSwipePickerForMessage, initSwipePicker } from './scripts/swipe-picker.js';
 
 // API OBJECT FOR EXTERNAL WIRING
@@ -487,10 +487,13 @@ export const DEFAULT_SAVE_EDIT_TIMEOUT = debounce_timeout.relaxed;
 /** @type {debounce_timeout} The debounce timeout used for printing. debounce_timeout.quick: 100 ms */
 export const DEFAULT_PRINT_TIMEOUT = debounce_timeout.quick;
 
-export const saveSettingsDebounced = debounce(
+export const saveSettingsDebounced = lodash.debounce(
     (loopCounter = 0) => saveSettings(loopCounter),
     DEFAULT_SAVE_EDIT_TIMEOUT,
 );
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && settingsReady) saveSettingsDebounced.flush();
+});
 export const saveCharacterDebounced = debounce(() => $('#create_button').trigger('click'), DEFAULT_SAVE_EDIT_TIMEOUT);
 
 /**
@@ -6971,7 +6974,7 @@ function reloadLoop() {
 //MARK: getSettings()
 ///////////////////////////////////////////
 export async function getSettings(initLoaderHandle = null) {
-    const data = await fetchSettings(getRequestHeaders());
+    const data = await settingsWriter.read(() => fetchSettings(getRequestHeaders()));
     if (!data) {
         reloadLoop();
         toastr.error(t`Settings could not be loaded after multiple attempts. Please try again later.`);
@@ -7170,12 +7173,13 @@ export async function saveSettings(loopCounter = 0) {
     });
 
     try {
-        const result = await sendSettingsWrite('/api/settings/save', {
+        const result = await writeSettings('/api/settings/save', {
             method: 'POST',
             headers: getRequestHeaders(),
             body: JSON.stringify(payload),
             cache: 'no-cache',
         });
+        if (!result) return;
 
         if (!result.ok) {
             if (await showRequestError(result, t`Settings could not be saved`)) return;
@@ -11874,7 +11878,9 @@ jQuery(async function () {
     await firstLoadInit();
 
     window.addEventListener('beforeunload', (e) => {
-        if (pendingChatSaves || this_edit_mes_id >= 0) {
+        // Back and address-bar navigation cannot await the write queue.
+        if (settingsReady) saveSettingsDebounced.flush();
+        if (hasPendingSettings() || pendingChatSaves || this_edit_mes_id >= 0) {
             e.preventDefault();
             e.returnValue = true;
         }

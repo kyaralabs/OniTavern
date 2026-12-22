@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import { responses } from '../../shared/contracts/responses.ts';
+import { settingsSchema } from '../../shared/contracts/settings.ts';
 import { GOLDEN, keepStartupSnapshot } from './util/fixtures.js';
 import { usePair } from './util/pair.js';
 
@@ -31,6 +32,7 @@ function firstLineOf(url, request) {
 
 describe('the default config, on the golden data', () => {
     const servers = usePair({ userTemplate: GOLDEN });
+    beforeAll(() => servers.pair.eachSide(keepStartupSnapshot));
 
     describe('pages and static files', () => {
         test('the app page, with every header it carries', async () => {
@@ -141,17 +143,23 @@ describe('the default config, on the golden data', () => {
         });
     });
 
-    describe('the session and the CSRF check', () => {
-        // Every registered route must have a successful exchange, even when the ordinary
-        // probes for it only cover failures. The visitor checks the actual response schema.
-        test.for(Object.keys(responses))('preview request %s succeeds', async (route) => {
-            const [method, path] = route.split(' ');
-            const visitor = await servers.open();
-            const result = await visitor.same({ method, path, headers: { 'accept-encoding': 'gzip' } });
-            expect(result.status).toBeGreaterThanOrEqual(200);
-            expect(result.status).toBeLessThan(300);
-        });
+    // Every registered route must have a successful exchange, even when the ordinary
+    // probes for it only cover failures. The visitor checks the actual response schema.
+    test.for(Object.keys(responses))('preview request %s succeeds', async (route) => {
+        const [method, path] = route.split(' ');
+        const visitor = await servers.open();
+        const request = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/settings/save') {
+            // A save replaces the whole file. Write back the settings of this disposable user.
+            const loaded = await visitor.same({ method: 'POST', path: '/api/settings/get' }, 200);
+            request.json = settingsSchema.parse(JSON.parse(loaded.json.settings));
+        }
+        const result = await visitor.same(request);
+        expect(result.status).toBeGreaterThanOrEqual(200);
+        expect(result.status).toBeLessThan(300);
+    });
 
+    describe('the session and the CSRF check', () => {
         test('a visitor gets a token and uses it', async () => {
             const visitor = servers.visitor();
             const first = await visitor.same({ path: '/csrf-token' }, 200);
@@ -200,8 +208,6 @@ describe('the default config, on the golden data', () => {
     });
 
     describe('how a body is read', () => {
-        beforeAll(() => servers.pair.eachSide(keepStartupSnapshot));
-
         // The route that saves the settings stores the body it gets, whatever it holds, so what both servers made
         // of a body is in the answer of the next request and in their data folders.
         const save = '/api/settings/save';
