@@ -44,23 +44,17 @@ import {
     isPresetScriptsAllowed,
     isScopedScriptsAllowed,
     regex_placement,
-    RegexProvider,
     runRegexScript,
     saveScriptsByType,
-    SCRIPT_TYPE_UNKNOWN,
-    SCRIPT_TYPES,
-    substitute_find_regex,
 } from './engine.js';
 import { t } from '../../i18n.js';
 import { accountStorage } from '../../util/AccountStorage.js';
-
-// Re-exports for legacy extensions
-export { getRegexScripts };
+import { regexProvider, SCRIPT_TYPE_UNKNOWN, SCRIPT_TYPES, substitute_find_regex } from '#shared/regex.js';
 
 const sanitizeFileName = (name) => name.replace(/[\s.<>:"/\\|?*\x00-\x1F\x7F]/g, '_').toLowerCase();
 
 /**
- * @typedef {import('../../char-data.js').RegexScriptData} RegexScript
+ * @typedef {import('#shared/regex.js').RegexScript} RegexScript
  */
 
 /**
@@ -567,7 +561,7 @@ function setMoveButtonsVisibility() {
 
 /**
  * Saves a regex script to the extension settings or character data.
- * @param {import('../../char-data.js').RegexScriptData} regexScript
+ * @param {RegexScript} regexScript
  * @param {number} existingScriptIndex Index of the existing script
  * @param {SCRIPT_TYPES} scriptType Type of the script
  * @param {boolean} [saveSettings=true] Whether to save the settings immediately
@@ -669,7 +663,7 @@ async function deleteRegexScript(id, scriptType, saveSettings = true) {
 
 /**
  * Move a regex script from one type to another
- * @param {import('../../char-data.js').RegexScriptData} script The script to move
+ * @param {RegexScript} script The script to move
  * @param {SCRIPT_TYPES} toType Target type
  * @param {SCRIPT_TYPES|null} fromType Source type, if null it will be determined automatically
  * @param {boolean} saveSettings Whether to save the settings immediately
@@ -701,7 +695,7 @@ async function loadRegexScripts() {
     /**
      * Renders a script to the UI.
      * @param {string} container Container to render the script to
-     * @param {import('../../char-data.js').RegexScriptData} script Script data
+     * @param {RegexScript} script Script data
      * @param {SCRIPT_TYPES} scriptType Type of the script
      * @param {number} index Index of the script in the array
      */
@@ -1786,7 +1780,7 @@ async function checkCharEmbeddedRegexScripts() {
     }
 
     // Clear cache and reload scripts
-    RegexProvider.instance.clear();
+    regexProvider.clear();
     await loadRegexScripts();
 }
 

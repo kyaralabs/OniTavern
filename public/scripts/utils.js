@@ -20,7 +20,7 @@ import { groups, selected_group } from './group-chats.js';
 import { getCurrentLocale, t } from './i18n.js';
 import { importWorldInfo } from './world-info.js';
 
-export { getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean } from '#shared/strings.js';
+export { getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean, regexFromString } from '#shared/strings.js';
 
 export const shiftUpByOne = (e, i, a) => (a[i] = e + 1);
 export const shiftDownByOne = (e, i, a) => (a[i] = e - 1);
@@ -1327,29 +1327,6 @@ export function extractAllWords(value) {
         words.push(match[0].toLowerCase());
     }
     return words;
-}
-
-/**
- * Instantiates a regular expression from a string.
- * @param {string} input The input string.
- * @returns {RegExp} The regular expression instance.
- * @copyright Originally from: https://github.com/IonicaBizau/regex-parser.js/blob/master/lib/index.js
- */
-export function regexFromString(input) {
-    try {
-        // Parse input
-        var m = input.match(/(\/?)(.+)\1([a-z]*)/i);
-
-        // Invalid flags
-        if (m[3] && !/^(?!.*?(.).*?\1)[gmixXsuUAJ]+$/.test(m[3])) {
-            return RegExp(input);
-        }
-
-        // Create the regular expression
-        return new RegExp(m[2], m[3]);
-    } catch {
-        return;
-    }
 }
 
 export class Stopwatch {
