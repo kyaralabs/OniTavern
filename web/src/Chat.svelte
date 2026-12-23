@@ -10,6 +10,7 @@
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
     import { cardNames, editedCards, getCharacter } from './characters.ts';
+    import { providers } from './providers.ts';
     import type { Connection } from './connection.svelte.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { PreparedChat } from './generation.ts';
@@ -26,12 +27,14 @@
         connection,
         handoff,
         retry,
+        openAI,
     }: {
         chat: ChatSession;
         target: Target;
         connection: Connection;
         handoff: (event: MouseEvent) => void;
         retry: () => void;
+        openAI: () => void;
     } = $props();
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
@@ -42,7 +45,13 @@
     const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
     const count = $derived(Array.isArray(last?.swipes) ? last.swipes.length : 0);
     const current = $derived(last ? swipeIndex(last) : 0);
-    const blocked = $derived(!!chat.pending || !!chat.saveError || checking);
+    $effect(() => {
+        connection.generating = !!chat.controller;
+        return () => {
+            connection.generating = false;
+        };
+    });
+    const blocked = $derived(connection.testing || !!chat.pending || !!chat.saveError || checking);
     const swipeable = $derived(
         chat.metadata &&
             last &&
@@ -90,7 +99,9 @@
         if (!settings) return 'Could not load settings.';
         if (connection.pending) return 'Saving settings…';
         if (connection.dirty) return 'Save your connection in AI to send messages.';
-        if (!connection.active) return 'Set up a Custom connection in AI to send messages.';
+        if (!connection.active) return connection.problem || 'Set up a connection in AI to send messages.';
+        if (connection.modelProblem) return connection.modelProblem;
+        const models = connection.models;
         if (target.group) {
             editedGroups.get(target.group);
             // An edited card may supply definitions even when its speaker is muted.
@@ -108,6 +119,7 @@
                     file,
                     connection.worldNames,
                     target.group,
+                    models,
                 ),
             )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
@@ -198,6 +210,19 @@
 </MessageList>
 
 <footer class="max-h-[55dvh] shrink-0 overflow-y-auto border-t border-edge bg-glass px-2.5 py-2 text-[13px] sm:px-3.5">
+    <button class="mb-1 flex min-h-7 max-w-full items-center gap-1 px-1 text-soft hover:text-accent" onclick={openAI}>
+        {#if connection.active && connection.source}
+            <span class="truncate">
+                {providers[connection.source]} ·
+                {connection.baseline.model === 'OR_Website'
+                    ? 'Website setting'
+                    : connection.baseline.model || 'Server default'}
+            </span>
+        {:else}
+            Connect AI
+        {/if}
+        <ChevronRight class="shrink-0" size={14} />
+    </button>
     {#if chat.error}
         <p role="alert" class="pt-2 wrap-anywhere text-accent">{chat.error}</p>
     {/if}

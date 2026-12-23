@@ -1,17 +1,18 @@
+import { getChatCompletionModel, type ProviderModel } from '#shared/chat-completion-models.js';
 import { requestChatCompletion } from '#shared/chat-completion-request.js';
 import { continuationPrefix } from '#shared/generation.js';
 import { regex_placement } from '#shared/regex.js';
-import { joinTextParts } from '#shared/streaming-reply.js';
 import { escapeRegex } from '#shared/strings.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { groupContext, groupStart, speakers, speakerFields } from './group-turn.ts';
-import { userMessage, buildTurn, type GenerationType } from './solo-prompt.ts';
-import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
+import { userMessage, buildTurn, buildTestTurn, type GenerationType } from './solo-prompt.ts';
+import { completionSettings, fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
-import { splitReasoning } from './reasoning.ts';
+import { connectionProblem } from './providers.ts';
+import { readCompletion, splitReasoning } from './reasoning.ts';
 import { uploadAttachments } from './upload.ts';
 import { syncSwipe } from './swipes.ts';
 
@@ -32,7 +33,11 @@ function providerError(data: unknown, response: Response) {
     );
 }
 
-async function request({ settings, power }: Solo, turn: Turn, signal: AbortSignal) {
+async function request(
+    { settings, power }: Pick<Solo, 'settings' | 'power'>,
+    turn: Turn | Awaited<ReturnType<typeof buildTestTurn>>,
+    signal: AbortSignal,
+) {
     const { parameters, promptParts, counter } = turn;
     return requestChatCompletion(
         parameters,
@@ -64,6 +69,17 @@ async function request({ settings, power }: Solo, turn: Turn, signal: AbortSigna
             onLogprobs: () => {},
         },
     );
+}
+
+export async function testReply(saved: Settings, models: ProviderModel[] | null, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const problem = connectionProblem(saved);
+    if (problem) throw new Error(problem);
+    const completion = completionSettings(saved, models);
+    const result = await request(completion, await buildTestTurn(completion), signal);
+    if (typeof result === 'function' || !readCompletion(result, completion.settings).text) {
+        throw new Error('The provider returned an empty reply.');
+    }
 }
 
 function cleanReply(solo: Solo, turn: Turn, text: string) {
@@ -130,10 +146,11 @@ export async function prepareChat(
     signal: AbortSignal,
     file: string,
     worldNames: string[],
-    groupId?: string,
+    groupId: string | undefined,
+    models: ProviderModel[] | null,
 ) {
     const context = groupId ? await groupContext(groupId, signal) : undefined;
-    const load = (id: string, signal: AbortSignal) => soloChat(id, saved, metadata, signal, context);
+    const load = (id: string, signal: AbortSignal) => soloChat(id, saved, metadata, signal, context, models);
     const first = await load(context?.members[0].avatar ?? avatar, signal);
     return {
         members: context?.members,
@@ -228,9 +245,8 @@ export async function prepareChat(
                 const gen_started = new Date(started).toISOString();
                 const result = await request(solo, turn, signal);
                 const streaming = typeof result === 'function';
-                const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(
-                    solo.settings.custom_model,
-                );
+                const model = getChatCompletionModel(solo.settings);
+                const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(model ?? '');
                 let duration: number | undefined;
                 let output = '';
                 let native = '';
@@ -258,8 +274,8 @@ export async function prepareChat(
                             : turn.continueText || chunk;
                     const extra: Fields = {
                         ...fields(original?.extra),
-                        api: 'custom',
-                        model: solo.settings.custom_model,
+                        api: solo.settings.chat_completion_source,
+                        model,
                     };
                     if (context && !original) extra.gen_id = (swipe && fields(last?.extra).gen_id) ?? batch;
                     if (chunk) delete extra.display_text;
@@ -278,7 +294,7 @@ export async function prepareChat(
                         if (chunk) duration ??= elapsed;
                         extra.reasoning_duration = duration ?? elapsed;
                     } else if (!original) extra.reasoning_duration = null;
-                    if (signature || !original) extra.reasoning_signature = signature;
+                    extra.reasoning_signature = signature;
                     if (solo.power.message_token_count_enabled) {
                         extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
                     }
@@ -306,11 +322,7 @@ export async function prepareChat(
                         show(false);
                     }
                 } else {
-                    const choice = fields(Array.isArray(result.choices) ? result.choices[0] : null);
-                    const message = fields(choice.message);
-                    const content = message.content ?? choice.text;
-                    output = Array.isArray(content) ? joinTextParts(content) : string(content);
-                    if (solo.settings.show_thoughts) native = string(message.reasoning_content ?? message.reasoning);
+                    ({ text: output, reasoning: native, signature } = readCompletion(result, solo.settings));
                 }
                 signal.throwIfAborted();
                 show(true);

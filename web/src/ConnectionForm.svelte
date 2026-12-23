@@ -1,93 +1,301 @@
 <script lang="ts">
+    import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import ArrowRight from '@lucide/svelte/icons/arrow-right';
     import Check from '@lucide/svelte/icons/check';
+    import ChevronDown from '@lucide/svelte/icons/chevron-down';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Plug from '@lucide/svelte/icons/plug';
+    import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Save from '@lucide/svelte/icons/save';
+    import { getReasoningEffort, modelControls, proxySupportedSources } from '#shared/generation-parameters.js';
+    import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.js';
+    import { temperatureMaximum } from '#shared/model-limits.js';
     import type { Connection } from './connection.svelte.ts';
+    import { completionSettings } from './solo.ts';
+    import { providers } from './providers.ts';
+    import { canCheck } from './provider-status.ts';
+    import ProviderPicker from './ProviderPicker.svelte';
+    import ProxySettings from './ProxySettings.svelte';
 
     let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
+    let editing = $state<boolean>();
+    let picker = $state<'provider' | 'model'>();
+    const draft = $derived(connection.draft);
+    const source = $derived(draft.source);
+    const name = $derived(providers[source]);
+    const proxy = $derived(proxySupportedSources.includes(source));
+    const model = $derived(draft.model === OPENROUTER_WEBSITE ? 'Website setting' : draft.model);
+    const changed = $derived(connection.source !== source);
+    const writing = $derived(
+        connection.active && !connection.modelProblem && !(editing ?? (connection.dirty && !connection.writingChanged)),
+    );
+    const settings = $derived(completionSettings(connection.settings ?? {}, connection.models).settings);
+    const controls = $derived(
+        modelControls(source, draft.model, getReasoningEffort(settings, draft.model, connection.models ?? [])),
+    );
+    const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
+    const busy = $derived(!!connection.pending || !!connection.checking);
 </script>
+
+{#snippet choice(label: string, value: string, show: () => void)}
+    <button
+        type="button"
+        class="flex min-h-14 w-full items-center gap-2 rounded-xl border border-edge px-3 py-2 text-left hover:bg-ink/5"
+        onclick={show}
+    >
+        <span class="min-w-0 grow">
+            <span class="block text-[13px] text-soft">{label}</span>
+            <span class="block font-medium wrap-anywhere">{value}</span>
+        </span>
+        <ChevronRight class="shrink-0 text-soft" size={17} />
+    </button>
+{/snippet}
 
 {#if connection.loading}
     <p role="status" class="text-soft">Loading settings…</p>
 {:else if !connection.ready}
     <p role="alert">{connection.error}</p>
     <button class="primary mt-4" onclick={() => connection.load()}>Try again</button>
+{:else if picker}
+    <ProviderPicker {connection} kind={picker} close={() => (picker = undefined)} />
 {:else}
     <form
         onsubmit={(event) => {
             event.preventDefault();
-            connection.save();
+            if (busy || (!connection.dirty && !changed && !connection.migrated)) return;
+            if (!writing) editing = true;
+            connection.save(writing);
         }}
         novalidate
     >
-        <h3 class="font-semibold">Custom (OpenAI-compatible)</h3>
-        {#if connection.retired}
-            <p role="status" class="mt-3 border-l-2 border-accent pl-3 text-sm">
-                CometAPI was removed. Any saved keys and models stay separate from Custom.
-            </p>
-        {/if}
-        <p class="mt-1 text-soft">
-            {connection.active ? 'Custom is the current chat source.' : 'Saving switches both interfaces to Custom.'}
-        </p>
-        <fieldset class="mt-5 min-w-0 space-y-4" disabled={!!connection.pending}>
-            <label class="block font-medium">
-                Base URL
-                <input
-                    class="field"
-                    type="url"
-                    required
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="http://localhost:1234/v1"
-                    bind:value={connection.url}
-                    aria-describedby="endpoint-help"
-                />
-                <span id="endpoint-help" class="mt-1.5 block text-[13px] font-normal text-soft">
-                    The app adds <code>/chat/completions</code> automatically.
-                </span>
-            </label>
-            <label class="block font-medium">
-                Model ID <span class="font-normal text-soft">(optional)</span>
-                <input
-                    class="field"
-                    autocomplete="off"
-                    spellcheck="false"
-                    autocapitalize="off"
-                    placeholder="Model name on your server"
-                    bind:value={connection.model}
-                />
-            </label>
+        <fieldset class="min-w-0 space-y-3 pb-3 disabled:opacity-70" disabled={busy}>
+            {#if writing}
+                <h3 class="pt-1 font-semibold">Writing</h3>
+                {@render choice('Connection', name + ' · ' + (model || 'Server default'), () => (editing = true))}
+                <a
+                    class="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-edge px-3 py-2 hover:bg-ink/5"
+                    href="/"
+                    onclick={handoff}
+                >
+                    <span class="min-w-0">
+                        <span class="block text-[13px] text-soft">Writing preset</span>
+                        <span class="block font-medium wrap-anywhere">{settings.preset_settings_openai}</span>
+                    </span>
+                    <span class="shrink-0 text-xs text-soft">Edit at / ↗</span>
+                </a>
+                <label class="flex min-h-11 items-center gap-2">
+                    <span class="grow">Reply limit <span class="block text-xs text-soft">Tokens</span></span>
+                    <input
+                        type="number"
+                        class="field mt-0 w-28"
+                        min="1"
+                        max="128000"
+                        step="1"
+                        bind:value={draft.limit}
+                    />
+                </label>
+                {#if controls.temperature}
+                    <label class="block">
+                        <span class="flex items-center justify-between gap-2">
+                            Creativity<span class="text-accent tabular-nums">
+                                {Math.min(maxTemp, draft.temperature)}
+                            </span>
+                        </span>
+                        <input
+                            type="range"
+                            class="h-9 w-full accent-accent"
+                            min="0"
+                            max={maxTemp}
+                            step="0.01"
+                            value={Math.min(maxTemp, draft.temperature)}
+                            oninput={(event) => (draft.temperature = event.currentTarget.valueAsNumber)}
+                        />
+                    </label>
+                {/if}
+                {#if controls.stream}
+                    <label class="flex min-h-11 items-center gap-2">
+                        <input type="checkbox" class="accent-accent" bind:checked={draft.stream} />Show replies as they
+                        arrive
+                    </label>
+                {/if}
+                <p class="border-t border-edge pt-3 text-[13px] text-soft">
+                    Writing changes apply across chats. The saved preset stays as it is.
+                </p>
+            {:else}
+                {#if connection.active && !connection.modelProblem}
+                    <button
+                        class="chat-option text-soft"
+                        type="button"
+                        onclick={() => (editing = false)}
+                        disabled={connection.dirty}
+                    >
+                        <ArrowLeft size={16} /> Writing
+                    </button>
+                {:else}
+                    <h3 class="pt-1 font-semibold">Connect AI</h3>
+                {/if}
+                {#if connection.retired}
+                    <p role="status" class="border-l-2 border-accent pl-3 text-sm">
+                        CometAPI was removed. Its saved keys and models stay separate.
+                    </p>
+                {/if}
+                {@render choice(
+                    'Provider',
+                    source === 'custom' ? 'Custom (OpenAI-compatible)' : name,
+                    () => (picker = 'provider'),
+                )}
+                {#if source === 'custom'}
+                    <label class="block font-medium">
+                        Base URL
+                        <input
+                            class="field"
+                            type="url"
+                            required
+                            autocomplete="off"
+                            spellcheck="false"
+                            placeholder="http://localhost:1234/v1"
+                            bind:value={draft.url}
+                            aria-describedby="endpoint-help"
+                        />
+                    </label>
+                    <p id="endpoint-help" class="text-[13px] text-soft">
+                        The app adds <code>/chat/completions</code> automatically.
+                    </p>
+                    <label class="block font-medium">
+                        Model ID <span class="font-normal text-soft">(optional)</span>
+                        <input
+                            class="field"
+                            autocomplete="off"
+                            spellcheck="false"
+                            autocapitalize="off"
+                            placeholder="Server default"
+                            bind:value={draft.model}
+                        />
+                    </label>
+                    {#if connection.choices.choices.length}
+                        <button type="button" class="chat-option text-accent" onclick={() => (picker = 'model')}>
+                            Browse models <ChevronRight size={16} />
+                        </button>
+                    {/if}
+                    <p class="text-[13px] text-soft">
+                        Any saved Custom key and extra parameters will apply to this server.
+                    </p>
+                {:else if source === 'azure_openai'}
+                    <p class="wrap-anywhere">Deployment model · {model || 'Check connection to detect'}</p>
+                {:else if connection.choices.choices.length}
+                    {@render choice('Model', model || 'Choose a model', () => (picker = 'model'))}
+                {:else}
+                    <p class="text-sm text-soft">Check the saved connection to get available models.</p>
+                {/if}
+                {#if source !== 'custom'}
+                    <p class="text-[13px] text-soft">
+                        {#if proxy && draft.proxy.url}
+                            Proxy · <span class="wrap-anywhere">{draft.proxy.url}</span>
+                        {:else if !connection.hasAccess(source, draft.proxy.url)}
+                            Add your {name} key in the current interface.
+                        {:else}
+                            {source === 'pollinations' && settings.pollinations_endpoint === 'anonymous'
+                                ? 'No key needed.'
+                                : 'Uses your saved key.'}
+                        {/if}
+                    </p>
+                {/if}
+                {#if proxy || canCheck(source)}
+                    <details
+                        class="group rounded-xl border border-edge"
+                        open={proxy && (connection.problem.includes('proxy') || connection.error.includes('proxy'))}
+                    >
+                        <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
+                            Advanced <ChevronDown size={16} class="group-open:rotate-180" />
+                        </summary>
+                        <div class="space-y-3 border-t border-edge p-3 text-sm">
+                            {#if canCheck(source) && source !== 'azure_openai'}
+                                <label class="flex min-h-10 items-center gap-2">
+                                    <input type="checkbox" bind:checked={draft.auto} />Check on startup
+                                </label>
+                            {/if}
+                            {#if source === 'openai'}
+                                <label class="flex min-h-10 items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={draft.external}
+                                        onchange={(event) => {
+                                            draft.external = event.currentTarget.checked;
+                                            draft.model = connection.choices.id;
+                                        }}
+                                    />Show external models
+                                </label>
+                            {/if}
+                            {#if proxy}<ProxySettings {connection} />{/if}
+                        </div>
+                    </details>
+                {/if}
+                {#if changed || connection.dirty}
+                    <p class="text-[13px] text-soft">Saving changes the connection on both pages.</p>
+                {/if}
+            {/if}
         </fieldset>
-        <div class="my-5 space-y-2 border-t border-edge pt-4 text-[13px] text-soft">
-            <p>
-                Any saved Custom API key and extra parameters will apply to this server. Manage them in the current
-                interface.
-            </p>
-            {#if connection.autoConnect}
-                <p>Auto-connect is on. After you save, opening the current interface will contact this server.</p>
-            {/if}
-            {#if connection.migrated}
-                <p>Saving will also update older settings, as in the current interface.</p>
-            {/if}
-        </div>
+        {#if connection.migrated}
+            <p class="mb-3 text-[13px] text-soft">Saving will update older settings, as in the current interface.</p>
+        {/if}
         {#if connection.error}<p role="alert" class="mb-3 text-accent">{connection.error}</p>{/if}
         {#if connection.stale}
             <p role="alert">Settings changed in another tab. Copy any edits you want to keep before reloading.</p>
             <button type="button" class="primary mt-3 w-full" onclick={() => connection.load()}>Reload settings</button>
-        {:else}
-            <button
-                class="primary w-full"
-                type="submit"
-                disabled={!!connection.pending || (connection.active && !connection.dirty && !connection.migrated)}
-            >
-                <Save size={17} />
-                {connection.pending ? 'Saving…' : connection.active ? 'Save changes' : 'Save and use Custom'}
+        {:else if connection.checking}
+            <button class="chat-option justify-center" type="button" onclick={() => connection.cancel()}>
+                {connection.testing ? 'Cancel test' : 'Cancel check'}
             </button>
-            {#if connection.saved && !connection.dirty}
-                <p role="status" class="mt-3 flex items-center justify-center gap-1.5">
-                    <Check size={17} class="text-accent" /> Custom connection saved
-                </p>
+        {:else if connection.dirty || changed || connection.migrated}
+            <button class="primary w-full" type="submit" disabled={busy}>
+                <Save size={17} />
+                {connection.pending ? 'Saving…' : changed ? 'Save and use ' + name : 'Save changes'}
+            </button>
+            {#if connection.dirty}
+                <button
+                    class="chat-option justify-center text-soft"
+                    type="button"
+                    disabled={busy}
+                    onclick={() => connection.reset()}
+                >
+                    Discard changes
+                </button>
             {/if}
+        {/if}
+        {#if !writing && !connection.stale && !busy && !changed && !connection.dirty && connection.active}
+            <div class="mt-2 flex flex-wrap gap-2">
+                {#if canCheck(source)}
+                    <button type="button" class="primary grow" onclick={() => connection.check()}>
+                        <RefreshCw size={16} />{connection.data ? 'Refresh models' : 'Check connection'}
+                    </button>
+                {/if}
+                <button
+                    type="button"
+                    class="chat-option w-auto grow justify-center border border-edge"
+                    disabled={connection.generating || !!connection.modelProblem}
+                    onclick={() => connection.check(true)}
+                >
+                    <Plug size={16} />Send test
+                </button>
+            </div>
+            <p class="mt-2 text-[13px] text-soft">
+                A test sends “Hi” and may cost tokens.{source === 'azure_openai'
+                    ? ' Checking Azure also uses tokens.'
+                    : ''}
+            </p>
+        {:else if !writing && !changed && !connection.dirty && connection.problem}
+            <p class="text-sm text-soft">{connection.problem}</p>
+        {/if}
+        {#if !connection.dirty && connection.modelProblem}
+            <p role="status" class="my-2 text-sm">{connection.modelProblem}</p>
+        {/if}
+        {#if connection.status}
+            <p role="status" class="my-2 text-sm">{connection.status}</p>
+        {:else if connection.saved && !connection.dirty}
+            <p role="status" class="mt-3 flex items-center justify-center gap-1.5">
+                <Check size={17} class="text-accent" />
+                {connection.saved === 'writing' ? 'Writing settings saved' : name + ' connection saved'}
+            </p>
         {/if}
         <a
             href="/"

@@ -133,10 +133,13 @@ describe('chat completion providers', () => {
         expect(asked.body.stream_options).toBeUndefined();
     });
 
-    test('a provider rejection keeps its details and a numeric reply sets the HTTP status', async () => {
+    test('Cohere passes its own message, provider refusals and numeric HTTP statuses through', async () => {
         const visitor = await servers.open();
         await visitor.same(key('cohere'), 200);
         const request = { path: generate, json: { chat_completion_source: 'cohere', messages, model: 'command-r' } };
+        const reply = { message: { content: [{ type: 'text', text: 'Hi' }] } };
+        servers.pair.answerOutbound(provider({ 'POST /v2/chat': [200, reply] }));
+        expect((await visitor.same(request, 200)).json).toEqual(reply);
         servers.pair.answerOutbound(provider({ 'POST /v2/chat': [429, { message: 'Busy' }] }));
         expect((await visitor.same(request, 500)).json).toEqual({ message: 'Busy' });
         servers.pair.answerOutbound(provider({ 'POST /v2/chat': [200, 404] }));

@@ -1,4 +1,5 @@
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
+import { getChatCompletionModel } from '#shared/chat-completion-models.js';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
 import { prepareGeneration } from '#shared/generation.js';
 import {
@@ -15,7 +16,7 @@ import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
 import { scanLore, type Lore } from './lore.ts';
 import { createThumbnail, loadImage, prepareMedia } from './prompt-media.ts';
-import { fields, string, type Solo } from './solo.ts';
+import { fields, string, type completionSettings, type Solo } from './solo.ts';
 import type { Uploads } from './upload.ts';
 
 const noop = () => {};
@@ -212,7 +213,7 @@ export async function buildTurn(
                 stringFormat: (format, value) => format.replaceAll('{0}', () => value),
                 getExtensionPromptMaxDepth: () => 10000,
                 getExtensionPrompt: prompts.getExtensionPrompt,
-                isImageInliningSupported: () => isImageInliningSupported(settings, []) ?? false,
+                isImageInliningSupported: () => isImageInliningSupported(settings, solo.models) ?? false,
                 isVideoInliningSupported: off,
                 isAudioInliningSupported: off,
                 toolManager,
@@ -239,10 +240,41 @@ export async function buildTurn(
     )
         unsupportedMedia();
     const stops = stoppingStrings(power);
-    const parameters = await createGenerationParameters(
+    const parameters = await requestParameters(solo, names, file, type, parts, stops);
+    signal.throwIfAborted();
+    // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
+    const bias = source === userBias ? promptBias : substituteParams(userBias);
+    checkMacros();
+    return { type, user, parameters, counter, promptParts, stops, bias, continueText: generated.continueText };
+}
+
+// Test a provider with the same model, proxy and per-provider overrides as a real turn,
+// without attaching chat history, expanding a previous chat's variables or saving a reply.
+export async function buildTestTurn(completion: ReturnType<typeof completionSettings>) {
+    const names = { name1: completion.name1, name2: 'Assistant', getGroupNames: () => [] };
+    const { counter, checkMacros } = beginMacros(
+        { ...completion, name2: names.name2, hasSpeaker: false, metadata: {} },
+        [],
+        '',
+        'edit',
+    );
+    const parameters = await requestParameters(completion, names, '', 'quiet', [{ role: 'user', content: 'Hi' }]);
+    checkMacros();
+    return { type: 'quiet', parameters, counter, promptParts: new WeakMap() };
+}
+
+function requestParameters(
+    { settings, power, models }: Pick<Solo, 'settings' | 'power' | 'models'>,
+    names: { name1: string; name2: string; getGroupNames(): string[] },
+    file: string,
+    type: GenerationType | 'quiet',
+    parts: ChatCompletionMessage[],
+    stops = stoppingStrings(power),
+) {
+    return createGenerationParameters(
         {
             ...names,
-            modelList: [],
+            modelList: models,
             requestTokenProbabilities: Boolean(power.request_token_probabilities),
             getCurrentChatId: () => file,
             getCustomStoppingStrings: (limit) => (limit ? stops.slice(0, limit) : stops),
@@ -252,12 +284,8 @@ export async function buildTurn(
             toolManager,
         },
         settings,
-        getChatCompletionModel(),
+        getChatCompletionModel(settings),
         type,
         parts,
     );
-    // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
-    const bias = source === userBias ? promptBias : substituteParams(userBias);
-    checkMacros();
-    return { type, user, parameters, counter, promptParts, stops, bias, continueText: generated.continueText };
 }

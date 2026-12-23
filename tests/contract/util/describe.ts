@@ -189,7 +189,10 @@ export async function describeExchange(
     if (options.candidate && !exchange.left) {
         const { method, path } = options.candidate;
         const route = method + ' ' + path.split('?')[0].toLowerCase().replace(/\/$/, '');
-        if (Object.hasOwn(responses, route)) {
+        if (route === 'POST /api/backends/chat-completions/status' && exchange.status === 600) {
+            // Workers AI forwards the provider's error code even outside the range accepted by Response.
+            assert.throws(() => new Response(null, { status: exchange.status }), RangeError);
+        } else if (Object.hasOwn(responses, route)) {
             try {
                 assert.ok(exchange.status !== undefined);
                 if (headers['x-chat-revision'] || (route === 'POST /api/chats/patch' && exchange.status === 200)) {
@@ -211,10 +214,11 @@ export async function describeExchange(
                         if (event.data !== '[DONE]') completionFrame.parse(JSON.parse(event.data));
                     }
                 } else if (
-                    route === 'POST /api/backups/chat/download' &&
-                    (exchange.status === 206 || exchange.status === 304)
+                    (route === 'POST /api/backups/chat/download' &&
+                        (exchange.status === 206 || exchange.status === 304)) ||
+                    (route === 'POST /api/backends/chat-completions/status' && exchange.status === 304)
                 ) {
-                    // The server supports ranges and cache validators. Restore needs the entire file.
+                    // Neither a partial backup nor a forwarded 304 supplies a complete answer.
                     await assert.rejects(readResponse(route, response));
                 } else {
                     await readResponse(route as keyof typeof responses, response);

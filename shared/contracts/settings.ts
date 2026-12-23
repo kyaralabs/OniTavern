@@ -6,6 +6,11 @@ const connection = {
     chat_completion_source: z.nullish(z.string()),
     custom_url: z.nullish(z.string()),
     custom_model: z.nullish(z.string()),
+    reverse_proxy: z.nullish(z.string()),
+    proxy_password: z.nullish(z.string()),
+    sort_models: z.nullish(z.string()),
+    group_models: z.nullish(z.boolean()),
+    show_external_models: z.nullish(z.boolean()),
 };
 
 // Validate these together on edit or backup import. Unrecognized tag data must
@@ -42,6 +47,9 @@ export const personaDataSchema = z.object({
     default_persona: z.nullish(z.string()),
 });
 export type PersonaData = z.output<typeof personaDataSchema>;
+
+export const proxyPreset = z.looseObject({ name: z.string(), url: z.string(), password: z.nullish(z.string()) });
+export type ProxyPreset = z.output<typeof proxyPreset>;
 
 export const settingsSchema = z.looseObject({
     ...connection,

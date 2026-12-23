@@ -15,7 +15,7 @@ import { inject_ids } from '#shared/prompt-constants.js';
 import { createTokenCounter } from '#shared/tokenizers.js';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote, replaceCardText } from './injections.ts';
-import { fields, string, type Solo } from './solo.ts';
+import { fields, string, type completionSettings, type Solo } from './solo.ts';
 import type { GenerationType } from './solo-prompt.ts';
 
 // The registry and parser are shared by the page. Bind only the active chat
@@ -36,8 +36,15 @@ const variables = createVariables({
     convertValueType: (value) => value,
 });
 
+type TestChat = ReturnType<typeof completionSettings> & {
+    hasSpeaker: false;
+    name2: string;
+    metadata: Solo['metadata'];
+    groupContext?: never;
+};
+
 export function beginMacros(
-    solo: Solo,
+    solo: Solo | TestChat,
     chat: ChatRows,
     file: string,
     action: 'greeting' | 'edit' | GenerationType,
@@ -54,12 +61,12 @@ export function beginMacros(
         getSettings: () => settings,
     });
     const getInputBudget = (response = settings.openai_max_tokens) =>
-        counter.inputBudget(settings.openai_max_context, response, modelMaximum(settings, []));
+        counter.inputBudget(settings.openai_max_context, response, modelMaximum(settings, solo.models));
     const depth = fields(card?.data.extensions?.depth_prompt);
     const baseChatReplace = (value: string) => replaceCardText(power, value);
     const replace = (value: unknown) => baseChatReplace(string(value).trim());
     const group = groupContext?.group;
-    const characters = groupContext?.members ?? [solo.card];
+    const characters = groupContext?.members ?? (card ? [card] : []);
     function cardField(
         key: 'description' | 'personality' | 'scenario' | 'mes_example',
         label: string,
@@ -165,7 +172,7 @@ export function beginMacros(
     const reasoning = fields(power.reasoning);
     promptValues = {
         authorsNote: string(metadata.note_prompt ?? solo.note.default),
-        charAuthorsNote: card ? string(characterNote(solo).prompt) : '',
+        charAuthorsNote: solo.hasSpeaker ? string(characterNote(solo).prompt) : '',
         defaultAuthorsNote: string(solo.note.default),
         reasoningPrefix: string(reasoning.prefix ?? '<think>'),
         reasoningSuffix: string(reasoning.suffix ?? '</think>'),

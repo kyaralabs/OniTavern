@@ -1,8 +1,14 @@
+import type { Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 import { createDataRoot, startServer } from '../util/test-server.ts';
+
+async function chooseCustom(page: Page) {
+    await page.getByRole('button', { name: /^Provider / }).click();
+    await page.getByRole('button', { name: 'Custom', exact: true }).click();
+}
 
 test('changing a saved circle to a portrait leaves unsaved AI edits out of shared settings', async ({
     page,
@@ -13,6 +19,7 @@ test('changing a saved circle to a portrait leaves unsaved AI edits out of share
         settings.oai_settings.custom_model = 'saved';
     });
     await page.goto('/next#connections');
+    await chooseCustom(page);
     const model = page.getByLabel('Model ID');
     await expect(model).toHaveValue('saved');
     await model.fill('draft');
@@ -60,6 +67,7 @@ test('a Custom edit survives handoff to the current interface without replacing 
         .poll(() => page.evaluate(async () => (await import('/scripts/browser-settings.js')).hasPendingSettings()))
         .toBe(false);
     await page.goto('/next#connections');
+    await chooseCustom(page);
     const form = page.getByRole('dialog');
     const model = form.getByLabel('Model ID');
     await expect(model).toHaveValue('queued-edit');
@@ -100,6 +108,7 @@ test('old and preview tabs both refuse stale settings saves and keep the draft',
     });
     const preview = await context.newPage();
     await preview.goto('/next#connections');
+    await chooseCustom(preview);
     const model = preview.getByLabel('Model ID');
     await model.fill('draft');
     await page.evaluate(async () => {
@@ -109,6 +118,7 @@ test('old and preview tabs both refuse stale settings saves and keep the draft',
     await expect(preview.getByRole('alert')).toContainText('Settings changed in another tab');
     await expect(model).toHaveValue('draft');
     await preview.getByRole('button', { name: 'Reload settings' }).click();
+    await chooseCustom(preview);
     await preview.getByLabel('Base URL').fill('http://localhost:1234/v1');
     await model.fill('new-model');
     await preview.getByRole('button', { name: 'Save and use Custom' }).click();
@@ -148,6 +158,7 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     await page.goto('/next');
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'AI', exact: true }).click();
+    await page.getByRole('button', { name: /Connection Custom/ }).click();
     const model = page.getByLabel('Model ID');
     await expect(page.getByLabel('Base URL')).toHaveValue('http://localhost:1234/v1');
     await page.route('**/api/settings/save', (route) => route.fulfill({ status: 500 }), { times: 1 });
