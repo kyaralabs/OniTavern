@@ -2,7 +2,7 @@ import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
 import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
-import { chatDate, ownerName, type ChatRows, type Target } from './chat.ts';
+import { chatDate, fileLabel, type ChatRows, type Target } from './chat.ts';
 
 export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
     const rows = await api('POST /api/chats/search', { body: { avatar_url: avatar, query }, signal });
@@ -33,7 +33,7 @@ export async function searchAllChats(query: string, signal: AbortSignal) {
     const words = query.toLowerCase().split(/\s+/);
     return chats.flatMap((chat) => {
         const name = chat.avatar && names.get(chat.avatar);
-        const content = [chat.file, name, ownerName(chat.avatar, chat.group), chat.preview].join(' ').toLowerCase();
+        const content = [chat.file, name, fileLabel(chat.avatar, chat.group), chat.preview].join(' ').toLowerCase();
         return words.every((word) => content.includes(word)) ? [{ ...chat, name }] : [];
     });
 }

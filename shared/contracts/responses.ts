@@ -88,6 +88,7 @@ const listedCharacter = z.object({
 });
 export const characterCard = z.looseObject({
     ...character,
+    date_added: z.number(),
     description: z.string(),
     personality: z.string(),
     scenario: z.string(),
@@ -109,6 +110,7 @@ const unreadableCard = z.strictObject({
 });
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
+const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
 const bulkUpdate = z.object({
     updated: z.array(z.string()),
@@ -162,6 +164,13 @@ export const responses = {
     'POST /api/worldinfo/get': z.object({ status: z.literal(200), body: z.union([worldBook, nonBook]) }),
     'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
+    'POST /api/characters/create': z.object({ status: z.literal(200), body: z.string().check(z.endsWith('.png')) }),
+    'POST /api/characters/edit': ok,
+    'POST /api/characters/delete': ok,
+    'POST /api/characters/duplicate': z.object({
+        status: z.literal(200),
+        body: z.union([z.object({ path: z.string().check(z.endsWith('.png')) }), z.object({ error: z.literal(true) })]),
+    }),
     'POST /api/characters/merge-attributes': z.object({
         status: z.literal(200),
         body: z.union([z.literal('OK'), bulkUpdate]),

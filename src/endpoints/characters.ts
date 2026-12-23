@@ -57,7 +57,9 @@ router.post(
         try {
             body.ch_name = sanitize(body.ch_name);
 
-            const char = JSON.stringify(charaFormatData(body, user.directories));
+            const card = charaFormatData(body, user.directories);
+            if (body.require_world && body.world && !card.data?.character_book) return sendStatus(c, 422);
+            const char = JSON.stringify(card);
             const internalName = body.file_name || (await getPngName(body.ch_name, user.directories));
             const avatarName = `${internalName}.png`;
             const chatsPath = path.join(user.directories.chats, internalName);
@@ -146,6 +148,12 @@ router.post(
     }),
 );
 
+// The full card's date_added is the PNG's ctimeMs. Compare it inside the same turn as the write.
+function matchingCard(avatarPath: string, expected: string) {
+    const stat = fs.statSync(avatarPath, { throwIfNoEntry: false });
+    return stat?.ctimeMs.toString() === expected ? stat : undefined;
+}
+
 router.post(
     '/edit',
     validateAvatarUrl,
@@ -158,14 +166,22 @@ router.post(
             return send(c, 'Error: invalid name.', 400);
         }
 
-        const card = charaFormatData(body, user.directories);
-        card.chat = body.chat;
-        card.create_date = body.create_date;
-        const char = JSON.stringify(card);
-
         try {
+            const avatarPath = path.join(user.directories.characters, body.avatar_url);
+            let card;
+            if (body.if_unchanged === undefined) {
+                card = charaFormatData(body, user.directories);
+                card.chat = body.chat;
+                card.create_date = body.create_date;
+            } else {
+                const stat = matchingCard(avatarPath, body.if_unchanged);
+                if (!stat) return sendStatus(c, 409);
+                card = charaFormatData(body, user.directories, JSON.parse(await readCharacterData(avatarPath, stat)));
+                // Keep the date shown by processCharacter for a card without a creation date.
+                card.create_date ||= new Date(Math.round(stat.ctimeMs)).toISOString();
+            }
+            const char = JSON.stringify(card);
             if (!upload) {
-                const avatarPath = path.join(user.directories.characters, body.avatar_url);
                 await writeCharacterData(avatarPath, char, body.avatar_url, user, { stored: true });
             } else {
                 await writeCharacterData(upload.path, char, body.avatar_url, user, {
@@ -430,7 +446,9 @@ router.post(
         }
 
         const avatarPath = path.join(directories.characters, body.avatar_url);
-        if (!fs.existsSync(avatarPath)) {
+        if (body.if_unchanged !== undefined) {
+            if (!matchingCard(avatarPath, body.if_unchanged)) return sendStatus(c, 409);
+        } else if (!fs.existsSync(avatarPath)) {
             return sendStatus(c, 400);
         }
 

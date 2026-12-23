@@ -7,15 +7,9 @@ import { createRegexEngine } from '#shared/regex.js';
 import type { PromptSettings } from '#shared/chat-completion-prompts.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { getCharacter } from './characters.ts';
+import { fields, string, type Fields } from './fields.ts';
 
-export type Fields = Record<string, unknown>;
-export function fields(value: unknown): Fields {
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : {};
-}
-
-export function string(value: unknown) {
-    return typeof value === 'string' ? value : '';
-}
+export { fields, string, type Fields };
 
 function list(value: unknown): unknown[] {
     return Array.isArray(value) ? value : [];

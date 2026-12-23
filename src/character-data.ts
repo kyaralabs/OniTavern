@@ -46,6 +46,7 @@ export type Character = Pick<
     };
 
 type LegacyCharacter = Character & Pick<CharacterForm, 'fav' | 'talkativeness'> & { spec?: undefined };
+type StoredCharacter = LegacyCharacter | (Character & { spec: string });
 
 function calculateChatSize(charDir: string) {
     let chatSize = 0;
@@ -145,11 +146,7 @@ export async function processCharacter(
 }
 
 /** For legacy cards, fill in a missing creation date unless the caller will supply the file date. */
-export function getCharaCardV2(
-    card: LegacyCharacter | (Character & { spec: string }),
-    directories: UserDirectoryList,
-    hoistDate = true,
-) {
+export function getCharaCardV2(card: StoredCharacter, directories: UserDirectoryList, hoistDate = true) {
     if (card.spec !== undefined) return readFromV2(card);
 
     const converted = convertToV2(card, directories);
@@ -243,17 +240,31 @@ export function readFromV2(char: Character) {
     return char;
 }
 
-/** Format the editor form or a legacy card as a V2 character. */
-export function charaFormatData(data: Partial<CharacterForm>, directories: UserDirectoryList) {
+/** Full forms supply the defaults. An edit of a stored card supplies only the fields to change. */
+export function charaFormatData(
+    data: Partial<CharacterForm>,
+    directories: UserDirectoryList,
+    stored?: StoredCharacter,
+): Character {
     // Preserve foreign keys from other editors, but never nest a copy of the original JSON.
-    const char = tryParse<Character>(data.json_data) || {};
+    const char = stored
+        ? stored.spec === undefined
+            ? convertToV2(stored, directories)
+            : stored
+        : tryParse<Character>(data.json_data) || {};
     _.unset(char, 'json_data');
+
+    function set(field: keyof CharacterForm, target: string, value: unknown = data[field] || '') {
+        if (!stored || data[field] !== undefined) _.set(char, target, value);
+    }
 
     // Multipart fields are strings. JSON can also send booleans and numbers.
     const fav = data.fav === true || data.fav == 'true';
     const talkativeness = data.talkativeness === 0 ? 0 : data.talkativeness || 0.5;
     const greetings = data.alternate_greetings;
-    const alternateGreetings = typeof greetings === 'string' ? [greetings] : Array.isArray(greetings) ? greetings : [];
+    // Multipart has no empty array. A single empty field clears the list on partial edits.
+    const alternateGreetings =
+        typeof greetings === 'string' ? (stored && !greetings ? [] : [greetings]) : (greetings ?? []);
     const tags =
         typeof data.tags === 'string'
             ? data.tags
@@ -262,58 +273,53 @@ export function charaFormatData(data: Partial<CharacterForm>, directories: UserD
                   .filter(Boolean)
             : data.tags || [];
 
-    // Spec V1 fields
-    _.set(char, 'name', data.ch_name);
-    _.set(char, 'description', data.description || '');
-    _.set(char, 'personality', data.personality || '');
-    _.set(char, 'scenario', data.scenario || '');
-    _.set(char, 'first_mes', data.first_mes || '');
-    _.set(char, 'mes_example', data.mes_example || '');
+    // Keep legacy aliases in sync with the V2 data. A display name edit keeps the filename and chat pointer.
+    const definitions = ['description', 'personality', 'scenario', 'first_mes', 'mes_example'] as const;
+    const rename = !stored || data.ch_name !== (char.data?.name ?? char.name);
+    if (rename) _.set(char, 'name', data.ch_name);
+    for (const key of definitions) set(key, key);
+    set('creator_notes', 'creatorcomment');
+    if (!stored) {
+        _.set(char, 'avatar', 'none');
+        _.set(char, 'chat', data.ch_name + ' - ' + humanizedDateTime());
+    }
+    set('talkativeness', 'talkativeness', talkativeness);
+    set('fav', 'fav', fav);
+    set('tags', 'tags', tags);
 
-    // Old ST extension fields (for backward compatibility, will be deprecated)
-    _.set(char, 'creatorcomment', data.creator_notes || '');
-    _.set(char, 'avatar', 'none');
-    _.set(char, 'chat', data.ch_name + ' - ' + humanizedDateTime());
-    _.set(char, 'talkativeness', talkativeness);
-    _.set(char, 'fav', fav);
-    _.set(char, 'tags', tags);
-
-    // Spec V2 fields
     _.set(char, 'spec', 'chara_card_v2');
     _.set(char, 'spec_version', '2.0');
-    _.set(char, 'data.name', data.ch_name);
-    _.set(char, 'data.description', data.description || '');
-    _.set(char, 'data.personality', data.personality || '');
-    _.set(char, 'data.scenario', data.scenario || '');
-    _.set(char, 'data.first_mes', data.first_mes || '');
-    _.set(char, 'data.mes_example', data.mes_example || '');
-
-    // New V2 fields
-    _.set(char, 'data.creator_notes', data.creator_notes || '');
-    _.set(char, 'data.system_prompt', data.system_prompt || '');
-    _.set(char, 'data.post_history_instructions', data.post_history_instructions || '');
-    _.set(char, 'data.tags', tags);
-    _.set(char, 'data.creator', data.creator || '');
-    _.set(char, 'data.character_version', data.character_version || '');
-    _.set(char, 'data.alternate_greetings', alternateGreetings);
+    if (rename) _.set(char, 'data.name', data.ch_name);
+    for (const key of [...definitions, 'creator_notes', 'system_prompt', 'post_history_instructions'] as const) {
+        set(key, 'data.' + key);
+    }
+    set('tags', 'data.tags', tags);
+    set('creator', 'data.creator');
+    set('character_version', 'data.character_version');
+    set('alternate_greetings', 'data.alternate_greetings', alternateGreetings);
 
     // ST extension fields to V2 object
-    _.set(char, 'data.extensions.talkativeness', talkativeness);
-    _.set(char, 'data.extensions.fav', fav);
-    _.set(char, 'data.extensions.world', data.world || '');
+    set('talkativeness', 'data.extensions.talkativeness', talkativeness);
+    set('fav', 'data.extensions.fav', fav);
+    const previousWorld = stored?.data?.extensions?.world;
+    set('world', 'data.extensions.world');
 
     // Spec extension: depth prompt
     const depth_default = 4;
     const role_default = 'system';
     const depth_value = !isNaN(Number(data.depth_prompt_depth)) ? Number(data.depth_prompt_depth) : depth_default;
     const role_value = data.depth_prompt_role ?? role_default;
-    _.set(char, 'data.extensions.depth_prompt.prompt', data.depth_prompt_prompt ?? '');
-    _.set(char, 'data.extensions.depth_prompt.depth', depth_value);
-    _.set(char, 'data.extensions.depth_prompt.role', role_value);
+    set('depth_prompt_prompt', 'data.extensions.depth_prompt.prompt', data.depth_prompt_prompt ?? '');
+    set('depth_prompt_depth', 'data.extensions.depth_prompt.depth', depth_value);
+    set('depth_prompt_role', 'data.extensions.depth_prompt.role', role_value);
 
-    if (data.world) {
+    // Unlinking removes the embedded copy. Leave it alone on unrelated edits, even if the linked file changed.
+    if (previousWorld && data.world === '') {
+        _.unset(char, 'data.character_book');
+    } else if (data.world && data.world !== previousWorld) {
         try {
             const file = readWorldInfoFile(directories, data.world, false);
+            if (stored && (!file || typeof file !== 'object')) throw new Error('Could not load the new lorebook.');
 
             if (file && typeof file === 'object') {
                 // Keep the imported book unless the file has World Info entries to convert.
@@ -329,7 +335,8 @@ export function charaFormatData(data: Partial<CharacterForm>, directories: UserD
                     });
                 }
             }
-        } catch {
+        } catch (error) {
+            if (stored) throw error;
             console.warn(`Failed to read world info file: ${data.world}. Character book will not be available.`);
         }
     }

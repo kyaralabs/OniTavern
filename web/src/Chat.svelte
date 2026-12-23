@@ -8,7 +8,8 @@
     import Square from '@lucide/svelte/icons/square';
     import { getAbortSignal, onDestroy } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
-    import type { Target } from './chat.ts';
+    import { ownerName, type Target } from './chat.ts';
+    import { cardNames, editedCards, getCharacter } from './characters.ts';
     import type { Connection } from './connection.svelte.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { PreparedChat } from './generation.ts';
@@ -88,12 +89,26 @@
         if (connection.pending) return 'Saving settings…';
         if (connection.dirty) return 'Save your connection in AI to send messages.';
         if (!connection.active) return 'Set up a Custom connection in AI to send messages.';
+        editedCards.get(avatar);
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
                 prepareChat(avatar, settings, metadata, messages, signal, file, connection.worldNames),
             )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
+    });
+
+    // Preparing a reply normally loads the name. Read-only chats can skip that step.
+    $effect(() => {
+        const { avatar } = target;
+        if (!avatar || connection.loading || cardNames.has(avatar)) return;
+        const signal = getAbortSignal();
+        void Promise.resolve(available).then(() => {
+            if (!signal.aborted && !cardNames.has(avatar)) {
+                // Keep the header or filename for missing cards.
+                void getCharacter(avatar, signal).catch(() => {});
+            }
+        });
     });
 
     onDestroy(() => chat.controller?.abort());
@@ -226,7 +241,7 @@
                     readonly={chat.writingDraft}
                     class="max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75"
                     aria-label="Message"
-                    placeholder={'Message ' + chat.name + '…'}
+                    placeholder={'Message ' + ownerName(target.avatar, target.group, chat.name) + '…'}
                     rows="1"
                     enterkeyhint="send"
                     bind:value={chat.draft}

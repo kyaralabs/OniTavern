@@ -16,6 +16,7 @@
     import { Toaster, toast } from 'svelte-sonner';
     import { api } from './api.ts';
     import { Connection } from './connection.svelte.ts';
+    import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
     import { chatLink, chatTarget, ownerName, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
@@ -53,6 +54,7 @@
     let actions = $state<ChatActions>();
     let busy = $state(false);
     let revision = $state(0);
+    let editor = $state.raw<Character | null>();
     let attempt = $state(0);
     const chat = $derived.by(() => {
         void attempt;
@@ -109,6 +111,14 @@
         readLocation();
     }
 
+    function cardChanged(avatar: string, name?: string) {
+        if (name) cardNames.set(avatar, name);
+        else cardNames.delete(avatar);
+        editedCards.set(avatar, Date.now());
+        if (!name && target?.avatar === avatar) changed(undefined, target);
+        else revision++;
+    }
+
     async function handoff(event: MouseEvent) {
         const settings = connection.pending;
         if (!settings && !hasUnsavedChats()) return;
@@ -157,13 +167,15 @@
         {#await import('./CharacterLibrary.svelte')}
             <p role="status" class="p-3 text-soft">Loading characters…</p>
         {:then library}
-            <library.default
-                {connection}
-                current={target?.avatar}
-                openChat={actions.openChat}
-                showBackups={actions.showBackups}
-                {busy}
-            />
+            {#key revision}
+                <library.default
+                    {connection}
+                    current={target?.avatar}
+                    openChat={actions.openChat}
+                    edit={(card) => (editor = card)}
+                    {busy}
+                />
+            {/key}
         {:catch}
             <p role="alert" class="p-3 text-accent">Could not open characters. Reload the page and try again.</p>
         {/await}
@@ -204,8 +216,8 @@
     {:else if panel === '#about'}
         <p>
             This preview shares your settings with the current interface. Saving a Custom connection changes it in both
-            places. You can choose a character, manage chats and send messages in supported solo chats. Open the current
-            interface to edit or import characters.
+            places. You can create and edit characters, manage chats and send messages in supported solo chats. Open the
+            current interface to import characters.
         </p>
         <p class="mt-4 text-soft">
             To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -292,7 +304,7 @@
                         {#await chat}
                             {fallback}
                         {:then loaded}
-                            {loaded?.name ?? fallback}
+                            {ownerName(target.avatar, target.group, loaded?.name)}
                         {:catch}
                             {fallback}
                         {/await}
@@ -374,4 +386,22 @@
 </div>
 
 <ChatActions bind:this={actions} {connection} current={target} session={chat} bind:busy {changed} />
+{#if editor !== undefined && actions}
+    {#await import('./CardEditor.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading editor…</p>
+    {:then dialog}
+        <dialog.default
+            {connection}
+            card={editor ?? undefined}
+            session={target?.avatar === editor?.avatar ? chat : undefined}
+            close={() => (editor = undefined)}
+            changed={cardChanged}
+            restore={actions.showBackups}
+        />
+    {:catch}
+        <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (editor = undefined)}>
+            Editor unavailable. Dismiss
+        </button>
+    {/await}
+{/if}
 <Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />

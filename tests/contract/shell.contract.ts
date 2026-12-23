@@ -174,6 +174,11 @@ describe('the default config, on the golden data', () => {
             return;
         }
         if (route === 'POST /api/characters/get') request.json = { avatar_url: 'Vela.png' };
+        if (route === 'POST /api/characters/create') request.json = { ch_name: 'Lark' };
+        if (route === 'POST /api/characters/edit')
+            request.json = { avatar_url: 'Vela.png', ch_name: 'Vela', description: 'Pilot' };
+        if (route === 'POST /api/characters/duplicate') request.json = { avatar_url: 'Bram.png' };
+        if (route === 'POST /api/characters/delete') request.json = { avatar_url: 'Nell.png' };
         if (route === 'POST /api/characters/merge-attributes') request.json = { avatar: 'Bram.png', chat: 'Preview' };
         if (route === 'POST /api/files/upload')
             request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };

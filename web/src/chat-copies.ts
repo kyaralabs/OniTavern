@@ -1,6 +1,6 @@
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { saveNewChat, searchChats, validTitle } from './chat-files.ts';
-import { newIntegrity, ownerName, type ChatRows } from './chat.ts';
+import { newIntegrity, fileLabel, type ChatRows } from './chat.ts';
 
 type Snapshot = { header: ChatRows[number]; messages: ChatRows };
 
@@ -32,7 +32,7 @@ export async function saveCopy(
     let file = title?.trim();
     if (!file) {
         const used = new Set((await searchChats(avatar, '')).map((chat) => chat.file));
-        const base = (parent || ownerName(avatar))
+        const base = (parent || fileLabel(avatar))
             .replace(new RegExp(' - ' + kind + ' #\\d+$'), '')
             .replace(new RegExp('^' + kind + ' #\\d+ - '), '');
         const prefix = Array.from(base).slice(0, 55).join('') + ' - ' + kind + ' #';
