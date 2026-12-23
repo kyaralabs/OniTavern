@@ -21,6 +21,15 @@ export class Connection {
     migrated = $state(false);
 
     ready = $derived(!!this.#settings);
+    userAvatar = $derived(
+        typeof this.#settings?.user_avatar === 'string' ? this.#settings.user_avatar : 'user-default.png',
+    );
+    background = $derived.by(() => {
+        const bg = this.#settings?.background;
+        return bg && typeof bg === 'object' && 'name' in bg && typeof bg.name === 'string'
+            ? bg.name
+            : 'cityscape medieval night.jpg';
+    });
     active = $derived(this.#original?.chat_completion_source === 'custom');
     retired = $derived(isRetiredChatSource(this.#original?.chat_completion_source));
     autoConnect = $derived(this.#settings?.power_user?.auto_connect);

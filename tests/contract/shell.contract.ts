@@ -150,6 +150,11 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/chats/recent') request.json = { max: 10 };
+        if (route === 'POST /api/chats/get') {
+            request.json = { avatar_url: 'Mira.png', file_name: 'Mira - 2025-06-01@18h30m00s' };
+        }
+        if (route === 'POST /api/chats/group/get') request.json = { id: '1650000000001' };
         if (route === 'POST /api/settings/save') {
             // A save replaces the whole file. Write back the settings of this disposable user.
             const loaded = await visitor.same<Reply<'POST /api/settings/get'>>(
