@@ -170,6 +170,12 @@ test('a provider error at /next keeps the user turn and allows the next send', a
     const file = path.join(server.userDir, 'chats', 'Vela', vela.chat + '.jsonl');
     const [header, first] = fs.readFileSync(file, 'utf8').split('\n');
     const original = Array<string>(36).fill(first);
+    // A translated greeting must keep its original prompt and display text across both saves.
+    original[0] = JSON.stringify({
+        name: 'Vela',
+        mes: 'Hold still, {{user}}.',
+        extra: { display_text: 'Wait, <USER>.' },
+    });
     fs.writeFileSync(file, [header, ...original].join('\r\n'));
     await page.setViewportSize({ width: 390, height: 844 });
     await openPreviewChat(page, vela.chat);

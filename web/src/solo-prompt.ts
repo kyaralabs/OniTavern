@@ -1,4 +1,3 @@
-import { estimateTokenCount, sliceByTokens } from 'tokenx';
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
 import type { ExtensionPrompts } from '#shared/chat-completion.js';
@@ -7,7 +6,6 @@ import { createGenerationParameters, default_settings } from '#shared/generation
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
 import { regex_placement } from '#shared/regex.js';
-import { createTokenCounter } from '#shared/tokenizers.js';
 import { buildWorldInfoPrompt } from '#shared/world-info-prompt.js';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
@@ -101,16 +99,8 @@ function stoppingStrings(power: Solo['power']) {
 
 export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: string) {
     const { name1, name2, settings, active, power, regex, metadata, userAvatar } = solo;
-    const getChatCompletionModel = () => settings.custom_model;
-    const counter = createTokenCounter({
-        estimateTokenCount,
-        sliceByTokens,
-        getChatCompletionModel,
-        getSettings: () => settings,
-    });
-    const getInputBudget = (response = settings.openai_max_tokens) =>
-        counter.inputBudget(settings.openai_max_context, response, null);
-    const { getCharacterCardFields, baseChatReplace, checkMacros } = beginMacros(solo, chat, file, getInputBudget);
+    const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
+        beginMacros(solo, chat, file, 'generation');
     const { getRegexedString } = regex;
     const bias = substituteParams(string(power.user_prompt_bias));
     const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));

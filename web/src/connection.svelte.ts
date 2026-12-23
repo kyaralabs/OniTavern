@@ -13,7 +13,7 @@ export class Connection {
     #original = $derived(this.#settings?.oai_settings ?? this.#settings);
     url = $state('');
     model = $state('');
-    loading = $state(false);
+    loading = $state.raw<Promise<void>>();
     error = $state('');
     stale = $state(false);
     saved = $state(false);
@@ -46,9 +46,12 @@ export class Connection {
         this.stale = this.#writer.stale();
     }
 
-    async load() {
-        if (this.loading || this.pending) return;
-        this.loading = true;
+    load() {
+        if (!this.pending) this.loading ??= this.#load();
+        return this.loading;
+    }
+
+    async #load() {
         this.error = '';
         try {
             const { settings, changed } = await this.#writer.read(async () => {
@@ -65,7 +68,7 @@ export class Connection {
         } catch {
             this.error = 'Could not load settings. Check the connection or open the current interface.';
         } finally {
-            this.loading = false;
+            this.loading = undefined;
         }
     }
 

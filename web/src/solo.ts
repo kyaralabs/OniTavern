@@ -88,15 +88,12 @@ export async function soloChat(
     ) {
         throw new Error('Save a Custom connection with a model to send messages here.');
     }
-    const { settings, active } = completionSettings(source);
-    const power = saved.power_user ?? {};
+    const solo = await loadSolo(avatar, saved, metadata, signal);
+    const { settings, power, note, card, userAvatar } = solo;
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
     const world = fields(fields(saved.world_info_settings ?? saved).world_info);
-    const name1 = string(saved.username) || 'User';
-    const userAvatar = string(saved.user_avatar);
-    const note = fields(extensions.note);
     const vectors = fields(extensions.vectors);
     const filename = avatar.replace(/\.png$/, '');
     const persona = metadata.persona || power.default_persona;
@@ -150,19 +147,30 @@ export async function soloChat(
     )
         notSupported('chats with attachments, summaries or tool calls');
 
-    const card = await api('POST /api/characters/get', { body: { avatar_url: avatar }, signal });
-    if (!('avatar' in card)) notSupported('unreadable characters');
-    const cardExtensions = fields(card.data.extensions);
-    if (cardExtensions.world) notSupported('character lorebooks');
+    if (card.data.extensions?.world) notSupported('character lorebooks');
     if (list(note.chara).some((entry) => fields(entry).useChara && fields(entry).name === filename)) {
         notSupported('character-specific Author’s Notes');
     }
+    return solo;
+}
+
+// Greetings use the card and the same regex and macro settings even without a connection.
+export async function loadSolo(avatar: string, saved: Settings, metadata: Fields, signal?: AbortSignal) {
+    const card = await api('POST /api/characters/get', { body: { avatar_url: avatar }, signal });
+    if (!('avatar' in card)) notSupported('unreadable characters');
+    const { settings, active } = completionSettings(saved.oai_settings ?? saved);
+    const power = saved.power_user ?? {};
+    const extensions = fields(saved.extension_settings);
+    const disabled = list(extensions.disabledExtensions);
+    const note = fields(extensions.note);
+    const name1 = string(saved.username) || 'User';
+    const userAvatar = string(saved.user_avatar);
     const globalScripts = scripts.safeParse(disabled.includes('regex') ? [] : (extensions.regex ?? []));
     if (!globalScripts.success) notSupported('these regex settings');
     const regex = createRegexEngine({
         isDisabled: () => disabled.includes('regex'),
         getGlobalScripts: () => globalScripts.data,
-        getScopedScripts: () => cardExtensions.regex_scripts,
+        getScopedScripts: () => card.data.extensions?.regex_scripts,
         getPresetScripts: () => fields(settings.extensions).regex_scripts,
         isScopedAllowed: () => list(extensions.character_allowed_regex).includes(avatar),
         isPresetAllowed: () =>
@@ -171,4 +179,4 @@ export async function soloChat(
     const globals = fields(fields(extensions.variables).global);
     return { settings, active, power, note, card, globals, regex, metadata, name1, name2: card.name, userAvatar };
 }
-export type Solo = Awaited<ReturnType<typeof soloChat>>;
+export type Solo = Awaited<ReturnType<typeof loadSolo>>;

@@ -151,8 +151,39 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/characters/all') {
+            // The reference only returns full cards. Both lists must describe the same characters.
+            const full = await visitor.same<Reply<typeof route>>(request, 200);
+            const { candidate } = await visitor.send({ ...request, path: path + '?compact=true' });
+            expect(candidate.description.body?.json).toMatchObject(
+                full.json.map(({ name, avatar }) => ({ name, avatar })),
+            );
+            return;
+        }
         if (route === 'POST /api/characters/get') request.json = { avatar_url: 'Vela.png' };
+        if (route === 'POST /api/characters/merge-attributes') request.json = { avatar: 'Bram.png', chat: 'Preview' };
         if (route === 'POST /api/chats/recent') request.json = { max: 10 };
+        if (route === 'POST /api/chats/search') request.json = { avatar_url: 'Mira.png', query: 'storm gulls' };
+        if (route === 'POST /api/chats/export') {
+            request.json = {
+                avatar_url: 'Mira.png',
+                file: 'Mira - long logbook.jsonl',
+                format: 'jsonl',
+                exportfilename: 'Mira.jsonl',
+            };
+        }
+        if (route === 'POST /api/chats/rename' || route === 'POST /api/chats/delete') {
+            const avatar_url = 'Vela.png';
+            const file_name = 'Preview action';
+            await visitor.same(
+                { path: '/api/chats/save', json: { avatar_url, file_name, chat: [{ chat_metadata: {} }] } },
+                200,
+            );
+            request.json =
+                route === 'POST /api/chats/rename'
+                    ? { avatar_url, original_file: file_name + '.jsonl', renamed_file: 'Renamed.jsonl' }
+                    : { avatar_url, chatfile: file_name + '.jsonl' };
+        }
         if (route === 'POST /api/chats/get') {
             request.json = { avatar_url: 'Mira.png', file_name: 'Mira - 2025-06-01@18h30m00s' };
         }

@@ -2,20 +2,25 @@ import * as chevrotain from 'chevrotain';
 import droll from 'droll';
 import moment from 'moment';
 import seedrandom from 'seedrandom';
+import { estimateTokenCount, sliceByTokens } from 'tokenx';
 import { parseMesExamples } from '#shared/chat-completion-history.js';
+import { getChatCompletionModel } from '#shared/chat-completion-models.js';
 import { initRegisterMacros, substituteParams } from '#shared/macros/macro-system.js';
 import { initializeMacroRuntime, inputs, type MacroInputs } from '#shared/macros/runtime.js';
 import { MacroRegistry, MacroCategory } from '#shared/macros/MacroRegistry.js';
 import { createVariables } from '#shared/macros/variables.js';
+import { modelMaximum } from '#shared/model-limits.js';
+import { createTokenCounter } from '#shared/tokenizers.js';
 import { chatDate, type ChatRows } from './chat.ts';
 import { fields, string, type Solo } from './solo.ts';
 
-// The registry and parser are shared by the page. Bind the active turn only
-// when sending, never when another chat finishes loading in the background.
+// The registry and parser are shared by the page. Bind only the active chat
+// immediately before running its macros.
 let globals: Solo['globals'];
 let unavailable: string;
 let promptValues: Record<string, string>;
 let generationStarted: Parameters<MacroInputs['onGenerationStarted']>[0];
+let chatChanged: Parameters<MacroInputs['onChatChanged']>[0];
 
 const variables = createVariables({
     getChatMetadata: () => inputs.chatMetadata,
@@ -27,8 +32,17 @@ const variables = createVariables({
     convertValueType: (value) => value,
 });
 
-export function beginMacros(solo: Solo, chat: ChatRows, file: string, getMaxPromptTokens: () => number) {
+export function beginMacros(solo: Solo, chat: ChatRows, file: string, action: 'greeting' | 'generation') {
     const { card, name1, name2, settings, power, metadata } = solo;
+    const model = () => getChatCompletionModel(settings);
+    const counter = createTokenCounter({
+        estimateTokenCount,
+        sliceByTokens,
+        getChatCompletionModel: model,
+        getSettings: () => settings,
+    });
+    const getInputBudget = (response = settings.openai_max_tokens) =>
+        counter.inputBudget(settings.openai_max_context, response, modelMaximum(settings, []));
     const depth = fields(card.data.extensions?.depth_prompt);
     const baseChatReplace = (value: string) => {
         const text = substituteParams(value, { replaceCharacterCard: false }).replaceAll('\r', '');
@@ -81,8 +95,8 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, getMaxProm
         characters: [card],
         getCurrentChatId: () => file,
         getCharacterCardFieldsLazy,
-        getGeneratingModel: () => settings.custom_model,
-        getMaxPromptTokens,
+        getGeneratingModel: model,
+        getMaxPromptTokens: getInputBudget,
         getMaxContextTokens: () => settings.openai_max_context,
         getMaxResponseTokens: () => settings.openai_max_tokens,
     };
@@ -124,7 +138,9 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, getMaxProm
             onGenerationStarted: (handler) => {
                 generationStarted = handler;
             },
-            onChatChanged: () => {},
+            onChatChanged: (handler) => {
+                chatChanged = handler;
+            },
         });
         initRegisterMacros();
         const register = MacroRegistry.registerFrom('chat-macros.ts');
@@ -132,8 +148,12 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, getMaxProm
             register(name, { category: MacroCategory.PROMPTS, handler: () => promptValues[name] });
         }
     }
-    generationStarted('normal', {}, false);
+    if (action === 'greeting') chatChanged();
+    else generationStarted('normal', {}, false);
     return {
+        counter,
+        getInputBudget,
+        getChatCompletionModel: model,
         baseChatReplace,
         getCharacterCardFields: () => ({ ...getCharacterCardFieldsLazy() }),
         checkMacros() {

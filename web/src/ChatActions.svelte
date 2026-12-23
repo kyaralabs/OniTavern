@@ -1,0 +1,199 @@
+<script lang="ts">
+    import Download from '@lucide/svelte/icons/download';
+    import FileText from '@lucide/svelte/icons/file-text';
+    import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
+    import Pencil from '@lucide/svelte/icons/pencil';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
+    import X from '@lucide/svelte/icons/x';
+    import { Dialog } from 'bits-ui';
+    import { tick } from 'svelte';
+    import { toast } from 'svelte-sonner';
+    import { api } from './api.ts';
+    import { exportChat, rememberChat, validTitle } from './chat-files.ts';
+    import { hasUnsavedChats } from './chat-session.svelte.ts';
+    import { ownerName, type Target } from './chat.ts';
+    import type { Connection } from './connection.svelte.ts';
+
+    let {
+        connection,
+        current,
+        busy = $bindable(),
+        changed,
+    }: {
+        connection: Connection;
+        current?: Target;
+        busy: boolean;
+        changed: (next: Target | undefined, previous?: Target) => void;
+    } = $props();
+
+    let selected = $state.raw<Target>();
+    let action = $state<'options' | 'rename' | 'delete'>('options');
+    let title = $state('');
+    let field = $state<HTMLInputElement>();
+    let error = $state('');
+
+    export function open(chat: Target) {
+        if (busy) return;
+        error = '';
+        selected = chat;
+        action = 'options';
+        title = chat.file;
+    }
+
+    async function run(task: () => Promise<void>, failure: string) {
+        if (busy) return;
+        busy = true;
+        error = '';
+        try {
+            await task();
+            selected = undefined;
+        } catch {
+            if (selected) error = failure;
+            else toast.error(failure);
+        } finally {
+            busy = false;
+        }
+    }
+
+    export function start(avatar: string) {
+        if (current && hasUnsavedChats(current)) {
+            toast.error('Stop the reply and finish saving before starting a new chat.');
+            return;
+        }
+        void run(async () => {
+            if (!connection.ready) await connection.load();
+            if (!connection.settings || connection.stale || connection.pending) throw new Error();
+            const { createChat } = await import('./new-chat.ts');
+            const file = await createChat(avatar, connection.settings);
+            await rememberChat(avatar, file);
+            changed({ avatar, file });
+        }, 'Could not start a chat. Check your settings and recent chats before trying again.');
+    }
+
+    function submit(chat: Target) {
+        const { avatar, file } = chat;
+        if (!avatar || hasUnsavedChats(chat)) return;
+        if (action === 'delete') {
+            void run(async () => {
+                await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
+                await rememberChat(avatar, undefined, file);
+                changed(undefined, chat);
+            }, 'Could not confirm deletion. Check the chat list.');
+        } else if (action === 'rename') {
+            const name = title.trim();
+            if (!validTitle(name)) {
+                error = 'Use a shorter title without filename symbols such as / or ?.';
+                return;
+            }
+            void run(async () => {
+                const { sanitizedFileName } = await api('POST /api/chats/rename', {
+                    body: { avatar_url: avatar, original_file: file + '.jsonl', renamed_file: name + '.jsonl' },
+                });
+                await rememberChat(avatar, sanitizedFileName, file);
+                changed({ avatar, file: sanitizedFileName }, chat);
+            }, 'Could not rename this chat. The title may already be in use.');
+        }
+    }
+</script>
+
+<Dialog.Root
+    open={!!selected}
+    onOpenChange={(open) => {
+        if (!open && !busy) selected = undefined;
+    }}
+>
+    <Dialog.Portal>
+        <Dialog.Overlay class="fixed inset-0 z-10 bg-black/55" />
+        <Dialog.Content
+            class="fixed top-1/2 left-1/2 z-10 max-h-[90dvh] w-[min(24rem,92vw)] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md"
+        >
+            {#if selected}
+                {const chat = $derived(selected)}
+                {const name = $derived(ownerName(chat.avatar, chat.group))}
+                <div class="flex items-center justify-between gap-2">
+                    <Dialog.Title class="font-semibold">
+                        {action === 'delete' ? 'Delete chat?' : action === 'rename' ? 'Rename chat' : 'Chat options'}
+                    </Dialog.Title>
+                    <Dialog.Close disabled={busy} class="drawer-action -my-2 -mr-2" aria-label="Close">
+                        <X size={18} />
+                    </Dialog.Close>
+                </div>
+                <Dialog.Description class="mt-2 text-sm wrap-anywhere text-soft">{chat.file}</Dialog.Description>
+                {#if hasUnsavedChats(chat)}
+                    <p role="status" class="mt-4">
+                        Stop the reply and finish saving before changing or exporting this chat.
+                    </p>
+                {:else if action === 'options'}
+                    <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
+                        {#if chat.avatar}
+                            <button class="chat-option text-accent" onclick={() => start(chat.avatar!)}>
+                                <MessageSquarePlus size={18} /> New chat with {name}
+                            </button>
+                            <button
+                                class="chat-option"
+                                onclick={async () => {
+                                    action = 'rename';
+                                    await tick();
+                                    field?.select();
+                                }}
+                            >
+                                <Pencil size={18} /> Rename chat
+                            </button>
+                        {/if}
+                        <button
+                            class="chat-option"
+                            onclick={() => run(() => exportChat(chat, 'jsonl'), 'Could not export this chat.')}
+                        >
+                            <Download size={18} /> Export JSONL
+                        </button>
+                        <button
+                            class="chat-option"
+                            onclick={() => run(() => exportChat(chat, 'txt'), 'Could not export text. Try JSONL.')}
+                        >
+                            <FileText size={18} /> Export text
+                        </button>
+                        {#if chat.avatar}
+                            <button class="chat-option" onclick={() => (action = 'delete')}>
+                                <Trash2 size={18} /> Delete chat
+                            </button>
+                        {/if}
+                    </fieldset>
+                {:else}
+                    <form
+                        class="mt-4"
+                        onsubmit={(event) => {
+                            event.preventDefault();
+                            submit(chat);
+                        }}
+                    >
+                        {#if action === 'rename'}
+                            <label class="text-sm">
+                                Chat title<input
+                                    class="field text-base"
+                                    disabled={busy}
+                                    bind:this={field}
+                                    bind:value={title}
+                                    required
+                                />
+                            </label>
+                        {:else}
+                            <p class="text-sm">This permanently removes the saved conversation with {name}.</p>
+                        {/if}
+                        <div class="mt-5 flex justify-end gap-4 text-sm">
+                            <Dialog.Close disabled={busy}>Cancel</Dialog.Close>
+                            <button
+                                class="primary"
+                                disabled={
+                                    busy || (action === 'rename' && (!title.trim() || title.trim() === chat.file))
+                                }
+                            >
+                                {action === 'rename' ? 'Rename' : 'Delete'}
+                            </button>
+                        </div>
+                    </form>
+                {/if}
+                {#if error}<p role="alert" class="mt-3 text-sm text-accent">{error}</p>{/if}
+            {/if}
+        </Dialog.Content>
+    </Dialog.Portal>
+</Dialog.Root>

@@ -1,13 +1,12 @@
 import type { z } from 'zod';
 import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
 
-export type RecentChat = Reply<'POST /api/chats/recent'>[number];
 export type ChatRows = Reply<'POST /api/chats/group/get'>;
 export type Target = { file: string; avatar?: string; group?: string };
 
-export function chatLink(chat: RecentChat) {
-    const params = new URLSearchParams({ file: chat.file_id });
-    if (chat.group != null) params.set('group', String(chat.group));
+export function chatLink(chat: Target) {
+    const params = new URLSearchParams({ file: chat.file });
+    if (chat.group != null) params.set('group', chat.group);
     else params.set('avatar', chat.avatar ?? '');
     return '#chat?' + params;
 }
