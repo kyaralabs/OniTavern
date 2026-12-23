@@ -8,6 +8,7 @@
 
     let {
         title,
+        triggerLabel = title,
         open,
         onOpenChange,
         trigger,
@@ -15,6 +16,7 @@
         right = false,
     }: {
         title: string;
+        triggerLabel?: string;
         open: boolean;
         onOpenChange: (open: boolean) => void;
         trigger: Snippet;
@@ -48,14 +50,14 @@
             <X size={20} />
         </button>
     </div>
-    <div class="overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:text-sm">
+    <div class="flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:text-sm">
         {@render children()}
     </div>
 {/snippet}
 
 <Dialog.Root open={open && !docked} onOpenChange={(value) => onOpenChange(!docked && value)}>
     <Dialog.Trigger
-        aria-label={title}
+        aria-label={triggerLabel}
         {title}
         class={[
             'flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm',

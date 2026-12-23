@@ -6,15 +6,15 @@ import { readChats, SERAPHINA } from '../journeys/journey-utils.ts';
 test('a phone can start its first chat and keep it when starting another', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/next');
-    const start = page.getByRole('button', { name: 'New chat with Seraphina' });
-    await start.click();
+    await page.getByRole('button', { name: 'Choose a character' }).click();
+    await page.getByRole('button', { name: 'Seraphina', exact: true }).click();
     const greeting = page.getByRole('article').locator('em').first();
     await expect(greeting).toContainText('You wake with a start');
     const chats = () => readChats(server, SERAPHINA.chatFolder);
     const [first] = chats();
     const url = page.url();
     await page.getByRole('button', { name: 'Chat history' }).click();
-    await start.click();
+    await page.getByRole('button', { name: 'New chat with Seraphina' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(greeting).toContainText('You wake with a start');
     expect(page.url()).not.toBe(url);

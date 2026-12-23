@@ -77,6 +77,13 @@ const character = {
     name: z.string(),
     chat: z.nullish(z.string()),
 };
+const listedCharacter = z.object({
+    ...character,
+    date_added: z.number(),
+    date_last_chat: z.number(),
+    // A card can store any extension value. A malformed favourite must not hide the library.
+    fav: z.catch(flag, false),
+});
 export const characterCard = z.looseObject({
     ...character,
     description: z.string(),
@@ -133,7 +140,7 @@ export const responses = {
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
-    'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(z.object(character)) }),
+    'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
     'POST /api/characters/merge-attributes': z.object({
         status: z.literal(200),

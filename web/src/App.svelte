@@ -26,6 +26,7 @@
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
     import Chat from './Chat.svelte';
+    import CharacterLibrary from './CharacterLibrary.svelte';
     import Portrait from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
@@ -40,9 +41,9 @@
         [Image, 'Backgrounds'],
         [LayoutGrid, 'Extensions'],
         [Smile, 'Persona management'],
-        [ContactRound, 'Character management'],
+        [ContactRound, 'Characters'],
     ] as const;
-    type Panel = '#about' | '#connections' | '#history' | '#search' | '#drawers' | '';
+    type Panel = '#about' | '#connections' | '#characters' | '#history' | '#search' | '#drawers' | '';
     let panel = $state<Panel>('');
 
     let query = $state('');
@@ -62,6 +63,7 @@
         panel =
             hash === '#about' ||
             hash === '#connections' ||
+            hash === '#characters' ||
             ((hash === '#history' || hash === '#search' || hash === '#drawers') && query)
                 ? hash
                 : '';
@@ -123,6 +125,34 @@
     onbeforeunload={beforeUnload}
 />
 
+{#snippet characters()}
+    <Drawer
+        title="Characters"
+        triggerLabel={target ? 'Characters' : 'Choose a character'}
+        right
+        open={panel === '#characters'}
+        onOpenChange={(open) => setPanel(open ? '#characters' : '')}
+    >
+        {#snippet trigger()}
+            {#if target}
+                <ContactRound size={21} class="hidden sm:block" />
+                <Portrait
+                    src={target.avatar ? portrait(target.avatar) : undefined}
+                    name={ownerName(target.avatar, target.group)}
+                    size="size-[34px] sm:hidden"
+                />
+            {:else}
+                <span class="flex items-center gap-2 px-2 font-medium text-accent">
+                    <ContactRound size={19} /> Choose a character
+                </span>
+            {/if}
+        {/snippet}
+        {#if actions}
+            <CharacterLibrary current={target?.avatar} openChat={actions.openChat} {busy} />
+        {/if}
+    </Drawer>
+{/snippet}
+
 <div
     class="fixed inset-0 -z-10 bg-cover bg-center"
     style:background-image={'url("/backgrounds/' + encodeURIComponent(connection.background) + '")'}
@@ -152,7 +182,7 @@
                         {/snippet}
                         <ConnectionForm {connection} {handoff} />
                     </Drawer>
-                {:else if target}
+                {:else if target && Icon !== ContactRound}
                     <span
                         class="hidden size-11 place-items-center text-soft/55 sm:grid"
                         title={title + ' is in the current interface'}
@@ -172,8 +202,8 @@
                         {#each tools as [Icon, title] (title)}
                             <button
                                 class="flex min-h-11 w-full items-center gap-3 text-left enabled:text-accent disabled:cursor-default disabled:text-soft/70"
-                                disabled={Icon !== Plug}
-                                onclick={() => setPanel('#connections')}
+                                disabled={Icon !== Plug && Icon !== ContactRound}
+                                onclick={() => setPanel(Icon === Plug ? '#connections' : '#characters')}
                             >
                                 <Icon size={20} /> {title}
                             </button>
@@ -183,6 +213,7 @@
                         </a>
                     </Drawer>
                 </div>
+                {@render characters()}
             {/if}
         </nav>
 
@@ -196,7 +227,7 @@
                 <Portrait
                     src={target.avatar ? portrait(target.avatar) : undefined}
                     name={ownerName(target.avatar, target.group)}
-                    size="size-[34px] sm:size-[38px]"
+                    size="hidden sm:grid sm:size-[38px]"
                 />
                 <span class="min-w-0">
                     <span class="block truncate text-[15px] font-semibold tracking-tight">
@@ -240,7 +271,7 @@
                 aria-label="Chat options"
                 title="Chat options"
                 class="drawer-action mr-1 sm:mr-3 sm:size-11"
-                onclick={() => target && actions?.open(target)}
+                onclick={() => target && actions?.showOptions(target)}
             >
                 <Ellipsis size={20} />
             </button>
@@ -269,8 +300,8 @@
                         <div class="overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                             <Dialog.Description>
                                 This preview shares your settings with the current interface. Saving a Custom connection
-                                changes it in both places. You can start and manage chats here and send messages in
-                                supported solo chats. Open the current interface to manage characters.
+                                changes it in both places. You can choose a character, manage chats and send messages in
+                                supported solo chats. Open the current interface to edit or import characters.
                             </Dialog.Description>
                             <p class="mt-4 text-soft">
                                 To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -317,6 +348,9 @@
         <main class="min-h-0 flex-1 overflow-y-auto p-4 text-center sm:px-10">
             <h1 class="mt-7 text-xl font-semibold tracking-tight">Welcome to the tavern</h1>
             <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Start a new chat or pick up where you left off.</p>
+            <div class="mx-auto mt-5 w-fit rounded-lg bg-accent/12">
+                {@render characters()}
+            </div>
             <section class="mx-auto mt-7 max-w-lg text-left" aria-label="Recent chats">
                 <h2 class="mb-1 px-3 font-semibold">Recent chats</h2>
                 {#if actions}
