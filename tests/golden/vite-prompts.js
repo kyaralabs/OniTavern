@@ -18,6 +18,7 @@ const entries = [
     'prompt-defaults.js',
     'tokenizers.js',
     'strings.js',
+    'regex.js',
     'macros/macro-system.js',
     'macros/runtime.js',
     'macros/variables.js',

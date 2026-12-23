@@ -167,7 +167,7 @@ export const extension_settings = {
         profiles: [],
     },
     dice: {},
-    /** @type {import('./char-data.js').RegexScriptData[]} */
+    /** @type {import('#shared/regex.js').RegexScript[]} */
     regex: [],
     /** @type {import('./extensions/regex/index.js').RegexPreset[]} */
     regex_presets: [],

@@ -11,6 +11,9 @@ import {
     runScript,
     scriptingRegistry,
     readMacroBehavior,
+    prepareRegexScripts,
+    message,
+    waitForGeneration,
 } from './legacy-actions.js';
 import { openGoldenAppWithVite } from './vite-prompts.js';
 
@@ -27,6 +30,37 @@ function inventory(enabled, disabled) {
 
 for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test.describe(`scripting (${mode})`, () => {
+        test('regex consent, hidden message depth, edits and prompt order', async ({ page, server, mock }) => {
+            restoreGoldenData(server.dataRoot, mock.url, (s) => {
+                const scripts = s.extension_settings.regex;
+                scripts.push({
+                    ...scripts[0],
+                    id: 'depth',
+                    scriptName: 'Depth one',
+                    findRegex: '/(.+)/g',
+                    replaceString: '$1 (depth one)',
+                    markdownOnly: true,
+                    promptOnly: true,
+                    minDepth: 1,
+                    maxDepth: 1,
+                });
+            });
+            await load(page);
+            await openChat(page, { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s', preset: 'Golden Preset' });
+            // Message 6 is hidden. It and message 5 both have one visible message after them.
+            const displayed = await Promise.all([5, 6, 7].map((id) => message(page, id).text.innerText()));
+            const scripts = await prepareRegexScripts(page);
+            const manual = await runScript(page, '/regex name=Card lantern');
+            await message(page, 7).edit('Keep the lantern lit.');
+            const edited = await message(page, 7).text.innerText();
+            await sendMessage(page, 'Where is the lantern?');
+            await expect.poll(() => mock.generations.length).toBe(1);
+            await waitForGeneration(page);
+            const requests = mock.generations.map((r) => r.body);
+            const result = { displayed, scripts, manual, edited, requests };
+            expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('regex-behavior.json');
+        });
+
         test('macro registration, seeded picks, variable changes and warnings', async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url);
             await load(page);

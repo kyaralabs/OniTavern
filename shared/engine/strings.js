@@ -55,3 +55,28 @@ export function isTrueBoolean(arg) {
 export function isFalseBoolean(arg) {
     return ['off', 'false', '0'].includes(arg?.trim()?.toLowerCase());
 }
+
+/**
+ * Instantiates a regular expression from a string.
+ * @param {string} input The input string.
+ * @returns {RegExp | undefined} The regular expression instance.
+ * @copyright Originally from: https://github.com/IonicaBizau/regex-parser.js/blob/master/lib/index.js
+ */
+export function regexFromString(input) {
+    try {
+        // Parse input
+        const m = input.match(/(\/?)(.+)\1([a-z]*)/i);
+
+        if (!m) return;
+
+        // Invalid flags
+        if (m[3] && !/^(?!.*?(.).*?\1)[gmixXsuUAJ]+$/.test(m[3])) {
+            return RegExp(input);
+        }
+
+        // Create the regular expression
+        return new RegExp(m[2], m[3]);
+    } catch {
+        return;
+    }
+}

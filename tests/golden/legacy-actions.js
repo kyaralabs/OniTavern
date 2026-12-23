@@ -322,6 +322,57 @@ export async function readReplyStreams(page, cases) {
 }
 
 /** @param {Page} page */
+export async function prepareRegexScripts(page) {
+    return page.evaluate(async () => {
+        const { characters, this_chid, chat_metadata } = await import('/script.js');
+        const { extension_settings: settings } = await import('/scripts/extensions.js');
+        const { oai_settings } = await import('/scripts/openai.js');
+        const regex = await import('/scripts/extensions/regex/engine.js');
+        const character = characters[this_chid];
+        const global = {
+            ...settings.regex[0],
+            id: 'global',
+            scriptName: 'Global',
+            findRegex: '/lantern[\\w-]*/g',
+            replaceString: '{{match}}-global',
+            promptOnly: false,
+        };
+        settings.regex.push(global);
+        oai_settings.extensions.regex_scripts = [
+            { ...global, id: 'preset', scriptName: 'Preset', replaceString: '$0-preset', runOnEdit: false },
+        ];
+        character.data.extensions.regex_scripts = [
+            { ...global, id: 'card', scriptName: 'Card', replaceString: '$0-card' },
+        ];
+        const apply = () => regex.getRegexedString('lantern', regex.regex_placement.USER_INPUT);
+        const neither = apply();
+        regex.allowScopedScripts(character);
+        const card = apply();
+        regex.allowPresetScripts(regex.getCurrentPresetAPI(), regex.getCurrentPresetName());
+        const both = apply();
+        regex.disallowScopedScripts(character);
+        const preset = apply();
+        regex.allowScopedScripts(character);
+
+        chat_metadata.variables.pattern = 'a.b';
+        const captures = [0, 1, 2].map((substituteRegex) =>
+            regex.runRegexScript(
+                {
+                    ...global,
+                    findRegex: '/(?<word>Ivy: {{getvar::pattern}})/g',
+                    replaceString: '$<word> ($1) {{char}}',
+                    trimStrings: ['{{char}}: '],
+                    substituteRegex,
+                },
+                'Ivy: axb, Ivy: a.b',
+                { characterOverride: 'Ivy' },
+            ),
+        );
+        return { neither, card, both, preset, captures };
+    });
+}
+
+/** @param {Page} page */
 export async function readMacroBehavior(page) {
     return page.evaluate(async () => {
         const { substituteParams: expand, chat_metadata } = await import('/script.js');

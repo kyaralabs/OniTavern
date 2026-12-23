@@ -46,6 +46,8 @@ The scenarios describe the chat to open and the action to take. Keep page select
 
 `macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.
 
+`regex-behavior.json` records how global, preset and character scripts combine as permissions change. It covers named and numbered captures, macro substitution, `/regex`, edits and the exact provider request. A hidden message and its preceding visible reply both have display depth one because only the later visible message counts.
+
 A separate native case loads the golden user's original Text Completion connection pointed at the mock and checks the migrated settings on disk, including removal of the old engine switch and preservation of an unrecognized field.
 
 ## How the output stays the same on every run

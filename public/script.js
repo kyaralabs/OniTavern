@@ -203,6 +203,7 @@ import {
     shouldWIAddPrompt,
 } from './scripts/authors-note.js';
 import { chatCompletionDefaultPrompts } from '#shared/prompt-defaults.js';
+import { getRegexDisplayDepth } from '#shared/regex.js';
 import { getRegexedString, regex_placement } from './scripts/extensions/regex/engine.js';
 import { initLogprobs, saveLogprobsForActiveMessage } from './scripts/logprobs.js';
 import { FILTER_STATES, FILTER_TYPES, FilterHelper, isFilterState } from './scripts/filters.js';
@@ -1918,11 +1919,7 @@ export function messageFormatting(
         }
 
         const regexPlacement = getRegexPlacement();
-        // Hidden messages have a depth but do not count toward anyone else's.
-        const depth =
-            messageId >= 0 && messageId < chat.length
-                ? chat.slice(Number(messageId) + 1).filter((message) => !message.is_system).length
-                : undefined;
+        const depth = getRegexDisplayDepth(chat, messageId);
 
         mes = MessageFormatter.runStage(MessageFormatter.stage.BEFORE_REGEX, mes, {
             ch_name,
