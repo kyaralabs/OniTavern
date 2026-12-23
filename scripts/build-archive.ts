@@ -23,6 +23,7 @@ const paths = [
     'README.md',
     'Update-Instructions.txt',
     '.github/INCOMPATIBILITIES.md',
+    '.github/banner.webp',
 ];
 const files = execFileSync('git', ['ls-files', '-z', '--', ...paths], { encoding: 'utf8' })
     .split('\0')
