@@ -1,5 +1,13 @@
+import type { GenerationRequest } from '#shared/generation-parameters.js';
 import type { z } from 'zod';
-import { readResponse, type Reply, type Requests, type Route } from '../../shared/contracts/responses.ts';
+import {
+    chatRevision,
+    completionRoute,
+    readResponse,
+    type Reply,
+    type Requests,
+    type Route,
+} from '../../shared/contracts/responses.ts';
 
 type Options<T> = { signal?: AbortSignal } & (T extends { query: infer Q extends z.ZodType }
     ? { query?: z.input<Q> }
@@ -37,7 +45,10 @@ function encodeBody(body: unknown, headers: Headers) {
     return JSON.stringify(body);
 }
 
-export async function api<R extends Route>(route: R, options: Options<Requests[R]>): Promise<Reply<R>> {
+async function request(
+    route: Route,
+    options: { body?: unknown; query?: unknown; signal?: AbortSignal; headers?: HeadersInit },
+) {
     const [method, path] = route.split(' ');
     const url = new URL(path, location.origin);
     for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -46,7 +57,7 @@ export async function api<R extends Route>(route: R, options: Options<Requests[R
 
     const { signal } = options;
     signal?.throwIfAborted();
-    const headers = new Headers();
+    const headers = new Headers(options.headers);
     if (method === 'POST') headers.set('X-CSRF-Token', await csrfToken(signal));
     const response = await fetch(url, {
         method,
@@ -58,8 +69,53 @@ export async function api<R extends Route>(route: R, options: Options<Requests[R
 
     // A login change can invalidate the token. Never replay a write automatically.
     if (response.status === 403) token = undefined;
-    const text = await response.text();
-    const reply = readResponse(route, response.status, response.headers.get('Content-Type') ?? '', text);
+    return response;
+}
+
+async function decode<R extends Route>(route: R, response: Response): Promise<Reply<R>> {
+    const reply = readResponse(
+        route,
+        response.status,
+        response.headers.get('Content-Type') ?? '',
+        await response.text(),
+    );
     if (!reply.ok) throw new Error(`${route} failed (HTTP ${reply.status})`, { cause: reply.status });
     return reply.body;
+}
+
+export async function api<R extends Exclude<Route, typeof completionRoute>>(
+    route: R,
+    options: Options<Requests[R]>,
+): Promise<Reply<R>> {
+    return decode(route, await request(route, options));
+}
+
+// Validate the full chat once as the writer reads it.
+export function readChat(response: Response) {
+    return decode('POST /api/chats/get', response);
+}
+
+// The shared writer handles conflicts and retries itself and needs the original response.
+export async function postChat(
+    path: string,
+    body: object,
+    options: { headers: Record<string, string>; signal?: AbortSignal },
+) {
+    if (path !== '/api/chats/get' && path !== '/api/chats/save' && path !== '/api/chats/patch') {
+        throw new Error('Unsupported chat operation');
+    }
+    const route = `POST ${path}` as const;
+    const response = await request(route, { ...options, body });
+    if (response.ok) {
+        chatRevision.parse(response.headers.get('X-Chat-Revision'));
+        if (route !== 'POST /api/chats/get') await decode(route, response.clone());
+    }
+    return response;
+}
+
+export async function sendCompletion(body: GenerationRequest, signal: AbortSignal) {
+    const response = await request(completionRoute, { body, signal });
+    // Let the shared SSE reader consume the live stream. Cloning it would buffer the reply and delay cancellation.
+    if (response.ok && !body.stream) await decode(completionRoute, response.clone());
+    return response;
 }

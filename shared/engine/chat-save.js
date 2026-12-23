@@ -22,10 +22,11 @@ function snapshot(messages) {
  * @param {{
  *     getHeaders: () => Record<string, string>,
  *     post: (path: string, body: object, options: Options) => Promise<Response>,
+ *     readChat?: (response: Response) => Promise<unknown>,
  *     onConflict: () => void,
  * }} transport
  */
-export function createChatWriter({ getHeaders, post, onConflict }) {
+export function createChatWriter({ getHeaders, post, readChat = (response) => response.json(), onConflict }) {
     const writes = createWriteQueue(60_000);
     const headers = () => ({ ...getHeaders(), [revisionHeader]: '1' });
     /** @type {{ target: Target, revision?: string, rows?: string[], ready?: boolean } | undefined} */
@@ -56,7 +57,7 @@ export function createChatWriter({ getHeaders, post, onConflict }) {
         const path = 'id' in target ? '/api/chats/group/get' : '/api/chats/get';
         const response = await post(path, session.target, { headers: headers() });
         if (!response.ok) throw new Error('Chat could not be loaded');
-        const data = await response.json();
+        const data = await readChat(response);
         if (active !== session) throw new Error('Chat changed during load');
         // Keep the wire values before the caller migrates media or mutates any messages in place.
         const revision = response.headers.get(revisionHeader);
@@ -66,7 +67,7 @@ export function createChatWriter({ getHeaders, post, onConflict }) {
         const header = !fresh && !Object.hasOwn(data[0], 'mes') ? data.shift() : null;
         active.revision = revision;
         active.rows = header?.chat_metadata ? snapshot(data) : [];
-        return { messages: data, metadata: header?.chat_metadata ?? {}, fresh };
+        return { messages: data, header, metadata: header?.chat_metadata ?? {}, fresh };
     }
 
     /**

@@ -20,6 +20,10 @@ export class Connection {
     pending = $state.raw<Promise<boolean>>();
     migrated = $state(false);
 
+    get settings() {
+        return this.#settings;
+    }
+
     ready = $derived(!!this.#settings);
     userAvatar = $derived(
         typeof this.#settings?.user_avatar === 'string' ? this.#settings.user_avatar : 'user-default.png',

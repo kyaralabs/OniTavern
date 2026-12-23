@@ -8,14 +8,15 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { responses, type Reply } from '../../shared/contracts/responses.ts';
+import { completionRoute, responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
 import { GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
 import type { Exchange } from './util/http.ts';
+import { provider } from './util/outbound.ts';
 import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
 
 function responseHeader(exchange: Exchange, header: string) {
-    const field = exchange.headers?.find(([key]) => key === header);
+    const field = exchange.headers?.find(([key]) => key.toLowerCase() === header.toLowerCase());
     if (!field) throw new Error(`Missing response header ${header}`);
     return field[1];
 }
@@ -150,11 +151,43 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/characters/get') request.json = { avatar_url: 'Vela.png' };
         if (route === 'POST /api/chats/recent') request.json = { max: 10 };
         if (route === 'POST /api/chats/get') {
             request.json = { avatar_url: 'Mira.png', file_name: 'Mira - 2025-06-01@18h30m00s' };
         }
         if (route === 'POST /api/chats/group/get') request.json = { id: '1650000000001' };
+        if (route === 'POST /api/chats/save' || route === 'POST /api/chats/patch') {
+            const target = { avatar_url: 'Vela.png', file_name: 'Preview' };
+            const header = { chat_metadata: { integrity: 'preview' } };
+            const headers = { 'x-chat-revision': '1' };
+            const save = { path: '/api/chats/save', headers, json: { ...target, chat: [header] } };
+            const initial = await visitor.same(save, 200);
+            if (route === 'POST /api/chats/save') return;
+            // The reference predates patch. Append the same message there with a full save.
+            const revision = responseHeader(initial.raw, 'X-Chat-Revision');
+            const messages = [{ name: 'Ivy', mes: 'Hello' }];
+            const { candidate, reference } = await visitor.send(({ name }) =>
+                name === 'candidate'
+                    ? { path, headers, json: { ...target, header, revision, count: 0, offset: 0, messages } }
+                    : { ...save, json: { ...target, chat: [header, ...messages] } },
+            );
+            expect(reference.description.status).toBe(200);
+            expect(candidate.description).toMatchObject({ status: 200, body: reference.description.body });
+            return;
+        }
+        if (route === completionRoute) {
+            servers.pair.answerOutbound(
+                provider({ 'POST /v1/chat/completions': [200, { choices: [{ message: { content: 'Hi' } }] }] }),
+            );
+            request.json = {
+                chat_completion_source: 'custom',
+                custom_url: 'http://provider.example/v1',
+                custom_include_headers: 'user-agent: Scripted client\nx-title: My app',
+                model: 'model-1',
+                messages: [{ role: 'user', content: 'Hello' }],
+            };
+        }
         if (route === 'POST /api/settings/save') {
             // A save replaces the whole file. Write back the settings of this disposable user.
             const loaded = await visitor.same<Reply<'POST /api/settings/get'>>(

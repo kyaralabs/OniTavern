@@ -31,6 +31,14 @@ import { textCompletionModels } from './generation-parameters.js';
  * @property {{content?: {parts?: GooglePart[]}}[]} [candidates]
  */
 
+/** @param {MistralPart[]} parts */
+export function joinTextParts(parts) {
+    return parts
+        .map((part) => part.text)
+        .filter(Boolean)
+        .join('');
+}
+
 /**
  * Extracts text and updates the accumulated reasoning, images and signatures.
  * @param {StreamFrame} data
@@ -134,10 +142,7 @@ export function getStreamingReply(data, state, chat_completion_source, show_thou
     const content =
         data.choices?.[0]?.delta?.content ?? data.choices?.[0]?.message?.content ?? data.choices?.[0]?.text ?? '';
     if (chat_completion_source === chat_completion_sources.MISTRALAI && Array.isArray(content)) {
-        return content
-            .map((x) => x.text)
-            .filter((x) => x)
-            .join('');
+        return joinTextParts(content);
     }
     return /** @type {string} */ (content);
 }

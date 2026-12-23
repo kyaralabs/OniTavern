@@ -1,6 +1,5 @@
 import type { z } from 'zod';
 import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
-import { api } from './api.ts';
 
 export type RecentChat = Reply<'POST /api/chats/recent'>[number];
 export type ChatRows = Reply<'POST /api/chats/group/get'>;
@@ -25,26 +24,6 @@ export function chatTarget(query: string): Target | undefined {
 
 export function ownerName(avatar?: string, group?: string | number) {
     return group != null ? 'Group chat' : avatar?.replace(/\.png$/, '').replace(/^default_/, '') || 'Chat';
-}
-
-export async function loadChat(target: Target, signal: AbortSignal) {
-    const rows = target.group
-        ? await api('POST /api/chats/group/get', { body: { id: target.file }, signal })
-        : await api('POST /api/chats/get', {
-              body: { avatar_url: target.avatar ?? '', file_name: target.file },
-              signal,
-          });
-    if (!Array.isArray(rows) || !rows.length) throw new Error('Chat unavailable');
-
-    // Old group logs can start directly with a message. Never discard that first turn.
-    const first = rows[0];
-    const hasHeader =
-        !('mes' in first) && ('chat_metadata' in first || 'character_name' in first || 'user_name' in first);
-    const header = hasHeader ? chatRow.safeParse(first).data : undefined;
-    const character = header?.character_name;
-    const name =
-        !target.group && character && character !== 'unused' ? character : ownerName(target.avatar, target.group);
-    return { name, messages: hasHeader ? rows.slice(1) : rows };
 }
 
 export function portrait(avatar: string, user = false) {
