@@ -4,8 +4,8 @@ import { expect, test } from 'vitest';
 import { appAssets } from '../../src/app-assets.ts';
 import { buildLibBundle } from '../../src/lib-bundle.ts';
 import { createRouter } from '../../src/routing.ts';
-import { listen } from '../util/listen.js';
-import { createDataRoot } from '../util/test-server.js';
+import { listen } from '../util/listen.ts';
+import { createDataRoot } from '../util/test-server.ts';
 
 test.for(['scripts', 'shared/engine'])('imports from %s are immutable', async (folder, { onTestFinished }) => {
     const root = createDataRoot();

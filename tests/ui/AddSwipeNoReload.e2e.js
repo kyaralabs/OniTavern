@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test.describe('/addswipe without chat reload', () => {
     test.beforeEach(({ page }) => openApp(page));

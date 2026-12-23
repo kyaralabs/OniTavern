@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test.describe('World Info Rename Chat Lore', () => {
     test.beforeEach(({ page }) => openApp(page));

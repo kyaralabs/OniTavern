@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
-import { openCharacter, SERAPHINA } from '../journeys/journey-utils.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
+import { openCharacter, SERAPHINA } from '../journeys/journey-utils.ts';
 
 test('deleting a Quick Reply set sends only its name and removes its file', async ({ page, server }) => {
     await openApp(page);

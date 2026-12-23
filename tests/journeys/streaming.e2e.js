@@ -2,7 +2,7 @@
  * Streamed replies: shown piece by piece as the provider sends them, and stopped by the user midway. The mock
  * provider sends each piece only when the test says so, so nothing depends on timing.
  */
-import { test, expect } from '../util/e2e-fixtures.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import {
     SERAPHINA,
     connectToMock,
@@ -18,7 +18,7 @@ import {
     sendMessage,
     waitForIdle,
     withShortGreeting,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 
@@ -30,7 +30,7 @@ test.beforeEach(async ({ page, server, mock }) => {
 
 /**
  * The saved messages of Seraphina's only chat.
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  */
 const saved = (server) => withShortGreeting(savedMessages(server, SERAPHINA.chatFolder));
 

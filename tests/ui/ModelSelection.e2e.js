@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 /** @param {import('@playwright/test').Page} page @param {string} command */
 function run(page, command) {

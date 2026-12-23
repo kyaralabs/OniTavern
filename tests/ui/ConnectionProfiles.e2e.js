@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 import { runScript } from '../golden/legacy-actions.js';
 
 const generation = '**/api/backends/chat-completions/generate';

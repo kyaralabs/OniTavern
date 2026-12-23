@@ -119,7 +119,7 @@ jobs:
           cd "$RUNNER_TEMP/OniTavern"
           setsid ./start.sh --browserLaunchEnabled false &
           trap 'kill -- -"$!" 2>/dev/null || true' EXIT
-          node --input-type=module < "$GITHUB_WORKSPACE/tests/util/check-prebuilt.js"
+          node --input-type=module-typescript < "$GITHUB_WORKSPACE/tests/util/check-prebuilt.ts"
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
@@ -146,4 +146,4 @@ jobs:
         run: |
           container=$(docker run -d onitavern:ci)
           trap 'docker logs "$container"; docker rm -f "$container"' EXIT
-          docker exec -i "$container" node --input-type=module < tests/util/check-prebuilt.js
+          docker exec -i "$container" node --input-type=module-typescript < tests/util/check-prebuilt.ts

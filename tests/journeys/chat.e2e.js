@@ -2,7 +2,7 @@
  * Chat journeys: send a message and get a reply, swipe, edit, delete, regenerate and continue. Each test uses the
  * app like a user does, checks what the user sees, and checks the chat file the server saved.
  */
-import { test, expect } from '../util/e2e-fixtures.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import {
     SERAPHINA,
     chooseOption,
@@ -16,7 +16,7 @@ import {
     sendMessage,
     waitForIdle,
     withShortGreeting,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 
@@ -28,7 +28,7 @@ test.beforeEach(async ({ page, server, mock }) => {
 
 /**
  * The saved messages of Seraphina's only chat.
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  */
 const saved = (server) => withShortGreeting(savedMessages(server, SERAPHINA.chatFolder));
 

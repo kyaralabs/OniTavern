@@ -1,7 +1,7 @@
-import { expect, openApp } from '../util/e2e-fixtures.js';
-import { prepareGoldenPage } from './golden-utils.js';
+import { expect, openApp } from '../util/e2e-fixtures.ts';
+import { prepareGoldenPage } from './golden-utils.ts';
 
-export { chooseOption, sendMessage } from '../journeys/journey-utils.js';
+export { chooseOption, sendMessage } from '../journeys/journey-utils.ts';
 
 /** @typedef {import('@playwright/test').Page} Page */
 

@@ -6,7 +6,7 @@ A small SillyTavern user data folder, used to catch changes in how OniTavern loa
 - `imports/` holds files that are only imported, never stored: JSON cards, a CharX file and a BYAF file.
 - `expected/` holds what the tests expect. Tests write these files when `UPDATE_GOLDEN=1` is set.
 
-`tests/unit/golden-data.test.js` starts the real server on a copy of `default-user/` and, through the HTTP API:
+`tests/unit/golden-data.test.ts` starts the real server on a copy of `default-user/` and, through the HTTP API:
 
 1. checks that startup changes only the files listed in `STARTUP_CHANGES` (the migrations), in the way stored in `expected/startup-changes.json`;
 2. loads settings, characters, chats, groups, world info, presets, personas and secrets, and checks what comes back;

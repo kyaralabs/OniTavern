@@ -45,8 +45,9 @@ start.sh
 # --- Dev Config ---
 eslint.config.js
 oxlint.config.ts
-playwright.config.js
-vitest.config.js
+playwright.config.ts
+vitest.config.ts
+vitest.contract.config.ts
 .vscode
 **/jsconfig.json
 **/tsconfig.json

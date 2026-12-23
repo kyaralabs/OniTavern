@@ -81,7 +81,7 @@ export default defineConfig({
             },
         },
         {
-            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'web/**/*.ts'],
+            files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'tests/**/*.ts', 'web/**/*.ts'],
             plugins: ['typescript'],
             rules: {
                 // Checks already handled by TypeScript, as in typescript-eslint's recommended preset.
@@ -136,12 +136,12 @@ export default defineConfig({
             rules: { 'no-restricted-globals': 'off' },
         },
         {
-            files: ['tests/**/*.js'],
+            files: ['tests/**/*.{js,ts}'],
             env: { node: true, browser: true, jquery: true },
             globals: { SillyTavern: 'readonly' },
         },
         {
-            files: ['tests/unit/**/*.js', 'tests/contract/**/*.contract.js', 'web/**/*.test.ts'],
+            files: ['tests/unit/**/*.{js,ts}', 'tests/contract/**/*.contract.ts', 'web/**/*.test.ts'],
             plugins: ['vitest'],
             rules: {
                 'vitest/expect-expect': 'error',
@@ -165,7 +165,7 @@ export default defineConfig({
         },
         {
             // Contract tests can assert inside a helper or on just one server. Some pass a path to expect as context.
-            files: ['tests/contract/**/*.contract.js'],
+            files: ['tests/contract/**/*.contract.ts'],
             plugins: ['vitest'],
             rules: {
                 'vitest/expect-expect': 'off',
@@ -174,7 +174,7 @@ export default defineConfig({
             },
         },
         {
-            files: ['tests/**/*.e2e.js'],
+            files: ['tests/**/*.e2e.{js,ts}'],
             jsPlugins: ['eslint-plugin-playwright'],
             rules: playwright.configs['flat/recommended'].rules,
         },

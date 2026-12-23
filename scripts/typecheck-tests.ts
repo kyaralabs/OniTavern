@@ -3,9 +3,9 @@
 // which typecheck:server checks with its stricter settings: only errors in the tests themselves count here.
 import { getTypeErrors } from './tsc-errors.ts';
 
-const OWN_FILES = /^(tests\/|playwright\.config\.js|vitest\.config\.js|vitest\.contract\.config\.js)/;
+const OWN_FILES = /^(tests\/|playwright\.config\.ts|vitest\.config\.ts|vitest\.contract\.config\.ts)/;
 
-const { errors, failure } = getTypeErrors('tests/jsconfig.json');
+const { errors, failure } = getTypeErrors('tests/tsconfig.json');
 const ownErrors = errors.filter((line) => OWN_FILES.test(line));
 if (failure || ownErrors.length > 0) {
     console.error(failure ?? [...ownErrors, `Test type errors: ${ownErrors.length}.`].join('\n'));

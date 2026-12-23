@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test.describe('World Info Rename Persona Lore', () => {
     test.beforeEach(({ page }) => openApp(page));

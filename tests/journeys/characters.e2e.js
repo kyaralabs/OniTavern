@@ -3,10 +3,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '../util/e2e-fixtures.js';
-import { REPO_ROOT } from '../util/test-server.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
+import { REPO_ROOT } from '../util/test-server.ts';
 import { read as readCardPng } from '../../src/character-card-parser.ts';
-import { connectToMock, lastMessage, messages, openConnectedApp } from './journey-utils.js';
+import { connectToMock, lastMessage, messages, openConnectedApp } from './journey-utils.ts';
 
 const CARD_FILE = path.join(REPO_ROOT, 'tests', 'fixtures', 'journeys', 'Marlow.json');
 const CARD = JSON.parse(fs.readFileSync(CARD_FILE, 'utf8'));

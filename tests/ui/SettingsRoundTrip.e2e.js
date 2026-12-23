@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test('a queued save cannot overwrite a restored snapshot before reload', async ({ page, server }) => {
     const snapshot = 'settings_default-user_20251231-235900.json';

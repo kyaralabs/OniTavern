@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 const TEST_MESSAGES = ['Run a tool', 'Tool result', 'Done'];
 

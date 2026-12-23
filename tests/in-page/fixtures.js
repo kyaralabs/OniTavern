@@ -10,7 +10,7 @@
  * modes does not depend on what ran before it.
  */
 import process from 'node:process';
-import { test as base, expect, openApp } from '../util/e2e-fixtures.js';
+import { test as base, expect, openApp } from '../util/e2e-fixtures.ts';
 
 const FRESH_PAGE = process.env.E2E_FRESH_PAGE === '1';
 
@@ -213,8 +213,8 @@ function newContext(browser, baseURL) {
     return browser.newContext({ baseURL, timezoneId: 'UTC', locale: 'en-US' });
 }
 
-/** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & import('../util/e2e-fixtures.js').TestFixtures} BaseTestFixtures */
-/** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions & import('../util/e2e-fixtures.js').WorkerFixtures} BaseWorkerFixtures */
+/** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions & import('../util/e2e-fixtures.ts').TestFixtures} BaseTestFixtures */
+/** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions & import('../util/e2e-fixtures.ts').WorkerFixtures} BaseWorkerFixtures */
 /** @typedef {{ appPage: import('@playwright/test').Page | null }} InPageWorkerFixtures The worker's page, or null with E2E_FRESH_PAGE=1 */
 
 /** @type {import('@playwright/test').Fixtures<{}, InPageWorkerFixtures, BaseTestFixtures, BaseWorkerFixtures>} */

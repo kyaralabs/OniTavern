@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 function createEditableReasoningMessageHtml({
     detailsAttributes = 'data-has-content="false"',

@@ -1,0 +1,20 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "baseUrl": ".",
+        // Code run in the page imports the app's modules by their URL.
+        "paths": {
+            "/*": ["../public/*"]
+        },
+        "types": ["node"],
+        // Keep the existing test checks while converting the suites.
+        "strict": false,
+        "strictFunctionTypes": true,
+        "strictBindCallApply": true,
+        "strictNullChecks": false
+    },
+    "include": ["**/*.ts", "**/*.js", "../playwright.config.ts", "../vitest.config.ts", "../vitest.contract.config.ts"],
+    "exclude": [".cache/**"]
+}
