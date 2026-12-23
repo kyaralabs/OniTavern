@@ -35,7 +35,6 @@ import { getGroupNames, selected_group } from './group-chats.js';
 
 import { PromptManager } from './PromptManager.js';
 import {
-    chatCompletionDefaultPrompts,
     default_main_prompt,
     default_nsfw_prompt,
     default_jailbreak_prompt,
@@ -80,7 +79,12 @@ import {
     stringFormat,
     textValueMatcher,
 } from './utils.js';
-import { migratePromptFields } from '#shared/settings.js';
+import {
+    migrateChatCompletionSettings,
+    presetFields,
+    readChatCompletionPreset,
+    sensitiveFields,
+} from '#shared/chat-completion-presets.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { removeLogitBias } from '#shared/removed-sources.js';
 import { messageTokens, requestTokens, inputBudget, trackPromptUsage } from './tokenizers.js';
@@ -169,108 +173,58 @@ let openai_messages_count = 0;
 
 export let model_list = [];
 
-const sensitiveFields = [
-    'reverse_proxy',
-    'proxy_password',
-    'custom_url',
-    'custom_include_body',
-    'custom_exclude_body',
-    'custom_include_headers',
-    'vertexai_region',
-    'vertexai_express_project_id',
-    'azure_base_url',
-    'azure_deployment_name',
-    'workers_ai_account_id',
-];
+// Most control IDs match the settings key. Keep exceptions on this page.
+/** @type {Record<string, string>} */
+const presetSelectors = {
+    max_context_unlocked: '#oai_max_context_unlocked',
+    group_models: '#cc_group_models',
+    sort_models: '#cc_sort_models',
+    openrouter_providers: '#openrouter_providers_chat',
+    openrouter_quantizations: '#openrouter_quantizations_chat',
+    custom_url: '#custom_api_url_text',
+    send_if_empty: '#send_if_empty_textarea',
+    impersonation_prompt: '#impersonation_prompt_textarea',
+    new_chat_prompt: '#newchat_prompt_textarea',
+    new_group_chat_prompt: '#newgroupchat_prompt_textarea',
+    new_example_chat_prompt: '#newexamplechat_prompt_textarea',
+    continue_nudge_prompt: '#continue_nudge_prompt_textarea',
+    reverse_proxy: '#openai_reverse_proxy',
+    wi_format: '#wi_format_textarea',
+    scenario_format: '#scenario_format_textarea',
+    personality_format: '#personality_format_textarea',
+    group_nudge_prompt: '#group_nudge_prompt_textarea',
+    stream_openai: '#stream_toggle',
+    prompts: '',
+    prompt_order: '',
+    show_external_models: '#openai_show_external_models',
+    proxy_password: '#openai_proxy_access_key',
+    assistant_prefill: '#claude_assistant_prefill',
+    assistant_impersonation: '#claude_assistant_impersonation',
+    media_inlining: '#openai_media_inlining',
+    inline_image_quality: '#openai_inline_image_quality',
+    function_calling: '#openai_function_calling',
+    show_thoughts: '#openai_show_thoughts',
+    reasoning_effort: '#openai_reasoning_effort',
+    verbosity: '#openai_verbosity',
+    enable_web_search: '#openai_enable_web_search',
+    seed: '#seed_openai',
+    n: '#n_openai',
+    bypass_status_check: '#openai_bypass_status_check',
+    request_images: '#openai_request_images',
+    extensions: '#NULL_SELECTOR',
+};
+for (const source of Object.values(chat_completion_sources)) {
+    presetSelectors[modelSetting(source)] =
+        source === chat_completion_sources.CUSTOM ? '#custom_model_id' : modelSelector(source);
+}
 
 /**
- * preset_name -> [selector, setting_name, is_checkbox, is_connection]
- * @type {Record<string, [string, string, boolean, boolean]>}
+ * @type {Record<string, [selector: string, setting: string, isCheckbox: boolean, isConnection: boolean]>}
  */
-export const settingsToUpdate = {
-    chat_completion_source: ['#chat_completion_source', 'chat_completion_source', false, true],
-    temperature: ['#temp_openai', 'temp_openai', false, false],
-    frequency_penalty: ['#freq_pen_openai', 'freq_pen_openai', false, false],
-    presence_penalty: ['#pres_pen_openai', 'pres_pen_openai', false, false],
-    top_p: ['#top_p_openai', 'top_p_openai', false, false],
-    top_k: ['#top_k_openai', 'top_k_openai', false, false],
-    top_a: ['#top_a_openai', 'top_a_openai', false, false],
-    min_p: ['#min_p_openai', 'min_p_openai', false, false],
-    repetition_penalty: ['#repetition_penalty_openai', 'repetition_penalty_openai', false, false],
-    max_context_unlocked: ['#oai_max_context_unlocked', 'max_context_unlocked', true, false],
-    group_models: ['#cc_group_models', 'group_models', true, true],
-    sort_models: ['#cc_sort_models', 'sort_models', false, true],
-    openrouter_use_fallback: ['#openrouter_use_fallback', 'openrouter_use_fallback', true, true],
-    openrouter_providers: ['#openrouter_providers_chat', 'openrouter_providers', false, true],
-    openrouter_quantizations: ['#openrouter_quantizations_chat', 'openrouter_quantizations', false, true],
-    openrouter_allow_fallbacks: ['#openrouter_allow_fallbacks', 'openrouter_allow_fallbacks', true, true],
-    openrouter_middleout: ['#openrouter_middleout', 'openrouter_middleout', false, true],
-    tool_reasoning_mode: ['#tool_reasoning_mode', 'tool_reasoning_mode', false, false],
-    siliconflow_endpoint: ['#siliconflow_endpoint', 'siliconflow_endpoint', false, true],
-    minimax_endpoint: ['#minimax_endpoint', 'minimax_endpoint', false, true],
-    nanogpt_provider: ['#nanogpt_provider', 'nanogpt_provider', false, true],
-    nanogpt_payg_override: ['#nanogpt_payg_override', 'nanogpt_payg_override', true, true],
-    pollinations_endpoint: ['#pollinations_endpoint', 'pollinations_endpoint', false, true],
-    custom_url: ['#custom_api_url_text', 'custom_url', false, true],
-    custom_include_body: ['#custom_include_body', 'custom_include_body', false, true],
-    custom_exclude_body: ['#custom_exclude_body', 'custom_exclude_body', false, true],
-    custom_include_headers: ['#custom_include_headers', 'custom_include_headers', false, true],
-    custom_prompt_post_processing: ['#custom_prompt_post_processing', 'custom_prompt_post_processing', false, true],
-    zai_endpoint: ['#zai_endpoint', 'zai_endpoint', false, true],
-    workers_ai_account_id: ['#workers_ai_account_id', 'workers_ai_account_id', false, true],
-    openai_max_context: ['#openai_max_context', 'openai_max_context', false, false],
-    openai_token_limit_parameter: ['#openai_token_limit_parameter', 'openai_token_limit_parameter', false, true],
-    openai_max_tokens: ['#openai_max_tokens', 'openai_max_tokens', false, false],
-    names_behavior: ['#names_behavior', 'names_behavior', false, false],
-    send_if_empty: ['#send_if_empty_textarea', 'send_if_empty', false, false],
-    impersonation_prompt: ['#impersonation_prompt_textarea', 'impersonation_prompt', false, false],
-    new_chat_prompt: ['#newchat_prompt_textarea', 'new_chat_prompt', false, false],
-    new_group_chat_prompt: ['#newgroupchat_prompt_textarea', 'new_group_chat_prompt', false, false],
-    new_example_chat_prompt: ['#newexamplechat_prompt_textarea', 'new_example_chat_prompt', false, false],
-    continue_nudge_prompt: ['#continue_nudge_prompt_textarea', 'continue_nudge_prompt', false, false],
-    reverse_proxy: ['#openai_reverse_proxy', 'reverse_proxy', false, true],
-    wi_format: ['#wi_format_textarea', 'wi_format', false, false],
-    scenario_format: ['#scenario_format_textarea', 'scenario_format', false, false],
-    personality_format: ['#personality_format_textarea', 'personality_format', false, false],
-    group_nudge_prompt: ['#group_nudge_prompt_textarea', 'group_nudge_prompt', false, false],
-    stream_openai: ['#stream_toggle', 'stream_openai', true, false],
-    prompts: ['', 'prompts', false, false],
-    prompt_order: ['', 'prompt_order', false, false],
-    show_external_models: ['#openai_show_external_models', 'show_external_models', true, true],
-    proxy_password: ['#openai_proxy_access_key', 'proxy_password', false, true],
-    assistant_prefill: ['#claude_assistant_prefill', 'assistant_prefill', false, false],
-    assistant_impersonation: ['#claude_assistant_impersonation', 'assistant_impersonation', false, false],
-    use_sysprompt: ['#use_sysprompt', 'use_sysprompt', true, false],
-    vertexai_auth_mode: ['#vertexai_auth_mode', 'vertexai_auth_mode', false, true],
-    vertexai_region: ['#vertexai_region', 'vertexai_region', false, true],
-    vertexai_express_project_id: ['#vertexai_express_project_id', 'vertexai_express_project_id', false, true],
-    squash_system_messages: ['#squash_system_messages', 'squash_system_messages', true, false],
-    media_inlining: ['#openai_media_inlining', 'media_inlining', true, false],
-    inline_image_quality: ['#openai_inline_image_quality', 'inline_image_quality', false, false],
-    continue_prefill: ['#continue_prefill', 'continue_prefill', true, false],
-    continue_postfix: ['#continue_postfix', 'continue_postfix', false, false],
-    function_calling: ['#openai_function_calling', 'function_calling', true, false],
-    tool_call_recurse_limit: ['#tool_call_recurse_limit', 'tool_call_recurse_limit', false, false],
-    show_thoughts: ['#openai_show_thoughts', 'show_thoughts', true, false],
-    reasoning_effort: ['#openai_reasoning_effort', 'reasoning_effort', false, false],
-    verbosity: ['#openai_verbosity', 'verbosity', false, false],
-    enable_web_search: ['#openai_enable_web_search', 'enable_web_search', true, false],
-    seed: ['#seed_openai', 'seed', false, false],
-    n: ['#n_openai', 'n', false, false],
-    bypass_status_check: ['#openai_bypass_status_check', 'bypass_status_check', true, true],
-    request_images: ['#openai_request_images', 'request_images', true, false],
-    request_image_aspect_ratio: ['#request_image_aspect_ratio', 'request_image_aspect_ratio', false, false],
-    request_image_resolution: ['#request_image_resolution', 'request_image_resolution', false, false],
-    azure_base_url: ['#azure_base_url', 'azure_base_url', false, true],
-    azure_deployment_name: ['#azure_deployment_name', 'azure_deployment_name', false, true],
-    azure_api_version: ['#azure_api_version', 'azure_api_version', false, true],
-    extensions: ['#NULL_SELECTOR', 'extensions', false, false],
-};
-
-for (const source of Object.values(chat_completion_sources)) {
-    const key = modelSetting(source);
-    const selector = source === chat_completion_sources.CUSTOM ? '#custom_model_id' : modelSelector(source);
-    settingsToUpdate[key] = [selector, key, false, true];
+export const settingsToUpdate = {};
+for (const [key, [setting, isConnection]] of Object.entries(presetFields)) {
+    const selector = presetSelectors[setting] ?? '#' + setting;
+    settingsToUpdate[key] = [selector, setting, typeof default_settings[setting] === 'boolean', isConnection];
 }
 
 const oai_settings = structuredClone(default_settings);
@@ -1003,128 +957,6 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null, it
 }
 
 /**
- * Migrate old Chat Completion settings to new format.
- * @param {ChatCompletionSettings} settings Settings to migrate
- */
-function migrateChatCompletionSettings(settings) {
-    if (
-        Object.hasOwn(settings, 'openai_token_limit_parameter') &&
-        !['auto', 'max_tokens', 'max_completion_tokens'].includes(settings.openai_token_limit_parameter)
-    ) {
-        settings.openai_token_limit_parameter = default_settings.openai_token_limit_parameter;
-    }
-    const migrateMap = [
-        {
-            oldKey: 'names_in_completion',
-            oldValue: true,
-            newKey: 'names_behavior',
-            newValue: character_names_behavior.COMPLETION,
-        },
-        {
-            oldKey: 'chat_completion_source',
-            oldValue: 'palm',
-            newKey: 'chat_completion_source',
-            newValue: chat_completion_sources.MAKERSUITE,
-        },
-        {
-            oldKey: 'custom_prompt_post_processing',
-            oldValue: custom_prompt_post_processing_types.CLAUDE,
-            newKey: 'custom_prompt_post_processing',
-            newValue: custom_prompt_post_processing_types.MERGE,
-        },
-        { oldKey: 'ai21_model', oldValue: /^j2-/, newKey: 'ai21_model', newValue: 'jamba-large' },
-        {
-            oldKey: 'google_model',
-            oldValue: 'gemini-3.1-flash-lite-preview',
-            newKey: 'google_model',
-            newValue: 'gemini-3.1-flash-lite',
-        },
-        {
-            oldKey: 'vertexai_model',
-            oldValue: 'gemini-3.1-flash-lite-preview',
-            newKey: 'vertexai_model',
-            newValue: 'gemini-3.1-flash-lite',
-        },
-        {
-            oldKey: 'google_model',
-            oldValue: 'gemini-3.1-flash-image-preview',
-            newKey: 'google_model',
-            newValue: 'gemini-3.1-flash-image',
-        },
-        {
-            oldKey: 'vertexai_model',
-            oldValue: 'gemini-3.1-flash-image-preview',
-            newKey: 'vertexai_model',
-            newValue: 'gemini-3.1-flash-image',
-        },
-        {
-            oldKey: 'google_model',
-            oldValue: 'gemini-3-pro-image-preview',
-            newKey: 'google_model',
-            newValue: 'gemini-3-pro-image',
-        },
-        {
-            oldKey: 'vertexai_model',
-            oldValue: 'gemini-3-pro-image-preview',
-            newKey: 'vertexai_model',
-            newValue: 'gemini-3-pro-image',
-        },
-        { oldKey: 'image_inlining', oldValue: false, newKey: 'media_inlining', newValue: false },
-        { oldKey: 'image_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
-        { oldKey: 'video_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
-        { oldKey: 'audio_inlining', oldValue: true, newKey: 'media_inlining', newValue: true },
-        { oldKey: 'claude_use_sysprompt', oldValue: true, newKey: 'use_sysprompt', newValue: true },
-        { oldKey: 'use_makersuite_sysprompt', oldValue: true, newKey: 'use_sysprompt', newValue: true },
-        {
-            oldKey: 'mistralai_model',
-            oldValue: /^(mistral-medium|mistral-small)$/,
-            newKey: 'mistralai_model',
-            newValue: settings.mistralai_model + '-latest',
-        },
-        {
-            oldKey: 'deepseek_model',
-            oldValue: /^deepseek-(chat|reasoner|coder|v4-flash)$/,
-            newKey: 'deepseek_model',
-            newValue: 'deepseek-flash',
-        },
-        {
-            oldKey: 'openrouter_sort_models',
-            oldValue: 'alphabetically',
-            newKey: 'sort_models',
-            newValue: 'alphabetically',
-        },
-        {
-            oldKey: 'openrouter_sort_models',
-            oldValue: 'pricing.prompt',
-            newKey: 'sort_models',
-            newValue: 'pricing.prompt',
-        },
-        {
-            oldKey: 'openrouter_sort_models',
-            oldValue: 'context_length',
-            newKey: 'sort_models',
-            newValue: 'context_length',
-        },
-        { oldKey: 'openrouter_group_models', oldValue: true, newKey: 'group_models', newValue: true },
-    ];
-
-    for (const migration of migrateMap) {
-        if (Object.hasOwn(settings, migration.oldKey)) {
-            const shouldMigrate =
-                migration.oldValue instanceof RegExp
-                    ? migration.oldValue.test(settings[migration.oldKey])
-                    : settings[migration.oldKey] === migration.oldValue;
-            if (shouldMigrate) {
-                settings[migration.newKey] = migration.newValue;
-            }
-            if (migration.oldKey !== migration.newKey) {
-                delete settings[migration.oldKey];
-            }
-        }
-    }
-}
-
-/**
  * Load OpenAI settings from backend data
  * @param {string[]} names Preset names
  * @param {object[]} presets Parsed presets in the same order
@@ -1409,19 +1241,15 @@ async function getStatusOpen() {
     return resultCheckStatus();
 }
 
-/** The startup preset can be edited without ever going through the change handler. */
-function readChatCompletionPreset(name) {
-    const preset = structuredClone(openai_settings[openai_setting_names[name]] ?? {});
-    migrateChatCompletionSettings(preset);
-    const migrated = name !== 'Default' && migratePromptFields(preset, chatCompletionDefaultPrompts.prompts);
-    return { preset, migrated };
+function readPreset(name) {
+    return readChatCompletionPreset(name, openai_settings[openai_setting_names[name]]);
 }
 
 /** Preserve extra fields from the destination, or from the selected preset for a new copy. */
 export function getChatCompletionPreset(name) {
     const source = Object.hasOwn(openai_setting_names, name) ? name : oai_settings.preset_settings_openai;
-    const { preset } = readChatCompletionPreset(source);
-    for (const [presetKey, [, settingsKey]] of Object.entries(settingsToUpdate)) {
+    const { preset } = readPreset(source);
+    for (const [presetKey, [settingsKey]] of Object.entries(presetFields)) {
         preset[presetKey] = oai_settings[settingsKey];
     }
     return structuredClone(preset);
@@ -1571,10 +1399,10 @@ async function onExportPresetClick() {
     const removeConnectionData =
         exportConnectionTemplate.find('input[name="export_connection_data"]:checked').val() === 'false';
     if (removeConnectionData) {
-        // Imported presets can retain connection fields outside settingsToUpdate.
+        // Imported presets can retain connection fields outside presetFields.
         delete preset.cometapi_model;
         delete preset.additional_parameters;
-        for (const [, [, settingName, , isConnection]] of Object.entries(settingsToUpdate)) {
+        for (const [settingName, isConnection] of Object.values(presetFields)) {
             if (isConnection) {
                 delete preset[settingName];
             }
@@ -1648,7 +1476,7 @@ function onSettingsPresetChange() {
     const presetName = $('#settings_preset_openai').find(':selected').text();
     oai_settings.preset_settings_openai = presetName;
 
-    const { preset, migrated } = readChatCompletionPreset(presetName);
+    const { preset, migrated } = readPreset(presetName);
 
     const updateInput = (selector, value) => $(selector).val(value).trigger('input', { source: 'preset' });
     const updateCheckbox = (selector, value) =>

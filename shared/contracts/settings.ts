@@ -4,6 +4,8 @@ import * as z from 'zod/mini';
 // without dropping fields owned by the other interface or by older versions.
 const connection = {
     chat_completion_source: z.nullish(z.string()),
+    preset_settings_openai: z.nullish(z.string()),
+    bind_preset_to_connection: z.nullish(z.boolean()),
     custom_url: z.nullish(z.string()),
     custom_model: z.nullish(z.string()),
     reverse_proxy: z.nullish(z.string()),

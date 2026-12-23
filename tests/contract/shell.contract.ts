@@ -151,6 +151,15 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/presets/save' || route === 'POST /api/presets/delete') {
+            const identity = { apiId: 'openai', name: 'Preview' };
+            const preset = { ...identity, preset: { temperature: 0.8 } };
+            if (route === 'POST /api/presets/delete') {
+                await visitor.same({ path: '/api/presets/save', json: preset }, 200);
+                request.json = identity;
+            } else request.json = preset;
+        }
+        if (route === 'POST /api/presets/restore') request.json = { apiId: 'reasoning', name: 'DeepSeek' };
         if (route === 'POST /api/secrets/write')
             request.json = { key: 'vertexai_service_account_json', value: 'sample', label: 'Preview' };
         if (

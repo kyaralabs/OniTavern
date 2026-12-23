@@ -2,15 +2,26 @@ import type { Locator, Page } from '@playwright/test';
 import { expect } from '../util/e2e-fixtures.ts';
 import { prepareGoldenPage } from './golden-utils.ts';
 
-export async function openPreviewChat(page: Page, title: string) {
+async function openPreview(page: Page, preset?: string) {
     await prepareGoldenPage(page);
-    await page.goto('/next');
+    await page.goto(preset ? '/next#connections' : '/next');
+    if (!preset) return;
+
+    const ai = page.getByRole('dialog', { name: 'AI' });
+    await ai.getByRole('button', { name: /^Writing preset / }).click();
+    await ai.getByRole('combobox', { name: 'Writing preset' }).selectOption({ label: preset });
+    await ai.getByRole('button', { name: 'Apply preset' }).click();
+    await expect(page.getByText('Preset applied.', { exact: true })).toBeVisible();
+    await ai.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+export async function openPreviewChat(page: Page, title: string, preset?: string) {
+    await openPreview(page, preset);
     await page.getByRole('link', { name: title }).click();
 }
 
-export async function openNewPreviewChat(page: Page, name: string) {
-    await prepareGoldenPage(page);
-    await page.goto('/next');
+export async function openNewPreviewChat(page: Page, name: string, preset?: string) {
+    await openPreview(page, preset);
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page).toHaveURL(/#chat\?/);

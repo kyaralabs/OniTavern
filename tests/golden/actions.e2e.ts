@@ -167,6 +167,53 @@ test('swipe, regenerate and continue an edited reply at /next', async ({ page, s
     await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeDisabled();
 });
 
+function offerTwoReplies(mock: MockServer) {
+    const first = '<think>\nCheck the tide.\n</think>\n\nNorth.';
+    const thought = '<think>\nCheck the wind.\n</think>\n\n';
+    mock.chatHandler = (body, res) => {
+        if (body?.stream) {
+            const reply = MockServer.startStream(res);
+            const choice = (index: number, content: string) => ({ index, delta: { content } });
+            res.write(`data: ${JSON.stringify({ choices: [choice(1, thought)] })}\n\n`);
+            res.write(`data: ${JSON.stringify({ choices: [choice(0, first), choice(1, 'East')] })}\n\n`);
+            reply.end();
+        } else {
+            MockServer.sendJson(res, 200, {
+                choices: [first, thought + 'East'].map((content, index) => ({ index, message: { content } })),
+            });
+        }
+    };
+}
+
+for (const stream of [false, true]) {
+    test(`multiple replies at /next become saved swipes (stream=${stream})`, async ({ page, server, mock }) => {
+        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+            settings.power_user.user_prompt_bias = '';
+            settings.power_user.trim_sentences = true;
+            settings.oai_settings.n = 2;
+            settings.oai_settings.stream_openai = stream;
+        });
+        await openPreviewChat(page, vela.chat);
+        offerTwoReplies(mock);
+        await sendPreviewMessage(page, 'Which way?');
+        await expect.poll(() => savedReply(server).swipes).toEqual(['North.', 'East']);
+        expect(mock.generations[0].body).toMatchObject({ n: 2, stream });
+        expect(savedReply(server).swipe_id).toBe(0);
+        await page.reload();
+        const reasoning = page.getByRole('article').last().locator('details');
+        await expect(reasoning).toContainText('Check the tide.');
+        await page.getByRole('button', { name: 'Next swipe' }).click();
+        await expect(reasoning).toContainText('Check the wind.');
+        await expect.poll(() => savedReply(server).mes).toBe('East');
+
+        replyInTurn(mock, ['of the harbour.']);
+        await chooseReplyAction(page, 'Continue');
+        await expect.poll(() => savedReply(server).swipes).toEqual(['North.', 'East of the harbour.']);
+        expect(mock.generations).toHaveLength(2);
+        expect(mock.generations[1].body).not.toHaveProperty('n');
+    });
+}
+
 test('a streamed reasoning block at /next stays separate from the reply after reload', async ({
     page,
     server,
