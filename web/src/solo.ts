@@ -89,13 +89,11 @@ export async function soloChat(
         throw new Error('Save a Custom connection with a model to send messages here.');
     }
     const solo = await loadSolo(avatar, saved, metadata, signal);
-    const { settings, power, note, card, userAvatar } = solo;
+    const { settings, power, userAvatar } = solo;
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
-    const world = fields(fields(saved.world_info_settings ?? saved).world_info);
     const vectors = fields(extensions.vectors);
-    const filename = avatar.replace(/\.png$/, '');
     const persona = metadata.persona || power.default_persona;
     const connected = Object.values(fields(power.persona_descriptions)).some((description) =>
         list(fields(description).connections).some((link) => fields(link).id === avatar),
@@ -103,14 +101,6 @@ export async function soloChat(
 
     // Refuse the whole turn before editing the log if the active configuration
     // needs a prompt source or an automatic action we cannot yet run.
-    if (
-        metadata.world_info ||
-        power.persona_description_lorebook ||
-        list(world.globalSelect).length ||
-        list(world.charLore).some((entry) => fields(entry).name === filename && list(fields(entry).extraBooks).length)
-    ) {
-        notSupported('World Info');
-    }
     if ((persona && persona !== userAvatar) || connected || power.persona_auto_lock) {
         notSupported('persona switching');
     }
@@ -147,10 +137,6 @@ export async function soloChat(
     )
         notSupported('chats with attachments, summaries or tool calls');
 
-    if (card.data.extensions?.world) notSupported('character lorebooks');
-    if (list(note.chara).some((entry) => fields(entry).useChara && fields(entry).name === filename)) {
-        notSupported('character-specific Author’s Notes');
-    }
     return solo;
 }
 

@@ -4,14 +4,17 @@ import moment from 'moment';
 import seedrandom from 'seedrandom';
 import { estimateTokenCount, sliceByTokens } from 'tokenx';
 import { parseMesExamples } from '#shared/chat-completion-history.js';
+import type { ExtensionPrompts } from '#shared/chat-completion.js';
 import { getChatCompletionModel } from '#shared/chat-completion-models.js';
 import { initRegisterMacros, substituteParams } from '#shared/macros/macro-system.js';
 import { initializeMacroRuntime, inputs, type MacroInputs } from '#shared/macros/runtime.js';
 import { MacroRegistry, MacroCategory } from '#shared/macros/MacroRegistry.js';
 import { createVariables } from '#shared/macros/variables.js';
 import { modelMaximum } from '#shared/model-limits.js';
+import { inject_ids } from '#shared/prompt-constants.js';
 import { createTokenCounter } from '#shared/tokenizers.js';
 import { chatDate, type ChatRows } from './chat.ts';
+import { characterNote } from './injections.ts';
 import { fields, string, type Solo } from './solo.ts';
 
 // The registry and parser are shared by the page. Bind only the active chat
@@ -32,7 +35,13 @@ const variables = createVariables({
     convertValueType: (value) => value,
 });
 
-export function beginMacros(solo: Solo, chat: ChatRows, file: string, action: 'greeting' | 'generation') {
+export function beginMacros(
+    solo: Solo,
+    chat: ChatRows,
+    file: string,
+    action: 'greeting' | 'generation',
+    prompts: ExtensionPrompts = {},
+) {
     const { card, name1, name2, settings, power, metadata } = solo;
     const model = () => getChatCompletionModel(settings);
     const counter = createTokenCounter({
@@ -94,6 +103,7 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, action: 'g
         chatMetadata: metadata,
         characters: [card],
         getCurrentChatId: () => file,
+        getOutlet: (name: string) => prompts[inject_ids.CUSTOM_WI_OUTLET(name)]?.value,
         getCharacterCardFieldsLazy,
         getGeneratingModel: model,
         getMaxPromptTokens: getInputBudget,
@@ -105,6 +115,7 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, action: 'g
     const reasoning = fields(power.reasoning);
     promptValues = {
         authorsNote: string(metadata.note_prompt ?? solo.note.default),
+        charAuthorsNote: string(characterNote(solo).prompt),
         defaultAuthorsNote: string(solo.note.default),
         reasoningPrefix: string(reasoning.prefix ?? '<think>'),
         reasoningSuffix: string(reasoning.suffix ?? '</think>'),
@@ -130,7 +141,6 @@ export function beginMacros(solo: Solo, chat: ChatRows, file: string, action: 'g
                 unavailable = 'macros that depend on the displayed history';
                 return undefined;
             },
-            getOutlet: () => undefined,
             hasExtension: () => {
                 unavailable = 'extension-dependent macros';
                 return false;

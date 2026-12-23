@@ -7,6 +7,7 @@ import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
 import { buildTurn } from './solo-prompt.ts';
 import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
+import { loadLore } from './lore.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
 export type PreparedChat = Awaited<ReturnType<typeof prepareChat>>;
@@ -111,6 +112,7 @@ export async function prepareChat(
     messages: ChatRows,
     signal: AbortSignal,
     file: string,
+    worldNames: string[],
 ) {
     const solo = await soloChat(avatar, saved, metadata, messages, signal);
     return {
@@ -127,7 +129,11 @@ export async function prepareChat(
             // not leave half a turn or variable edits in the live transcript.
             const next = structuredClone(metadata);
             const history = messages.map((row) => ({ ...row }));
-            const turn = await buildTurn({ ...solo, metadata: next }, history, file, text);
+            // Fetch lore before binding the shared macro registry. A late response must never
+            // expand macros in a different chat after a switch.
+            const lore = await loadLore(solo, saved, worldNames, signal);
+            signal.throwIfAborted();
+            const turn = await buildTurn({ ...solo, metadata: next }, history, file, text, lore);
             signal.throwIfAborted();
             Object.assign(metadata, next);
             messages.push(turn.user);

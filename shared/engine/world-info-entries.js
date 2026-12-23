@@ -10,16 +10,16 @@ export const world_info_insertion_strategy = {
 const KNOWN_DECORATORS = ['@@activate', '@@dont_activate'];
 
 /**
- * @typedef {import('./world-info-timed-effects.js').WIScanEntry & import('./world-info-prompt.js').ActivatedEntry & {
+ * @typedef {import('./world-info-timed-effects.js').WIScanEntry & Partial<import('./world-info-prompt.js').ActivatedEntry> & {
  *   uid: number, constant?: boolean, disable?: boolean, vectorized?: boolean, selective?: boolean,
  *   characterFilter?: import('./world-info-character-filter.js').CharacterFilter, triggers?: string[],
  *   delayUntilRecursion?: boolean | number | string, excludeRecursion?: boolean, preventRecursion?: boolean,
  *   group?: string, groupWeight?: number, groupOverride?: boolean, ignoreBudget?: boolean,
  *   useProbability?: boolean, probability?: number,
  * }} WorldInfoEntry
- * @typedef {{entries: Record<string, WorldInfoEntry>}} WorldInfoBook
+ * @typedef {{entries: Record<string, WorldInfoEntry> | WorldInfoEntry[]}} WorldInfoBook
  * @typedef {WorldInfoEntry & {world: string}} BookEntry
- * @typedef {BookEntry & {decorators: string[], hash: number}} ScanEntry
+ * @typedef {BookEntry & {content: string, decorators: string[], hash: number}} ScanEntry
  *
  * @typedef {object} BookLinks
  * @property {string[]} global
@@ -172,64 +172,59 @@ async function getPersonaLore(books) {
  * @returns {Promise<ScanEntry[]>}
  */
 export async function loadWorldInfoEntries(books) {
-    try {
-        const [globalLore, characterLore, chatLore, personaLore] = await Promise.all([
-            getGlobalLore(books),
-            getCharacterLore(books),
-            getChatLore(books),
-            getPersonaLore(books),
-        ]);
+    const [globalLore, characterLore, chatLore, personaLore] = await Promise.all([
+        getGlobalLore(books),
+        getCharacterLore(books),
+        getChatLore(books),
+        getPersonaLore(books),
+    ]);
 
-        await books.onLoaded({
-            globalLore,
-            characterLore,
-            chatLore,
-            personaLore,
+    await books.onLoaded({
+        globalLore,
+        characterLore,
+        chatLore,
+        personaLore,
+    });
+
+    let entries;
+
+    switch (Number(books.strategy)) {
+        case world_info_insertion_strategy.evenly:
+            entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
+            break;
+        case world_info_insertion_strategy.character_first:
+            entries = [...characterLore.sort(byWorldInfoOrder), ...globalLore.sort(byWorldInfoOrder)];
+            break;
+        case world_info_insertion_strategy.global_first:
+            entries = [...globalLore.sort(byWorldInfoOrder), ...characterLore.sort(byWorldInfoOrder)];
+            break;
+        default:
+            console.error('[WI] Unknown WI insertion strategy:', books.strategy, 'defaulting to evenly');
+            entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
+            break;
+    }
+
+    // Chat lore always goes first, then persona lore, then the rest
+    const ordered = [...chatLore.sort(byWorldInfoOrder), ...personaLore.sort(byWorldInfoOrder), ...entries];
+
+    // Calculate hash and parse decorators. Split maps to preserve old hashes.
+    const scanned = ordered
+        .map((entry) => {
+            const [decorators, content] = parseDecorators(entry.content || '');
+            return { ...entry, decorators, content };
+        })
+        .map((entry) => {
+            const hash = getStringHash(JSON.stringify(entry));
+            return { ...entry, hash };
         });
 
-        let entries;
+    console.debug(
+        `[WI] Found ${scanned.length} world lore entries. Sorted by strategy`,
+        Object.entries(world_info_insertion_strategy).find((x) => x[1] === books.strategy),
+    );
 
-        switch (Number(books.strategy)) {
-            case world_info_insertion_strategy.evenly:
-                entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
-                break;
-            case world_info_insertion_strategy.character_first:
-                entries = [...characterLore.sort(byWorldInfoOrder), ...globalLore.sort(byWorldInfoOrder)];
-                break;
-            case world_info_insertion_strategy.global_first:
-                entries = [...globalLore.sort(byWorldInfoOrder), ...characterLore.sort(byWorldInfoOrder)];
-                break;
-            default:
-                console.error('[WI] Unknown WI insertion strategy:', books.strategy, 'defaulting to evenly');
-                entries = [...globalLore, ...characterLore].sort(byWorldInfoOrder);
-                break;
-        }
-
-        // Chat lore always goes first, then persona lore, then the rest
-        const ordered = [...chatLore.sort(byWorldInfoOrder), ...personaLore.sort(byWorldInfoOrder), ...entries];
-
-        // Calculate hash and parse decorators. Split maps to preserve old hashes.
-        const scanned = ordered
-            .map((entry) => {
-                const [decorators, content] = parseDecorators(entry.content || '');
-                return { ...entry, decorators, content };
-            })
-            .map((entry) => {
-                const hash = getStringHash(JSON.stringify(entry));
-                return { ...entry, hash };
-            });
-
-        console.debug(
-            `[WI] Found ${scanned.length} world lore entries. Sorted by strategy`,
-            Object.entries(world_info_insertion_strategy).find((x) => x[1] === books.strategy),
-        );
-
-        // Need to deep clone the entries to avoid modifying the cached data
-        return structuredClone(scanned);
-    } catch (e) {
-        console.error(e);
-        return [];
-    }
+    // Need to deep clone the entries to avoid modifying the cached data
+    return structuredClone(scanned);
 }
 
 /**

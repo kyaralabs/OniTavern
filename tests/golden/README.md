@@ -6,7 +6,7 @@ The tests run in the `golden` Playwright project. Each worker starts its own ser
 
 The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
-The production build at `/next` also runs `plain-chat`, `macros-in-prompts` and `generation-stop` against those same recordings. For `plain-chat` the preview starts a new chat with Vela, so her greeting must reach the provider exactly as in the saved chat. The phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
+The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. It reopens saved chats for `macros-in-prompts` and `history-trimmed-to-context`. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
 
 ## Scenarios
 
@@ -36,7 +36,7 @@ The production build at `/next` also runs `plain-chat`, `macros-in-prompts` and 
 
 ## World Info
 
-`world-info.e2e.ts` runs the 1.20 character, tag and persona filter alongside a legacy include list. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
+`world-info.e2e.ts` runs the 1.20 character, tag and persona filter alongside a legacy include list in both interfaces. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
 
 `world-info-scans.json` captures recursion and budget overflow, then follows delay, sticky and cooldown effects through a dry run, a retry and a chat switch during loading. The last scan updates the chat that started it.
 

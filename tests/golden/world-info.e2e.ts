@@ -1,12 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../util/e2e-fixtures.ts';
 import { restoreGoldenData } from './golden-utils.ts';
 import { openChat, openGoldenApp, readWorldInfoScans, sendMessage, waitForGeneration } from './legacy-actions.js';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
+import { openNewPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
+for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
     test.describe(`World Info (${mode})`, () => {
+        const openMira = open
+            ? async (page: Page) => {
+                  await open(page);
+                  await openChat(page, { avatar: 'Mira.png', chat: null });
+              }
+            : (page: Page) => openNewPreviewChat(page, 'Mira');
+        const send = open ? sendMessage : sendPreviewMessage;
+        const wait = open
+            ? waitForGeneration
+            : (page: Page) => expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+
         test('legacy and 1.20 filters, default position and outlet order', async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, (s) => {
                 s.world_info_settings.world_info.globalSelect = ['Harbour Rules'];
@@ -19,14 +32,15 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
             book.entries[2] = { ...outlet, uid: 2, order: 40, content: 'Fog by dusk.' };
             book.entries[3] = { ...outlet, uid: 3, order: 30, content: 'Calm until noon.' };
             fs.writeFileSync(file, JSON.stringify(book));
-            await open(page);
-            await openChat(page, { avatar: 'Mira.png', chat: null });
-            await sendMessage(page, 'What can I see from the harbour?');
+            await openMira(page);
+            await send(page, 'What can I see from the harbour?');
             await expect.poll(() => mock.generations.length).toBe(1);
-            await waitForGeneration(page);
+            await wait(page);
             const bodies = mock.generations.map((request) => request.body);
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('world-info-filters-and-outlets.json');
         });
+
+        if (!open) return;
 
         test('recursion, budget and timed effects across chat switches', async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, (s) => {

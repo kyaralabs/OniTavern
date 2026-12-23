@@ -7,11 +7,14 @@ export async function openPreviewChat(page: Page, title: string) {
     await page.getByRole('link', { name: title }).click();
 }
 
-export async function openNewPreviewChat(page: Page, title: string) {
-    await openPreviewChat(page, title);
-    const original = page.url();
+export async function openNewPreviewChat(page: Page, name: string) {
+    await prepareGoldenPage(page);
+    await page.goto('/next');
+    await page.getByRole('button', { name: 'Choose a character' }).click();
+    await page.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: 'Chat options' }).click();
-    await page.getByRole('button', { name: /^New chat with/ }).click();
+    const original = page.url();
+    await page.getByRole('button', { name: 'New chat with ' + name }).click();
     await expect(page).not.toHaveURL(original);
     await expect(page.getByRole('article').first()).toBeVisible();
 }

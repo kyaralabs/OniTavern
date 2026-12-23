@@ -33,7 +33,9 @@
         if (!connection.active) return 'Sending here requires a saved Custom connection.';
         const signal = getAbortSignal();
         return import('./generation.ts')
-            .then(({ prepareChat }) => prepareChat(avatar, settings, metadata, messages, signal, file))
+            .then(({ prepareChat }) =>
+                prepareChat(avatar, settings, metadata, messages, signal, file, connection.worldNames),
+            )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
     });
 

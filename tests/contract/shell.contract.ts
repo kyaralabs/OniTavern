@@ -151,6 +151,13 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/worldinfo/get') {
+            request.json = { name: 'Lumen Atlas' };
+            const { json } = await visitor.same(request, 200);
+            // Reordering entry fields changes the hashes stored with sticky and cooldown effects.
+            expect(JSON.stringify(responses[route].shape.body.parse(json))).toBe(JSON.stringify(json));
+            return;
+        }
         if (route === 'POST /api/characters/all') {
             // The reference only returns full cards. The picker must have the same flags and sort keys.
             const full = await visitor.same<Reply<typeof route>>(request, 200);
