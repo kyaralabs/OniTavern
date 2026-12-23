@@ -15,7 +15,7 @@ import { INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
  * @typedef {import('./chat-completion-history.js').ExampleMessage} ExampleMessage
  * @typedef {ReturnType<typeof import('./chat-completion-history.js').formatChatHistory>[number]} FormattedMessage
  * @typedef {Partial<FormattedMessage> & {role: string, content: string, injected?: boolean}} HistoryMessage
- * @typedef {Record<string, {value: string, position: number, role: number, filter?: () => boolean|Promise<boolean>}>} ExtensionPrompts
+ * @typedef {Record<string, {value: string, position: number, role: number, depth?: number, scan?: boolean, filter?: (() => boolean|Promise<boolean>) | null}>} ExtensionPrompts
  */
 
 /**

@@ -32,7 +32,7 @@ import {
     charUpdatePrimaryWorld,
     charSetAuxWorlds,
 } from './scripts/world-info.js';
-import { wi_anchor_position } from './scripts/world-info-prompt.js';
+import { wi_anchor_position } from '#shared/world-info-prompt.js';
 
 import {
     groups,
@@ -632,6 +632,7 @@ export let swipesHidden = false;
 export let lastSwipeInfo = { now: performance.now(), direction: SWIPE_DIRECTION.RIGHT };
 export let recentSwipes = 0;
 
+/** @type {import('#shared/chat-completion.js').ExtensionPrompts} */
 export let extension_prompts = {};
 
 /**

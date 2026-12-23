@@ -1,4 +1,4 @@
-import { getStringHash } from '#shared/strings.js';
+import { getStringHash } from './strings.js';
 import { byWorldInfoOrder } from './world-info-prompt.js';
 
 export const world_info_insertion_strategy = {
@@ -9,14 +9,39 @@ export const world_info_insertion_strategy = {
 
 const KNOWN_DECORATORS = ['@@activate', '@@dont_activate'];
 
+/**
+ * @typedef {import('./world-info-timed-effects.js').WIScanEntry & import('./world-info-prompt.js').ActivatedEntry & {
+ *   uid: number, constant?: boolean, disable?: boolean, vectorized?: boolean, selective?: boolean,
+ *   characterFilter?: import('./world-info-character-filter.js').CharacterFilter, triggers?: string[],
+ *   delayUntilRecursion?: boolean | number | string, excludeRecursion?: boolean, preventRecursion?: boolean,
+ *   group?: string, groupWeight?: number, groupOverride?: boolean, ignoreBudget?: boolean,
+ *   useProbability?: boolean, probability?: number,
+ * }} WorldInfoEntry
+ * @typedef {{entries: Record<string, WorldInfoEntry>}} WorldInfoBook
+ * @typedef {WorldInfoEntry & {world: string}} BookEntry
+ * @typedef {BookEntry & {decorators: string[], hash: number}} ScanEntry
+ *
+ * @typedef {object} BookLinks
+ * @property {string[]} global
+ * @property {{name?: string, data?: {extensions?: {world?: string}}}} [character]
+ * @property {{name: string, extraBooks: string[]}[]} [charLore]
+ * @property {string} [chat]
+ * @property {string} [persona]
+ * @property {number} strategy
+ * @property {() => string | null | undefined} getCharaFilename
+ * @property {(name: string) => Promise<WorldInfoBook | null | undefined>} load
+ * @property {(lists: {globalLore: BookEntry[], characterLore: BookEntry[], chatLore: BookEntry[], personaLore: BookEntry[]}) => unknown} onLoaded
+ */
+
+/**
+ * @param {WorldInfoBook | null | undefined} data
+ * @param {string} world
+ */
 function bookEntries(data, world) {
-    return !data
-        ? []
-        : Object.keys(data.entries)
-              .map((x) => data.entries[x])
-              .map(({ uid, ...rest }) => ({ uid, world, ...rest }));
+    return !data ? [] : Object.values(data.entries).map(({ uid, ...rest }) => ({ uid, world, ...rest }));
 }
 
+/** @param {BookLinks} books */
 async function getCharacterLore(books) {
     const character = books.character;
     const name = character?.name;
@@ -38,6 +63,7 @@ async function getCharacterLore(books) {
         return [];
     }
 
+    /** @type {BookEntry[]} */
     let entries = [];
     for (const worldName of worldsToSearch) {
         if (books.global.includes(worldName)) {
@@ -72,11 +98,13 @@ async function getCharacterLore(books) {
     return entries;
 }
 
+/** @param {BookLinks} books */
 async function getGlobalLore(books) {
     if (!books.global?.length) {
         return [];
     }
 
+    /** @type {BookEntry[]} */
     let entries = [];
     for (const worldName of books.global) {
         const data = await books.load(worldName);
@@ -89,6 +117,7 @@ async function getGlobalLore(books) {
     return entries;
 }
 
+/** @param {BookLinks} books */
 async function getChatLore(books) {
     const chatWorld = books.chat;
 
@@ -109,6 +138,7 @@ async function getChatLore(books) {
     return entries;
 }
 
+/** @param {BookLinks} books */
 async function getPersonaLore(books) {
     const chatWorld = books.chat;
     const personaWorld = books.persona;
@@ -138,6 +168,8 @@ async function getPersonaLore(books) {
 /**
  * Load linked books concurrently. Listeners can edit the four lists before sorting.
  * Book links and the strategy may be getters so changes during a load remain visible.
+ * @param {BookLinks} books
+ * @returns {Promise<ScanEntry[]>}
  */
 export async function loadWorldInfoEntries(books) {
     try {
@@ -174,10 +206,10 @@ export async function loadWorldInfoEntries(books) {
         }
 
         // Chat lore always goes first, then persona lore, then the rest
-        entries = [...chatLore.sort(byWorldInfoOrder), ...personaLore.sort(byWorldInfoOrder), ...entries];
+        const ordered = [...chatLore.sort(byWorldInfoOrder), ...personaLore.sort(byWorldInfoOrder), ...entries];
 
         // Calculate hash and parse decorators. Split maps to preserve old hashes.
-        entries = entries
+        const scanned = ordered
             .map((entry) => {
                 const [decorators, content] = parseDecorators(entry.content || '');
                 return { ...entry, decorators, content };
@@ -188,12 +220,12 @@ export async function loadWorldInfoEntries(books) {
             });
 
         console.debug(
-            `[WI] Found ${entries.length} world lore entries. Sorted by strategy`,
+            `[WI] Found ${scanned.length} world lore entries. Sorted by strategy`,
             Object.entries(world_info_insertion_strategy).find((x) => x[1] === books.strategy),
         );
 
         // Need to deep clone the entries to avoid modifying the cached data
-        return structuredClone(entries);
+        return structuredClone(scanned);
     } catch (e) {
         console.error(e);
         return [];

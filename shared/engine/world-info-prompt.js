@@ -16,6 +16,7 @@ export const wi_anchor_position = {
     after: 1,
 };
 
+/** @type {(a: {order: number}, b: {order: number}) => number} */
 export const byWorldInfoOrder = (a, b) => b.order - a.order;
 
 /**
@@ -41,6 +42,7 @@ export function buildWorldInfoPrompt(entries, systemRole, applyRegex = (text) =>
     const worldInfoExamples = [];
     const anBefore = [];
     const anAfter = [];
+    /** @type {{depth: number | undefined, role: number, entries: string[]}[]} */
     const worldInfoDepth = [];
     /** @type {Record<string, string[]>} */
     const outletEntries = {};

@@ -1,9 +1,9 @@
 /**
  * @typedef {object} WIScanEntry The entry that triggered the scan
- * @property {number} [scanDepth] The depth of the scan
- * @property {boolean} [caseSensitive] If the scan is case sensitive
- * @property {boolean} [matchWholeWords] If the scan should match whole words
- * @property {boolean} [useGroupScoring] If the scan should use group scoring
+ * @property {number | null} [scanDepth] The depth of the scan
+ * @property {boolean | null} [caseSensitive] If the scan is case sensitive
+ * @property {boolean | null} [matchWholeWords] If the scan should match whole words
+ * @property {boolean | null} [useGroupScoring] If the scan should use group scoring
  * @property {boolean} [matchPersonaDescription] If the scan should match against the persona description
  * @property {boolean} [matchCharacterDescription] If the scan should match against the character description
  * @property {boolean} [matchCharacterPersonality] If the scan should match against the character personality
@@ -24,10 +24,14 @@
 
 /**
  * @typedef {object} WITimedEffect Timed effect for world info
- * @property {number} hash Hash of the entry that triggered the effect
+ * @property {number | undefined} hash Slash commands can use an entry before the scan hashes it.
  * @property {number} start The chat index where the effect starts
  * @property {number} end The chat index where the effect ends
  * @property {boolean} protected The protected effect can't be removed if the chat does not advance
+ */
+
+/**
+ * @typedef {{ timedWorldInfo?: Record<string, Record<string, WITimedEffect>>, [key: string]: unknown }} WorldInfoMetadata
  */
 
 /**
@@ -110,11 +114,12 @@ export class WorldInfoTimedEffects {
      * Initialize the timed effects with the given messages.
      * @param {string[]} chat Array of chat messages
      * @param {WIScanEntry[]} entries Array of entries
-     * @param {() => ChatMetadata} getMetadata Read the active chat at the point of each metadata operation.
+     * @param {() => WorldInfoMetadata} getMetadata Read the active chat at the point of each metadata operation.
      * @param {boolean} isDryRun Whether the operation is a dry run
      */
     constructor(chat, entries, getMetadata, isDryRun = false) {
-        this.#getMetadata = getMetadata;
+        // The constructor initializes timedWorldInfo. Keep the getter live for slash commands.
+        this.#getMetadata = /** @type {() => Required<WorldInfoMetadata>} */ (getMetadata);
         this.#chat = chat;
         this.#entries = entries;
         this.#isDryRun = isDryRun;
@@ -256,7 +261,7 @@ export class WorldInfoTimedEffects {
      * Gets raw timed effect metadatum for a WI entry.
      * @param {TimedEffectType} type Type of timed effect
      * @param {WIScanEntry} entry WI entry
-     * @returns {WITimedEffect} Timed effect for the entry
+     * @returns {WITimedEffect | null | undefined} Timed effect for the entry
      */
     getEffectMetadata(type, entry) {
         if (!this.isValidEffectType(type)) {

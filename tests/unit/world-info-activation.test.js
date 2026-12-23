@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { activateWorldInfo } from '../../public/scripts/world-info-activation.js';
-import { loadWorldInfoEntries } from '../../public/scripts/world-info-entries.js';
+import { activateWorldInfo } from '../../shared/engine/world-info-activation.js';
+import { loadWorldInfoEntries } from '../../shared/engine/world-info-entries.js';
 
 // Each book numbers its entries independently, just as a saved lorebook does.
 function book(entries) {
@@ -52,7 +52,7 @@ async function scan(
         forced,
         isDryRun: dry,
         globalScanData,
-        settings: { depth: 1, budget: 25, ...settings },
+        settings: { depth: 1, budget: 25, budgetCap: 0, minActivations: 0, minActivationsDepthMax: 0, ...settings },
         getSortedEntries: () => loadWorldInfoEntries(source),
         getMetadata,
         getScanContext: () => ({

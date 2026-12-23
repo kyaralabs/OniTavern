@@ -435,3 +435,49 @@ export async function readMacroBehavior(page) {
         };
     });
 }
+
+/** @param {Page} page */
+export async function readWorldInfoScans(page) {
+    return page.evaluate(async () => {
+        const { getWorldInfoPrompt } = await import('/scripts/world-info.js');
+        const script = await import('/script.js');
+        const { event_types, eventSource } = script;
+        const passes = [];
+        eventSource.on(event_types.WORLDINFO_SCAN_DONE, ({ state, activated, budget }) => {
+            passes.push({ state: state.current, entries: [...activated.entries.keys()], overflow: budget.overflowed });
+        });
+        const scan = async (length, text, dry = false) => {
+            const chat = [text, ...Array(length - 1).fill('')];
+            const { worldInfoString } = await getWorldInfoPrompt(chat, 1000, dry);
+            return worldInfoString;
+        };
+        const delayed = await scan(1, 'springtide');
+        const recursive = await scan(2, 'springtide');
+        const firstPasses = passes.splice(0);
+        const dry = await scan(3, '', true);
+        const afterDryRun = structuredClone(script.chat_metadata.timedWorldInfo);
+        const sticky = await scan(3, '');
+        const cooldown = await scan(4, 'springtide');
+        const retry = await scan(4, 'springtide');
+        const protectedCooldown = structuredClone(script.chat_metadata.timedWorldInfo);
+
+        // Replace the active chat metadata while the last scan is loading its books.
+        const original = script.chat_metadata;
+        eventSource.once(event_types.WORLDINFO_ENTRIES_LOADED, () => script.updateChatMetadata({}, true));
+        const expired = await scan(6, 'springtide');
+        return {
+            delayed,
+            recursive,
+            firstPasses,
+            dry,
+            afterDryRun,
+            sticky,
+            cooldown,
+            retry,
+            protectedCooldown,
+            expired,
+            original: original.timedWorldInfo,
+            next: script.chat_metadata.timedWorldInfo ?? null,
+        };
+    });
+}

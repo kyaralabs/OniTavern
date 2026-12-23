@@ -4,12 +4,12 @@ import {
     MAX_SCAN_DEPTH,
     parseRegexFromString,
     world_info_logic,
-} from './world-info-activation.js';
-import { loadWorldInfoEntries, world_info_insertion_strategy } from './world-info-entries.js';
-import { WorldInfoTimedEffects } from './world-info-timed-effects.js';
+} from '#shared/world-info-activation.js';
+import { loadWorldInfoEntries, world_info_insertion_strategy } from '#shared/world-info-entries.js';
+import { WorldInfoTimedEffects } from '#shared/world-info-timed-effects.js';
 import { fetchSettings } from './browser-settings.js';
 import { Fuse } from '../lib.js';
-import { addWorldInfoToAuthorsNote, DEFAULT_DEPTH, world_info_position } from './world-info-prompt.js';
+import { addWorldInfoToAuthorsNote, DEFAULT_DEPTH, world_info_position } from '#shared/world-info-prompt.js';
 
 import {
     saveSettings,
@@ -77,7 +77,7 @@ import { isMobile } from './RossAscends-mods.js';
 import { FILTER_TYPES, FilterHelper } from './filters.js';
 import { getTokenCount } from './tokenizers.js';
 import { power_user } from './power-user.js';
-import { filterItems, filterStates, isFilterItem, updateLegacyFilter } from './world-info-character-filter.js';
+import { filterItems, filterStates, isFilterItem, updateLegacyFilter } from '#shared/world-info-character-filter.js';
 import { debounce_timeout, GENERATION_TYPE_TRIGGERS } from './constants.js';
 import { getRegexedString, regex_placement } from './extensions/regex/engine.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
@@ -98,10 +98,10 @@ import { accountStorage } from './util/AccountStorage.js';
 import { getOrCreatePersonaDescriptor, setPersonaDescription, user_avatar } from './personas.js';
 
 export { DEFAULT_WEIGHT, MAX_SCAN_DEPTH, parseRegexFromString, world_info_logic, world_info_insertion_strategy };
-export { scan_state } from './world-info-activation.js';
+export { scan_state } from '#shared/world-info-activation.js';
 
-/** @typedef {import('./world-info-activation.js').WIGlobalScanData} WIGlobalScanData */
-/** @typedef {import('./world-info-timed-effects.js').WIScanEntry} WIScanEntry */
+/** @typedef {import('#shared/world-info-activation.js').WIGlobalScanData} WIGlobalScanData */
+/** @typedef {import('#shared/world-info-timed-effects.js').WIScanEntry} WIScanEntry */
 
 const externalActivations = new Map();
 const getMetadata = () => chat_metadata;

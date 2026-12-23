@@ -3,7 +3,7 @@ import {
     addWorldInfoToAuthorsNote,
     buildWorldInfoPrompt,
     world_info_position as position,
-} from '../../public/scripts/world-info-prompt.js';
+} from '../../shared/engine/world-info-prompt.js';
 
 test('world info assembles each position without reordering the activated entries', () => {
     const entries = [

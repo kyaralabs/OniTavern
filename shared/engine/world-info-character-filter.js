@@ -1,23 +1,38 @@
 /** @typedef {{type: string, name: string, state: string}} FilterItem */
+/** @typedef {{type: string, name: string, state?: string, exclude?: boolean}} SavedItem */
+/** @typedef {SavedItem[] | {names?: string[], tags?: string[], isExclude?: boolean}} CharacterFilter */
 export const filterStates = ['oneOf', 'required', 'excluded'];
 
+/** @param {FilterItem | null | undefined} item */
 export function isFilterItem(item) {
     return (
-        ['character', 'tag', 'persona'].includes(item?.type) &&
+        item != null &&
+        ['character', 'tag', 'persona'].includes(item.type) &&
         typeof item.name === 'string' &&
         filterStates.includes(item.state)
     );
 }
 
-// Some pre-release arrays used a boolean instead of a state.
+/**
+ * Some pre-release arrays used a boolean instead of a state.
+ * @param {SavedItem} item
+ */
 function itemState({ state, exclude }) {
     return state ?? (exclude ? 'excluded' : 'oneOf');
 }
 
-/** Read the filter for the editor and /getentryfield without changing the saved book. @returns {FilterItem[]} */
+/**
+ * Read the filter for the editor and /getentryfield without changing the saved book.
+ * @param {CharacterFilter | undefined} filter
+ * @returns {FilterItem[]}
+ */
 export function filterItems(filter) {
     if (Array.isArray(filter)) {
-        return filter.map((item) => (item.state ? item : { type: item.type, name: item.name, state: itemState(item) }));
+        return filter.map((item) =>
+            item.state
+                ? /** @type {FilterItem} */ (item)
+                : { type: item.type, name: item.name, state: itemState(item) },
+        );
     }
 
     const names = Array.isArray(filter?.names) ? filter.names : [];
@@ -31,14 +46,22 @@ export function filterItems(filter) {
     ];
 }
 
+/**
+ * @param {CharacterFilter} filter
+ * @param {string | null | undefined} character
+ * @param {string[] | undefined} tags
+ */
 export function matchesCharacterFilter(filter, character, tags, persona = '') {
     if (!Array.isArray(filter)) {
         // With several choices in both groups, 1.19's (A or B) and (C or D) cannot be expressed in one 1.20 array.
-        const hasName = filter.names?.length && filter.names.includes(character);
+        /** @type {readonly (string | null | undefined)[] | undefined} */
+        const names = filter.names;
+        const hasName = names?.length && names.includes(character);
         // A neutral chat has no tag map entry. 1.19 checked tags only if the list existed, even when empty.
-        const checkTags = filter.tags?.length && Array.isArray(tags);
-        const hasTag = checkTags && tags.some((tag) => filter.tags.includes(tag));
-        return filter.isExclude ? !hasName && !hasTag : (!filter.names?.length || hasName) && (!checkTags || hasTag);
+        const filterTags = filter.tags;
+        const checkTags = filterTags?.length && Array.isArray(tags);
+        const hasTag = checkTags && tags.some((tag) => filterTags.includes(tag));
+        return filter.isExclude ? !hasName && !hasTag : (!names?.length || hasName) && (!checkTags || hasTag);
     }
 
     let hasAlternatives = false;
@@ -64,8 +87,12 @@ export function matchesCharacterFilter(filter, character, tags, persona = '') {
     return !hasAlternatives || matchedAlternative;
 }
 
-// Old scripts may set the global exclusion flag before adding the first name.
-export function updateLegacyFilter(filter, field, value) {
+/**
+ * Old scripts may set the global exclusion flag before adding the first name.
+ * @param {CharacterFilter | undefined} filter
+ * @param {['isExclude', boolean] | ['names' | 'tags', string[]]} edit
+ */
+export function updateLegacyFilter(filter, ...[field, value]) {
     if (!Array.isArray(filter) || !filter.length) {
         return { isExclude: false, names: [], tags: [], ...filter, [field]: value };
     }
