@@ -32,6 +32,38 @@ const settingsResponse = z.object({
     }),
 });
 
+const timestamp = z.union([z.string(), z.number()]);
+const recentChat = z.looseObject({
+    file_id: z.string(),
+    file_name: z.string(),
+    file_size: z.string(),
+    avatar: z.optional(z.string()),
+    group: z.optional(z.union([z.string(), z.number()])),
+    chat_items: z.int(),
+    match: z.boolean(),
+    // Both come from the last JSONL row. A malformed preview must not hide the other chats.
+    mes: z.catch(z.string(), ''),
+    last_mes: z.catch(timestamp, ''),
+});
+
+// The server returns the original JSONL objects, including headers and legacy fields.
+// Validate display fields one row at a time so an unrecognized row cannot hide the rest.
+const chatRows = z.array(z.looseObject({}));
+const flag = z.nullish(z.union([z.boolean(), z.number(), z.string()]));
+export const chatRow = z.looseObject({
+    user_name: z.nullish(z.string()),
+    character_name: z.nullish(z.string()),
+    chat_metadata: z.nullish(z.looseObject({})),
+    name: z.nullish(z.string()),
+    mes: z.nullish(z.string()),
+    send_date: z.nullish(timestamp),
+    is_user: flag,
+    is_system: flag,
+    original_avatar: z.nullish(z.string()),
+    force_avatar: z.nullish(z.string()),
+    extra: z.nullish(z.looseObject({})),
+});
+
 export const responses = {
     'GET /csrf-token': z.object({
         status: z.literal(200),
@@ -41,6 +73,10 @@ export const responses = {
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
+    'POST /api/chats/recent': z.object({ status: z.literal(200), body: z.array(recentChat) }),
+    // The first request for a missing character directory returns {} instead of [].
+    'POST /api/chats/get': z.object({ status: z.literal(200), body: z.union([chatRows, z.strictObject({})]) }),
+    'POST /api/chats/group/get': z.object({ status: z.literal(200), body: chatRows }),
 } satisfies Partial<Record<keyof Requests, z.ZodMiniType>>;
 
 export type Route = keyof typeof responses;

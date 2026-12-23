@@ -12,12 +12,14 @@
         onOpenChange,
         trigger,
         children,
+        right = false,
     }: {
         title: string;
         open: boolean;
         onOpenChange: (open: boolean) => void;
         trigger: Snippet;
         children: Snippet;
+        right?: boolean;
     } = $props();
 
     const wide = new MediaQuery('(min-width: 90rem)');
@@ -63,13 +65,13 @@
         {@render trigger()}
     </Dialog.Trigger>
     {#if docked}
-        <aside aria-label={title} class="drawer">{@render panel()}</aside>
+        <aside aria-label={title} class={['drawer', right && 'drawer-right']}>{@render panel()}</aside>
     {:else}
         <Dialog.Portal>
             <Dialog.Overlay
                 class="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 bg-black/50 backdrop-blur-sm sm:top-0 min-[90rem]:bg-transparent min-[90rem]:backdrop-blur-none"
             />
-            <Dialog.Content class="drawer" aria-describedby={undefined}>
+            <Dialog.Content class={['drawer', right && 'drawer-right']} aria-describedby={undefined}>
                 {@render panel()}
             </Dialog.Content>
         </Dialog.Portal>
