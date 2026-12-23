@@ -3,8 +3,7 @@ import sanitize from 'sanitize-filename';
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import { api } from './api.ts';
-import { rememberChat } from './chat-files.ts';
+import { rememberChat, saveNewChat } from './chat-files.ts';
 import { newIntegrity, type ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { loadSolo, string, type Fields } from './solo.ts';
@@ -37,8 +36,7 @@ export async function createChat(avatar: string, saved: Settings): Promise<strin
         chat.push(greeting);
     }
 
-    // The server compares the revision and writes in the same turn. Never replace a colliding title.
-    await api('POST /api/chats/save', { body: { avatar_url: avatar, file_name: file, chat, base_revision: 'new' } });
+    await saveNewChat(avatar, file, chat);
     await rememberChat(card, file);
     return file;
 }

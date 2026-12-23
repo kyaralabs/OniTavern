@@ -1,5 +1,6 @@
 <script lang="ts">
     import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
+    import History from '@lucide/svelte/icons/history';
     import Search from '@lucide/svelte/icons/search';
     import Star from '@lucide/svelte/icons/star';
     import { onMount } from 'svelte';
@@ -13,9 +14,11 @@
     let {
         current,
         openChat,
+        showBackups,
         busy,
     }: {
         current?: string;
+        showBackups: (avatar: string) => void;
         openChat: (avatar: string, file?: string) => void;
         busy: boolean;
     } = $props();
@@ -190,6 +193,15 @@
                                 {/if}
                             </span>
                         </span>
+                    </button>
+                    <button
+                        class="drawer-action shrink-0"
+                        aria-label={'Restore backup for ' + card.name}
+                        title="Restore backup"
+                        disabled={busy || !!pending}
+                        onclick={() => showBackups(card.avatar)}
+                    >
+                        <History size={17} />
                     </button>
                     <button
                         class="grid size-11 shrink-0 place-items-center rounded-lg text-soft/60 hover:text-accent focus-visible:-outline-offset-2 aria-pressed:text-accent"

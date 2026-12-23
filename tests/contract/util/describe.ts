@@ -202,6 +202,13 @@ export async function describeExchange(
                     for await (const event of frames) {
                         if (event.data !== '[DONE]') completionFrame.parse(JSON.parse(event.data));
                     }
+                } else if (
+                    route === 'POST /api/backups/chat/download' &&
+                    (exchange.status === 206 || exchange.status === 304)
+                ) {
+                    // The server supports ranges and cache validators. Restore needs the entire file.
+                    const status = exchange.status;
+                    assert.throws(() => readResponse(route, status, type, text));
                 } else {
                     readResponse(route as keyof typeof responses, exchange.status, type, text);
                 }

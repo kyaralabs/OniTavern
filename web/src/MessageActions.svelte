@@ -2,6 +2,8 @@
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import Eye from '@lucide/svelte/icons/eye';
     import EyeOff from '@lucide/svelte/icons/eye-off';
+    import Flag from '@lucide/svelte/icons/flag';
+    import GitBranch from '@lucide/svelte/icons/git-branch';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { AlertDialog, Dialog, DropdownMenu } from 'bits-ui';
@@ -19,12 +21,14 @@
         avatar,
         index,
         hidden,
+        extra,
     }: {
         chat: ChatSession;
         connection: Connection;
         avatar: string;
         index: number;
         hidden: boolean;
+        extra?: Record<string, unknown> | null;
     } = $props();
 
     const disabled = $derived(!!chat.pending || !!chat.saveError);
@@ -32,6 +36,14 @@
     const panel =
         'fixed top-1/2 left-1/2 z-30 max-h-[90dvh] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md';
     const item = 'chat-option cursor-pointer text-sm data-highlighted:bg-ink/8';
+    const checkpoint = $derived(typeof extra?.bookmark_link === 'string' ? extra.bookmark_link : '');
+    const branches = $derived(
+        Array.isArray(extra?.branches)
+            ? [...new Set(extra.branches.filter((name): name is string => typeof name === 'string' && !!name))]
+            : [],
+    );
+    let naming = $state(false);
+    let title = $state('');
     let deleting = $state(false);
     let editing = $state(false);
     let text = $state('');
@@ -87,6 +99,17 @@
 </script>
 
 <div class="-my-1 -mr-2 ml-auto flex">
+    {#if checkpoint}
+        <button
+            class="drawer-action text-accent"
+            aria-label="Open checkpoint"
+            title={'Open ' + checkpoint}
+            {disabled}
+            onclick={() => chat.openLinked(avatar, checkpoint)}
+        >
+            <Flag size={16} fill="currentColor" />
+        </button>
+    {/if}
     <DropdownMenu.Root>
         <DropdownMenu.Trigger class="drawer-action" aria-label="Message actions" title="Message actions" {disabled}>
             <Ellipsis size={18} />
@@ -96,14 +119,45 @@
                 align="end"
                 sideOffset={4}
                 collisionPadding={8}
-                class="z-20 w-52 rounded-xl border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-xl"
+                class="z-20 max-h-[var(--bits-dropdown-menu-content-available-height)] w-56 overflow-y-auto rounded-xl border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-xl"
             >
+                <DropdownMenu.Item
+                    class={item}
+                    onSelect={async () => {
+                        const failure = await chat.fork(avatar, index);
+                        if (failure) chat.error = failure;
+                    }}
+                >
+                    <GitBranch size={17} /> Branch from here
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                    class={item}
+                    onSelect={() => {
+                        error = '';
+                        title = '';
+                        naming = true;
+                    }}
+                >
+                    <Flag size={17} /> {checkpoint ? 'Replace checkpoint' : 'Create checkpoint'}
+                </DropdownMenu.Item>
                 <DropdownMenu.Item class={item} onSelect={() => chat.toggleHidden(index)}>
                     {#if hidden}<Eye size={17} /> Show in prompt{:else}<EyeOff size={17} /> Hide from prompt{/if}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item class={item} onSelect={() => (deleting = true)}>
                     <Trash2 size={17} /> Delete message
                 </DropdownMenu.Item>
+                {#if branches.length}
+                    <DropdownMenu.Group>
+                        <DropdownMenu.GroupHeading class="mt-1 border-t border-edge px-2 pt-3 pb-1 text-xs text-soft">
+                            Open branch
+                        </DropdownMenu.GroupHeading>
+                        {#each branches as file (file)}
+                            <DropdownMenu.Item class={item} onSelect={() => chat.openLinked(avatar, file)}>
+                                <GitBranch size={16} /><span class="truncate" title={file}>{file}</span>
+                            </DropdownMenu.Item>
+                        {/each}
+                    </DropdownMenu.Group>
+                {/if}
             </DropdownMenu.Content>
         </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -111,6 +165,45 @@
         <Pencil size={16} />
     </button>
 </div>
+
+{#if naming}
+    <Dialog.Root
+        open
+        onOpenChange={(open) => {
+            if (!chat.pending) naming = open;
+        }}
+    >
+        <Dialog.Portal>
+            <Dialog.Overlay class={overlay} />
+            <Dialog.Content class={[panel, 'w-[min(24rem,92vw)]']}>
+                <Dialog.Title class="font-semibold">Create checkpoint</Dialog.Title>
+                <Dialog.Description class="mt-2 text-sm text-soft">
+                    Save a copy through this message and stay in this chat.
+                    {#if checkpoint}The flag will move to the new copy. The previous chat will stay in your list.{/if}
+                </Dialog.Description>
+                <form
+                    class="mt-4 grid gap-4 text-sm"
+                    onsubmit={async (event) => {
+                        event.preventDefault();
+                        if (disabled) return;
+                        error = (await chat.fork(avatar, index, title)) ?? '';
+                        if (!error) naming = false;
+                    }}
+                >
+                    <label>
+                        Checkpoint name
+                        <input class="field text-base" placeholder="Name automatically" bind:value={title} {disabled} />
+                    </label>
+                    {#if error}<p role="alert" class="text-accent">{error}</p>{/if}
+                    <div class="flex justify-end gap-4">
+                        <Dialog.Close {disabled}>Cancel</Dialog.Close>
+                        <button class="primary" {disabled}>Create checkpoint</button>
+                    </div>
+                </form>
+            </Dialog.Content>
+        </Dialog.Portal>
+    </Dialog.Root>
+{/if}
 
 {#if editing}
     <Dialog.Root

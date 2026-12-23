@@ -92,3 +92,98 @@ test('search, rename, export and delete act on the selected file and preserve th
     expect(fs.readdirSync(dir)).toEqual(['Other.jsonl']);
     expect(fs.readFileSync(path.join(dir, 'Other.jsonl'), 'utf8')).toBe(other);
 });
+
+const logHeader = { chat_metadata: { integrity: 'original', kept: 42 }, custom: 'logbook' };
+const opening = { name: 'Ivy', is_user: true, mes: 'Which way?' };
+const answer = {
+    name: 'Seraphina',
+    mes: 'West.',
+    swipe_id: 1,
+    swipes: ['East.', 'West.'],
+    swipe_info: [{ extra: { kept: 1 } }, { send_date: '2025-06-02', extra: { kept: 3 } }],
+    extra: { kept: 2 },
+};
+const later = { name: 'Ivy', is_user: true, mes: 'Set sail.' };
+
+function seedCrossing(userDir: string) {
+    const dir = path.join(userDir, 'chats', SERAPHINA.chatFolder);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'Crossing.jsonl');
+    fs.writeFileSync(file, [logHeader, opening, answer, later].map((row) => JSON.stringify(row)).join('\n'));
+    return file;
+}
+
+test('a checkpoint and a branch keep the selected swipe and leave later messages in the parent', async ({
+    page,
+    server,
+}) => {
+    seedCrossing(server.userDir);
+    await page.goto('/next');
+    await page.getByRole('link', { name: /Crossing/ }).click();
+    const messages = page.getByRole('article');
+    const middle = messages.nth(1);
+    const actions = middle.getByRole('button', { name: 'Message actions' });
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Create checkpoint' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create checkpoint' });
+    await dialog.getByRole('textbox', { name: 'Checkpoint name' }).fill('Safe harbor');
+    await dialog.getByRole('button', { name: 'Create checkpoint' }).click();
+    const checkpoint = middle.getByRole('button', { name: 'Open checkpoint' });
+    await expect(checkpoint).toBeVisible();
+    await expect(messages.last()).toContainText(later.mes);
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Branch from here' }).click();
+    await expect(messages).toHaveCount(2);
+    const branch = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('file');
+    await page.getByRole('button', { name: 'Back to parent' }).click();
+    await expect(messages.last()).toContainText(later.mes);
+    await checkpoint.click();
+    await expect(page).toHaveURL(/file=Safe\+harbor\b/);
+    await expect(messages).toHaveCount(2);
+    await expect(middle).toContainText(answer.mes);
+
+    const chats = readChats(server, SERAPHINA.chatFolder);
+    expect(chats).toHaveLength(3);
+    const parent = chats.find((chat) => chat.file === 'Crossing.jsonl');
+    expect(parent).toMatchObject({ header: logHeader, messages: [opening, answer, later] });
+    const linked = { bookmark_link: 'Safe harbor', branches: [branch] };
+    expect(parent?.messages[1]).toMatchObject({
+        extra: linked,
+        swipe_info: [answer.swipe_info[0], { extra: linked }],
+    });
+    for (const chat of chats.filter((chat) => chat !== parent)) {
+        expect(chat.header).toMatchObject({
+            custom: logHeader.custom,
+            chat_metadata: { kept: 42, main_chat: 'Crossing', integrity: expect.any(String) },
+        });
+        expect(chat.messages).toMatchObject([opening, answer]);
+    }
+    const ids = chats.map(({ header: { chat_metadata } }) => 'integrity' in chat_metadata && chat_metadata.integrity);
+    expect(new Set(ids).size).toBe(3);
+});
+
+test('restoring a backup opens an independent chat and leaves both source files intact', async ({ page, server }) => {
+    const current = seedCrossing(server.userDir);
+    const original = fs.readFileSync(current, 'utf8');
+    const backup = path.join(server.userDir, 'backups', 'chat_seraphina_20250602-102530.jsonl');
+    const archived = { ...opening, mes: 'Where did the sun set?' };
+    const branchHeader = { ...logHeader, chat_metadata: { ...logHeader.chat_metadata, main_chat: 'Crossing' } };
+    const saved = [branchHeader, archived, answer].map((row) => JSON.stringify(row)).join('\r\n');
+    fs.mkdirSync(path.dirname(backup), { recursive: true });
+    fs.writeFileSync(backup, saved);
+    await page.goto('/next');
+    await page.getByRole('link', { name: /Crossing/ }).click();
+    await page.getByRole('button', { name: 'Chat options' }).click();
+    await page.getByRole('button', { name: 'Restore backup' }).click();
+    await page.getByRole('button', { name: /chat_seraphina_20250602-102530/ }).click();
+    await page.getByRole('button', { name: 'Restore as new chat' }).click();
+    await expect(page.getByRole('article').first()).toContainText(archived.mes);
+    const chats = readChats(server, SERAPHINA.chatFolder);
+    expect(chats).toHaveLength(2);
+    const copy = chats.find((chat) => chat.file !== 'Crossing.jsonl');
+    expect(copy?.header).toEqual({ ...logHeader, chat_metadata: { kept: 42, integrity: expect.any(String) } });
+    expect(copy?.header).not.toHaveProperty('chat_metadata.integrity', 'original');
+    expect(copy?.messages).toEqual([archived, answer]);
+    expect(fs.readFileSync(current, 'utf8')).toBe(original);
+    expect(fs.readFileSync(backup, 'utf8')).toBe(saved);
+});

@@ -2,7 +2,7 @@ import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
 import { getCharacter, updateCharacter, type Character } from './characters.ts';
-import { chatDate, type Target } from './chat.ts';
+import { chatDate, type ChatRows, type Target } from './chat.ts';
 
 export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
     const rows = await api('POST /api/chats/search', { body: { avatar_url: avatar, query }, signal });
@@ -43,6 +43,19 @@ export function validTitle(title: string) {
     // The server sanitizes and truncates the entire name, including the extension.
     const file = title + '.jsonl';
     return title.length > 0 && title !== '__@@UNSET@@__' && sanitize(file) === file;
+}
+
+// The server compares the revision and writes in the same turn. Never replace a colliding title.
+export async function saveNewChat(avatar: string, file: string, chat: ChatRows) {
+    try {
+        await api('POST /api/chats/save', {
+            body: { avatar_url: avatar, file_name: file, chat, base_revision: 'new' },
+        });
+    } catch (error) {
+        if (error instanceof Error && error.cause === 409)
+            throw new Error('That chat title is already in use.', { cause: error });
+        throw new Error('Could not confirm the save. Check the chat list before trying again.', { cause: error });
+    }
 }
 
 export async function exportChat({ file, avatar, group }: Target, format: 'jsonl' | 'txt') {
