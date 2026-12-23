@@ -74,7 +74,7 @@ export function createChatWriter({ getHeaders, post, readChat = (response) => re
      * Capture the requested save now, but compare it with the last acknowledged save only once
      * earlier writes have finished. A retry belongs to the same turn in the rename/delete queue.
      * @param {Target} target
-     * @param {{ chat_metadata: { integrity?: string } }} header
+     * @param {{ chat_metadata: { integrity?: string } } | null} header Pass null to preserve a headerless import.
      * @param {object[]} messages
      * @param {boolean} force
      * @param {boolean} [copy] Only an explicit checkpoint or branch can save to a different file.
@@ -97,7 +97,7 @@ export function createChatWriter({ getHeaders, post, readChat = (response) => re
                 revision &&
                 previous.length >= 32 &&
                 rows.length >= previous.length &&
-                savedHeader.chat_metadata?.integrity
+                savedHeader?.chat_metadata?.integrity
             ) {
                 let offset = 0;
                 let end = rows.length;
@@ -125,13 +125,15 @@ export function createChatWriter({ getHeaders, post, readChat = (response) => re
             }
 
             if (!response?.ok || !response.headers.get(revisionHeader)) {
-                const chat = [savedHeader, ...rows.map((row) => JSON.parse(row))];
+                const chat = rows.map((row) => JSON.parse(row));
+                if (savedHeader) chat.unshift(savedHeader);
                 const path = 'id' in destination ? '/api/chats/group/save' : '/api/chats/save';
                 response = await post(path, { ...destination, chat, force, base_revision: revision }, options);
             }
             if (response.ok && session) {
                 session.revision = response.headers.get(revisionHeader) ?? revision;
-                session.rows = rows;
+                // A patch assumes the first line on disk is a header.
+                session.rows = savedHeader?.chat_metadata ? rows : [];
             }
             return response;
         });

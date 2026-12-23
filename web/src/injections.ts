@@ -2,10 +2,16 @@ import type { ExtensionPrompts } from '#shared/chat-completion.js';
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { extension_prompt_roles, extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
 import { addWorldInfoToAuthorsNote } from '#shared/world-info-prompt.js';
+import type { Character } from './characters.ts';
 import type { ChatRows } from './chat.ts';
 import { fields, string, type Solo } from './solo.ts';
 
 const authorsNote = '2_floating_prompt';
+
+export function replaceCardText(power: Solo['power'], value: string, name2Override?: string) {
+    const text = substituteParams(value, { replaceCharacterCard: false, name2Override });
+    return (power.collapse_newlines ? text.replace(/\n+/g, '\n') : text).replaceAll('\r', '');
+}
 
 export function characterNote({ card, note }: Solo) {
     const filename = card.avatar.replace(/\.png$/, '');
@@ -13,7 +19,7 @@ export function characterNote({ card, note }: Solo) {
 }
 
 export function injections(solo: Solo, chat: ChatRows) {
-    const { card, note, power, metadata } = solo;
+    const { card, note, power, metadata, groupContext } = solo;
     const extensionPrompts: ExtensionPrompts = {};
     const { IN_CHAT } = extension_prompt_types;
     const { USER, ASSISTANT, SYSTEM } = extension_prompt_roles;
@@ -30,18 +36,30 @@ export function injections(solo: Solo, chat: ChatRows) {
         extensionPrompts[id] = { value, position, depth, scan, role };
     }
 
+    function setDepthPrompt(id: string, member: Character, text: string) {
+        const { depth, role } = fields(member.data.extensions?.depth_prompt);
+        const roleId =
+            role === 'user' || role === USER ? USER : role === 'assistant' || role === ASSISTANT ? ASSISTANT : SYSTEM;
+        setExtensionPrompt(id, text, IN_CHAT, Number(depth ?? 4), scanNote, roleId);
+    }
+
     return {
         extensionPrompts,
         setExtensionPrompt,
         setDepthPrompts(text: string) {
-            const { depth, role } = fields(card.data.extensions?.depth_prompt);
-            const id =
-                role === 'user' || role === USER
-                    ? USER
-                    : role === 'assistant' || role === ASSISTANT
-                      ? ASSISTANT
-                      : SYSTEM;
-            setExtensionPrompt(inject_ids.DEPTH_PROMPT, text, IN_CHAT, Number(depth ?? 4), scanNote, id);
+            let index = 0;
+            // Legacy groups with no mode join depth prompts even though they use one card.
+            if (groupContext && groupContext.group.generation_mode !== 0) {
+                for (const member of groupContext.members) {
+                    // Joining muted cards never adds their depth prompts unless they are speaking.
+                    if (member.avatar !== card.avatar && groupContext.group.disabled_members?.includes(member.avatar))
+                        continue;
+                    const value = string(fields(member.data.extensions?.depth_prompt).prompt).trim();
+                    const prompt = replaceCardText(power, value, member.name);
+                    if (prompt) setDepthPrompt(inject_ids.DEPTH_PROMPT_INDEX(index++), member, prompt);
+                }
+            }
+            if (!index) setDepthPrompt(inject_ids.DEPTH_PROMPT, card, text);
         },
         setFloatingPrompt() {
             const interval = Number(metadata.note_interval ?? note.defaultInterval ?? 1);

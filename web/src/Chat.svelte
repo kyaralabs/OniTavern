@@ -8,7 +8,7 @@
     import Square from '@lucide/svelte/icons/square';
     import { getAbortSignal, onDestroy } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
-    import { ownerName, type Target } from './chat.ts';
+    import { editedGroups, ownerName, type Target } from './chat.ts';
     import { cardNames, editedCards, getCharacter } from './characters.ts';
     import type { Connection } from './connection.svelte.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
@@ -68,20 +68,20 @@
     const replace = $derived.by(() => {
         if (last?.is_system) return;
         if (!last || last.is_user) return 'Get a reply';
+        if (target.group) return 'Replace the last round of replies';
         return count > 1 ? 'Replace the reply and all swipes' : 'Replace the last reply';
     });
 
-    function generate(prepared: PreparedChat | string, type: GenerationType) {
+    function generate(prepared: PreparedChat | string, type: GenerationType, forced?: string) {
         if (blocked || typeof prepared === 'string') return;
         list.latest();
-        chat.generate(prepared, type);
+        chat.generate(prepared, type, forced);
     }
 
     const available = $derived.by(() => {
-        if (target.group) return 'Group chats are read-only here.';
         const { avatar, file } = target;
         const { metadata, messages } = chat;
-        if (!avatar || !metadata) return 'This chat is read-only here.';
+        if ((!avatar && !target.group) || !metadata) return 'This chat is read-only here.';
         if (chat.unsupportedMessages)
             return 'Use the current interface for chats with audio, video, summaries or tool calls.';
         if (connection.stale) return 'Settings changed in another tab. Reload settings in AI.';
@@ -91,11 +91,24 @@
         if (connection.pending) return 'Saving settings…';
         if (connection.dirty) return 'Save your connection in AI to send messages.';
         if (!connection.active) return 'Set up a Custom connection in AI to send messages.';
-        editedCards.get(avatar);
+        if (target.group) {
+            editedGroups.get(target.group);
+            // An edited card may supply definitions even when its speaker is muted.
+            editedCards.values();
+        } else if (avatar) editedCards.get(avatar);
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
-                prepareChat(avatar, settings, metadata, messages, signal, file, connection.worldNames),
+                prepareChat(
+                    avatar ?? '',
+                    settings,
+                    metadata,
+                    messages,
+                    signal,
+                    file,
+                    connection.worldNames,
+                    target.group,
+                ),
             )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
     });
@@ -116,13 +129,13 @@
     onDestroy(() => chat.controller?.abort());
 </script>
 
-{#if parent && target.avatar}
+{#if parent}
     <button
         class="flex min-h-11 items-center gap-2 border-b border-edge px-4 text-sm text-soft hover:text-accent"
         disabled={blocked}
         aria-label="Back to parent"
         title={parent}
-        onclick={() => chat.openLinked(target.avatar!, parent)}
+        onclick={() => chat.openLinked(target.avatar ?? '', parent)}
     >
         <CornerLeftUp size={16} /><span class="shrink-0">Back to parent</span>
         <span class="truncate font-medium text-ink">{parent}</span>
@@ -199,7 +212,13 @@
     {:then prepared}
         {#if chat.controller || checking || chat.pending}
             <p class="px-1 pb-1 text-soft" role="status">
-                {chat.controller ? 'Generating…' : checking ? 'Checking files…' : 'Saving…'}
+                {chat.speaker
+                    ? 'Generating as ' + chat.speaker + '…'
+                    : chat.controller
+                      ? 'Generating…'
+                      : checking
+                        ? 'Checking files…'
+                        : 'Saving…'}
             </p>
         {:else if chat.needsPersona}
             {const reload = $derived(connection.stale || !connection.ready)}
@@ -237,7 +256,8 @@
                 class="flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5"
                 onsubmit={(event) => {
                     event.preventDefault();
-                    if (continueOnSend || hasDraft) generate(prepared, continueOnSend ? 'continue' : 'normal');
+                    if (continueOnSend || hasDraft || target.group)
+                        generate(prepared, continueOnSend ? 'continue' : 'normal');
                 }}
             >
                 <AttachmentPicker
@@ -254,7 +274,8 @@
                             hasDraft={!!chat.draft || !!chat.files.length}
                             canContinue={!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))}
                             {replace}
-                            generate={(type) => generate(prepared, type)}
+                            members={typeof prepared === 'string' ? undefined : prepared.members}
+                            generate={(type, avatar) => generate(prepared, type, avatar)}
                         />
                     {/snippet}
                 </AttachmentPicker>
@@ -315,7 +336,7 @@
                         type="submit"
                         aria-label={continueOnSend ? 'Continue' : 'Send'}
                         title={continueOnSend ? 'Continue' : 'Send'}
-                        disabled={blocked || (!hasDraft && !continueOnSend)}
+                        disabled={blocked || (!hasDraft && !continueOnSend && !target.group)}
                     >
                         <SendHorizontal size={21} />
                     </button>

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { SvelteMap } from 'svelte/reactivity';
 import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
+import { groupNames } from './groups.ts';
 import { cardNames, editedCards } from './characters.ts';
 
 export type ChatRows = Reply<'POST /api/chats/group/get'>;
@@ -33,9 +34,15 @@ export function fileLabel(avatar?: string, group?: string | number) {
 }
 
 export function ownerName(avatar?: string, group?: string | number, fallback?: string) {
-    return (avatar && cardNames.get(avatar)) || fallback || fileLabel(avatar, group);
+    return (
+        (group != null && groupNames.get(String(group))) ||
+        (avatar && cardNames.get(avatar)) ||
+        fallback ||
+        fileLabel(avatar, group)
+    );
 }
 
+export const editedGroups = new SvelteMap<string, number>();
 export const editedAvatars = new SvelteMap<string, number>();
 
 export function portrait(avatar: string, user = false) {

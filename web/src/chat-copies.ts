@@ -28,11 +28,12 @@ export async function saveCopy(
     kind: 'Branch' | 'Checkpoint' | 'Restored',
     parent?: string,
     title?: string,
+    group?: string,
 ) {
     let file = title?.trim();
     if (!file) {
-        const used = new Set((await searchChats(avatar, '')).map((chat) => chat.file));
-        const base = (parent || fileLabel(avatar))
+        const used = new Set((await searchChats(avatar, '', undefined, group)).map((chat) => chat.file));
+        const base = (parent || (group ? 'Group ' + group : fileLabel(avatar)))
             .replace(new RegExp(' - ' + kind + ' #\\d+$'), '')
             .replace(new RegExp('^' + kind + ' #\\d+ - '), '');
         const prefix = Array.from(base).slice(0, 55).join('') + ' - ' + kind + ' #';
@@ -43,6 +44,10 @@ export async function saveCopy(
     if (!validTitle(file)) throw new Error('Use a shorter title without filename symbols such as / or ?.');
     // A backup can be restored under another character, where the parent name is unrelated.
     const metadata = { ...chatRow.parse(header).chat_metadata, integrity: newIntegrity(), main_chat: parent };
-    await saveNewChat(avatar, file, [{ ...header, chat_metadata: metadata }, ...messages]);
+    const rows = [{ ...header, chat_metadata: metadata }, ...messages];
+    if (group) {
+        const { saveGroupCopy } = await import('./group-files.ts');
+        await saveGroupCopy(group, file, rows, kind !== 'Checkpoint');
+    } else await saveNewChat(avatar, file, rows);
     return file;
 }

@@ -18,10 +18,9 @@
     import { Connection } from './connection.svelte.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
-    import { chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
+    import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
-    import Chat from './Chat.svelte';
     import AvatarSettings from './AvatarSettings.svelte';
     import { setAvatarStyle } from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
@@ -59,6 +58,7 @@
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
     let importing = $state.raw<Character | null>();
+    let groups = $state<string | null>();
     let personas = $state.raw<Character | null>();
     let choice = $state.raw<{ ids: string[]; data: PersonaData; select: (id: string) => void }>();
     const choosePersona: ChoosePersona = (ids, data, signal) =>
@@ -191,6 +191,7 @@
                     openChat={actions.openChat}
                     edit={(card) => (editor = card)}
                     showImport={() => (importing = null)}
+                    showGroups={() => (groups = null)}
                     showPersonas={() => (personas = null)}
                     {busy}
                 />
@@ -235,7 +236,8 @@
     {:else if panel === '#about'}
         <p>
             This preview shares your settings with the current interface. Saving a Custom connection changes it in both
-            places. You can create, import and edit characters, manage chats and send messages in supported solo chats.
+            places. You can create, import and edit characters, manage personas and groups, and send messages in solo
+            and group chats.
         </p>
         <p class="mt-4 text-soft">
             To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -345,11 +347,11 @@
         </header>
     {/if}
     {#if target && chat}
-        {#await chat}
+        {#await Promise.all([chat, import('./Chat.svelte')])}
             <p class="flex-1 p-6 text-center text-soft" role="status">Loading chat…</p>
-        {:then loaded}
+        {:then [loaded, view]}
             {#key loaded}
-                <Chat chat={loaded} {target} {connection} {handoff} retry={() => attempt++} />
+                <view.default chat={loaded} {target} {connection} {handoff} retry={() => attempt++} />
             {/key}
         {:catch}
             <div class="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-center">
@@ -403,7 +405,15 @@
     {/if}
 </div>
 
-<ChatActions bind:this={actions} {connection} current={target} session={chat} bind:busy {changed} />
+<ChatActions
+    bind:this={actions}
+    editGroup={(id) => (groups = id)}
+    {connection}
+    current={target}
+    session={chat}
+    bind:busy
+    {changed}
+/>
 {#if choice}
     <Dialog.Root
         open
@@ -418,7 +428,7 @@
             >
                 <Dialog.Title class="font-semibold">Who are you writing as?</Dialog.Title>
                 <Dialog.Description class="my-3 text-sm text-soft">
-                    Several personas are connected to this character.
+                    Several personas are connected to this {target?.group ? 'group' : 'character'}.
                 </Dialog.Description>
                 {#each choice.ids as id (id)}
                     <button class="chat-option" onclick={() => choice?.select(id)}>
@@ -430,6 +440,32 @@
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>
+{:else if groups !== undefined && actions}
+    {#await import('./Groups.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading groups…</p>
+    {:then dialog}
+        <dialog.default
+            {connection}
+            current={target}
+            session={chat}
+            editId={groups ?? undefined}
+            close={() => (groups = undefined)}
+            openChat={actions.openGroup}
+            editCard={(card) => {
+                groups = undefined;
+                editor = card;
+            }}
+            changed={(id, deleted) => {
+                editedGroups.set(id, Date.now());
+                if (deleted && target?.group === id) changed(undefined, target);
+                else revision++;
+            }}
+        />
+    {:catch}
+        <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (groups = undefined)}>
+            Groups unavailable. Dismiss
+        </button>
+    {/await}
 {:else if personas !== undefined}
     {#await import('./Personas.svelte')}
         <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading personas…</p>

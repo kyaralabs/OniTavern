@@ -138,6 +138,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'group-chat',
+        preview: (page) => openPreviewChat(page, '1735689600001'),
         chat: group,
         message: 'Is the harbour open today?',
         requests: 2,
@@ -257,7 +258,7 @@ test.describe('prompt snapshots (/next)', () => {
         test(scenario.name, async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
             await generatePreview(page, server, scenario);
-            await expect.poll(() => mock.generations.length).toBe(1);
+            await expect.poll(() => mock.generations.length).toBe(scenario.requests ?? 1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
             await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
             checkPrompt(mock, scenario);

@@ -74,6 +74,34 @@ export const chatRow = z.looseObject({
     extra: z.nullish(z.looseObject({})),
 });
 
+// Group files are read as-is. Validate each one before editing, keeping extra fields
+// and leaving every ID available to tag cleanup even if another field is malformed.
+const groupNumber = z.nullish(
+    z.union([z.number(), z.string().check(z.refine((value) => Number.isFinite(Number(value))))]),
+);
+const memberNames = z.nullish(z.array(z.string()));
+export const groupDetails = z.looseObject({
+    id: groupId,
+    name: z.nullish(z.string()),
+    members: memberNames,
+    avatar_url: z.nullish(z.string()),
+    allow_self_responses: flag,
+    hideMutedSprites: flag,
+    activation_strategy: groupNumber,
+    generation_mode: groupNumber,
+    disabled_members: memberNames,
+    fav: flag,
+    chat_id: z.nullish(groupId),
+    chats: z.nullish(z.array(groupId)),
+    auto_mode_delay: groupNumber,
+    generation_mode_join_prefix: z.nullish(z.string()),
+    generation_mode_join_suffix: z.nullish(z.string()),
+    date_added: z.optional(z.number()),
+    create_date: z.optional(z.string()),
+    date_last_chat: z.optional(z.number()),
+    chat_size: z.optional(z.number()),
+});
+
 // Full, shallow and compact lists all include the same card identity.
 const listedCharacter = z.object({
     avatar: z.string(),
@@ -92,7 +120,7 @@ const unreadableCard = z.strictObject({
     chat_size: z.literal(0),
 });
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
-const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
+const saved = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
 const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
 const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
@@ -183,6 +211,9 @@ export const responses = {
         body: z.union([z.literal('OK'), bulkUpdate]),
     }),
     'POST /api/groups/all': z.object({ status: z.literal(200), body: z.array(z.looseObject({ id: groupId })) }),
+    'POST /api/groups/create': z.object({ status: z.literal(200), body: groupDetails }),
+    'POST /api/groups/edit': saved,
+    'POST /api/groups/delete': saved,
     'POST /api/backups/chat/get': chatList,
     'POST /api/backups/chat/download': z.object({ status: z.literal(200), body: z.string() }),
     'POST /api/chats/recent': chatList,
@@ -191,7 +222,7 @@ export const responses = {
         status: z.literal(200),
         body: z.object({ ok: z.literal(true), sanitizedFileName: z.string() }),
     }),
-    'POST /api/chats/delete': savedChat,
+    'POST /api/chats/delete': saved,
     'POST /api/chats/export': z.object({
         status: z.literal(200),
         body: z.object({ message: z.string(), result: z.string() }),
@@ -199,8 +230,14 @@ export const responses = {
     // The first request for a missing character directory returns {} instead of [].
     'POST /api/chats/get': z.object({ status: z.literal(200), body: z.union([chatRows, z.strictObject({})]) }),
     'POST /api/chats/group/get': z.object({ status: z.literal(200), body: chatRows }),
-    'POST /api/chats/save': savedChat,
-    'POST /api/chats/patch': savedChat,
+    'POST /api/chats/group/save': saved,
+    'POST /api/chats/group/delete': saved,
+    'POST /api/chats/group/import': z.object({
+        status: z.literal(200),
+        body: z.union([z.object({ res: z.string().check(z.minLength(1)) }), z.object({ error: z.literal(true) })]),
+    }),
+    'POST /api/chats/save': saved,
+    'POST /api/chats/patch': saved,
     'POST /api/files/upload': uploaded,
     'POST /api/images/upload': uploaded,
     [completionRoute]: z.object({ status: z.literal(200), body: z.union([completion, providerError]) }),

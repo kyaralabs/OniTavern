@@ -46,7 +46,7 @@ function stoppingStrings(power: Solo['power']) {
 export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate';
 
 function previousBias(chat: ChatRows, type: GenerationType) {
-    if (type !== 'swipe' && type !== 'regenerate') return '';
+    if (type === 'continue' || type === 'impersonate') return '';
     // A pending swipe is still visible to macros, but not part of the prompt.
     for (let i = chat.length - (type === 'swipe' ? 2 : 1); i >= 0; i--) {
         const row = chat[i];
@@ -57,6 +57,33 @@ function previousBias(chat: ChatRows, type: GenerationType) {
         }
     }
     return '';
+}
+
+export function userMessage(
+    solo: Solo,
+    text: string,
+    uploads: Uploads,
+    counter: ReturnType<typeof beginMacros>['counter'],
+): ChatRows[number] {
+    const { name1, userAvatar, power, regex, metadata } = solo;
+    const mes = substituteParams(regex.getRegexedString(text, regex_placement.USER_INPUT));
+    metadata.tainted = true;
+    return {
+        name: name1,
+        is_user: true,
+        is_system: false,
+        send_date: new Date().toISOString(),
+        mes,
+        extra: {
+            ...uploads.extra,
+            isSmallSys: false,
+            token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
+        },
+        force_avatar:
+            userAvatar in fields(power.personas)
+                ? '/thumbnail?type=persona&file=' + encodeURIComponent(userAvatar)
+                : undefined,
+    };
 }
 
 export async function buildTurn(
@@ -70,7 +97,7 @@ export async function buildTurn(
     uploads: Uploads,
     signal: AbortSignal,
 ) {
-    const { name1, name2, settings, active, power, regex, metadata, userAvatar } = solo;
+    const { name1, name2, settings, active, power, regex, metadata, groupContext } = solo;
     const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
     signal.throwIfAborted();
     const promptChat = chat.map(media.normalize);
@@ -80,27 +107,13 @@ export async function buildTurn(
     const { getRegexedString } = regex;
     metadata.tainted = true;
     const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
-    const source = previousBias(chat, type) || userBias;
+    const source = (!text && previousBias(chat, type)) || userBias;
     const promptBias = substituteParams(source);
     let user: ChatRows[number] | undefined;
-    if (text || uploads.extra.media || uploads.extra.files) {
-        const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));
-        user = {
-            name: name1,
-            is_user: true,
-            is_system: false,
-            send_date: new Date().toISOString(),
-            mes,
-            extra: {
-                ...uploads.extra,
-                isSmallSys: false,
-                token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
-            },
-            force_avatar:
-                userAvatar in fields(power.personas)
-                    ? '/thumbnail?type=persona&file=' + encodeURIComponent(userAvatar)
-                    : undefined,
-        };
+    const attached = uploads.extra.media || uploads.extra.files;
+    const message = !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
+    if (message || attached) {
+        user = userMessage(solo, message, uploads, counter);
         chat.push(user);
         promptChat.push(media.normalize(user, promptChat.length));
     }
@@ -142,7 +155,12 @@ export async function buildTurn(
         }
     }
 
-    const names = { name1, name2, getGroupNames: () => [] };
+    const selectedGroup = groupContext ? String(groupContext.group.id) : null;
+    const names = {
+        name1,
+        name2,
+        getGroupNames: () => groupContext?.members.map((card) => card.name).filter(Boolean) ?? [],
+    };
     const generated = await prepareGeneration(
         { type, dryRun: false, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
         {
@@ -155,7 +173,7 @@ export async function buildTurn(
             PromptReasoning,
             history: {
                 ...names,
-                selectedGroup: null,
+                selectedGroup,
                 settings,
                 narrator: 'narrator',
                 getChatCompletionModel,
@@ -182,7 +200,7 @@ export async function buildTurn(
                 settings,
                 promptManager,
                 messageTypes,
-                selectedGroup: null,
+                selectedGroup,
                 personaInPrompt: 0,
                 powerUser: {
                     pin_examples: Boolean(power.pin_examples),

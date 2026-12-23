@@ -4,7 +4,8 @@ import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { messageAttachments } from './attachments.ts';
-import { api, postChat, readChat } from './api.ts';
+import { getGroup } from './groups.ts';
+import { postChat, readChat } from './api.ts';
 import { saveCopy } from './chat-copies.ts';
 import { rememberChat, searchChats } from './chat-files.ts';
 import { chatLink, newIntegrity, ownerName, type ChatRows, type Target } from './chat.ts';
@@ -39,17 +40,6 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
     const current = untrack(() => unsaved.get(key));
     if (current) return current;
 
-    if (group) {
-        const rows = await api('POST /api/chats/group/get', { body: { id: file }, signal });
-        if (!rows.length) throw new Error('Chat unavailable');
-        const first = rows[0];
-        // Some old group chats start directly with a message.
-        if (!('mes' in first) && ('chat_metadata' in first || 'character_name' in first || 'user_name' in first)) {
-            rows.shift();
-        }
-        return new ChatSession(key, file, ownerName(avatar, group), rows);
-    }
-
     const writer = createChatWriter({
         getHeaders: () => ({}),
         readChat,
@@ -58,23 +48,36 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
             throw new Error('This chat changed elsewhere. Copy your unsaved messages before reloading.');
         },
     });
-    const destination = { avatar_url: avatar, file_name: file };
+    const destination = group ? { id: file } : { avatar_url: avatar, file_name: file };
     const { header, fresh, messages } = await writer.loadChatFile(destination);
     signal.throwIfAborted();
     if (fresh) throw new Error('Chat unavailable');
-    const parsed = chatRow.safeParse(header).data;
+    const parsed = chatRow.safeParse(
+        group && !header ? { user_name: 'unused', character_name: 'unused', chat_metadata: {} } : header,
+    ).data;
     const character = parsed?.character_name;
-    const name = character && character !== 'unused' ? character : ownerName(avatar);
+    const name = character && character !== 'unused' ? character : ownerName(avatar, group);
     const metadata = parsed?.chat_metadata;
     if (
-        !avatar ||
+        (!avatar && !group) ||
         !metadata ||
-        (!messages.length && !metadata.integrity) ||
+        (!group && !messages.length && !metadata.integrity) ||
         (metadata.integrity != null && typeof metadata.integrity !== 'string')
     ) {
         return new ChatSession(key, file, name, messages);
     }
 
+    if (group) {
+        const record = await getGroup(group, signal).catch(() => undefined);
+        signal.throwIfAborted();
+        if (!record?.chats?.some((id) => String(id) === file)) return new ChatSession(key, file, name, messages);
+        if (String(record.chat_id) !== file) {
+            const { rememberGroupChat } = await import('./group-files.ts');
+            signal.throwIfAborted();
+            await rememberGroupChat(record, file);
+            signal.throwIfAborted();
+        }
+    }
     const { resolvePersona } = await import('./personas.ts');
     let persona;
     try {
@@ -122,10 +125,10 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         row.mes = text;
         return row;
     }
-    const refresh = persona?.previousName !== undefined && canRefreshGreeting(messages, metadata);
+    const refresh = !group && persona?.previousName !== undefined && canRefreshGreeting(messages, metadata);
     let visibleGreeting: ChatRows[number] | undefined;
     try {
-        if (messages.length && !refresh) visibleGreeting = await greeting(messages[0]);
+        if (!group && messages.length && !refresh) visibleGreeting = await greeting(messages[0]);
     } catch {
         signal.throwIfAborted();
         const chat = new ChatSession(key, file, name, messages);
@@ -140,17 +143,22 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         messages,
         metadata,
         async () => {
-            if (!metadata.integrity) metadata.integrity = newIntegrity();
+            // Message edits mark the greeting as changed. That alone doesn't justify
+            // inserting a header into an old group file. An empty chat needs a row to reopen.
+            const keepHeaderless =
+                !header && messages.length > 0 && Object.keys(metadata).every((key) => key === 'tainted');
+            if (!keepHeaderless && !metadata.integrity) metadata.integrity = newIntegrity();
             const response = await writer.saveChatFile(
                 destination,
-                { ...header, chat_metadata: metadata },
+                keepHeaderless ? null : { ...parsed, chat_metadata: metadata },
                 messages,
                 false,
             );
             if (!response?.ok) throw new Error('Keep this tab open and retry.');
         },
-        greeting,
+        group ? undefined : greeting,
         parsed,
+        group,
     );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
     if (persona) await session.updatePersona(persona.lock, persona.previousName);
@@ -187,6 +195,7 @@ export class ChatSession {
     draft = $state('');
     files = $state.raw<File[]>([]);
     writingDraft = $state(false);
+    speaker = $state('');
     visible: ChatRows;
 
     constructor(
@@ -198,6 +207,7 @@ export class ChatSession {
         private readonly write?: () => Promise<void>,
         private readonly greeting?: (row: ChatRows[number], previousName?: string) => Promise<ChatRows[number]>,
         private readonly header?: ChatRows[number],
+        readonly group?: string,
     ) {
         this.visible = $state([...messages]);
         this.unsupportedMessages = $state(messages.some(unsupported));
@@ -226,7 +236,7 @@ export class ChatSession {
 
     async updatePersona(lock: string, previousName?: string) {
         if (!this.metadata || this.pending || this.saveError) return;
-        const refresh = previousName !== undefined && canRefreshGreeting(this.messages, this.metadata);
+        const refresh = !this.group && previousName !== undefined && canRefreshGreeting(this.messages, this.metadata);
         const changed = lock !== string(this.metadata.persona);
         if (!refresh && !changed) return;
         this.track(async (write) => {
@@ -323,6 +333,7 @@ export class ChatSession {
                     branch ? 'Branch' : 'Checkpoint',
                     this.file,
                     checkpoint,
+                    this.group,
                 );
             } catch (error) {
                 // A failed copy has not dirtied the parent. Don't offer to retry its save.
@@ -358,7 +369,7 @@ export class ChatSession {
         const from = location.href;
         if (!created) {
             try {
-                if (!(await searchChats(avatar, '')).some((item) => item.file === file)) {
+                if (!(await searchChats(avatar, '', undefined, this.group)).some((item) => item.file === file)) {
                     toast.warning('Linked chat unavailable. It may have been renamed or deleted.');
                     return;
                 }
@@ -372,8 +383,8 @@ export class ChatSession {
             toast.info((created ? 'Branch saved. ' : '') + 'Send or clear the draft before switching chats.');
             return;
         }
-        location.hash = chatLink({ avatar, file });
-        if (created) await rememberChat(avatar, file);
+        location.hash = chatLink({ avatar, file, group: this.group });
+        if (created && !this.group) await rememberChat(avatar, file);
     }
 
     switchSwipe(id: number) {
@@ -394,17 +405,18 @@ export class ChatSession {
         });
     }
 
-    generate(prepared: PreparedChat, type: GenerationType) {
+    generate(prepared: PreparedChat, type: GenerationType, forced?: string) {
         this.track(async (write) => {
             const controller = new AbortController();
             this.controller = controller;
             this.error = '';
             this.writingDraft = type === 'impersonate';
             const draft = this.draft;
-            let savingUser = false;
+            let saving: 'user' | 'reply' | undefined;
             let updated = false;
             const refresh = () => {
                 const last = this.messages.length - 1;
+                if (this.visible.length > this.messages.length) this.visible.length = this.messages.length;
                 this.visible[last] = this.messages[last];
             };
             try {
@@ -413,23 +425,30 @@ export class ChatSession {
                     draft,
                     type === 'normal' || (type === 'continue' && draft) ? this.files : [],
                     controller.signal,
-                    async () => {
-                        if (this.draft === draft) this.draft = '';
-                        this.files = [];
-                        refresh();
-                        savingUser = true;
+                    async (kind) => {
+                        if (kind === 'user') {
+                            if (type === 'normal' || type === 'continue') {
+                                if (this.draft === draft) this.draft = '';
+                                this.files = [];
+                            }
+                            refresh();
+                        }
+                        saving = kind;
                         await write();
-                        savingUser = false;
+                        saving = undefined;
+                        updated = false;
                     },
                     (suggestion) => {
                         updated = true;
                         if (suggestion !== undefined) this.draft = suggestion;
                         else refresh();
                     },
+                    forced,
+                    (name) => (this.speaker = name),
                 );
             } catch (error) {
-                if (savingUser) {
-                    this.error = 'Your message did not reach the provider.';
+                if (saving) {
+                    if (saving === 'user') this.error = 'Your message did not reach the provider.';
                     throw error;
                 }
                 if (!controller.signal.aborted) {
@@ -437,6 +456,7 @@ export class ChatSession {
                 }
             } finally {
                 this.controller = undefined;
+                this.speaker = '';
                 this.writingDraft = false;
             }
             // Stop also commits visible output that replaced a row without changing the chat length.

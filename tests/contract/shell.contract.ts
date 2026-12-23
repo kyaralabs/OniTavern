@@ -8,7 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { completionRoute, responses, type Reply } from '../../shared/contracts/responses.ts';
+import { completionRoute, groupDetails, responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
 import { formWithFile, GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
 import type { Exchange } from './util/http.ts';
@@ -194,6 +194,20 @@ describe('the default config, on the golden data', () => {
             request.json = { url: route === 'POST /api/content/importurl' ? 'https://pygmalion.chat/' + id : id };
         }
         if (route === 'POST /api/characters/merge-attributes') request.json = { avatar: 'Bram.png', chat: 'Preview' };
+        if (route === 'POST /api/groups/all') {
+            // Check the editor's schema before the comparison masks timestamps in the list.
+            const { raw } = await visitor.same({ method, path }, 200);
+            const groups = responses[route].shape.body.parse(JSON.parse(raw.body.toString()));
+            for (const group of groups) expect(groupDetails.parse(group)).toEqual(group);
+            return;
+        }
+        if (route === 'POST /api/groups/create')
+            request.json = { name: 'Preview', members: ['Vela.png'], chats: [11, '12'], chat_id: 11 };
+        if (route === 'POST /api/groups/edit') request.json = { id: 8, members: ['Vela.png'], generation_mode: '1' };
+        if (route === 'POST /api/groups/delete') {
+            await visitor.same({ path: '/api/groups/edit', json: { id: 'Disposable', chats: [] } }, 200);
+            request.json = { id: 'Disposable' };
+        }
         if (route === 'POST /api/files/upload')
             request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };
         if (route === 'POST /api/images/upload') {
@@ -232,24 +246,37 @@ describe('the default config, on the golden data', () => {
         if (route === 'POST /api/chats/get') {
             request.json = { avatar_url: 'Mira.png', file_name: 'Mira - 2025-06-01@18h30m00s' };
         }
-        if (route === 'POST /api/chats/group/get') request.json = { id: '1650000000001' };
-        if (route === 'POST /api/chats/save' || route === 'POST /api/chats/patch') {
-            const target = { avatar_url: 'Vela.png', file_name: 'Preview' };
+        if (route === 'POST /api/chats/group/get') {
+            request.headers = { 'x-chat-revision': '1' };
+            request.json = { id: '1650000000001' };
+        }
+        if (route === 'POST /api/chats/group/import')
+            request.form = formWithFile('crew.jsonl', '{"chat_metadata":{}}\n{"name":"Cora","mes":"Ready"}');
+        if (route === 'POST /api/chats/group/delete') request.json = { id: '1650000000002' };
+        if (route === 'POST /api/chats/save' || route === 'POST /api/chats/group/save') {
+            const target =
+                route === 'POST /api/chats/save' ? { avatar_url: 'Vela.png', file_name: 'Preview' } : { id: 'Preview' };
+            request.headers = { 'x-chat-revision': '1' };
+            request.json = { ...target, chat: [{ chat_metadata: { integrity: 'preview' } }] };
+        }
+        if (route === 'POST /api/chats/patch') {
             const header = { chat_metadata: { integrity: 'preview' } };
             const headers = { 'x-chat-revision': '1' };
-            const save = { path: '/api/chats/save', headers, json: { ...target, chat: [header] } };
-            const initial = await visitor.same(save, 200);
-            if (route === 'POST /api/chats/save') return;
-            // The reference predates patch. Append the same message there with a full save.
-            const revision = responseHeader(initial.raw, 'X-Chat-Revision');
-            const messages = [{ name: 'Ivy', mes: 'Hello' }];
-            const { candidate, reference } = await visitor.send(({ name }) =>
-                name === 'candidate'
-                    ? { path, headers, json: { ...target, header, revision, count: 0, offset: 0, messages } }
-                    : { ...save, json: { ...target, chat: [header, ...messages] } },
-            );
-            expect(reference.description.status).toBe(200);
-            expect(candidate.description).toMatchObject({ status: 200, body: reference.description.body });
+            for (const target of [{ avatar_url: 'Vela.png', file_name: 'Append' }, { id: 'Append' }]) {
+                const savePath = 'id' in target ? '/api/chats/group/save' : '/api/chats/save';
+                const save = { path: savePath, headers, json: { ...target, chat: [header] } };
+                const initial = await visitor.same(save, 200);
+                // The reference predates patch. Append the same message there with a full save.
+                const revision = responseHeader(initial.raw, 'X-Chat-Revision');
+                const messages = [{ name: 'Ivy', mes: 'Hello' }];
+                const { candidate, reference } = await visitor.send(({ name }) =>
+                    name === 'candidate'
+                        ? { path, headers, json: { ...target, header, revision, count: 0, offset: 0, messages } }
+                        : { ...save, json: { ...target, chat: [header, ...messages] } },
+                );
+                expect(reference.description.status).toBe(200);
+                expect(candidate.description).toMatchObject({ status: 200, body: reference.description.body });
+            }
             return;
         }
         if (route === completionRoute) {

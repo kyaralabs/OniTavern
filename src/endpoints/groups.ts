@@ -24,6 +24,13 @@ export type GroupFile = Partial<ReturnType<typeof getBody<'POST /api/groups/edit
     chat_size?: number;
 };
 
+// Before groups could have several chats, their only history used the group's ID.
+export function groupChatIds(group: GroupFile) {
+    if (group.chats != null) return Array.isArray(group.chats) ? group.chats : [];
+    const id = group.chat_id ?? group.id;
+    return typeof id === 'string' || typeof id === 'number' ? [id] : [];
+}
+
 /** Warns if group data contains deprecated metadata keys and removes them. */
 function warnOnGroupMetadata(groupData: Record<string, unknown>) {
     for (const key of metadataKeys) {
@@ -151,15 +158,12 @@ router.post('/all', (c) => {
             let chat_size = 0;
             let date_last_chat = 0;
 
-            if (Array.isArray(group.chats)) {
-                // Older group files can store numeric chat IDs.
-                const chatIds = new Set(group.chats.map((id) => (typeof id === 'number' ? String(id) : id)));
-                for (const chat of chats) {
-                    if (chatIds.has(path.parse(chat).name)) {
-                        const chatStat = fs.statSync(path.join(directories.groupChats, chat));
-                        chat_size += chatStat.size;
-                        date_last_chat = Math.max(date_last_chat, chatStat.mtimeMs);
-                    }
+            const chatIds = new Set(groupChatIds(group).map(String));
+            for (const chat of chats) {
+                if (chatIds.has(path.parse(chat).name)) {
+                    const chatStat = fs.statSync(path.join(directories.groupChats, chat));
+                    chat_size += chatStat.size;
+                    date_last_chat = Math.max(date_last_chat, chatStat.mtimeMs);
                 }
             }
 
@@ -237,8 +241,8 @@ router.post('/delete', validateFileName('id'), async (c) => {
         // Delete group chats
         const group: GroupFile = JSON.parse(fs.readFileSync(pathToGroup, 'utf8'));
 
-        if (group && Array.isArray(group.chats)) {
-            for (const chat of group.chats) {
+        if (group) {
+            for (const chat of groupChatIds(group)) {
                 console.info('Deleting group chat', chat);
                 const pathToFile = path.join(directories.groupChats, sanitize(`${chat}.jsonl`));
 

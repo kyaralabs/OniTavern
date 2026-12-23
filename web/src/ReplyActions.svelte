@@ -11,6 +11,7 @@
         'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 data-highlighted:bg-ink/8 data-disabled:cursor-default data-disabled:opacity-50';
     let {
         disabled,
+        members,
         canContinue,
         hasDraft,
         replace,
@@ -18,10 +19,11 @@
         attach,
     }: {
         disabled: boolean;
+        members?: { name: string; avatar: string }[];
         canContinue: boolean;
         hasDraft: boolean;
         replace: string | undefined;
-        generate: (type: GenerationType) => void;
+        generate: (type: GenerationType, avatar?: string) => void;
         attach: () => void;
     } = $props();
 </script>
@@ -81,6 +83,19 @@
                 <UserRoundPen size={17} />
                 <span>Impersonate<small>{hasDraft ? 'Clear your draft first' : 'Draft a reply as you'}</small></span>
             </DropdownMenu.Item>
+            {#if members}
+                <DropdownMenu.Separator class="my-1 border-b border-edge" />
+                <div class="px-3 py-1 text-xs text-soft">Ask a member to reply</div>
+                {#each members as member (member.avatar)}
+                    <DropdownMenu.Item
+                        class={item}
+                        aria-label={'Ask ' + member.name}
+                        onSelect={() => generate('normal', member.avatar)}
+                    >
+                        <span class="truncate">{member.name}</span>
+                    </DropdownMenu.Item>
+                {/each}
+            {/if}
         </DropdownMenu.Content>
     </DropdownMenu.Portal>
 </DropdownMenu.Root>

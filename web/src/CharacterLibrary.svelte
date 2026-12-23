@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Users from '@lucide/svelte/icons/users';
     import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
     import FileUp from '@lucide/svelte/icons/file-up';
     import Pencil from '@lucide/svelte/icons/pencil';
@@ -27,12 +28,14 @@
         edit,
         showImport,
         showPersonas,
+        showGroups,
         busy,
     }: {
         connection: Connection;
         current?: string;
         edit: (card: Character | null) => void;
         showImport: () => void;
+        showGroups: () => void;
         showPersonas: () => void;
         openChat: (avatar: string, file?: string) => void;
         busy: boolean;
@@ -131,20 +134,29 @@
 </script>
 
 <div class="flex h-full flex-col gap-2">
-    <button
-        class="flex min-h-12 items-center gap-3 rounded-xl border border-edge px-3 text-left hover:bg-ink/5"
-        aria-label="Your personas"
-        onclick={showPersonas}
-        disabled={busy || !!pending || !connection.ready}
-    >
-        <Portrait
-            src={portrait(connection.userAvatar, true)}
-            name={string(connection.settings?.username)}
-            size="size-7"
-        />
-        <span class="shrink-0 font-medium">Your personas</span>
-        <span class="ml-auto truncate text-sm text-soft">{string(connection.settings?.username)}</span>
-    </button>
+    <div class="flex gap-2">
+        <button
+            class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-edge px-3 text-left hover:bg-ink/5"
+            aria-label="Your personas"
+            onclick={showPersonas}
+            disabled={busy || !!pending || !connection.ready}
+        >
+            <Portrait
+                src={portrait(connection.userAvatar, true)}
+                name={string(connection.settings?.username)}
+                size="size-7"
+            />
+            <span class="truncate font-medium">Your personas</span>
+            <span class="ml-auto truncate text-sm text-soft">{string(connection.settings?.username)}</span>
+        </button>
+        <button
+            class="flex min-h-12 shrink-0 items-center gap-2 rounded-xl border border-edge px-3 font-medium hover:bg-ink/5"
+            onclick={showGroups}
+            disabled={busy || !!pending || !connection.ready}
+        >
+            <Users size={18} /> Groups
+        </button>
+    </div>
     <div class="flex items-center gap-1">
         <label class="relative min-w-0 grow">
             <Search class="absolute top-1/2 left-3 -translate-y-1/2 text-soft" size={17} />

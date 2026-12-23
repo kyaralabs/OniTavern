@@ -18,7 +18,11 @@
         drawer?: boolean;
         search?: boolean;
         revision: number;
-        actions: { openChat: (avatar: string) => void; showOptions: (target: Target) => void };
+        actions: {
+            openGroup: (id: string) => void;
+            openChat: (avatar: string) => void;
+            showOptions: (target: Target) => void;
+        };
     } = $props();
 
     const batch = 20;
@@ -28,12 +32,12 @@
     let query = $state('');
     let scoped = $state<boolean>();
     const currentLink = $derived(current && chatLink(current));
-    const avatar = $derived((scoped ?? search) && current?.avatar);
+    const within = $derived((scoped ?? search) && current);
     const chats = $derived.by(() => {
         void load;
         void revision;
         const signal = getAbortSignal();
-        if (avatar) return searchChats(avatar, query, signal);
+        if (within) return searchChats(within.avatar ?? '', query, signal, within.group);
         if (query) return searchAllChats(query, signal);
         return recentChats(limit + (current ? 2 : 1), signal);
     });
@@ -45,14 +49,14 @@
     }
 </script>
 
-{#snippet start(avatar: string)}
+{#snippet start(avatar?: string, group?: string)}
     <button
         class="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent/12 px-2 text-sm font-medium text-accent hover:bg-accent/20 sm:min-h-10"
-        aria-label={'New chat with ' + ownerName(avatar)}
-        onclick={() => actions.openChat(avatar)}
+        aria-label={'New chat with ' + ownerName(avatar, group)}
+        onclick={() => (group ? actions.openGroup(group) : actions.openChat(avatar!))}
     >
         <MessageSquarePlus size={18} class="shrink-0" />
-        <span class="truncate">{current ? 'New chat' : 'New chat with ' + ownerName(avatar)}</span>
+        <span class="truncate">{current ? 'New chat' : 'New chat with ' + ownerName(avatar, group)}</span>
     </button>
 {/snippet}
 
@@ -65,6 +69,7 @@
             aria-label={active ? 'Resume current chat' : undefined}
             class="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 text-left focus-visible:bg-ink/8"
         >
+            {#if item.group}<span class="sr-only">Group chat</span>{/if}
             <Portrait
                 src={item.avatar ? portrait(item.avatar) : undefined}
                 {name}
@@ -111,9 +116,7 @@
 
 {#if current}
     {@render row(current, true)}
-{/if}
-{#if current?.avatar}
-    {@render start(current.avatar)}
+    {@render start(current.avatar, current.group)}
 {/if}
 {#if drawer}
     <form
@@ -121,7 +124,7 @@
         role="search"
         onsubmit={(event) => {
             event.preventDefault();
-            filter(!!avatar);
+            filter(!!within);
         }}
     >
         <button
@@ -133,21 +136,21 @@
         <input
             type="search"
             class="h-11 min-w-0 flex-1 pr-3 text-base placeholder:text-soft focus-visible:outline-none! sm:text-sm"
-            aria-label={avatar ? 'Search by title or message' : 'Search by title, character or preview'}
-            placeholder={avatar ? 'Title or message' : current ? 'Search other chats' : 'Search chats'}
+            aria-label={within ? 'Search by title or message' : 'Search by title, character or preview'}
+            placeholder={within ? 'Title or message' : current ? 'Search other chats' : 'Search chats'}
             bind:value={text}
             oninput={(event) => {
                 if (!event.currentTarget.value) query = '';
             }}
         />
     </form>
-    {#if current?.avatar}
+    {#if current}
         {const tab =
             'min-h-11 rounded-lg px-2.5 text-sm font-medium text-soft hover:bg-ink/6 aria-pressed:bg-accent/12 aria-pressed:text-accent sm:min-h-10'}
         <div class="mb-2 flex gap-1">
-            <button class={[tab, 'shrink-0']} aria-pressed={!avatar} onclick={() => filter(false)}>All chats</button>
-            <button class={[tab, 'truncate']} aria-pressed={!!avatar} onclick={() => filter(true)}>
-                With {ownerName(current.avatar)}
+            <button class={[tab, 'shrink-0']} aria-pressed={!within} onclick={() => filter(false)}>All chats</button>
+            <button class={[tab, 'truncate']} aria-pressed={!!within} onclick={() => filter(true)}>
+                With {ownerName(current.avatar, current.group)}
             </button>
         </div>
     {/if}
