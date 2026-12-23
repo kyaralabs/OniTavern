@@ -1,0 +1,25 @@
+[
+    {
+        "dialogue": "Ivy with Vela",
+        "body": {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting.\n\nIvy is a cartographer's apprentice from the mainland, curious and polite.\n\nVela is a cartographer who maps the coast from a small boat.\n\n[Vela's personality: curious, precise]\n\nIvy: Style: short sentences,  no lists. alpha\n\n[Start a new chat with Vela]\n\nDefault note: keep the tone quiet.\n\nVela: Hold the lantern still, Ivy. I am measuring.\n\nScene rules for Vela on 2025-03-14: no magic. Mood: .\n\nIvy: Is the chart ready?\n\n[Reply as Vela only. ]\n\nVela: *"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.4,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "stop": [
+                "\nWren:"
+            ],
+            "metadata": {
+                "speaker": "Vela",
+                "listener": "Ivy"
+            }
+        }
+    }
+]

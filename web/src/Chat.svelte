@@ -10,7 +10,6 @@
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
     import { cardNames, editedCards, getCharacter } from './characters.ts';
-    import { providers } from './providers.ts';
     import type { Connection } from './connection.svelte.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { PreparedChat } from './generation.ts';
@@ -51,7 +50,9 @@
             connection.generating = false;
         };
     });
-    const blocked = $derived(connection.testing || !!chat.pending || !!chat.saveError || checking);
+    const blocked = $derived(
+        connection.testing || connection.savingKey || !!chat.pending || !!chat.saveError || checking,
+    );
     const swipeable = $derived(
         chat.metadata &&
             last &&
@@ -83,9 +84,18 @@
 
     function generate(prepared: PreparedChat | string, type: GenerationType, forced?: string) {
         if (blocked || typeof prepared === 'string') return;
+        connection.checkError = '';
         list.latest();
         chat.generate(prepared, type, forced);
     }
+
+    const connectionIssue = $derived.by(() => {
+        if (connection.stale) return 'Settings changed in another tab. Reload settings in AI.';
+        if (!connection.ready) return 'Could not load settings. Open AI to retry.';
+        if (connection.dirty) return 'Save your connection in AI to send messages.';
+        if (!connection.active) return connection.problem || 'Set up a connection in AI to send messages.';
+        return connection.modelProblem;
+    });
 
     const available = $derived.by(() => {
         const { avatar, file } = target;
@@ -93,14 +103,10 @@
         if ((!avatar && !target.group) || !metadata) return 'This chat is read-only here.';
         if (chat.unsupportedMessages)
             return 'Use the current interface for chats with audio, video, summaries or tool calls.';
-        if (connection.stale) return 'Settings changed in another tab. Reload settings in AI.';
         if (connection.loading) return 'Loading settings…';
-        const settings = connection.settings;
-        if (!settings) return 'Could not load settings.';
         if (connection.pending) return 'Saving settings…';
-        if (connection.dirty) return 'Save your connection in AI to send messages.';
-        if (!connection.active) return connection.problem || 'Set up a connection in AI to send messages.';
-        if (connection.modelProblem) return connection.modelProblem;
+        const settings = connection.settings;
+        if (!settings || connectionIssue) return connectionIssue;
         const models = connection.models;
         if (target.group) {
             editedGroups.get(target.group);
@@ -210,19 +216,6 @@
 </MessageList>
 
 <footer class="max-h-[55dvh] shrink-0 overflow-y-auto border-t border-edge bg-glass px-2.5 py-2 text-[13px] sm:px-3.5">
-    <button class="mb-1 flex min-h-7 max-w-full items-center gap-1 px-1 text-soft hover:text-accent" onclick={openAI}>
-        {#if connection.active && connection.source}
-            <span class="truncate">
-                {providers[connection.source]} ·
-                {connection.baseline.model === 'OR_Website'
-                    ? 'Website setting'
-                    : connection.baseline.model || 'Server default'}
-            </span>
-        {:else}
-            Connect AI
-        {/if}
-        <ChevronRight class="shrink-0" size={14} />
-    </button>
     {#if chat.error}
         <p role="alert" class="pt-2 wrap-anywhere text-accent">{chat.error}</p>
     {/if}
@@ -264,6 +257,17 @@
                     {reload ? 'Reload settings and retry' : 'Retry persona'}
                 </button>
             </div>
+        {:else if prepared === connectionIssue || (typeof prepared !== 'string' && connection.notice)}
+            <button
+                type="button"
+                class="flex min-h-11 w-full items-center justify-between gap-2 px-1 text-left text-accent"
+                onclick={openAI}
+            >
+                {connectionIssue || connection.notice}
+                <ChevronRight class="shrink-0" size={16} />
+            </button>
+        {:else if connection.loading || connection.pending}
+            <p class="px-1 text-soft" role="status">{connection.loading ? 'Loading settings…' : 'Saving settings…'}</p>
         {:else if typeof prepared === 'string'}
             <div class="flex flex-wrap items-center justify-between gap-x-2 px-1 text-soft">
                 <span class="min-w-0 wrap-anywhere" role="status">{prepared}</span>

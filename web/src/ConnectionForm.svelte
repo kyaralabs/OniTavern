@@ -7,7 +7,12 @@
     import Plug from '@lucide/svelte/icons/plug';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Save from '@lucide/svelte/icons/save';
-    import { getReasoningEffort, modelControls, proxySupportedSources } from '#shared/generation-parameters.js';
+    import {
+        getReasoningEffort,
+        modelControls,
+        proxySupportedSources,
+        textCompletionModels,
+    } from '#shared/generation-parameters.js';
     import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.js';
     import { temperatureMaximum } from '#shared/model-limits.js';
     import type { Connection } from './connection.svelte.ts';
@@ -15,6 +20,10 @@
     import { providers } from './providers.ts';
     import { canCheck } from './provider-status.ts';
     import ProviderPicker from './ProviderPicker.svelte';
+    import ProviderSetup from './ProviderSetup.svelte';
+    import ProviderRouting from './ProviderRouting.svelte';
+    import ProviderBilling from './ProviderBilling.svelte';
+    import RequestOptions from './RequestOptions.svelte';
     import ProxySettings from './ProxySettings.svelte';
 
     let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
@@ -22,19 +31,32 @@
     let picker = $state<'provider' | 'model'>();
     const draft = $derived(connection.draft);
     const source = $derived(draft.source);
+    const options = $derived(draft.options);
+    const serviceAccount = $derived(source === 'vertexai' && options.vertexai_auth_mode === 'full');
     const name = $derived(providers[source]);
     const proxy = $derived(proxySupportedSources.includes(source));
-    const model = $derived(draft.model === OPENROUTER_WEBSITE ? 'Website setting' : draft.model);
+    const model = $derived(
+        draft.model === OPENROUTER_WEBSITE
+            ? 'Website setting'
+            : draft.model || (source === 'azure_openai' ? options.azure_deployment_name : ''),
+    );
     const changed = $derived(connection.source !== source);
     const writing = $derived(
-        connection.active && !connection.modelProblem && !(editing ?? (connection.dirty && !connection.writingChanged)),
+        connection.active &&
+            !connection.modelProblem &&
+            !(editing ?? (!!connection.notice || (connection.dirty && !connection.writingChanged))),
     );
     const settings = $derived(completionSettings(connection.settings ?? {}, connection.models).settings);
     const controls = $derived(
         modelControls(source, draft.model, getReasoningEffort(settings, draft.model, connection.models ?? [])),
     );
     const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
-    const busy = $derived(!!connection.pending || !!connection.checking);
+    const busy = $derived(!!connection.pending || !!connection.checking || connection.savingKey);
+
+    function check(test = false) {
+        editing = true;
+        void connection.check(test);
+    }
 </script>
 
 {#snippet choice(label: string, value: string, show: () => void)}
@@ -60,6 +82,10 @@
     <ProviderPicker {connection} kind={picker} close={() => (picker = undefined)} />
 {:else}
     <form
+        oninput={() => {
+            // Saving the first key can enable Writing. Keep the setup fields and result in view.
+            if (!writing) editing = true;
+        }}
         onsubmit={(event) => {
             event.preventDefault();
             if (busy || (!connection.dirty && !changed && !connection.migrated)) return;
@@ -144,6 +170,7 @@
                     source === 'custom' ? 'Custom (OpenAI-compatible)' : name,
                     () => (picker = 'provider'),
                 )}
+                <ProviderSetup {connection} />
                 {#if source === 'custom'}
                     <label class="block font-medium">
                         Base URL
@@ -180,56 +207,72 @@
                     <p class="text-[13px] text-soft">
                         Any saved Custom key and extra parameters will apply to this server.
                     </p>
-                {:else if source === 'azure_openai'}
-                    <p class="wrap-anywhere">Deployment model · {model || 'Check connection to detect'}</p>
-                {:else if connection.choices.choices.length}
-                    {@render choice('Model', model || 'Choose a model', () => (picker = 'model'))}
-                {:else}
-                    <p class="text-sm text-soft">Check the saved connection to get available models.</p>
+                {:else if source !== 'azure_openai'}
+                    {#if connection.choices.choices.length}
+                        {@render choice('Model', model || 'Choose a model', () => (picker = 'model'))}
+                    {:else}
+                        <p class="text-sm text-soft">Check the saved connection to get available models.</p>
+                    {/if}
                 {/if}
-                {#if source !== 'custom'}
+                {#if source !== 'custom' && !serviceAccount}
                     <p class="text-[13px] text-soft">
                         {#if proxy && draft.proxy.url}
                             Proxy · <span class="wrap-anywhere">{draft.proxy.url}</span>
-                        {:else if !connection.hasAccess(source, draft.proxy.url)}
+                        {:else if !connection.hasAccess(draft)}
                             Add your {name} key in the current interface.
                         {:else}
-                            {source === 'pollinations' && settings.pollinations_endpoint === 'anonymous'
+                            {source === 'pollinations' && options.pollinations_endpoint === 'anonymous'
                                 ? 'No key needed.'
                                 : 'Uses your saved key.'}
                         {/if}
                     </p>
                 {/if}
-                {#if proxy || canCheck(source)}
-                    <details
-                        class="group rounded-xl border border-edge"
-                        open={proxy && (connection.problem.includes('proxy') || connection.error.includes('proxy'))}
-                    >
-                        <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
-                            Advanced <ChevronDown size={16} class="group-open:rotate-180" />
-                        </summary>
-                        <div class="space-y-3 border-t border-edge p-3 text-sm">
-                            {#if canCheck(source) && source !== 'azure_openai'}
-                                <label class="flex min-h-10 items-center gap-2">
-                                    <input type="checkbox" bind:checked={draft.auto} />Check on startup
+                <details
+                    class="group rounded-xl border border-edge"
+                    open={proxy && (connection.problem.includes('proxy') || connection.error.includes('proxy'))}
+                >
+                    <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
+                        Advanced <ChevronDown size={16} class="group-open:rotate-180" />
+                    </summary>
+                    <div class="space-y-3 border-t border-edge p-3 text-sm">
+                        {#if canCheck(source) && source !== 'azure_openai'}
+                            <label class="flex min-h-10 items-center gap-2">
+                                <input type="checkbox" bind:checked={draft.auto} />Check on startup
+                            </label>
+                        {/if}
+                        {#if source === 'openai'}
+                            <label class="flex min-h-10 items-center gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={draft.external}
+                                    onchange={(event) => {
+                                        draft.external = event.currentTarget.checked;
+                                        draft.model = connection.choices.id;
+                                    }}
+                                />Show external models
+                            </label>
+                            {#if !textCompletionModels.includes(draft.model)}
+                                <label class="block">
+                                    Reply limit parameter
+                                    <select class="field" bind:value={options.openai_token_limit_parameter}>
+                                        <option value="auto">Automatic</option>
+                                        <option value="max_tokens">max_tokens</option>
+                                        <option value="max_completion_tokens">max_completion_tokens</option>
+                                    </select>
                                 </label>
                             {/if}
-                            {#if source === 'openai'}
-                                <label class="flex min-h-10 items-center gap-2">
-                                    <input
-                                        type="checkbox"
-                                        checked={draft.external}
-                                        onchange={(event) => {
-                                            draft.external = event.currentTarget.checked;
-                                            draft.model = connection.choices.id;
-                                        }}
-                                    />Show external models
-                                </label>
-                            {/if}
-                            {#if proxy}<ProxySettings {connection} />{/if}
-                        </div>
-                    </details>
-                {/if}
+                            <label class="flex min-h-10 items-center gap-2">
+                                <input type="checkbox" bind:checked={options.bypass_status_check} />Continue if the
+                                model list is unavailable
+                            </label>
+                        {:else if source === 'openrouter' || source === 'nanogpt'}
+                            <ProviderRouting {connection} />
+                        {/if}
+                        {#if proxy}<ProxySettings {connection} />{/if}
+                        <RequestOptions {connection} />
+                        {#key source}<ProviderBilling {source} />{/key}
+                    </div>
+                </details>
                 {#if changed || connection.dirty}
                     <p class="text-[13px] text-soft">Saving changes the connection on both pages.</p>
                 {/if}
@@ -265,7 +308,7 @@
         {#if !writing && !connection.stale && !busy && !changed && !connection.dirty && connection.active}
             <div class="mt-2 flex flex-wrap gap-2">
                 {#if canCheck(source)}
-                    <button type="button" class="primary grow" onclick={() => connection.check()}>
+                    <button type="button" class="primary grow" onclick={() => check()}>
                         <RefreshCw size={16} />{connection.data ? 'Refresh models' : 'Check connection'}
                     </button>
                 {/if}
@@ -273,7 +316,7 @@
                     type="button"
                     class="chat-option w-auto grow justify-center border border-edge"
                     disabled={connection.generating || !!connection.modelProblem}
-                    onclick={() => connection.check(true)}
+                    onclick={() => check(true)}
                 >
                     <Plug size={16} />Send test
                 </button>
@@ -289,7 +332,9 @@
         {#if !connection.dirty && connection.modelProblem}
             <p role="status" class="my-2 text-sm">{connection.modelProblem}</p>
         {/if}
-        {#if connection.status}
+        {#if connection.checkError}
+            <p role="status" class="my-2 text-sm text-accent">{connection.checkError}</p>
+        {:else if connection.status}
             <p role="status" class="my-2 text-sm">{connection.status}</p>
         {:else if connection.saved && !connection.dirty}
             <p role="status" class="mt-3 flex items-center justify-center gap-1.5">

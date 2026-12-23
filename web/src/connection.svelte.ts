@@ -3,16 +3,18 @@ import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
+import type { Reply } from '../../shared/contracts/responses.ts';
 import { api } from './api.ts';
 import { canCheck, checkConnection, type ProviderModel } from './provider-status.ts';
 import {
     connectionProblem,
+    endpointChanged,
     keyName,
     providerDraft,
     saveProvider,
     savedSource,
     selection,
-    validAddress,
+    type ProviderDraft,
     type Source,
 } from './providers.ts';
 
@@ -20,10 +22,12 @@ export class Connection {
     #writer = createSettingsWriter(localStorage, navigator.locks);
     #settings = $state.raw<Settings>();
     #original = $derived(this.#settings?.oai_settings ?? this.#settings);
-    #keys = $state.raw<string[]>();
+    keys = $state.raw<Reply<'POST /api/secrets/read'>>();
+    savingKey = $state(false);
     draft = $state(providerDraft({}));
     approved = $state('');
     status = $state('');
+    checkError = $state('');
     checking = $state.raw<AbortController>();
     testing = $state(false);
     generating = $state(false);
@@ -60,13 +64,8 @@ export class Connection {
     baseline = $derived(providerDraft(this.#settings ?? {}));
     dirty = $derived(this.ready && (JSON.stringify(this.draft) !== JSON.stringify(this.baseline) || !!this.approved));
     problem = $derived(this.#settings ? connectionProblem(this.#settings) : '');
-    active = $derived(!!this.source && !this.problem && this.hasAccess(this.baseline.source));
-    endpointChanged = $derived(
-        this.draft.source !== this.baseline.source ||
-            this.draft.url.trim() !== this.baseline.url ||
-            this.draft.proxy.url !== this.baseline.proxy.url ||
-            this.draft.proxy.password !== this.baseline.proxy.password,
-    );
+    active = $derived(!!this.source && !this.problem && this.hasAccess(this.baseline));
+    endpointChanged = $derived(endpointChanged(this.draft, this.baseline));
     choices = $derived.by(() => {
         const { source, model, sort, group, external } = this.draft;
         return selection(
@@ -77,6 +76,7 @@ export class Connection {
                 sort_models: sort,
                 group_models: group,
                 show_external_models: external,
+                vertexai_auth_mode: this.draft.options.vertexai_auth_mode,
             },
             source,
             model,
@@ -89,20 +89,45 @@ export class Connection {
             : null,
     );
     models = $derived(this.#live?.models ?? null);
-    // Discarding a suggested replacement must not make an unavailable model usable again.
-    modelProblem = $derived(
-        this.#live && this.source !== 'custom' && (!this.#live.id || this.#live.id !== this.baseline.model)
-            ? 'The saved model is unavailable. Refresh the list or choose a model in AI and save.'
-            : '',
+    modelProblem = $derived.by(() => {
+        if (!this.active || this.source === 'custom') return '';
+        // Azure routes by deployment name. Model detection is optional and billable.
+        if (!this.baseline.model)
+            return this.source === 'azure_openai' ? '' : 'Check the connection in AI to get a model.';
+        if (this.#live && this.#live.id !== this.baseline.model)
+            return 'The saved model is unavailable. Refresh the list or choose a model in AI and save.';
+        return '';
+    });
+    notice = $derived(
+        this.checkError
+            ? 'Connection check failed. Review in AI.'
+            : this.source === 'azure_openai' && !this.baseline.model
+              ? 'Azure model not detected. Check in AI.'
+              : '',
     );
 
-    hasAccess(source: Source, proxy = this.baseline.proxy.url) {
-        const key = keyName(source, this.#settings ?? {});
+    hasAccess(draft: ProviderDraft) {
+        const key = keyName(draft);
         return (
             !key ||
-            !!this.#keys?.includes(key) ||
-            (key !== 'vertexai_service_account_json' && proxySupportedSources.includes(source) && !!proxy)
+            !!this.keys?.[key]?.some((entry) => entry.active) ||
+            (key !== 'vertexai_service_account_json' &&
+                proxySupportedSources.includes(draft.source) &&
+                !!draft.proxy.url)
         );
+    }
+
+    async changeKey(key: string, write: () => Promise<unknown>) {
+        this.savingKey = true;
+        this.cancel();
+        try {
+            await write();
+            if (key === keyName(this.baseline)) this.data = null;
+            if (this.keys) this.keys = { ...this.keys, [key]: null };
+            this.keys = await api('POST /api/secrets/read', {});
+        } finally {
+            this.savingKey = false;
+        }
     }
 
     reset(source?: Source) {
@@ -135,16 +160,14 @@ export class Connection {
         this.error = '';
         this.cancel();
         try {
-            const keys = api('POST /api/secrets/read', {})
-                .then((state) => Object.keys(state).filter((key) => state[key]?.some((entry) => entry.active)))
-                .catch(() => undefined);
+            const keys = api('POST /api/secrets/read', {}).catch(() => undefined);
             const { settings, changed } = await this.#writer.read(async () => {
                 const response = await api('POST /api/settings/get', {});
                 const loaded = readSettings(response);
                 this.worldNames = response.world_names;
                 return { settings: settingsSchema.parse(loaded.settings), changed: loaded.changed };
             });
-            this.#keys = await keys;
+            this.keys = await keys;
             this.#settings = settings;
             this.data = null;
             this.reset();
@@ -171,6 +194,7 @@ export class Connection {
         this.checking = undefined;
         this.testing = false;
         this.status = '';
+        this.checkError = '';
     }
 
     async check(test = false) {
@@ -190,6 +214,7 @@ export class Connection {
         this.checking = controller;
         this.testing = test;
         this.status = '';
+        this.checkError = '';
         try {
             if (test) {
                 const { testReply } = await import('./generation.ts');
@@ -209,7 +234,7 @@ export class Connection {
             }
         } catch (error) {
             if (!signal.aborted)
-                this.status =
+                this.checkError =
                     error instanceof Error && error.message.startsWith('Custom headers')
                         ? error.message
                         : 'Could not connect. Check the provider settings and key.';
@@ -225,7 +250,6 @@ export class Connection {
         if (!this.#settings || this.stale || this.pending || this.loading) return;
         this.error = '';
         this.saved = '';
-        const { source, url, proxy } = this.draft;
         if (
             this.writingChanged &&
             (!Number.isInteger(this.draft.limit) ||
@@ -236,15 +260,9 @@ export class Connection {
             this.error = 'Enter a reply limit between 1 and 128,000 tokens and a valid creativity value.';
             return;
         }
-        if (source === 'custom' && !validAddress(url.trim())) {
-            this.error = 'Enter a base URL starting with http:// or https://.';
-            return;
-        }
         const next = saveProvider(this.#settings, $state.snapshot(this.draft), this.approved);
-        if (proxySupportedSources.includes(source) && proxy.url && connectionProblem(next)) {
-            this.error = connectionProblem(next);
-            return;
-        }
+        this.error = connectionProblem(next);
+        if (this.error) return;
         this.cancel();
         this.pending = this.#write(next, writing ? 'writing' : 'connection');
     }

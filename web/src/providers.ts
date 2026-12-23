@@ -3,6 +3,7 @@ import { default_settings as defaults, proxySupportedSources } from '#shared/gen
 import { getStringHash } from '#shared/strings.js';
 import { proxyPreset, type Settings, type ProxyPreset } from '../../shared/contracts/settings.ts';
 import { fields, string } from './fields.ts';
+import { requestOptions, saveRequestOptions } from './request-options.ts';
 
 export const providers = {
     openai: 'OpenAI',
@@ -41,10 +42,9 @@ export function savedSource(settings: Settings) {
     return source === 'palm' ? 'makersuite' : isSource(source) ? source : undefined;
 }
 
-export function keyName(source: Source, settings: Settings) {
-    const saved = settings.oai_settings ?? settings;
-    if (source === 'vertexai' && saved.vertexai_auth_mode === 'full') return 'vertexai_service_account_json';
-    if (source === 'pollinations' && saved.pollinations_endpoint === 'anonymous') return '';
+export function keyName({ source, options }: ProviderDraft) {
+    if (source === 'vertexai' && options.vertexai_auth_mode === 'full') return 'vertexai_service_account_json';
+    if (source === 'pollinations' && options.pollinations_endpoint === 'anonymous') return '';
     if (source === 'custom') return '';
     return 'api_key_' + source;
 }
@@ -112,6 +112,28 @@ export function providerDraft(settings: Settings, source: Source = savedSource(s
         source,
         model,
         url: saved.custom_url ?? '',
+        request: requestOptions(settings, source),
+        options: {
+            openai_token_limit_parameter: saved.openai_token_limit_parameter ?? defaults.openai_token_limit_parameter,
+            bypass_status_check: saved.bypass_status_check ?? defaults.bypass_status_check,
+            azure_base_url: saved.azure_base_url ?? '',
+            azure_deployment_name: saved.azure_deployment_name ?? '',
+            azure_api_version: saved.azure_api_version ?? defaults.azure_api_version,
+            workers_ai_account_id: String(saved.workers_ai_account_id ?? ''),
+            vertexai_auth_mode: saved.vertexai_auth_mode ?? defaults.vertexai_auth_mode,
+            vertexai_region: saved.vertexai_region ?? defaults.vertexai_region,
+            vertexai_express_project_id: saved.vertexai_express_project_id ?? '',
+            pollinations_endpoint: saved.pollinations_endpoint || defaults.pollinations_endpoint,
+            siliconflow_endpoint: saved.siliconflow_endpoint || defaults.siliconflow_endpoint,
+            minimax_endpoint: saved.minimax_endpoint || defaults.minimax_endpoint,
+            zai_endpoint: saved.zai_endpoint || defaults.zai_endpoint,
+            openrouter_allow_fallbacks: saved.openrouter_allow_fallbacks ?? defaults.openrouter_allow_fallbacks,
+            openrouter_use_fallback: saved.openrouter_use_fallback ?? defaults.openrouter_use_fallback,
+            openrouter_providers: [...(saved.openrouter_providers ?? [])],
+            openrouter_quantizations: [...(saved.openrouter_quantizations ?? [])],
+            nanogpt_provider: saved.nanogpt_provider ?? '',
+            nanogpt_payg_override: saved.nanogpt_payg_override ?? defaults.nanogpt_payg_override,
+        },
         limit: Number(saved.openai_max_tokens ?? defaults.openai_max_tokens),
         temperature: Number(saved.temp_openai ?? defaults.temp_openai),
         stream: Boolean(saved.stream_openai ?? defaults.stream_openai),
@@ -126,6 +148,31 @@ export function providerDraft(settings: Settings, source: Source = savedSource(s
     };
 }
 export type ProviderDraft = ReturnType<typeof providerDraft>;
+
+export function deploymentChanged(a: ProviderDraft, b: ProviderDraft) {
+    return (
+        a.options.azure_base_url.trim() !== b.options.azure_base_url ||
+        a.options.azure_deployment_name.trim() !== b.options.azure_deployment_name
+    );
+}
+
+export function endpointChanged(a: ProviderDraft, b: ProviderDraft) {
+    if (a.source !== b.source || a.proxy.url !== b.proxy.url || a.proxy.password !== b.proxy.password) return true;
+    switch (a.source) {
+        case 'custom':
+            return a.url.trim() !== b.url || a.request.include_headers !== b.request.include_headers;
+        case 'azure_openai':
+            return deploymentChanged(a, b) || a.options.azure_api_version !== b.options.azure_api_version;
+        case 'workers_ai':
+            return a.options.workers_ai_account_id !== b.options.workers_ai_account_id;
+        case 'pollinations':
+            return a.options.pollinations_endpoint !== b.options.pollinations_endpoint;
+        case 'siliconflow':
+            return a.options.siliconflow_endpoint !== b.options.siliconflow_endpoint;
+        default:
+            return false;
+    }
+}
 
 export function resolveProvider(settings: Settings): Record<string, unknown> {
     const saved = settings.oai_settings ?? settings;
@@ -146,13 +193,14 @@ export function connectionProblem(settings: Settings) {
     if (settings.main_api !== 'openai' || !source) return 'Choose a connection in AI.';
     const saved = settings.oai_settings ?? settings;
     if (source === 'custom' && !validAddress(saved.custom_url ?? '')) return 'Enter a valid base URL in AI.';
-    if (
-        source === 'azure_openai' &&
-        (!validAddress(string(saved.azure_base_url)) || !string(saved.azure_deployment_name))
-    )
-        return 'Set up the Azure deployment in the current interface.';
+    if (source === 'azure_openai') {
+        if (!validAddress(saved.azure_base_url ?? '') || !saved.azure_deployment_name?.trim())
+            return 'Enter a valid Azure URL and deployment name in AI.';
+        if (!(saved.azure_api_version ?? defaults.azure_api_version).trim())
+            return 'Enter the Azure API version in AI.';
+    }
     if (source === 'workers_ai' && !String(saved.workers_ai_account_id ?? '').trim())
-        return 'Set up your Cloudflare account ID in the current interface.';
+        return 'Enter your Cloudflare account ID in AI.';
     if (proxySupportedSources.includes(source)) {
         const { url } = selectedProxy(settings);
         if (url && !validAddress(url)) return 'Enter a valid proxy URL in AI.';
@@ -176,9 +224,17 @@ export function saveProvider(settings: Settings, draft: ProviderDraft, approved:
     next.main_api = 'openai';
     saved.chat_completion_source = source;
     const original = providerDraft(settings);
+    for (const key of Object.keys(draft.options) as (keyof ProviderDraft['options'])[]) {
+        const value = draft.options[key];
+        if (JSON.stringify(value) !== JSON.stringify(original.options[key])) {
+            Object.assign(saved, { [key]: typeof value === 'string' ? value.trim() : value });
+        }
+    }
+    saveRequestOptions(next, source, draft.request);
     const switching = source !== savedSource(settings);
     const externalChanged = source === 'openai' && draft.external !== original.external;
     if (switching || model !== original.model || externalChanged) saved[modelSetting(source)] = model;
+    if (source === 'azure_openai' && deploymentChanged(draft, original)) saved.azure_openai_model = '';
     if (source === 'custom' && (switching || draft.url !== original.url)) saved.custom_url = draft.url.trim();
     if (externalChanged) saved.show_external_models = draft.external;
     if (draft.auto !== !!next.power_user?.auto_connect)

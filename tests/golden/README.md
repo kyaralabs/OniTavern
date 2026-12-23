@@ -18,6 +18,7 @@ A separate test sends a text file and an image together, checks the provider req
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `plain-chat`                           | Default prompts, no persona, no author's note                                                                       |
 | `openai-proxy`                         | A saved proxy, the OpenAI model in `{{model}}`, reasoning effort and the completion token limit                     |
+| `custom-request`                       | Single-message mode, macros in a custom header and body, a temperature override and excluded fields                 |
 | `character-system-prompt-and-examples` | Character system prompt, post-history instructions, example messages, depth prompt, custom prompts                  |
 | `world-info-positions-and-depths`      | Keyword, regex and constant entries at every position and at several depths and roles; a disabled entry stays out   |
 | `authors-note-and-chat-history`        | Author's note at depth, chat lore, variables, swipes, reasoning, a tool call, a hidden message, a prompt-only regex |

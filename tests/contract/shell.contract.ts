@@ -151,11 +151,46 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/secrets/write')
+            request.json = { key: 'vertexai_service_account_json', value: 'sample', label: 'Preview' };
+        if (route === 'POST /api/secrets/delete') {
+            const key = 'vertexai_service_account_json';
+            await visitor.same({ path: '/api/secrets/write', json: { key, value: 'sample' } }, 200);
+            request.json = { key };
+        }
+        if (route === 'POST /api/openrouter/credits' || route === 'POST /api/nanogpt/credits') {
+            const key = 'api_key_' + path.split('/')[2];
+            await visitor.same({ path: '/api/secrets/write', json: { key, value: 'sample' } }, 200);
+            servers.pair.answerOutbound(
+                provider({
+                    'GET /api/v1/credits': [200, { data: { total_credits: 10, total_usage: 1 } }],
+                    'POST /api/check-balance': [200, { usd_balance: 9, nano_balance: 0 }],
+                    'GET /api/subscription/v1/usage': [200, { active: true, weeklyInputTokens: { used: 50 } }],
+                }),
+            );
+        }
         if (route === 'POST /api/worldinfo/get') {
             request.json = { name: 'Lumen Atlas' };
             const { json } = await visitor.same(request, 200);
             // Reordering entry fields changes the hashes stored with sticky and cooldown effects.
             expect(JSON.stringify(responses[route].shape.body.parse(json))).toBe(JSON.stringify(json));
+            return;
+        }
+        if (route === 'POST /api/openrouter/models/providers' || route === 'POST /api/nanogpt/models/providers') {
+            const openRouter = route === 'POST /api/openrouter/models/providers';
+            const endpoints = [{ provider_name: 'OpenAI' }, {}];
+            const nano = { supportsProviderSelection: true, providers: [{ provider: 'openai' }] };
+            servers.pair.answerOutbound(
+                provider({
+                    'GET /api/v1/models/openai/gpt-5/endpoints': [200, { data: { endpoints } }],
+                    'GET /api/models/openai%2Fgpt-5/providers': [200, nano],
+                }),
+            );
+            request.json = { model: 'openai/gpt-5' };
+            const { json } = await visitor.same(request, 200);
+            expect(json).toEqual(
+                openRouter ? ['OpenAI', null] : { supportsProviderSelection: true, providers: ['openai'] },
+            );
             return;
         }
         if (route === 'POST /api/avatars/upload') {
