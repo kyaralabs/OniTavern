@@ -8,6 +8,8 @@ import { formattingProblem } from './reply-formatting.ts';
 import { writingProblem } from './writing-options.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { fields, type Fields } from './fields.ts';
+import type { PromptDraft } from './prompt-manager.ts';
+import type { PromptInspection } from './prompt-inspection.ts';
 import type { PresetChange } from './writing-presets.ts';
 import { api } from './api.ts';
 import { canCheck, checkConnection, type ProviderModel } from './provider-status.ts';
@@ -38,6 +40,9 @@ export class Connection {
     testing = $state(false);
     composing = $state(false);
     generating = $state(false);
+    inspecting = $state(false);
+    inspectPrompt = $state.raw<(settings: Settings, signal: AbortSignal) => Promise<PromptInspection>>();
+    promptDraft = $state<PromptDraft>();
     data = $state.raw<ProviderModel[] | null>(null);
     loading = $state.raw<Promise<void>>();
     error = $state('');
@@ -75,7 +80,10 @@ export class Connection {
     source = $derived(this.#settings && savedSource(this.#settings));
     retired = $derived(isRetiredChatSource(this.#original?.chat_completion_source));
     baseline = $derived(providerDraft(this.#settings ?? {}));
-    dirty = $derived(this.ready && (JSON.stringify(this.draft) !== JSON.stringify(this.baseline) || !!this.approved));
+    dirty = $derived(
+        this.ready &&
+            (!!this.promptDraft || JSON.stringify(this.draft) !== JSON.stringify(this.baseline) || !!this.approved),
+    );
     problem = $derived(this.#settings ? connectionProblem(this.#settings) : '');
     active = $derived(!!this.source && !this.problem && this.hasAccess(this.baseline));
     endpointChanged = $derived(endpointChanged(this.draft, this.baseline));
@@ -162,6 +170,7 @@ export class Connection {
         this.error = '';
         this.saved = '';
         this.approved = '';
+        this.promptDraft = undefined;
         this.draft = providerDraft(this.#settings ?? {}, source);
     }
 
@@ -244,7 +253,7 @@ export class Connection {
             this.pending ||
             this.checking ||
             this.savingKey ||
-            (test && (this.generating || this.modelProblem))
+            (test && (this.generating || this.inspecting || this.modelProblem))
         )
             return;
         const controller = new AbortController();
@@ -312,6 +321,13 @@ export class Connection {
         this.pending = this.#write(next, writing ? 'writing' : 'connection');
     }
 
+    savePrompts(settings: Settings) {
+        if (this.stale || this.pending || this.loading || this.generating || this.inspecting) return;
+        this.error = '';
+        this.pending = this.#write(settings, 'prompts');
+        return this.pending;
+    }
+
     changePreset(change: PresetChange) {
         if (
             !this.#settings ||
@@ -320,6 +336,7 @@ export class Connection {
             this.pending ||
             this.loading ||
             this.generating ||
+            this.inspecting ||
             this.savingKey
         )
             return;
@@ -366,7 +383,7 @@ export class Connection {
 
     async #write(
         next: Settings | undefined,
-        source: 'connection' | 'writing' | 'preferences' | 'preset',
+        source: 'connection' | 'writing' | 'preferences' | 'preset' | 'prompts',
         change?: PresetChange,
     ) {
         let written = false;
@@ -394,7 +411,7 @@ export class Connection {
                 this.migrated = false;
                 if (source !== 'preferences') {
                     this.reset();
-                    if (source !== 'preset') this.saved = source;
+                    if (source === 'connection' || source === 'writing') this.saved = source;
                 }
             }
             return true;

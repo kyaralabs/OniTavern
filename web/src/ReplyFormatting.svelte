@@ -1,6 +1,7 @@
 <script lang="ts">
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import type { Connection } from './connection.svelte.ts';
+    import WritingGroup from './WritingGroup.svelte';
 
     let { connection, openTemplates }: { connection: Connection; openTemplates: () => void } = $props();
     const formatting = $derived(connection.draft.formatting);
@@ -23,8 +24,7 @@
     ] as const;
 </script>
 
-<div class="border-t border-edge pt-3">
-    <h4 class="font-medium">Reply formatting</h4>
+<WritingGroup title="Reply formatting" hint="Trimming, Markdown and prefix">
     {#each cleanup as [key, label] (key)}
         <label class="flex min-h-11 items-center gap-2">
             <input type="checkbox" class="accent-accent" bind:checked={formatting[key]} />{label}
@@ -52,13 +52,13 @@
         <input type="checkbox" class="accent-accent" bind:checked={formatting.show_user_prompt_bias} />
         Show reply prefix in chat
     </label>
-</div>
-<div class="border-t border-edge pt-3">
+</WritingGroup>
+<WritingGroup title="Stop strings" hint="Words that end a reply">
     <label class="block">
-        <span class="font-medium">Stop strings</span>
         <textarea
+            aria-label="Stop strings"
             rows="2"
-            class="field block h-auto resize-y py-2 font-mono text-base sm:h-auto sm:text-sm"
+            class="field mt-0 block h-auto resize-y py-2 font-mono text-base sm:h-auto sm:text-sm"
             placeholder='["END", "Stop here"]'
             spellcheck="false"
             autocapitalize="off"
@@ -70,9 +70,8 @@
         <input type="checkbox" class="accent-accent" bind:checked={formatting.custom_stopping_strings_macro} />
         Expand macros in stop strings
     </label>
-</div>
-<div class="border-t border-edge pt-3">
-    <h4 class="font-medium">Reasoning</h4>
+</WritingGroup>
+<WritingGroup title="Reasoning" hint="Templates, display and history">
     <button
         type="button"
         class="my-2 flex min-h-11 w-full items-center gap-2 rounded-xl border border-edge px-3 py-2 text-left hover:bg-ink/5"
@@ -105,4 +104,4 @@
         <span class="grow">Maximum reasoning blocks</span>
         <input type="number" class="field mt-0 w-24" min="0" max="999" step="1" bind:value={reasoning.max_additions} />
     </label>
-</div>
+</WritingGroup>

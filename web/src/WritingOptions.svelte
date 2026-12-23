@@ -3,12 +3,33 @@
     import { continue_postfix_types as postfix } from '#shared/generation-parameters.js';
     import type { Connection } from './connection.svelte.ts';
     import { type writingControls, writingRanges } from './writing-options.ts';
+    import WritingGroup from './WritingGroup.svelte';
 
     let { connection, controls }: { connection: Connection; controls: ReturnType<typeof writingControls> } = $props();
     const draft = $derived(connection.draft);
     const options = $derived(draft.writing);
     const context = $derived(controls.context);
     const reasoning = $derived(['deepseek', 'moonshot', 'zai'].includes(draft.source));
+    const sampling = $derived(
+        [
+            controls.temperature && 'Top P',
+            controls.topK && 'Top K',
+            (controls.penalties || controls.repetition) && 'Penalties',
+            controls.seed && 'Seed',
+        ]
+            .filter(Boolean)
+            .join(' · '),
+    );
+    const model = $derived(
+        [
+            controls.search && 'Search',
+            controls.media && 'Media',
+            (controls.thoughts || controls.effort) && 'Reasoning',
+            controls.verbosity && 'Verbosity',
+        ]
+            .filter(Boolean)
+            .join(' · '),
+    );
 </script>
 
 {#snippet amount(key: keyof typeof writingRanges, hint = '')}
@@ -29,8 +50,7 @@
     </label>
 {/snippet}
 
-<fieldset class="min-w-0 space-y-2">
-    <legend class="pb-2 font-medium">Context and replies</legend>
+<WritingGroup title="Context and replies" hint={controls.swipes ? 'Context size and swipes' : 'Context size in tokens'}>
     {@render amount('openai_max_context', context ? `Up to ${context.toLocaleString('en')} tokens` : 'Tokens')}
     {#if context && options.openai_max_context > context}
         <p class="text-[13px] text-soft">This model will use the lower limit. Your saved size stays unchanged.</p>
@@ -60,11 +80,10 @@
             Estimated maximum prompt cost <span class="tabular-nums">{controls.cost}</span>
         </p>
     {/if}
-</fieldset>
+</WritingGroup>
 
-{#if controls.penalties || controls.repetition || controls.temperature || controls.topK || controls.seed}
-    <fieldset class="min-w-0 space-y-2">
-        <legend class="w-full border-t border-edge pt-3 pb-2 font-medium">Sampling</legend>
+{#if sampling}
+    <WritingGroup title="Sampling" hint={sampling}>
         {#if controls.penalties}
             {@render amount('freq_pen_openai')}
             {@render amount('pres_pen_openai')}
@@ -87,12 +106,11 @@
         {#if controls.seed}
             {@render amount('seed', 'Use −1 for random')}
         {/if}
-    </fieldset>
+    </WritingGroup>
 {/if}
 
-{#if controls.search || controls.media || controls.thoughts || controls.effort || controls.verbosity}
-    <fieldset class="min-w-0 space-y-2">
-        <legend class="w-full border-t border-edge pt-3 pb-2 font-medium">Model options</legend>
+{#if model}
+    <WritingGroup title="Model options" hint={model}>
         {#if controls.search}
             <label class="flex min-h-11 items-center gap-2">
                 <input type="checkbox" class="accent-accent" bind:checked={options.enable_web_search} />
@@ -145,11 +163,10 @@
                 </select>
             </label>
         {/if}
-    </fieldset>
+    </WritingGroup>
 {/if}
 
-<fieldset class="min-w-0 space-y-2">
-    <legend class="w-full border-t border-edge pt-3 pb-2 font-medium">Message formatting</legend>
+<WritingGroup title="Message formatting" hint="Names, system text and prefills">
     <label class="block">
         Character names
         <select class="field text-base sm:text-sm" bind:value={options.names_behavior}>
@@ -200,4 +217,4 @@
             ></textarea>
         </label>
     {/if}
-</fieldset>
+</WritingGroup>

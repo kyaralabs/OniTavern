@@ -7,15 +7,18 @@
     import Plug from '@lucide/svelte/icons/plug';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Save from '@lucide/svelte/icons/save';
+    import { tick, untrack } from 'svelte';
     import { default_settings, proxySupportedSources, textCompletionModels } from '#shared/generation-parameters.js';
     import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.js';
     import { temperatureMaximum } from '#shared/model-limits.js';
     import type { Connection } from './connection.svelte.ts';
     import { writingControls } from './writing-options.ts';
     import type { PresetKind } from './writing-presets.ts';
+    import WritingGroup from './WritingGroup.svelte';
     import WritingOptions from './WritingOptions.svelte';
     import ReplyFormatting from './ReplyFormatting.svelte';
     import PresetManager from './PresetManager.svelte';
+    import PromptManager from './PromptManager.svelte';
     import { keyName, providers, utilityNames } from './providers.ts';
     import { canCheck } from './provider-status.ts';
     import { authorizeOpenRouter } from './openrouter.ts';
@@ -28,9 +31,12 @@
     import RequestOptions from './RequestOptions.svelte';
     import ProxySettings from './ProxySettings.svelte';
 
+    type Manager = PresetKind | 'prompts';
+
     let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
     let editing = $state<boolean>();
-    let manager = $state<PresetKind>();
+    let manager = $state<Manager | undefined>(untrack(() => (connection.promptDraft ? 'prompts' : undefined)));
+    let promptsButton = $state<HTMLButtonElement>();
     let utility = $state<keyof typeof utilityNames>('wi_format');
     let advanced = $state(false);
     let managing = $state(false);
@@ -65,13 +71,24 @@
     const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
     const busy = $derived(redirecting || !!connection.pending || !!connection.checking || connection.savingKey);
 
-    function manage(kind: PresetKind) {
+    function manage(kind: Manager) {
         if (connection.dirty) {
-            connection.error = 'Save or discard changes before managing presets.';
+            connection.error =
+                kind === 'prompts'
+                    ? 'Save or discard changes before opening Prompt Manager.'
+                    : 'Save or discard changes before managing presets.';
             return;
         }
         connection.error = connection.saved = '';
         manager = kind;
+    }
+
+    async function closePrompts() {
+        manager = undefined;
+        editing = false;
+        advanced = true;
+        await tick();
+        promptsButton?.focus();
     }
 
     async function signIn() {
@@ -120,6 +137,8 @@
 {:else if !connection.ready}
     <p role="alert">{connection.error}</p>
     <button class="primary mt-4" onclick={() => connection.load()}>Try again</button>
+{:else if manager === 'prompts'}
+    {#key connection.presetName}<PromptManager {connection} close={closePrompts} />{/key}
 {:else if managing && key}
     <ProviderKeys {connection} {name} {key} close={() => (managing = false)} />
 {:else if manager}
@@ -191,17 +210,31 @@
                     <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
                         Advanced <ChevronDown size={16} class="group-open:rotate-180" />
                     </summary>
-                    <div class="space-y-4 border-t border-edge p-3 text-sm">
+                    <div class="text-sm">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center gap-2 border-t border-edge px-3 py-2 text-left hover:bg-ink/5"
+                            aria-label="Prompt Manager"
+                            bind:this={promptsButton}
+                            onclick={() => manage('prompts')}
+                        >
+                            <span class="min-w-0 grow">
+                                <span class="block font-medium">Prompt Manager</span>
+                                <span class="block text-[13px] text-soft">Instructions, order and tokens</span>
+                            </span>
+                            <ChevronRight class="shrink-0 text-soft" size={16} />
+                        </button>
                         <WritingOptions {connection} {controls} />
-                        <div class="space-y-2 border-t border-edge pt-3">
-                            <label class="block font-medium">
-                                Utility prompts
-                                <select class="field" bind:value={utility}>
-                                    {#each Object.entries(utilityNames) as [id, label] (id)}
-                                        <option value={id}>{label}</option>
-                                    {/each}
-                                </select>
-                            </label>
+                        <WritingGroup title="Utility prompts" hint="World Info, new chats, Continue">
+                            <select
+                                aria-label="Utility prompts"
+                                class="field mt-0 text-base sm:text-sm"
+                                bind:value={utility}
+                            >
+                                {#each Object.entries(utilityNames) as [id, label] (id)}
+                                    <option value={id}>{label}</option>
+                                {/each}
+                            </select>
                             <textarea
                                 class="field h-auto py-2 text-base sm:text-sm"
                                 aria-label={utilityNames[utility] + ' prompt'}
@@ -216,7 +249,7 @@
                             >
                                 Reset this prompt
                             </button>
-                        </div>
+                        </WritingGroup>
                         <ReplyFormatting {connection} openTemplates={() => manage('reasoning')} />
                     </div>
                 </details>

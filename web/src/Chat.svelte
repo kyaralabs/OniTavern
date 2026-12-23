@@ -53,7 +53,12 @@
         };
     });
     const blocked = $derived(
-        connection.testing || connection.savingKey || !!chat.pending || !!chat.saveError || checking,
+        connection.testing ||
+            connection.inspecting ||
+            connection.savingKey ||
+            !!chat.pending ||
+            !!chat.saveError ||
+            checking,
     );
     const swipeable = $derived(
         chat.metadata &&
@@ -99,6 +104,38 @@
         return connection.modelProblem;
     });
 
+    function trackDefinitions() {
+        if (target.group) {
+            editedGroups.get(target.group);
+            // An edited card may supply definitions even when its speaker is muted.
+            editedCards.values();
+        } else if (target.avatar) editedCards.get(target.avatar);
+    }
+
+    $effect(() => {
+        const { metadata, messages, draft } = chat;
+        if (
+            (!target.avatar && !target.group) ||
+            !metadata ||
+            chat.unsupportedMessages ||
+            chat.pending ||
+            connection.testing
+        )
+            return;
+        trackDefinitions();
+        const { worldNames, models } = connection;
+        const active = getAbortSignal();
+        connection.inspectPrompt = async (settings, signal) => {
+            const { inspectPrompt } = await import('./prompt-inspection.ts');
+            const combined = AbortSignal.any([signal, active]);
+            combined.throwIfAborted();
+            return inspectPrompt(target, settings, metadata, messages, draft, worldNames, models, combined);
+        };
+        return () => {
+            connection.inspectPrompt = undefined;
+        };
+    });
+
     const available = $derived.by(() => {
         const { avatar, file } = target;
         const { metadata, messages } = chat;
@@ -110,11 +147,7 @@
         const settings = connection.settings;
         if (!settings || connectionIssue) return connectionIssue;
         const models = connection.models;
-        if (target.group) {
-            editedGroups.get(target.group);
-            // An edited card may supply definitions even when its speaker is muted.
-            editedCards.values();
-        } else if (avatar) editedCards.get(avatar);
+        trackDefinitions();
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
