@@ -1,14 +1,22 @@
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
 import { prepareGeneration } from '#shared/generation.js';
-import { createGenerationParameters, default_settings } from '#shared/generation-parameters.js';
+import {
+    createGenerationParameters,
+    default_settings,
+    type ChatCompletionMessage,
+} from '#shared/generation-parameters.js';
 import { substituteParams } from '#shared/macros/macro-system.js';
+import { isImageInliningSupported } from '#shared/model-limits.js';
 import { regex_placement } from '#shared/regex.js';
+import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
 import { scanLore, type Lore } from './lore.ts';
+import { createThumbnail, loadImage, prepareMedia } from './prompt-media.ts';
 import { fields, string, type Solo } from './solo.ts';
+import type { Uploads } from './upload.ts';
 
 const noop = () => {};
 const off = () => false;
@@ -19,7 +27,7 @@ const toolManager = {
     registerFunctionToolsOpenAI: async () => {},
 };
 function unsupportedMedia(): never {
-    throw new Error('Use the current interface for media.');
+    throw new Error('Use the current interface for audio, video or tools.');
 }
 
 function stoppingStrings(power: Solo['power']) {
@@ -58,19 +66,24 @@ export async function buildTurn(
     text: string,
     lore: Lore,
     type: GenerationType,
-    draft = '',
+    draft: string,
+    uploads: Uploads,
+    signal: AbortSignal,
 ) {
     const { name1, name2, settings, active, power, regex, metadata, userAvatar } = solo;
-    const prompts = injections(solo, chat);
+    const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
+    signal.throwIfAborted();
+    const promptChat = chat.map(media.normalize);
+    const prompts = injections(solo, promptChat);
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        beginMacros(solo, chat, file, type, prompts.extensionPrompts, draft);
+        beginMacros(solo, promptChat, file, type, prompts.extensionPrompts, draft);
     const { getRegexedString } = regex;
     metadata.tainted = true;
     const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
     const source = previousBias(chat, type) || userBias;
     const promptBias = substituteParams(source);
     let user: ChatRows[number] | undefined;
-    if (text) {
+    if (text || uploads.extra.media || uploads.extra.files) {
         const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));
         user = {
             name: name1,
@@ -79,6 +92,7 @@ export async function buildTurn(
             send_date: new Date().toISOString(),
             mes,
             extra: {
+                ...uploads.extra,
                 isSmallSys: false,
                 token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
             },
@@ -88,6 +102,7 @@ export async function buildTurn(
                     : undefined,
         };
         chat.push(user);
+        promptChat.push(media.normalize(user, promptChat.length));
     }
 
     const promptParts = new WeakMap<object, { tokens: number; optional: boolean }>();
@@ -97,17 +112,20 @@ export async function buildTurn(
         promptParts,
         getInputBudget,
         messageTokens: counter.messageTokens,
-        fetchMedia: unsupportedMedia,
-        isDataURL: off,
-        getBase64Async: unsupportedMedia,
-        createThumbnail: unsupportedMedia,
-        getImageSizeFromDataURL: unsupportedMedia,
+        fetchMedia: uploads.read,
+        isDataURL: (url) => url.startsWith('data:'),
+        getBase64Async: dataUrl,
+        createThumbnail,
+        getImageSizeFromDataURL: loadImage,
         getAudioDurationFromDataURL: unsupportedMedia,
         getVideoDurationFromDataURL: unsupportedMedia,
     });
-    const promptManager = new CompletionPrompts(settings, active, (text, options) =>
-        substituteParams(text ?? '', options),
-    );
+    // Image reads can yield to another chat that rebinds the macro registry.
+    const expand: typeof substituteParams = (text, options) => {
+        signal.throwIfAborted();
+        return substituteParams(text, options);
+    };
+    const promptManager = new CompletionPrompts(settings, active, (text, options) => expand(text ?? '', options));
     const reasoning = fields(power.reasoning);
     class PromptReasoning {
         count = 0;
@@ -129,7 +147,7 @@ export async function buildTurn(
         { type, dryRun: false, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
         {
             ...prompts,
-            chat,
+            chat: promptChat,
             getCharacterCardFields,
             baseChatReplace,
             toolManager,
@@ -141,11 +159,11 @@ export async function buildTurn(
                 settings,
                 narrator: 'narrator',
                 getChatCompletionModel,
-                getMediaDisplay: () => 'list',
-                getMediaIndex: () => 0,
+                getMediaDisplay: media.getMediaDisplay,
+                getMediaIndex: media.getMediaIndex,
             },
             systemUserName: 'System',
-            appendFileContent: async (_, content) => content,
+            appendFileContent: media.appendFileContent,
             getMaxPromptTokens: getInputBudget,
             generationInterceptors: () => [],
             onAbort: noop,
@@ -171,12 +189,12 @@ export async function buildTurn(
                     persona_description: string(power.persona_description),
                     persona_description_position: Number(power.persona_description_position ?? 0),
                 },
-                substituteParams,
-                substituteParamsExtended: (text, dynamicMacros) => substituteParams(text, { dynamicMacros }),
+                substituteParams: expand,
+                substituteParamsExtended: (text, dynamicMacros) => expand(text, { dynamicMacros }),
                 stringFormat: (format, value) => format.replaceAll('{0}', () => value),
                 getExtensionPromptMaxDepth: () => 10000,
                 getExtensionPrompt: prompts.getExtensionPrompt,
-                isImageInliningSupported: off,
+                isImageInliningSupported: () => isImageInliningSupported(settings, []) ?? false,
                 isVideoInliningSupported: off,
                 isAudioInliningSupported: off,
                 toolManager,
@@ -193,9 +211,14 @@ export async function buildTurn(
             }),
         },
     );
+    signal.throwIfAborted();
     if (!generated?.data.prompt) throw new Error('Could not build this prompt.');
     const parts = generated.data.prompt;
-    if (!parts.every((part): part is typeof part & { content: string } => typeof part.content === 'string'))
+    if (
+        !parts.every(
+            (part): part is ChatCompletionMessage => typeof part.content === 'string' || Array.isArray(part.content),
+        )
+    )
         unsupportedMedia();
     const stops = stoppingStrings(power);
     const parameters = await createGenerationParameters(

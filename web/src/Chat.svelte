@@ -13,6 +13,8 @@
     import type { PreparedChat } from './generation.ts';
     import type { GenerationType } from './solo-prompt.ts';
     import { swipeIndex } from './swipes.ts';
+    import AttachmentPicker from './AttachmentPicker.svelte';
+    import AttachmentChips from './AttachmentChips.svelte';
     import ReplyActions from './ReplyActions.svelte';
     import MessageList from './MessageList.svelte';
 
@@ -28,10 +30,14 @@
         handoff: (event: MouseEvent) => void;
     } = $props();
     let list: MessageList;
+    let picker = $state<AttachmentPicker>();
+    let checking = $state(false);
+    const hasDraft = $derived(!!chat.draft.trim() || !!chat.files.length);
+    const imagesOff = $derived((connection.settings?.oai_settings ?? connection.settings)?.media_inlining === false);
     const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
     const count = $derived(Array.isArray(last?.swipes) ? last.swipes.length : 0);
     const current = $derived(last ? swipeIndex(last) : 0);
-    const blocked = $derived(!!chat.pending || !!chat.saveError);
+    const blocked = $derived(!!chat.pending || !!chat.saveError || checking);
     const swipeable = $derived(
         chat.metadata &&
             last &&
@@ -48,6 +54,7 @@
 
     const continueOnSend = $derived(
         !chat.draft &&
+            !chat.files.length &&
             !!last &&
             !last.is_user &&
             !last.is_system &&
@@ -71,7 +78,7 @@
         const { metadata, messages } = chat;
         if (!avatar || !metadata) return 'This chat is read-only here.';
         if (chat.unsupportedMessages)
-            return 'Use the current interface for chats with attachments, summaries or tool calls.';
+            return 'Use the current interface for chats with audio, video, summaries or tool calls.';
         if (connection.stale) return 'Settings changed in another tab. Reload settings in API connections.';
         if (connection.loading) return 'Loading settings…';
         const settings = connection.settings;
@@ -163,6 +170,8 @@
             <span class="min-w-0 wrap-anywhere" role="status">
                 {#if chat.controller}
                     Generating…
+                {:else if checking}
+                    Checking files…
                 {:else if chat.pending}
                     Saving…
                 {:else if typeof prepared === 'string'}
@@ -176,17 +185,21 @@
             </a>
         </div>
         {#if typeof prepared !== 'string' || chat.controller}
+            <AttachmentChips bind:files={chat.files} disabled={blocked} />
+            {#if imagesOff && chat.files.some((file) => file.type.startsWith('image/'))}
+                <p class="pb-2 text-soft">Image inlining is off. Images will only appear in the chat.</p>
+            {/if}
             <form
                 class="flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5"
                 onsubmit={(event) => {
                     event.preventDefault();
-                    if (continueOnSend || chat.draft.trim()) generate(prepared, continueOnSend ? 'continue' : 'normal');
+                    if (continueOnSend || hasDraft) generate(prepared, continueOnSend ? 'continue' : 'normal');
                 }}
             >
                 <ReplyActions
                     disabled={blocked || typeof prepared === 'string'}
-                    hasDraft={!!chat.draft}
-                    canContinue={!last?.is_system && (!!last || !!chat.draft.trim())}
+                    hasDraft={!!chat.draft || !!chat.files.length}
+                    canContinue={!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))}
                     {replace}
                     generate={(type) => generate(prepared, type)}
                 />
@@ -198,6 +211,21 @@
                     rows="1"
                     enterkeyhint="send"
                     bind:value={chat.draft}
+                    onpaste={(event) => {
+                        if (event.clipboardData?.files.length) {
+                            event.preventDefault();
+                            void picker?.select(event.clipboardData.files);
+                        }
+                    }}
+                    ondragover={(event) => {
+                        if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+                    }}
+                    ondrop={(event) => {
+                        if (event.dataTransfer?.files.length) {
+                            event.preventDefault();
+                            void picker?.select(event.dataTransfer.files);
+                        }
+                    }}
                     onkeydown={(event) => {
                         if (
                             browse &&
@@ -216,6 +244,13 @@
                         }
                     }}
                 ></textarea>
+                <AttachmentPicker
+                    bind:this={picker}
+                    bind:error={chat.error}
+                    bind:files={chat.files}
+                    bind:checking
+                    disabled={blocked}
+                />
                 {#if chat.controller}
                     <button
                         class="primary size-11 shrink-0 px-0 sm:size-[38px] sm:min-h-0"
@@ -232,7 +267,7 @@
                         type="submit"
                         aria-label={continueOnSend ? 'Continue' : 'Send'}
                         title={continueOnSend ? 'Continue' : 'Send'}
-                        disabled={blocked || (!chat.draft.trim() && !continueOnSend)}
+                        disabled={blocked || (!hasDraft && !continueOnSend)}
                     >
                         <SendHorizontal size={21} />
                     </button>

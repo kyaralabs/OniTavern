@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
-import { test, expect } from '../util/e2e-fixtures.ts';
+import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import { readChats } from '../journeys/journey-utils.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
@@ -153,6 +154,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'inline-images',
+        preview: (page) => openPreviewChat(page, vela.chat),
         settings: (s) => {
             s.oai_settings.media_inlining = true;
         },
@@ -191,8 +193,16 @@ async function generate(page: Page, mock: MockServer, scenario: Scenario) {
     else await sendMessage(page, scenario.message);
 }
 
-async function generatePreview(page: Page, scenario: Scenario) {
+async function generatePreview(page: Page, server: WorkerServer, scenario: Scenario) {
     assert(scenario.preview);
+    if (scenario.images) {
+        // Give Vela's saved greeting the same list that attachImages adds in the current interface.
+        const [{ file, header, messages }] = readChats(server, 'Vela');
+        const media = scenario.images.map((url) => ({ type: 'image', url }));
+        Object.assign(messages[0].extra, { media_display: 'list', media });
+        const lines = [header, ...messages].map((row) => JSON.stringify(row));
+        fs.writeFileSync(path.join(server.userDir, 'chats', 'Vela', file), lines.join('\n'));
+    }
     await scenario.preview(page);
     if (scenario.edit) await editPreviewMessage(page.getByRole('article').first(), scenario.edit);
     if ('action' in scenario) await chooseReplyAction(page, scenario.action);
@@ -227,7 +237,7 @@ test.describe('prompt snapshots (/next)', () => {
 
         test(scenario.name, async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await generatePreview(page, scenario);
+            await generatePreview(page, server, scenario);
             await expect.poll(() => mock.generations.length).toBe(1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
             await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
