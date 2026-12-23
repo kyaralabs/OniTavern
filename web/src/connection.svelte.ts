@@ -124,6 +124,11 @@ export class Connection {
         return this.#savePreferences({ ...settings, power_user: { ...settings.power_user, avatar_style } });
     }
 
+    savePersonas(baseline: Settings, settings: Settings) {
+        if (baseline !== this.#settings || this.stale || this.pending || this.loading) return;
+        return this.#savePreferences(settings);
+    }
+
     #savePreferences(next: Settings) {
         this.saved = false;
         this.pending = this.#write(next, 'preferences');

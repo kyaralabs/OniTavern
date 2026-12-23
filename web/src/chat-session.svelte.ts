@@ -12,6 +12,8 @@ import type { PreparedChat } from './generation.ts';
 import type { GenerationType } from './solo-prompt.ts';
 import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
+import type { ChoosePersona } from './personas.ts';
+import { string } from './fields.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
 const unsaved = new SvelteMap<string, ChatSession>();
@@ -30,7 +32,7 @@ export async function finishChats() {
     return !hasUnsavedChats();
 }
 
-export async function loadChat(target: Target, signal: AbortSignal, connection: Connection) {
+export async function loadChat(target: Target, signal: AbortSignal, connection: Connection, choose: ChoosePersona) {
     const { file, group, avatar = '' } = target;
     const key = chatKey(target);
     // Starting or finishing a save must not cause the active page to reload.
@@ -73,14 +75,34 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         return new ChatSession(key, file, name, messages);
     }
 
+    const { resolvePersona } = await import('./personas.ts');
+    let persona;
+    try {
+        persona = await resolvePersona(connection, target, string(metadata.persona), choose, signal);
+    } catch {
+        signal.throwIfAborted();
+        // Keep the loaded history readable without allowing a send under the wrong identity.
+        const chat = new ChatSession(key, file, name, messages);
+        chat.needsPersona = true;
+        return chat;
+    }
+    signal.throwIfAborted();
+
     // Greeting alternatives retain their original macros. Expand the selected one
     // on every visit, even when the user has not configured a provider yet.
-    async function greeting(row: ChatRows[number]) {
+    async function greeting(row: ChatRows[number], previousName?: string) {
         const first = chatRow.safeParse(row).data;
         const display = first?.extra?.display_text;
         const override = typeof display === 'string' && display;
         const source = override || first?.mes;
-        if (!first || first.is_user || first.is_system || !source || !/<|\{\{/.test(source)) return row;
+        if (
+            !first ||
+            first.is_user ||
+            first.is_system ||
+            !source ||
+            (previousName === undefined && !/<|\{\{/.test(source))
+        )
+            return row;
         const { expandGreeting } = await import('./new-chat.ts');
         await connection.loading;
         if (!connection.settings) throw new Error('Could not load settings.');
@@ -92,6 +114,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
             source,
             file,
             signal,
+            override ? undefined : previousName,
         );
         // Set both fields on the display copy. An override can expand to empty, when
         // the renderer falls back to mes. Keep the original for prompts and saves.
@@ -99,9 +122,10 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         row.mes = text;
         return row;
     }
+    const refresh = persona?.previousName !== undefined && canRefreshGreeting(messages, metadata);
     let visibleGreeting: ChatRows[number] | undefined;
     try {
-        if (messages.length) visibleGreeting = await greeting(messages[0]);
+        if (messages.length && !refresh) visibleGreeting = await greeting(messages[0]);
     } catch {
         signal.throwIfAborted();
         const chat = new ChatSession(key, file, name, messages);
@@ -129,7 +153,16 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         parsed,
     );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
+    if (persona) await session.updatePersona(persona.lock, persona.previousName);
     return session;
+}
+
+function canRefreshGreeting(messages: ChatRows, metadata: Record<string, unknown>) {
+    if (messages.length !== 1 || metadata.tainted) return false;
+    const [row] = messages;
+    if (row.is_user || row.is_system || row.gen_started || unsupported(row)) return false;
+    const { rawFiles, rawMedia } = messageAttachments(row.extra);
+    return !rawFiles.length && !rawMedia.length;
 }
 
 function unsupported(row: ChatRows[number]) {
@@ -146,6 +179,7 @@ function unsupported(row: ChatRows[number]) {
 
 export class ChatSession {
     unsupportedMessages: boolean;
+    needsPersona = false;
     controller = $state.raw<AbortController>();
     pending = $state.raw<Promise<void>>();
     saveError = $state('');
@@ -162,7 +196,7 @@ export class ChatSession {
         readonly messages: ChatRows,
         readonly metadata?: Record<string, unknown>,
         private readonly write?: () => Promise<void>,
-        private readonly greeting?: (row: ChatRows[number]) => Promise<ChatRows[number]>,
+        private readonly greeting?: (row: ChatRows[number], previousName?: string) => Promise<ChatRows[number]>,
         private readonly header?: ChatRows[number],
     ) {
         this.visible = $state([...messages]);
@@ -188,6 +222,43 @@ export class ChatSession {
 
     retrySave() {
         this.track((write) => write());
+    }
+
+    async updatePersona(lock: string, previousName?: string) {
+        if (!this.metadata || this.pending || this.saveError) return;
+        const refresh = previousName !== undefined && canRefreshGreeting(this.messages, this.metadata);
+        const changed = lock !== string(this.metadata.persona);
+        if (!refresh && !changed) return;
+        this.track(async (write) => {
+            if (lock) this.metadata!.persona = lock;
+            else delete this.metadata!.persona;
+            if (refresh && this.greeting) {
+                try {
+                    this.visible[0] = await this.greeting(this.messages[0], previousName);
+                } catch {
+                    this.error = 'Persona switched, but the greeting could not be updated.';
+                    if (!changed) return;
+                }
+            }
+            await write();
+        });
+        await this.pending;
+    }
+
+    syncPersona(avatar: string, name: string) {
+        this.track(async (write) => {
+            for (const [i, row] of this.messages.entries()) {
+                if (!row.is_user) continue;
+                const updated = {
+                    ...row,
+                    name,
+                    force_avatar: '/thumbnail?type=persona&file=' + encodeURIComponent(avatar),
+                };
+                this.messages[i] = this.visible[i] = updated;
+            }
+            await write();
+        });
+        return this.pending;
     }
 
     toggleHidden(index: number) {

@@ -76,21 +76,14 @@ export async function soloChat(avatar: string, saved: Settings, metadata: Fields
         throw new Error('Save a Custom connection with a model to send messages here.');
     }
     const solo = await loadSolo(avatar, saved, metadata, signal);
-    const { settings, power, userAvatar } = solo;
+    const { settings, power } = solo;
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
     const vectors = fields(extensions.vectors);
-    const persona = metadata.persona || power.default_persona;
-    const connected = Object.values(fields(power.persona_descriptions)).some((description) =>
-        list(fields(description).connections).some((link) => fields(link).id === avatar),
-    );
 
     // Refuse the whole turn before editing the log if the active configuration
     // needs a prompt source or an automatic action we cannot yet run.
-    if ((persona && persona !== userAvatar) || connected || power.persona_auto_lock) {
-        notSupported('persona switching');
-    }
     if (
         Object.keys(fields(metadata.script_injects)).length ||
         (auto.enabled && auto.allow_chat_completions && Number(auto.target_length ?? 400) > 0) ||

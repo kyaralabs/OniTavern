@@ -26,6 +26,23 @@ export const tagDataSchema = z.object({
 });
 export type TagData = z.output<typeof tagDataSchema>;
 
+// Keep optional fields and third-party descriptor data when editing a persona.
+const description = z.looseObject({
+    description: z.nullish(z.string()),
+    title: z.nullish(z.string()),
+    lorebook: z.nullish(z.string()),
+    position: z.nullish(z.number()),
+    depth: z.nullish(z.number()),
+    role: z.nullish(z.number()),
+    connections: z.nullish(z.array(z.looseObject({ type: z.string(), id: z.union([z.string(), z.number()]) }))),
+});
+export const personaDataSchema = z.object({
+    personas: z.record(z.string(), z.string()),
+    persona_descriptions: z.record(z.string(), description),
+    default_persona: z.nullish(z.string()),
+});
+export type PersonaData = z.output<typeof personaDataSchema>;
+
 export const settingsSchema = z.looseObject({
     ...connection,
     main_api: z.nullish(z.string()),

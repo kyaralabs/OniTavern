@@ -9,6 +9,7 @@
     import Plus from '@lucide/svelte/icons/plus';
     import Replace from '@lucide/svelte/icons/replace';
     import Trash2 from '@lucide/svelte/icons/trash-2';
+    import UserRound from '@lucide/svelte/icons/user-round';
     import X from '@lucide/svelte/icons/x';
     import { Dialog } from 'bits-ui';
     import { tick, untrack } from 'svelte';
@@ -32,6 +33,7 @@
         changed,
         restore,
         replace,
+        convert,
     }: {
         card?: Character;
         session?: Promise<ChatSession>;
@@ -40,6 +42,7 @@
         changed: (avatar: string, name?: string) => void;
         restore: (avatar: string) => void;
         replace: (card: Character) => void;
+        convert: (card: Character) => void;
     } = $props();
 
     const base = untrack(() => cardDraft(card));
@@ -401,6 +404,17 @@
                                         onclick={() => run('duplicate')}
                                     >
                                         <Copy size={16} />Duplicate card
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chat-option"
+                                        disabled={dirty}
+                                        onclick={() => {
+                                            convert(card!);
+                                            close();
+                                        }}
+                                    >
+                                        <UserRound size={16} />Create persona from card
                                     </button>
                                     <button
                                         type="button"
