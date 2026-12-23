@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 /**
  * Text to speech must keep its queued lines and its voice map with the provider they were made for: none of them may
@@ -12,7 +12,7 @@ const SILENCE = fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'publ
 
 /**
  * Saves the TTS settings, with Seraphina's voice for each provider, and a connection that sends nothing anywhere.
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  * @param {object} tts TTS settings
  * @param {boolean} stream Whether replies are streamed
  */

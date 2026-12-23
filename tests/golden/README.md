@@ -1,8 +1,8 @@
 # Prompt, generation and scripting snapshots
 
-`prompts.e2e.js` drives the real app in Chromium, sends a message, and compares the exact request body that the Chat Completion provider receives with a stored snapshot: one JSON file per scenario in `__snapshots__/`. A change in how the app builds prompts shows up as a diff in those files.
+`prompts.e2e.ts` drives the real app in Chromium, sends a message, and compares the exact request body that the Chat Completion provider receives with a stored snapshot: one JSON file per scenario in `__snapshots__/`. A change in how the app builds prompts shows up as a diff in those files.
 
-The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.js`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.js`.
+The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.ts`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.ts`.
 
 Each browser snapshot runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings and callbacks in both runs.
 
@@ -36,25 +36,25 @@ The scenarios describe the chat to open and the action to take. Keep page select
 
 ## World Info
 
-`world-info.e2e.js` runs the 1.20 character, tag and persona filter alongside a legacy include list. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
+`world-info.e2e.ts` runs the 1.20 character, tag and persona filter alongside a legacy include list. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
 
 `world-info-scans.json` captures recursion and budget overflow, then follows delay, sticky and cooldown effects through a dry run, a retry and a chat switch during loading. The last scan updates the chat that started it.
 
 ## Models and provider requests
 
-`generation.e2e.js` selects a model for each of the 25 active Chat Completion sources in both builds. It records the slider limits, input budget and media support in `model-limits.json` and intercepts the browser's exact generation POST bodies in `generation-parameters.json`. This includes the OpenRouter website choice, which sends a null model. Another 13 cases in `model-overrides.json` check model-specific changes such as omitted sampling parameters, reasoning effort and image filtering.
+`generation.e2e.ts` selects a model for each of the 25 active Chat Completion sources in both builds. It records the slider limits, input budget and media support in `model-limits.json` and intercepts the browser's exact generation POST bodies in `generation-parameters.json`. This includes the OpenRouter website choice, which sends a null model. Another 13 cases in `model-overrides.json` check model-specific changes such as omitted sampling parameters, reasoning effort and image filtering.
 
-`tests/unit/chat-completions.test.js` replays the recorded browser requests through the Hono generation route with a mocked upstream fetch. It compares the outgoing JSON with `provider-bodies.json`. Both request snapshots preserve field order and omissions. No live provider is needed.
+`tests/unit/chat-completions.test.ts` replays the recorded browser requests through the Hono generation route with a mocked upstream fetch. It compares the outgoing JSON with `provider-bodies.json`. Both request snapshots preserve field order and omissions. No live provider is needed.
 
 ## Streaming
 
-`streaming.e2e.js` feeds the chat and connection profile readers one byte at a time, splitting UTF-8 characters and event boundaries. `stream-pieces.json` captures each result as it arrives, before later events can change the same arrays or state. It covers reasoning, images, tool calls, signatures, token probabilities, swipes, smooth streaming, Stop and errors after output.
+`streaming.e2e.ts` feeds the chat and connection profile readers one byte at a time, splitting UTF-8 characters and event boundaries. `stream-pieces.json` captures each result as it arrives, before later events can change the same arrays or state. It covers reasoning, images, tool calls, signatures, token probabilities, swipes, smooth streaming, Stop and errors after output.
 
 `stream-retry.json` records both requests received by the mock provider when a context error arrives before the first piece. The retry drops older history and keeps the expanded message. The streaming journeys also check cancellation at the provider and the saved partial reply.
 
 ## Scripting and imported settings
 
-`scripting.e2e.js` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
+`scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
 `macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.
 
@@ -75,20 +75,20 @@ A separate native case loads the golden user's original Text Completion connecti
 For an intentional change, update only the affected suite and review the diff before committing. Record changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
 
 ```sh
-npx playwright test prompts.e2e.js --project=golden --grep native --update-snapshots
-npx playwright test prompts.e2e.js --project=golden
-npx playwright test generation.e2e.js --project=golden --grep native --update-snapshots
-npx playwright test generation.e2e.js --project=golden
-npx playwright test streaming.e2e.js --project=golden --grep native --update-snapshots
-npx playwright test streaming.e2e.js --project=golden
-npx playwright test scripting.e2e.js --project=golden --grep native --update-snapshots
-npx playwright test scripting.e2e.js --project=golden
+npx playwright test prompts.e2e.ts --project=golden --grep native --update-snapshots
+npx playwright test prompts.e2e.ts --project=golden
+npx playwright test generation.e2e.ts --project=golden --grep native --update-snapshots
+npx playwright test generation.e2e.ts --project=golden
+npx playwright test streaming.e2e.ts --project=golden --grep native --update-snapshots
+npx playwright test streaming.e2e.ts --project=golden
+npx playwright test scripting.e2e.ts --project=golden --grep native --update-snapshots
+npx playwright test scripting.e2e.ts --project=golden
 ```
 
 Check the provider bodies after a browser request change. Use `--update` only if the outgoing request should change too.
 
 ```sh
-npx vitest run tests/unit/chat-completions.test.js -t 'provider request bodies'
+npx vitest run tests/unit/chat-completions.test.ts -t 'provider request bodies'
 ```
 
-To add a scenario, add an entry to `scenarios` in `prompts.e2e.js`. Use data in the golden folder, or add it there and update the expectations of `tests/unit/golden-data.test.js` too.
+To add a scenario, add an entry to `scenarios` in `prompts.e2e.ts`. Use data in the golden folder, or add it there and update the expectations of `tests/unit/golden-data.test.ts` too.

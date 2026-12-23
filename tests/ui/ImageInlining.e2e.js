@@ -1,4 +1,4 @@
-import { expect, openApp, test } from '../util/e2e-fixtures.js';
+import { expect, openApp, test } from '../util/e2e-fixtures.ts';
 
 test('OpenAI and Azure image inlining excludes text-only variants of vision models', async ({ page }) => {
     await openApp(page);

@@ -1,4 +1,4 @@
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test.describe('Style blocks in messages', () => {
     test.beforeEach(({ page }) => openApp(page));

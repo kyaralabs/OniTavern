@@ -30,7 +30,7 @@
         "typecheck:web": "svelte-check --workspace web --tsconfig ./tsconfig.json --fail-on-warnings",
         "test": "npm run test:unit && npm run test:contract && npm run test:e2e && npm run test:web",
         "test:unit": "vitest run",
-        "test:contract": "vitest run --config vitest.contract.config.js",
+        "test:contract": "vitest run --config vitest.contract.config.ts",
         "test:e2e": "playwright install chromium --only-shell && playwright test",
         "test:web": "playwright install chromium --only-shell && vitest run --root web",
         "worktree:prepare": "npm ci"

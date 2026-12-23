@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, openApp } from '../util/e2e-fixtures.js';
+import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 
 test('importing a lorebook decodes a UTF-8 filename once and leaves a quoted name alone', async ({ page, server }) => {
     await openApp(page);

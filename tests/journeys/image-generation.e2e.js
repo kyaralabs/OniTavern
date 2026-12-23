@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '../util/e2e-fixtures.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import {
     connectToMock,
     openConnectedApp,
@@ -8,7 +8,7 @@ import {
     SERAPHINA,
     sendMessage,
     lastMessage,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 test('a removed image source switches once and preserves prompts, styles and local workflows', async ({
     page,

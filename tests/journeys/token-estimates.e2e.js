@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '../util/e2e-fixtures.js';
-import { MockServer } from '../util/mock-server.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
+import { MockServer } from '../util/mock-server.ts';
 import {
     SERAPHINA,
     connectToMock,
@@ -10,7 +10,7 @@ import {
     sendMessage,
     waitForIdle,
     lastMessage,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 test('a selected bias preset is retired once and a required user message cannot be silently dropped', async ({
     page,
@@ -44,7 +44,7 @@ test('a selected bias preset is retired once and a required user message cannot 
         .toBe(true);
 });
 
-/** @type {import('../util/mock-server.js').ChatHandler} */
+/** @type {import('../util/mock-server.ts').ChatHandler} */
 const replyWithUsage = (body, response) => {
     const usage = { prompt_tokens: 821 };
     if (body.stream) {

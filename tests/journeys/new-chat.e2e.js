@@ -2,7 +2,7 @@
  * Starting a new chat from the options menu: the chat on screen starts over from the greeting, in a new file, and
  * the old chat is kept unless the user asks to delete it.
  */
-import { test, expect } from '../util/e2e-fixtures.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import {
     SERAPHINA,
     chooseOption,
@@ -17,13 +17,13 @@ import {
     summarize,
     waitForIdle,
     withShortGreeting,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 
 /**
  * Seraphina's saved chats, by file name, each reduced to who said what.
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  */
 const savedChats = (server) =>
     readChats(server, SERAPHINA.chatFolder).map((chat) => ({

@@ -1,8 +1,8 @@
 /**
  * The user sees the reason a save, upload or generation failed.
  */
-import { test, expect } from '../util/e2e-fixtures.js';
-import { MockServer } from '../util/mock-server.js';
+import { test, expect } from '../util/e2e-fixtures.ts';
+import { MockServer } from '../util/mock-server.ts';
 import {
     SERAPHINA,
     connectToMock,
@@ -15,7 +15,7 @@ import {
     sendMessage,
     waitForIdle,
     withShortGreeting,
-} from './journey-utils.js';
+} from './journey-utils.ts';
 
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 const PROVIDER_MESSAGE = 'The mock provider is over its quota.';
@@ -126,14 +126,14 @@ test('a rejected save or upload shows the limit reported by the server', async (
 
 /**
  * The saved messages of Seraphina's only chat.
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  */
 const saved = (server) => withShortGreeting(savedMessages(server, SERAPHINA.chatFolder));
 
 /**
  * Opens Seraphina's chat, with a provider that answers every request with a 429 error.
  * @param {import('@playwright/test').Page} page
- * @param {import('../util/e2e-fixtures.js').WorkerServer} server
+ * @param {import('../util/e2e-fixtures.ts').WorkerServer} server
  * @param {MockServer} mock
  * @param {boolean} stream Whether replies are streamed
  */

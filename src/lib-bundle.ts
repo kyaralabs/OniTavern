@@ -76,7 +76,7 @@ export async function buildLibBundle(): Promise<LibBundle> {
             supported: { 'logical-assignment': false },
             // No `target`: esbuild keeps the syntax of the libraries as published, as webpack did. A browser target
             // would rewrite some of it (optional chaining, Unicode property escapes in regexes). The syntax the
-            // bundle may use is checked by tests/unit/lib-bundle.test.js.
+            // bundle may use is checked by tests/unit/lib-bundle.test.ts.
             minify: true,
             // Handlebars loads source-map only when no AMD loader is present. Webpack always provided one, so the
             // bundle never had source-map: leaving it out keeps Handlebars on the code path it has always used.
