@@ -311,6 +311,7 @@ The remaining engine also fixes group `{{notChar}}` (everyone except the speaker
 
 ## Data and settings
 
+- New installations start with rectangular avatars. The preview at `/next` shows them as 3:4 portraits with rounded corners. Existing avatar choices stay as saved. For circles, choose **Settings → Advanced → Avatar shape → Circle** in the preview or **User Settings → Avatars → Circle** in the current interface.
 - Saving a Custom connection in the preview at `/next#connections` switches the current interface at `/` to that server too. Existing Custom keys and extra parameters still apply. Opening the preview alone makes no changes. If the browser asks whether to leave during a save, stay until it finishes. Both pages replace the whole settings file, so a tab with older settings now asks you to reload before saving. Copy your edits first. Use one tab at a time for settings on different devices or browsers, or on plain HTTP outside localhost where simultaneous saves cannot be locked.
 
 - Connection Profiles support the built-in Chat Completion sources. For a profile that uses an extension-defined provider, configure a compatible Custom endpoint and save a new profile. Additional Parameters are stored per source. Custom retains its three existing YAML fields.

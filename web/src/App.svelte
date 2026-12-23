@@ -3,48 +3,51 @@
     import BookOpen from '@lucide/svelte/icons/book-open';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import ContactRound from '@lucide/svelte/icons/contact-round';
-    import Search from '@lucide/svelte/icons/search';
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
-    import History from '@lucide/svelte/icons/history';
-    import Image from '@lucide/svelte/icons/image';
-    import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+    import Menu from '@lucide/svelte/icons/menu';
+    import MessagesSquare from '@lucide/svelte/icons/messages-square';
+    import Settings from '@lucide/svelte/icons/settings';
     import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-    import Smile from '@lucide/svelte/icons/smile';
-    import Type from '@lucide/svelte/icons/type';
-    import UserCog from '@lucide/svelte/icons/user-cog';
     import Info from '@lucide/svelte/icons/info';
     import Plug from '@lucide/svelte/icons/plug';
-    import X from '@lucide/svelte/icons/x';
-    import { Dialog } from 'bits-ui';
-    import { getAbortSignal, onMount } from 'svelte';
+    import { DropdownMenu } from 'bits-ui';
+    import { getAbortSignal, onMount, tick } from 'svelte';
+    import { MediaQuery } from 'svelte/reactivity';
     import { Toaster, toast } from 'svelte-sonner';
     import { api } from './api.ts';
     import { Connection } from './connection.svelte.ts';
-    import ConnectionForm from './ConnectionForm.svelte';
     import Drawer from './Drawer.svelte';
-    import { chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
+    import { chatLink, chatTarget, ownerName, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
     import Chat from './Chat.svelte';
-    import Portrait from './Portrait.svelte';
+    import AvatarSettings from './AvatarSettings.svelte';
+    import { setAvatarStyle } from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
 
     const connection = new Connection();
-    const tools = [
-        [SlidersHorizontal, 'AI response configuration'],
-        [Plug, 'API connections'],
-        [Type, 'AI response formatting'],
-        [BookOpen, 'World Info'],
-        [UserCog, 'User settings'],
-        [Image, 'Backgrounds'],
-        [LayoutGrid, 'Extensions'],
-        [Smile, 'Persona management'],
-        [ContactRound, 'Characters'],
+    setAvatarStyle(() => connection.avatarStyle);
+    const sections = [
+        ['#history', 'Chats', MessagesSquare],
+        ['#characters', 'Characters', ContactRound],
+        ['#connections', 'AI', SlidersHorizontal],
+        ['#lorebooks', 'Lorebooks', BookOpen],
+        ['#settings', 'Settings', Settings],
     ] as const;
-    type Panel = '#about' | '#connections' | '#characters' | '#history' | '#search' | '#drawers' | '';
+    type Panel = (typeof sections)[number][0] | '#about' | '#search' | '#drawers' | '';
     let panel = $state<Panel>('');
-
+    const active = $derived(panel === '#search' ? '#history' : panel);
+    const title = $derived(
+        panel === '#about' ? 'About this preview' : (sections.find(([id]) => id === active)?.[1] ?? 'Menu'),
+    );
+    const sidebar = new MediaQuery('(min-width: 840px) and (min-height: 282px) and (hover: hover) and (pointer: fine)');
+    let viewport = $state(0);
+    let chatWidth = $state(0);
+    // The drawer ends at 392px. Leave a 12px gap at each side of the chat.
+    const docked = $derived(sidebar.current && chatWidth > 0 && viewport >= chatWidth + 416);
+    let menuButton = $state<HTMLButtonElement | null>(null);
+    let returnTo: HTMLElement | undefined;
     let query = $state('');
     const target = $derived(chatTarget(query));
     let actions = $state<ChatActions>();
@@ -57,16 +60,22 @@
     });
 
     function readLocation() {
+        const previous = panel;
         const [hash, params = ''] = location.hash.split('?');
         query = chatTarget(params) ? params : '';
         panel =
-            hash === '#about' ||
-            hash === '#connections' ||
-            hash === '#characters' ||
-            ((hash === '#history' || hash === '#search' || hash === '#drawers') && query)
-                ? hash
-                : '';
-        if ((panel === '#connections' || panel === '#characters' || query) && !connection.ready) void connection.load();
+            sections.find(([id]) => id === hash)?.[0] ??
+            (hash === '#about' || hash === '#drawers' || (hash === '#search' && query) ? hash : '');
+        // Escape can dismiss the popover before Back removes inert from its opener.
+        if (previous && !panel) {
+            void tick().then(() => {
+                const focused = document.activeElement;
+                // A click in the chat can dismiss a docked drawer. Keep focus where the user clicked.
+                if (!docked || focused === document.body || focused?.closest('.drawer'))
+                    returnTo?.focus({ preventScroll: true });
+            });
+        }
+        if (!connection.ready) void connection.load();
         if (hash && hash !== '#home' && !panel && !(hash === '#chat' && query)) {
             query = '';
             history.replaceState(null, '', location.pathname + location.search);
@@ -74,7 +83,9 @@
         }
     }
 
-    function setPanel(next: Panel) {
+    function setPanel(next: Panel, trigger?: HTMLElement | null) {
+        if (next && (!panel || document.activeElement?.closest('.sidebar')))
+            returnTo = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
         const page = location.pathname + location.search;
         const suffix = query ? '?' + query : '';
         if (next) {
@@ -118,229 +129,191 @@
 </script>
 
 <svelte:window
+    bind:innerWidth={viewport}
     onpopstate={readLocation}
     onstorage={() => connection.checkTab()}
     onpageshow={() => connection.checkTab()}
     onbeforeunload={beforeUnload}
 />
 
-{#snippet characters()}
-    <Drawer
-        title="Characters"
-        triggerLabel={target ? 'Characters' : 'Choose a character'}
-        right
-        open={panel === '#characters'}
-        onOpenChange={(open) => setPanel(open ? '#characters' : '')}
-    >
-        {#snippet trigger()}
-            {#if target}
-                <ContactRound size={21} class="hidden sm:block" />
-                <Portrait
-                    src={target.avatar ? portrait(target.avatar) : undefined}
-                    name={ownerName(target.avatar, target.group)}
-                    size="size-[34px] sm:hidden"
-                />
-            {:else}
-                <span class="flex items-center gap-2 px-2 font-medium text-accent">
-                    <ContactRound size={19} /> Choose a character
-                </span>
-            {/if}
-        {/snippet}
-        {#if actions}
-            {#await import('./CharacterLibrary.svelte')}
-                <p role="status" class="p-3 text-soft">Loading characters…</p>
-            {:then library}
-                <library.default
-                    {connection}
-                    current={target?.avatar}
-                    openChat={actions.openChat}
-                    showBackups={actions.showBackups}
-                    {busy}
-                />
-            {:catch}
-                <p role="alert" class="p-3 text-accent">Could not open characters. Reload the page and try again.</p>
-            {/await}
-        {/if}
-    </Drawer>
-{/snippet}
-
 <div
     class="fixed inset-0 -z-10 bg-cover bg-center"
     style:background-image={'url("/backgrounds/' + encodeURIComponent(connection.background) + '")'}
 ></div>
-<div
-    inert={busy}
-    class="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-(--sheldWidth) flex-col bg-chat shadow-xl backdrop-blur-(--chat-blur) sm:border-x sm:border-edge"
->
-    <header class="flex shrink-0 items-center border-b border-edge bg-glass px-1 sm:flex-wrap sm:px-0">
-        {#if !target}
-            <div class="mr-auto flex h-14 items-center gap-2 pl-2 sm:pl-5">
-                <img src={mark} alt="" width="32" height="32" />
-                <span class="font-semibold tracking-tight">OniTavern</span>
-                <span class="rounded-lg bg-accent/12 px-2 py-1 text-[13px] text-accent">Preview</span>
-            </div>
-        {/if}
-        <nav class={['flex h-14 items-center', target && 'justify-evenly sm:w-full']} aria-label="Drawers">
-            {#each tools as [Icon, title] (title)}
-                {#if Icon === Plug}
-                    <Drawer
-                        title="API connections"
-                        open={panel === '#connections'}
-                        onOpenChange={(open) => setPanel(open ? '#connections' : '')}
-                    >
-                        {#snippet trigger()}
-                            <Plug size={20} /> <span class={target ? 'sr-only' : 'max-sm:sr-only'}>Connections</span>
-                        {/snippet}
-                        <ConnectionForm {connection} {handoff} />
-                    </Drawer>
-                {:else if target && Icon !== ContactRound}
-                    <span
-                        class="hidden size-11 place-items-center text-soft/55 sm:grid"
-                        title={title + ' is in the current interface'}
-                    >
-                        <Icon size={21} strokeWidth={1.75} />
-                    </span>
-                {/if}
-            {/each}
-            {#if target}
-                <div class="sm:hidden">
-                    <Drawer
-                        title="All drawers"
-                        open={panel === '#drawers'}
-                        onOpenChange={(open) => setPanel(open ? '#drawers' : '')}
-                    >
-                        {#snippet trigger()}<LayoutGrid size={20} />{/snippet}
-                        {#each tools as [Icon, title] (title)}
-                            <button
-                                class="flex min-h-11 w-full items-center gap-3 text-left enabled:text-accent disabled:cursor-default disabled:text-soft/70"
-                                disabled={Icon !== Plug && Icon !== ContactRound}
-                                onclick={() => setPanel(Icon === Plug ? '#connections' : '#characters')}
-                            >
-                                <Icon size={20} /> {title}
-                            </button>
-                        {/each}
-                        <a href="/" onclick={handoff} class="mt-3 flex min-h-11 items-center gap-2 text-sm text-accent">
-                            Open current interface for all drawers <ArrowRight size={17} />
-                        </a>
-                    </Drawer>
-                </div>
-                {@render characters()}
-            {/if}
-        </nav>
 
+{#if sidebar.current}
+    <nav class={['sidebar', panel && 'has-drawer']} aria-label="Main" inert={busy}>
+        {#each sections as [id, label, Icon] (id)}
+            <button title={label} aria-expanded={active === id} onclick={() => setPanel(active === id ? '' : id)}>
+                <Icon size={18} strokeWidth={1.75} class="shrink-0" />
+                <span>{label}</span>
+            </button>
+        {/each}
+    </nav>
+{/if}
+
+<Drawer {title} open={!!panel} desktop={sidebar.current} {docked} {busy} close={() => setPanel('')}>
+    {#if panel === '#characters' && actions}
+        {#await import('./CharacterLibrary.svelte')}
+            <p role="status" class="p-3 text-soft">Loading characters…</p>
+        {:then library}
+            <library.default
+                {connection}
+                current={target?.avatar}
+                openChat={actions.openChat}
+                showBackups={actions.showBackups}
+                {busy}
+            />
+        {:catch}
+            <p role="alert" class="p-3 text-accent">Could not open characters. Reload the page and try again.</p>
+        {/await}
+    {:else if active === '#history' && actions}
+        <RecentChats {actions} {revision} current={target} drawer search={panel === '#search'} />
         {#if target}
-            <button
-                type="button"
-                onclick={() => setPanel(target?.avatar ? '#search' : '#history')}
-                class="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-lg text-left sm:ml-6 sm:gap-3"
-                title="Switch chat"
-            >
-                <Portrait
-                    src={target.avatar ? portrait(target.avatar) : undefined}
-                    name={ownerName(target.avatar, target.group)}
-                    size="hidden sm:grid sm:size-[38px]"
-                />
-                <span class="min-w-0">
-                    <span class="block truncate text-[15px] font-semibold tracking-tight">
+            <a href="#home" class="mt-3 flex min-h-11 items-center gap-2 px-2 text-sm text-soft hover:text-ink">
+                Back to welcome <ArrowRight size={16} />
+            </a>
+        {:else}
+            <button class="chat-option text-accent" onclick={() => setPanel('#characters')}>
+                <ContactRound size={17} /> Choose a character
+            </button>
+        {/if}
+    {:else if panel === '#connections'}
+        {#await import('./ConnectionForm.svelte')}
+            <p role="status" class="text-soft">Loading connection…</p>
+        {:then form}
+            <form.default {connection} {handoff} />
+        {:catch}
+            <p role="alert">Could not open AI. Reload the page and try again.</p>
+        {/await}
+    {:else if panel === '#lorebooks'}
+        <p>Linked lorebooks apply when you send a message. Open the current interface to edit entries and bindings.</p>
+        {@render currentInterface()}
+    {:else if panel === '#settings'}
+        <details class="group mb-4 rounded-xl border border-edge">
+            <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
+                Advanced <ChevronDown size={16} class="group-open:rotate-180" />
+            </summary>
+            <div class="border-t border-edge p-3"><AvatarSettings {connection} /></div>
+        </details>
+        <p class="text-soft">Other settings are available in the current interface.</p>
+        {@render currentInterface()}
+        <button class="chat-option text-sm text-soft" onclick={() => setPanel('#about')}>
+            <Info size={17} /> About this preview
+        </button>
+    {:else if panel === '#about'}
+        <p>
+            This preview shares your settings with the current interface. Saving a Custom connection changes it in both
+            places. You can choose a character, manage chats and send messages in supported solo chats. Open the current
+            interface to edit or import characters.
+        </p>
+        <p class="mt-4 text-soft">
+            To come back, bookmark this page or add it to your home screen from your browser’s menu.
+        </p>
+        <div class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-edge pt-4 text-sm">
+            <span class="text-soft">Server version</span>
+            <span aria-live="polite">
+                {#await api('GET /version', { signal: getAbortSignal() })}
+                    Loading…
+                {:then version}
+                    {version.pkgVersion}
+                    {#if version.gitRevision}<code class="ml-1 text-soft">{version.gitRevision}</code>{/if}
+                {:catch}
+                    Unavailable
+                {/await}
+            </span>
+        </div>
+    {:else if panel === '#drawers'}
+        {#each sections as [id, label, Icon] (id)}
+            <button class="chat-option" onclick={() => setPanel(id)}><Icon size={18} /> {label}</button>
+        {/each}
+    {/if}
+</Drawer>
+
+{#snippet currentInterface()}
+    <a
+        href="/"
+        onclick={handoff}
+        class="mt-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm text-accent hover:underline"
+    >
+        Open current interface <ArrowRight size={17} />
+    </a>
+{/snippet}
+
+<div
+    inert={busy || (!!panel && !docked)}
+    bind:offsetWidth={chatWidth}
+    class={[
+        'chat-shell flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col bg-chat shadow-xl backdrop-blur-(--chat-blur) sm:border-x sm:border-edge',
+        sidebar.current && 'with-sidebar',
+        docked && panel && 'with-drawer',
+    ]}
+>
+    {#if !sidebar.current}
+        <header
+            class="grid h-[52px] shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center border-b border-edge bg-glass px-2.5"
+        >
+            <DropdownMenu.Root>
+                <DropdownMenu.Trigger
+                    bind:ref={menuButton}
+                    aria-label="Menu"
+                    class="drawer-action sm:size-11 data-[state=open]:bg-accent/12 data-[state=open]:text-accent"
+                >
+                    <Menu size={21} />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                        align="start"
+                        sideOffset={5}
+                        collisionPadding={8}
+                        onCloseAutoFocus={(event) => {
+                            if (panel) event.preventDefault();
+                        }}
+                        class="z-20 w-[min(230px,calc(100vw-20px))] rounded-[14px] border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-md"
+                    >
+                        {#each target ? sections.slice(1) : sections as [id, label, Icon] (id)}
+                            <DropdownMenu.Item
+                                class="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] font-medium data-highlighted:bg-ink/8"
+                                onSelect={() => setPanel(id, menuButton)}
+                            >
+                                <Icon size={19} class="text-soft" />{label}
+                            </DropdownMenu.Item>
+                        {/each}
+                    </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+            {#if target}
+                {const fallback = $derived(ownerName(target.avatar, target.group))}
+                <button
+                    class="flex h-11 max-w-full items-center gap-1.5 justify-self-center rounded-lg px-2 font-semibold hover:bg-ink/6"
+                    onclick={() => setPanel('#history')}
+                >
+                    <span class="sr-only">Chats with</span><span class="truncate">
                         {#await chat}
-                            {ownerName(target.avatar, target.group)}
+                            {fallback}
                         {:then loaded}
-                            {loaded?.name}
+                            {loaded?.name ?? fallback}
                         {:catch}
-                            {ownerName(target.avatar, target.group)}
+                            {fallback}
                         {/await}
                     </span>
-                    <span class="block truncate text-[13px] text-soft">{target.file}</span>
-                </span>
-                <ChevronDown size={16} class="shrink-0 text-soft" />
-            </button>
-            {#if target.avatar}
+                    <ChevronDown size={16} class="shrink-0 text-soft" />
+                </button>
                 <button
+                    aria-label="Chat options"
                     class="drawer-action sm:size-11"
-                    aria-label="Search chats"
-                    title="Search chats"
-                    onclick={() => setPanel('#search')}
+                    onclick={() => target && actions?.showOptions(target)}
                 >
-                    <Search size={19} />
+                    <Ellipsis size={20} />
+                </button>
+            {:else}
+                <strong class="justify-self-center font-semibold">OniTavern</strong>
+                <button aria-label="About" class="drawer-action sm:size-11" onclick={() => setPanel('#about')}>
+                    <Info size={19} />
                 </button>
             {/if}
-            <Drawer
-                title={panel === '#search' ? 'Chats with ' + ownerName(target.avatar) : 'Chat history'}
-                right
-                open={panel === '#history' || panel === '#search'}
-                onOpenChange={(open) => setPanel(open ? '#history' : '')}
-            >
-                {#snippet trigger()}<History size={20} />{/snippet}
-                <a href="#home" class="mb-2 flex min-h-11 items-center gap-2 text-sm text-soft hover:text-ink">
-                    All recent chats <ArrowRight size={16} />
-                </a>
-                {#if actions}
-                    <RecentChats {actions} {revision} current={target} search={panel === '#search'} />
-                {/if}
-            </Drawer>
-            <button
-                aria-label="Chat options"
-                title="Chat options"
-                class="drawer-action mr-1 sm:mr-3 sm:size-11"
-                onclick={() => target && actions?.showOptions(target)}
-            >
-                <Ellipsis size={20} />
-            </button>
-        {/if}
-        <div class="sm:mr-3" hidden={!!target}>
-            <Dialog.Root open={panel === '#about'} onOpenChange={(open) => setPanel(open ? '#about' : '')}>
-                <Dialog.Trigger
-                    class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm text-soft hover:bg-ink/8 hover:text-ink"
-                >
-                    <Info size={18} /><span class="max-sm:sr-only">About</span>
-                </Dialog.Trigger>
-                <Dialog.Portal>
-                    <Dialog.Overlay class="fixed inset-0 bg-black/60" />
-                    <Dialog.Content
-                        class="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 flex flex-col rounded-t-[15px] border border-edge bg-glass backdrop-blur-md sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[90dvh] sm:w-md sm:-translate-1/2 sm:rounded-[15px]"
-                    >
-                        <div class="flex h-14 shrink-0 items-center justify-between border-b border-edge pr-2 pl-4">
-                            <Dialog.Title class="font-semibold">About this preview</Dialog.Title>
-                            <Dialog.Close
-                                aria-label="Close"
-                                class="grid size-11 place-items-center rounded-lg text-soft hover:bg-ink/8 hover:text-ink"
-                            >
-                                <X size={20} />
-                            </Dialog.Close>
-                        </div>
-                        <div class="overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                            <Dialog.Description>
-                                This preview shares your settings with the current interface. Saving a Custom connection
-                                changes it in both places. You can choose a character, manage chats and send messages in
-                                supported solo chats. Open the current interface to edit or import characters.
-                            </Dialog.Description>
-                            <p class="mt-4 text-soft">
-                                To come back, bookmark this page or add it to your home screen from your browser’s menu.
-                            </p>
-                            <div
-                                class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-edge pt-4 text-sm"
-                            >
-                                <span class="text-soft">Server version</span>
-                                <span aria-live="polite">
-                                    {#await api('GET /version', { signal: getAbortSignal() })}
-                                        Loading…
-                                    {:then version}
-                                        {version.pkgVersion}
-                                        {#if version.gitRevision}
-                                            <code class="ml-1 text-soft">{version.gitRevision}</code>
-                                        {/if}
-                                    {:catch}
-                                        Unavailable
-                                    {/await}
-                                </span>
-                            </div>
-                        </div>
-                    </Dialog.Content>
-                </Dialog.Portal>
-            </Dialog.Root>
-        </div>
-    </header>
-
+        </header>
+    {/if}
     {#if target && chat}
         {#await chat}
             <p class="flex-1 p-6 text-center text-soft" role="status">Loading chat…</p>
@@ -357,11 +330,20 @@
         {/await}
     {:else}
         <main class="min-h-0 flex-1 overflow-y-auto p-4 text-center sm:px-10">
+            {#if sidebar.current}
+                <div class="flex items-center justify-center gap-2 pt-5 text-sm text-soft">
+                    <img src={mark} alt="" width="28" height="28" /> OniTavern
+                    <span class="rounded-lg bg-accent/12 px-2 py-1 text-[13px] text-accent">Preview</span>
+                </div>
+            {/if}
             <h1 class="mt-7 text-xl font-semibold tracking-tight">Welcome to the tavern</h1>
             <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Start a new chat or pick up where you left off.</p>
-            <div class="mx-auto mt-5 w-fit rounded-lg bg-accent/12">
-                {@render characters()}
-            </div>
+            <button
+                class="mx-auto mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent/12 px-4 font-medium text-accent hover:bg-accent/20"
+                onclick={() => setPanel('#characters')}
+            >
+                <ContactRound size={19} /> Choose a character
+            </button>
             <section class="mx-auto mt-7 max-w-lg text-left" aria-label="Recent chats">
                 <h2 class="mb-1 px-3 font-semibold">Recent chats</h2>
                 {#if actions}
@@ -377,13 +359,15 @@
                           ? 'Edit connection'
                           : 'Set up connection'}
                 </button>
-                <a
-                    href="/"
-                    onclick={handoff}
-                    class="mt-2 inline-flex min-h-11 items-center justify-center gap-2 text-sm text-soft hover:text-ink"
-                >
-                    Open current interface <ArrowRight size={19} />
-                </a>
+                {@render currentInterface()}
+                {#if sidebar.current}
+                    <button
+                        class="inline-flex min-h-11 items-center gap-2 px-2 text-sm text-soft hover:text-ink"
+                        onclick={() => setPanel('#about')}
+                    >
+                        <Info size={16} /> About
+                    </button>
+                {/if}
             </div>
         </main>
     {/if}

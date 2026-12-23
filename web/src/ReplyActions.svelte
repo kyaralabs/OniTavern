@@ -1,5 +1,6 @@
 <script lang="ts">
-    import MessageSquareMore from '@lucide/svelte/icons/message-square-more';
+    import Paperclip from '@lucide/svelte/icons/paperclip';
+    import Plus from '@lucide/svelte/icons/plus';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import StepForward from '@lucide/svelte/icons/step-forward';
     import UserRoundPen from '@lucide/svelte/icons/user-round-pen';
@@ -14,24 +15,26 @@
         hasDraft,
         replace,
         generate,
+        attach,
     }: {
         disabled: boolean;
         canContinue: boolean;
         hasDraft: boolean;
         replace: string | undefined;
         generate: (type: GenerationType) => void;
+        attach: () => void;
     } = $props();
 </script>
 
 <DropdownMenu.Root>
     <DropdownMenu.Trigger
         type="button"
-        aria-label="Reply actions"
-        title="Reply actions"
+        aria-label="Add files or run reply actions"
+        title="Add files or run reply actions"
         {disabled}
         class="drawer-action shrink-0 sm:my-[3px]"
     >
-        <MessageSquareMore size={20} />
+        <Plus size={20} />
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -41,6 +44,8 @@
             collisionPadding={8}
             class="z-50 max-h-(--bits-dropdown-menu-content-available-height) w-64 overflow-y-auto rounded-xl border border-edge bg-glass p-1.5 text-sm shadow-xl backdrop-blur-xl"
         >
+            <DropdownMenu.Item class={item} onSelect={attach}><Paperclip size={17} /> Attach a file</DropdownMenu.Item>
+            <DropdownMenu.Separator class="my-1 border-b border-edge" />
             <DropdownMenu.Item
                 class={item}
                 aria-label="Regenerate"

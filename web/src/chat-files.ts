@@ -1,8 +1,8 @@
 import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
-import { getCharacter, updateCharacter, type Character } from './characters.ts';
-import { chatDate, type ChatRows, type Target } from './chat.ts';
+import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
+import { chatDate, ownerName, type ChatRows, type Target } from './chat.ts';
 
 export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
     const rows = await api('POST /api/chats/search', { body: { avatar_url: avatar, query }, signal });
@@ -16,7 +16,7 @@ export async function searchChats(avatar: string, query: string, signal?: AbortS
         .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 }
 
-export async function recentChats(max: number, signal: AbortSignal) {
+export async function recentChats(max: number | undefined, signal: AbortSignal) {
     const rows = await api('POST /api/chats/recent', { body: { max }, signal });
     return rows.map((row) => ({
         file: row.file_id,
@@ -25,6 +25,17 @@ export async function recentChats(max: number, signal: AbortSignal) {
         date: chatDate(row.last_mes),
         preview: row.mes,
     }));
+}
+
+export async function searchAllChats(query: string, signal: AbortSignal) {
+    const [chats, cards] = await Promise.all([recentChats(undefined, signal), listCharacters(signal)]);
+    const names = new Map(cards.map((card) => [card.avatar, card.name]));
+    const words = query.toLowerCase().split(/\s+/);
+    return chats.flatMap((chat) => {
+        const name = chat.avatar && names.get(chat.avatar);
+        const content = [chat.file, name, ownerName(chat.avatar, chat.group), chat.preview].join(' ').toLowerCase();
+        return words.every((word) => content.includes(word)) ? [{ ...chat, name }] : [];
+    });
 }
 
 // The chat file is already committed. A failed card update must never repeat the operation.

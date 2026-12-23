@@ -46,15 +46,74 @@ button {
 }
 
 @layer components {
-    .drawer {
-        @apply fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-0 flex flex-col rounded-t-[15px] border border-edge bg-glass;
-        @apply sm:inset-y-2.5 sm:right-auto sm:left-2.5 sm:w-[321px] sm:rounded-[15px];
-        box-shadow: 0 6px 24px var(--SmartThemeShadowColor);
-        backdrop-filter: blur(calc(var(--blurStrength) * 1px));
+    .chat-shell {
+        width: min(100%, var(--sheldWidth));
+        margin-inline: auto;
     }
 
-    .drawer-right {
-        @apply sm:right-3 sm:left-auto sm:w-[314px];
+    .with-sidebar {
+        width: min(var(--sheldWidth), 100% - 86px);
+        margin-left: max(74px, (100% - var(--sheldWidth)) / 2);
+    }
+
+    .with-drawer {
+        margin-left: max(404px, (100% - var(--sheldWidth)) / 2);
+    }
+
+    .sidebar {
+        @apply fixed top-3 left-3 z-3 flex w-[50px] flex-col gap-px rounded-[13px] border border-edge/70 p-1 text-sm shadow-sm backdrop-blur-md;
+        background: rgb(18 19 23 / 58%);
+
+        button {
+            @apply flex h-10 shrink-0 items-center gap-[11px] overflow-hidden rounded-lg px-[11px] text-nowrap text-soft hover:bg-ink/8 hover:text-ink focus-visible:-outline-offset-2 aria-expanded:bg-accent/12 aria-expanded:text-accent;
+        }
+
+        button:first-child {
+            margin-bottom: 7px;
+        }
+
+        &::after {
+            @apply absolute inset-x-2.5 top-12 border-b border-edge;
+            content: '';
+        }
+
+        span {
+            opacity: 0;
+        }
+
+        &:not(.has-drawer):is(:hover, :has(:focus-visible)) {
+            @apply w-[150px] border-edge bg-glass shadow-xl;
+
+            span {
+                @apply text-ink opacity-100;
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .with-sidebar {
+            transition: margin-left 200ms ease-out;
+        }
+
+        .sidebar:not(.has-drawer) {
+            transition:
+                width 150ms ease-out,
+                background-color 140ms;
+        }
+
+        .sidebar span {
+            transition: opacity 80ms;
+        }
+    }
+
+    .drawer {
+        @apply fixed inset-x-0 top-[max(10px,env(safe-area-inset-top))] bottom-0 z-2 mx-auto flex max-w-lg flex-col rounded-t-[15px] border border-edge bg-glass;
+        box-shadow: 0 6px 24px var(--SmartThemeShadowColor);
+        backdrop-filter: blur(var(--chat-blur));
+    }
+
+    .desktop-drawer {
+        @apply inset-y-2.5 right-auto left-[74px] w-[318px] rounded-[15px];
     }
 
     .drawer-action {

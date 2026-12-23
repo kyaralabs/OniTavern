@@ -1,16 +1,19 @@
 <script lang="ts">
     import Paperclip from '@lucide/svelte/icons/paperclip';
+    import type { Snippet } from 'svelte';
 
     let {
         files = $bindable(),
         error = $bindable(),
         checking = $bindable(),
         disabled,
+        trigger,
     }: {
         files: File[];
         error: string;
         checking: boolean;
         disabled: boolean;
+        trigger?: Snippet<[() => void]>;
     } = $props();
     let input: HTMLInputElement;
 
@@ -43,13 +46,17 @@
         input.value = '';
     }}
 />
-<button
-    type="button"
-    class="drawer-action shrink-0 sm:my-[3px]"
-    aria-label="Attach a file"
-    title="Attach images or files"
-    disabled={disabled || checking}
-    onclick={() => input.click()}
->
-    <Paperclip size={19} />
-</button>
+{#if trigger}
+    {@render trigger(() => input.click())}
+{:else}
+    <button
+        type="button"
+        class="drawer-action shrink-0 sm:my-[3px]"
+        aria-label="Attach a file"
+        title="Attach images or files"
+        disabled={disabled || checking}
+        onclick={() => input.click()}
+    >
+        <Paperclip size={19} />
+    </button>
+{/if}

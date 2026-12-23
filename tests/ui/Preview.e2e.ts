@@ -4,6 +4,33 @@ import type { Settings } from '../../shared/contracts/settings.ts';
 import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 import { createDataRoot, startServer } from '../util/test-server.ts';
 
+test('changing a saved circle to a portrait leaves unsaved AI edits out of shared settings', async ({
+    page,
+    server,
+}) => {
+    server.changeSettings((settings) => {
+        settings.power_user.avatar_style = 0;
+        settings.oai_settings.custom_model = 'saved';
+    });
+    await page.goto('/next#connections');
+    const model = page.getByLabel('Model ID');
+    await expect(model).toHaveValue('saved');
+    await model.fill('draft');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByText('Advanced', { exact: true }).click();
+    const shape = page.getByLabel('Avatar shape');
+    await expect(shape).toHaveValue('0');
+    const saved = page.waitForResponse('**/api/settings/save');
+    await shape.selectOption({ label: 'Portrait' });
+    expect((await saved).ok()).toBe(true);
+    await page.getByRole('button', { name: 'AI', exact: true }).click();
+    await expect(model).toHaveValue('draft');
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'))).toMatchObject({
+        power_user: { avatar_style: 1 },
+        oai_settings: { custom_model: 'saved' },
+    });
+});
+
 test('a Custom edit survives handoff to the current interface without replacing other settings', async ({
     page,
     server,
@@ -119,7 +146,8 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     const file = path.join(server.userDir, 'settings.json');
     const previous = fs.readFileSync(file, 'utf8');
     await page.goto('/next');
-    await page.getByRole('button', { name: 'API connections' }).click();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'AI', exact: true }).click();
     const model = page.getByLabel('Model ID');
     await expect(page.getByLabel('Base URL')).toHaveValue('http://localhost:1234/v1');
     await page.route('**/api/settings/save', (route) => route.fulfill({ status: 500 }), { times: 1 });

@@ -29,7 +29,8 @@ test('a phone can start and resume a legacy character’s chat and keep its favo
     expect(chats).toHaveLength(1);
 
     // Updating the chat pointer must leave the V1 card readable for subsequent edits.
-    await page.getByRole('button', { name: 'Characters', exact: true }).click();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Characters' }).click();
     await favourite.click();
     await expect(favourite).toHaveAttribute('aria-pressed', 'true');
 
