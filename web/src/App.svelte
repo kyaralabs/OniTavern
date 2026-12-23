@@ -55,6 +55,7 @@
     let busy = $state(false);
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
+    let importing = $state.raw<Character | null>();
     let attempt = $state(0);
     const chat = $derived.by(() => {
         void attempt;
@@ -173,6 +174,7 @@
                     current={target?.avatar}
                     openChat={actions.openChat}
                     edit={(card) => (editor = card)}
+                    showImport={() => (importing = null)}
                     {busy}
                 />
             {/key}
@@ -216,8 +218,7 @@
     {:else if panel === '#about'}
         <p>
             This preview shares your settings with the current interface. Saving a Custom connection changes it in both
-            places. You can create and edit characters, manage chats and send messages in supported solo chats. Open the
-            current interface to import characters.
+            places. You can create, import and edit characters, manage chats and send messages in supported solo chats.
         </p>
         <p class="mt-4 text-soft">
             To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -386,7 +387,24 @@
 </div>
 
 <ChatActions bind:this={actions} {connection} current={target} session={chat} bind:busy {changed} />
-{#if editor !== undefined && actions}
+{#if importing !== undefined}
+    {#await import('./CardImport.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Opening import…</p>
+    {:then dialog}
+        <dialog.default
+            {connection}
+            replace={importing ?? undefined}
+            close={(refresh) => {
+                importing = undefined;
+                if (refresh) revision++;
+            }}
+        />
+    {:catch}
+        <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (importing = undefined)}>
+            Import unavailable. Dismiss
+        </button>
+    {/await}
+{:else if editor !== undefined && actions}
     {#await import('./CardEditor.svelte')}
         <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading editor…</p>
     {:then dialog}
@@ -397,6 +415,7 @@
             close={() => (editor = undefined)}
             changed={cardChanged}
             restore={actions.showBackups}
+            replace={(card) => (importing = card)}
         />
     {:catch}
         <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (editor = undefined)}>

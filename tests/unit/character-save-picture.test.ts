@@ -248,6 +248,21 @@ describe('the stored picture of a saved card', () => {
         expect(card).toMatchObject({ ...fields, data: { extensions: fields } });
     });
 
+    test('an incomplete V2 replacement leaves the whole saved card intact', async () => {
+        const file = path.join(charactersDir, 'Replacing.png');
+        const original = fs.readFileSync(path.join(charactersDir, 'Mira.png'));
+        fs.writeFileSync(file, original);
+        const form = new FormData();
+        form.set('preserved_name', 'Replacing.png');
+        form.set('if_unchanged', String(fs.statSync(file).ctimeMs));
+        form.set('file_type', 'json');
+        form.set('avatar', new Blob(['{"spec":"chara_card_v2","data":{"name":"Incomplete"}}']), 'card.json');
+
+        const result = await api.postJson('/api/characters/import', form);
+        expect(fs.readFileSync(file).equals(original)).toBe(true);
+        expect(result).toEqual({ error: true });
+    });
+
     test('a second editor cannot overwrite, delete or recreate a changed card', async () => {
         const avatar_url = 'Editing.png';
         const file = path.join(charactersDir, avatar_url);

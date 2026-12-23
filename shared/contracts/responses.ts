@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import type { pages, privateRoutes, usersPublic } from '../../src/schemas/index.ts';
+import { cardDetails } from './character.ts';
 
 // Keep the full set of request schemas out of the browser bundle.
 export type Requests = typeof pages & typeof usersPublic & typeof privateRoutes;
@@ -74,34 +75,16 @@ export const chatRow = z.looseObject({
 });
 
 // Full, shallow and compact lists all include the same card identity.
-const character = {
-    avatar: z.string(),
-    name: z.string(),
-    chat: z.nullish(z.string()),
-};
 const listedCharacter = z.object({
-    ...character,
+    avatar: z.string(),
+    name: cardDetails.shape.name,
+    chat: cardDetails.shape.chat,
     date_added: z.number(),
     date_last_chat: z.number(),
     // A card can store any extension value. A malformed favourite must not hide the library.
     fav: z.catch(flag, false),
 });
-export const characterCard = z.looseObject({
-    ...character,
-    date_added: z.number(),
-    description: z.string(),
-    personality: z.string(),
-    scenario: z.string(),
-    first_mes: z.string(),
-    mes_example: z.string(),
-    tags: z.optional(z.array(z.string())),
-    data: z.looseObject({
-        system_prompt: z.optional(z.string()),
-        post_history_instructions: z.optional(z.string()),
-        extensions: z.optional(z.looseObject({})),
-        tags: z.optional(z.array(z.string())),
-    }),
-});
+const characterCard = z.looseObject({ ...cardDetails.shape, avatar: z.string(), date_added: z.number() });
 // An unreadable card still has a successful response with just its empty statistics.
 const unreadableCard = z.strictObject({
     date_added: z.literal(0),
@@ -112,6 +95,12 @@ export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
 const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
+// Providers can send a PNG as octet-stream or JSON as plain text. The filename chooses the importer.
+const linkedContent = z.object({
+    status: z.literal(200),
+    contentType: z.string().check(z.regex(/^[^/\s]+\/[^/\s]+$/)),
+    body: z.object({ type: z.enum(['character', 'lorebook']), file: z.file().check(z.minSize(1)) }),
+});
 const bulkUpdate = z.object({
     updated: z.array(z.string()),
     skipped: z.array(z.string()),
@@ -167,6 +156,20 @@ export const responses = {
     'POST /api/characters/create': z.object({ status: z.literal(200), body: z.string().check(z.endsWith('.png')) }),
     'POST /api/characters/edit': ok,
     'POST /api/characters/delete': ok,
+    'POST /api/characters/import': z.object({
+        status: z.literal(200),
+        body: z.union([
+            z.object({ file_name: z.string().check(z.minLength(1)) }),
+            z.object({ error: z.literal(true) }),
+        ]),
+    }),
+    'POST /api/characters/export': z.object({
+        status: z.literal(200),
+        contentType: z.enum(['image/png', 'application/json']),
+        body: z.instanceof(Blob).check(z.minSize(1)),
+    }),
+    'POST /api/content/importurl': linkedContent,
+    'POST /api/content/importuuid': linkedContent,
     'POST /api/characters/duplicate': z.object({
         status: z.literal(200),
         body: z.union([z.object({ path: z.string().check(z.endsWith('.png')) }), z.object({ error: z.literal(true) })]),
@@ -216,20 +219,41 @@ const routeErrors: Partial<Record<Route, z.ZodMiniType>> = {
     [completionRoute]: providerError,
 };
 
+function attachmentName(disposition: string, encoded: boolean) {
+    const utf8 = "attachment; filename*=UTF-8''";
+    if (disposition.startsWith(utf8)) return decodeURIComponent(disposition.slice(utf8.length));
+    const name = /^attachment; filename="(.+)"$/.exec(disposition)?.[1];
+    if (!name) throw new Error('Missing attachment name.');
+    // URL downloads use encodeURI. ID downloads can include literal percent sequences.
+    return encoded ? decodeURIComponent(name) : name;
+}
+
 /** Both fetch and the contract tests supply decompressed, unmodified response bodies. */
-export function readResponse<R extends Route>(route: R, status: number, contentType: string, text: string) {
-    const body: unknown =
-        contentType.split(';')[0].trim().toLowerCase() === 'application/json' ||
-        (route === completionRoute && status === 200 && text.startsWith('{'))
-            ? JSON.parse(text)
-            : status === 204 && text === ''
-              ? undefined
-              : text;
+export async function readResponse<R extends Route>(route: R, response: Response) {
+    const { status, headers } = response;
+    const contentType = (headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+    let body: unknown;
+    if (response.ok && route === 'POST /api/characters/export') {
+        // Preserve the server's exact bytes, including whitespace in JSON exports.
+        body = await response.blob();
+    } else if (response.ok && (route === 'POST /api/content/importurl' || route === 'POST /api/content/importuuid')) {
+        const name = attachmentName(headers.get('Content-Disposition') ?? '', route === 'POST /api/content/importurl');
+        const blob = await response.blob();
+        body = { type: headers.get('X-Custom-Content-Type'), file: new File([blob], name, { type: blob.type }) };
+    } else {
+        const text = await response.text();
+        body =
+            contentType === 'application/json' || (route === completionRoute && status === 200 && text.startsWith('{'))
+                ? JSON.parse(text)
+                : status === 204 && text === ''
+                  ? undefined
+                  : text;
+    }
     if (status >= 400) {
         const error = routeErrors[route]?.safeParse(body);
         if (error?.success) return { ok: false as const, status, body: error.data };
         return { ok: false as const, ...refusal.parse({ status, body }) };
     }
-    const reply = responses[route].parse({ status, body });
+    const reply = responses[route].parse({ status, contentType, body });
     return { ok: true as const, body: reply.body as Reply<R> };
 }

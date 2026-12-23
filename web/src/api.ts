@@ -75,12 +75,7 @@ async function request(
 }
 
 async function decode<R extends Route>(route: R, response: Response): Promise<Reply<R>> {
-    const reply = readResponse(
-        route,
-        response.status,
-        response.headers.get('Content-Type') ?? '',
-        await response.text(),
-    );
+    const reply = await readResponse(route, response);
     if (!reply.ok) throw new Error(`${route} failed (HTTP ${reply.status})`, { cause: reply.status });
     return reply.body;
 }

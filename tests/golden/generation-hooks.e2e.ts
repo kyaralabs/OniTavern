@@ -8,6 +8,11 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
     test(`quiet generation and prompt hooks (${mode})`, async ({ page, server, mock }) => {
         restoreGoldenData(server.dataRoot, mock.url);
         await open(page);
+        // Opening the chat can schedule a separate preview that also fires World Info and filter hooks.
+        await page.evaluate(async () => {
+            const { promptManager } = await import('/scripts/openai.js');
+            promptManager.tryGenerate = async () => {};
+        });
         await openChat(page, { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s' });
 
         const hooks = await readGenerationHooks(page);

@@ -2,6 +2,7 @@ import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
 import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
+import { downloadFile } from './download.ts';
 import { chatDate, fileLabel, type ChatRows, type Target } from './chat.ts';
 
 export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
@@ -74,9 +75,5 @@ export async function exportChat({ file, avatar, group }: Target, format: 'jsonl
     const { result } = await api('POST /api/chats/export', {
         body: { file: file + '.jsonl', avatar_url: avatar, is_group: !!group, exportfilename, format },
     });
-    const link = document.createElement('a');
-    link.download = exportfilename;
-    link.href = URL.createObjectURL(new Blob([result], { type: 'text/plain;charset=utf-8' }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    downloadFile(exportfilename, new Blob([result], { type: 'text/plain;charset=utf-8' }));
 }
