@@ -143,6 +143,12 @@ async function useServerUrl({ server }: { server: WorkerServer }, use: (url: str
 
 export { expect };
 
+// Closing the original page can flush a pending settings write after the next test
+// restores its fixture. Use only in scenarios that never need to persist settings.
+export function ignoreSettingsSaves(page: Page) {
+    return page.route('**/api/settings/save', (route) => route.fulfill({ json: { result: 'ok' } }));
+}
+
 export async function openApp(page: Page) {
     await page.goto('/');
     await waitForApp(page);

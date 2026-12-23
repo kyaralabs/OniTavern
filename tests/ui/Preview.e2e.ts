@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Settings } from '../../shared/contracts/settings.ts';
@@ -182,6 +183,52 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     expect(saved).not.toHaveProperty('world_info_settings');
 });
 
+test('OpenRouter sign-in returns to the preview and saves one active key across reload', async ({ page, server }) => {
+    server.changeSettings((settings) => {
+        settings.power_user.auto_connect = false;
+        settings.oai_settings.chat_completion_source = 'openrouter';
+    });
+    const callback = server.url + '/next/callback/openrouter';
+    let authorization = new URLSearchParams();
+    let exchanges = 0;
+    await page.route('https://openrouter.ai/**', (route) => route.abort());
+    await page.route('https://openrouter.ai/auth?*', (route) => {
+        authorization = new URL(route.request().url()).searchParams;
+        return route.fulfill({ status: 302, headers: { location: callback + '?code=a%2Bb' } });
+    });
+    await page.route('https://openrouter.ai/api/v1/auth/keys', (route) => {
+        exchanges++;
+        return route.fulfill({ json: { key: 'example' } });
+    });
+
+    await page.goto('/next#connections');
+    await page.getByText('Advanced', { exact: true }).click();
+    await page.getByLabel('Check on startup').check();
+    await expect(page.getByText('Save or discard changes before signing in with OpenRouter.')).toBeVisible();
+    await page.getByRole('button', { name: 'Discard changes' }).click();
+    const exchange = page.waitForRequest('https://openrouter.ai/api/v1/auth/keys');
+    const saved = page.waitForResponse('**/api/secrets/write');
+    await page.getByRole('button', { name: 'Sign in with OpenRouter' }).click();
+    const request = await exchange;
+    expect(request.method()).toBe('POST');
+    const body = request.postDataJSON();
+    expect(body).toMatchObject({ code: 'a+b', code_challenge_method: 'S256', code_verifier: expect.any(String) });
+    expect(authorization.get('callback_url')).toBe(callback);
+    expect(authorization.get('code_challenge_method')).toBe('S256');
+    expect(authorization.get('code_challenge')).toBe(
+        createHash('sha256').update(body.code_verifier).digest('base64url'),
+    );
+    expect((await saved).ok()).toBe(true);
+    await expect(page).toHaveURL((url) => url.pathname === '/next' && !url.search);
+    const restored = page.waitForResponse('**/api/settings/get');
+    await page.reload();
+    expect((await restored).ok()).toBe(true);
+    expect(exchanges).toBe(1);
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'secrets.json'), 'utf8'))).toMatchObject({
+        api_key_openrouter: [{ active: true, value: 'example' }],
+    });
+});
+
 test('manual and automatic login return to the requested interface and extend the session on GET', async ({ page }) => {
     const dataRoot = createDataRoot();
     const server = await startServer({ dataRoot, env: { SILLYTAVERN_ENABLEUSERACCOUNTS: 'true' } });
@@ -194,10 +241,16 @@ test('manual and automatic login return to the requested interface and extend th
         await expect(page).toHaveURL(server.url + '/next?x=a%2Bb&x=c#about');
 
         await page.context().clearCookies();
+        await page.route('https://openrouter.ai/**', (route) => route.abort());
         const query = 'code=a%2Bb&state=one?two';
-        const response = await page.goto(server.url + '/next/callback/openrouter?' + query);
+        const callback = server.url + '/next/callback/openrouter?' + query;
+        const redirect = page.waitForResponse(callback);
+        const response = await page.goto(callback);
         const params = new URLSearchParams({ source: 'openrouter', query });
-        await expect(page).toHaveURL(server.url + '/next?' + params);
+        expect((await redirect).status()).toBe(307);
+        expect((await redirect).headers().location).toBe('/next?' + params);
+        expect(response?.url()).toBe(server.url + '/next?' + params);
+        await expect(page).toHaveURL(server.url + '/next');
         await expect(page.getByRole('heading', { name: 'Welcome to the tavern' })).toBeVisible();
         expect(await response?.headerValue('set-cookie')).toBeTruthy();
         const head = await page.request.head(server.url + '/next');

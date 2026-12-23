@@ -67,6 +67,47 @@ test('a named proxy is confirmed once, then used for both model discovery and a 
     });
 });
 
+test('changing keys takes effect immediately without saving the provider draft', async ({ page, server }) => {
+    const file = path.join(server.userDir, 'secrets.json');
+    fs.writeFileSync(
+        file,
+        JSON.stringify({
+            api_key_openai: [{ id: 'existing', active: true, label: 'Personal', value: 'sample-personal' }],
+        }),
+    );
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = false;
+        s.oai_settings.chat_completion_source = 'openrouter';
+    });
+    await page.goto('/next#connections');
+    await page.getByRole('button', { name: 'Provider OpenRouter' }).click();
+    await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+    await page.getByRole('button', { name: 'API keys Personal' }).click();
+    await page.getByRole('button', { name: 'Add key' }).click();
+    await page.getByLabel('API key', { exact: true }).fill('sample-work');
+    await page.getByLabel('Label (optional)').fill('Work');
+    await page.getByRole('button', { name: 'Save key' }).click();
+    const active = page.locator('summary').filter({ hasText: 'Active' });
+    await expect(active).toContainText('Work');
+    await page.getByText('Personal', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reveal' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Use this key' }).click();
+    await expect(active).toContainText('Personal');
+    page.once('dialog', (dialog) => dialog.accept('Home'));
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await expect(active).toContainText('Home');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(active).toContainText('Work');
+    await page.getByRole('button', { name: 'Connection', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'API keys Work' })).toBeVisible();
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).api_key_openai).toMatchObject([
+        { active: true, label: 'Work', value: 'sample-work' },
+    ]);
+    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+    expect(settings.oai_settings.chat_completion_source).toBe('openrouter');
+});
+
 test('a stale model is only replaced after saving the suggested live choice', async ({ page, server }) => {
     fs.writeFileSync(
         path.join(server.userDir, 'secrets.json'),

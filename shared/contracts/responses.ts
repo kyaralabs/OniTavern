@@ -224,10 +224,21 @@ export const responses = {
         body: z.object({ token: z.union([z.literal('disabled'), z.string().check(z.regex(/^[a-f0-9]{64}$/))]) }),
     }),
     'GET /version': z.object({ status: z.literal(200), body: version }),
+    'GET /api/users/me': z.object({ status: z.literal(200), body: z.object({ handle: z.string() }) }),
     'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
+    'POST /api/secrets/settings': z.object({
+        status: z.literal(200),
+        body: z.object({ allowKeysExposure: z.boolean() }),
+    }),
+    'POST /api/secrets/read': z.object({
+        status: z.literal(200),
+        body: z.record(z.string(), z.nullable(z.array(secret))),
+    }),
     'POST /api/secrets/write': z.object({ status: z.literal(200), body: z.object({ id: z.uuid() }) }),
+    'POST /api/secrets/rotate': noContent,
+    'POST /api/secrets/rename': noContent,
     'POST /api/secrets/delete': noContent,
     'POST /api/openrouter/credits': z.object({
         status: z.literal(200),
@@ -255,10 +266,6 @@ export const responses = {
                 }),
             ),
         }),
-    }),
-    'POST /api/secrets/read': z.object({
-        status: z.literal(200),
-        body: z.record(z.string(), z.nullable(z.array(secret))),
     }),
     'POST /api/avatars/get': z.object({ status: z.literal(200), body: z.array(z.string()) }),
     'POST /api/avatars/upload': uploaded,

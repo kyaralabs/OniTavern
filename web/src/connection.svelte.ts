@@ -30,6 +30,7 @@ export class Connection {
     checkError = $state('');
     checking = $state.raw<AbortController>();
     testing = $state(false);
+    composing = $state(false);
     generating = $state(false);
     data = $state.raw<ProviderModel[] | null>(null);
     loading = $state.raw<Promise<void>>();
@@ -109,6 +110,7 @@ export class Connection {
     hasAccess(draft: ProviderDraft) {
         const key = keyName(draft);
         return (
+            draft.source === 'custom' ||
             !key ||
             !!this.keys?.[key]?.some((entry) => entry.active) ||
             (key !== 'vertexai_service_account_json' &&
@@ -117,14 +119,27 @@ export class Connection {
         );
     }
 
-    async changeKey(key: string, write: () => Promise<unknown>) {
+    async changeKey<T>(key: string, write: () => Promise<T>) {
         this.savingKey = true;
         this.cancel();
         try {
-            await write();
-            if (key === keyName(this.baseline)) this.data = null;
-            if (this.keys) this.keys = { ...this.keys, [key]: null };
+            const previous = this.keys?.[key]?.find((entry) => entry.active)?.id;
+            const result = await write();
+            // The server selects a replacement when the active key is deleted.
             this.keys = await api('POST /api/secrets/read', {});
+            if (!(key in this.keys)) throw new Error('Key list unavailable.');
+            if (key === keyName(this.baseline) && previous !== this.keys[key]?.find((entry) => entry.active)?.id)
+                this.data = null;
+            return result;
+        } catch (error) {
+            // A write may have succeeded even if we lost its response.
+            if (key === keyName(this.baseline)) this.data = null;
+            if (this.keys) {
+                const remaining = { ...this.keys };
+                delete remaining[key];
+                this.keys = remaining;
+            }
+            throw error;
         } finally {
             this.savingKey = false;
         }
@@ -206,6 +221,7 @@ export class Connection {
             this.dirty ||
             this.pending ||
             this.checking ||
+            this.savingKey ||
             (test && (this.generating || this.modelProblem))
         )
             return;

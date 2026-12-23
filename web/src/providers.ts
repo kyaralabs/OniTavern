@@ -45,7 +45,6 @@ export function savedSource(settings: Settings) {
 export function keyName({ source, options }: ProviderDraft) {
     if (source === 'vertexai' && options.vertexai_auth_mode === 'full') return 'vertexai_service_account_json';
     if (source === 'pollinations' && options.pollinations_endpoint === 'anonymous') return '';
-    if (source === 'custom') return '';
     return 'api_key_' + source;
 }
 
