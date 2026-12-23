@@ -32,6 +32,7 @@ describe('the groups', () => {
         expect(ids).toContain('1650000000000');
         expect(ids).not.toContain('Capitals');
         const crew = all.json.find((group) => group.id === '1650000000000');
+        if (!crew) throw new Error('Missing group 1650000000000');
         expect(crew.chat_size).toBeGreaterThan(0);
         expect(crew.date_last_chat).toBeGreaterThan(0);
         expect(crew.create_date).toBeTypeOf('string');

@@ -2,20 +2,33 @@ import http from 'node:http';
 import https from 'node:https';
 import { performance } from 'node:perf_hooks';
 
-/** An answer can be incomplete when the visitor leaves or the connection fails. */
-export interface Exchange {
+/** A visitor can leave before the status arrives, but we still keep the bytes read so far. */
+export interface Received {
+    failed?: never;
     status?: number;
     statusText?: string;
     /** Header names and values, as sent. */
-    headers?: [string, string][];
+    headers: [string, string][];
     headersReceivedAt?: number;
     /** The body is still compressed if the server compressed it. */
-    body?: Buffer;
+    body: Buffer;
     firstByteMs?: number;
-    /** Error code when no complete answer came. */
-    failed?: string;
     left?: boolean;
 }
+
+/** A connection error yields only the error code. */
+export interface Failure {
+    failed: string;
+    status?: never;
+    statusText?: never;
+    headers?: never;
+    body?: never;
+    headersReceivedAt?: never;
+    firstByteMs?: never;
+    left?: never;
+}
+
+export type Exchange = Received | Failure;
 
 interface WireRequest {
     method: string;
@@ -42,7 +55,7 @@ export function sendRequest(
         const start = performance.now();
         const fail = (error: NodeJS.ErrnoException) => resolve({ failed: error.code ?? error.message });
         /** What has come of the answer */
-        const answer: Exchange & { headers: [string, string][]; body: Buffer } = { headers: [], body: Buffer.alloc(0) };
+        const answer: Received = { headers: [], body: Buffer.alloc(0) };
         const request = client.request(
             // A connection for each request, and any certificate: the tests make their own.
             {

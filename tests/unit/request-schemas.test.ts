@@ -54,7 +54,7 @@ test('one warning per mismatch uses only the template, field paths and codes', a
     expect(received).not.toHaveBeenCalled();
     const extra = { password: 'valid', payload: null, 'user data': 'private' };
     await save(extra);
-    expect(received.mock.lastCall[0]).toBe(extra);
+    expect(received.mock.lastCall?.[0]).toBe(extra);
     expect(warn.mock.calls).toEqual([['Request schema mismatch: POST /save/:id body.password invalid_type']]);
 });
 

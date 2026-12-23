@@ -293,7 +293,7 @@ describe('the pictures of a user', () => {
 
         test.skipIf(HAS_NO_PIPES)('keeps a folder that is made while a picture is read', async () => {
             store('backgrounds', 'read.png', await pngOf(40, 30, '#4080c0'));
-            let folder: Folder;
+            let folder: Folder | undefined;
 
             const answer = await describeDuring(['read.png'], async () => {
                 folder = await api.postJson<Folder>('/api/image-metadata/folders/create', { name: 'Made meanwhile' });

@@ -6,6 +6,7 @@ import type { SecretStateMap } from '../../../src/endpoints/secrets.ts';
 import { usePair, type Visitor } from '../util/pair.ts';
 
 const key = 'api_key_custom';
+type SavedKeys = SecretStateMap & { [key]: NonNullable<SecretStateMap[string]> };
 const base = '/api/secrets';
 const settings = { method: 'POST', path: base + '/settings' };
 const read = { method: 'POST', path: base + '/read' };
@@ -43,7 +44,7 @@ describe('secrets with the default settings', () => {
             204,
         );
         await visitor.same(({ name }) => ({ path: base + '/rotate', json: { key, id: first[name] } }), 204);
-        const rotated = await visitor.same<SecretStateMap>(read, 200);
+        const rotated = await visitor.same<SavedKeys>(read, 200);
         expect(rotated.json[key][0]).toMatchObject({ label: 'Home ☂', active: true });
         await servers.pair.sameData();
 
@@ -96,7 +97,7 @@ describe('secrets with exposure enabled', () => {
         await ann.same(find, 404);
         const old = await write(ann, 'first test value');
         await write(ann, 'second test value');
-        expect((await ann.same<SecretStateMap>(read, 200)).json[key][0].value).toBe('first test value');
+        expect((await ann.same<SavedKeys>(read, 200)).json[key][0].value).toBe('first test value');
         expect((await ann.same(view, 200)).json).toEqual({ [key]: 'second test value' });
         expect((await ann.same<{ value: string }>(find, 200)).json.value).toBe('second test value');
         const previous = await ann.same<{ value: string }>(

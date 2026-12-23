@@ -74,7 +74,9 @@ test.each([
     // A view switching files must not redirect an already queued edit.
     if ('id' in current) current.id = 'other';
     else current.file_name = 'other';
-    expect((await shortened).ok).toBe(true);
+    const response = await shortened;
+    if (!full || !appended || !response) throw new Error('Expected all three chat saves to return a response');
+    expect(response.ok).toBe(true);
     expect(requests.slice(1)).toMatchObject([
         { path: route + '/save' },
         {

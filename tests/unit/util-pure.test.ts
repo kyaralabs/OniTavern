@@ -27,6 +27,10 @@ import {
     MemoryLimitedMap,
 } from '../../src/util.ts';
 
+// Deliberately malformed inputs a JavaScript caller can still supply.
+const nullString = null as unknown as string;
+const undefinedString = undefined as unknown as string;
+
 // Some tests fake the clock: give the next test the real one, even when a test fails halfway.
 afterEach(() => {
     vi.useRealTimers();
@@ -75,7 +79,7 @@ describe('normalizeZipEntryPath', () => {
 
     test('should reject non-string input', () => {
         expect(normalizeZipEntryPath(42 as unknown as string)).toBeNull();
-        expect(normalizeZipEntryPath(null)).toBeNull();
+        expect(normalizeZipEntryPath(nullString)).toBeNull();
     });
 
     test('should reject empty or whitespace-only string', () => {
@@ -272,8 +276,8 @@ describe('trimV1', () => {
     });
 
     test('should handle null/undefined gracefully', () => {
-        expect(trimV1(null)).toBe('');
-        expect(trimV1(undefined)).toBe('');
+        expect(trimV1(nullString)).toBe('');
+        expect(trimV1(undefinedString)).toBe('');
     });
 });
 
@@ -287,7 +291,7 @@ describe('trimTrailingSlash', () => {
     });
 
     test('should handle null/undefined gracefully', () => {
-        expect(trimTrailingSlash(null)).toBe('');
+        expect(trimTrailingSlash(nullString)).toBe('');
     });
 });
 
@@ -333,8 +337,8 @@ describe('formatBytes', () => {
     });
 
     test('should return empty string for null/undefined', () => {
-        expect(formatBytes(null)).toBe('');
-        expect(formatBytes(undefined)).toBe('');
+        expect(formatBytes(null as unknown as number)).toBe('');
+        expect(formatBytes(undefined as unknown as number)).toBe('');
     });
 });
 
@@ -377,8 +381,8 @@ describe('mergeObjectWithYaml', () => {
     test('should do nothing for empty/falsy yamlString', () => {
         const obj = { a: 1 };
         mergeObjectWithYaml(obj, '');
-        mergeObjectWithYaml(obj, null);
-        mergeObjectWithYaml(obj, undefined);
+        mergeObjectWithYaml(obj, nullString);
+        mergeObjectWithYaml(obj, undefinedString);
         expect(obj).toEqual({ a: 1 });
     });
 
@@ -417,7 +421,7 @@ describe('excludeKeysByYaml', () => {
     test('should do nothing for empty/falsy yamlString', () => {
         const obj = { a: 1 };
         excludeKeysByYaml(obj, '');
-        excludeKeysByYaml(obj, null);
+        excludeKeysByYaml(obj, nullString);
         expect(obj).toEqual({ a: 1 });
     });
 
@@ -562,7 +566,7 @@ describe('MemoryLimitedMap', () => {
     test('estimateStringSize should return 2 bytes per character', () => {
         expect(MemoryLimitedMap.estimateStringSize('hello')).toBe(10);
         expect(MemoryLimitedMap.estimateStringSize('')).toBe(0);
-        expect(MemoryLimitedMap.estimateStringSize(null)).toBe(0);
+        expect(MemoryLimitedMap.estimateStringSize(nullString)).toBe(0);
     });
 });
 

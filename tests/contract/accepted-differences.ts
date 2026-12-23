@@ -99,9 +99,8 @@ const isRefusal = (candidate: Description) =>
 
 /** Account only for the bytes removed from a JSON response whose length was not masked. */
 function adjustJsonLength(reference: Description, before: number) {
-    const length = reference.headers?.['content-length'];
-    if (length?.[0] === String(before)) {
-        length[0] = String(Buffer.byteLength(JSON.stringify(reference.body.json)));
+    if (reference.headers && reference.headers['content-length']?.[0] === String(before)) {
+        reference.headers['content-length'][0] = String(Buffer.byteLength(JSON.stringify(reference.body.json)));
     }
 }
 
@@ -127,7 +126,8 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         reason: 'NanoGPT image generation forwards the provider error so the user knows what to change.',
         routes: /^POST \/api\/sd\/nanogpt\/generate$/,
         settle(reference, candidate) {
-            const reason = JSON.stringify(candidate.body?.json);
+            const json = candidate.body?.json;
+            const reason = JSON.stringify(json);
             if (
                 reference.status !== 500 ||
                 !reference.headers ||
@@ -135,7 +135,7 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
                 !['{}', '{"error":{"message":"The mock has no answer for this request."}}'].includes(reason)
             )
                 return;
-            reference.body = { json: candidate.body.json };
+            reference.body = { json };
             reference.headers['content-type'] = ['text/plain; charset=UTF-8'];
             reference.headers['content-length'] = [String(Buffer.byteLength(reason))];
         },
@@ -263,7 +263,7 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         routes: /^POST \/api\/settings\/get\/?$/i,
         settle(reference: Settings) {
             const settings = reference.body?.json;
-            if (!isDeepStrictEqual(settings?.movingUIPresets, [])) return;
+            if (!settings || !isDeepStrictEqual(settings.movingUIPresets, [])) return;
             const before = Buffer.byteLength(JSON.stringify(settings));
             delete settings.movingUIPresets;
             adjustJsonLength(reference, before);
@@ -420,7 +420,7 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         settle(reference, candidate) {
             const before = JSON.stringify(reference.headers?.vary) === JSON.stringify(['Accept-Encoding']);
             const after = JSON.stringify(candidate.headers?.vary) === JSON.stringify(['Origin, Accept-Encoding']);
-            if (before && after && reference.headers) {
+            if (before && after && reference.headers && candidate.headers) {
                 reference.headers.vary = candidate.headers.vary;
             }
         },

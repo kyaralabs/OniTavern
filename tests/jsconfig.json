@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "checkJs": true,
+        "strict": false,
+        "strictFunctionTypes": true,
+        "strictBindCallApply": true
+    },
+    "include": ["**/*.js"]
+}

@@ -90,6 +90,7 @@ describe('importing characters and lorebooks', () => {
         });
         expect(reference.description.status).toBe(500);
         expect(candidate.description.status).toBe(200);
+        if (!candidate.description.headers) throw new Error('Missing lorebook response headers');
         expect(candidate.description.headers['content-disposition']).toEqual([
             "attachment; filename*=UTF-8''%E6%B5%B7%27s%20%282%29%20%2523.json",
         ]);

@@ -1,10 +1,37 @@
 import { expect, test } from 'vitest';
-import { activateWorldInfo } from '../../shared/engine/world-info-activation.js';
-import { loadWorldInfoEntries } from '../../shared/engine/world-info-entries.js';
+import {
+    activateWorldInfo,
+    type ScanContext,
+    type ScanPass,
+    type ScanSettings,
+    type WIGlobalScanData,
+} from '../../shared/engine/world-info-activation.js';
+import {
+    loadWorldInfoEntries,
+    type BookLinks,
+    type ScanEntry,
+    type WorldInfoEntry,
+} from '../../shared/engine/world-info-entries.js';
 import type { WorldInfoMetadata } from '../../shared/engine/world-info-timed-effects.js';
 
+type Books = Record<string, Record<number, WorldInfoEntry>>;
+type ScanOptions = {
+    chat?: string[];
+    settings?: Partial<ScanSettings>;
+    rolls?: number[];
+    forced?: Map<string, ScanEntry>;
+    metadata?: WorldInfoMetadata;
+    getMetadata?: () => WorldInfoMetadata;
+    books?: Partial<BookLinks> & { data: Books };
+    dry?: boolean;
+    onScanDone?: (pass: ScanPass) => void;
+    extensionPrompts?: Record<string, { scan: boolean; value: string }>;
+    scanContext?: Partial<ScanContext>;
+    globalScanData?: WIGlobalScanData;
+};
+
 // Each book numbers its entries independently, just as a saved lorebook does.
-function book(entries) {
+function book(entries: Partial<WorldInfoEntry>[]): Record<number, WorldInfoEntry> {
     return entries.map((entry, uid) => ({
         uid,
         order: 10,
@@ -16,7 +43,7 @@ function book(entries) {
 }
 
 async function scan(
-    entries,
+    entries: Partial<WorldInfoEntry>[],
     {
         chat = ['port'],
         settings = {},
@@ -30,12 +57,12 @@ async function scan(
         extensionPrompts = {},
         scanContext = {},
         globalScanData = undefined,
-    } = {},
+    }: ScanOptions = {},
 ) {
-    const calls = [];
-    const passes = [];
-    const activated = [];
-    const data = { atlas: book(entries), ...books.data };
+    const calls: string[] = [];
+    const passes: [number, number, ...string[]][] = [];
+    const activated: string[] = [];
+    const data: Books = { atlas: book(entries), ...books.data };
     const source = {
         global: ['atlas'],
         character: {},
@@ -43,7 +70,7 @@ async function scan(
         strategy: 1,
         ...books,
 
-        load: async (name) => ({ entries: data[name] }),
+        load: async (name: string) => ({ entries: data[name] }),
         getCharaFilename: () => 'Mira',
         onLoaded: () => calls.push('loaded'),
     };
@@ -79,7 +106,9 @@ async function scan(
         },
         random: () => {
             calls.push('roll');
-            return rolls.shift();
+            const roll = rolls.shift();
+            if (roll === undefined) throw new Error('No World Info roll left in the test fixture');
+            return roll;
         },
         applyRegex: (text, depth) => {
             calls.push('regex ' + text + '/' + depth);
@@ -132,7 +161,7 @@ test('entry overrides, regex, scan depth and character filters', async () => {
         {
             chat: ['Port seaport', 'port'],
             settings: { caseSensitive: true, wholeWords: true },
-            globalScanData: { trigger: 'normal', scenario: 'harbour' },
+            globalScanData: { trigger: 'normal', scenario: 'harbour' } as WIGlobalScanData,
             extensionPrompts: { note: { scan: true, value: 'tide' } },
         },
     );
@@ -176,7 +205,7 @@ test('legacy filters skip unavailable tags in a neutral chat but check an empty 
 });
 
 test('externally activated content competes for the budget at its original priority', async () => {
-    const external = { ...book([{}])[0], uid: 1, world: 'atlas', content: 'B' };
+    const external = { ...book([{}])[0], uid: 1, world: 'atlas', content: 'B' } as ScanEntry;
     const entries = [{ order: 20, content: 'A' }, { key: [] }];
     const forced = () => new Map([['atlas.1', external]]);
     expect((await scan(entries, { forced: forced() })).activated).toEqual(['A', 'B']);
@@ -282,7 +311,7 @@ test('delay, sticky and protected cooldown follow chat length, including a retry
     expect(metadata).toEqual(saved);
     expect((await run(3, '')).activated).toEqual(['0']);
     expect((await run(4, 'port')).activated).toEqual([]);
-    expect(metadata.timedWorldInfo.cooldown['atlas.0']).toMatchObject({ start: 4, end: 6, protected: true });
+    expect(metadata.timedWorldInfo?.cooldown['atlas.0']).toMatchObject({ start: 4, end: 6, protected: true });
     expect((await run(4, 'port')).activated).toEqual([]);
     expect((await run(5, 'port')).activated).toEqual([]);
     expect((await run(6, 'port')).activated).toEqual(['0']);
@@ -337,7 +366,9 @@ test('decorators and scan listeners act before position grouping and depth regex
         [...entries, { content: '@@dont_activate\nhidden' }, { key: [], content: '@@activate\nforced' }],
         {
             onScanDone: ({ activated }) => {
-                activated.entries.get('atlas.0').content = 'edited';
+                const entry = activated.entries.get('atlas.0');
+                if (!entry) throw new Error('Expected atlas.0 to be active');
+                entry.content = 'edited';
             },
         },
     );

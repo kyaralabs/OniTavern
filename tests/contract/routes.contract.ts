@@ -2,6 +2,7 @@
  * Every route of the list (`routes.txt`) gets the same few requests on both servers: enough to know that it is
  * there, that it is guarded the same, and that it refuses or accepts the same.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -140,6 +141,8 @@ function probeSettingsReset(servers: ReturnType<typeof usePair>) {
     };
 }
 
+type RouteProbes = Record<string, RequestSpec & { json?: Record<string, unknown> }>;
+
 /**
  * Sends a route its requests, each from a visitor of its own: a request that ends the session must not change
  * what the next one answers.
@@ -148,7 +151,7 @@ async function answersOf(
     servers: ReturnType<typeof usePair>,
     suite: 'in' | 'out',
     route: string,
-    requests: Record<string, RequestSpec & { json?: Record<string, unknown> }>,
+    requests: RouteProbes,
 ): Promise<string> {
     const answers = [];
     for (const [name, request] of Object.entries(requests)) {
@@ -177,10 +180,12 @@ async function answersOf(
         });
         checkReset?.();
         if (workflow) {
+            assert.ok(answer.raw.body, key);
             expect(answer.raw.body.toString()).toBe(JSON.stringify(workflow.text));
             servers.pair.expectReferenceFile(workflow.path, workflow.text);
         }
         if (suite === 'in' && route === '/api/groups/create' && ['texts', 'numbers', 'addresses'].includes(name)) {
+            assert.ok(answer.raw.body && request.json, key);
             const created = JSON.parse(answer.raw.body.toString());
             expect(created).toMatchObject({
                 id: expect.stringMatching(/^\d+$/),
@@ -190,6 +195,7 @@ async function answersOf(
             servers.pair.expectReferenceFile('groups/' + created.id + '.json', JSON.stringify(created, null, 4));
         }
         if (suite === 'in' && route === '/api/groups/edit' && ['texts', 'numbers'].includes(name)) {
+            assert.ok(request.json, key);
             servers.pair.expectReferenceFile(
                 'groups/' + request.json.id + '.json',
                 JSON.stringify(request.json, null, 4),
@@ -244,7 +250,7 @@ describe('every route, for the user of an install without accounts', () => {
 
     test.for(ROUTES)('$method $path', async ({ method, path: route }) => {
         const request = { method, path: route };
-        const requests =
+        const requests: RouteProbes =
             method === 'POST'
                 ? {
                       empty: { ...request, json: {} },

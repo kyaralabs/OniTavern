@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { test, expect } from '../util/e2e-fixtures.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData } from './golden-utils.ts';
@@ -107,6 +108,7 @@ for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGol
         await expect.poll(() => mock.generations.length).toBe(2);
         await waitForGeneration(page);
         const bodies = mock.generations.map((request) => request.body);
+        assert(bodies[0]?.messages && bodies[1]?.messages, 'Expected messages in both requests');
         expect(bodies[1].messages.length).toBeLessThan(bodies[0].messages.length);
         expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('stream-retry.json');
     });

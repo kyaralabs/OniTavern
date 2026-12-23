@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, test } from 'vitest';
 
 import { provider } from '../util/outbound.ts';
@@ -24,7 +25,7 @@ describe('Google AI Studio and Vertex AI', () => {
         expect((await visitor.same(request, 200)).json).toEqual({ caption: 'A cat ☂' });
         const [caption] = await servers.pair.sameOutbound<{ contents: { parts: unknown[] }[] }>();
         expect(caption.headers['x-goog-api-key']).toBe('studio-key');
-        expect(caption.body.contents[0].parts).toEqual([
+        expect(caption.body?.contents[0].parts).toEqual([
             { text: 'Describe this.' },
             { inlineData: { mimeType: 'image/png', data: 'AA==' } },
         ]);
@@ -66,7 +67,7 @@ describe('Google AI Studio and Vertex AI', () => {
             generationConfig: { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: string } } } };
         }>();
         expect(speech.headers.authorization).toBe('Bearer proxy-key');
-        expect(speech.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(voice);
+        expect(speech.body?.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(voice);
     });
 
     test('a speech error keeps the provider status and message', async () => {
@@ -96,6 +97,7 @@ describe('Google AI Studio and Vertex AI', () => {
         await visitor.same({ path, json: { ...prompt, ...proxy, aspect_ratio: 0 } }, 200);
         const [project, direct] = await servers.pair.sameOutbound<{ parameters: { aspectRatio: string } }>();
         expect(project.headers['x-goog-api-key']).toBe('vertex-key');
+        assert(project.body && direct.body);
         expect(project.body.parameters).toMatchObject({ seed: 0, negativePrompt: 'rain', enhancePrompt: true });
         expect(direct.body.parameters).not.toHaveProperty('seed');
         expect(direct.body.parameters.aspectRatio).toBe('1:1');

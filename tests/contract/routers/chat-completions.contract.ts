@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, test } from 'vitest';
 
 import type { SecretStateMap } from '../../../src/endpoints/secrets.ts';
@@ -127,6 +128,7 @@ describe('chat completion providers', () => {
         };
         visitor.compare(answers, 200);
         const [asked] = await servers.pair.sameOutbound<{ prompt: string; stream_options?: unknown }>();
+        assert(asked.body);
         expect(asked.body.prompt).toContain('Hello');
         expect(asked.body.stream_options).toBeUndefined();
     });

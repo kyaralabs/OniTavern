@@ -154,7 +154,9 @@ describe('golden data', { shuffle: false }, () => {
         for (const backup of backups) {
             const [pattern, getSource] = sources.find(([pattern]) => pattern.test(backup)) ?? [];
             expect({ backup, matched: Boolean(pattern) }).toEqual({ backup, matched: true });
-            const source = getSource(backup.match(pattern));
+            const match = pattern && backup.match(pattern);
+            if (!match || !getSource) throw new Error(`No source for backup ${backup}`);
+            const source = getSource(match);
             // Parsed content: the formatting of a backup does not matter.
             const content = (entry: FileState) => entry.value ?? entry.lines;
             expect({ backup, content: content(startupState[backup]) }).toEqual({

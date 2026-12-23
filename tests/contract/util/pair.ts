@@ -3,6 +3,7 @@
  * candidate, which is the working tree. A contract test sends the same requests to both and fails when what they
  * answer, or what they leave in their data folders, differs.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -17,8 +18,14 @@ import {
     undoStatsRecount,
     type ConfigOverrides,
 } from '../accepted-differences.ts';
-import { describeExchange, settleCookieLifetimes, type Description, type DescriptionOptions } from './describe.ts';
-import { sendRequest, type Exchange } from './http.ts';
+import {
+    describeExchange,
+    settleCookieLifetimes,
+    type Description,
+    type ResponseDescription,
+    type DescriptionOptions,
+} from './describe.ts';
+import { sendRequest, type Exchange, type Received } from './http.ts';
 import { OutboundMock, type OutboundAnswer, type OutboundRequest } from './outbound.ts';
 import { REFERENCE_DIRECTORY } from './reference.ts';
 
@@ -60,6 +67,9 @@ type Replies = Awaited<ReturnType<Visitor['send']>>;
 /** Tests specify the JSON shape they read. The raw exchange keeps the original bytes. */
 export type Answer<Json = unknown> = Description & { json: Json; text: string; raw: Exchange };
 
+/** A checked HTTP status rules out a connection failure, even for an empty response. */
+type CheckedAnswer<Json> = Answer<Json> & ResponseDescription & { status: number; raw: Received };
+
 const NAMES = ['reference', 'candidate'] as const;
 
 /** One of the two servers. */
@@ -68,7 +78,7 @@ class Side {
     serverDirectory: string;
     dataRoot: string;
     options: PairOptions;
-    server: Awaited<ReturnType<typeof startServer>>;
+    #server?: Awaited<ReturnType<typeof startServer>>;
     /** When the server was first started */
     since = Date.now();
     /** What was read of the files of the data folder, see `readDataState` */
@@ -92,10 +102,10 @@ class Side {
         const { serverDirectory, dataRoot } = this;
         const { args, origin } = this.options;
         const env = { ...this.outbound.env, ...this.options.env };
-        const isFirst = !this.server;
+        const isFirst = !this.#server;
         this.restartDue = false;
         const recount = this.name === 'reference' && !fs.existsSync(path.join(this.userDirectory, 'stats.json'));
-        this.server = await startServer({ serverDirectory, dataRoot, args, env, origin });
+        this.#server = await startServer({ serverDirectory, dataRoot, args, env, origin });
         if (recount) undoStatsRecount(this.userDirectory);
         if (isFirst) {
             // Files written in the same instant have the same time or not, as it falls, and the server orders some
@@ -108,6 +118,11 @@ class Side {
                     fs.utimesSync(path.join(dataRoot, file), time, time);
                 });
         }
+    }
+
+    get server() {
+        if (!this.#server) throw new Error(`The ${this.name} server has not started`);
+        return this.#server;
     }
 
     get url() {
@@ -203,6 +218,11 @@ class Visitor {
     }
 
     /** Also pin the expected status to catch a request that both servers refuse too early. */
+    async same<Body extends Record<string, unknown>>(
+        spec: RequestSpec & { describeBody: (body: Buffer) => Body | Promise<Body> },
+        status: number,
+    ): Promise<CheckedAnswer<unknown> & { body: Body }>;
+    async same<Json = unknown>(spec: Probe, status: number): Promise<CheckedAnswer<Json>>;
     async same<Json = unknown>(spec: Probe, status?: number): Promise<Answer<Json>>;
     async same(spec: Probe, status?: number) {
         const answers = await this.send(spec);
@@ -238,6 +258,7 @@ class Visitor {
             headers,
             body: method === 'HEAD' ? '' : { json },
         });
+        assert.ok(candidate.exchange.body, label);
         expect(candidate.exchange.body.toString(), label).toBe(method === 'HEAD' ? '' : bytes.toString());
         return {
             ...reference.description,
@@ -251,6 +272,7 @@ class Visitor {
      * Checks that both servers answered the same, once the accepted differences are settled: for a test that needs
      * what each server sent, from `send`.
      */
+    compare<Json = unknown>(answers: Replies, status: number): CheckedAnswer<Json>;
     compare<Json = unknown>(answers: Replies, status?: number): Answer<Json>;
     compare({ reference, candidate }: Replies, status?: number) {
         const { method, path } = candidate.request;
@@ -350,7 +372,9 @@ async function toRequest(spec: RequestSpec) {
     } else if (spec.form) {
         const encoded = new Response(spec.form);
         body = Buffer.from(await encoded.arrayBuffer());
-        headers['content-type'] = encoded.headers.get('content-type');
+        const type = encoded.headers.get('content-type');
+        assert.ok(type, 'A multipart form must have a content type');
+        headers['content-type'] = type;
     } else if (spec.body !== undefined) {
         body = Buffer.from(spec.body);
     }
@@ -365,11 +389,14 @@ export class Pair {
     reference: Side;
     candidate: Side;
 
+    private constructor(options: PairOptions) {
+        this.reference = new Side('reference', options);
+        this.candidate = new Side('candidate', options);
+    }
+
     /** Two servers that have started */
     static async start(options: PairOptions = {}) {
-        const pair = new Pair();
-        pair.reference = new Side('reference', options);
-        pair.candidate = new Side('candidate', options);
+        const pair = new Pair(options);
         await Promise.all([pair.reference.outbound.start(), pair.candidate.outbound.start()]);
         await Promise.all([pair.reference.start(), pair.candidate.start()]);
         return pair;
@@ -453,7 +480,7 @@ export class Pair {
 
     async stop() {
         for (const side of [this.reference, this.candidate]) {
-            await side.server?.stop();
+            await side.server.stop();
             await side.outbound.stop();
             fs.rmSync(side.dataRoot, { recursive: true, force: true });
         }

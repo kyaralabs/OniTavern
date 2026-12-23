@@ -15,7 +15,7 @@ Playwright builds the Svelte interface once before starting workers so `/next` r
 
 ## TypeScript and the current interface
 
-Use TypeScript for new tests. The Vitest and Playwright configs discover both languages. Run `npm run typecheck:tests` to check the suites and their configs together.
+Use strict TypeScript for new tests. Run `npm run typecheck:tests` to check the TypeScript suites and runner configs under `tsconfig.json` and the remaining JavaScript tests under `jsconfig.json`. Both projects must have zero errors.
 
 The legacy adapters in `golden/` and the tests tied to the current page stay in JavaScript. These include the in-page tests, journeys, UI regressions outside `Preview.e2e.ts`, and the two unit suites for versioned page assets and secret inputs. The shared journey helpers and the golden scenarios are TypeScript.
 

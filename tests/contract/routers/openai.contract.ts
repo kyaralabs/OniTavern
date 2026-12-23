@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, test } from 'vitest';
 
 import { provider } from '../util/outbound.ts';
@@ -62,9 +63,10 @@ describe('OpenAI-compatible APIs', () => {
             messages: { content: [unknown, { image_url: { url: string } }] }[];
         }>();
         expect(request.headers).toMatchObject({ 'x-test': 'host', 'x-extra': 'value' });
+        assert(request.body);
         expect(request.body.model).toBeUndefined();
         expect(request.body.temperature).toBe(0.3);
-        expect(request.body.messages.at(-1).content[1].image_url.url).toBe(json.image);
+        expect(request.body.messages.at(-1)?.content[1].image_url.url).toBe(json.image);
     });
 
     test('Cohere reads its own caption format and distinguishes an empty answer from a refusal', async () => {
