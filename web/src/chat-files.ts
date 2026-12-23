@@ -1,6 +1,7 @@
 import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
+import { getCharacter, updateCharacter, type Character } from './characters.ts';
 import { chatDate, type Target } from './chat.ts';
 
 export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
@@ -27,14 +28,12 @@ export async function recentChats(max: number, signal: AbortSignal) {
 }
 
 // The chat file is already committed. A failed card update must never repeat the operation.
-export async function rememberChat(avatar: string, file?: string, previous?: string) {
+export async function rememberChat(character: Character | string, file?: string, previous?: string) {
     try {
-        if (previous) {
-            const card = await api('POST /api/characters/get', { body: { avatar_url: avatar } });
-            if (!('avatar' in card) || card.chat !== previous) return;
-        }
-        const chat = file ?? (await searchChats(avatar, ''))[0]?.file ?? '__@@UNSET@@__';
-        await api('POST /api/characters/merge-attributes', { body: { avatar, chat } });
+        const card = typeof character === 'string' ? await getCharacter(character) : character;
+        if (previous && card.chat !== previous) return;
+        const chat = file ?? (await searchChats(card.avatar, ''))[0]?.file ?? '__@@UNSET@@__';
+        await updateCharacter(card, { chat });
     } catch {
         toast.warning('Chat list updated, but the character’s last chat could not be updated.');
     }

@@ -3,7 +3,6 @@
     import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
     import Search from '@lucide/svelte/icons/search';
     import { getAbortSignal } from 'svelte';
-    import { api } from './api.ts';
     import { recentChats, searchChats } from './chat-files.ts';
     import { chatLink, ownerName, portrait, type Target } from './chat.ts';
     import Portrait from './Portrait.svelte';
@@ -17,7 +16,7 @@
         current?: Target;
         search?: boolean;
         revision: number;
-        actions: { start: (avatar: string) => void; open: (target: Target) => void };
+        actions: { openChat: (avatar: string) => void; showOptions: (target: Target) => void };
     } = $props();
 
     const batch = 20;
@@ -34,17 +33,17 @@
     });
 </script>
 
-{#snippet start(avatar: string, name: string)}
+{#snippet start(avatar: string)}
     <button
         class="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent/12 px-2 text-sm font-medium text-accent hover:bg-accent/20"
-        onclick={() => actions.start(avatar)}
+        onclick={() => actions.openChat(avatar)}
     >
-        <MessageSquarePlus size={18} class="shrink-0" /> <span class="truncate">New chat with {name}</span>
+        <MessageSquarePlus size={18} class="shrink-0" /> <span class="truncate">New chat with {ownerName(avatar)}</span>
     </button>
 {/snippet}
 
 {#if current?.avatar}
-    {@render start(current.avatar, ownerName(current.avatar))}
+    {@render start(current.avatar)}
 {/if}
 {#if avatar}
     <form
@@ -75,7 +74,7 @@
 {:then list}
     {const latest = $derived(list.find((item) => item.avatar)?.avatar)}
     {#if !current && latest}
-        {@render start(latest, ownerName(latest))}
+        {@render start(latest)}
     {/if}
     {#each list.slice(0, limit) as item (chatLink(item))}
         {const name = $derived(ownerName(item.avatar, 'group' in item ? item.group : undefined))}
@@ -108,29 +107,13 @@
                 type="button"
                 class="grid size-11 shrink-0 place-items-center rounded-lg text-soft hover:bg-ink/8 hover:text-ink"
                 aria-label={'Options for ' + item.file}
-                onclick={() => actions.open(item)}
+                onclick={() => actions.showOptions(item)}
             >
                 <Ellipsis size={19} />
             </button>
         </div>
     {:else}
-        {#if current}
-            <p class="p-3 text-sm text-soft">{query ? 'No matching chats.' : 'No saved chats.'}</p>
-        {:else}
-            {#await
-                api('POST /api/characters/all', { query: { compact: 'true' }, signal: getAbortSignal() }) then cards
-            }
-                {#if cards.length === 1}
-                    {@render start(cards[0].avatar, cards[0].name)}
-                {:else}
-                    <p class="p-3 text-sm text-soft">
-                        Choose a character in the current interface to start your first chat.
-                    </p>
-                {/if}
-            {:catch}
-                <p role="alert" class="p-3 text-sm">Could not load characters.</p>
-            {/await}
-        {/if}
+        <p class="p-3 text-sm text-soft">{query ? 'No matching chats.' : 'No saved chats.'}</p>
     {/each}
     {#if list.length > limit}
         <button class="min-h-11 w-full text-sm text-accent" onclick={() => (limit += batch)}>Show more chats</button>

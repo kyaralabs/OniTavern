@@ -152,11 +152,17 @@ describe('the default config, on the golden data', () => {
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
         if (route === 'POST /api/characters/all') {
-            // The reference only returns full cards. Both lists must describe the same characters.
+            // The reference only returns full cards. The picker must have the same flags and sort keys.
             const full = await visitor.same<Reply<typeof route>>(request, 200);
             const { candidate } = await visitor.send({ ...request, path: path + '?compact=true' });
             expect(candidate.description.body?.json).toMatchObject(
-                full.json.map(({ name, avatar }) => ({ name, avatar })),
+                full.json.map(({ name, avatar, date_added, date_last_chat, fav }) => ({
+                    name,
+                    avatar,
+                    date_added,
+                    date_last_chat,
+                    ...(fav !== undefined && { fav }),
+                })),
             );
             return;
         }

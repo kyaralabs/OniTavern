@@ -6,7 +6,7 @@ import { migratePromptFields } from '#shared/settings.js';
 import { createRegexEngine } from '#shared/regex.js';
 import type { PromptSettings } from '#shared/chat-completion-prompts.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import { api } from './api.ts';
+import { getCharacter } from './characters.ts';
 import type { ChatRows } from './chat.ts';
 
 export type Fields = Record<string, unknown>;
@@ -156,8 +156,7 @@ export async function soloChat(
 
 // Greetings use the card and the same regex and macro settings even without a connection.
 export async function loadSolo(avatar: string, saved: Settings, metadata: Fields, signal?: AbortSignal) {
-    const card = await api('POST /api/characters/get', { body: { avatar_url: avatar }, signal });
-    if (!('avatar' in card)) notSupported('unreadable characters');
+    const card = await getCharacter(avatar, signal);
     const { settings, active } = completionSettings(saved.oai_settings ?? saved);
     const power = saved.power_user ?? {};
     const extensions = fields(saved.extension_settings);

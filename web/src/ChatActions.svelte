@@ -32,7 +32,7 @@
     let field = $state<HTMLInputElement>();
     let error = $state('');
 
-    export function open(chat: Target) {
+    export function showOptions(chat: Target) {
         if (busy) return;
         error = '';
         selected = chat;
@@ -55,17 +55,18 @@
         }
     }
 
-    export function start(avatar: string) {
+    export function openChat(avatar: string, existing?: string) {
+        if (busy) return;
         if (current && hasUnsavedChats(current)) {
-            toast.error('Stop the reply and finish saving before starting a new chat.');
+            toast.error('Stop the reply and finish saving before switching chats.');
             return;
         }
+        if (existing !== undefined) return changed({ avatar, file: existing });
         void run(async () => {
             if (!connection.ready) await connection.load();
             if (!connection.settings || connection.stale || connection.pending) throw new Error();
             const { createChat } = await import('./new-chat.ts');
             const file = await createChat(avatar, connection.settings);
-            await rememberChat(avatar, file);
             changed({ avatar, file });
         }, 'Could not start a chat. Check your settings and recent chats before trying again.');
     }
@@ -126,7 +127,7 @@
                 {:else if action === 'options'}
                     <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
                         {#if chat.avatar}
-                            <button class="chat-option text-accent" onclick={() => start(chat.avatar!)}>
+                            <button class="chat-option text-accent" onclick={() => openChat(chat.avatar!)}>
                                 <MessageSquarePlus size={18} /> New chat with {name}
                             </button>
                             <button
