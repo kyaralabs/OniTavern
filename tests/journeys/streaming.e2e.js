@@ -2,7 +2,7 @@
  * Streamed replies: shown piece by piece as the provider sends them, and stopped by the user midway. The mock
  * provider sends each piece only when the test says so, so nothing depends on timing.
  */
-import { test, expect } from '../util/e2e-fixtures.ts';
+import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
 import {
     SERAPHINA,
     connectToMock,
@@ -23,6 +23,7 @@ import {
 const greeting = { user: false, mes: SERAPHINA.greetingStart };
 
 test.beforeEach(async ({ page, server, mock }) => {
+    await ignoreSettingsSaves(page);
     connectToMock(server, mock, { stream: true });
     await openConnectedApp(page);
     await openCharacter(page, SERAPHINA.name);

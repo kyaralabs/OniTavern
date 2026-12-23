@@ -1,7 +1,6 @@
 <script lang="ts">
     import type { Connection } from './connection.svelte.ts';
     import { deploymentChanged } from './providers.ts';
-    import VertexAccount from './VertexAccount.svelte';
 
     let { connection }: { connection: Connection } = $props();
     const draft = $derived(connection.draft);
@@ -84,9 +83,6 @@
             <option value="full">Service account</option>
         </select>
     </label>
-    {#if options.vertexai_auth_mode === 'full'}
-        <VertexAccount {connection} />
-    {/if}
     <label class="block">
         Region
         <input

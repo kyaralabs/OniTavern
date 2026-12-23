@@ -45,8 +45,10 @@
     const count = $derived(Array.isArray(last?.swipes) ? last.swipes.length : 0);
     const current = $derived(last ? swipeIndex(last) : 0);
     $effect(() => {
+        connection.composing = hasDraft;
         connection.generating = !!chat.controller;
         return () => {
+            connection.composing = false;
             connection.generating = false;
         };
     });

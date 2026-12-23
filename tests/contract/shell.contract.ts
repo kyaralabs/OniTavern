@@ -153,10 +153,24 @@ describe('the default config, on the golden data', () => {
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
         if (route === 'POST /api/secrets/write')
             request.json = { key: 'vertexai_service_account_json', value: 'sample', label: 'Preview' };
-        if (route === 'POST /api/secrets/delete') {
+        if (
+            route === 'POST /api/secrets/delete' ||
+            route === 'POST /api/secrets/rotate' ||
+            route === 'POST /api/secrets/rename'
+        ) {
             const key = 'vertexai_service_account_json';
-            await visitor.same({ path: '/api/secrets/write', json: { key, value: 'sample' } }, 200);
-            request.json = { key };
+            const write = '/api/secrets/write';
+            const saved = await visitor.send({ path: write, json: { key, value: 'sample' } });
+            visitor.compare(saved, 200);
+            if (route === 'POST /api/secrets/rotate')
+                await visitor.same({ path: write, json: { key, value: 'other' } }, 200);
+            const label = route === 'POST /api/secrets/rename' ? 'Renamed' : undefined;
+            // Each server generates its own ID. Use it before the comparison masks it.
+            await visitor.same(({ name }) => {
+                const { id } = JSON.parse(String(saved[name].exchange.body));
+                return { ...request, json: { key, id, label } };
+            }, 204);
+            return;
         }
         if (route === 'POST /api/openrouter/credits' || route === 'POST /api/nanogpt/credits') {
             const key = 'api_key_' + path.split('/')[2];

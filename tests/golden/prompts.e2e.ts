@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
 import { getStringHash } from '../../shared/engine/strings.js';
-import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import { test, expect, ignoreSettingsSaves, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { readChats } from '../journeys/journey-utils.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
@@ -255,19 +255,13 @@ function checkPrompt(mock: MockServer, scenario: Scenario) {
     expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
 }
 
-// Closing the original page flushes debounced settings after the next scenario can
-// already have restored its fixture. Prompt snapshots only need this page's edits.
-async function openPromptPage(page: Page, open: (page: Page) => Promise<void>) {
-    await page.route('**/api/settings/save', (route) => route.fulfill({ json: { result: 'ok' } }));
-    await open(page);
-}
-
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test.describe(`prompt snapshots (${mode})`, () => {
         for (const scenario of scenarios) {
             test(scenario.name, async ({ page, server, mock }) => {
                 restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-                await openPromptPage(page, open);
+                await ignoreSettingsSaves(page);
+                await open(page);
                 await generate(page, mock, scenario);
 
                 await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(scenario.requests ?? 1);
@@ -296,7 +290,8 @@ test.describe('prompt snapshots (/next)', () => {
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
     const openVela = open
         ? async (page: Page) => {
-              await openPromptPage(page, open);
+              await ignoreSettingsSaves(page);
+              await open(page);
               await openChat(page, vela);
           }
         : (page: Page) => openPreviewChat(page, vela.chat);

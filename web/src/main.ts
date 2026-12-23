@@ -6,7 +6,27 @@ import './app.css';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Missing app container');
-mount(App, { target });
+async function start(target: HTMLElement) {
+    const url = new URL(location.href);
+    const signingIn = url.searchParams.get('source') === 'openrouter';
+    let signedIn = false;
+    if (signingIn) {
+        target.textContent = 'Finishing OpenRouter sign-in…';
+        try {
+            const { finishOpenRouter } = await import('./openrouter.ts');
+            await finishOpenRouter(url);
+            signedIn = true;
+        } catch {
+            // The connection screen can retry without replaying the authorization code.
+        }
+        target.textContent = '';
+    }
+    mount(App, { target });
+    if (signedIn) toast.success('OpenRouter key saved.');
+    else if (signingIn) toast.error('Could not finish OpenRouter sign-in. Try again from AI.');
+}
+
+void start(target);
 
 function offerReload(id: string, message: string) {
     toast.error(message, {

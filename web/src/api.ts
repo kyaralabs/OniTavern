@@ -126,6 +126,20 @@ export async function sendCompletion(body: GenerationRequest, signal: AbortSigna
     return response;
 }
 
+// This exchange goes directly to OpenRouter, without the app's session headers.
+export async function exchangeOpenRouterCode(code: string, verifier: string) {
+    const response = await fetch('https://openrouter.ai/api/v1/auth/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }),
+        signal: AbortSignal.timeout(30000),
+    });
+    if (!response.ok) throw new Error('OpenRouter declined the code.');
+    const reply = await response.json();
+    if (typeof reply?.key !== 'string' || !reply.key.trim()) throw new Error('Missing OpenRouter key.');
+    return reply.key;
+}
+
 export async function fetchAttachment(path: string, signal?: AbortSignal) {
     const url = attachmentUrl(path);
     if (!url) throw new Error('Attachment unavailable.');

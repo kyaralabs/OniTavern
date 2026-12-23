@@ -17,8 +17,11 @@
     import { temperatureMaximum } from '#shared/model-limits.js';
     import type { Connection } from './connection.svelte.ts';
     import { completionSettings } from './solo.ts';
-    import { providers } from './providers.ts';
+    import { keyName, providers } from './providers.ts';
     import { canCheck } from './provider-status.ts';
+    import { authorizeOpenRouter } from './openrouter.ts';
+    import { hasUnsavedChats } from './chat-session.svelte.ts';
+    import ProviderKeys from './ProviderKeys.svelte';
     import ProviderPicker from './ProviderPicker.svelte';
     import ProviderSetup from './ProviderSetup.svelte';
     import ProviderRouting from './ProviderRouting.svelte';
@@ -28,11 +31,20 @@
 
     let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
     let editing = $state<boolean>();
+    let managing = $state(false);
+    let redirecting = $state(false);
     let picker = $state<'provider' | 'model'>();
     const draft = $derived(connection.draft);
     const source = $derived(draft.source);
     const options = $derived(draft.options);
-    const serviceAccount = $derived(source === 'vertexai' && options.vertexai_auth_mode === 'full');
+    const key = $derived(keyName(draft));
+    const activeKey = $derived(connection.keys?.[key]?.find((entry) => entry.active));
+    const account = $derived(key === 'vertexai_service_account_json');
+    const keyLabel = $derived.by(() => {
+        if (activeKey) return activeKey.label || 'Saved ' + (account ? 'account' : 'key');
+        if (account) return 'Add account';
+        return source === 'custom' || (proxy && draft.proxy.url) ? 'Add key (optional)' : 'Add key';
+    });
     const name = $derived(providers[source]);
     const proxy = $derived(proxySupportedSources.includes(source));
     const model = $derived(
@@ -51,7 +63,28 @@
         modelControls(source, draft.model, getReasoningEffort(settings, draft.model, connection.models ?? [])),
     );
     const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
-    const busy = $derived(!!connection.pending || !!connection.checking || connection.savingKey);
+    const busy = $derived(redirecting || !!connection.pending || !!connection.checking || connection.savingKey);
+
+    async function signIn() {
+        connection.error = '';
+        if (connection.composing) {
+            connection.error = 'Send or clear your draft before leaving for OpenRouter.';
+            return;
+        }
+        if (activeKey && !confirm('Create a new OpenRouter key? Your existing keys will stay saved.')) return;
+        if (hasUnsavedChats()) {
+            connection.error = 'Finish saving your chat before signing in.';
+            return;
+        }
+        redirecting = true;
+        try {
+            await authorizeOpenRouter();
+        } catch {
+            connection.error = 'Could not open OpenRouter. Try again or add an API key.';
+        } finally {
+            redirecting = false;
+        }
+    }
 
     function check(test = false) {
         editing = true;
@@ -78,6 +111,8 @@
 {:else if !connection.ready}
     <p role="alert">{connection.error}</p>
     <button class="primary mt-4" onclick={() => connection.load()}>Try again</button>
+{:else if managing && key}
+    <ProviderKeys {connection} {name} {key} close={() => (managing = false)} />
 {:else if picker}
     <ProviderPicker {connection} kind={picker} close={() => (picker = undefined)} />
 {:else}
@@ -214,18 +249,30 @@
                         <p class="text-sm text-soft">Check the saved connection to get available models.</p>
                     {/if}
                 {/if}
-                {#if source !== 'custom' && !serviceAccount}
-                    <p class="text-[13px] text-soft">
-                        {#if proxy && draft.proxy.url}
-                            Proxy · <span class="wrap-anywhere">{draft.proxy.url}</span>
-                        {:else if !connection.hasAccess(draft)}
-                            Add your {name} key in the current interface.
-                        {:else}
-                            {source === 'pollinations' && options.pollinations_endpoint === 'anonymous'
-                                ? 'No key needed.'
-                                : 'Uses your saved key.'}
-                        {/if}
-                    </p>
+                {#if key}
+                    {@render choice(account ? 'Service accounts' : 'API keys', keyLabel, () => {
+                        editing = true;
+                        managing = true;
+                    })}
+                {:else}
+                    <p class="text-[13px] text-soft">No key needed.</p>
+                {/if}
+                {#if source === 'openrouter'}
+                    {#if connection.dirty || changed}
+                        <p class="text-sm text-soft">Save or discard changes before signing in with OpenRouter.</p>
+                    {:else}
+                        <button
+                            type="button"
+                            class="chat-option justify-center text-accent"
+                            disabled={connection.generating || connection.stale}
+                            onclick={signIn}
+                        >
+                            {redirecting ? 'Opening OpenRouter…' : 'Sign in with OpenRouter'}
+                        </button>
+                    {/if}
+                {/if}
+                {#if proxy && draft.proxy.url}
+                    <p class="text-[13px] wrap-anywhere text-soft">Proxy · {draft.proxy.url}</p>
                 {/if}
                 <details
                     class="group rounded-xl border border-edge"
