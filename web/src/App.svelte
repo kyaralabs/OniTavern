@@ -26,7 +26,6 @@
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
     import Chat from './Chat.svelte';
-    import CharacterLibrary from './CharacterLibrary.svelte';
     import Portrait from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
@@ -67,7 +66,7 @@
             ((hash === '#history' || hash === '#search' || hash === '#drawers') && query)
                 ? hash
                 : '';
-        if ((panel === '#connections' || query) && !connection.ready) void connection.load();
+        if ((panel === '#connections' || panel === '#characters' || query) && !connection.ready) void connection.load();
         if (hash && hash !== '#home' && !panel && !(hash === '#chat' && query)) {
             query = '';
             history.replaceState(null, '', location.pathname + location.search);
@@ -148,12 +147,19 @@
             {/if}
         {/snippet}
         {#if actions}
-            <CharacterLibrary
-                current={target?.avatar}
-                openChat={actions.openChat}
-                showBackups={actions.showBackups}
-                {busy}
-            />
+            {#await import('./CharacterLibrary.svelte')}
+                <p role="status" class="p-3 text-soft">Loading characters…</p>
+            {:then library}
+                <library.default
+                    {connection}
+                    current={target?.avatar}
+                    openChat={actions.openChat}
+                    showBackups={actions.showBackups}
+                    {busy}
+                />
+            {:catch}
+                <p role="alert" class="p-3 text-accent">Could not open characters. Reload the page and try again.</p>
+            {/await}
         {/if}
     </Drawer>
 {/snippet}
