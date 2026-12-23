@@ -134,14 +134,8 @@ import {
     IdentifierNotFoundError,
     TokenBudgetExceededError,
 } from '#shared/chat-completion-messages.js';
+import { character_names_behavior, parseChatExample } from '#shared/chat-completion-history.js';
 import {
-    character_names_behavior,
-    formatChatHistory,
-    formatChatExamples,
-    parseChatExample,
-} from '#shared/chat-completion-history.js';
-import {
-    buildChatCompletion,
     formatWorldInfo as formatLore,
     getToolReasoningMode,
     isReasoningSignatureSupported as supportsSignature,
@@ -164,8 +158,6 @@ export {
     openai_messages_count,
     oai_settings,
     loadOpenAISettings,
-    setOpenAIMessages,
-    setOpenAIMessageExamples,
     setupChatCompletionPromptManager,
     sendOpenAIRequest,
     IdentifierNotFoundError,
@@ -333,7 +325,7 @@ async function validateReverseProxy() {
     accountStorage.setItem(rememberKey, String(true));
 }
 
-const historyContext = {
+export const historyContext = {
     settings: oai_settings,
     get name1() {
         return name1;
@@ -352,15 +344,6 @@ const historyContext = {
     getMediaDisplay,
     getMediaIndex,
 };
-
-/** @param {ChatMessage[]} chat */
-function setOpenAIMessages(chat) {
-    return formatChatHistory(chat, historyContext);
-}
-
-function setOpenAIMessageExamples(examples) {
-    return formatChatExamples(examples, historyContext);
-}
 
 /**
  * One-time setup for prompt manager module.
@@ -466,9 +449,9 @@ function reportPromptError(error, chatCompletion, dryRun) {
     }
 }
 
-// Return the builder's promise directly. An extra await here would delay the caller after prompt-ready.
-export function prepareOpenAIMessages(content, dryRun) {
-    return buildChatCompletion(content, dryRun, {
+/** @returns {import('#shared/chat-completion.js').CompletionInputs} */
+export function getCompletionInputs() {
+    return {
         settings: oai_settings,
         powerUser: power_user,
         promptManager,
@@ -496,7 +479,7 @@ export function prepareOpenAIMessages(content, dryRun) {
         setMessageCount: (count) => {
             openai_messages_count = count;
         },
-    });
+    };
 }
 
 /**

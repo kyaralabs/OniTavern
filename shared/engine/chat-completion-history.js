@@ -9,13 +9,15 @@ export const character_names_behavior = {
 
 /**
  * @typedef {import('./chat-completion-messages.js').ToolInvocation} ToolInvocation
- * @typedef {{url: string, type?: string}} MediaAttachment
+ * @typedef {{url: string, type?: string, title?: string, append_title?: boolean}} MediaAttachment
+ * @typedef {{text: string, tool_invocations: ToolInvocation[], api?: string, model?: string}} SwipeToolCall
  * @typedef {object} ChatMessage
  * @property {string} [mes]
  * @property {string} [name]
  * @property {boolean} [is_user]
+ * @property {boolean} [is_system]
  * @property {string} [force_avatar]
- * @property {{[IGNORE_SYMBOL]?: boolean, type?: string, api?: string, model?: string, media?: MediaAttachment[], tool_invocations?: ToolInvocation[], reasoning?: string, reasoning_signature?: string}} [extra]
+ * @property {{[IGNORE_SYMBOL]?: boolean, type?: string, api?: string, model?: string, media?: MediaAttachment[], tool_invocations?: ToolInvocation[], swipe_tool_calls?: SwipeToolCall[], reasoning?: string, reasoning_signature?: string, reasoning_duration?: number | null, title?: string, append_title?: boolean}} [extra]
  */
 
 /**
@@ -26,6 +28,38 @@ export const character_names_behavior = {
  * @typedef {Speakers & {getGroupNames: () => string[]}} ExampleContext
  * @typedef {{role: string, content: string, name: string}} ExampleMessage
  */
+
+/**
+ * @template {SwipeToolCall} T
+ * @param {{extra?: {swipe_tool_calls?: T[]}}} message
+ * @returns {T[]}
+ */
+export function getSwipeToolCalls(message) {
+    const calls = message.extra?.swipe_tool_calls;
+    return Array.isArray(calls) ? calls.filter((call) => Array.isArray(call?.tool_invocations)) : [];
+}
+
+/**
+ * Parses an examples string.
+ * @param {string} examplesStr
+ * @returns {string[]} Examples array with block heading
+ */
+export function parseMesExamples(examplesStr) {
+    if (!examplesStr || examplesStr.length === 0 || examplesStr === '<START>') {
+        return [];
+    }
+
+    if (!examplesStr.startsWith('<START>')) {
+        examplesStr = '<START>\n' + examplesStr.trim();
+    }
+
+    const splitExamples = examplesStr
+        .split(/<START>/gi)
+        .slice(1)
+        .map((block) => `<START>\n${block.trim()}\n`);
+
+    return splitExamples;
+}
 
 /**
  * Formats chat messages into chat completion messages.

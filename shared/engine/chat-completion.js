@@ -563,8 +563,8 @@ export function getPromptRole(role) {
  * @param {ChatCompletion} chatCompletion - An instance of ChatCompletion class that will be populated with the prompts.
  * @param {Object} options - An object with optional settings.
  * @param {string} options.bias - A bias to be added in the conversation.
- * @param {string} options.quietPrompt - Instruction prompt for extensions
- * @param {string} options.quietImage - Image prompt for extensions
+ * @param {string | undefined} options.quietPrompt - Instruction prompt for extensions
+ * @param {string | null | undefined} options.quietImage - Image prompt for extensions
  * @param {string} options.type - The type of the chat, can be 'impersonate'.
  * @param {string} options.cyclePrompt - The last prompt in the conversation.
  * @param {HistoryMessage[]} options.messages - Array containing all messages.
@@ -740,7 +740,7 @@ async function populateChatCompletion(
  * @param {string} options.worldInfoBefore - The world info to be added before the main conversation.
  * @param {string} options.worldInfoAfter - The world info to be added after the main conversation.
  * @param {string} options.charDescription - Description of the character.
- * @param {string} options.quietPrompt - The quiet prompt to be used in the conversation.
+ * @param {string | undefined} options.quietPrompt - The quiet prompt to be used in the conversation.
  * @param {string} options.bias - The bias to be added in the conversation.
  * @param {ExtensionPrompts} options.extensionPrompts - An object containing additional prompts.
  * @param {string} options.systemPromptOverride - Character card override of the main prompt
@@ -943,8 +943,8 @@ async function preparePromptsForChatCompletion(
  * @param {string} content.worldInfoAfter - The world info to be added after the main conversation.
  * @param {string} content.bias - The bias to be added in the conversation.
  * @param {string} content.type - The type of the chat, can be 'impersonate'.
- * @param {string} content.quietPrompt - The quiet prompt to be used in the conversation.
- * @param {string} content.quietImage - Image prompt for extensions
+ * @param {string | undefined} content.quietPrompt - The quiet prompt to be used in the conversation.
+ * @param {string | null | undefined} content.quietImage - Image prompt for extensions
  * @param {string} content.cyclePrompt - The last prompt used for chat message continuation.
  * @param {string} content.systemPromptOverride - The system prompt override.
  * @param {string} content.jailbreakPromptOverride - The jailbreak prompt override.

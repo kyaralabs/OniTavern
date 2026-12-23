@@ -32,7 +32,8 @@ import {
     charUpdatePrimaryWorld,
     charSetAuxWorlds,
 } from './scripts/world-info.js';
-import { wi_anchor_position } from '#shared/world-info-prompt.js';
+import { getSwipeToolCalls } from '#shared/chat-completion-history.js';
+import { continuationPrefix, prepareGeneration } from '#shared/generation.js';
 
 import {
     groups,
@@ -75,11 +76,10 @@ import {
 } from './scripts/power-user.js';
 
 import {
-    setOpenAIMessageExamples,
-    setOpenAIMessages,
+    historyContext,
     setupChatCompletionPromptManager,
     getInputBudget,
-    prepareOpenAIMessages,
+    getCompletionInputs,
     sendOpenAIRequest,
     loadOpenAISettings,
     oai_settings,
@@ -138,7 +138,6 @@ import {
     extension_prompt_types,
     extension_prompt_roles,
     debounce_timeout,
-    GENERATION_TYPE_TRIGGERS,
     inject_ids,
     MEDIA_DISPLAY,
     MEDIA_SOURCE,
@@ -155,7 +154,7 @@ import {
     extension_settings,
     initExtensions,
     loadExtensionSettings,
-    runGenerationInterceptors,
+    generationInterceptors,
 } from './scripts/extensions.js';
 import {
     COMMENT_NAME_DEFAULT,
@@ -2647,12 +2646,7 @@ function getMessageTextHTML(message, { messageId = chat.indexOf(message) }) {
     );
 }
 
-/** @param {ChatMessage} message @returns {SwipeToolCall[]} */
-function getSwipeToolCalls(message) {
-    const calls = message.extra?.swipe_tool_calls;
-    return Array.isArray(calls) ? calls.filter((call) => Array.isArray(call?.tool_invocations)) : [];
-}
-
+/** @param {ChatMessage} message */
 function renderSwipeToolCalls(message, messageElement) {
     const container = messageElement.find('.mes_swipe_tool_calls').empty();
     for (const call of getSwipeToolCalls(message)) {
@@ -3129,6 +3123,42 @@ function cleanGroupMessage(getMessage) {
     return getMessage;
 }
 
+/** @param {string} charDepthPrompt */
+function setDepthPrompts(charDepthPrompt) {
+    // Depth prompt (character-specific A/N)
+    removeDepthPrompts();
+    const groupDepthPrompts = getGroupDepthPrompts(selected_group, Number(this_chid));
+
+    if (selected_group && Array.isArray(groupDepthPrompts) && groupDepthPrompts.length > 0) {
+        groupDepthPrompts.forEach((value, index) => {
+            const role = getExtensionPromptRoleByName(value.role);
+            setExtensionPrompt(
+                inject_ids.DEPTH_PROMPT_INDEX(index),
+                value.text,
+                extension_prompt_types.IN_CHAT,
+                value.depth,
+                extension_settings.note.allowWIScan,
+                role,
+            );
+        });
+    } else {
+        const depthPromptText = charDepthPrompt || '';
+        const depthPromptDepth =
+            characters[this_chid]?.data?.extensions?.depth_prompt?.depth ?? depth_prompt_depth_default;
+        const depthPromptRole = getExtensionPromptRoleByName(
+            characters[this_chid]?.data?.extensions?.depth_prompt?.role ?? depth_prompt_role_default,
+        );
+        setExtensionPrompt(
+            inject_ids.DEPTH_PROMPT,
+            depthPromptText,
+            extension_prompt_types.IN_CHAT,
+            depthPromptDepth,
+            extension_settings.note.allowWIScan,
+            depthPromptRole,
+        );
+    }
+}
+
 function addPersonaDescriptionExtensionPrompt() {
     const INJECT_TAG = 'PERSONA_DESCRIPTION';
     setExtensionPrompt(INJECT_TAG, '', extension_prompt_types.IN_PROMPT, 0);
@@ -3429,28 +3459,6 @@ export function getCharacterCardFields({ chid = undefined } = {}) {
     };
 }
 
-/**
- * Parses an examples string.
- * @param {string} examplesStr
- * @returns {string[]} Examples array with block heading
- */
-export function parseMesExamples(examplesStr) {
-    if (!examplesStr || examplesStr.length === 0 || examplesStr === '<START>') {
-        return [];
-    }
-
-    if (!examplesStr.startsWith('<START>')) {
-        examplesStr = '<START>\n' + examplesStr.trim();
-    }
-
-    const splitExamples = examplesStr
-        .split(/<START>/gi)
-        .slice(1)
-        .map((block) => `<START>\n${block.trim()}\n`);
-
-    return splitExamples;
-}
-
 export function isStreamingEnabled() {
     return (
         oai_settings.stream_openai &&
@@ -3473,12 +3481,8 @@ function hideStopButton() {
     }
 }
 
-function continuationPrefix(prefix) {
-    return prefix.endsWith(' ') ? prefix : prefix + oai_settings.continue_postfix;
-}
-
 function appendContinuation(prefix, suffix) {
-    return suffix ? continuationPrefix(prefix) + suffix : prefix;
+    return suffix ? continuationPrefix(prefix, oai_settings.continue_postfix) + suffix : prefix;
 }
 
 class StreamingProcessor {
@@ -3750,7 +3754,8 @@ class StreamingProcessor {
         }
 
         syncMesToSwipe(messageId);
-        const prefix = this.type === 'continue' ? continuationPrefix(this.continueMessage) : '';
+        const prefix =
+            this.type === 'continue' ? continuationPrefix(this.continueMessage, oai_settings.continue_postfix) : '';
         saveLogprobsForActiveMessage(this.messageLogprobs.filter(Boolean), prefix);
 
         if (Array.isArray(this.images) && this.images.length > 0) {
@@ -4355,293 +4360,64 @@ export async function Generate(
         await sendMessageAsUser(oai_settings.send_if_empty.trim(), messageBias);
     }
 
-    let { description, personality, persona, scenario, mesExamples, system, jailbreak, charDepthPrompt, creatorNotes } =
-        getCharacterCardFields();
-
-    // Depth prompt (character-specific A/N)
-    removeDepthPrompts();
-    const groupDepthPrompts = getGroupDepthPrompts(selected_group, Number(this_chid));
-
-    if (selected_group && Array.isArray(groupDepthPrompts) && groupDepthPrompts.length > 0) {
-        groupDepthPrompts.forEach((value, index) => {
-            const role = getExtensionPromptRoleByName(value.role);
-            setExtensionPrompt(
-                inject_ids.DEPTH_PROMPT_INDEX(index),
-                value.text,
-                extension_prompt_types.IN_CHAT,
-                value.depth,
-                extension_settings.note.allowWIScan,
-                role,
-            );
-        });
-    } else {
-        const depthPromptText = charDepthPrompt || '';
-        const depthPromptDepth =
-            characters[this_chid]?.data?.extensions?.depth_prompt?.depth ?? depth_prompt_depth_default;
-        const depthPromptRole = getExtensionPromptRoleByName(
-            characters[this_chid]?.data?.extensions?.depth_prompt?.role ?? depth_prompt_role_default,
-        );
-        setExtensionPrompt(
-            inject_ids.DEPTH_PROMPT,
-            depthPromptText,
-            extension_prompt_types.IN_CHAT,
-            depthPromptDepth,
-            extension_settings.note.allowWIScan,
-            depthPromptRole,
-        );
-    }
-
-    // First message in fresh 1-on-1 chat reacts to user/character settings changes
-    if (chat.length) {
-        chat[0].mes = substituteParams(chat[0].mes);
-    }
-
-    // Collect messages with usable content
-    const canUseTools = ToolManager.isToolCallingSupported();
-    const canPerformToolCalls = !dryRun && ToolManager.canPerformToolCalls(type) && depth < ToolManager.RECURSE_LIMIT;
-    /** @type {ChatMessage[]} */
-    let coreChat = [];
-    for (const [index, message] of chat.entries()) {
-        const swipeTarget = type === 'swipe' && index === chat.length - 1;
-        if (message.is_system && !(canUseTools && Array.isArray(message.extra?.tool_invocations))) continue;
-        // Repeat only the calls made in this swipe. A brand new swipe starts without the old one's calls.
-        if (canUseTools && (!swipeTarget || depth)) {
-            for (const { text, tool_invocations, api, model } of getSwipeToolCalls(message)) {
-                if (text) coreChat.push({ ...message, mes: text, extra: { api, model } });
-                coreChat.push({
-                    name: systemUserName,
-                    is_system: true,
-                    is_user: false,
-                    mes: '',
-                    extra: { tool_invocations, api, model },
-                });
-            }
-        }
-        if (!swipeTarget) coreChat.push(message);
-    }
-
-    coreChat = await Promise.all(
-        coreChat.map(async (/** @type {ChatMessage} */ chatItem, index) => {
-            let message = chatItem.mes;
-            let regexType = chatItem.is_user ? regex_placement.USER_INPUT : regex_placement.AI_OUTPUT;
-            let options = { isPrompt: true, depth: coreChat.length - index - (isContinue ? 2 : 1) };
-
-            let regexedMessage = getRegexedString(message, regexType, options);
-            regexedMessage = await appendFileContent(chatItem, regexedMessage);
-
-            const titles = [];
-            if (chatItem?.extra?.append_title && chatItem?.extra?.title) {
-                titles.push(chatItem.extra.title);
-            }
-            if (Array.isArray(chatItem?.extra?.media)) {
-                for (const mediaItem of chatItem.extra.media) {
-                    if (mediaItem?.title && mediaItem?.append_title) {
-                        titles.push(mediaItem.title);
-                    }
-                }
-            }
-            if (titles.length > 0) {
-                regexedMessage = `${regexedMessage}\n\n${titles.join('\n\n')}`;
-            }
-
-            return {
-                ...chatItem,
-                mes: regexedMessage,
-                index,
-            };
-        }),
-    );
-
-    const promptReasoning = new PromptReasoning();
-    for (let i = coreChat.length - 1; i >= 0; i--) {
-        const depth = coreChat.length - i - (isContinue ? 2 : 1);
-        const isPrefix = isContinue && i === coreChat.length - 1;
-
-        // In group chats, only include reasoning from the currently generating character
-        const isOtherGroupMember = selected_group && coreChat[i].name !== name2;
-
-        coreChat[i] = {
-            ...coreChat[i],
-            mes: isOtherGroupMember
-                ? coreChat[i].mes
-                : promptReasoning.addToMessage(
-                      coreChat[i].mes,
-                      getRegexedString(String(coreChat[i].extra?.reasoning ?? ''), regex_placement.REASONING, {
-                          isPrompt: true,
-                          depth: depth,
-                      }),
-                      isPrefix,
-                      coreChat[i].extra?.reasoning_duration,
-                  ),
-        };
-        if (promptReasoning.isLimitReached()) {
-            break;
-        }
-    }
-
-    // Determine token limit
-    let this_max_context = getMaxPromptTokens();
-
-    if (!dryRun) {
-        console.debug('Running extension interceptors');
-        const aborted = await runGenerationInterceptors(coreChat, this_max_context, type);
-
-        if (aborted) {
-            console.debug('Generation aborted by extension interceptors');
-            unblockGeneration(type);
-            return Promise.resolve();
-        }
-    } else {
-        console.debug('Skipping extension interceptors for dry run');
-    }
-
-    console.log(`Core/all messages: ${coreChat.length}/${chat.length}`);
-
-    if (promptBias && !isUserPromptBias) {
-        force_name2 = true;
-    }
-
-    if (isImpersonate) {
-        force_name2 = false;
-    }
-
-    let mesExamplesArray = parseMesExamples(mesExamples);
-
-    // Set non-WI AN
-    setFloatingPrompt();
-
-    // Add WI to prompt (and also inject WI to AN value via hijack)
-    // Make quiet prompt available for WIAN
-    setExtensionPrompt(inject_ids.QUIET_PROMPT, quiet_prompt || '', extension_prompt_types.IN_PROMPT, 0, true);
-    const chatForWI = coreChat.map((x) => (world_info_include_names ? `${x.name}: ${x.mes}` : x.mes)).reverse();
-    /** @type {import('./scripts/world-info.js').WIGlobalScanData} */
-    const globalScanData = {
-        personaDescription: persona,
-        characterDescription: description,
-        characterPersonality: personality,
-        characterDepthPrompt: charDepthPrompt,
-        scenario: scenario,
-        creatorNotes: creatorNotes,
-        trigger: GENERATION_TYPE_TRIGGERS.includes(type) ? type : 'normal',
-    };
-    const { worldInfoString, worldInfoBefore, worldInfoAfter, worldInfoExamples, worldInfoDepth, outletEntries } =
-        await getWorldInfoPrompt(chatForWI, this_max_context, dryRun, globalScanData);
-    setExtensionPrompt(inject_ids.QUIET_PROMPT, '', extension_prompt_types.IN_PROMPT, 0, true);
-
-    // Add message example WI
-    for (const example of worldInfoExamples) {
-        const exampleMessage = example.content;
-
-        if (exampleMessage.length === 0) {
-            continue;
-        }
-
-        const formattedExample = baseChatReplace(exampleMessage);
-        const cleanedExample = parseMesExamples(formattedExample);
-
-        // Insert depending on before or after position
-        if (example.position === wi_anchor_position.before) {
-            mesExamplesArray.unshift(...cleanedExample);
-        } else {
-            mesExamplesArray.push(...cleanedExample);
-        }
-    }
-
-    if (skipWIAN !== true) {
-        console.log('skipWIAN not active, adding WIAN');
-        // Add all depth WI entries to prompt
-        flushWIInjections();
-        if (Array.isArray(worldInfoDepth)) {
-            worldInfoDepth.forEach((e) => {
-                const joinedEntries = e.entries.join('\n');
-                setExtensionPrompt(
-                    inject_ids.CUSTOM_WI_DEPTH_ROLE(e.depth, e.role),
-                    joinedEntries,
-                    extension_prompt_types.IN_CHAT,
-                    e.depth,
-                    false,
-                    e.role,
-                );
-            });
-        }
-        if (outletEntries && typeof outletEntries === 'object' && Object.keys(outletEntries).length > 0) {
-            Object.entries(outletEntries).forEach(([key, value]) => {
-                setExtensionPrompt(inject_ids.CUSTOM_WI_OUTLET(key), value.join('\n'), extension_prompt_types.NONE, 0);
-            });
-        }
-    } else {
-        console.log('skipping WIAN');
-    }
-
-    // Add persona description to prompt
-    addPersonaDescriptionExtensionPrompt();
-
-    // Collect before / after story string injections
-    const beforeScenarioAnchor = await getExtensionPrompt(extension_prompt_types.BEFORE_PROMPT);
-    const afterScenarioAnchor = await getExtensionPrompt(extension_prompt_types.IN_PROMPT);
-
-    const mesExamplesString = mesExamplesArray.join('');
-    setExtensionPrompt(inject_ids.STORY_STRING, '', extension_prompt_types.IN_CHAT, 0);
-
-    if (power_user.strip_examples) {
-        mesExamplesArray = [];
-    }
-
-    // Prompt regexes, attachments and reasoning change the prompt only. Append to the saved source text.
-    let cyclePrompt = '';
-    let continueText = '';
-    if (isContinue) {
-        cyclePrompt = continuationPrefix(coreChat.at(-1)?.mes ?? '');
-        continueText = chat.at(-1)?.mes ?? '';
-    }
-
-    const oaiMessages = setOpenAIMessages(coreChat);
-    const oaiMessageExamples = setOpenAIMessageExamples(mesExamplesArray);
-    const examplesString = power_user.strip_examples ? '' : mesExamplesString;
-    const generatedPromptCache = cyclePrompt;
-    const originalType = type;
-
-    if (!dryRun) {
-        is_send_press = true;
-    }
-
-    const thisPromptBits = [];
-    const [prompt, counts] = await prepareOpenAIMessages(
+    const prepared = await prepareGeneration(
         {
-            charDescription: description,
-            charPersonality: personality,
-            scenario: scenario,
-            worldInfoBefore: worldInfoBefore,
-            worldInfoAfter: worldInfoAfter,
-            extensionPrompts: extension_prompts,
-            bias: promptBias,
-            type: type,
+            type,
+            dryRun,
+            depth,
+            promptBias,
+            isUserPromptBias,
+            forceName: force_name2,
             quietPrompt: quiet_prompt,
-            quietImage: quietImage,
-            cyclePrompt: cyclePrompt,
-            systemPromptOverride: system,
-            jailbreakPromptOverride: jailbreak,
-            messages: oaiMessages,
-            messageExamples: oaiMessageExamples,
+            quietImage,
+            skipWIAN,
         },
-        dryRun,
-    ).catch(onError);
-    const generate_data = { prompt: prompt };
+        {
+            chat,
+            history: historyContext,
+            systemUserName,
+            getCharacterCardFields,
+            setDepthPrompts,
+            toolManager: ToolManager,
+            getRegexedString,
+            appendFileContent,
+            PromptReasoning,
+            getMaxPromptTokens,
+            generationInterceptors,
+            onAbort: () => unblockGeneration(type),
+            setFloatingPrompt,
+            setExtensionPrompt,
+            get extensionPrompts() {
+                return extension_prompts;
+            },
+            get includeNames() {
+                return world_info_include_names;
+            },
+            getWorldInfoPrompt,
+            baseChatReplace,
+            flushWIInjections,
+            addPersonaDescriptionExtensionPrompt,
+            getExtensionPrompt,
+            get stripExamples() {
+                return power_user.strip_examples;
+            },
+            get continuePostfix() {
+                return oai_settings.continue_postfix;
+            },
+            onBeforeBuild: () => {
+                is_send_press = true;
+            },
+            getCompletionInputs,
+            onError,
+            onContextReady: () => setInContextMessages(openai_messages_count, type),
+            onAfterData: (data, preview) => eventSource.emit(event_types.GENERATE_AFTER_DATA, data, preview),
+        },
+    );
+    if (!prepared) return;
 
-    // counts will return false if the user has not enabled the token breakdown feature
-    if (counts) {
-        parseTokenCounts(counts, thisPromptBits);
-    }
-
-    if (!dryRun) {
-        setInContextMessages(openai_messages_count, type);
-    }
-
-    await eventSource.emit(event_types.GENERATE_AFTER_DATA, generate_data, dryRun);
-
-    if (dryRun) {
-        return Promise.resolve();
-    }
+    const { data: generate_data, continueText, promptReasoning, canPerformToolCalls } = prepared;
+    force_name2 = prepared.forceName;
+    const originalType = type;
 
     /**
      * Saves itemized prompt bits and calls streaming or non-streaming generation API.
@@ -4657,11 +4433,10 @@ export async function Generate(
 
         showStopButton();
 
-        //set array object for prompt token itemization of this message
-        let currentArrayEntry = Number(thisPromptBits.length - 1);
-        let additionalPromptStuff = {
-            ...thisPromptBits[currentArrayEntry],
-            rawPrompt: generate_data.prompt || generate_data.input,
+        // The prompt inspector records the exact messages passed to the provider.
+        const additionalPromptStuff = {
+            ...prepared.tokens,
+            rawPrompt: generate_data.prompt,
             mesId: getNextMessageId(type),
             allAnchors: await getAllExtensionPrompts(),
             chatInjects: '',
@@ -4669,27 +4444,29 @@ export async function Generate(
             authorsNoteString: extension_prompts['2_floating_prompt']?.value || '',
             chatVectorsString: extension_prompts['3_vectors']?.value || '',
             dataBankVectorsString: extension_prompts['4_vectors_data_bank']?.value || '',
-            worldInfoString: worldInfoString,
+            worldInfoString: prepared.worldInfoString,
             storyString: '',
-            beforeScenarioAnchor: beforeScenarioAnchor,
-            afterScenarioAnchor: afterScenarioAnchor,
-            examplesString: examplesString,
+            beforeScenarioAnchor: prepared.beforeScenarioAnchor,
+            afterScenarioAnchor: prepared.afterScenarioAnchor,
+            examplesString: prepared.examplesString,
             mesSendString: '',
-            generatedPromptCache: generatedPromptCache,
+            generatedPromptCache: prepared.cyclePrompt,
             promptBias: promptBias,
-            charDescription: description,
-            charPersonality: personality,
-            scenarioText: scenario,
-            this_max_context: this_max_context,
+            charDescription: prepared.description,
+            charPersonality: prepared.personality,
+            scenarioText: prepared.scenario,
+            this_max_context: prepared.maxContext,
             main_api: main_api,
             instruction: '',
             userPersona:
-                power_user.persona_description_position == persona_description_positions.IN_PROMPT ? persona || '' : '',
+                power_user.persona_description_position == persona_description_positions.IN_PROMPT
+                    ? prepared.persona || ''
+                    : '',
             tokenizer: 'tokenx (estimate)',
             tokenFactor: tokenFactor(),
             presetName: getPresetManager()?.getSelectedPresetName() || '',
-            messagesCount: oaiMessages.length,
-            examplesCount: oaiMessageExamples.length,
+            messagesCount: prepared.oaiMessages.length,
+            examplesCount: prepared.oaiMessageExamples.length,
         };
 
         //console.log(additionalPromptStuff);
@@ -5252,34 +5029,6 @@ export function getMaxPromptTokens(overrideResponseLength = null) {
     }
 
     return getInputBudget(overrideResponseLength || getMaxResponseTokens());
-}
-
-function parseTokenCounts(counts, thisPromptBits) {
-    /**
-     * @param {any[]} numbers
-     */
-    function getSum(...numbers) {
-        return numbers
-            .map((x) => Number(x))
-            .filter((x) => !Number.isNaN(x))
-            .reduce((acc, val) => acc + val, 0);
-    }
-    const total = getSum(...Object.values(counts));
-
-    thisPromptBits.push({
-        oaiStartTokens: getSum(counts.start, counts.controlPrompts),
-        oaiPromptTokens:
-            getSum(counts?.prompt, counts?.charDescription, counts?.charPersonality, counts?.scenario) || 0,
-        oaiBiasTokens: counts?.bias || 0,
-        oaiNudgeTokens: counts?.nudge || 0,
-        oaiJailbreakTokens: counts?.jailbreak || 0,
-        oaiImpersonateTokens: counts?.impersonate || 0,
-        oaiExamplesTokens: getSum(counts.dialogueExamples, counts.examples),
-        oaiConversationTokens: getSum(counts.conversation, counts.chatHistory),
-        oaiNsfwTokens: counts?.nsfw || 0,
-        oaiMainTokens: counts?.main || 0,
-        oaiTotalTokens: total,
-    });
 }
 
 /**

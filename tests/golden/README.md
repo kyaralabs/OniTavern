@@ -28,6 +28,12 @@ The scenarios describe the chat to open and the action to take. Keep page select
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
 
+## Generation actions and hooks
+
+`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
+
+`generation-hooks.json` follows a quiet request through the ordered interceptors, Author's Note, World Info, persona, asynchronous filters and both mutable prompt events. It records when the context marker changes. `generation-preview.json` covers immediate and deferred cancellation, then a dry run with attachment titles that leaves the marker alone.
+
 ## World Info
 
 `world-info.e2e.js` runs the 1.20 character, tag and persona filter alongside a legacy include list. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.

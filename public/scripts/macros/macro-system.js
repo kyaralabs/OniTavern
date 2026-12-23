@@ -12,8 +12,8 @@ import {
     getMaxContextTokens,
     getMaxPromptTokens,
     getMaxResponseTokens,
-    parseMesExamples,
 } from '../../script.js';
+import { parseMesExamples } from '#shared/chat-completion-history.js';
 import { groups, selected_group } from '../group-chats.js';
 import { isMobile } from '../RossAscends-mods.js';
 import { timestampToMoment } from '../utils.js';
