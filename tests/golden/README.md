@@ -4,7 +4,7 @@
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.js`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.js`.
 
-Each browser snapshot runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared prompt and macro modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings and callbacks in both runs.
+Each browser snapshot runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings and callbacks in both runs.
 
 The scenarios describe the chat to open and the action to take. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
 
@@ -27,6 +27,12 @@ The scenarios describe the chat to open and the action to take. Keep page select
 | `preset-reordered-sections`            | A preset that moves the prompt sections around                                                                      |
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
+
+## World Info
+
+`world-info.e2e.js` runs the 1.20 character, tag and persona filter alongside a legacy include list. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
+
+`world-info-scans.json` captures recursion and budget overflow, then follows delay, sticky and cooldown effects through a dry run, a retry and a chat switch during loading. The last scan updates the chat that started it.
 
 ## Models and provider requests
 

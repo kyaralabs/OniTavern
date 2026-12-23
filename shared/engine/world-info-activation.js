@@ -1,9 +1,9 @@
 import { matchesCharacterFilter } from './world-info-character-filter.js';
-import { escapeRegex } from '#shared/strings.js';
+import { escapeRegex } from './strings.js';
 import { buildWorldInfoPrompt, byWorldInfoOrder } from './world-info-prompt.js';
 import { WorldInfoTimedEffects } from './world-info-timed-effects.js';
 
-/** @typedef {import('./world-info-timed-effects.js').WIScanEntry} WIScanEntry */
+/** @typedef {import('./world-info-entries.js').ScanEntry} WIScanEntry */
 
 export const world_info_logic = {
     AND_ANY: 0,
@@ -105,7 +105,7 @@ class WorldInfoBuffer {
     /**
      * @type {WIGlobalScanData} Chat independent data to be scanned, such as persona and character descriptions
      */
-    #globalScanData = null;
+    #globalScanData;
 
     /**
      * @type {string[]} Array of messages sorted by ascending depth
@@ -360,9 +360,69 @@ class WorldInfoBuffer {
 }
 
 /**
+ * Older books use true for level one. Preserve other saved values as-is,
+ * since two levels stored as strings compare as strings.
+ * @param {WIScanEntry} entry
+ */
+function recursionLevel(entry) {
+    const level = entry.delayUntilRecursion;
+    return level === true ? 1 : level || 0;
+}
+
+/**
+ * @typedef {object} ScanSettings
+ * @property {number} depth
+ * @property {number} minActivations
+ * @property {number} minActivationsDepthMax
+ * @property {number} budget
+ * @property {number} budgetCap
+ * @property {number} [maxRecursionSteps]
+ * @property {boolean} [recursive]
+ * @property {boolean} [overflowAlert]
+ * @property {boolean} [caseSensitive]
+ * @property {boolean} [wholeWords]
+ * @property {boolean} [groupScoring]
+ *
+ * @typedef {object} ScanContext
+ * @property {Record<string, {scan?: boolean}>} extensionPrompts
+ * @property {number} systemRole
+ * @property {string | null} [character]
+ * @property {string[]} [tags]
+ * @property {string} [persona]
+ * @property {(prompt: ReturnType<typeof buildWorldInfoPrompt>) => void} updateAuthorsNote
+ *
+ * @typedef {object} ScanPass
+ * @property {{current: number, next: number, loopCount: number}} state
+ * @property {{all: WIScanEntry[], successful: WIScanEntry[]}} new
+ * @property {{entries: Map<string, WIScanEntry>, text: string}} activated
+ * @property {WIScanEntry[]} sortedEntries
+ * @property {{availableLevels: (number | string)[], currentLevel: number | string | undefined}} recursionDelay
+ * @property {{current: number, overflowed: boolean}} budget
+ * @property {WorldInfoTimedEffects} timedEffects
+ */
+
+/**
  * Scan newest-first messages. Chat length is the clock for sticky, cooldown and delay.
  * Keep timed effects with the chat that started the scan, even if the user switches chats during an await.
  * Keep listeners inline: they can edit the pending scan, including its next state and budget.
+ * @param {object} inputs
+ * @param {string[]} inputs.chat
+ * @param {number} inputs.maxContext
+ * @param {boolean} inputs.isDryRun
+ * @param {WIGlobalScanData} [inputs.globalScanData]
+ * @param {ScanSettings} inputs.settings
+ * @param {() => ScanContext} inputs.getScanContext
+ * @param {() => Promise<WIScanEntry[]>} inputs.getSortedEntries
+ * @param {() => import('./world-info-timed-effects.js').WorldInfoMetadata} inputs.getMetadata
+ * @param {Map<string, WIScanEntry>} [inputs.forced]
+ * @param {(name: string) => Promise<string>} inputs.getExtensionPromptByName
+ * @param {(text: string) => string} inputs.substituteParams
+ * @param {(text: string) => number} inputs.getTokenCount
+ * @param {() => number} [inputs.random]
+ * @param {(text: string, depth: number | null) => string} inputs.applyRegex
+ * @param {(count: number) => void} inputs.onOverflow
+ * @param {(pass: ScanPass) => unknown} inputs.onScanDone
+ * @param {(entries: WIScanEntry[]) => unknown} inputs.onActivated
  */
 export async function activateWorldInfo({
     chat,
@@ -406,8 +466,10 @@ export async function activateWorldInfo({
     let scanState = scan_state.INITIAL;
     let token_budget_overflowed = false;
     let count = 0;
-    let allActivatedEntries = new Map();
-    let failedProbabilityChecks = new Set();
+    /** @type {Map<string, WIScanEntry>} */
+    const allActivatedEntries = new Map();
+    /** @type {Set<WIScanEntry>} */
+    const failedProbabilityChecks = new Set();
     let allActivatedText = '';
 
     let budget = Math.round((settings.budget * maxContext) / 100) || 1;
@@ -429,17 +491,13 @@ export async function activateWorldInfo({
         return buildWorldInfoPrompt([], context.systemRole);
     }
 
-    /** @type {number[]} Represents the delay levels for entries that are delayed until recursion */
-    const availableRecursionDelayLevels = [
-        ...new Set(
-            sortedEntries
-                .filter((entry) => entry.delayUntilRecursion)
-                .map((entry) => (entry.delayUntilRecursion === true ? 1 : entry.delayUntilRecursion)),
-        ),
-    ].sort((a, b) => a - b);
-    // Already preset with the first level
+    const availableRecursionDelayLevels = [...new Set(sortedEntries.map(recursionLevel).filter(Boolean))].sort(
+        (a, b) => Number(a) - Number(b),
+    );
+    // A listener can leave a hole in the remaining levels. Only the initial level defaults to zero.
+    /** @type {number | string | undefined} */
     let currentRecursionDelayLevel = availableRecursionDelayLevels.shift() ?? 0;
-    if (currentRecursionDelayLevel > 0 && availableRecursionDelayLevels.length) {
+    if (Number(currentRecursionDelayLevel) > 0 && availableRecursionDelayLevels.length) {
         console.debug(
             '[WI] Preparing first delayed recursion level',
             currentRecursionDelayLevel,
@@ -470,11 +528,13 @@ export async function activateWorldInfo({
         let nextScanState = scan_state.NONE;
 
         // Loop and find all entries that can activate here
-        let activatedNow = new Set();
+        /** @type {Set<WIScanEntry>} */
+        const activatedNow = new Set();
 
         for (const entry of sortedEntries) {
             // Logging preparation
             let headerLogged = false;
+            /** @param {...unknown} args */
             function log(...args) {
                 if (!headerLogged) {
                     console.debug(`[WI] Entry ${entry.uid}`, `from '${entry.world}' processing`, entry);
@@ -533,7 +593,8 @@ export async function activateWorldInfo({
             if (
                 scanState === scan_state.RECURSION &&
                 entry.delayUntilRecursion &&
-                entry.delayUntilRecursion > currentRecursionDelayLevel &&
+                currentRecursionDelayLevel !== undefined &&
+                recursionLevel(entry) > currentRecursionDelayLevel &&
                 !isSticky
             ) {
                 log(
@@ -600,12 +661,8 @@ export async function activateWorldInfo({
                 continue;
             }
 
-            const hasSecondaryKeywords =
-                entry.selective && //all entries are selective now
-                Array.isArray(entry.keysecondary) && //always true
-                entry.keysecondary.length; //ignore empties
-
-            if (!hasSecondaryKeywords) {
+            const secondaryKeys = entry.keysecondary;
+            if (!entry.selective || !Array.isArray(secondaryKeys) || !secondaryKeys.length) {
                 // Handle cases where secondary is empty
                 log('activated by primary key match', primaryKeyMatch);
                 activatedNow.add(entry);
@@ -621,11 +678,10 @@ export async function activateWorldInfo({
                 Object.entries(world_info_logic).find((x) => x[1] === entry.selectiveLogic),
             );
 
-            /** @type {() => boolean} */
-            function matchSecondaryKeys() {
+            const matchSecondaryKeys = () => {
                 let hasAnyMatch = false;
                 let hasAllMatch = true;
-                for (let keysecondary of entry.keysecondary) {
+                for (const keysecondary of secondaryKeys) {
                     const secondarySubstituted = substituteParams(keysecondary);
                     const hasSecondaryMatch =
                         secondarySubstituted && buffer.matchKeys(textToScan, secondarySubstituted.trim(), entry);
@@ -647,22 +703,22 @@ export async function activateWorldInfo({
 
                 // Handle NOT ANY logic
                 if (selectiveLogic === world_info_logic.NOT_ANY && !hasAnyMatch) {
-                    log('activated. (NOT ANY) No secondary keywords found', entry.keysecondary);
+                    log('activated. (NOT ANY) No secondary keywords found', secondaryKeys);
                     return true;
                 }
 
                 // Handle AND ALL logic
                 if (selectiveLogic === world_info_logic.AND_ALL && hasAllMatch) {
-                    log('activated. (AND ALL) All secondary keywords found', entry.keysecondary);
+                    log('activated. (AND ALL) All secondary keywords found', secondaryKeys);
                     return true;
                 }
 
                 return false;
-            }
+            };
 
             const matched = matchSecondaryKeys();
             if (!matched) {
-                log('skipped. Secondary keywords not satisfied', entry.keysecondary);
+                log('skipped. Secondary keywords not satisfied', secondaryKeys);
                 continue;
             }
 
@@ -712,7 +768,7 @@ export async function activateWorldInfo({
                 }
 
                 const rollValue = random() * 100;
-                if (rollValue <= entry.probability) {
+                if (rollValue <= Number(entry.probability)) {
                     console.debug(`WI entry ${entry.uid} passed probability check of ${entry.probability}%`);
                     return true;
                 }
@@ -768,6 +824,7 @@ export async function activateWorldInfo({
             );
         }
 
+        /** @param {...unknown} args */
         function logNextState(...args) {
             args.length && console.debug(args.shift(), ...args);
             console.debug(
@@ -843,6 +900,7 @@ export async function activateWorldInfo({
         }
 
         // Fire an event after each scan loop, so extensions can hook into the current scanning state
+        /** @type {ScanPass} */
         const args = {
             state: {
                 current: curScanState,
@@ -1014,8 +1072,8 @@ function filterGroupsByTimedEffects(groups, timedEffects, removeEntry) {
 
 /**
  * Filters entries by inclusion groups.
- * @param {object[]} newEntries Entries activated on current recursion level
- * @param {Map<string, object>} allActivatedEntries Map of all activated entries
+ * @param {WIScanEntry[]} newEntries Entries activated on current recursion level
+ * @param {Map<string, WIScanEntry>} allActivatedEntries Map of all activated entries
  * @param {WorldInfoBuffer} buffer The buffer to use for scanning
  * @param {number} scanState The current scan state
  * @param {WorldInfoTimedEffects} timedEffects The timed effects currently active
@@ -1026,8 +1084,8 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
     console.debug('[WI] --- INCLUSION GROUP CHECKS ---');
 
     const grouped = newEntries
-        .filter((x) => x.group)
-        .reduce((acc, item) => {
+        .filter(/** @returns {x is WIScanEntry & {group: string}} */ (x) => Boolean(x.group))
+        .reduce((/** @type {Record<string, WIScanEntry[]>} */ acc, item) => {
             item.group
                 .split(/,\s*/)
                 .filter((x) => x)
@@ -1045,12 +1103,17 @@ function filterByInclusionGroups(newEntries, allActivatedEntries, buffer, scanSt
         return;
     }
 
+    /** @param {WIScanEntry} entry */
     function removeEntry(entry) {
         // An entry can lose in more than one group.
         const index = newEntries.indexOf(entry);
         if (index !== -1) newEntries.splice(index, 1);
     }
 
+    /**
+     * @param {WIScanEntry[]} group
+     * @param {WIScanEntry | null} chosen
+     */
     function removeAllBut(group, chosen, logging = true) {
         for (const entry of group) {
             if (entry === chosen) {

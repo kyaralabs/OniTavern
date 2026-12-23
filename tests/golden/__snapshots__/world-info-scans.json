@@ -1,0 +1,79 @@
+{
+    "delayed": "",
+    "recursive": "Boats stay ashore.\nEbbmark",
+    "firstPasses": [
+        {
+            "state": 1,
+            "entries": [],
+            "overflow": false
+        },
+        {
+            "state": 1,
+            "entries": [
+                "Tides.0"
+            ],
+            "overflow": false
+        },
+        {
+            "state": 2,
+            "entries": [
+                "Tides.0",
+                "Tides.1"
+            ],
+            "overflow": true
+        }
+    ],
+    "dry": "",
+    "afterDryRun": {
+        "sticky": {
+            "Tides.0": {
+                "hash": 4373517735731670,
+                "start": 2,
+                "end": 4,
+                "protected": false
+            }
+        },
+        "cooldown": {
+            "Tides.0": {
+                "hash": 4373517735731670,
+                "start": 2,
+                "end": 4,
+                "protected": false
+            }
+        }
+    },
+    "sticky": "Boats stay ashore.\nEbbmark",
+    "cooldown": "",
+    "retry": "",
+    "protectedCooldown": {
+        "sticky": {},
+        "cooldown": {
+            "Tides.0": {
+                "hash": 4373517735731670,
+                "start": 4,
+                "end": 6,
+                "protected": true
+            }
+        }
+    },
+    "expired": "Boats stay ashore.\nEbbmark",
+    "original": {
+        "sticky": {
+            "Tides.0": {
+                "hash": 4373517735731670,
+                "start": 6,
+                "end": 8,
+                "protected": false
+            }
+        },
+        "cooldown": {
+            "Tides.0": {
+                "hash": 4373517735731670,
+                "start": 6,
+                "end": 8,
+                "protected": false
+            }
+        }
+    },
+    "next": null
+}
