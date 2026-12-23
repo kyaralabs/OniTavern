@@ -6,10 +6,12 @@ import { migratePromptFields } from '#shared/settings.js';
 import { createRegexEngine } from '#shared/regex.js';
 import type { PromptSettings } from '#shared/chat-completion-prompts.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import { getCharacter } from './characters.ts';
+import { getCharacter, type Character } from './characters.ts';
 import { fields, string, type Fields } from './fields.ts';
+import type { Group } from './groups.ts';
 
 export { fields, string, type Fields };
+export type GroupContext = { group: Group; members: Character[] };
 
 function list(value: unknown): unknown[] {
     return Array.isArray(value) ? value : [];
@@ -64,7 +66,13 @@ function completionSettings(saved: Fields) {
     return { settings, active };
 }
 
-export async function soloChat(avatar: string, saved: Settings, metadata: Fields, signal: AbortSignal) {
+export async function soloChat(
+    avatar: string,
+    saved: Settings,
+    metadata: Fields,
+    signal: AbortSignal,
+    groupContext?: GroupContext,
+) {
     const source = saved.oai_settings ?? saved;
     if (
         saved.main_api !== 'openai' ||
@@ -75,7 +83,7 @@ export async function soloChat(avatar: string, saved: Settings, metadata: Fields
     ) {
         throw new Error('Save a Custom connection with a model to send messages here.');
     }
-    const solo = await loadSolo(avatar, saved, metadata, signal);
+    const solo = await loadSolo(avatar, saved, metadata, signal, groupContext);
     const { settings, power } = solo;
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
@@ -105,8 +113,20 @@ export async function soloChat(avatar: string, saved: Settings, metadata: Fields
 }
 
 // Greetings use the card and the same regex and macro settings even without a connection.
-export async function loadSolo(avatar: string, saved: Settings, metadata: Fields, signal?: AbortSignal) {
-    const card = await getCharacter(avatar, signal);
+export async function loadSolo(
+    avatar: string,
+    saved: Settings,
+    metadata: Fields,
+    signal?: AbortSignal,
+    groupContext?: GroupContext,
+) {
+    // A user-only group turn has no speaker. Keep a card for the shared turn shape,
+    // but do not expose its name, macros, or scoped scripts to the user's message.
+    const hasSpeaker = !groupContext || !!avatar;
+    const card = groupContext
+        ? groupContext.members.find((member) => !hasSpeaker || member.avatar === avatar)
+        : await getCharacter(avatar, signal);
+    if (!card) throw new Error('Could not find this group member.');
     const { settings, active } = completionSettings(saved.oai_settings ?? saved);
     const power = saved.power_user ?? {};
     const extensions = fields(saved.extension_settings);
@@ -121,11 +141,25 @@ export async function loadSolo(avatar: string, saved: Settings, metadata: Fields
         getGlobalScripts: () => globalScripts.data,
         getScopedScripts: () => card.data.extensions?.regex_scripts,
         getPresetScripts: () => fields(settings.extensions).regex_scripts,
-        isScopedAllowed: () => list(extensions.character_allowed_regex).includes(avatar),
+        isScopedAllowed: () => hasSpeaker && list(extensions.character_allowed_regex).includes(avatar),
         isPresetAllowed: () =>
             list(fields(extensions.preset_allowed_regex).openai).includes(settings.preset_settings_openai),
     });
     const globals = fields(fields(extensions.variables).global);
-    return { settings, active, power, note, card, globals, regex, metadata, name1, name2: card.name, userAvatar };
+    return {
+        settings,
+        active,
+        power,
+        note,
+        card,
+        globals,
+        regex,
+        metadata,
+        name1,
+        name2: hasSpeaker ? card.name : '',
+        hasSpeaker,
+        userAvatar,
+        groupContext,
+    };
 }
 export type Solo = Awaited<ReturnType<typeof loadSolo>>;

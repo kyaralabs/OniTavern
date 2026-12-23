@@ -9,7 +9,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import _ from 'lodash';
 
 import { getBody } from '../request-body.ts';
-import type { GroupFile } from './groups.ts';
+import { groupChatIds, type GroupFile } from './groups.ts';
 import { flattenChubChat, importJsonChats } from './chat-imports.ts';
 import { MiB } from '../middleware/request-limits.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
@@ -240,10 +240,10 @@ export async function getChatInfo(
                     chatData.chat_metadata = jsonData.chat_metadata;
                 }
             }
-            // Skip matching if any match was already found
-            if (hasMatcher && !hasAnyMatch && itemCounter > 0) {
+            // A headerless group import starts with a searchable message.
+            if (hasMatcher && !hasAnyMatch) {
                 const jsonData = tryParse<ChatRecord>(line);
-                if (jsonData) {
+                if (jsonData && (itemCounter > 0 || typeof jsonData.mes === 'string')) {
                     matchBuffer.push(jsonData.mes || '');
                     if (matcher(matchBuffer)) {
                         hasAnyMatch = true;
@@ -776,13 +776,13 @@ router.post('/search', validateAvatarUrl, async (c) => {
                 }
             }
 
-            if (!Array.isArray(targetGroup?.chats)) {
+            if (!targetGroup) {
                 return send(c, []);
             }
 
             // Find group chat files for given group ID
             const groupChatsDir = directories.groupChats;
-            chatFiles = targetGroup.chats
+            chatFiles = groupChatIds(targetGroup)
                 .map((chatId) => path.join(groupChatsDir, `${chatId}.jsonl`))
                 .filter((fileName) => fs.existsSync(fileName));
         } else {
@@ -889,15 +889,13 @@ router.post('/recent', async (c) => {
                     const groupContents = await fs.promises.readFile(groupPath, 'utf8');
                     const groupData: GroupFile = JSON.parse(groupContents);
 
-                    if (Array.isArray(groupData.chats)) {
-                        for (const chat of groupData.chats) {
-                            const filePath = path.join(directories.groupChats, `${chat}.jsonl`);
-                            if (!fs.existsSync(filePath)) {
-                                continue;
-                            }
-                            const stats = await fs.promises.stat(filePath);
-                            allChatFiles.push({ groupId: groupData.id, filePath, mtime: stats.mtimeMs });
+                    for (const chat of groupChatIds(groupData)) {
+                        const filePath = path.join(directories.groupChats, `${chat}.jsonl`);
+                        if (!fs.existsSync(filePath)) {
+                            continue;
                         }
+                        const stats = await fs.promises.stat(filePath);
+                        allChatFiles.push({ groupId: groupData.id, filePath, mtime: stats.mtimeMs });
                     }
                 } catch (error) {
                     // Skip group files that can't be read or parsed

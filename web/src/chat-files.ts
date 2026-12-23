@@ -1,16 +1,19 @@
 import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
+import { getGroup, groupNames, listGroups } from './groups.ts';
 import { api } from './api.ts';
 import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
 import { downloadFile } from './download.ts';
 import { chatDate, fileLabel, type ChatRows, type Target } from './chat.ts';
 
-export async function searchChats(avatar: string, query: string, signal?: AbortSignal) {
-    const rows = await api('POST /api/chats/search', { body: { avatar_url: avatar, query }, signal });
+export async function searchChats(avatar: string, query: string, signal?: AbortSignal, group?: string) {
+    const body = group ? { group_id: (await getGroup(group, signal)).id, query } : { avatar_url: avatar, query };
+    const rows = await api('POST /api/chats/search', { body, signal });
     return rows
         .map((row) => ({
             file: row.file_name,
-            avatar,
+            avatar: group ? undefined : avatar,
+            group,
             date: chatDate(row.last_mes),
             preview: row.preview_message,
         }))
@@ -19,6 +22,7 @@ export async function searchChats(avatar: string, query: string, signal?: AbortS
 
 export async function recentChats(max: number | undefined, signal: AbortSignal) {
     const rows = await api('POST /api/chats/recent', { body: { max }, signal });
+    if (rows.some((row) => row.group != null)) await listGroups(signal).catch(() => signal.throwIfAborted());
     return rows.map((row) => ({
         file: row.file_id,
         avatar: row.avatar,
@@ -33,7 +37,7 @@ export async function searchAllChats(query: string, signal: AbortSignal) {
     const names = new Map(cards.map((card) => [card.avatar, card.name]));
     const words = query.toLowerCase().split(/\s+/);
     return chats.flatMap((chat) => {
-        const name = chat.avatar && names.get(chat.avatar);
+        const name = chat.group ? groupNames.get(chat.group) : chat.avatar && names.get(chat.avatar);
         const content = [chat.file, name, fileLabel(chat.avatar, chat.group), chat.preview].join(' ').toLowerCase();
         return words.every((word) => content.includes(word)) ? [{ ...chat, name }] : [];
     });

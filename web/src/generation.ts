@@ -6,7 +6,9 @@ import { escapeRegex } from '#shared/strings.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
-import { buildTurn, type GenerationType } from './solo-prompt.ts';
+import { beginMacros } from './chat-macros.ts';
+import { groupContext, groupStart, speakers, speakerFields } from './group-turn.ts';
+import { userMessage, buildTurn, type GenerationType } from './solo-prompt.ts';
 import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
 import { splitReasoning } from './reasoning.ts';
@@ -86,6 +88,11 @@ function cleanReply(solo: Solo, turn: Turn, text: string) {
         text = text.split('\n' + other + ':')[0];
     }
     text = text.split('<|endoftext|>')[0];
+    if (solo.groupContext && !power.disable_group_trimming) {
+        for (const { name } of solo.groupContext.members) {
+            if (name !== name2) text = text.split(new RegExp('(^|\\n)' + escapeRegex(name) + ':'))[0];
+        }
+    }
     if (!power.allow_name2_display)
         text = text.replace(new RegExp('(^|\\n)' + escapeRegex(name2) + ':\\s*', 'g'), '$1');
     if (impersonate) {
@@ -123,143 +130,192 @@ export async function prepareChat(
     signal: AbortSignal,
     file: string,
     worldNames: string[],
+    groupId?: string,
 ) {
-    const solo = await soloChat(avatar, saved, metadata, signal);
+    const context = groupId ? await groupContext(groupId, signal) : undefined;
+    const load = (id: string, signal: AbortSignal) => soloChat(id, saved, metadata, signal, context);
+    const first = await load(context?.members[0].avatar ?? avatar, signal);
     return {
+        members: context?.members,
         async generate(
             type: GenerationType,
             draft: string,
             files: readonly File[],
             signal: AbortSignal,
-            saveUser: () => Promise<void>,
+            save: (kind: 'user' | 'reply') => Promise<void>,
             update: (draft?: string) => void,
+            forced?: string,
+            speaking?: (name: string) => void,
         ) {
-            const text = type === 'normal' || type === 'continue' ? draft : '';
-            if (text.trimStart().startsWith('/') || /\{\{bias\s/i.test(text)) {
+            const input = type === 'normal' || type === 'continue' ? draft : '';
+            if (input.trimStart().startsWith('/') || /\{\{bias\s/i.test(input)) {
                 throw new Error('Use the current interface for commands or inline bias.');
             }
-            // Only the prompt sees a removed reply or a provisional swipe. Keep the saved
-            // message intact until the provider actually returns replacement text.
-            const next = structuredClone(metadata);
-            const history = messages.map((row) => ({ ...row }));
-            const last = messages.at(-1);
-            if (type === 'regenerate' && !last?.is_user) history.pop();
-            const swipe = type === 'swipe' && last ? syncSwipe(last) : undefined;
-            if (swipe) history[history.length - 1] = { ...swipe, swipe_id: swipe.swipes.length };
-
-            // Fetch lore before binding the shared macro registry. A late response must never
-            // expand macros in a different chat after a switch.
-            const lore = await loadLore(solo, saved, worldNames, signal);
-            signal.throwIfAborted();
-            const attachments = await uploadAttachments(files, solo.name2, signal);
-            const turn = await buildTurn(
-                { ...solo, metadata: next },
-                history,
-                file,
-                text,
-                lore,
-                type,
-                text ? '' : draft,
-                attachments,
-                signal,
-            );
-            signal.throwIfAborted();
-            if (turn.user) {
-                Object.assign(metadata, next);
-                messages.push(turn.user);
-                await saveUser();
+            const start =
+                type === 'regenerate' && messages.length && !messages.at(-1)?.is_user
+                    ? context
+                        ? groupStart(messages)
+                        : messages.length - 1
+                    : messages.length;
+            const queue = context ? speakers(context, messages.slice(0, start), type, input, forced) : [first.card];
+            if (!queue.length) {
+                if (!input && !files.length) throw new Error('Choose a group member to reply.');
+                const manual = await load('', signal);
+                const uploads = await uploadAttachments(files, manual.name2, signal);
                 signal.throwIfAborted();
+                const sender = { ...manual, metadata: structuredClone(metadata) };
+                const { counter, checkMacros } = beginMacros(sender, messages, file, type, {}, draft);
+                const row = userMessage(sender, input, uploads, counter);
+                checkMacros();
+                Object.assign(metadata, sender.metadata);
+                messages.push(row);
+                await save('user');
+                return;
             }
 
-            // The private history now includes any user message that was just saved.
-            const index = type === 'swipe' || type === 'continue' ? history.length - 1 : history.length;
-            const original = type === 'continue' ? messages[index] : undefined;
-            const previous = string(fields(original?.extra).reasoning);
-            const continuing = !turn.continueText && !!previous && previous !== '\u200B';
-            const started = Date.now();
-            const gen_started = new Date(started).toISOString();
-            const result = await request(solo, turn, signal);
-            const streaming = typeof result === 'function';
-            const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(
-                solo.settings.custom_model,
-            );
-            let duration: number | undefined;
-            let output = '';
-            let native = '';
-            let signature = '';
-            let published = false;
-            function show(finished: boolean) {
-                const text = cleanReply(solo, turn, output);
-                const parsed = native ? undefined : splitReasoning(solo.power, text, { streaming, continuing });
-                // A period inside the thought must never cut off the answer. Stop keeps partial sentences.
-                let chunk = parsed?.content ?? text;
-                if (finished && solo.power.trim_sentences) chunk = trimToEndSentence(chunk);
-                if (solo.power.trim_spaces !== false) chunk = chunk.trim();
-                let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
-                if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();
-                if (!chunk && (!reasoning || type === 'impersonate')) return;
-                if (!published && !turn.user) Object.assign(metadata, next);
-                published = true;
-                if (type === 'impersonate') {
-                    update(chunk);
-                    return;
-                }
-                const mes =
-                    turn.continueText && chunk
-                        ? continuationPrefix(turn.continueText, solo.settings.continue_postfix) + chunk
-                        : turn.continueText || chunk;
-                const extra: Fields = { ...fields(original?.extra), api: 'custom', model: solo.settings.custom_model };
-                if (chunk) delete extra.display_text;
-                if (reasoning) {
-                    delete extra.reasoning_display_text;
-                    if (parsed) extra.reasoning_type = 'parsed';
-                    else if (streaming) extra.reasoning_type = 'model';
-                }
-                // Apply the regex only to new text. The prior thought may already have a translation.
-                extra.reasoning =
-                    (parsed && previous && reasoning
-                        ? continuationPrefix(previous, solo.settings.continue_postfix)
-                        : previous) + reasoning;
-                if (streaming && (reasoning || (hidden && !previous))) {
-                    const elapsed = Date.now() - started;
-                    if (chunk) duration ??= elapsed;
-                    extra.reasoning_duration = duration ?? elapsed;
-                } else if (!original) extra.reasoning_duration = null;
-                if (signature || !original) extra.reasoning_signature = signature;
-                if (solo.power.message_token_count_enabled) {
-                    extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
-                }
-                const base =
-                    original ??
-                    (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
-                messages[index] = syncSwipe({
-                    ...base,
-                    mes,
-                    send_date: gen_started,
-                    gen_started,
-                    gen_finished: new Date().toISOString(),
-                    extra,
-                });
-                update();
+            const batch = Date.now();
+            if (context && type === 'regenerate') type = 'normal';
+            for (const [i, card] of queue.entries()) {
+                signal.throwIfAborted();
+                if (context) speaking?.(card.name);
+                const solo = card === first.card ? first : await load(card.avatar, signal);
+                await respond(solo, i);
+                // Don't let a provider error or Stop lose an earlier speaker's answer.
+                if (i + 1 < queue.length) await save('reply');
             }
-            if (streaming) {
-                for await (const frame of result()) {
+
+            async function respond(solo: Solo, i: number) {
+                const text = i ? '' : input;
+                // Only the prompt sees a removed reply or a provisional swipe. Keep the saved
+                // message intact until the provider actually returns replacement text.
+                const next = structuredClone(metadata);
+                const history = messages.slice(0, i ? messages.length : start).map((row) => ({ ...row }));
+                const last = messages.at(-1);
+                const swipe = type === 'swipe' && last ? syncSwipe(last) : undefined;
+                if (swipe) history[history.length - 1] = { ...swipe, swipe_id: swipe.swipes.length };
+
+                // Fetch lore before binding the shared macro registry. A late response must never
+                // expand macros in a different chat after a switch.
+                const lore = await loadLore(solo, saved, worldNames, signal);
+                signal.throwIfAborted();
+                const attachments = await uploadAttachments(i ? [] : files, solo.name2, signal);
+                const turn = await buildTurn(
+                    { ...solo, metadata: next },
+                    history,
+                    file,
+                    text,
+                    lore,
+                    type,
+                    text || i ? '' : draft,
+                    attachments,
+                    signal,
+                );
+                signal.throwIfAborted();
+                if (turn.user) {
+                    Object.assign(metadata, next);
+                    if (!i && start < messages.length) messages.length = start;
+                    messages.push(turn.user);
+                    await save('user');
                     signal.throwIfAborted();
-                    output = frame.text;
-                    native = frame.state.reasoning;
-                    signature = frame.state.signature;
-                    show(false);
                 }
-            } else {
-                const choice = fields(Array.isArray(result.choices) ? result.choices[0] : null);
-                const message = fields(choice.message);
-                const content = message.content ?? choice.text;
-                output = Array.isArray(content) ? joinTextParts(content) : string(content);
-                if (solo.settings.show_thoughts) native = string(message.reasoning_content ?? message.reasoning);
+
+                // The private history now includes any user message that was just saved.
+                const index = type === 'swipe' || type === 'continue' ? history.length - 1 : history.length;
+                const original = type === 'continue' ? messages[index] : undefined;
+                const previous = string(fields(original?.extra).reasoning);
+                const continuing = !turn.continueText && !!previous && previous !== '\u200B';
+                const started = Date.now();
+                const gen_started = new Date(started).toISOString();
+                const result = await request(solo, turn, signal);
+                const streaming = typeof result === 'function';
+                const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(
+                    solo.settings.custom_model,
+                );
+                let duration: number | undefined;
+                let output = '';
+                let native = '';
+                let signature = '';
+                let published = false;
+                function show(finished: boolean) {
+                    const text = cleanReply(solo, turn, output);
+                    const parsed = native ? undefined : splitReasoning(solo.power, text, { streaming, continuing });
+                    // A period inside the thought must never cut off the answer. Stop keeps partial sentences.
+                    let chunk = parsed?.content ?? text;
+                    if (finished && solo.power.trim_sentences) chunk = trimToEndSentence(chunk);
+                    if (solo.power.trim_spaces !== false) chunk = chunk.trim();
+                    let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
+                    if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();
+                    if (!chunk && (!reasoning || type === 'impersonate')) return;
+                    if (!published && !turn.user) Object.assign(metadata, next);
+                    published = true;
+                    if (type === 'impersonate') {
+                        update(chunk);
+                        return;
+                    }
+                    const mes =
+                        turn.continueText && chunk
+                            ? continuationPrefix(turn.continueText, solo.settings.continue_postfix) + chunk
+                            : turn.continueText || chunk;
+                    const extra: Fields = {
+                        ...fields(original?.extra),
+                        api: 'custom',
+                        model: solo.settings.custom_model,
+                    };
+                    if (context && !original) extra.gen_id = (swipe && fields(last?.extra).gen_id) ?? batch;
+                    if (chunk) delete extra.display_text;
+                    if (reasoning) {
+                        delete extra.reasoning_display_text;
+                        if (parsed) extra.reasoning_type = 'parsed';
+                        else if (streaming) extra.reasoning_type = 'model';
+                    }
+                    // Apply the regex only to new text. The prior thought may already have a translation.
+                    extra.reasoning =
+                        (parsed && previous && reasoning
+                            ? continuationPrefix(previous, solo.settings.continue_postfix)
+                            : previous) + reasoning;
+                    if (streaming && (reasoning || (hidden && !previous))) {
+                        const elapsed = Date.now() - started;
+                        if (chunk) duration ??= elapsed;
+                        extra.reasoning_duration = duration ?? elapsed;
+                    } else if (!original) extra.reasoning_duration = null;
+                    if (signature || !original) extra.reasoning_signature = signature;
+                    if (solo.power.message_token_count_enabled) {
+                        extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
+                    }
+                    const base =
+                        original ??
+                        (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
+                    if (index + 1 < messages.length) messages.length = index + 1;
+                    messages[index] = syncSwipe({
+                        ...base,
+                        ...(context && !original ? speakerFields(solo.card) : {}),
+                        mes,
+                        send_date: gen_started,
+                        gen_started,
+                        gen_finished: new Date().toISOString(),
+                        extra,
+                    });
+                    update();
+                }
+                if (streaming) {
+                    for await (const frame of result()) {
+                        signal.throwIfAborted();
+                        output = frame.text;
+                        native = frame.state.reasoning;
+                        signature = frame.state.signature;
+                        show(false);
+                    }
+                } else {
+                    const choice = fields(Array.isArray(result.choices) ? result.choices[0] : null);
+                    const message = fields(choice.message);
+                    const content = message.content ?? choice.text;
+                    output = Array.isArray(content) ? joinTextParts(content) : string(content);
+                    if (solo.settings.show_thoughts) native = string(message.reasoning_content ?? message.reasoning);
+                }
+                signal.throwIfAborted();
+                show(true);
+                if (!published) throw new Error('The provider returned an empty reply.');
             }
-            signal.throwIfAborted();
-            show(true);
-            if (!published) throw new Error('The provider returned an empty reply.');
         },
     };
 }

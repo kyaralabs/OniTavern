@@ -78,7 +78,7 @@ test('a group opens by chat ID, keeps a headerless first message and recovers wh
     server,
 }) => {
     const id = '1700000000001';
-    const group = { id: '1700000000000', name: 'Crew', chats: [id] };
+    const group = { id: '1700000000000', name: 'Crew', chat_id: id };
     fs.writeFileSync(path.join(server.userDir, 'groups', group.id + '.json'), JSON.stringify(group));
     const file = path.join(server.userDir, 'group chats', id + '.jsonl');
     const saved = JSON.stringify({ name: 'Bram', mes: 'All aboard!' });
@@ -97,4 +97,9 @@ test('a group opens by chat ID, keeps a headerless first message and recovers wh
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('article')).toContainText('All aboard!');
+    await page.getByRole('button', { name: 'Message actions' }).click();
+    await page.getByRole('menuitem', { name: 'Hide from prompt' }).click();
+    await expect
+        .poll(() => fs.readFileSync(file, 'utf8'))
+        .toBe(JSON.stringify({ name: 'Bram', mes: 'All aboard!', is_system: true }));
 });

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Users from '@lucide/svelte/icons/users';
+    import Upload from '@lucide/svelte/icons/upload';
     import Download from '@lucide/svelte/icons/download';
     import FileText from '@lucide/svelte/icons/file-text';
     import History from '@lucide/svelte/icons/history';
@@ -22,11 +24,13 @@
         session,
         busy = $bindable(),
         changed,
+        editGroup,
     }: {
         connection: Connection;
         current?: Target;
         session?: Promise<ChatSession>;
         busy: boolean;
+        editGroup: (id: string) => void;
         changed: (next: Target | undefined, previous?: Target) => void;
     } = $props();
 
@@ -51,17 +55,17 @@
         action = 'restore';
     }
 
-    function restore(avatar: string, copy: ReturnType<typeof readBackup>) {
+    function restore({ avatar, group }: Target, copy: ReturnType<typeof readBackup>) {
         const from = location.href;
         void run(async () => {
-            const file = await saveCopy(avatar, copy, 'Restored');
+            const file = await saveCopy(avatar ?? '', copy, 'Restored', undefined, undefined, group);
             const active = await session?.catch(() => undefined);
             if (location.href !== from || active?.draft || active?.files.length) {
                 toast.success('Restored ' + file + '. Open it from the chat list.');
                 return;
             }
-            changed({ avatar, file });
-            await rememberChat(avatar, file);
+            changed({ avatar, file, group });
+            if (avatar) await rememberChat(avatar, file);
         }, 'Could not confirm the restore. Check the chat list before trying again.');
     }
 
@@ -72,37 +76,67 @@
         try {
             await task();
             selected = undefined;
-        } catch {
-            if (selected) error = failure;
-            else toast.error(failure);
+        } catch (reason) {
+            const message = selected?.group && reason instanceof Error && reason.message ? reason.message : failure;
+            if (selected) error = message;
+            else toast.error(message);
         } finally {
             busy = false;
         }
     }
 
-    export function openChat(avatar: string, existing?: string) {
+    export function openGroup(group: string, existing?: string) {
+        openChat('', existing, group);
+    }
+
+    export function openChat(avatar: string, existing?: string, group?: string) {
         if (busy) return;
         if (current && hasUnsavedChats(current)) {
             toast.error('Stop the reply and finish saving before switching chats.');
             return;
         }
-        if (existing !== undefined) return changed({ avatar, file: existing });
+        if (existing !== undefined) return changed(group ? { group, file: existing } : { avatar, file: existing });
         void run(async () => {
             if (!connection.ready) await connection.load();
             if (!connection.settings || connection.stale || connection.pending) throw new Error();
+            if (group) {
+                const { newGroupChat } = await import('./group-files.ts');
+                const file = await newGroupChat(group, connection.settings);
+                return changed({ group, file });
+            }
             const { createChat } = await import('./new-chat.ts');
             const file = await createChat(avatar, connection.settings);
             changed({ avatar, file });
         }, 'Could not start a chat. Check your settings and recent chats before trying again.');
     }
 
+    function importHistory(group: string, source?: File) {
+        if (!source || (current && hasUnsavedChats(current))) return;
+        const from = location.href;
+        void run(async () => {
+            const { importGroupChat } = await import('./group-files.ts');
+            const file = await importGroupChat(group, source);
+            const active = await session?.catch(() => undefined);
+            if (from !== location.href || active?.draft || active?.files.length) {
+                toast.success('Imported ' + file + '. Open it from the chat list.');
+                return;
+            }
+            changed({ group, file });
+        }, 'Could not import that group chat.');
+    }
+
     function submit(chat: Target) {
-        const { avatar, file } = chat;
-        if (!avatar || hasUnsavedChats(chat)) return;
+        const { avatar, file, group } = chat;
+        if (hasUnsavedChats(chat)) return;
         if (action === 'delete') {
             void run(async () => {
-                await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
-                await rememberChat(avatar, undefined, file);
+                if (group) {
+                    const { deleteGroupChat } = await import('./group-files.ts');
+                    await deleteGroupChat(group, file);
+                } else if (avatar) {
+                    await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
+                    await rememberChat(avatar, undefined, file);
+                }
                 changed(undefined, chat);
             }, 'Could not confirm deletion. Check the chat list.');
         } else if (action === 'rename') {
@@ -112,6 +146,12 @@
                 return;
             }
             void run(async () => {
+                if (group) {
+                    const { renameGroupChat } = await import('./group-files.ts');
+                    await renameGroupChat(group, file, name);
+                    return changed({ group, file: name }, chat);
+                }
+                if (!avatar) return;
                 const { sanitizedFileName } = await api('POST /api/chats/rename', {
                     body: { avatar_url: avatar, original_file: file + '.jsonl', renamed_file: name + '.jsonl' },
                 });
@@ -165,18 +205,45 @@
                     <p role="status" class="mt-4">
                         Stop the reply and finish saving before changing or exporting this chat.
                     </p>
-                {:else if action === 'restore' && chat.avatar}
+                {:else if action === 'restore'}
                     {#await import('./ChatBackups.svelte')}
                         <p role="status" class="mt-4">Loading backups…</p>
                     {:then backups}
-                        <backups.default {busy} restore={(copy) => restore(chat.avatar!, copy)} />
+                        <backups.default {busy} restore={(copy) => restore(chat, copy)} />
                     {:catch}
                         <p role="alert" class="mt-4">Could not open backups. Reload the page and try again.</p>
                     {/await}
                 {:else if action === 'options'}
                     <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
-                        {#if chat.avatar}
-                            <button class="chat-option text-accent" onclick={() => openChat(chat.avatar!)}>
+                        {#if chat.group}
+                            <button
+                                class="chat-option"
+                                onclick={() => {
+                                    editGroup(chat.group!);
+                                    selected = undefined;
+                                }}
+                            >
+                                <Users size={18} /> Edit group
+                            </button>
+                            <label class="chat-option relative">
+                                <Upload size={18} /> Import group chat
+                                <input
+                                    class="absolute inset-0 w-full cursor-pointer opacity-0"
+                                    type="file"
+                                    accept=".jsonl"
+                                    aria-label="Import group chat"
+                                    onchange={(event) => {
+                                        importHistory(chat.group!, event.currentTarget.files?.[0]);
+                                        event.currentTarget.value = '';
+                                    }}
+                                />
+                            </label>
+                        {/if}
+                        {#if chat.avatar || chat.group}
+                            <button
+                                class="chat-option text-accent"
+                                onclick={() => (chat.group ? openGroup(chat.group) : openChat(chat.avatar!))}
+                            >
                                 <MessageSquarePlus size={18} /> New chat with {name}
                             </button>
                             <button
@@ -202,8 +269,8 @@
                         >
                             <FileText size={18} /> Export text
                         </button>
-                        {#if chat.avatar}
-                            <button class="chat-option" onclick={() => showBackups(chat.avatar!)}>
+                        {#if chat.avatar || chat.group}
+                            <button class="chat-option" onclick={() => (action = 'restore')}>
                                 <History size={18} /> Restore backup
                             </button>
                             <button class="chat-option" onclick={() => (action = 'delete')}>

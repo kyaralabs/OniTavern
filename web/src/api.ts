@@ -89,7 +89,10 @@ export async function api<R extends Exclude<Route, typeof completionRoute>>(
 
 // Validate the full chat once as the writer reads it.
 export function readChat(response: Response) {
-    return decode('POST /api/chats/get', response);
+    return decode(
+        response.url.endsWith('/api/chats/group/get') ? 'POST /api/chats/group/get' : 'POST /api/chats/get',
+        response,
+    );
 }
 
 // The shared writer handles conflicts and retries itself and needs the original response.
@@ -98,14 +101,20 @@ export async function postChat(
     body: object,
     options: { headers: Record<string, string>; signal?: AbortSignal },
 ) {
-    if (path !== '/api/chats/get' && path !== '/api/chats/save' && path !== '/api/chats/patch') {
+    if (
+        path !== '/api/chats/get' &&
+        path !== '/api/chats/group/get' &&
+        path !== '/api/chats/save' &&
+        path !== '/api/chats/group/save' &&
+        path !== '/api/chats/patch'
+    ) {
         throw new Error('Unsupported chat operation');
     }
     const route = `POST ${path}` as const;
     const response = await request(route, { ...options, body });
     if (response.ok) {
         chatRevision.parse(response.headers.get('X-Chat-Revision'));
-        if (route !== 'POST /api/chats/get') await decode(route, response.clone());
+        if (!path.endsWith('/get')) await decode(route, response.clone());
     }
     return response;
 }

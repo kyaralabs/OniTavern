@@ -3,6 +3,7 @@ import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { messageAttachments } from './attachments.ts';
 import { uploadAttachments } from './upload.ts';
+import { groupContext } from './group-turn.ts';
 import { beginMacros } from './chat-macros.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import { splitReasoning } from './reasoning.ts';
@@ -24,7 +25,13 @@ export async function editMessage(
     let mes = string(row.mes);
     if (text === mes && reasoning === previous && !files.length && !removed.length) return;
     const metadata = structuredClone(chat.metadata ?? {});
-    const solo = await loadSolo(avatar, settings, metadata, signal);
+    const context = chat.group ? await groupContext(chat.group, signal) : undefined;
+    const member =
+        !row.is_user &&
+        context?.members.find((card) =>
+            row.original_avatar ? card.avatar === row.original_avatar : card.name === row.name,
+        );
+    const solo = await loadSolo(member ? member.avatar : avatar, settings, metadata, signal, context);
     signal.throwIfAborted();
     const { counter, checkMacros } = beginMacros(solo, chat.messages, chat.file, 'edit', {}, chat.draft);
     const { getRegexedString } = solo.regex;

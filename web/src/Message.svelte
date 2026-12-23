@@ -52,12 +52,12 @@
             </time>
         {/if}
         {#if row?.is_system}<span class="text-xs text-soft">Hidden from prompt</span>{/if}
-        {#if row && chat.metadata && target.avatar}
+        {#if row && chat.metadata}
             <MessageActions
                 {chat}
                 {connection}
                 {index}
-                avatar={target.avatar}
+                avatar={target.avatar ?? ''}
                 extra={row.extra}
                 hidden={!!row.is_system}
             />

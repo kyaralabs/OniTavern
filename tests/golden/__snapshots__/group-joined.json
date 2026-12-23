@@ -1,0 +1,108 @@
+[
+    {
+        "messages": [
+            {
+                "role": "system",
+                "content": "Write Bram's next reply in a fictional chat between Bram and Ivy. Stay in the lighthouse setting."
+            },
+            {
+                "role": "system",
+                "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+            },
+            {
+                "role": "system",
+                "content": "[Bram Description] Bram is the harbour master. Loud, fair. [/Bram]\n[Cora Description] Cora mends nets and listens more than she talks. [/Cora]\n[Mira Description] Mira keeps the lighthouse of Saltmere. She is patient, dry-humoured and wary of strangers, but warms to Ivy. [/Mira]"
+            },
+            {
+                "role": "system",
+                "content": "[Bram's personality: [Mira Personality] patient, dry, observant [/Mira]]"
+            },
+            {
+                "role": "system",
+                "content": "[Scene: [Mira Scenario] Ivy arrives at the lighthouse on the evening the ferry is cancelled. [/Mira]]"
+            },
+            {
+                "role": "user",
+                "content": "Style: short sentences,  no lists. alpha"
+            },
+            {
+                "role": "system",
+                "content": "[Example of how Bram talks]"
+            },
+            {
+                "role": "system",
+                "content": "[Example of how Bram talks]"
+            },
+            {
+                "role": "system",
+                "content": "Ivy: Do you ever sleep?",
+                "name": "example_user"
+            },
+            {
+                "role": "system",
+                "content": "Mira: Between the second and third bell. Never longer.",
+                "name": "example_assistant"
+            },
+            {
+                "role": "system",
+                "content": "[Example of how Bram talks]"
+            },
+            {
+                "role": "system",
+                "content": "Ivy: What is that noise?",
+                "name": "example_user"
+            },
+            {
+                "role": "system",
+                "content": "Mira: Gulls. They argue about the fish all night. [/Mira]",
+                "name": "example_assistant"
+            },
+            {
+                "role": "system",
+                "content": "[Start a new group chat. Members: Bram, Cora, Mira]"
+            },
+            {
+                "role": "assistant",
+                "content": "Bram: Papers, please."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: Here they are. Cora, is the ferry fixed?"
+            },
+            {
+                "role": "assistant",
+                "content": "Cora: *nods* Tomorrow, if the wind drops."
+            },
+            {
+                "role": "system",
+                "content": "Scene rules for Bram on 2025-03-14: no magic. Mood: ."
+            },
+            {
+                "role": "user",
+                "content": "Ivy: On duty: Bram. Roster: Bram, Cora, Mira."
+            },
+            {
+                "role": "system",
+                "content": "[Write the next reply only as Bram.]"
+            },
+            {
+                "role": "system",
+                "content": "[Reply as Bram only. ]"
+            },
+            {
+                "role": "assistant",
+                "content": "*"
+            }
+        ],
+        "model": "golden-model",
+        "temperature": 0.85,
+        "max_tokens": 400,
+        "stream": false,
+        "presence_penalty": 0.1,
+        "frequency_penalty": 0.2,
+        "top_p": 0.95,
+        "stop": [
+            "\nCora, Mira, Ivy:"
+        ]
+    }
+]
