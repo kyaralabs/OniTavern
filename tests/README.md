@@ -13,6 +13,16 @@ npm run typecheck      # includes the tests: typecheck:tests must report no erro
 
 Playwright builds the Svelte interface once before starting workers so `/next` runs the production build. The tests start their own servers on isolated data folders.
 
+## What CI runs
+
+Manual CI runs and `npm test` run all suites. On pull requests, CI always checks lint and formatting. It narrows the other checks only when every changed path fits one of the following groups.
+
+- **Documentation** (the exact files listed in `ci.yml`) needs no tests. The release ZIP still builds and starts if its README or incompatibility list changes.
+- **Preview** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, Svelte components and the Playwright app tests in TypeScript or `ConnectionProfiles.e2e.js`. These cover both interfaces wherever they interact. The Node unit and contract suites don't load the preview. The other app tests, in-page tests and current golden scenarios run on the old page.
+- **Shared engine JavaScript** adds the Node unit tests, server startup and all Playwright tests, including both golden builds. The HTTP contract suite doesn't execute browser code.
+
+The broadest group wins. Any other path, including a test outside `web/src/`, a build setting, a dependency or server code, runs everything. When golden scenarios start driving `/next`, include them in the preview selection in `ci.yml`.
+
 ## TypeScript and the current interface
 
 Use strict TypeScript for new tests. Run `npm run typecheck:tests` to check the TypeScript suites and runner configs under `tsconfig.json` and the remaining JavaScript tests under `jsconfig.json`. Both projects must have zero errors.
@@ -48,7 +58,7 @@ npx playwright test --repeat-each 5               # look for flaky tests
 npx playwright test --ui                          # pick and debug tests in Playwright's UI
 ```
 
-A failed Playwright test keeps a trace, a screenshot and a video in `tests/.cache/test-results/`; open the trace with `npx playwright show-trace <path>/trace.zip`.
+Failed Playwright tests keep a screenshot and, outside the in-page suite, a trace in `tests/.cache/test-results/`. Open the trace with `npx playwright show-trace <path>/trace.zip`. Local runs also keep video on failure. CI skips video recording.
 
 ## How the browser tests stay independent
 

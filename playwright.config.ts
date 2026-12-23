@@ -13,7 +13,7 @@ export default defineConfig<TestOptions>({
     testMatch: '*.e2e.{js,ts}',
     outputDir: 'tests/.cache/test-results',
     use: {
-        video: 'retain-on-failure',
+        video: process.env.CI ? 'off' : 'retain-on-failure',
         screenshot: 'only-on-failure',
         trace: 'retain-on-failure',
         timezoneId: 'UTC',
