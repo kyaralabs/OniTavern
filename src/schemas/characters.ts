@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { crop, upload } from './upload.ts';
 
 const avatar_url = z.string();
+const if_unchanged = z.string().optional();
 const text = z.string().nullish();
 const strings = z.union([z.string(), z.array(z.string())]).optional();
 const form = {
@@ -53,12 +54,12 @@ export const characters = {
     'POST /api/characters/get': card,
     'POST /api/characters/duplicate': card,
     'POST /api/characters/create': {
-        body: z.looseObject({ ...form, file_name: text }),
+        body: z.looseObject({ ...form, file_name: text, require_world: z.literal('true').optional() }),
         file: upload.optional(),
         query: crop,
     },
     'POST /api/characters/edit': {
-        body: z.looseObject({ ...form, avatar_url, chat: text, create_date: text }),
+        body: z.looseObject({ ...form, avatar_url, if_unchanged, chat: text, create_date: text }),
         file: upload.optional(),
         query: crop,
     },
@@ -66,7 +67,11 @@ export const characters = {
     'POST /api/characters/rename': { body: z.looseObject({ avatar_url, new_name: z.string() }) },
     'POST /api/characters/merge-attributes': { body: update },
     'POST /api/characters/delete': {
-        body: z.looseObject({ avatar_url, delete_chats: z.union([z.boolean(), z.number(), z.string()]).nullish() }),
+        body: z.looseObject({
+            avatar_url,
+            if_unchanged,
+            delete_chats: z.union([z.boolean(), z.number(), z.string()]).nullish(),
+        }),
     },
     'POST /api/characters/chats': {
         body: z.looseObject({

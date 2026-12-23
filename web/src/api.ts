@@ -10,13 +10,14 @@ import {
     type Route,
 } from '../../shared/contracts/responses.ts';
 
+type Body<T> = T extends { body: infer B extends z.ZodType } ? z.input<B> : never;
 type Options<T> = { signal?: AbortSignal } & (T extends { query: infer Q extends z.ZodType }
     ? { query?: z.input<Q> }
     : { query?: never }) &
-    (T extends { file: z.ZodType }
-        ? { body: FormData }
-        : T extends { body: infer B extends z.ZodType }
-          ? { body: z.input<B> }
+    (T extends { file: infer F extends z.ZodType }
+        ? { body: FormData | (undefined extends z.input<F> ? Body<T> : never) }
+        : T extends { body: z.ZodType }
+          ? { body: Body<T> }
           : { body?: never });
 
 let token: Promise<string> | undefined;

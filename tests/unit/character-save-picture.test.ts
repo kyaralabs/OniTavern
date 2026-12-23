@@ -248,6 +248,34 @@ describe('the stored picture of a saved card', () => {
         expect(card).toMatchObject({ ...fields, data: { extensions: fields } });
     });
 
+    test('a second editor cannot overwrite, delete or recreate a changed card', async () => {
+        const avatar_url = 'Editing.png';
+        const file = path.join(charactersDir, avatar_url);
+        fs.copyFileSync(path.join(charactersDir, 'Mira.png'), file);
+        const revision = async () =>
+            String((await api.postJson<{ date_added: number }>('/api/characters/get', { avatar_url })).date_added);
+        const draft = { avatar_url, ch_name: 'Mira', if_unchanged: await revision() };
+        const form = new FormData();
+        for (const [key, value] of Object.entries(draft)) form.set(key, value);
+        form.set('avatar', new Blob([fs.readFileSync(path.join(charactersDir, 'Wren.png'))]), 'new.png');
+        form.set('tags[]', 'sea, salt');
+        form.set('alternate_greetings', '');
+        expect((await api.post('/api/characters/edit', form)).status).toBe(200);
+        const saved = fs.readFileSync(file);
+        expect(JSON.parse(read(saved))).toMatchObject({
+            tags: ['sea, salt'],
+            data: { alternate_greetings: [], tags: ['sea, salt'], character_book: { name: 'Mira notes' } },
+        });
+        expect((await api.post('/api/characters/edit', { ...draft, description: 'Old draft' })).status).toBe(409);
+        expect((await api.post('/api/characters/delete', draft)).status).toBe(409);
+        expect(fs.readFileSync(file).equals(saved)).toBe(true);
+
+        const current = { ...draft, if_unchanged: await revision() };
+        expect((await api.post('/api/characters/delete', current)).status).toBe(200);
+        expect((await api.post('/api/characters/edit', current)).status).toBe(409);
+        expect(fs.existsSync(file)).toBe(false);
+    });
+
     test('a save gives the default picture to a character whose stored picture is missing', async () => {
         const response = await api.post('/api/characters/edit', { ch_name: 'Ghost', avatar_url: 'Ghost.png' });
 

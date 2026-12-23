@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
+import { cardNames, editedCards } from './characters.ts';
 
 export type ChatRows = Reply<'POST /api/chats/group/get'>;
 export type Target = { file: string; avatar?: string; group?: string };
@@ -26,12 +27,17 @@ export function chatTarget(query: string): Target | undefined {
     if (avatar !== null) return { file, avatar };
 }
 
-export function ownerName(avatar?: string, group?: string | number) {
+export function fileLabel(avatar?: string, group?: string | number) {
     return group != null ? 'Group chat' : avatar?.replace(/\.png$/, '').replace(/^default_/, '') || 'Chat';
 }
 
+export function ownerName(avatar?: string, group?: string | number, fallback?: string) {
+    return (avatar && cardNames.get(avatar)) || fallback || fileLabel(avatar, group);
+}
+
 export function portrait(avatar: string, user = false) {
-    return (user ? '/User%20Avatars/' : '/characters/') + encodeURIComponent(avatar);
+    const version = !user && editedCards.get(avatar);
+    return (user ? '/User%20Avatars/' : '/characters/') + encodeURIComponent(avatar) + (version ? '?t=' + version : '');
 }
 
 export function messagePortrait(row: z.output<typeof chatRow>, target: Target, userAvatar: string) {

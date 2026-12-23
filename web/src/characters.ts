@@ -1,7 +1,12 @@
+import { SvelteMap } from 'svelte/reactivity';
 import type { Reply } from '../../shared/contracts/responses.ts';
 import { api } from './api.ts';
 
 export type Character = Extract<Reply<'POST /api/characters/get'>, { avatar: string }>;
+
+// Refresh the prepared prompt and portraits without reloading the chat or replacing a draft.
+export const editedCards = new SvelteMap<string, number>();
+export const cardNames = new SvelteMap<string, string>();
 
 export function listCharacters(signal: AbortSignal) {
     return api('POST /api/characters/all', { query: { compact: 'true' }, signal });
@@ -10,6 +15,7 @@ export function listCharacters(signal: AbortSignal) {
 export async function getCharacter(avatar: string, signal?: AbortSignal) {
     const card = await api('POST /api/characters/get', { body: { avatar_url: avatar }, signal });
     if (!('avatar' in card)) throw new Error('Could not read the character.');
+    cardNames.set(avatar, card.name);
     return card;
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
     import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
-    import History from '@lucide/svelte/icons/history';
+    import Pencil from '@lucide/svelte/icons/pencil';
+    import Plus from '@lucide/svelte/icons/plus';
     import ListFilter from '@lucide/svelte/icons/list-filter';
     import Tags from '@lucide/svelte/icons/tags';
     import Search from '@lucide/svelte/icons/search';
@@ -8,9 +9,9 @@
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
     import { VList, type VListHandle } from 'virtua/svelte';
-    import { getCharacter, listCharacters, updateCharacter } from './characters.ts';
+    import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
     import { searchChats } from './chat-files.ts';
-    import { ownerName } from './chat.ts';
+    import { fileLabel } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
     import { libraryTags, type TagView } from './tags.ts';
     import TagDialog from './TagDialog.svelte';
@@ -21,12 +22,12 @@
         connection,
         current,
         openChat,
-        showBackups,
+        edit,
         busy,
     }: {
         connection: Connection;
         current?: string;
-        showBackups: (avatar: string) => void;
+        edit: (card: Character | null) => void;
         openChat: (avatar: string, file?: string) => void;
         busy: boolean;
     } = $props();
@@ -88,17 +89,22 @@
         return () => controller.abort();
     });
 
-    async function open(card: Card) {
+    async function open(card: Card, editing = false) {
         const { avatar } = card;
         pending = avatar;
         try {
+            if (editing) {
+                const full = await getCharacter(avatar, controller.signal);
+                if (!controller.signal.aborted) edit(full);
+                return;
+            }
             const chats = await searchChats(avatar, '', controller.signal);
             if (controller.signal.aborted) return;
             // A card can point at a missing file, or have a generated title before its first chat.
             const chat = chats.find((item) => item.file === card.chat) ?? chats[0];
             openChat(avatar, chat?.file);
         } catch {
-            if (!controller.signal.aborted) toast.error('Could not load chats for ' + card.name + '.');
+            if (!controller.signal.aborted) toast.error('Could not open ' + card.name + '.');
         } finally {
             pending = '';
         }
@@ -119,16 +125,27 @@
 </script>
 
 <div class="flex h-full flex-col gap-2">
-    <label class="relative">
-        <Search class="absolute top-1/2 left-3 -translate-y-1/2 text-soft" size={17} />
-        <input
-            type="search"
-            class="field mt-0 pl-10 text-base sm:text-sm"
-            aria-label="Search characters"
-            placeholder="Search characters"
-            bind:value={query}
-        />
-    </label>
+    <div class="flex items-center gap-1">
+        <label class="relative min-w-0 grow">
+            <Search class="absolute top-1/2 left-3 -translate-y-1/2 text-soft" size={17} />
+            <input
+                type="search"
+                class="field mt-0 pl-10 text-base sm:text-sm"
+                aria-label="Search characters"
+                placeholder="Search characters"
+                bind:value={query}
+            />
+        </label>
+        <button
+            class="drawer-action shrink-0 text-accent sm:size-10"
+            aria-label="New character"
+            title="New character"
+            disabled={busy || !!pending}
+            onclick={() => edit(null)}
+        >
+            <Plus size={20} />
+        </button>
+    </div>
     <div class="flex items-center gap-1">
         <button
             class="h-11 min-w-11 rounded-lg px-2 text-sm text-soft hover:bg-ink/6 aria-pressed:bg-accent/12 aria-pressed:text-accent sm:h-9"
@@ -209,7 +226,7 @@
     {:else if !results.length}
         <p role="status" class="p-3 text-soft">
             {#if !cards.length}
-                Import a character in the current interface to get started.
+                Use + to create your first character.
             {:else if tags?.active.length || tags?.closed.length}
                 No matching characters. Check your tag filters and closed folders.
             {:else if query.trim()}
@@ -223,7 +240,7 @@
             {#snippet children(card)}
                 {const active = $derived(current === card.avatar)}
                 {const starred = $derived(favourite(card))}
-                {const filename = $derived(ownerName(card.avatar))}
+                {const filename = $derived(fileLabel(card.avatar))}
                 <div class={['rounded-xl hover:bg-ink/6', active && 'bg-accent/10']}>
                     <div class="flex items-center">
                         <button
@@ -235,7 +252,12 @@
                             onclick={() => open(card)}
                         >
                             <Portrait
-                                src={'/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar)}
+                                src={
+                                    '/thumbnail?type=avatar&file=' +
+                                    encodeURIComponent(card.avatar) +
+                                    '&t=' +
+                                    card.date_added
+                                }
                                 name={card.name}
                                 size="size-11"
                             />
@@ -258,12 +280,12 @@
                         </button>
                         <button
                             class="drawer-action shrink-0"
-                            aria-label={'Restore backup for ' + card.name}
-                            title="Restore backup"
+                            aria-label={'Edit ' + card.name}
+                            title="Edit character"
                             disabled={busy || !!pending}
-                            onclick={() => showBackups(card.avatar)}
+                            onclick={() => open(card, true)}
                         >
-                            <History size={17} />
+                            <Pencil size={17} />
                         </button>
                         <button
                             class="grid size-11 shrink-0 place-items-center rounded-lg text-soft/60 hover:text-accent focus-visible:-outline-offset-2 aria-pressed:text-accent"

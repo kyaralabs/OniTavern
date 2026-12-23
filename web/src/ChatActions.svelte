@@ -9,7 +9,6 @@
     import { Dialog } from 'bits-ui';
     import { tick } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import ChatBackups from './ChatBackups.svelte';
     import { saveCopy, type readBackup } from './chat-copies.ts';
     import { api } from './api.ts';
     import { exportChat, rememberChat, validTitle } from './chat-files.ts';
@@ -167,7 +166,13 @@
                         Stop the reply and finish saving before changing or exporting this chat.
                     </p>
                 {:else if action === 'restore' && chat.avatar}
-                    <ChatBackups {busy} restore={(copy) => restore(chat.avatar!, copy)} />
+                    {#await import('./ChatBackups.svelte')}
+                        <p role="status" class="mt-4">Loading backups…</p>
+                    {:then backups}
+                        <backups.default {busy} restore={(copy) => restore(chat.avatar!, copy)} />
+                    {:catch}
+                        <p role="alert" class="mt-4">Could not open backups. Reload the page and try again.</p>
+                    {/await}
                 {:else if action === 'options'}
                     <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
                         {#if chat.avatar}
