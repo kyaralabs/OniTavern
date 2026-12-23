@@ -5,14 +5,12 @@ import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
 import { rememberChat } from './chat-files.ts';
-import type { ChatRows } from './chat.ts';
+import { newIntegrity, type ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { loadSolo, string, type Fields } from './solo.ts';
 
 export async function createChat(avatar: string, saved: Settings): Promise<string> {
-    // randomUUID is unavailable on phones connected over plain HTTP.
-    const integrity = crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
-    const metadata = { integrity };
+    const metadata = { integrity: newIntegrity() };
     const solo = await loadSolo(avatar, saved, metadata);
     const { card, regex } = solo;
     const now = moment();

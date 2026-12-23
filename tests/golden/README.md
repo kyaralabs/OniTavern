@@ -30,7 +30,7 @@ The production build at `/next` uses the same recordings. Through the character 
 
 ## Generation actions and hooks
 
-`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. Until the preview has an editor, its tests load the edit from the chat file. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
+`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. At `/next`, hiding the last reply also disables Regenerate. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
 
 `generation-hooks.json` follows a quiet request through the ordered interceptors, Author's Note, World Info, persona, asynchronous filters and both mutable prompt events. It records when the context marker changes. `generation-preview.json` covers immediate and deferred cancellation, then a dry run with attachment titles that leaves the marker alone.
 

@@ -91,9 +91,9 @@
 
 <MessageList
     bind:this={list}
-    messages={chat.visible}
+    {chat}
     {target}
-    userAvatar={connection.userAvatar}
+    {connection}
     swipe={browse && connection.settings?.power_user?.gestures !== false ? step : undefined}
 >
     {#if swipeable && last}

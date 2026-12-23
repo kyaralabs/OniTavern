@@ -1,9 +1,5 @@
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import type { Page } from '@playwright/test';
-import { readChats } from '../journeys/journey-utils.ts';
-import { expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+import { expect } from '../util/e2e-fixtures.ts';
 import { prepareGoldenPage } from './golden-utils.ts';
 
 export async function openPreviewChat(page: Page, title: string) {
@@ -34,13 +30,14 @@ export async function chooseReplyAction(page: Page, name: 'Regenerate' | 'Contin
     await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
-// Until the preview has an editor, open the same saved edit as the current page.
-export function editVelaReply(server: WorkerServer, text: string) {
-    const [{ file, header, messages }] = readChats(server, 'Vela');
-    const last = messages.at(-1);
-    assert(last?.swipes && last.swipe_id !== undefined);
-    last.mes = text;
-    last.swipes[last.swipe_id] = text;
-    const lines = [header, ...messages].map((row) => JSON.stringify(row));
-    fs.writeFileSync(path.join(server.userDir, 'chats', 'Vela', file), lines.join('\n'));
+export async function chooseMessageAction(row: Locator, name: 'Hide from prompt' | 'Delete message') {
+    await row.getByRole('button', { name: 'Message actions' }).click();
+    await row.page().getByRole('menuitem', { name, exact: true }).click();
+}
+
+export async function editPreviewMessage(row: Locator, text: string) {
+    await row.getByRole('button', { name: 'Edit message' }).click();
+    const dialog = row.page().getByRole('dialog', { name: 'Edit message' });
+    await dialog.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
 }

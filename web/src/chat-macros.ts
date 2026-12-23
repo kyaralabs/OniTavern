@@ -40,7 +40,7 @@ export function beginMacros(
     solo: Solo,
     chat: ChatRows,
     file: string,
-    action: 'greeting' | GenerationType,
+    action: 'greeting' | 'edit' | GenerationType,
     prompts: ExtensionPrompts = {},
     draft = '',
 ) {
@@ -161,7 +161,7 @@ export function beginMacros(
         }
     }
     if (action === 'greeting') chatChanged();
-    else generationStarted(action, {}, false);
+    else if (action !== 'edit') generationStarted(action, {}, false);
     return {
         counter,
         getInputBudget,

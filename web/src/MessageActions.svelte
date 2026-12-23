@@ -1,0 +1,165 @@
+<script lang="ts">
+    import Ellipsis from '@lucide/svelte/icons/ellipsis';
+    import Eye from '@lucide/svelte/icons/eye';
+    import EyeOff from '@lucide/svelte/icons/eye-off';
+    import Pencil from '@lucide/svelte/icons/pencil';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
+    import { AlertDialog, Dialog, DropdownMenu } from 'bits-ui';
+    import { onDestroy } from 'svelte';
+    import { chatRow } from '../../shared/contracts/responses.ts';
+    import type { ChatSession } from './chat-session.svelte.ts';
+    import type { Connection } from './connection.svelte.ts';
+
+    let {
+        chat,
+        connection,
+        avatar,
+        index,
+        hidden,
+    }: {
+        chat: ChatSession;
+        connection: Connection;
+        avatar: string;
+        index: number;
+        hidden: boolean;
+    } = $props();
+
+    const disabled = $derived(!!chat.pending || !!chat.saveError);
+    const overlay = 'fixed inset-0 z-30 bg-black/55';
+    const panel =
+        'fixed top-1/2 left-1/2 z-30 max-h-[90dvh] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md';
+    const item = 'chat-option cursor-pointer text-sm data-highlighted:bg-ink/8';
+    let deleting = $state(false);
+    let editing = $state(false);
+    let text = $state('');
+    let reasoning = $state('');
+    let translated = $state(false);
+    let error = $state('');
+    let loading = $state.raw<AbortController>();
+
+    function edit() {
+        const { mes, extra } = chatRow.parse(chat.messages[index]);
+        text = mes ?? '';
+        reasoning = typeof extra?.reasoning === 'string' ? extra.reasoning : '';
+        translated = !!(extra?.display_text || extra?.reasoning_display_text);
+        error = '';
+        editing = true;
+    }
+
+    async function submit(event: SubmitEvent) {
+        event.preventDefault();
+        if (disabled || loading) return;
+        error = '';
+        loading = new AbortController();
+        try {
+            const { editMessage } = await import('./edit-message.ts');
+            if (!connection.settings || connection.stale) throw new Error('Reload settings before editing.');
+            await editMessage(chat, index, avatar, connection.settings, text, reasoning, loading.signal);
+            editing = false;
+        } catch (cause) {
+            error = cause instanceof Error ? cause.message : 'Could not edit this message.';
+        } finally {
+            loading = undefined;
+        }
+    }
+
+    onDestroy(() => loading?.abort());
+</script>
+
+<div class="-my-1 -mr-2 ml-auto flex">
+    <DropdownMenu.Root>
+        <DropdownMenu.Trigger class="drawer-action" aria-label="Message actions" title="Message actions" {disabled}>
+            <Ellipsis size={18} />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+            <DropdownMenu.Content
+                align="end"
+                sideOffset={4}
+                collisionPadding={8}
+                class="z-20 w-52 rounded-xl border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-xl"
+            >
+                <DropdownMenu.Item class={item} onSelect={() => chat.toggleHidden(index)}>
+                    {#if hidden}<Eye size={17} /> Show in prompt{:else}<EyeOff size={17} /> Hide from prompt{/if}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item class={item} onSelect={() => (deleting = true)}>
+                    <Trash2 size={17} /> Delete message
+                </DropdownMenu.Item>
+            </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+    <button class="drawer-action" aria-label="Edit message" title="Edit message" {disabled} onclick={edit}>
+        <Pencil size={16} />
+    </button>
+</div>
+
+{#if editing}
+    <Dialog.Root
+        open
+        onOpenChange={(open) => {
+            if (!loading) editing = open;
+        }}
+    >
+        <Dialog.Portal>
+            <Dialog.Overlay class={overlay} />
+            <Dialog.Content class={[panel, 'w-[min(36rem,94vw)]']}>
+                <Dialog.Title class="font-semibold">Edit message</Dialog.Title>
+                <Dialog.Description class="mt-1 text-sm text-soft">
+                    {translated
+                        ? 'Changing either field clears its saved translation.'
+                        : 'Clear the reasoning field to remove the block.'}
+                </Dialog.Description>
+                <form class="mt-4 grid gap-3 text-sm" onsubmit={submit}>
+                    <label>
+                        Message<textarea
+                            class="field h-auto resize-y py-2 text-base sm:h-auto"
+                            rows="5"
+                            readonly={!!loading}
+                            bind:value={text}
+                        ></textarea>
+                    </label>
+                    <label>
+                        Reasoning<textarea
+                            class="field h-auto resize-y py-2 text-base sm:h-auto"
+                            rows="3"
+                            readonly={!!loading}
+                            bind:value={reasoning}
+                            placeholder="Optional"
+                        ></textarea>
+                    </label>
+                    {#if error}<p role="alert" class="text-accent">{error}</p>{/if}
+                    <div class="flex justify-end gap-4">
+                        <Dialog.Close disabled={!!loading}>Cancel</Dialog.Close>
+                        <button class="primary" disabled={disabled || !!loading}>Save changes</button>
+                    </div>
+                </form>
+            </Dialog.Content>
+        </Dialog.Portal>
+    </Dialog.Root>
+{/if}
+
+{#if deleting}
+    <AlertDialog.Root open onOpenChange={(open) => (deleting = open)}>
+        <AlertDialog.Portal>
+            <AlertDialog.Overlay class={overlay} />
+            <AlertDialog.Content class={[panel, 'w-[min(24rem,92vw)]']}>
+                <AlertDialog.Title class="font-semibold">Delete message?</AlertDialog.Title>
+                <AlertDialog.Description class="mt-2 text-sm text-soft">
+                    This permanently removes the message and all its swipes. Later messages stay in the chat.
+                </AlertDialog.Description>
+                <div class="mt-5 flex justify-end gap-4 text-sm">
+                    <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+                    <AlertDialog.Action
+                        class="primary"
+                        {disabled}
+                        onclick={() => {
+                            deleting = false;
+                            chat.deleteMessage(index);
+                        }}
+                    >
+                        Delete message
+                    </AlertDialog.Action>
+                </div>
+            </AlertDialog.Content>
+        </AlertDialog.Portal>
+    </AlertDialog.Root>
+{/if}

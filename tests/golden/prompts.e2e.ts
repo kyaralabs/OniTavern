@@ -10,13 +10,13 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
-import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
 import {
     chooseReplyAction,
-    editVelaReply,
+    editPreviewMessage,
     openNewPreviewChat,
     openPreviewChat,
     sendPreviewMessage,
@@ -191,10 +191,10 @@ async function generate(page: Page, mock: MockServer, scenario: Scenario) {
     else await sendMessage(page, scenario.message);
 }
 
-async function generatePreview(page: Page, server: WorkerServer, scenario: Scenario) {
+async function generatePreview(page: Page, scenario: Scenario) {
     assert(scenario.preview);
-    if (scenario.edit) editVelaReply(server, scenario.edit);
     await scenario.preview(page);
+    if (scenario.edit) await editPreviewMessage(page.getByRole('article').first(), scenario.edit);
     if ('action' in scenario) await chooseReplyAction(page, scenario.action);
     else await sendPreviewMessage(page, scenario.message);
 }
@@ -227,7 +227,7 @@ test.describe('prompt snapshots (/next)', () => {
 
         test(scenario.name, async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await generatePreview(page, server, scenario);
+            await generatePreview(page, scenario);
             await expect.poll(() => mock.generations.length).toBe(1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
             await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
