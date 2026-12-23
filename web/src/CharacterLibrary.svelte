@@ -136,7 +136,7 @@
 <div class="flex h-full flex-col gap-2">
     <div class="flex gap-2">
         <button
-            class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-edge px-3 text-left hover:bg-ink/5"
+            class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-edge px-2 text-left hover:bg-ink/5"
             aria-label="Your personas"
             onclick={showPersonas}
             disabled={busy || !!pending || !connection.ready}
@@ -146,8 +146,10 @@
                 name={string(connection.settings?.username)}
                 size="size-7"
             />
-            <span class="truncate font-medium">Your personas</span>
-            <span class="ml-auto truncate text-sm text-soft">{string(connection.settings?.username)}</span>
+            <span class="min-w-0 py-1">
+                <span class="block text-sm font-medium">Your personas</span>
+                <span class="block text-sm wrap-anywhere text-soft">{string(connection.settings?.username)}</span>
+            </span>
         </button>
         <button
             class="flex min-h-12 shrink-0 items-center gap-2 rounded-xl border border-edge px-3 font-medium hover:bg-ink/5"

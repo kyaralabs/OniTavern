@@ -17,6 +17,19 @@ import {
     default_group_nudge_prompt,
 } from './prompt-defaults.js';
 
+// Sources that support proxying
+export const proxySupportedSources = [
+    chat_completion_sources.CLAUDE,
+    chat_completion_sources.OPENAI,
+    chat_completion_sources.MISTRALAI,
+    chat_completion_sources.MAKERSUITE,
+    chat_completion_sources.VERTEXAI,
+    chat_completion_sources.DEEPSEEK,
+    chat_completion_sources.XAI,
+    chat_completion_sources.ZAI,
+    chat_completion_sources.MOONSHOT,
+];
+
 const openai_max_stop_strings = 4;
 
 export const textCompletionModels = [
@@ -294,7 +307,7 @@ export function applyAdditionalParameters(payload, source, parameters, substitut
  * @param {ProviderModel[]} model_list Provider status for ElectronHub
  * @returns {string|undefined} Reasoning effort, if present
  */
-function getReasoningEffort(settings, model, model_list) {
+export function getReasoningEffort(settings, model, model_list) {
     model ??= getChatCompletionModel(settings);
     const modelName = String(model);
 
@@ -467,6 +480,46 @@ export function applyOpenAITokenLimit(payload, settings, limit = payload.max_com
     }
 }
 
+// "OpenAI-like" sources
+const gptSources = [
+    chat_completion_sources.OPENAI,
+    chat_completion_sources.AZURE_OPENAI,
+    chat_completion_sources.OPENROUTER,
+];
+
+/**
+ * The writing controls and outgoing requests must agree on which settings apply.
+ * @param {string} source
+ * @param {string} model
+ * @param {string|undefined} effort
+ */
+export function modelControls(source, model, effort) {
+    const gpt = gptSources.includes(source);
+    const gpt5 = gpt && /gpt-5/.test(model);
+    const gpt6 = gpt && /gpt-6(?:\.\d+)?-/.test(model);
+    const fixedGpt6 = gpt6 && (/gpt-(?:6-astra|6\.1-sol)/.test(model) || effort !== 'none');
+    const fixedGpt5 =
+        gpt5 &&
+        !/gpt-5-chat-latest/.test(model) &&
+        !(/gpt-5\.(1|2|3|4)/.test(model) && !/chat-latest/.test(model) && !effort);
+    const oSeries =
+        source === chat_completion_sources.OPENROUTER
+            ? /^openai\/(o1|o3|o4)/.test(model)
+            : gpt && /^(o1|o3|o4)/.test(model);
+    const kimi = source === chat_completion_sources.MOONSHOT && /kimi-k2.5/.test(model);
+    const fixedClaude = /claude-(fable|opus-5|sonnet-5|haiku-5)/.test(model);
+    return {
+        gpt5,
+        gpt6,
+        fixedGpt6,
+        oSeries,
+        kimi,
+        fixedClaude,
+        temperature: !(fixedGpt6 || fixedGpt5 || oSeries || kimi || fixedClaude),
+        stream: !(gpt && ['o1-2024-12-17', 'o1'].includes(model)),
+    };
+}
+
 /**
  * Build the generation parameter object for an OAI request.
  * @param {GenerationInputs} inputs
@@ -515,13 +568,6 @@ export async function createGenerationParameters(
         });
     }
 
-    // "OpenAI-like" sources
-    const gptSources = [
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.AZURE_OPENAI,
-        chat_completion_sources.OPENROUTER,
-    ];
-
     // Sources that support the "seed" parameter
     const seedSupportedSources = [
         chat_completion_sources.OPENAI,
@@ -539,19 +585,6 @@ export async function createGenerationParameters(
         chat_completion_sources.VERTEXAI,
         chat_completion_sources.MAKERSUITE,
         chat_completion_sources.CHUTES,
-    ];
-
-    // Sources that support proxying
-    const proxySupportedSources = [
-        chat_completion_sources.CLAUDE,
-        chat_completion_sources.OPENAI,
-        chat_completion_sources.MISTRALAI,
-        chat_completion_sources.MAKERSUITE,
-        chat_completion_sources.VERTEXAI,
-        chat_completion_sources.DEEPSEEK,
-        chat_completion_sources.XAI,
-        chat_completion_sources.ZAI,
-        chat_completion_sources.MOONSHOT,
     ];
 
     // Sources that support logprobs
@@ -576,9 +609,10 @@ export async function createGenerationParameters(
         chat_completion_sources.MOONSHOT,
     ];
 
-    const isO1 = gptSources.includes(settings.chat_completion_source) && ['o1-2024-12-17', 'o1'].includes(modelName);
+    const effort = getReasoningEffort(settings, model, inputs.modelList);
+    const controls = modelControls(settings.chat_completion_source, modelName, effort);
     const isWorkersAIJsonMode = settings.chat_completion_source === chat_completion_sources.WORKERS_AI && jsonSchema;
-    const stream = settings.stream_openai && type !== 'quiet' && !isO1 && !isWorkersAIJsonMode;
+    const stream = settings.stream_openai && type !== 'quiet' && controls.stream && !isWorkersAIJsonMode;
 
     const noMultiSwipeTypes = ['quiet', 'impersonate', 'continue'];
     const canMultiSwipe =
@@ -604,7 +638,7 @@ export async function createGenerationParameters(
         char_name: inputs.name2,
         group_names: getGroupNames(),
         include_reasoning: Boolean(settings.show_thoughts),
-        reasoning_effort: getReasoningEffort(settings, model, inputs.modelList),
+        reasoning_effort: effort,
         enable_web_search: Boolean(settings.enable_web_search),
         request_images: Boolean(settings.request_images),
         request_image_resolution: String(settings.request_image_resolution),
@@ -820,36 +854,21 @@ export async function createGenerationParameters(
         generate_data.top_a = Number(settings.top_a_openai);
     }
 
-    // https://platform.moonshot.ai/docs/api/chat#public-service-address
-    if (settings.chat_completion_source === chat_completion_sources.MOONSHOT) {
-        // >Kimi API is fully compatible with OpenAI's API format
-        if (/kimi-k2.5/.test(modelName)) {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
-            delete generate_data.frequency_penalty;
-            delete generate_data.presence_penalty;
-        }
+    if (controls.kimi) {
+        delete generate_data.frequency_penalty;
+        delete generate_data.presence_penalty;
     }
 
     if (seedSupportedSources.includes(settings.chat_completion_source) && settings.seed >= 0) {
         generate_data.seed = settings.seed;
     }
 
-    if (
-        ([chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI].includes(
-            settings.chat_completion_source,
-        ) &&
-            /^(o1|o3|o4)/.test(modelName)) ||
-        (chat_completion_sources.OPENROUTER === settings.chat_completion_source &&
-            /^openai\/(o1|o3|o4)/.test(modelName))
-    ) {
+    if (controls.oSeries) {
         generate_data.max_completion_tokens = generate_data.max_tokens;
         delete generate_data.max_tokens;
         delete generate_data.logprobs;
         delete generate_data.top_logprobs;
         delete generate_data.stop;
-        delete generate_data.temperature;
-        delete generate_data.top_p;
         delete generate_data.frequency_penalty;
         delete generate_data.presence_penalty;
         if (/^(openai\/)?(o1)/.test(modelName)) {
@@ -864,7 +883,7 @@ export async function createGenerationParameters(
         }
     }
 
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-5/.test(modelName)) {
+    if (controls.gpt5) {
         generate_data.max_completion_tokens = generate_data.max_tokens;
         delete generate_data.max_tokens;
         delete generate_data.logprobs;
@@ -872,29 +891,17 @@ export async function createGenerationParameters(
         if (/gpt-5-chat-latest/.test(modelName)) {
             delete generate_data.tools;
             delete generate_data.tool_choice;
-        } else if (
-            /gpt-5\.(1|2|3|4)/.test(modelName) &&
-            !/chat-latest/.test(modelName) &&
-            !generate_data.reasoning_effort
-        ) {
-            delete generate_data.frequency_penalty;
-            delete generate_data.presence_penalty;
-            delete generate_data.stop;
         } else {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
             delete generate_data.frequency_penalty;
             delete generate_data.presence_penalty;
             delete generate_data.stop;
         }
     }
 
-    if (gptSources.includes(settings.chat_completion_source) && /gpt-6(?:\.\d+)?-/.test(modelName)) {
+    if (controls.gpt6) {
         generate_data.max_completion_tokens = generate_data.max_tokens;
         delete generate_data.max_tokens;
-        if (/gpt-(?:6-astra|6\.1-sol)/.test(modelName) || generate_data.reasoning_effort !== 'none') {
-            delete generate_data.temperature;
-            delete generate_data.top_p;
+        if (controls.fixedGpt6) {
             delete generate_data.logprobs;
             delete generate_data.top_logprobs;
         }
@@ -903,9 +910,7 @@ export async function createGenerationParameters(
     // Claude Fable / Claude 5 models removed sampling parameters and reject them with HTTP 400,
     // including via OpenAI-compatible proxies. Unanchored to also match prefixed ids
     // like 'anthropic/claude-fable-5' or 'anthropic/claude-opus-5'.
-    if (/claude-(fable|opus-5|sonnet-5|haiku-5)/.test(modelName)) {
-        delete generate_data.temperature;
-        delete generate_data.top_p;
+    if (controls.fixedClaude) {
         delete generate_data.top_k;
         delete generate_data.frequency_penalty;
         delete generate_data.presence_penalty;
@@ -914,6 +919,11 @@ export async function createGenerationParameters(
         if (settings.chat_completion_source !== chat_completion_sources.CLAUDE) {
             delete generate_data.reasoning_effort;
         }
+    }
+
+    if (!controls.temperature) {
+        delete generate_data.temperature;
+        delete generate_data.top_p;
     }
 
     if (jsonSchema) {

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
+import { getStringHash } from '../../shared/engine/strings.js';
 import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { readChats } from '../journeys/journey-utils.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
@@ -92,6 +93,25 @@ const scenarios: Scenario[] = [
         },
         chat: vela,
         message: 'What are you measuring?',
+    },
+    {
+        name: 'openai-proxy',
+        preview: (page) => openPreviewChat(page, vela.chat),
+        settings: (s) => {
+            const proxy = { name: 'Harbour', url: s.oai_settings.custom_url, password: 'test' };
+            s.proxies.push(proxy);
+            s.selected_proxy = proxy;
+            Object.assign(s.accountStorage, { ['Proxy_SkipConfirm_' + getStringHash(proxy.url)]: 'true' });
+            Object.assign(s.oai_settings, {
+                chat_completion_source: 'openai',
+                openai_model: 'gpt-5.2',
+                reverse_proxy: proxy.url,
+                proxy_password: proxy.password,
+                custom_url: proxy.url + '/unused',
+            });
+        },
+        chat: vela,
+        message: 'Draw a chart for {{model}}.',
     },
     {
         name: 'character-system-prompt-and-examples',

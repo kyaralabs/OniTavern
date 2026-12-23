@@ -351,7 +351,14 @@
             <p class="flex-1 p-6 text-center text-soft" role="status">Loading chat…</p>
         {:then [loaded, view]}
             {#key loaded}
-                <view.default chat={loaded} {target} {connection} {handoff} retry={() => attempt++} />
+                <view.default
+                    chat={loaded}
+                    openAI={() => setPanel('#connections')}
+                    {target}
+                    {connection}
+                    {handoff}
+                    retry={() => attempt++}
+                />
             {/key}
         {:catch}
             <div class="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-center">

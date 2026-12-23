@@ -22,7 +22,10 @@ const mockConnection = (mockUrl: string) => ({
 
 // The fixture starts with empty lists and null regex depths, which scenarios can populate.
 type Fixture = typeof import('../fixtures/golden-data/default-user/settings.json');
-export type GoldenSettings = Pick<Fixture, 'main_api' | 'power_user'> & {
+export type GoldenSettings = Pick<
+    Fixture,
+    'main_api' | 'power_user' | 'accountStorage' | 'proxies' | 'selected_proxy'
+> & {
     textgenerationwebui_settings: Fixture['textgenerationwebui_settings'] & { koboldcpp_model?: string };
     oai_settings: Fixture['oai_settings'] & { unedited?: unknown };
     extension_settings: Pick<Fixture['extension_settings'], 'memory' | 'note'> & {

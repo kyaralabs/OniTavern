@@ -1,0 +1,214 @@
+import { modelSelection, modelSetting, type ModelIds, type ProviderModel } from '#shared/chat-completion-models.js';
+import { default_settings as defaults, proxySupportedSources } from '#shared/generation-parameters.js';
+import { getStringHash } from '#shared/strings.js';
+import { proxyPreset, type Settings, type ProxyPreset } from '../../shared/contracts/settings.ts';
+import { fields, string } from './fields.ts';
+
+export const providers = {
+    openai: 'OpenAI',
+    custom: 'Custom',
+    ai21: 'AI21',
+    aimlapi: 'AI/ML API',
+    azure_openai: 'Azure OpenAI',
+    chutes: 'Chutes',
+    claude: 'Claude',
+    workers_ai: 'Cloudflare Workers AI',
+    cohere: 'Cohere',
+    deepseek: 'DeepSeek',
+    electronhub: 'Electron Hub',
+    fireworks: 'Fireworks AI',
+    makersuite: 'Google AI Studio',
+    vertexai: 'Google Vertex AI',
+    groq: 'Groq',
+    mistralai: 'MistralAI',
+    minimax: 'MiniMax',
+    moonshot: 'Moonshot AI',
+    nanogpt: 'NanoGPT',
+    openrouter: 'OpenRouter',
+    perplexity: 'Perplexity',
+    pollinations: 'Pollinations',
+    siliconflow: 'SiliconFlow',
+    xai: 'xAI',
+    zai: 'Z.AI',
+};
+export type Source = keyof typeof providers;
+export function isSource(value: unknown): value is Source {
+    return typeof value === 'string' && Object.hasOwn(providers, value);
+}
+
+export function savedSource(settings: Settings) {
+    const source = (settings.oai_settings ?? settings).chat_completion_source;
+    return source === 'palm' ? 'makersuite' : isSource(source) ? source : undefined;
+}
+
+export function keyName(source: Source, settings: Settings) {
+    const saved = settings.oai_settings ?? settings;
+    if (source === 'vertexai' && saved.vertexai_auth_mode === 'full') return 'vertexai_service_account_json';
+    if (source === 'pollinations' && saved.pollinations_endpoint === 'anonymous') return '';
+    if (source === 'custom') return '';
+    return 'api_key_' + source;
+}
+
+export function proxyApproval(url: string) {
+    return 'Proxy_SkipConfirm_' + getStringHash(url);
+}
+
+export function validAddress(url: string) {
+    return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol);
+}
+
+// A named preset takes precedence when the old page opens. Flat files can have just a URL.
+function selectedProxy(settings: Settings): ProxyPreset {
+    const saved = settings.oai_settings ?? settings;
+    return (
+        proxyPreset.safeParse(settings.selected_proxy).data ?? {
+            name: '',
+            url: saved.reverse_proxy ?? '',
+            password: saved.proxy_password ?? '',
+        }
+    );
+}
+
+function previousModel(settings: Settings, source: Source) {
+    const key = modelSetting(source);
+    const saved = (settings.oai_settings ?? settings)[key];
+    const id = typeof saved === 'string' ? saved : ((defaults as ModelIds)[key] ?? '');
+    if (source === 'deepseek' && /^deepseek-(chat|reasoner|coder|v4-flash)$/.test(id)) return 'deepseek-flash';
+    if (source === 'mistralai' && /^mistral-(medium|small)$/.test(id)) return id + '-latest';
+    if (
+        (source === 'makersuite' || source === 'vertexai') &&
+        /^gemini-(3\.1-flash-(lite|image)|3-pro-image)-preview$/.test(id)
+    )
+        return id.slice(0, -8);
+    return id;
+}
+
+export function selection(settings: Settings, source: Source, model: string, data: ProviderModel[] | null) {
+    const saved = settings.oai_settings ?? settings;
+    const sort = string(saved.openrouter_sort_models);
+    const ids: ModelIds = { [modelSetting(source)]: model };
+    return modelSelection(
+        {
+            ...ids,
+            chat_completion_source: source,
+            vertexai_auth_mode: string(saved.vertexai_auth_mode),
+            group_models: saved.openrouter_group_models === true || !!saved.group_models,
+            sort_models: ['alphabetically', 'pricing.prompt', 'context_length'].includes(sort)
+                ? sort
+                : (saved.sort_models ?? defaults.sort_models),
+            show_external_models: !!saved.show_external_models,
+        },
+        data,
+        defaults,
+        'Use OpenRouter website setting',
+    );
+}
+
+export function providerDraft(settings: Settings, source: Source = savedSource(settings) ?? 'custom') {
+    const saved = settings.oai_settings ?? settings;
+    const model = selection(settings, source, previousModel(settings, source), null).id;
+    const proxy = selectedProxy(settings);
+    return {
+        source,
+        model,
+        url: saved.custom_url ?? '',
+        limit: Number(saved.openai_max_tokens ?? defaults.openai_max_tokens),
+        temperature: Number(saved.temp_openai ?? defaults.temp_openai),
+        stream: Boolean(saved.stream_openai ?? defaults.stream_openai),
+        proxy: { name: proxy.url ? proxy.name : '', url: proxy.url, password: proxy.password ?? '' },
+        deleted: [] as string[],
+        auto: settings.power_user?.auto_connect ?? false,
+        external: saved.show_external_models ?? false,
+        group: saved.openrouter_group_models === true || !!saved.group_models,
+        sort: (string(saved.openrouter_sort_models) || saved.sort_models || defaults.sort_models)
+            .replace('pricing.input', 'pricing.prompt')
+            .replace('pricing.output', 'pricing.completion'),
+    };
+}
+export type ProviderDraft = ReturnType<typeof providerDraft>;
+
+export function resolveProvider(settings: Settings): Record<string, unknown> {
+    const saved = settings.oai_settings ?? settings;
+    const source = savedSource(settings);
+    if (!source) return saved;
+    const proxy = selectedProxy(settings);
+    return {
+        ...saved,
+        chat_completion_source: source,
+        [modelSetting(source)]: selection(settings, source, previousModel(settings, source), null).id,
+        reverse_proxy: proxy.url,
+        proxy_password: proxy.password ?? '',
+    };
+}
+
+export function connectionProblem(settings: Settings) {
+    const source = savedSource(settings);
+    if (settings.main_api !== 'openai' || !source) return 'Choose a connection in AI.';
+    const saved = settings.oai_settings ?? settings;
+    if (source === 'custom' && !validAddress(saved.custom_url ?? '')) return 'Enter a valid base URL in AI.';
+    if (
+        source === 'azure_openai' &&
+        (!validAddress(string(saved.azure_base_url)) || !string(saved.azure_deployment_name))
+    )
+        return 'Set up the Azure deployment in the current interface.';
+    if (source === 'workers_ai' && !String(saved.workers_ai_account_id ?? '').trim())
+        return 'Set up your Cloudflare account ID in the current interface.';
+    if (proxySupportedSources.includes(source)) {
+        const { url } = selectedProxy(settings);
+        if (url && !validAddress(url)) return 'Enter a valid proxy URL in AI.';
+        if (url && fields(settings.accountStorage)[proxyApproval(url)] !== 'true')
+            return 'Confirm the proxy in AI before connecting.';
+    }
+    return '';
+}
+
+export function presets(settings: Settings) {
+    return Array.isArray(settings.proxies)
+        ? settings.proxies.flatMap((item) => proxyPreset.safeParse(item).data ?? [])
+        : [];
+}
+
+// Only write fields edited here. Keep the original file shape and unrecognised preset properties.
+export function saveProvider(settings: Settings, draft: ProviderDraft, approved: string) {
+    const next = structuredClone(settings);
+    const saved = next.oai_settings ?? next;
+    const { source, model, proxy, deleted } = draft;
+    next.main_api = 'openai';
+    saved.chat_completion_source = source;
+    const original = providerDraft(settings);
+    const switching = source !== savedSource(settings);
+    const externalChanged = source === 'openai' && draft.external !== original.external;
+    if (switching || model !== original.model || externalChanged) saved[modelSetting(source)] = model;
+    if (source === 'custom' && (switching || draft.url !== original.url)) saved.custom_url = draft.url.trim();
+    if (externalChanged) saved.show_external_models = draft.external;
+    if (draft.auto !== !!next.power_user?.auto_connect)
+        next.power_user = { ...next.power_user, auto_connect: draft.auto };
+    if (draft.limit !== original.limit) saved.openai_max_tokens = draft.limit;
+    if (draft.temperature !== original.temperature) saved.temp_openai = draft.temperature;
+    if (draft.stream !== original.stream) saved.stream_openai = draft.stream;
+    if (draft.group !== original.group || draft.sort !== original.sort) {
+        delete saved.openrouter_group_models;
+        delete saved.openrouter_sort_models;
+        saved.group_models = draft.group;
+        saved.sort_models = draft.sort;
+    }
+    if (proxySupportedSources.includes(source)) {
+        const url = proxy.url.trim();
+        if (url && url === approved)
+            next.accountStorage = { ...fields(settings.accountStorage), [proxyApproval(url)]: 'true' };
+        if (deleted.length || JSON.stringify(proxy) !== JSON.stringify(original.proxy)) {
+            const name = url ? proxy.name.trim() || url : 'None';
+            const list: unknown[] = Array.isArray(next.proxies)
+                ? next.proxies.filter((item) => !deleted.includes(string(fields(item).name)))
+                : [];
+            const index = list.findIndex((item) => fields(item).name === name);
+            const selected = { ...fields(list[index]), name, url, password: url ? proxy.password : '' };
+            list[index < 0 ? list.length : index] = selected;
+            next.proxies = list;
+            next.selected_proxy = selected;
+            saved.reverse_proxy = url;
+            saved.proxy_password = selected.password;
+        }
+    }
+    return next;
+}

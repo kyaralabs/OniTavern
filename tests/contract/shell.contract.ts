@@ -279,6 +279,18 @@ describe('the default config, on the golden data', () => {
             }
             return;
         }
+        if (route === 'POST /api/backends/chat-completions/status') {
+            const data = [
+                { id: 'model-1', context_length: 8192, pricing: { prompt: '0.01', input_cache_write: null } },
+            ];
+            servers.pair.answerOutbound(provider({ 'GET /v1/models': [200, { data }] }));
+            request.json = { chat_completion_source: 'openai', reverse_proxy: 'https://proxy.example/v1' };
+            const { json } = await visitor.same(request, 200);
+            expect(responses[route].shape.body.parse(json)).toMatchObject({
+                data: [{ id: 'model-1', context_length: 8192, pricing: { prompt: '0.01' } }],
+            });
+            return;
+        }
         if (route === completionRoute) {
             servers.pair.answerOutbound(
                 provider({ 'POST /v1/chat/completions': [200, { choices: [{ message: { content: 'Hi' } }] }] }),

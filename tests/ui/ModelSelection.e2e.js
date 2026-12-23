@@ -227,7 +227,7 @@ test('offline Moonshot commands and slider changes preserve the saved context un
     server,
 }) => {
     server.changeSettings((s) => {
-        s.auto_connect = false;
+        s.power_user.auto_connect = false;
         Object.assign(s.oai_settings, {
             chat_completion_source: 'moonshot',
             moonshot_model: 'kimi-k2-0711-preview',
@@ -247,7 +247,9 @@ test('offline Moonshot commands and slider changes preserve the saved context un
     await run(page, '/model kimi-k2-0711-preview');
     await expect(slider).toHaveValue('100000');
     await page.locator('#api_key_moonshot').evaluate((input) => input.setAttribute('value', 'test'));
+    const status = page.waitForResponse('**/api/backends/chat-completions/status');
     await page.locator('#api_button_openai').dispatchEvent('click');
+    await status;
     await expect(slider).toHaveAttribute('max', '128000');
     await expect(slider).toHaveValue('100000');
 });

@@ -152,6 +152,43 @@ const nonBook = z.pipe(
     z.transform(() => null),
 );
 
+const secret = z.object({ id: z.string(), value: z.string(), label: z.nullish(z.string()), active: z.boolean() });
+
+// Each provider supplies different metadata. A missing or malformed hint must
+// not hide the rest of the model list or change a saved model selection.
+function hint<T extends z.ZodMiniType>(type: T) {
+    return z.catch(z.optional(type), undefined);
+}
+const modalities = hint(z.array(z.string()));
+const model = z.object({
+    id: z.string(),
+    name: hint(z.string()),
+    type: hint(z.string()),
+    endpoints: modalities,
+    features: modalities,
+    input_modalities: modalities,
+    architecture: hint(z.object({ input_modalities: modalities })),
+    capabilities: hint(z.object({ completion_chat: hint(z.boolean()), vision: hint(z.boolean()) })),
+    metadata: hint(z.object({ supported_reasoning_efforts: modalities, vision: hint(z.boolean()) })),
+    supports_image_in: hint(z.boolean()),
+    supports_image_input: hint(z.boolean()),
+    inputTokenLimit: hint(z.number()),
+    maxTemperature: hint(z.number()),
+    tokens: hint(z.number()),
+    context_length: hint(z.number()),
+    context_window: hint(z.number()),
+    max_context_length: hint(z.number()),
+    info: hint(z.object({ name: hint(z.string()), developer: hint(z.string()), contextLength: hint(z.number()) })),
+    properties: hint(z.array(z.object({ property_id: z.string(), value: z.string() }))),
+    pricing: hint(z.record(z.string(), z.catch(z.union([z.number(), z.string()]), ''))),
+});
+const modelStatus = z.union([
+    z.object({ error: z.union([z.literal(true), z.string(), z.looseObject({})]), bypass: z.optional(z.boolean()) }),
+    z.object({ data: z.array(z.catch(z.nullable(model), null)) }),
+    // Cohere returns its own list. Its picker uses the built-in choices.
+    z.object({ models: z.array(z.unknown()) }),
+]);
+
 export const completionRoute = 'POST /api/backends/chat-completions/generate';
 // Provider errors can also arrive with HTTP 200, including partway through a stream.
 const providerError = z.union([
@@ -165,6 +202,12 @@ const completionText = z.looseObject({
 });
 const choice = z.union([z.looseObject({ message: completionText }), z.looseObject({ text: z.string() })]);
 const completion = z.looseObject({ choices: z.array(choice) });
+const cohere = z.looseObject({
+    message: z.union([
+        z.looseObject({ content: z.array(z.looseObject({ text: z.string() })) }),
+        z.looseObject({ tool_plan: z.string() }),
+    ]),
+});
 export const completionFrame = z.union([
     z.looseObject({ choices: z.array(z.union([z.looseObject({ delta: completionText }), choice])) }),
     providerError,
@@ -179,6 +222,10 @@ export const responses = {
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
+    'POST /api/secrets/read': z.object({
+        status: z.literal(200),
+        body: z.record(z.string(), z.nullable(z.array(secret))),
+    }),
     'POST /api/avatars/get': z.object({ status: z.literal(200), body: z.array(z.string()) }),
     'POST /api/avatars/upload': uploaded,
     'POST /api/avatars/delete': resultOk,
@@ -240,7 +287,8 @@ export const responses = {
     'POST /api/chats/patch': saved,
     'POST /api/files/upload': uploaded,
     'POST /api/images/upload': uploaded,
-    [completionRoute]: z.object({ status: z.literal(200), body: z.union([completion, providerError]) }),
+    'POST /api/backends/chat-completions/status': z.object({ status: z.literal(200), body: modelStatus }),
+    [completionRoute]: z.object({ status: z.literal(200), body: z.union([completion, cohere, providerError]) }),
 } satisfies Partial<Record<keyof Requests, z.ZodMiniType>>;
 
 export type Route = keyof typeof responses;
@@ -257,6 +305,7 @@ const routeErrors: Partial<Record<Route, z.ZodMiniType>> = {
     'POST /api/characters/merge-attributes': message,
     'POST /api/chats/rename': z.object({ error: z.literal(true) }),
     'POST /api/chats/export': message,
+    'POST /api/backends/chat-completions/status': providerError,
     [completionRoute]: providerError,
 };
 

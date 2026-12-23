@@ -2,7 +2,7 @@
 
 `prompts.e2e.ts` drives the real app in Chromium, sends a message, and compares the exact request body that the Chat Completion provider receives with a stored snapshot: one JSON file per scenario in `__snapshots__/`. A change in how the app builds prompts shows up as a diff in those files.
 
-The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.ts`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.ts`.
+The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.ts`), reached through the Custom (OpenAI-compatible) source or a saved OpenAI proxy. See `tests/util/e2e-fixtures.ts`.
 
 The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
@@ -17,6 +17,7 @@ A separate test sends a text file and an image together, checks the provider req
 | Snapshot                               | What it covers                                                                                                      |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `plain-chat`                           | Default prompts, no persona, no author's note                                                                       |
+| `openai-proxy`                         | A saved proxy, the OpenAI model in `{{model}}`, reasoning effort and the completion token limit                     |
 | `character-system-prompt-and-examples` | Character system prompt, post-history instructions, example messages, depth prompt, custom prompts                  |
 | `world-info-positions-and-depths`      | Keyword, regex and constant entries at every position and at several depths and roles; a disabled entry stays out   |
 | `authors-note-and-chat-history`        | Author's note at depth, chat lore, variables, swipes, reasoning, a tool call, a hidden message, a prompt-only regex |
