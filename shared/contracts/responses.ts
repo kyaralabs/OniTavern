@@ -123,6 +123,7 @@ export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const saved = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
 const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
 const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
+const nanoProviders = z.object({ supportsProviderSelection: z.boolean(), providers: z.array(z.string()) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
 // Providers can send a PNG as octet-stream or JSON as plain text. The filename chooses the importer.
 const linkedContent = z.object({
@@ -153,6 +154,10 @@ const nonBook = z.pipe(
 );
 
 const secret = z.object({ id: z.string(), value: z.string(), label: z.nullish(z.string()), active: z.boolean() });
+const usage = z.nullable(
+    z.object({ used: z.number(), remaining: z.number(), percentUsed: z.number(), resetAt: z.number() }),
+);
+const noContent = z.object({ status: z.literal(204), body: z.undefined() });
 
 // Each provider supplies different metadata. A missing or malformed hint must
 // not hide the rest of the model list or change a saved model selection.
@@ -219,9 +224,38 @@ export const responses = {
         body: z.object({ token: z.union([z.literal('disabled'), z.string().check(z.regex(/^[a-f0-9]{64}$/))]) }),
     }),
     'GET /version': z.object({ status: z.literal(200), body: version }),
-    'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
+    'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
+    'POST /api/secrets/write': z.object({ status: z.literal(200), body: z.object({ id: z.uuid() }) }),
+    'POST /api/secrets/delete': noContent,
+    'POST /api/openrouter/credits': z.object({
+        status: z.literal(200),
+        body: z.object({ remaining: z.number(), total_credits: z.number(), total_usage: z.number() }),
+    }),
+    'POST /api/nanogpt/credits': z.object({
+        status: z.literal(200),
+        body: z.object({
+            usd_balance: z.number(),
+            nano_balance: z.number(),
+            subscription: z.nullable(
+                z.object({
+                    active: z.literal(true),
+                    state: z.string(),
+                    allowOverage: z.boolean(),
+                    period: z.object({ currentPeriodEnd: z.string() }),
+                    limits: z.object({
+                        weeklyInputTokens: z.number(),
+                        dailyInputTokens: z.number(),
+                        dailyImages: z.number(),
+                    }),
+                    weekly_tokens: usage,
+                    daily_tokens: usage,
+                    daily_images: usage,
+                }),
+            ),
+        }),
+    }),
     'POST /api/secrets/read': z.object({
         status: z.literal(200),
         body: z.record(z.string(), z.nullable(z.array(secret))),
@@ -261,6 +295,12 @@ export const responses = {
     'POST /api/groups/create': z.object({ status: z.literal(200), body: groupDetails }),
     'POST /api/groups/edit': saved,
     'POST /api/groups/delete': saved,
+    // OpenRouter can return a nameless endpoint as a null entry.
+    'POST /api/openrouter/models/providers': z.object({
+        status: z.literal(200),
+        body: z.array(z.nullable(z.string())),
+    }),
+    'POST /api/nanogpt/models/providers': z.object({ status: z.literal(200), body: nanoProviders }),
     'POST /api/backups/chat/get': chatList,
     'POST /api/backups/chat/download': z.object({ status: z.literal(200), body: z.string() }),
     'POST /api/chats/recent': chatList,
@@ -304,6 +344,7 @@ const routeErrors: Partial<Record<Route, z.ZodMiniType>> = {
     'POST /api/characters/all': z.object({ overflow: z.boolean(), error: z.literal(true) }),
     'POST /api/characters/merge-attributes': message,
     'POST /api/chats/rename': z.object({ error: z.literal(true) }),
+    'POST /api/nanogpt/models/providers': nanoProviders,
     'POST /api/chats/export': message,
     'POST /api/backends/chat-completions/status': providerError,
     [completionRoute]: providerError,

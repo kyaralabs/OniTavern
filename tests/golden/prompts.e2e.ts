@@ -255,12 +255,19 @@ function checkPrompt(mock: MockServer, scenario: Scenario) {
     expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
 }
 
+// Closing the original page flushes debounced settings after the next scenario can
+// already have restored its fixture. Prompt snapshots only need this page's edits.
+async function openPromptPage(page: Page, open: (page: Page) => Promise<void>) {
+    await page.route('**/api/settings/save', (route) => route.fulfill({ json: { result: 'ok' } }));
+    await open(page);
+}
+
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test.describe(`prompt snapshots (${mode})`, () => {
         for (const scenario of scenarios) {
             test(scenario.name, async ({ page, server, mock }) => {
                 restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-                await open(page);
+                await openPromptPage(page, open);
                 await generate(page, mock, scenario);
 
                 await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(scenario.requests ?? 1);
@@ -278,13 +285,45 @@ test.describe('prompt snapshots (/next)', () => {
         test(scenario.name, async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
             await generatePreview(page, server, scenario);
-            await expect.poll(() => mock.generations.length).toBe(scenario.requests ?? 1);
+            await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(scenario.requests ?? 1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
             await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
             checkPrompt(mock, scenario);
         });
     }
 });
+
+for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
+    const openVela = open
+        ? async (page: Page) => {
+              await openPromptPage(page, open);
+              await openChat(page, vela);
+          }
+        : (page: Page) => openPreviewChat(page, vela.chat);
+    const send = open ? sendMessage : sendPreviewMessage;
+    const wait = open
+        ? waitForGeneration
+        : (page: Page) => expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+
+    test(`Custom request overrides and post-processing (${mode})`, async ({ page, server, mock }) => {
+        restoreGoldenData(server.dataRoot, mock.url, ({ oai_settings }) => {
+            oai_settings.custom_prompt_post_processing = 'single';
+            oai_settings.custom_include_body = 'metadata:\n  speaker: {{char}}\n  listener: {{user}}\ntemperature: 0.4';
+            oai_settings.custom_exclude_body = '- top_p\n- frequency_penalty';
+            oai_settings.custom_include_headers = 'X-Dialogue: {{user}} with {{char}}';
+        });
+        const requests: object[] = [];
+        mock.chatHandler = (body, response, request) => {
+            requests.push({ dialogue: request.headers['x-dialogue'], body });
+            MockServer.sendJson(response, 200, MockServer.completion('The chart is ready.'));
+        };
+        await openVela(page);
+        await send(page, 'Is the chart ready?');
+        await expect.poll(() => requests.length, { timeout: 20_000 }).toBe(1);
+        await wait(page);
+        expect(JSON.stringify(requests, null, 4) + '\n').toMatchSnapshot('custom-request.json');
+    });
+}
 
 test('a chat lock overrides the default persona after restoring a profile, switching and reloading (/next)', async ({
     page,

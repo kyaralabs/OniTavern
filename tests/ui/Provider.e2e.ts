@@ -95,3 +95,84 @@ test('a stale model is only replaced after saving the suggested live choice', as
     expect(read()).toBe('small');
     await expect(page.getByRole('button', { name: 'Send test' })).toBeEnabled();
 });
+
+test('changing Azure deployments forgets the old model and waits for an explicit check', async ({ page, server }) => {
+    fs.writeFileSync(
+        path.join(server.userDir, 'secrets.json'),
+        JSON.stringify({ api_key_azure_openai: [{ id: 'first', value: 'sample', active: true }] }),
+    );
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = true;
+        Object.assign(s.oai_settings, {
+            chat_completion_source: 'azure_openai',
+            azure_base_url: 'https://azure.example',
+            azure_deployment_name: 'old',
+            azure_openai_model: 'old-model',
+        });
+    });
+    const checks: unknown[] = [];
+    await page.route('**/api/backends/chat-completions/status', async (route) => {
+        checks.push(route.request().postDataJSON());
+        await route.fulfill({ json: { data: [{ id: 'o3' }] } });
+    });
+    await page.goto('/next#connections');
+    await page.getByRole('button', { name: /Connection Azure/ }).click();
+    await page.getByLabel('Deployment name').fill('new');
+    await page.getByLabel('API version').fill('2024-10-21');
+    const save = page.getByRole('button', { name: 'Save changes' });
+    await save.click();
+    await expect(page.getByRole('button', { name: 'Send test' })).toBeEnabled();
+    expect(checks).toEqual([]);
+    await page.getByRole('button', { name: 'Check connection' }).click();
+    await expect(page.getByText('Deployment model · o3')).toBeVisible();
+    expect(checks).toEqual([
+        {
+            chat_completion_source: 'azure_openai',
+            azure_base_url: 'https://azure.example',
+            azure_deployment_name: 'new',
+            azure_api_version: '2024-10-21',
+        },
+    ]);
+    await save.click();
+    await expect(page.getByRole('button', { name: 'Send test' })).toBeEnabled();
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8')).oai_settings).toMatchObject({
+        azure_openai_model: 'o3',
+        azure_deployment_name: 'new',
+    });
+});
+
+test('routing order and extra parameters stay with their provider', async ({ page, server }) => {
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = false;
+        Object.assign(s.oai_settings, {
+            chat_completion_source: 'openrouter',
+            openrouter_model: 'vendor/small',
+            openrouter_providers: ['Prior'],
+            custom_include_body: false,
+            additional_parameters: { openrouter: { extra: true }, groq: { include_body: 'top_p: 1' } },
+        });
+    });
+    await page.route('**/api/openrouter/models/providers', (route) => route.fulfill({ json: ['New'] }));
+    await page.goto('/next#connections');
+    await page.getByText('Advanced', { exact: true }).click();
+    await page.getByRole('button', { name: 'Check providers' }).click();
+    await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();
+    await page.getByLabel('Add provider').selectOption('New');
+    await page.getByRole('button', { name: 'Move New up' }).click();
+    await page.getByLabel('Allow fallback providers').uncheck();
+    await page.getByLabel('FP8', { exact: true }).check();
+    await page.getByText('Additional parameters', { exact: true }).click();
+    await page.getByLabel('Add or replace body fields').fill('seed: 3');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('OpenRouter connection saved')).toBeVisible();
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8')).oai_settings).toMatchObject({
+        openrouter_providers: ['New', 'Prior'],
+        openrouter_allow_fallbacks: false,
+        openrouter_quantizations: ['fp8'],
+        custom_include_body: false,
+        additional_parameters: {
+            openrouter: { extra: true, include_body: 'seed: 3' },
+            groq: { include_body: 'top_p: 1' },
+        },
+    });
+});
