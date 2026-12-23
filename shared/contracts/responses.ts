@@ -228,6 +228,12 @@ export const responses = {
     'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
+    'POST /api/presets/save': z.object({ status: z.literal(200), body: z.object({ name: z.string() }) }),
+    'POST /api/presets/delete': ok,
+    'POST /api/presets/restore': z.object({
+        status: z.literal(200),
+        body: z.object({ isDefault: z.boolean(), preset: z.looseObject({}) }),
+    }),
     'POST /api/secrets/settings': z.object({
         status: z.literal(200),
         body: z.object({ allowKeysExposure: z.boolean() }),

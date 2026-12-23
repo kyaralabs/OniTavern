@@ -4,6 +4,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { messageAttachments } from './attachments.ts';
+import { cardNames, getCharacter } from './characters.ts';
 import { getGroup } from './groups.ts';
 import { postChat, readChat } from './api.ts';
 import { saveCopy } from './chat-copies.ts';
@@ -57,7 +58,9 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
     ).data;
     const character = parsed?.character_name;
     const name = character && character !== 'unused' ? character : ownerName(avatar, group);
-    const metadata = parsed?.chat_metadata;
+    // Older character chats can have a named header with no metadata. Their first save
+    // preserves that header and adds an integrity token, like the original page.
+    const metadata = parsed?.chat_metadata ?? (parsed?.user_name && character && !group ? {} : undefined);
     if (
         (!avatar && !group) ||
         !metadata ||
@@ -67,10 +70,12 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         return new ChatSession(key, file, name, messages);
     }
 
+    let groupName: string | undefined;
     if (group) {
         const record = await getGroup(group, signal).catch(() => undefined);
         signal.throwIfAborted();
         if (!record?.chats?.some((id) => String(id) === file)) return new ChatSession(key, file, name, messages);
+        groupName = record.name ?? undefined;
         if (String(record.chat_id) !== file) {
             const { rememberGroupChat } = await import('./group-files.ts');
             signal.throwIfAborted();
@@ -90,6 +95,30 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         return chat;
     }
     signal.throwIfAborted();
+
+    // The current interface selects a preset with the exact card or group name
+    // on chat change. Do not rely on an old chat header after a card rename.
+    const files = connection.library.openai;
+    if (files.size && !(files.size === 1 && files.has(connection.presetName))) {
+        const candidate = group
+            ? groupName
+            : (cardNames.get(avatar) ?? (await getCharacter(avatar, signal).catch(() => undefined))?.name);
+        signal.throwIfAborted();
+        const preset = candidate && files.get(candidate);
+        if (candidate && preset && candidate !== connection.presetName && connection.settings) {
+            try {
+                const { applyPreset } = await import('./writing-presets.ts');
+                signal.throwIfAborted();
+                const change = applyPreset(connection.settings, 'openai', candidate, preset, connection.bindPreset);
+                if (await connection.changePreset(change)) toast.info('Writing preset applied: ' + candidate);
+                else toast.warning('Could not apply “' + candidate + '”. Check your settings in AI.');
+            } catch {
+                signal.throwIfAborted();
+                toast.warning('Could not read the writing preset “' + candidate + '”.');
+            }
+            signal.throwIfAborted();
+        }
+    }
 
     // Greeting alternatives retain their original macros. Expand the selected one
     // on every visit, even when the user has not configured a provider yet.

@@ -138,6 +138,31 @@ function trimToEndSentence(text: string) {
     return text;
 }
 
+function appendAlternatives(row: ReturnType<typeof syncSwipe>, alternatives: string[], solo: Solo, turn: Turn) {
+    const { send_date, gen_started, gen_finished, extra: primary } = row.swipe_info[row.swipe_id];
+    const { api, model, gen_id, reasoning_duration } = fields(primary);
+    for (const raw of alternatives) {
+        const cleaned = cleanReply(solo, turn, raw);
+        const parsed = splitReasoning(solo.power, cleaned);
+        let text = parsed?.content ?? cleaned;
+        // The current page keeps incomplete sentences in streamed alternatives.
+        if (!turn.parameters.stream && solo.power.trim_sentences) text = trimToEndSentence(text);
+        if (solo.power.trim_spaces !== false) text = text.trim();
+        if (!text && !parsed?.reasoning) continue;
+
+        // Only the primary choice has native reasoning and a token count.
+        const extra: Fields = { api, model, gen_id };
+        if (parsed) {
+            text = solo.regex.getRegexedString(text, regex_placement.REASONING);
+            extra.reasoning = parsed.reasoning;
+            extra.reasoning_type = 'parsed';
+            extra.reasoning_duration = reasoning_duration;
+        }
+        row.swipe_info[row.swipes.length] = { send_date, gen_started, gen_finished, extra };
+        row.swipes.push(text);
+    }
+}
+
 export async function prepareChat(
     avatar: string,
     saved: Settings,
@@ -251,6 +276,7 @@ export async function prepareChat(
                 let output = '';
                 let native = '';
                 let signature = '';
+                let alternatives: string[] = [];
                 let published = false;
                 function show(finished: boolean) {
                     const text = cleanReply(solo, turn, output);
@@ -302,7 +328,7 @@ export async function prepareChat(
                         original ??
                         (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
                     if (index + 1 < messages.length) messages.length = index + 1;
-                    messages[index] = syncSwipe({
+                    const row = syncSwipe({
                         ...base,
                         ...(context && !original ? speakerFields(solo.card) : {}),
                         mes,
@@ -311,6 +337,8 @@ export async function prepareChat(
                         gen_finished: new Date().toISOString(),
                         extra,
                     });
+                    if (finished && alternatives.length) appendAlternatives(row, alternatives, solo, turn);
+                    messages[index] = row;
                     update();
                 }
                 if (streaming) {
@@ -319,10 +347,16 @@ export async function prepareChat(
                         output = frame.text;
                         native = frame.state.reasoning;
                         signature = frame.state.signature;
+                        alternatives = frame.swipes;
                         show(false);
                     }
                 } else {
                     ({ text: output, reasoning: native, signature } = readCompletion(result, solo.settings));
+                    if (type !== 'continue' && type !== 'impersonate' && Array.isArray(result.choices)) {
+                        alternatives = result.choices
+                            .slice(1)
+                            .map((choice) => readCompletion({ choices: [choice] }, solo.settings).text);
+                    }
                 }
                 signal.throwIfAborted();
                 show(true);

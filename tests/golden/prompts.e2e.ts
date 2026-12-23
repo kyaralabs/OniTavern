@@ -204,11 +204,13 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'preset-reordered-sections',
+        preview: (page) => openNewPreviewChat(page, 'Mira', 'Golden Preset'),
         chat: { avatar: 'Mira.png', chat: null, preset: 'Golden Preset' },
         message: 'Is the lamp lit tonight?',
     },
     {
         name: 'preset-legacy-1.9',
+        preview: (page) => openPreviewChat(page, 'Old Tom - 2023-3-1 @10h 00m 00s 000ms', 'Legacy 1.9'),
         chat: { avatar: 'Old Tom.png', preset: 'Legacy 1.9' },
         message: 'And the storms, Tom?',
     },

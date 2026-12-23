@@ -3,6 +3,9 @@ import { default_settings as defaults, proxySupportedSources } from '#shared/gen
 import { getStringHash } from '#shared/strings.js';
 import { proxyPreset, type Settings, type ProxyPreset } from '../../shared/contracts/settings.ts';
 import { fields, string } from './fields.ts';
+import { editChatCompletionSettings } from '#shared/chat-completion-presets.js';
+import { replyFormatting, saveReplyFormatting } from './reply-formatting.ts';
+import { writingOptions } from './writing-options.ts';
 import { requestOptions, saveRequestOptions } from './request-options.ts';
 
 export const providers = {
@@ -103,6 +106,28 @@ export function selection(settings: Settings, source: Source, model: string, dat
     );
 }
 
+export const utilityNames = {
+    wi_format: 'World Info',
+    scenario_format: 'Scenario',
+    personality_format: 'Personality',
+    impersonation_prompt: 'Impersonate',
+    group_nudge_prompt: 'Group reply',
+    new_chat_prompt: 'New chat',
+    new_group_chat_prompt: 'New group chat',
+    new_example_chat_prompt: 'Example dialogue',
+    continue_nudge_prompt: 'Continue',
+    send_if_empty: 'Empty message',
+};
+
+function utilityPrompts(saved: Record<string, unknown>) {
+    return Object.fromEntries(
+        (Object.keys(utilityNames) as (keyof typeof utilityNames)[]).map((key) => [
+            key,
+            typeof saved[key] === 'string' ? saved[key] : defaults[key],
+        ]),
+    ) as Record<keyof typeof utilityNames, string>;
+}
+
 export function providerDraft(settings: Settings, source: Source = savedSource(settings) ?? 'custom') {
     const saved = settings.oai_settings ?? settings;
     const model = selection(settings, source, previousModel(settings, source), null).id;
@@ -133,6 +158,9 @@ export function providerDraft(settings: Settings, source: Source = savedSource(s
             nanogpt_provider: saved.nanogpt_provider ?? '',
             nanogpt_payg_override: saved.nanogpt_payg_override ?? defaults.nanogpt_payg_override,
         },
+        writing: writingOptions(saved),
+        formatting: replyFormatting(settings),
+        utility: utilityPrompts(saved),
         limit: Number(saved.openai_max_tokens ?? defaults.openai_max_tokens),
         temperature: Number(saved.temp_openai ?? defaults.temp_openai),
         stream: Boolean(saved.stream_openai ?? defaults.stream_openai),
@@ -216,13 +244,28 @@ export function presets(settings: Settings) {
 }
 
 // Only write fields edited here. Keep the original file shape and unrecognised preset properties.
-export function saveProvider(settings: Settings, draft: ProviderDraft, approved: string) {
+export function saveWriting(settings: Settings, draft: ProviderDraft, original: ProviderDraft) {
     const next = structuredClone(settings);
+    const saved = next.oai_settings ?? next;
+    if (draft.limit !== original.limit) saved.openai_max_tokens = draft.limit;
+    if (draft.temperature !== original.temperature) saved.temp_openai = draft.temperature;
+    if (draft.stream !== original.stream) saved.stream_openai = draft.stream;
+    const previous: Record<string, unknown> = { ...original.writing, ...original.utility };
+    const edits = Object.entries({ ...draft.writing, ...draft.utility }).filter(
+        ([key, value]) => value !== previous[key],
+    );
+    editChatCompletionSettings(saved, Object.fromEntries(edits));
+    saveReplyFormatting(next, draft.formatting, original.formatting);
+    return next;
+}
+
+export function saveProvider(settings: Settings, draft: ProviderDraft, approved: string) {
+    const original = providerDraft(settings);
+    const next = saveWriting(settings, draft, original);
     const saved = next.oai_settings ?? next;
     const { source, model, proxy, deleted } = draft;
     next.main_api = 'openai';
     saved.chat_completion_source = source;
-    const original = providerDraft(settings);
     for (const key of Object.keys(draft.options) as (keyof ProviderDraft['options'])[]) {
         const value = draft.options[key];
         if (JSON.stringify(value) !== JSON.stringify(original.options[key])) {
@@ -238,9 +281,6 @@ export function saveProvider(settings: Settings, draft: ProviderDraft, approved:
     if (externalChanged) saved.show_external_models = draft.external;
     if (draft.auto !== !!next.power_user?.auto_connect)
         next.power_user = { ...next.power_user, auto_connect: draft.auto };
-    if (draft.limit !== original.limit) saved.openai_max_tokens = draft.limit;
-    if (draft.temperature !== original.temperature) saved.temp_openai = draft.temperature;
-    if (draft.stream !== original.stream) saved.stream_openai = draft.stream;
     if (draft.group !== original.group || draft.sort !== original.sort) {
         delete saved.openrouter_group_models;
         delete saved.openrouter_sort_models;

@@ -136,21 +136,20 @@ export function requestChatCompletion(
 
                     usage.read(parsed);
                     if (parsed.usage && parsed.choices?.length === 0) continue;
-                    const index = canMultiSwipe && Array.isArray(parsed?.choices) ? (parsed.choices[0]?.index ?? 0) : 0;
-                    if (index > 0) {
-                        const swipeIndex = index - 1;
-                        // FIXME: state.reasoning should be an array to support multi-swipe
-                        swipes[swipeIndex] =
-                            (swipes[swipeIndex] || '') +
-                            getStreamingReply(parsed, state, settings.chat_completion_source, false, inputs.isDataURL);
-                    } else {
-                        text += getStreamingReply(
-                            parsed,
+                    // A provider can interleave individual choices or send several in one event.
+                    const choices = canMultiSwipe && Array.isArray(parsed.choices) ? parsed.choices : undefined;
+                    const count = choices?.length || 1;
+                    for (let i = 0; i < count; i++) {
+                        const index = choices?.[i]?.index ?? i;
+                        const chunk = getStreamingReply(
+                            choices && count > 1 ? { choices: [choices[i]] } : parsed,
                             state,
                             settings.chat_completion_source,
-                            settings.show_thoughts,
+                            index === 0 && settings.show_thoughts,
                             inputs.isDataURL,
                         );
+                        if (index > 0) swipes[index - 1] = (swipes[index - 1] ?? '') + chunk;
+                        else text += chunk;
                     }
 
                     if (inputs.isToolCallingSupported()) parseToolCalls(toolCalls, parsed, state.toolSignatures);

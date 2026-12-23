@@ -7,17 +7,16 @@
     import Plug from '@lucide/svelte/icons/plug';
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Save from '@lucide/svelte/icons/save';
-    import {
-        getReasoningEffort,
-        modelControls,
-        proxySupportedSources,
-        textCompletionModels,
-    } from '#shared/generation-parameters.js';
+    import { default_settings, proxySupportedSources, textCompletionModels } from '#shared/generation-parameters.js';
     import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.js';
     import { temperatureMaximum } from '#shared/model-limits.js';
     import type { Connection } from './connection.svelte.ts';
-    import { completionSettings } from './solo.ts';
-    import { keyName, providers } from './providers.ts';
+    import { writingControls } from './writing-options.ts';
+    import type { PresetKind } from './writing-presets.ts';
+    import WritingOptions from './WritingOptions.svelte';
+    import ReplyFormatting from './ReplyFormatting.svelte';
+    import PresetManager from './PresetManager.svelte';
+    import { keyName, providers, utilityNames } from './providers.ts';
     import { canCheck } from './provider-status.ts';
     import { authorizeOpenRouter } from './openrouter.ts';
     import { hasUnsavedChats } from './chat-session.svelte.ts';
@@ -31,6 +30,9 @@
 
     let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
     let editing = $state<boolean>();
+    let manager = $state<PresetKind>();
+    let utility = $state<keyof typeof utilityNames>('wi_format');
+    let advanced = $state(false);
     let managing = $state(false);
     let redirecting = $state(false);
     let picker = $state<'provider' | 'model'>();
@@ -54,16 +56,23 @@
     );
     const changed = $derived(connection.source !== source);
     const writing = $derived(
-        connection.active &&
-            !connection.modelProblem &&
-            !(editing ?? (!!connection.notice || (connection.dirty && !connection.writingChanged))),
+        editing === false ||
+            (connection.active &&
+                !connection.modelProblem &&
+                !(editing ?? (!!connection.notice || (connection.dirty && !connection.writingChanged)))),
     );
-    const settings = $derived(completionSettings(connection.settings ?? {}, connection.models).settings);
-    const controls = $derived(
-        modelControls(source, draft.model, getReasoningEffort(settings, draft.model, connection.models ?? [])),
-    );
+    const controls = $derived(writingControls(draft, connection.models));
     const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
     const busy = $derived(redirecting || !!connection.pending || !!connection.checking || connection.savingKey);
+
+    function manage(kind: PresetKind) {
+        if (connection.dirty) {
+            connection.error = 'Save or discard changes before managing presets.';
+            return;
+        }
+        connection.error = connection.saved = '';
+        manager = kind;
+    }
 
     async function signIn() {
         connection.error = '';
@@ -113,6 +122,15 @@
     <button class="primary mt-4" onclick={() => connection.load()}>Try again</button>
 {:else if managing && key}
     <ProviderKeys {connection} {name} {key} close={() => (managing = false)} />
+{:else if manager}
+    <PresetManager
+        {connection}
+        kind={manager}
+        close={() => {
+            manager = undefined;
+            editing = undefined;
+        }}
+    />
 {:else if picker}
     <ProviderPicker {connection} kind={picker} close={() => (picker = undefined)} />
 {:else}
@@ -123,7 +141,7 @@
         }}
         onsubmit={(event) => {
             event.preventDefault();
-            if (busy || (!connection.dirty && !changed && !connection.migrated)) return;
+            if (busy || (!connection.dirty && (writing || !changed) && !connection.migrated)) return;
             if (!writing) editing = true;
             connection.save(writing);
         }}
@@ -133,17 +151,7 @@
             {#if writing}
                 <h3 class="pt-1 font-semibold">Writing</h3>
                 {@render choice('Connection', name + ' · ' + (model || 'Server default'), () => (editing = true))}
-                <a
-                    class="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-edge px-3 py-2 hover:bg-ink/5"
-                    href="/"
-                    onclick={handoff}
-                >
-                    <span class="min-w-0">
-                        <span class="block text-[13px] text-soft">Writing preset</span>
-                        <span class="block font-medium wrap-anywhere">{settings.preset_settings_openai}</span>
-                    </span>
-                    <span class="shrink-0 text-xs text-soft">Edit at / ↗</span>
-                </a>
+                {@render choice('Writing preset', connection.presetName || 'Custom', () => manage('openai'))}
                 <label class="flex min-h-11 items-center gap-2">
                     <span class="grow">Reply limit <span class="block text-xs text-soft">Tokens</span></span>
                     <input
@@ -179,6 +187,39 @@
                         arrive
                     </label>
                 {/if}
+                <details class="group rounded-xl border border-edge" bind:open={advanced}>
+                    <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
+                        Advanced <ChevronDown size={16} class="group-open:rotate-180" />
+                    </summary>
+                    <div class="space-y-4 border-t border-edge p-3 text-sm">
+                        <WritingOptions {connection} {controls} />
+                        <div class="space-y-2 border-t border-edge pt-3">
+                            <label class="block font-medium">
+                                Utility prompts
+                                <select class="field" bind:value={utility}>
+                                    {#each Object.entries(utilityNames) as [id, label] (id)}
+                                        <option value={id}>{label}</option>
+                                    {/each}
+                                </select>
+                            </label>
+                            <textarea
+                                class="field h-auto py-2 text-base sm:text-sm"
+                                aria-label={utilityNames[utility] + ' prompt'}
+                                rows="4"
+                                bind:value={draft.utility[utility]}
+                            ></textarea>
+                            <button
+                                type="button"
+                                class="chat-option text-accent"
+                                disabled={draft.utility[utility] === default_settings[utility]}
+                                onclick={() => (draft.utility[utility] = default_settings[utility])}
+                            >
+                                Reset this prompt
+                            </button>
+                        </div>
+                        <ReplyFormatting {connection} openTemplates={() => manage('reasoning')} />
+                    </div>
+                </details>
                 <p class="border-t border-edge pt-3 text-[13px] text-soft">
                     Writing changes apply across chats. The saved preset stays as it is.
                 </p>
@@ -193,7 +234,17 @@
                         <ArrowLeft size={16} /> Writing
                     </button>
                 {:else}
-                    <h3 class="pt-1 font-semibold">Connect AI</h3>
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-semibold">Connect AI</h3>
+                        <button
+                            class="chat-option w-auto text-soft"
+                            type="button"
+                            disabled={connection.dirty}
+                            onclick={() => (editing = false)}
+                        >
+                            Writing <ChevronRight size={16} />
+                        </button>
+                    </div>
                 {/if}
                 {#if connection.retired}
                     <p role="status" class="border-l-2 border-accent pl-3 text-sm">
@@ -328,30 +379,34 @@
         {#if connection.migrated}
             <p class="mb-3 text-[13px] text-soft">Saving will update older settings, as in the current interface.</p>
         {/if}
-        {#if connection.error}<p role="alert" class="mb-3 text-accent">{connection.error}</p>{/if}
-        {#if connection.stale}
-            <p role="alert">Settings changed in another tab. Copy any edits you want to keep before reloading.</p>
-            <button type="button" class="primary mt-3 w-full" onclick={() => connection.load()}>Reload settings</button>
-        {:else if connection.checking}
-            <button class="chat-option justify-center" type="button" onclick={() => connection.cancel()}>
-                {connection.testing ? 'Cancel test' : 'Cancel check'}
-            </button>
-        {:else if connection.dirty || changed || connection.migrated}
-            <button class="primary w-full" type="submit" disabled={busy}>
-                <Save size={17} />
-                {connection.pending ? 'Saving…' : changed ? 'Save and use ' + name : 'Save changes'}
-            </button>
-            {#if connection.dirty}
-                <button
-                    class="chat-option justify-center text-soft"
-                    type="button"
-                    disabled={busy}
-                    onclick={() => connection.reset()}
-                >
-                    Discard changes
+        <div class={writing && advanced && connection.dirty ? 'sticky bottom-0 z-10 rounded-xl bg-glass' : ''}>
+            {#if connection.error}<p role="alert" class="mb-3 text-accent">{connection.error}</p>{/if}
+            {#if connection.stale}
+                <p role="alert">Settings changed in another tab. Copy any edits you want to keep before reloading.</p>
+                <button type="button" class="primary mt-3 w-full" onclick={() => connection.load()}>
+                    Reload settings
                 </button>
+            {:else if connection.checking}
+                <button class="chat-option justify-center" type="button" onclick={() => connection.cancel()}>
+                    {connection.testing ? 'Cancel test' : 'Cancel check'}
+                </button>
+            {:else if connection.dirty || (!writing && changed) || connection.migrated}
+                <button class="primary w-full" type="submit" disabled={busy}>
+                    <Save size={17} />
+                    {connection.pending ? 'Saving…' : !writing && changed ? 'Save and use ' + name : 'Save changes'}
+                </button>
+                {#if connection.dirty}
+                    <button
+                        class="chat-option justify-center text-soft"
+                        type="button"
+                        disabled={busy}
+                        onclick={() => connection.reset()}
+                    >
+                        Discard changes
+                    </button>
+                {/if}
             {/if}
-        {/if}
+        </div>
         {#if !writing && !connection.stale && !busy && !changed && !connection.dirty && connection.active}
             <div class="mt-2 flex flex-wrap gap-2">
                 {#if canCheck(source)}

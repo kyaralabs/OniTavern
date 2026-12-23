@@ -4,6 +4,11 @@ import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
 import type { Reply } from '../../shared/contracts/responses.ts';
+import { formattingProblem } from './reply-formatting.ts';
+import { writingProblem } from './writing-options.ts';
+import { SvelteMap } from 'svelte/reactivity';
+import { fields, type Fields } from './fields.ts';
+import type { PresetChange } from './writing-presets.ts';
 import { api } from './api.ts';
 import { canCheck, checkConnection, type ProviderModel } from './provider-status.ts';
 import {
@@ -12,6 +17,7 @@ import {
     keyName,
     providerDraft,
     saveProvider,
+    saveWriting,
     savedSource,
     selection,
     type ProviderDraft,
@@ -39,6 +45,12 @@ export class Connection {
     saved = $state('');
     pending = $state.raw<Promise<boolean>>();
     migrated = $state(false);
+    library = {
+        openai: new SvelteMap<string, Fields>(),
+        reasoning: new SvelteMap<string, Fields>(),
+    };
+    presetName = $derived(this.#original?.preset_settings_openai ?? 'Default');
+    bindPreset = $derived(this.#original?.bind_preset_to_connection ?? true);
     worldNames = $state.raw<string[]>([]);
 
     get settings() {
@@ -157,7 +169,10 @@ export class Connection {
         return (
             this.baseline.limit !== this.draft.limit ||
             this.baseline.temperature !== this.draft.temperature ||
-            this.baseline.stream !== this.draft.stream
+            this.baseline.stream !== this.draft.stream ||
+            JSON.stringify(this.baseline.writing) !== JSON.stringify(this.draft.writing) ||
+            JSON.stringify(this.baseline.utility) !== JSON.stringify(this.draft.utility) ||
+            JSON.stringify(this.baseline.formatting) !== JSON.stringify(this.draft.formatting)
         );
     }
 
@@ -180,6 +195,13 @@ export class Connection {
                 const response = await api('POST /api/settings/get', {});
                 const loaded = readSettings(response);
                 this.worldNames = response.world_names;
+                this.library.openai.clear();
+                this.library.reasoning.clear();
+                response.openai_setting_names.forEach((name, i) => this.library.openai.set(name, loaded.presets[i]));
+                for (const value of response.reasoning) {
+                    const template = fields(value);
+                    if (typeof template.name === 'string') this.library.reasoning.set(template.name, template);
+                }
                 return { settings: settingsSchema.parse(loaded.settings), changed: loaded.changed };
             });
             this.keys = await keys;
@@ -276,11 +298,35 @@ export class Connection {
             this.error = 'Enter a reply limit between 1 and 128,000 tokens and a valid creativity value.';
             return;
         }
-        const next = saveProvider(this.#settings, $state.snapshot(this.draft), this.approved);
-        this.error = connectionProblem(next);
+        this.error =
+            writingProblem(this.draft.writing, this.baseline.writing) ||
+            formattingProblem(this.draft.formatting, this.baseline.formatting);
+        if (this.error) return;
+        const draft = $state.snapshot(this.draft);
+        const next = writing
+            ? saveWriting(this.#settings, draft, this.baseline)
+            : saveProvider(this.#settings, draft, this.approved);
+        if (!writing) this.error = connectionProblem(next);
         if (this.error) return;
         this.cancel();
         this.pending = this.#write(next, writing ? 'writing' : 'connection');
+    }
+
+    changePreset(change: PresetChange) {
+        if (
+            !this.#settings ||
+            this.stale ||
+            this.dirty ||
+            this.pending ||
+            this.loading ||
+            this.generating ||
+            this.savingKey
+        )
+            return;
+        this.cancel();
+        this.error = this.saved = '';
+        this.pending = this.#write(change.settings, 'preset', change);
+        return this.pending;
     }
 
     saveTags(
@@ -318,20 +364,49 @@ export class Connection {
         return this.pending;
     }
 
-    async #write(next: Settings, source: 'connection' | 'writing' | 'preferences') {
+    async #write(
+        next: Settings | undefined,
+        source: 'connection' | 'writing' | 'preferences' | 'preset',
+        change?: PresetChange,
+    ) {
+        let written = false;
         try {
-            const body = settingsSchema.parse(serializeSettings(next));
-            await this.#writer.write(() => api('POST /api/settings/save', { body }));
-            if (source !== 'preferences' && this.endpointChanged) this.data = null;
-            this.#settings = body;
-            this.migrated = false;
-            if (source !== 'preferences') {
-                this.reset();
-                this.saved = source;
+            const body = next && settingsSchema.parse(serializeSettings(next));
+            // Check the settings revision once for the whole operation. Rename writes
+            // the new file and selection before it removes the original.
+            await this.#writer.write(async () => {
+                if (change?.save) {
+                    const { apiId, save } = change;
+                    const { name } = await api('POST /api/presets/save', { body: { apiId, ...save } });
+                    this.library[apiId].set(name, save.preset);
+                    written = true;
+                }
+                if (body) await api('POST /api/settings/save', { body });
+                if (change?.remove) {
+                    const { apiId, remove: name } = change;
+                    await api('POST /api/presets/delete', { body: { apiId, name } });
+                    this.library[apiId].delete(name);
+                }
+            });
+            if (body) {
+                if (source !== 'preferences' && endpointChanged(providerDraft(body), this.baseline)) this.data = null;
+                this.#settings = body;
+                this.migrated = false;
+                if (source !== 'preferences') {
+                    this.reset();
+                    if (source !== 'preset') this.saved = source;
+                }
             }
             return true;
         } catch {
             this.checkTab();
+            if (change) {
+                this.error = written
+                    ? 'The file was saved, but the operation did not finish. Reload to check your settings.'
+                    : 'Could not save preset changes. Check the file and try again.';
+                if (written || change.remove) this.stale = true;
+                return false;
+            }
             if (source !== 'preferences' && !this.stale) {
                 this.error = 'Could not save settings. Your edits are still here. Try again.';
             }

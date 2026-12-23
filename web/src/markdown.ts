@@ -12,6 +12,18 @@ const converter = new showdown.Converter({
     disableForced4SpacesIndentedSublists: true,
 });
 
+// Showdown has normalized and padded the lines here, but has yet to turn
+// separators such as *** into horizontal rules. Match whole lines literally.
+converter.addExtension({
+    type: 'lang',
+    filter(text, parser) {
+        const exclusions: string = parser.getOption('markdown_escape_strings');
+        if (!exclusions) return text;
+        const lines = new Set(exclusions.split(','));
+        return text.replace(/^.+\n/gm, (line) => (lines.has(line.slice(0, -1)) ? '\0' + line + ' \n' : line));
+    },
+});
+
 // Showdown has set code aside and built the links. Leave their attributes alone.
 // Underline mode would otherwise escape single underscores along with double ones.
 converter.listen('underline.before', (_, text) =>
@@ -57,7 +69,8 @@ function scopeStyles(body: Element) {
     }
 }
 
-export function renderMarkdown(text: string): string {
+export function renderMarkdown(text: string, exclusions = ''): string {
+    converter.setOption('markdown_escape_strings', exclusions);
     const body = DOMPurify.sanitize(converter.makeHtml(text).trim(), {
         RETURN_DOM: true,
         FORCE_BODY: true,

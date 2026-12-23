@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
-import { character_names_behavior } from '#shared/chat-completion-history.js';
 import { needsModelStatus, selectedModel, type ProviderModel } from '#shared/chat-completion-models.js';
-import { custom_prompt_post_processing_types, default_settings } from '#shared/generation-parameters.js';
+import { migrateChatCompletionSettings } from '#shared/chat-completion-presets.js';
+import { default_settings } from '#shared/generation-parameters.js';
 import { contextSliderMaximum, temperatureMaximum } from '#shared/model-limits.js';
 import { promptManagerDefaultPromptOrder } from '#shared/prompt-defaults.js';
 import { migratePromptFields } from '#shared/settings.js';
@@ -42,23 +42,22 @@ const scripts = z.array(
     }),
 );
 
-// Use the same defaults and global prompt order as Prompt Manager, without
-// writing the filled-in values back into the user's preset or settings.
-export function completionSettings(saved: Settings, data: ProviderModel[] | null) {
+// A preset stores the user's choices before model-specific limits and
+// missing prompt slots are applied to a request.
+export function writingSettings(saved: Settings) {
     const source = structuredClone(resolveProvider(saved));
     migratePromptFields(source, default_settings.prompts);
-    if (source.names_in_completion === true) source.names_behavior = character_names_behavior.COMPLETION;
-    if (typeof source.image_inlining === 'boolean') source.media_inlining = source.image_inlining;
-    if (source.video_inlining === true || source.audio_inlining === true) source.media_inlining = true;
-    if (source.claude_use_sysprompt === true || source.use_makersuite_sysprompt === true) source.use_sysprompt = true;
-    if (source.custom_prompt_post_processing === custom_prompt_post_processing_types.CLAUDE) {
-        source.custom_prompt_post_processing = custom_prompt_post_processing_types.MERGE;
-    }
+    migrateChatCompletionSettings(source);
     const settings = structuredClone(default_settings);
     for (const key of Object.keys(settings)) {
         if (source[key] != null) Object.assign(settings, { [key]: source[key] });
     }
 
+    return settings;
+}
+
+export function completionSettings(saved: Settings, data: ProviderModel[] | null) {
+    const settings = writingSettings(saved);
     // The current page clamps the sliders when a model is applied. Before a live
     // list arrives, keep the configured context for models with provisional limits.
     const provider = settings.chat_completion_source;
@@ -129,10 +128,9 @@ export async function soloChat(
         vectors.enabled_files ||
         vectors.enabled_world_info ||
         (settings.function_calling && !disabled.includes('stable-diffusion') && fields(extensions.sd).function_tool) ||
-        settings.request_images ||
-        settings.n > 1
+        settings.request_images
     ) {
-        notSupported('automatic actions, tools or multiple replies');
+        notSupported('automatic actions, tools or image generation');
     }
 
     return solo;
