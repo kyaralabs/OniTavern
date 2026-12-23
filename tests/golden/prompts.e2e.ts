@@ -36,7 +36,7 @@ type Scenario = {
     edit?: string;
     images?: string[];
     requests?: number;
-    preview?: typeof openPreviewChat;
+    preview?: (page: Page) => Promise<void>;
 } & ({ message: string } | { action: 'Continue' | 'Impersonate' });
 
 /**
@@ -54,12 +54,13 @@ function useDefaultPrompts(settings: GoldenSettings) {
 
 const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
 const mira = { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s' };
+const logbook = { avatar: 'Mira.png', chat: 'Mira - long logbook' };
 const group = { group: '1735689600000' };
 
 const scenarios: Scenario[] = [
     {
         name: 'plain-chat',
-        preview: openNewPreviewChat,
+        preview: (page) => openNewPreviewChat(page, 'Vela'),
         settings: (s) => {
             useDefaultPrompts(s);
             s.power_user.persona_description = '';
@@ -72,11 +73,13 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'character-system-prompt-and-examples',
+        preview: (page) => openNewPreviewChat(page, 'Mira'),
         chat: { avatar: 'Mira.png', chat: null },
         message: 'Good evening, Mira.',
     },
     {
         name: 'world-info-positions-and-depths',
+        preview: (page) => openNewPreviewChat(page, 'Mira'),
         chat: { avatar: 'Mira.png', chat: null },
         message:
             'The ferry was cancelled because of the storm. Is the lamp lit? The Gulls are loud. Can I trim the wick?',
@@ -115,7 +118,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'macros-in-prompts',
-        preview: openPreviewChat,
+        preview: (page) => openPreviewChat(page, vela.chat),
         chat: vela,
         message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
     },
@@ -160,11 +163,12 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'history-trimmed-to-context',
+        preview: (page) => openPreviewChat(page, logbook.chat),
         settings: (s) => {
             s.oai_settings.openai_max_context = 1000;
             s.oai_settings.openai_max_tokens = 100;
         },
-        chat: { avatar: 'Mira.png', chat: 'Mira - long logbook' },
+        chat: logbook,
         message: 'Summarise the last few days for me.',
     },
 ];
@@ -206,9 +210,9 @@ test.describe('prompt snapshots (/next)', () => {
         if (!open) continue;
 
         test(scenario.name, async ({ page, server, mock }) => {
-            assert('chat' in scenario.chat && scenario.chat.chat && 'message' in scenario);
+            assert('message' in scenario);
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await open(page, scenario.chat.chat);
+            await open(page);
             await sendPreviewMessage(page, scenario.message);
             await expect.poll(() => mock.generations.length).toBe(1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();

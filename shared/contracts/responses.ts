@@ -113,6 +113,22 @@ const bulkUpdate = z.object({
     failed: z.array(z.string()),
 });
 
+// Timed effects hash the serialized entry. Validate without rebuilding it in schema key order.
+const entryFields = z.looseObject({
+    uid: z.number(),
+    content: z.optional(z.string()),
+    order: z.optional(z.union([z.number(), z.string()])),
+});
+const worldEntry = z.custom<z.output<typeof entryFields>>((entry) => entryFields.safeParse(entry).success);
+const worldBook = z.looseObject({
+    entries: z.union([z.record(z.string(), worldEntry), z.array(worldEntry)]),
+});
+// Hand-installed files can return a scalar, a list or an empty body. A missing book returns { entries: {} }.
+const nonBook = z.pipe(
+    z.union([z.string(), z.number(), z.boolean(), z.array(z.unknown())]),
+    z.transform(() => null),
+);
+
 export const completionRoute = 'POST /api/backends/chat-completions/generate';
 // Provider errors can also arrive with HTTP 200, including partway through a stream.
 const providerError = z.union([
@@ -140,6 +156,7 @@ export const responses = {
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
+    'POST /api/worldinfo/get': z.object({ status: z.literal(200), body: z.union([worldBook, nonBook]) }),
     'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
     'POST /api/characters/merge-attributes': z.object({

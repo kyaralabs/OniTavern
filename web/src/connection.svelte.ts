@@ -19,6 +19,7 @@ export class Connection {
     saved = $state(false);
     pending = $state.raw<Promise<boolean>>();
     migrated = $state(false);
+    worldNames = $state.raw<string[]>([]);
 
     get settings() {
         return this.#settings;
@@ -55,7 +56,9 @@ export class Connection {
         this.error = '';
         try {
             const { settings, changed } = await this.#writer.read(async () => {
-                const loaded = readSettings(await api('POST /api/settings/get', {}));
+                const response = await api('POST /api/settings/get', {});
+                const loaded = readSettings(response);
+                this.worldNames = response.world_names;
                 return { settings: settingsSchema.parse(loaded.settings), changed: loaded.changed };
             });
             const source = settings.oai_settings ?? settings;

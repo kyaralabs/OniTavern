@@ -1,14 +1,13 @@
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
-import type { ExtensionPrompts } from '#shared/chat-completion.js';
 import { prepareGeneration } from '#shared/generation.js';
 import { createGenerationParameters, default_settings } from '#shared/generation-parameters.js';
 import { substituteParams } from '#shared/macros/macro-system.js';
-import { extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
 import { regex_placement } from '#shared/regex.js';
-import { buildWorldInfoPrompt } from '#shared/world-info-prompt.js';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
+import { injections } from './injections.ts';
+import { scanLore, type Lore } from './lore.ts';
 import { fields, string, type Solo } from './solo.ts';
 
 const noop = () => {};
@@ -21,67 +20,6 @@ const toolManager = {
 };
 function unsupportedMedia(): never {
     throw new Error('Use the current interface for media.');
-}
-
-function injections({ metadata, card, note, power }: Solo, chat: ChatRows) {
-    const extensionPrompts: ExtensionPrompts = {};
-    const { IN_CHAT } = extension_prompt_types;
-    const depthPrompt = fields(card.data.extensions?.depth_prompt);
-    const role = depthPrompt.role === 'user' ? 1 : depthPrompt.role === 'assistant' ? 2 : Number(depthPrompt.role) || 0;
-    const persona = string(power.persona_description);
-    const position = power.persona_description_position;
-    function setExtensionPrompt(id: string, value: string, position: number, depth?: number, scan = false, role = 0) {
-        extensionPrompts[id] = { value, position, depth, scan, role };
-    }
-
-    return {
-        extensionPrompts,
-        setExtensionPrompt,
-        setDepthPrompts: (text: string) =>
-            setExtensionPrompt(inject_ids.DEPTH_PROMPT, text, IN_CHAT, Number(depthPrompt.depth ?? 4), false, role),
-        setFloatingPrompt() {
-            const interval = Number(metadata.note_interval ?? note.defaultInterval ?? 1);
-            if (interval <= 0 || chat.filter((m) => m.is_user).length % interval) return;
-            let text = string(metadata.note_prompt ?? note.default);
-            if (position === 2 && persona) text = persona + '\n' + text;
-            if (position === 3 && persona) text += '\n' + persona;
-            setExtensionPrompt(
-                '2_floating_prompt',
-                text,
-                Number(metadata.note_position ?? note.defaultPosition ?? IN_CHAT),
-                Number(metadata.note_depth ?? note.defaultDepth ?? 4),
-                false,
-                Number(metadata.note_role ?? note.defaultRole ?? 0),
-            );
-        },
-        addPersonaDescriptionExtensionPrompt() {
-            if (persona && position === 4) {
-                setExtensionPrompt(
-                    'PERSONA_DESCRIPTION',
-                    persona,
-                    IN_CHAT,
-                    Number(power.persona_description_depth ?? 2),
-                    true,
-                    Number(power.persona_description_role ?? 0),
-                );
-            }
-        },
-        async getExtensionPrompt(position: number, depth?: number, separator = '\n', role?: number, wrap = true) {
-            const text = Object.keys(extensionPrompts)
-                .sort()
-                .map((key) => extensionPrompts[key])
-                .filter(
-                    (p) =>
-                        p.value &&
-                        p.position === position &&
-                        (depth === undefined || p.depth === depth) &&
-                        (role === undefined || p.role === role),
-                )
-                .map((p) => p.value.trim())
-                .join(separator);
-            return substituteParams(text && wrap ? separator + text + separator : text);
-        },
-    };
 }
 
 function stoppingStrings(power: Solo['power']) {
@@ -97,10 +35,11 @@ function stoppingStrings(power: Solo['power']) {
     return [];
 }
 
-export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: string) {
+export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: string, lore: Lore) {
     const { name1, name2, settings, active, power, regex, metadata, userAvatar } = solo;
+    const prompts = injections(solo, chat);
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        beginMacros(solo, chat, file, 'generation');
+        beginMacros(solo, chat, file, 'generation', prompts.extensionPrompts);
     const { getRegexedString } = regex;
     const bias = substituteParams(string(power.user_prompt_bias));
     const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));
@@ -140,7 +79,6 @@ export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: 
     const promptManager = new CompletionPrompts(settings, active, (text, options) =>
         substituteParams(text ?? '', options),
     );
-    const prompts = injections(solo, chat);
     const reasoning = fields(power.reasoning);
     class PromptReasoning {
         count = 0;
@@ -185,8 +123,8 @@ export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: 
             getMaxPromptTokens: getInputBudget,
             generationInterceptors: () => [],
             onAbort: noop,
-            includeNames: false,
-            getWorldInfoPrompt: async () => buildWorldInfoPrompt([], 0),
+            includeNames: lore.includeNames,
+            getWorldInfoPrompt: scanLore(lore, solo, prompts, counter.getTokenCount),
             flushWIInjections: noop,
             stripExamples: Boolean(power.strip_examples),
             continuePostfix: settings.continue_postfix,

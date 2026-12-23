@@ -16,13 +16,13 @@ export const wi_anchor_position = {
     after: 1,
 };
 
-/** @type {(a: {order: number}, b: {order: number}) => number} */
-export const byWorldInfoOrder = (a, b) => b.order - a.order;
+/** @type {(a: {order?: number | string}, b: {order?: number | string}) => number} */
+export const byWorldInfoOrder = (a, b) => Number(b.order) - Number(a.order);
 
 /**
  * @typedef {object} ActivatedEntry
  * @property {number} [uid]
- * @property {number} order
+ * @property {number | string} [order]
  * @property {number} [position]
  * @property {string} content
  * @property {number} [depth]

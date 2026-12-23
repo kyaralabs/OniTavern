@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.ts';
-import { readChats, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.ts';
 
 test('a phone can start its first chat and keep it when starting another', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -20,6 +20,28 @@ test('a phone can start its first chat and keep it when starting another', async
     expect(page.url()).not.toBe(url);
     expect(chats()).toHaveLength(2);
     expect(chats()).toContainEqual(first);
+});
+
+test('a failed lorebook read keeps the draft until a retry sends Seraphina’s lore', async ({ page, server, mock }) => {
+    connectToMock(server, mock);
+    await page.goto('/next');
+    await page.getByRole('button', { name: 'Choose a character' }).click();
+    await page.getByRole('button', { name: 'Seraphina', exact: true }).click();
+    const composer = page.getByRole('textbox', { name: 'Message' });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const question = 'Can you tell me about the glade?';
+    await composer.fill(question);
+    const original = readChats(server, SERAPHINA.chatFolder);
+    await page.route('**/api/worldinfo/get', (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await send.click();
+    await expect(page.getByRole('alert')).toContainText('Could not read lorebook Eldoria');
+    await expect(composer).toHaveValue(question);
+    expect(mock.generations).toHaveLength(0);
+    expect(readChats(server, SERAPHINA.chatFolder)).toEqual(original);
+
+    await send.click();
+    await expect(page.getByRole('article')).toHaveCount(3);
+    expect(JSON.stringify(mock.generations[0].body?.messages)).toContain('This is my forest glade');
 });
 
 test('search, rename, export and delete act on the selected file and preserve the other chat', async ({
