@@ -1,12 +1,13 @@
-// Type-checks the tests and the test configs, which must have no errors.
-// The tests import browser modules, whose own errors are left to typecheck-browser.ts, and server modules,
-// which typecheck:server checks with its stricter settings: only errors in the tests themselves count here.
+// Each project owns its own files. The browser and server checks cover imported application modules.
 import { getTypeErrors } from './tsc-errors.ts';
 
-const OWN_FILES = /^(tests\/|playwright\.config\.ts|vitest\.config\.ts|vitest\.contract\.config\.ts)/;
-
-const { errors, failure } = getTypeErrors('tests/tsconfig.json');
-const ownErrors = errors.filter((line) => OWN_FILES.test(line));
+const strict = getTypeErrors('tests/tsconfig.json');
+const legacy = getTypeErrors('tests/jsconfig.json');
+const failure = strict.failure ?? legacy.failure;
+const ownErrors = [
+    ...strict.errors.filter((line) => /^(tests\/.*|playwright\.config|vitest(?:\.contract)?\.config)\.ts\(/.test(line)),
+    ...legacy.errors.filter((line) => /^tests\/.*\.js\(/.test(line)),
+];
 if (failure || ownErrors.length > 0) {
     console.error(failure ?? [...ownErrors, `Test type errors: ${ownErrors.length}.`].join('\n'));
     // Set the code instead of calling process.exit(), which can cut off output still being written to a pipe.

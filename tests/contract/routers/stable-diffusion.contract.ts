@@ -118,7 +118,7 @@ describe('image generation', () => {
             );
             await visitor.same(request, 200);
             const [, draw] = await servers.pair.sameOutbound<{ override_settings: typeof expected }>();
-            expect(draw.body.override_settings).toEqual(expected);
+            expect(draw.body?.override_settings).toEqual(expected);
         }
     });
 

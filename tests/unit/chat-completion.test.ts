@@ -1,13 +1,24 @@
 import { expect, test } from 'vitest';
-import { buildChatCompletion } from '#shared/chat-completion.js';
+import {
+    buildChatCompletion,
+    type ChatCompletionSettings,
+    type CompletionInputs,
+    type HistoryMessage,
+} from '#shared/chat-completion.js';
 import { formatChatExamples, formatChatHistory } from '#shared/chat-completion-history.js';
 import { IGNORE_SYMBOL } from '#shared/prompt-constants.js';
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
-import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
+import { CompletionPrompts, type Prompt, type PromptSettings } from '#shared/chat-completion-prompts.js';
+import type { TokenMessage } from '#shared/tokenizers.js';
 
-const system = (content, extra = {}) => ({ role: 'system', content, ...extra });
-const user = (content, extra = {}) => ({ role: 'user', content, ...extra });
-const assistant = (content, extra = {}) => ({ role: 'assistant', content, ...extra });
+type Extras = Omit<HistoryMessage, 'role' | 'content'> & Pick<TokenMessage, 'tool_calls'>;
+const system = <C extends string | object[]>(content: C, extra: Extras = {}) => ({ role: 'system', content, ...extra });
+const user = <C extends string | object[]>(content: C, extra: Extras = {}) => ({ role: 'user', content, ...extra });
+const assistant = <C extends string | undefined>(content: C, extra: Extras = {}) => ({
+    role: 'assistant',
+    content,
+    ...extra,
+});
 const main = system('Main');
 const start = system('Start');
 const hello = user('Hello');
@@ -27,8 +38,25 @@ function substituteParams(text = '', { original = '', lastChatMessage = '' } = {
         .replace('{{user}}', 'Ivy');
 }
 
+type Content = Parameters<typeof buildChatCompletion>[0];
+type BuildOptions = {
+    order?: string[];
+    disabled?: string[];
+    budget?: number;
+    content?: Partial<Omit<Content, 'messageExamples'>> & { messageExamples?: HistoryMessage[][] };
+    prompts?: Record<string, Partial<Prompt>>;
+    settings?: Partial<ChatCompletionSettings>;
+    power?: CompletionInputs['powerUser'];
+    group?: string | boolean;
+    dryRun?: boolean;
+    maxDepth?: number;
+    inject?: (depth: number, role: number) => string;
+    messageTokens?: CompletionInputs['messageTokens'];
+    onReady?: (chat: TokenMessage[]) => Promise<void>;
+};
+
 // By default each nonempty message costs one token, plus one token for the request.
-async function build(options) {
+async function build(options: BuildOptions) {
     const { order = ['main', 'dialogueExamples', 'chatHistory'], disabled = [], budget = 2000, content = {} } = options;
     const settings = {
         prompts: order.map((identifier) => ({
@@ -59,13 +87,22 @@ async function build(options) {
         inline_image_quality: 'low',
         ...options.settings,
     };
-    const calls = [];
-    let count;
-    const messageTokens = (message) => {
+    const calls: (
+        | 'ready'
+        | 'request'
+        | ['message', TokenMessage]
+        | ['extension', ...Parameters<CompletionInputs['getExtensionPrompt']>]
+        | ['render', number]
+    )[] = [];
+    let count: number | undefined;
+    const messageTokens = (message: TokenMessage) => {
         calls.push(['message', message]);
         return options.messageTokens?.(message) ?? 1;
     };
-    const promptParts = new WeakMap();
+    const promptParts = new WeakMap<object, { tokens: number; optional: boolean }>();
+    const unexpectedMedia = () => {
+        throw new Error('Inline media at low detail needs no media services');
+    };
     const messageTypes = createChatCompletionTypes({
         settings,
         messageTokens,
@@ -73,15 +110,14 @@ async function build(options) {
         getInputBudget: (response) => settings.openai_max_context - response,
         defaultImageQuality: 'auto',
         isDataURL: (url) => url.startsWith('data:'),
-        // Inline PNGs at low detail need no media services.
-        fetchMedia: undefined,
-        getBase64Async: undefined,
-        createThumbnail: undefined,
-        getImageSizeFromDataURL: undefined,
+        fetchMedia: unexpectedMedia,
+        getBase64Async: unexpectedMedia,
+        createThumbnail: unexpectedMedia,
+        getImageSizeFromDataURL: unexpectedMedia,
         getAudioDurationFromDataURL: async () => 1,
         getVideoDurationFromDataURL: async () => 1,
     });
-    const promptManager = new CompletionPrompts(settings, { id: 100001 }, substituteParams);
+    const promptManager = new CompletionPrompts(settings as PromptSettings, { id: 100001 }, substituteParams);
     // Construction splices and reverses the history in place.
     const input = {
         type: 'normal',
@@ -90,11 +126,12 @@ async function build(options) {
         ...content,
         messages: structuredClone(content.messages ?? [hello]),
     };
-    const [chat, counts] = await buildChatCompletion(input, options.dryRun ?? false, {
-        settings,
+    const [chat, counts] = await buildChatCompletion(input as Content, options.dryRun ?? false, {
+        settings: settings as ChatCompletionSettings,
         promptManager,
         messageTypes,
-        selectedGroup: options.group,
+        // The group fixtures pass a truthy flag in place of a group ID.
+        selectedGroup: options.group as CompletionInputs['selectedGroup'],
         powerUser: options.power ?? {},
         personaInPrompt: 0,
         substituteParams,
@@ -247,7 +284,7 @@ test('history fits at equality, drops only optional messages and reports a manda
     const content = { messages: history };
     const exact = await build({ budget: 6, content });
     expect(exact.chat).toStrictEqual([main, start, ...history.toReversed()]);
-    expect(exact.chat.map((message) => exact.promptParts.get(message).optional)).toEqual([
+    expect(exact.chat.map((message) => exact.promptParts.get(message)?.optional)).toEqual([
         false,
         false,
         true,
@@ -309,7 +346,10 @@ test('quiet generation appends an image after the text instruction', async () =>
 test('squashing a note with a quiet image merges the text and keeps the image', async () => {
     const { chat, promptParts } = await build({
         settings: { squash_system_messages: true },
-        messageTokens: ({ content }) => 1 + content.length,
+        messageTokens: ({ content }) => {
+            if (typeof content !== 'string' && !Array.isArray(content)) throw new Error('Expected message content');
+            return 1 + content.length;
+        },
         content: {
             type: 'quiet',
             quietPrompt: 'Describe',
@@ -318,11 +358,13 @@ test('squashing a note with a quiet image merges the text and keeps the image', 
         },
         inject: (depth, role) => (depth === 0 && role === 0 ? 'Note' : ''),
     });
-    expect(chat.at(-1)).toStrictEqual(
+    const last = chat.at(-1);
+    expect(last).toStrictEqual(
         system([{ type: 'text', text: 'Scene' }, imagePart, { type: 'text', text: 'Note\nDescribe' }, imagePart]),
     );
+    if (!last) throw new Error('Expected a squashed system message');
     const tokens = 1 + 'Scene\nNote\nDescribe'.length + 2 * 85;
-    expect(promptParts.get(chat.at(-1))).toEqual({ tokens, optional: false });
+    expect(promptParts.get(last)).toEqual({ tokens, optional: false });
 });
 
 test('inspection sees unsquashed sections and named examples stay separate', async () => {
@@ -362,6 +404,7 @@ test('group history keeps ignored slots and strips tool signatures only on a mod
     expect(messages[3]).toMatchObject({ content: 'Mira: First\nline', signature: 'thought' });
     expect(2 in messages).toBe(false);
     expect(messages[1]).toMatchObject({ signature: null, invocations: [invocation] });
+    if (!messages[0].invocations) throw new Error('Expected the tool call from the last message');
     expect(messages[0].invocations[0]).not.toHaveProperty('signature');
     expect(invocation.signature).toBe('token');
 });

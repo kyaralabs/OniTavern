@@ -100,13 +100,13 @@ describe('vector collections', () => {
         servers.pair.answerOutbound((_, reply) => void reply.end('{"embeddings":'));
         const { reference, candidate } = await visitor.send({ path: query, json: { ...json, searchText: 'ask' } });
         expect(reference.description.status).toBe(307);
-        expect(reference.description.headers.location).toEqual([query + '?regenerated=true']);
+        expect(reference.description.headers?.location).toEqual([query + '?regenerated=true']);
         expect(candidate.description.status).toBe(500);
-        expect(candidate.exchange.body.toString()).toBe('Internal Server Error');
+        expect(candidate.exchange.body?.toString()).toBe('Internal Server Error');
 
         const saved = await visitor.send({ path: list, json });
-        expect(saved.reference.description.body.json).toEqual([]);
-        expect(saved.candidate.description.body.json).toEqual([east.hash]);
+        expect(saved.reference.description.body?.json).toEqual([]);
+        expect(saved.candidate.description.body?.json).toEqual([east.hash]);
         // Remove the entry lost by the reference so the remaining files are compared as usual.
         await visitor.same({ path: remove, json: { ...json, hashes: [east.hash] } }, 200);
     });
@@ -158,8 +158,8 @@ describe('vector collections', () => {
         );
         await visitor.same({ path: insert, json: { ...json, items } }, 200);
         const calls = await servers.pair.sameOutbound<EmbedRequest>();
-        expect(calls.map((call) => call.body.input.length)).toEqual([10, 1]);
-        expect(calls[0].body.keep_alive).toBe(-1);
+        expect(calls.map((call) => call.body?.input.length)).toEqual([10, 1]);
+        expect(calls[0].body?.keep_alive).toBe(-1);
         servers.pair.answerOutbound(provider({ 'POST /api/embed': [503, {}] }));
         await visitor.same({ path: insert, json: { ...json, items: [north] } }, 500);
         expect((await visitor.same({ path: list, json }, 200)).json).toEqual(items.map((item) => item.hash));
@@ -195,8 +195,8 @@ describe('vector collections', () => {
             expect(finished.candidate.description.status).toBe(500);
         }
         const saved = await visitor.send({ path: list, json });
-        expect(saved.reference.description.body.json).toEqual([east.hash]);
-        expect(saved.candidate.description.body.json).toEqual(operation === 'insert' ? [north.hash, east.hash] : []);
+        expect(saved.reference.description.body?.json).toEqual([east.hash]);
+        expect(saved.candidate.description.body?.json).toEqual(operation === 'insert' ? [north.hash, east.hash] : []);
         // Remove just the entry that differs so the rest of the index is still compared on disk.
         const hashes = [operation === 'insert' ? north.hash : east.hash];
         await visitor.same({ path: remove, json: { ...json, hashes } }, 200);
@@ -263,8 +263,8 @@ describe('vector collections', () => {
         expect(purge.reference.description.status).toBe(200);
         expect(purge.candidate.description.status).toBe(400);
         const saved = await visitor.send({ path: list, json: keep });
-        expect(saved.reference.description.body.json).toEqual([]);
-        expect(saved.candidate.description.body.json).toEqual([east.hash]);
+        expect(saved.reference.description.body?.json).toEqual([]);
+        expect(saved.candidate.description.body?.json).toEqual([east.hash]);
         await visitor.same({ path: '/api/vector/purge-all', json: {} }, 200);
     });
 

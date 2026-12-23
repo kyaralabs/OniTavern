@@ -45,7 +45,7 @@ async function generate(options: object) {
 test('provider request bodies match the recorded browser requests after server conversion', async () => {
     const bodies = [];
     for (const source of Object.values(chat_completion_sources)) {
-        const request = requests[source];
+        const request = requests[source as keyof typeof requests];
         expect(request?.chat_completion_source).toBe(source);
         const { body } = await generate(request);
         // Keep the exact outgoing JSON, including field order and omissions.
@@ -183,7 +183,8 @@ test.each([
             { role: 'user', content: 'Hi' },
         ],
     });
-    const request = JSON.parse(body);
+    const request: { messages: { content: { cache_control?: unknown }[] }[]; cache_control?: unknown } =
+        JSON.parse(body);
     const marker = { type: 'ephemeral', ttl: '5m' };
     expect(request.messages.map((message) => message.content[0].cache_control)).toEqual([marker, marker]);
     expect(request.cache_control).toEqual(source === 'nanogpt' ? { enabled: true, ttl: '5m' } : undefined);

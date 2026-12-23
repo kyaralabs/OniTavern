@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.ts';
@@ -70,8 +71,6 @@ for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGol
         test('scripting with built-ins enabled and disabled', async ({ page, server, mock }) => {
             await page.route('**/api/sd/**', (route) => route.fulfill({ json: [] }));
 
-            /**
-             */
             async function launch(disabled: string[]) {
                 restoreGoldenData(server.dataRoot, mock.url, (s) => {
                     s.extension_settings.disabledExtensions = disabled;
@@ -100,7 +99,9 @@ for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGol
 
         test('card and group macros expand with the current speaker', async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, (s) => {
-                s.oai_settings.prompts.find((p) => p.identifier === 'main').content = '{{char}} speaks to {{notChar}}.';
+                const main = s.oai_settings.prompts.find((p) => p.identifier === 'main');
+                assert(main, 'Missing the main prompt in the golden preset');
+                main.content = '{{char}} speaks to {{notChar}}.';
             });
             await load(page);
             await openChat(page, { avatar: 'Mira.png', chat: null });
@@ -115,7 +116,7 @@ for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGol
             await sendMessage(page, 'Is the harbour open today?');
             await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(1);
             await waitForGroupIdle(page);
-            expect(mock.generations[0].body.messages[0].content).toBe('Bram speaks to Cora, Ivy.');
+            expect(mock.generations[0].body?.messages?.[0].content).toBe('Bram speaks to Cora, Ivy.');
         });
     });
 }

@@ -230,7 +230,7 @@ describe('a chat completion from a provider', () => {
         const candidate = await servers.pair.candidate.outbound.takeRequests<{ transforms: string[] }>();
         expect(reference).toHaveLength(1);
         expect(candidate[0].headers['x-openrouter-metadata']).toBe('enabled');
-        expect(candidate[0].body.transforms).toEqual(['middle-out']);
+        expect(candidate[0].body?.transforms).toEqual(['middle-out']);
         expect(candidate).toEqual([
             { ...reference[0], headers: { ...reference[0].headers, 'x-openrouter-metadata': 'enabled' } },
         ]);
@@ -255,7 +255,7 @@ describe('a chat completion from a provider', () => {
         reference.description.headers = { ...reference.description.headers, 'x-prompt-transformed': ['1'] };
         visitor.compare({ reference, candidate }, 200);
         expect(
-            (await servers.pair.sameOutbound<{ messages: typeof GENERATE.json.messages }>())[0].body.messages,
+            (await servers.pair.sameOutbound<{ messages: typeof GENERATE.json.messages }>())[0].body?.messages,
         ).toHaveLength(1);
     });
 

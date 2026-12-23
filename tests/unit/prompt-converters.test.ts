@@ -3,6 +3,9 @@ import * as mod from '../../src/prompt-converters.ts';
 
 type MultipartMessage = mod.Message<Exclude<mod.Message['content'], string>>;
 
+// Exercise the runtime fallback for JavaScript callers that pass null in place of a message list.
+const nullMessages = null as unknown as [];
+
 vi.mock('../../src/util.ts', () => ({
     getConfigValue: vi.fn((_key, defaultValue) => defaultValue),
     tryParse: (str: string) => {
@@ -298,7 +301,7 @@ describe('addReasoningContentToToolCalls', () => {
     });
 
     test('handles non-array input gracefully', () => {
-        expect(() => mod.addReasoningContentToToolCalls(null)).not.toThrow();
+        expect(() => mod.addReasoningContentToToolCalls(nullMessages)).not.toThrow();
         expect(() => mod.addReasoningContentToToolCalls('string')).not.toThrow();
     });
 });
@@ -336,7 +339,7 @@ describe('embedAudio', () => {
             },
         ];
         mod.embedAudio(messages);
-        expect(messages[0].content[0].input_audio.format).toBe('mp3');
+        expect(messages[0].content[0].input_audio?.format).toBe('mp3');
     });
 
     test('skips non-data-URL audio', () => {
@@ -388,7 +391,7 @@ describe('embedAudio', () => {
     });
 
     test('handles non-array input gracefully', () => {
-        expect(() => mod.embedAudio(null)).not.toThrow();
+        expect(() => mod.embedAudio(nullMessages)).not.toThrow();
         expect(() => mod.embedAudio('string')).not.toThrow();
     });
 
@@ -465,7 +468,7 @@ describe('convertAI21Messages', () => {
     const names = makeNames('Bot', 'User');
 
     test('returns empty array for non-array input', () => {
-        expect(mod.convertAI21Messages(null, names)).toEqual([]);
+        expect(mod.convertAI21Messages(nullMessages, names)).toEqual([]);
         expect(mod.convertAI21Messages('string', names)).toEqual([]);
     });
 
@@ -568,7 +571,7 @@ describe('convertXAIMessages', () => {
     const names = makeNames('Char', 'Player');
 
     test('returns empty array for non-array input', () => {
-        expect(mod.convertXAIMessages(null, names)).toEqual([]);
+        expect(mod.convertXAIMessages(nullMessages, names)).toEqual([]);
     });
 
     test('prepends char name to assistant messages', () => {
@@ -702,21 +705,21 @@ describe('postProcessPrompt', () => {
 
 describe('addOpenRouterSignatures', () => {
     test('handles non-array input gracefully', () => {
-        expect(() => mod.addOpenRouterSignatures(null, 'model')).not.toThrow();
+        expect(() => mod.addOpenRouterSignatures(nullMessages, 'model')).not.toThrow();
     });
 
     test('detects google model format', () => {
         const messages: mod.Message[] = [{ role: 'assistant', content: 'hi', signature: 'sig123' }];
         mod.addOpenRouterSignatures(messages, 'google/gemini-2.5-pro');
         expect(messages[0].reasoning_details).toBeDefined();
-        expect(messages[0].reasoning_details[0].format).toBe('google-gemini-v1');
+        expect(messages[0].reasoning_details?.[0].format).toBe('google-gemini-v1');
     });
 
     test('detects anthropic model format', () => {
         const messages: mod.Message[] = [{ role: 'assistant', content: 'hi', signature: 'sig123' }];
         mod.addOpenRouterSignatures(messages, 'anthropic/claude-sonnet-4');
         expect(messages[0].reasoning_details).toBeDefined();
-        expect(messages[0].reasoning_details[0].format).toBe('anthropic-claude-v1');
+        expect(messages[0].reasoning_details?.[0].format).toBe('anthropic-claude-v1');
     });
 
     test('removes signature property from messages', () => {
@@ -829,9 +832,9 @@ describe('convertClaudeMessages', () => {
         const result = mod.convertClaudeMessages(messages, '', false, false, names);
         const imagePart = result.messages[0].content.find((c) => c.type === 'image');
         expect(imagePart).toBeDefined();
-        expect(imagePart.source.type).toBe('base64');
-        expect(imagePart.source.media_type).toBe('image/png');
-        expect(imagePart.source.data).toBe('abc123');
+        expect(imagePart?.source?.type).toBe('base64');
+        expect(imagePart?.source?.media_type).toBe('image/png');
+        expect(imagePart?.source?.data).toBe('abc123');
     });
 
     test('moves images from assistant to next user message', () => {
@@ -901,8 +904,8 @@ describe('convertClaudeMessages', () => {
         const assistantContent = result.messages.find((m) => m.role === 'assistant')?.content;
         const toolUse = assistantContent?.find((c) => c.type === 'tool_use');
         expect(toolUse).toBeDefined();
-        expect(toolUse.name).toBe('search');
-        expect(toolUse.input).toEqual({ q: 'cats' });
+        expect(toolUse?.name).toBe('search');
+        expect(toolUse?.input).toEqual({ q: 'cats' });
     });
 
     test('converts tool messages to tool_result format', () => {
@@ -919,7 +922,7 @@ describe('convertClaudeMessages', () => {
         const userContent = result.messages.filter((m) => m.role === 'user').flatMap((m) => m.content);
         const toolResult = userContent.find((c) => c.type === 'tool_result');
         expect(toolResult).toBeDefined();
-        expect(toolResult.content).toBe('Found results');
+        expect(toolResult?.content).toBe('Found results');
     });
 
     test('replaces empty text content with zero-width space', () => {
@@ -1088,8 +1091,8 @@ describe('convertGooglePrompt', () => {
         const parts = result.contents[0].parts;
         const inlineData = parts.find((p) => p.inlineData);
         expect(inlineData).toBeDefined();
-        expect(inlineData.inlineData.mimeType).toBe('image/jpeg');
-        expect(inlineData.inlineData.data).toBe('/9j/abc');
+        expect(inlineData?.inlineData?.mimeType).toBe('image/jpeg');
+        expect(inlineData?.inlineData?.data).toBe('/9j/abc');
     });
 
     test('converts tool_calls to functionCall parts', () => {
@@ -1101,7 +1104,7 @@ describe('convertGooglePrompt', () => {
         const modelParts = result.contents.find((c) => c.role === 'model')?.parts;
         const funcCall = modelParts?.find((p) => p.functionCall);
         expect(funcCall).toBeDefined();
-        expect(funcCall.functionCall.name).toBe('search');
+        expect(funcCall?.functionCall?.name).toBe('search');
     });
 
     test('converts tool_call_id to functionResponse parts', () => {
@@ -1114,7 +1117,7 @@ describe('convertGooglePrompt', () => {
         const userParts = result.contents.filter((c) => c.role === 'user').flatMap((c) => c.parts);
         const funcResp = userParts.find((p) => p.functionResponse);
         expect(funcResp).toBeDefined();
-        expect(funcResp.functionResponse.name).toBe('search');
+        expect(funcResp?.functionResponse?.name).toBe('search');
     });
 
     test('prepends example names when useSysPrompt is true', () => {
@@ -1142,7 +1145,7 @@ describe('convertMistralMessages', () => {
     const names = makeNames('Bot', 'User');
 
     test('returns empty array for non-array input', () => {
-        expect(mod.convertMistralMessages(null, names)).toEqual([]);
+        expect(mod.convertMistralMessages(nullMessages, names)).toEqual([]);
     });
 
     test('prepends charName to example_assistant system messages', () => {
@@ -1177,6 +1180,7 @@ describe('convertMistralMessages', () => {
             { role: 'tool', content: 'result', tool_call_id: 'original-id' },
         ];
         const result = mod.convertMistralMessages(messages, names);
+        if (!result[0].tool_calls) throw new Error('Expected the assistant message to contain tool calls');
         // IDs should be hashed to 9-char hex
         expect(result[0].tool_calls[0].id).toMatch(/^[a-f0-9]{9}$/);
         expect(result[1].tool_call_id).toMatch(/^[a-f0-9]{9}$/);

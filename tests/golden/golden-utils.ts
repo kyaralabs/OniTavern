@@ -20,12 +20,18 @@ const mockConnection = (mockUrl: string) => ({
     stream_openai: false,
 });
 
+// The fixture starts with empty lists and null regex depths, which scenarios can populate.
 type Fixture = typeof import('../fixtures/golden-data/default-user/settings.json');
-export type GoldenSettings = Fixture & {
-    textgenerationwebui_settings: { koboldcpp_model: string };
-    oai_settings: Record<string, unknown>;
-    power_user: Record<string, unknown>;
-    extension_settings: { disabledExtensions: string[] };
+export type GoldenSettings = Pick<Fixture, 'main_api' | 'power_user'> & {
+    textgenerationwebui_settings: Fixture['textgenerationwebui_settings'] & { koboldcpp_model?: string };
+    oai_settings: Fixture['oai_settings'] & { unedited?: unknown };
+    extension_settings: Pick<Fixture['extension_settings'], 'memory' | 'note'> & {
+        disabledExtensions: string[];
+        regex: import('../../shared/engine/regex.js').RegexScript[];
+    };
+    world_info_settings: Omit<Fixture['world_info_settings'], 'world_info'> & {
+        world_info: { globalSelect: string[] };
+    };
 };
 
 const GOLDEN_USER = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
@@ -69,7 +75,7 @@ export function restoreGoldenData(
         }
     }
 
-    const settings = JSON.parse(fs.readFileSync(path.join(GOLDEN_USER, 'settings.json'), 'utf8'));
+    const settings: GoldenSettings = JSON.parse(fs.readFileSync(path.join(GOLDEN_USER, 'settings.json'), 'utf8'));
     // The golden settings select Text Completion, which OniTavern migrates on load. The prompt tests use the
     // Chat Completion settings directly, connected to the mock provider.
     settings.main_api = 'openai';

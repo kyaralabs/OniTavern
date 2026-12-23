@@ -18,8 +18,11 @@ export interface OutboundRequest<Body = unknown> {
     state: 'open' | 'answered' | 'dropped';
 }
 
+/** The mock only calls an answer after receiving the entire body. */
+type ReceivedRequest<Body> = OutboundRequest<Body> & { body: Body };
+
 export type OutboundAnswer<Body = unknown> = (
-    request: OutboundRequest<Body>,
+    request: ReceivedRequest<Body>,
     response: http.ServerResponse,
     mock: OutboundMock,
 ) => void | Promise<void>;
@@ -63,7 +66,7 @@ function describeBody(body: Buffer, type: string): unknown {
  * sends it every request it makes, whatever address the request was meant for.
  */
 export class OutboundMock {
-    #server: http.Server;
+    #server?: http.Server;
     /** The requests received, in the order in which they came */
     #requests: OutboundRequest[] = [];
     /** The process that made each, and its number */
@@ -76,14 +79,21 @@ export class OutboundMock {
     #countFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'contract-outbound-')), 'count');
     /** Called when a request comes, or when one gets its answer or is dropped */
     #watchers: (() => void)[] = [];
-    released: Promise<void>;
-    release: () => void;
+    #hold = Promise.withResolvers<void>();
+
+    get released() {
+        return this.#hold.promise;
+    }
+
+    release() {
+        this.#hold.resolve();
+    }
+
     /** What answers the requests. Until a test sets it, every request gets a 404. */
     answer: OutboundAnswer | null = null;
 
     async start() {
-        this.#hold();
-        this.#server = http.createServer((incoming, response) => {
+        const server = http.createServer((incoming, response) => {
             const headers = { ...incoming.headers };
             const url = String(headers['x-contract-target']);
             const [pid, number] = String(headers['x-contract-order']).split(' ');
@@ -107,17 +117,18 @@ export class OutboundMock {
             const chunks: Buffer[] = [];
             incoming.on('data', (chunk) => chunks.push(chunk));
             incoming.on('end', () => {
-                request.body = describeBody(Buffer.concat(chunks), type);
+                const received = Object.assign(request, { body: describeBody(Buffer.concat(chunks), type) });
                 this.#changed();
                 if (answer) {
-                    void answer(request, response, this);
+                    void answer(received, response, this);
                 } else {
                     response.writeHead(404, { 'content-type': 'application/json' });
                     response.end(JSON.stringify({ error: { message: 'The mock has no answer for this request.' } }));
                 }
             });
         });
-        await new Promise((resolve) => this.#server.listen(0, '127.0.0.1', () => resolve(undefined)));
+        this.#server = server;
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
     }
 
     #changed() {
@@ -138,14 +149,6 @@ export class OutboundMock {
     /** Resolves when the server has made a request */
     asked() {
         return this.#until(() => this.#requests.some((request) => 'body' in request), 10_000);
-    }
-
-    /**
-     * Makes `released` a promise that resolves when the test calls `release()`: for an answer that must wait for
-     * the test.
-     */
-    #hold() {
-        this.released = new Promise((resolve) => (this.release = resolve));
     }
 
     /**
@@ -184,13 +187,18 @@ export class OutboundMock {
         );
         // Whatever still waits for the test would wait for ever.
         this.release();
-        this.#hold();
+        this.#hold = Promise.withResolvers<void>();
         return requests;
+    }
+
+    get #serverOrThrow() {
+        if (!this.#server) throw new Error('The outbound mock has not started');
+        return this.#server;
     }
 
     /** Environment variables that make a server send its outbound requests here. */
     get env() {
-        const { port } = this.#server.address() as AddressInfo;
+        const { port } = this.#serverOrThrow.address() as AddressInfo;
         const preload = pathToFileURL(path.join(import.meta.dirname, 'outbound-preload.ts')).href;
         return {
             CONTRACT_OUTBOUND_MOCK: `http://127.0.0.1:${port}`,
@@ -200,8 +208,8 @@ export class OutboundMock {
     }
 
     async stop() {
-        this.#server.closeAllConnections();
-        await new Promise((resolve) => this.#server.close(() => resolve(undefined)));
+        this.#serverOrThrow.closeAllConnections();
+        await new Promise((resolve) => this.#serverOrThrow.close(() => resolve(undefined)));
         fs.rmSync(path.dirname(this.#countFile), { recursive: true, force: true });
     }
 }

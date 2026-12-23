@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Settings } from '../../shared/contracts/settings.ts';
 import { test, expect, openApp } from '../util/e2e-fixtures.ts';
 import { createDataRoot, startServer } from '../util/test-server.ts';
 
@@ -97,7 +98,7 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     server,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    server.changeSettings((settings) => {
+    server.changeSettings((settings: Settings) => {
         delete settings.oai_settings;
         delete settings.world_info_settings;
         Object.assign(settings, {
@@ -157,7 +158,7 @@ test('manual and automatic login return to the requested interface and extend th
         const params = new URLSearchParams({ source: 'openrouter', query });
         await expect(page).toHaveURL(server.url + '/next?' + params);
         await expect(page.getByRole('heading', { name: 'Welcome to the tavern' })).toBeVisible();
-        expect(await response.headerValue('set-cookie')).toBeTruthy();
+        expect(await response?.headerValue('set-cookie')).toBeTruthy();
         const head = await page.request.head(server.url + '/next');
         expect(head.headers()['set-cookie']).toBeUndefined();
     } finally {
@@ -189,7 +190,7 @@ test('a session lost while the preview was cached offers a reload and keeps unsa
 
 test('only hashed preview assets are immutable and missing chunks return 404', async ({ page, request }) => {
     await page.goto('/next');
-    const script = await page.locator('script[type="module"]').getAttribute('src');
+    const script = (await page.locator('script[type="module"]').getAttribute('src')) ?? '';
     expect(script).toMatch(/^\/_app\/ui\/assets\/.+\.js$/);
     for (const path of ['/next', script, '/_app/ui/manifest.webmanifest', '/_app/ui/icon-192.png']) {
         const response = await request.get(path, { headers: { 'accept-encoding': 'identity' } });

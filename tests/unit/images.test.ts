@@ -130,6 +130,7 @@ function pngWithProfile(png: Buffer, profile: Buffer): Buffer {
 /** The sRGB colour profile */
 async function srgbProfile(): Promise<Buffer> {
     const { icc } = await sharp(await picture().withIccProfile('srgb').png().toBuffer()).metadata();
+    if (!icc) throw new Error('Missing sRGB profile in the test PNG');
     return icc;
 }
 
@@ -520,6 +521,7 @@ describe('avatarToPng', () => {
         ])('drops one that %s, and stores the picture', async (_what, added, declared) => {
             const source = await picture().withIccProfile('p3').jpeg().toBuffer();
             const profile = (await sharp(source).metadata()).icc;
+            if (!profile) throw new Error('Missing P3 profile in the test JPEG');
             const changed = Buffer.concat([profile, Buffer.alloc(added)]);
             // A profile starts with its length.
             changed.writeUInt32BE(profile.length + declared, 0);

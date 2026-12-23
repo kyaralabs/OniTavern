@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { holdStream, readChats, replyInTurn, sendPiece } from '../journeys/journey-utils.ts';
 import { restoreGoldenData } from './golden-utils.ts';
@@ -19,7 +20,9 @@ const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
 function savedReply(server: WorkerServer) {
     const { header, messages } = readChats(server, 'Vela')[0];
     const { tainted, lastInContextMessageId } = header.chat_metadata;
-    const { mes, swipe_id, swipes, is_system, extra } = messages.at(-1);
+    const reply = messages.at(-1);
+    assert(reply, 'Expected a saved reply');
+    const { mes, swipe_id, swipes, is_system, extra } = reply;
     return {
         count: messages.length,
         tainted,

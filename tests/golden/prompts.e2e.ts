@@ -5,6 +5,7 @@
  *
  * See golden/README.md for how to update the shared snapshots.
  */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
@@ -214,10 +215,12 @@ test('a historical tool exchange stays intact on the only retry', async ({ page,
     await sendMessage(page, 'Has the tide turned?');
     await expect(errorNotice(page, 'Lower the context size')).toBeVisible();
     expect(mock.generations).toHaveLength(2);
-    const [first, second] = mock.generations.map((r) => r.body.messages);
+    const [first, second] = mock.generations.map((r) => r.body?.messages);
+    assert(first && second, 'Expected messages in both requests');
     expect(second.length).toBeLessThan(first.length);
     const call = second.findIndex((m) => m.tool_calls);
     expect(call).toBeGreaterThanOrEqual(0);
+    assert(second[call].tool_calls);
     expect(second[call + 1].tool_call_id).toBe(second[call].tool_calls[0].id);
     expect(second.at(-1)).toEqual(first.at(-1));
 });

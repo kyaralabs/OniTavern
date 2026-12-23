@@ -195,10 +195,11 @@ describe('public, private and administrator routes under /api/users', () => {
         await member.same({ path: reset, json: { password: 'wrong', code: '0000' } }, 400);
         await member.same({ path: reset, json: { password, code: '0000' } }, 400);
         for (const status of [204, 400]) {
-            await member.same(
-                (side) => ({ path: reset, json: { password, code: pattern.exec(side.server.readOutput())[1] } }),
-                status,
-            );
+            await member.same((side) => {
+                const match = pattern.exec(side.server.readOutput());
+                if (!match) throw new Error(`Missing reset code from the ${side.name} server`);
+                return { path: reset, json: { password, code: match[1] } };
+            }, status);
         }
         expect(fs.existsSync(path.join(folder, 'keep.txt'))).toBe(false);
         await member.same(me, 200);
@@ -229,6 +230,7 @@ describe('public, private and administrator routes under /api/users', () => {
                             Object.entries(unzipSync(body)).map(([name, bytes]) => [name, hash('sha256', bytes)]),
                         ),
                     settle(answer) {
+                        if (!answer.headers) throw new Error('Missing backup response headers');
                         const disposition = answer.headers['content-disposition'];
                         disposition[0] = disposition[0].replace(/\d{8}-\d{6}(?=\.zip"$)/, '<timestamp>');
                         return answer;

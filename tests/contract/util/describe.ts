@@ -2,13 +2,14 @@
  * Turns what a server answered into a value that can be compared with what the other server answered: the same
  * answer gives the same value on both, although their folders, ports, clocks and secrets differ.
  */
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
 
 import { readResponse, responses } from '../../../shared/contracts/responses.ts';
 import { normalizeVolatile } from '../../util/data-state.ts';
-import type { Exchange } from './http.ts';
+import type { Exchange, Failure } from './http.ts';
 
 /** What differs between the two servers without being a difference of behaviour. */
 interface SideFacts {
@@ -22,16 +23,20 @@ interface SideFacts {
 type DescribedText = string | { length: number; sha256: string };
 type DescribedBody<Json, Text> = ('' | Record<string, unknown>) & { json?: Json; text?: Text };
 
-export interface Description<Json = unknown, Text = DescribedText> {
+export interface ResponseDescription<Json = unknown, Text = DescribedText> {
     status?: number;
     statusText?: string;
     /** Values of each header, by its name in lower case. */
-    headers?: Record<string, string[]>;
-    body?: DescribedBody<Json, Text>;
-    failed?: string;
+    headers: Record<string, string[]>;
+    body: DescribedBody<Json, Text>;
+    failed?: never;
     crashed?: boolean;
     left?: boolean;
 }
+
+export type Description<Json = unknown, Text = DescribedText> =
+    | ResponseDescription<Json, Text>
+    | (Failure & { crashed?: boolean });
 
 export interface DescriptionOptions {
     candidate?: { method: string; path: string };
@@ -128,7 +133,7 @@ async function describeBody(
     body: Buffer,
     type: string,
     side: SideFacts,
-): Promise<{ body: Description['body']; masked: boolean }> {
+): Promise<{ body: ResponseDescription['body']; masked: boolean }> {
     if (body.length === 0) {
         return { body: '', masked: false };
     }
@@ -165,6 +170,7 @@ export async function describeExchange(
         return { failed: exchange.failed };
     }
 
+    assert.ok(exchange.headers);
     const headers: Record<string, string[]> = {};
     for (const [name, value] of exchange.headers) {
         (headers[name.toLowerCase()] ??= []).push(value);
@@ -178,6 +184,7 @@ export async function describeExchange(
         const route = method + ' ' + path.split('?')[0].toLowerCase().replace(/\/$/, '');
         if (Object.hasOwn(responses, route)) {
             try {
+                assert.ok(exchange.status !== undefined);
                 readResponse(route as keyof typeof responses, exchange.status, type, decoded.toString());
             } catch (cause) {
                 throw new Error(`${route} returned an invalid HTTP ${exchange.status} response`, { cause });
@@ -199,6 +206,7 @@ export async function describeExchange(
                 case 'set-cookie':
                     // Node caches Date and can still send the previous second. Both servers run on this
                     // machine, so use the client's clock when the headers arrived, before reading the body.
+                    assert.ok(exchange.headersReceivedAt !== undefined);
                     return describeCookie(value, exchange.headersReceivedAt);
                 case 'etag':
                     if (FILE_ETAG.test(value)) return value.replace(FILE_ETAG, 'W/"$1-<time>"');

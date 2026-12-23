@@ -11,7 +11,14 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
 import { GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
+import type { Exchange } from './util/http.ts';
 import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
+
+function responseHeader(exchange: Exchange, header: string) {
+    const field = exchange.headers?.find(([key]) => key === header);
+    if (!field) throw new Error(`Missing response header ${header}`);
+    return field[1];
+}
 
 /** Sends a request written by hand, for what `node:http` does not let a client send. */
 function firstLineOf(url: string, request: string): Promise<string> {
@@ -48,7 +55,7 @@ describe('the default config, on the golden data', () => {
             const visitor = servers.visitor();
             const first = await visitor.send({ path: '/' });
             const header = (name: 'reference' | 'candidate', header: string) =>
-                first[name].exchange.headers.find(([key]) => key === header)[1];
+                responseHeader(first[name].exchange, header);
 
             await visitor.same((side) => ({ path: '/', headers: { 'if-none-match': header(side.name, 'ETag') } }), 304);
             const byDate = await visitor.send({
@@ -118,8 +125,7 @@ describe('the default config, on the golden data', () => {
                 const first = await visitor.send({ path: '/lib.js', headers: { 'accept-encoding': encoding } });
                 visitor.compare(first, 200);
 
-                const etag = (name: 'reference' | 'candidate') =>
-                    first[name].exchange.headers.find(([key]) => key === 'ETag')[1];
+                const etag = (name: 'reference' | 'candidate') => responseHeader(first[name].exchange, 'ETag');
                 await visitor.same(
                     (side) => ({
                         path: '/lib.js',
@@ -585,8 +591,7 @@ describe('the default config, on the golden data', () => {
             const visitor = await servers.open();
             await visitor.same({ path: '/characters/Mira.png', headers: { range: 'bytes=0-15' } }, 206);
             const first = await visitor.send({ path: '/characters/Mira.png' });
-            const etag = (name: 'reference' | 'candidate') =>
-                first[name].exchange.headers.find(([key]) => key === 'ETag')[1];
+            const etag = (name: 'reference' | 'candidate') => responseHeader(first[name].exchange, 'ETag');
             await visitor.same(
                 (side) => ({ path: '/characters/Mira.png', headers: { 'if-none-match': etag(side.name) } }),
                 304,

@@ -219,7 +219,7 @@ describe('OpenRouter: models, credits and pictures', () => {
         // The shape that is asked for, a type that has no extension, and pictures that cannot be read.
         await visitor.same({ path: route, json: { model: 'a/paint', prompt: 'A cat', aspect_ratio: '16:9' } }, 200);
         const [wide] = await servers.pair.sameOutbound<{ image_config: { aspect_ratio: string } }>();
-        expect(wide.body.image_config).toEqual({ aspect_ratio: '16:9' });
+        expect(wide.body?.image_config).toEqual({ aspect_ratio: '16:9' });
         answerWith('data:image/x-unknown;base64,AAAA');
         expect((await visitor.same({ path: route, json: { model: 'a/paint', prompt: 'A cat' } }, 200)).json).toEqual({
             format: 'png',

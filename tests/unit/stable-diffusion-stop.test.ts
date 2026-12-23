@@ -165,6 +165,7 @@ describe('image generation with a local server', () => {
         };
         await visit('/api/sd/generate');
         await stillAnswers();
+        if (!options) throw new Error('The image host did not receive the options request');
         json(options, {});
         await once(options, 'finish');
 
