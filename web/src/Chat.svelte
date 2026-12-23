@@ -1,4 +1,5 @@
 <script lang="ts">
+    import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
     import ArrowRight from '@lucide/svelte/icons/arrow-right';
     import ChevronLeft from '@lucide/svelte/icons/chevron-left';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -29,6 +30,7 @@
         connection: Connection;
         handoff: (event: MouseEvent) => void;
     } = $props();
+    const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
     let picker = $state<AttachmentPicker>();
     let checking = $state(false);
@@ -95,6 +97,19 @@
 
     onDestroy(() => chat.controller?.abort());
 </script>
+
+{#if parent && target.avatar}
+    <button
+        class="flex min-h-11 items-center gap-2 border-b border-edge px-4 text-sm text-soft hover:text-accent"
+        disabled={blocked}
+        aria-label="Back to parent"
+        title={parent}
+        onclick={() => chat.openLinked(target.avatar!, parent)}
+    >
+        <CornerLeftUp size={16} /><span class="shrink-0">Back to parent</span>
+        <span class="truncate font-medium text-ink">{parent}</span>
+    </button>
+{/if}
 
 <MessageList
     bind:this={list}

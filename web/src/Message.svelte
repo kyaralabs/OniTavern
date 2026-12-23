@@ -53,7 +53,14 @@
         {/if}
         {#if row?.is_system}<span class="text-xs text-soft">Hidden from prompt</span>{/if}
         {#if row && chat.metadata && target.avatar}
-            <MessageActions {chat} {connection} {index} avatar={target.avatar} hidden={!!row.is_system} />
+            <MessageActions
+                {chat}
+                {connection}
+                {index}
+                avatar={target.avatar}
+                extra={row.extra}
+                hidden={!!row.is_system}
+            />
         {/if}
     </div>
     <div class="col-span-2 min-w-0 sm:col-start-2">

@@ -45,6 +45,7 @@ const recentChat = z.looseObject({
     mes: z.catch(z.string(), ''),
     last_mes: z.catch(timestamp, ''),
 });
+const chatList = z.object({ status: z.literal(200), body: z.array(recentChat) });
 const chatMatch = z.object({
     file_name: z.string(),
     file_size: z.string(),
@@ -164,7 +165,9 @@ export const responses = {
         status: z.literal(200),
         body: z.union([z.literal('OK'), bulkUpdate]),
     }),
-    'POST /api/chats/recent': z.object({ status: z.literal(200), body: z.array(recentChat) }),
+    'POST /api/backups/chat/get': chatList,
+    'POST /api/backups/chat/download': z.object({ status: z.literal(200), body: z.string() }),
+    'POST /api/chats/recent': chatList,
     'POST /api/chats/search': z.object({ status: z.literal(200), body: z.array(chatMatch) }),
     'POST /api/chats/rename': z.object({
         status: z.literal(200),

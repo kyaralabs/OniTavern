@@ -181,6 +181,13 @@ describe('the default config, on the golden data', () => {
             const image = fs.readFileSync(`${GOLDEN}/user/images/Mira/sketch.png`, 'base64');
             request.json = { image, format: 'png', ch_name: 'Vela' };
         }
+        if (route === 'POST /api/backups/chat/get' || route === 'POST /api/backups/chat/download') {
+            const name = 'chat_preview.jsonl';
+            servers.pair.eachSide(({ userDirectory }) => {
+                fs.copyFileSync(`${GOLDEN}/chats/Mira/Mira - long logbook.jsonl`, `${userDirectory}/backups/${name}`);
+            });
+            if (route === 'POST /api/backups/chat/download') request.json = { name };
+        }
         if (route === 'POST /api/chats/recent') request.json = { max: 10 };
         if (route === 'POST /api/chats/search') request.json = { avatar_url: 'Mira.png', query: 'storm gulls' };
         if (route === 'POST /api/chats/export') {

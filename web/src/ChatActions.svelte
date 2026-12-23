@@ -1,6 +1,7 @@
 <script lang="ts">
     import Download from '@lucide/svelte/icons/download';
     import FileText from '@lucide/svelte/icons/file-text';
+    import History from '@lucide/svelte/icons/history';
     import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -8,26 +9,30 @@
     import { Dialog } from 'bits-ui';
     import { tick } from 'svelte';
     import { toast } from 'svelte-sonner';
+    import ChatBackups from './ChatBackups.svelte';
+    import { saveCopy, type readBackup } from './chat-copies.ts';
     import { api } from './api.ts';
     import { exportChat, rememberChat, validTitle } from './chat-files.ts';
-    import { hasUnsavedChats } from './chat-session.svelte.ts';
+    import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
     import { ownerName, type Target } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
 
     let {
         connection,
         current,
+        session,
         busy = $bindable(),
         changed,
     }: {
         connection: Connection;
         current?: Target;
+        session?: Promise<ChatSession>;
         busy: boolean;
         changed: (next: Target | undefined, previous?: Target) => void;
     } = $props();
 
     let selected = $state.raw<Target>();
-    let action = $state<'options' | 'rename' | 'delete'>('options');
+    let action = $state<'options' | 'rename' | 'delete' | 'restore'>('options');
     let title = $state('');
     let field = $state<HTMLInputElement>();
     let error = $state('');
@@ -38,6 +43,27 @@
         selected = chat;
         action = 'options';
         title = chat.file;
+    }
+
+    export function showBackups(avatar: string) {
+        if (busy) return;
+        error = '';
+        selected = { avatar, file: '' };
+        action = 'restore';
+    }
+
+    function restore(avatar: string, copy: ReturnType<typeof readBackup>) {
+        const from = location.href;
+        void run(async () => {
+            const file = await saveCopy(avatar, copy, 'Restored');
+            const active = await session?.catch(() => undefined);
+            if (location.href !== from || active?.draft || active?.files.length) {
+                toast.success('Restored ' + file + '. Open it from the chat list.');
+                return;
+            }
+            changed({ avatar, file });
+            await rememberChat(avatar, file);
+        }, 'Could not confirm the restore. Check the chat list before trying again.');
     }
 
     async function run(task: () => Promise<void>, failure: string) {
@@ -106,24 +132,42 @@
     <Dialog.Portal>
         <Dialog.Overlay class="fixed inset-0 z-10 bg-black/55" />
         <Dialog.Content
-            class="fixed top-1/2 left-1/2 z-10 max-h-[90dvh] w-[min(24rem,92vw)] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md"
+            class={[
+                'fixed top-1/2 left-1/2 z-10 max-h-[90dvh] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md',
+                action === 'restore' ? 'w-[min(30rem,92vw)]' : 'w-[min(24rem,92vw)]',
+            ]}
         >
             {#if selected}
                 {const chat = $derived(selected)}
                 {const name = $derived(ownerName(chat.avatar, chat.group))}
                 <div class="flex items-center justify-between gap-2">
                     <Dialog.Title class="font-semibold">
-                        {action === 'delete' ? 'Delete chat?' : action === 'rename' ? 'Rename chat' : 'Chat options'}
+                        {action === 'delete'
+                            ? 'Delete chat?'
+                            : action === 'rename'
+                              ? 'Rename chat'
+                              : action === 'restore'
+                                ? 'Restore backup'
+                                : 'Chat options'}
                     </Dialog.Title>
                     <Dialog.Close disabled={busy} class="drawer-action -my-2 -mr-2" aria-label="Close">
                         <X size={18} />
                     </Dialog.Close>
                 </div>
-                <Dialog.Description class="mt-2 text-sm wrap-anywhere text-soft">{chat.file}</Dialog.Description>
-                {#if hasUnsavedChats(chat)}
+                <Dialog.Description class="mt-2 text-sm wrap-anywhere text-soft">
+                    {#if action === 'restore'}
+                        Choose from all backups. This creates a new chat with
+                        <strong class="text-ink">{name}</strong> and keeps your existing chats.
+                    {:else}
+                        {chat.file}
+                    {/if}
+                </Dialog.Description>
+                {#if hasUnsavedChats(chat) || (action === 'restore' && current && hasUnsavedChats(current))}
                     <p role="status" class="mt-4">
                         Stop the reply and finish saving before changing or exporting this chat.
                     </p>
+                {:else if action === 'restore' && chat.avatar}
+                    <ChatBackups {busy} restore={(copy) => restore(chat.avatar!, copy)} />
                 {:else if action === 'options'}
                     <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
                         {#if chat.avatar}
@@ -154,6 +198,9 @@
                             <FileText size={18} /> Export text
                         </button>
                         {#if chat.avatar}
+                            <button class="chat-option" onclick={() => showBackups(chat.avatar!)}>
+                                <History size={18} /> Restore backup
+                            </button>
                             <button class="chat-option" onclick={() => (action = 'delete')}>
                                 <Trash2 size={18} /> Delete chat
                             </button>

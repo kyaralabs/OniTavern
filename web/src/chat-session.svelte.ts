@@ -5,10 +5,12 @@ import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { messageAttachments } from './attachments.ts';
 import { api, postChat, readChat } from './api.ts';
-import { newIntegrity, ownerName, type ChatRows, type Target } from './chat.ts';
+import { saveCopy } from './chat-copies.ts';
+import { rememberChat, searchChats } from './chat-files.ts';
+import { chatLink, newIntegrity, ownerName, type ChatRows, type Target } from './chat.ts';
 import type { PreparedChat } from './generation.ts';
 import type { GenerationType } from './solo-prompt.ts';
-import { selectSwipe, syncSwipe } from './swipes.ts';
+import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
@@ -124,6 +126,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
             if (!response?.ok) throw new Error('Keep this tab open and retry.');
         },
         greeting,
+        parsed,
     );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
     return session;
@@ -160,6 +163,7 @@ export class ChatSession {
         readonly metadata?: Record<string, unknown>,
         private readonly write?: () => Promise<void>,
         private readonly greeting?: (row: ChatRows[number]) => Promise<ChatRows[number]>,
+        private readonly header?: ChatRows[number],
     ) {
         this.visible = $state([...messages]);
         this.unsupportedMessages = $state(messages.some(unsupported));
@@ -229,6 +233,76 @@ export class ChatSession {
             this.unsupportedMessages = this.messages.some(unsupported);
             await write();
         });
+    }
+
+    async fork(avatar: string, index: number, checkpoint?: string) {
+        const header = this.header;
+        if (!header || this.pending || this.saveError) return;
+        const branch = checkpoint === undefined;
+        const from = location.href;
+        let failure = '';
+        let file = '';
+        this.error = '';
+        this.track(async (write) => {
+            const row = this.messages[index];
+            try {
+                file = await saveCopy(
+                    avatar,
+                    { header, messages: this.messages.slice(0, index + 1) },
+                    branch ? 'Branch' : 'Checkpoint',
+                    this.file,
+                    checkpoint,
+                );
+            } catch (error) {
+                // A failed copy has not dirtied the parent. Don't offer to retry its save.
+                failure = error instanceof Error ? error.message : 'Could not copy this chat.';
+                return;
+            }
+            // The row and its active swipe can have distinct timestamps and extra fields.
+            const linked = (item: ChatRows[number]) => {
+                const extra = item.extra as Record<string, unknown> | undefined;
+                return branch
+                    ? { ...extra, branches: [...(Array.isArray(extra?.branches) ? extra.branches : []), file] }
+                    : { ...extra, bookmark_link: file };
+            };
+            const updated: ChatRows[number] = { ...row, extra: linked(row) };
+            const id = swipeIndex(row);
+            if (Array.isArray(row.swipe_info) && row.swipe_info[id]) {
+                const info: ChatRows = [...row.swipe_info];
+                info[id] = { ...info[id], extra: linked(info[id]) };
+                updated.swipe_info = info;
+            }
+            this.messages[index] = updated;
+            this.visible[index].extra = linked(this.visible[index]);
+            await write();
+        });
+        await this.pending;
+        if (failure) return failure;
+        if (this.saveError) this.saveError += ' The copy was created. Retry to save its link.';
+        else if (branch && from === location.href) await this.openLinked(avatar, file, true);
+        else toast.success('Created ' + file);
+    }
+
+    async openLinked(avatar: string, file: string, created = false) {
+        const from = location.href;
+        if (!created) {
+            try {
+                if (!(await searchChats(avatar, '')).some((item) => item.file === file)) {
+                    toast.warning('Linked chat unavailable. It may have been renamed or deleted.');
+                    return;
+                }
+            } catch {
+                toast.error('Could not load the chat list.');
+                return;
+            }
+        }
+        if (from !== location.href || this.pending || this.saveError) return;
+        if (this.draft || this.files.length) {
+            toast.info((created ? 'Branch saved. ' : '') + 'Send or clear the draft before switching chats.');
+            return;
+        }
+        location.hash = chatLink({ avatar, file });
+        if (created) await rememberChat(avatar, file);
     }
 
     switchSwipe(id: number) {

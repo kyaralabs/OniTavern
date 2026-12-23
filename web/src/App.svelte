@@ -148,7 +148,12 @@
             {/if}
         {/snippet}
         {#if actions}
-            <CharacterLibrary current={target?.avatar} openChat={actions.openChat} {busy} />
+            <CharacterLibrary
+                current={target?.avatar}
+                openChat={actions.openChat}
+                showBackups={actions.showBackups}
+                {busy}
+            />
         {/if}
     </Drawer>
 {/snippet}
@@ -378,5 +383,5 @@
     {/if}
 </div>
 
-<ChatActions bind:this={actions} {connection} current={target} bind:busy {changed} />
+<ChatActions bind:this={actions} {connection} current={target} session={chat} bind:busy {changed} />
 <Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />
