@@ -1,11 +1,19 @@
 <script lang="ts">
     import ArrowRight from '@lucide/svelte/icons/arrow-right';
+    import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Plus from '@lucide/svelte/icons/plus';
     import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
     import Square from '@lucide/svelte/icons/square';
     import { getAbortSignal, onDestroy } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Target } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
+    import { chatRow } from '../../shared/contracts/responses.ts';
+    import type { PreparedChat } from './generation.ts';
+    import type { GenerationType } from './solo-prompt.ts';
+    import { swipeIndex } from './swipes.ts';
+    import ReplyActions from './ReplyActions.svelte';
     import MessageList from './MessageList.svelte';
 
     let {
@@ -20,11 +28,50 @@
         handoff: (event: MouseEvent) => void;
     } = $props();
     let list: MessageList;
+    const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
+    const count = $derived(Array.isArray(last?.swipes) ? last.swipes.length : 0);
+    const current = $derived(last ? swipeIndex(last) : 0);
+    const blocked = $derived(!!chat.pending || !!chat.saveError);
+    const swipeable = $derived(
+        chat.metadata &&
+            last &&
+            !last.is_user &&
+            !last.extra?.isSmallSys &&
+            last.extra?.swipeable !== false &&
+            connection.settings?.swipes !== false,
+    );
+    const browse = $derived(swipeable && count > 1 && !blocked);
+
+    function step(direction: number) {
+        if (browse) chat.switchSwipe((current + count + direction) % count);
+    }
+
+    const continueOnSend = $derived(
+        !chat.draft &&
+            !!last &&
+            !last.is_user &&
+            !last.is_system &&
+            !!connection.settings?.power_user?.continue_on_send,
+    );
+    const replace = $derived.by(() => {
+        if (last?.is_system) return;
+        if (!last || last.is_user) return 'Get a reply';
+        return count > 1 ? 'Replace the reply and all swipes' : 'Replace the last reply';
+    });
+
+    function generate(prepared: PreparedChat | string, type: GenerationType) {
+        if (blocked || typeof prepared === 'string') return;
+        list.latest();
+        chat.generate(prepared, type);
+    }
+
     const available = $derived.by(() => {
         if (target.group) return 'Group chats are read-only here.';
         const { avatar, file } = target;
         const { metadata, messages } = chat;
         if (!avatar || !metadata) return 'This chat is read-only here.';
+        if (chat.unsupportedMessages)
+            return 'Use the current interface for chats with attachments, summaries or tool calls.';
         if (connection.stale) return 'Settings changed in another tab. Reload settings in API connections.';
         if (connection.loading) return 'Loading settings…';
         const settings = connection.settings;
@@ -42,7 +89,60 @@
     onDestroy(() => chat.controller?.abort());
 </script>
 
-<MessageList bind:this={list} messages={chat.visible} {target} userAvatar={connection.userAvatar} />
+<MessageList
+    bind:this={list}
+    messages={chat.visible}
+    {target}
+    userAvatar={connection.userAvatar}
+    swipe={browse && connection.settings?.power_user?.gestures !== false ? step : undefined}
+>
+    {#if swipeable && last}
+        {#await available then prepared}
+            {const canAdd = $derived(
+                typeof prepared !== 'string' &&
+                    !last.is_system &&
+                    (chat.visible.length > 1 || chat.metadata?.tainted) &&
+                    !['none', 'loop', 'pristine_greeting'].includes(String(last.extra?.overswipe_behavior)),
+            )}
+            {#if count > 1 || canAdd}
+                <div
+                    class="flex items-center justify-end gap-1 bg-(--SmartThemeBotMesBlurTintColor) px-3 pb-2 text-[13px] text-soft sm:px-5"
+                >
+                    {#if count > 1}
+                        <button
+                            class="drawer-action"
+                            disabled={blocked}
+                            aria-label="Previous swipe"
+                            title="Previous swipe"
+                            onclick={() => step(-1)}
+                        >
+                            <ChevronLeft size={17} />
+                        </button>
+                        <span class="tabular-nums" aria-live="polite">{current + 1} / {count}</span>
+                        <button
+                            class="drawer-action"
+                            disabled={blocked}
+                            aria-label="Next swipe"
+                            title="Next swipe"
+                            onclick={() => step(1)}
+                        >
+                            <ChevronRight size={17} />
+                        </button>
+                    {/if}
+                    {#if canAdd}
+                        <button
+                            class="flex min-h-11 items-center gap-1 rounded-lg px-2 hover:bg-ink/8 hover:text-ink sm:min-h-8"
+                            disabled={blocked}
+                            onclick={() => generate(prepared, 'swipe')}
+                        >
+                            <Plus size={15} /> New swipe
+                        </button>
+                    {/if}
+                </div>
+            {/if}
+        {/await}
+    {/if}
+</MessageList>
 
 <footer
     class="max-h-[55dvh] shrink-0 overflow-y-auto border-t border-edge bg-glass px-2.5 pb-3 text-[13px] sm:px-4 sm:pb-3.5"
@@ -80,14 +180,18 @@
                 class="flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5"
                 onsubmit={(event) => {
                     event.preventDefault();
-                    if (chat.pending || chat.saveError || typeof prepared === 'string' || !chat.draft.trim()) return;
-                    const text = chat.draft;
-                    chat.draft = '';
-                    list.latest();
-                    chat.send(prepared, text);
+                    if (continueOnSend || chat.draft.trim()) generate(prepared, continueOnSend ? 'continue' : 'normal');
                 }}
             >
+                <ReplyActions
+                    disabled={blocked || typeof prepared === 'string'}
+                    hasDraft={!!chat.draft}
+                    canContinue={!last?.is_system && (!!last || !!chat.draft.trim())}
+                    {replace}
+                    generate={(type) => generate(prepared, type)}
+                />
                 <textarea
+                    readonly={chat.writingDraft}
                     class="max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75"
                     aria-label="Message"
                     placeholder={'Message ' + chat.name + '…'}
@@ -95,6 +199,17 @@
                     enterkeyhint="send"
                     bind:value={chat.draft}
                     onkeydown={(event) => {
+                        if (
+                            browse &&
+                            !chat.draft &&
+                            !event.isComposing &&
+                            !event.altKey &&
+                            !event.metaKey &&
+                            !event.ctrlKey
+                        ) {
+                            if (event.key === 'ArrowLeft') step(-1);
+                            if (event.key === 'ArrowRight') step(1);
+                        }
                         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                             event.preventDefault();
                             event.currentTarget.form?.requestSubmit();
@@ -115,9 +230,9 @@
                     <button
                         class="primary size-11 shrink-0 px-0 sm:size-[38px] sm:min-h-0"
                         type="submit"
-                        aria-label="Send"
-                        title="Send"
-                        disabled={!!chat.pending || !!chat.saveError || !chat.draft.trim()}
+                        aria-label={continueOnSend ? 'Continue' : 'Send'}
+                        title={continueOnSend ? 'Continue' : 'Send'}
+                        disabled={blocked || (!chat.draft.trim() && !continueOnSend)}
                     >
                         <SendHorizontal size={21} />
                     </button>

@@ -6,7 +6,7 @@ The tests run in the `golden` Playwright project. Each worker starts its own ser
 
 The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
-The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. It reopens saved chats for `macros-in-prompts` and `history-trimmed-to-context`. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
+The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. It reopens saved chats for `macros-in-prompts`, `history-trimmed-to-context`, `continue-edited-reply`, `continue-with-prefill` and `impersonate`. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
 
 ## Scenarios
 
@@ -30,7 +30,7 @@ The production build at `/next` uses the same recordings. Through the character 
 
 ## Generation actions and hooks
 
-`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
+`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. Until the preview has an editor, its tests load the edit from the chat file. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
 
 `generation-hooks.json` follows a quiet request through the ordered interceptors, Author's Note, World Info, persona, asynchronous filters and both mutable prompt events. It records when the context marker changes. `generation-preview.json` covers immediate and deferred cancellation, then a dry run with attachment titles that leaves the marker alone.
 

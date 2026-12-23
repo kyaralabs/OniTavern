@@ -35,31 +35,60 @@ function stoppingStrings(power: Solo['power']) {
     return [];
 }
 
-export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: string, lore: Lore) {
+export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate';
+
+function previousBias(chat: ChatRows, type: GenerationType) {
+    if (type !== 'swipe' && type !== 'regenerate') return '';
+    // A pending swipe is still visible to macros, but not part of the prompt.
+    for (let i = chat.length - (type === 'swipe' ? 2 : 1); i >= 0; i--) {
+        const row = chat[i];
+        const extra = fields(row.extra);
+        if (row.is_user || row.is_system || extra.type === 'narrator') {
+            const bias = string(extra.bias);
+            return bias.trim() ? bias : '';
+        }
+    }
+    return '';
+}
+
+export async function buildTurn(
+    solo: Solo,
+    chat: ChatRows,
+    file: string,
+    text: string,
+    lore: Lore,
+    type: GenerationType,
+    draft = '',
+) {
     const { name1, name2, settings, active, power, regex, metadata, userAvatar } = solo;
     const prompts = injections(solo, chat);
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        beginMacros(solo, chat, file, 'generation', prompts.extensionPrompts);
+        beginMacros(solo, chat, file, type, prompts.extensionPrompts, draft);
     const { getRegexedString } = regex;
-    const bias = substituteParams(string(power.user_prompt_bias));
-    const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));
-    const user = {
-        name: name1,
-        is_user: true,
-        is_system: false,
-        send_date: new Date().toISOString(),
-        mes,
-        extra: {
-            isSmallSys: false,
-            token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
-        },
-        force_avatar:
-            userAvatar in fields(power.personas)
-                ? '/thumbnail?type=persona&file=' + encodeURIComponent(userAvatar)
-                : undefined,
-    };
-    chat.push(user);
     metadata.tainted = true;
+    const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
+    const source = previousBias(chat, type) || userBias;
+    const promptBias = substituteParams(source);
+    let user: ChatRows[number] | undefined;
+    if (text) {
+        const mes = substituteParams(getRegexedString(text, regex_placement.USER_INPUT));
+        user = {
+            name: name1,
+            is_user: true,
+            is_system: false,
+            send_date: new Date().toISOString(),
+            mes,
+            extra: {
+                isSmallSys: false,
+                token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
+            },
+            force_avatar:
+                userAvatar in fields(power.personas)
+                    ? '/thumbnail?type=persona&file=' + encodeURIComponent(userAvatar)
+                    : undefined,
+        };
+        chat.push(user);
+    }
 
     const promptParts = new WeakMap<object, { tokens: number; optional: boolean }>();
     const messageTypes = createChatCompletionTypes({
@@ -85,22 +114,19 @@ export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: 
         isLimitReached() {
             return !reasoning.add_to_prompts || this.count >= Number(reasoning.max_additions ?? 1);
         }
-        addToMessage(content: string, thought: string) {
-            if (this.isLimitReached() || !thought || thought === '\u200B') return content;
+        addToMessage(content: string, thought: string, isPrefix: boolean) {
+            if ((!isPrefix && this.isLimitReached()) || !thought || thought === '\u200B') return content;
             this.count++;
-            return (
-                substituteParams(string(reasoning.prefix ?? '<think>')) +
-                thought +
-                substituteParams(string(reasoning.suffix ?? '</think>')) +
-                substituteParams(string(reasoning.separator ?? '\n')) +
-                content
-            );
+            const prefix = substituteParams(string(reasoning.prefix ?? '<think>'));
+            const separator = substituteParams(string(reasoning.separator ?? '\n'));
+            const suffix = substituteParams(string(reasoning.suffix ?? '</think>'));
+            return isPrefix && !content ? prefix + thought : prefix + thought + suffix + separator + content;
         }
     }
 
     const names = { name1, name2, getGroupNames: () => [] };
     const generated = await prepareGeneration(
-        { type: 'normal', dryRun: false, depth: 0, promptBias: bias, isUserPromptBias: true },
+        { type, dryRun: false, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
         {
             ...prompts,
             chat,
@@ -160,6 +186,8 @@ export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: 
                 render: noop,
                 onPromptReady: async () => {},
                 setMessageCount(count) {
+                    // Match setInContextMessages even when Regenerate has already removed the reply.
+                    if (type === 'swipe' || type === 'regenerate' || type === 'continue') count++;
                     metadata.lastInContextMessageId = Math.max(0, chat.length - count);
                 },
             }),
@@ -184,9 +212,11 @@ export async function buildTurn(solo: Solo, chat: ChatRows, file: string, text: 
         },
         settings,
         getChatCompletionModel(),
-        'normal',
+        type,
         parts,
     );
+    // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
+    const bias = source === userBias ? promptBias : substituteParams(userBias);
     checkMacros();
-    return { user, parameters, counter, promptParts, stops, bias };
+    return { type, user, parameters, counter, promptParts, stops, bias, continueText: generated.continueText };
 }

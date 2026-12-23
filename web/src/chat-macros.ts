@@ -16,6 +16,7 @@ import { createTokenCounter } from '#shared/tokenizers.js';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote } from './injections.ts';
 import { fields, string, type Solo } from './solo.ts';
+import type { GenerationType } from './solo-prompt.ts';
 
 // The registry and parser are shared by the page. Bind only the active chat
 // immediately before running its macros.
@@ -39,8 +40,9 @@ export function beginMacros(
     solo: Solo,
     chat: ChatRows,
     file: string,
-    action: 'greeting' | 'generation',
+    action: 'greeting' | GenerationType,
     prompts: ExtensionPrompts = {},
+    draft = '',
 ) {
     const { card, name1, name2, settings, power, metadata } = solo;
     const model = () => getChatCompletionModel(settings);
@@ -102,6 +104,7 @@ export function beginMacros(
         chat,
         chatMetadata: metadata,
         characters: [card],
+        getInput: () => draft,
         getCurrentChatId: () => file,
         getOutlet: (name: string) => prompts[inject_ids.CUSTOM_WI_OUTLET(name)]?.value,
         getCharacterCardFieldsLazy,
@@ -136,7 +139,6 @@ export function beginMacros(
             selectedGroup: null,
             timestampToMoment: (date) => moment(date instanceof Date ? date : chatDate(date)),
             isMobile: () => matchMedia('(max-width: 639px)').matches,
-            getInput: () => '',
             getFirstDisplayedMessageId: () => {
                 unavailable = 'macros that depend on the displayed history';
                 return undefined;
@@ -159,7 +161,7 @@ export function beginMacros(
         }
     }
     if (action === 'greeting') chatChanged();
-    else generationStarted('normal', {}, false);
+    else generationStarted(action, {}, false);
     return {
         counter,
         getInputBudget,

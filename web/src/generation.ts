@@ -1,13 +1,15 @@
 import { requestChatCompletion } from '#shared/chat-completion-request.js';
+import { continuationPrefix } from '#shared/generation.js';
 import { regex_placement } from '#shared/regex.js';
 import { joinTextParts } from '#shared/streaming-reply.js';
 import { escapeRegex } from '#shared/strings.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
-import { buildTurn } from './solo-prompt.ts';
+import { buildTurn, type GenerationType } from './solo-prompt.ts';
 import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
+import { syncSwipe } from './swipes.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
 export type PreparedChat = Awaited<ReturnType<typeof prepareChat>>;
@@ -30,7 +32,7 @@ async function request({ settings, power }: Solo, turn: Turn, signal: AbortSigna
     const { parameters, promptParts, counter } = turn;
     return requestChatCompletion(
         parameters,
-        { type: 'normal', signal, itemized: null, depth: 0 },
+        { type: turn.type, signal, itemized: null, depth: 0 },
         {
             settings,
             promptParts,
@@ -72,16 +74,22 @@ function cleanReply(solo: Solo, turn: Turn, text: string, finished: boolean) {
             }
         }
     }
-    text = regex.getRegexedString(text, regex_placement.AI_OUTPUT);
+    const impersonate = turn.type === 'impersonate';
+    text = regex.getRegexedString(text, impersonate ? regex_placement.USER_INPUT : regex_placement.AI_OUTPUT);
     if (power.collapse_newlines) text = text.replace(/\n+/g, '\n');
     text = text.replace(/[^\S\r\n]+$/gm, '');
-    if (!power.allow_name1_display) {
-        if (text.startsWith(name1 + ':')) return '';
-        text = text.split('\n' + name1 + ':')[0];
+    const other = impersonate ? name2 : name1;
+    if (!(impersonate ? power.allow_name2_display : power.allow_name1_display)) {
+        if (text.startsWith(other + ':')) return '';
+        text = text.split('\n' + other + ':')[0];
     }
     text = text.split('<|endoftext|>')[0];
     if (!power.allow_name2_display)
         text = text.replace(new RegExp('(^|\\n)' + escapeRegex(name2) + ':\\s*', 'g'), '$1');
+    if (impersonate) {
+        text = text.trim();
+        if (!power.allow_name1_display && text.startsWith(name1 + ':')) text = text.slice(name1.length + 1).trimStart();
+    }
     if (power.auto_fix_generated_markdown !== false) {
         text = text.replace(/([*_]{1,2})([\s\S]*?)\1/g, (match) =>
             match.replace(/([*_])[^\S\r\n]+|[^\S\r\n]+([*_])/g, '$1$2'),
@@ -114,64 +122,93 @@ export async function prepareChat(
     file: string,
     worldNames: string[],
 ) {
-    const solo = await soloChat(avatar, saved, metadata, messages, signal);
+    const solo = await soloChat(avatar, saved, metadata, signal);
     return {
-        async send(
-            text: string,
+        async generate(
+            type: GenerationType,
+            draft: string,
             signal: AbortSignal,
-            update: (messages: ChatRows) => void,
             saveUser: () => Promise<void>,
+            update: (draft?: string) => void,
         ) {
+            const text = type === 'normal' || type === 'continue' ? draft : '';
             if (text.trimStart().startsWith('/') || /\{\{bias\s/i.test(text)) {
                 throw new Error('Use the current interface for commands or inline bias.');
             }
-            // Expand macros on a private copy. A cancelled or failed build must
-            // not leave half a turn or variable edits in the live transcript.
+            // Only the prompt sees a removed reply or a provisional swipe. Keep the saved
+            // message intact until the provider actually returns replacement text.
             const next = structuredClone(metadata);
             const history = messages.map((row) => ({ ...row }));
+            const last = messages.at(-1);
+            if (type === 'regenerate' && !last?.is_user) history.pop();
+            const swipe = type === 'swipe' && last ? syncSwipe(last) : undefined;
+            if (swipe) history[history.length - 1] = { ...swipe, swipe_id: swipe.swipes.length };
+
             // Fetch lore before binding the shared macro registry. A late response must never
             // expand macros in a different chat after a switch.
             const lore = await loadLore(solo, saved, worldNames, signal);
             signal.throwIfAborted();
-            const turn = await buildTurn({ ...solo, metadata: next }, history, file, text, lore);
+            const turn = await buildTurn(
+                { ...solo, metadata: next },
+                history,
+                file,
+                text,
+                lore,
+                type,
+                text ? '' : draft,
+            );
             signal.throwIfAborted();
-            Object.assign(metadata, next);
-            messages.push(turn.user);
-            update(messages);
-            await saveUser();
-            signal.throwIfAborted();
+            if (turn.user) {
+                Object.assign(metadata, next);
+                messages.push(turn.user);
+                await saveUser();
+                signal.throwIfAborted();
+            }
 
-            const index = messages.length;
+            // The private history now includes any user message that was just saved.
+            const index = type === 'swipe' || type === 'continue' ? history.length - 1 : history.length;
+            const original = type === 'continue' ? messages[index] : undefined;
             const gen_started = new Date().toISOString();
             const result = await request(solo, turn, signal);
             let output = '';
             let reasoning = '';
             let signature = '';
+            let published = false;
             function show(finished: boolean) {
-                const mes = cleanReply(solo, turn, output, finished);
-                if (!mes && !reasoning) return;
-                const extra = {
-                    api: 'custom',
-                    model: solo.settings.custom_model,
-                    reasoning,
-                    reasoning_duration: null,
-                    reasoning_signature: signature,
-                    token_count: solo.power.message_token_count_enabled
-                        ? turn.counter.getTokenCount(reasoning + mes)
-                        : undefined,
-                };
-                const gen_finished = new Date().toISOString();
-                const info = { send_date: gen_started, gen_started, gen_finished, extra };
-                messages[index] = {
-                    name: solo.name2,
-                    is_user: false,
+                const chunk = cleanReply(solo, turn, output, finished);
+                if (!chunk && (!reasoning || type === 'impersonate')) return;
+                if (!published && !turn.user) Object.assign(metadata, next);
+                published = true;
+                if (type === 'impersonate') {
+                    update(chunk);
+                    return;
+                }
+                const mes = original
+                    ? chunk
+                        ? continuationPrefix(turn.continueText, solo.settings.continue_postfix) + chunk
+                        : turn.continueText
+                    : chunk;
+                const extra: Fields = { ...fields(original?.extra), api: 'custom', model: solo.settings.custom_model };
+                if (chunk) delete extra.display_text;
+                if (reasoning) delete extra.reasoning_display_text;
+                extra.reasoning = string(extra.reasoning) + reasoning;
+                if (!original) extra.reasoning_duration = null;
+                if (signature || !original) extra.reasoning_signature = signature;
+                if (solo.power.message_token_count_enabled) {
+                    extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
+                }
+                const base =
+                    original ??
+                    (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
+                messages[index] = syncSwipe({
+                    ...base,
                     mes,
-                    ...info,
-                    swipe_id: 0,
-                    swipes: [mes],
-                    swipe_info: [info],
-                };
-                update(messages);
+                    send_date: gen_started,
+                    gen_started,
+                    gen_finished: new Date().toISOString(),
+                    extra,
+                });
+                update();
             }
             if (typeof result === 'function') {
                 for await (const frame of result()) {
@@ -190,7 +227,7 @@ export async function prepareChat(
             }
             signal.throwIfAborted();
             show(true);
-            if (!messages[index]) throw new Error('The provider returned an empty reply.');
+            if (!published) throw new Error('The provider returned an empty reply.');
         },
     };
 }

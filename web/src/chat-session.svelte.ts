@@ -6,6 +6,8 @@ import { chatRow } from '../../shared/contracts/responses.ts';
 import { api, postChat, readChat } from './api.ts';
 import { ownerName, type ChatRows, type Target } from './chat.ts';
 import type { PreparedChat } from './generation.ts';
+import type { GenerationType } from './solo-prompt.ts';
+import { selectSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
@@ -68,49 +70,85 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         return new ChatSession(key, file, name, messages);
     }
 
-    const first = chatRow.safeParse(messages[0]).data;
-    const display = first?.extra?.display_text;
-    const override = typeof display === 'string' && display;
-    const greeting = override || first?.mes;
+    // Greeting alternatives retain their original macros. Expand the selected one
+    // on every visit, even when the user has not configured a provider yet.
+    async function greeting(row: ChatRows[number]) {
+        const first = chatRow.safeParse(row).data;
+        const display = first?.extra?.display_text;
+        const override = typeof display === 'string' && display;
+        const source = override || first?.mes;
+        if (!first || first.is_user || first.is_system || !source || !/<|\{\{/.test(source)) return row;
+        const { expandGreeting } = await import('./new-chat.ts');
+        await connection.loading;
+        if (!connection.settings) throw new Error('Could not load settings.');
+        const text = await expandGreeting(
+            avatar,
+            connection.settings,
+            metadata!,
+            messages[0] === row ? messages : [row],
+            source,
+            file,
+            signal,
+        );
+        // Set both fields on the display copy. An override can expand to empty, when
+        // the renderer falls back to mes. Keep the original for prompts and saves.
+        if (override) return { ...first, mes: text, extra: { ...first.extra, display_text: text } };
+        row.mes = text;
+        return row;
+    }
     let visibleGreeting: ChatRows[number] | undefined;
-    // Both legacy <USER> markers and brace macros go through the same engine.
-    if (first && !first.is_user && !first.is_system && greeting && /<|\{\{/.test(greeting)) {
-        try {
-            const { expandGreeting } = await import('./new-chat.ts');
-            await connection.loading;
-            if (!connection.settings) throw new Error('Could not load settings.');
-            const text = await expandGreeting(avatar, connection.settings, metadata, messages, greeting, file, signal);
-            // A translation or other display override must never replace the text sent or saved.
-            if (override) visibleGreeting = { ...first, extra: { ...first.extra, display_text: text } };
-            else messages[0].mes = text;
-        } catch {
-            signal.throwIfAborted();
-            const chat = new ChatSession(key, file, name, messages);
-            chat.error = 'Could not expand the greeting. Open the current interface to continue.';
-            return chat;
-        }
+    try {
+        if (messages.length) visibleGreeting = await greeting(messages[0]);
+    } catch {
+        signal.throwIfAborted();
+        const chat = new ChatSession(key, file, name, messages);
+        chat.error = 'Could not expand the greeting. Open the current interface to continue.';
+        return chat;
     }
     writer.markChatReady();
-    const session = new ChatSession(key, file, name, messages, metadata, async () => {
-        if (!metadata.integrity && crypto.randomUUID) metadata.integrity = crypto.randomUUID();
-        const response = await writer.saveChatFile(
-            destination,
-            { ...header, chat_metadata: metadata },
-            messages,
-            false,
-        );
-        if (!response?.ok) throw new Error('Keep this tab open and retry.');
-    });
+    const session = new ChatSession(
+        key,
+        file,
+        name,
+        messages,
+        metadata,
+        async () => {
+            if (!metadata.integrity && crypto.randomUUID) metadata.integrity = crypto.randomUUID();
+            const response = await writer.saveChatFile(
+                destination,
+                { ...header, chat_metadata: metadata },
+                messages,
+                false,
+            );
+            if (!response?.ok) throw new Error('Keep this tab open and retry.');
+        },
+        greeting,
+    );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
     return session;
 }
 
+function unsupported(row: ChatRows[number]) {
+    const extra = row.extra as Record<string, unknown> | undefined;
+    return (
+        typeof row.mes !== 'string' ||
+        !!extra?.image ||
+        !!extra?.file ||
+        !!extra?.memory ||
+        [extra?.media, extra?.files, extra?.tool_invocations, extra?.swipe_tool_calls].some(
+            (value) => Array.isArray(value) && value.length > 0,
+        )
+    );
+}
+
 export class ChatSession {
+    unsupportedMessages: boolean;
     controller = $state.raw<AbortController>();
     pending = $state.raw<Promise<void>>();
     saveError = $state('');
     error = $state('');
     draft = $state('');
+    writingDraft = $state(false);
     visible: ChatRows;
 
     constructor(
@@ -120,8 +158,10 @@ export class ChatSession {
         readonly messages: ChatRows,
         readonly metadata?: Record<string, unknown>,
         private readonly write?: () => Promise<void>,
+        private readonly greeting?: (row: ChatRows[number]) => Promise<ChatRows[number]>,
     ) {
         this.visible = $state([...messages]);
+        this.unsupportedMessages = $state(messages.some(unsupported));
     }
 
     private track(task: (write: () => Promise<void>) => Promise<void>) {
@@ -145,29 +185,57 @@ export class ChatSession {
         this.track((write) => write());
     }
 
-    send(prepared: PreparedChat, text: string) {
+    switchSwipe(id: number) {
+        this.track(async (write) => {
+            this.error = '';
+            const index = this.messages.length - 1;
+            const pristine = index === 0 && !this.metadata?.tainted;
+            try {
+                const row = selectSwipe(this.messages[index], id, pristine);
+                this.visible[index] = pristine && this.greeting ? await this.greeting(row) : row;
+                this.messages[index] = row;
+                this.unsupportedMessages = this.messages.some(unsupported);
+            } catch {
+                this.error = 'Could not open this swipe.';
+                return;
+            }
+            await write();
+        });
+    }
+
+    generate(prepared: PreparedChat, type: GenerationType) {
         this.track(async (write) => {
             const controller = new AbortController();
             this.controller = controller;
             this.error = '';
-            const count = this.messages.length;
-            let userSaved = false;
+            this.writingDraft = type === 'impersonate';
+            const draft = this.draft;
+            let savingUser = false;
+            let updated = false;
+            const refresh = () => {
+                const last = this.messages.length - 1;
+                this.visible[last] = this.messages[last];
+            };
             try {
-                await prepared.send(
-                    text,
+                await prepared.generate(
+                    type,
+                    draft,
                     controller.signal,
-                    (messages: ChatRows) => {
-                        // The engine streams into the same row. Only the newest turn needs a fresh identity.
-                        const last = messages.length - 1;
-                        this.visible[last] = { ...messages[last] };
-                    },
                     async () => {
+                        if (this.draft === draft) this.draft = '';
+                        refresh();
+                        savingUser = true;
                         await write();
-                        userSaved = true;
+                        savingUser = false;
+                    },
+                    (suggestion) => {
+                        updated = true;
+                        if (suggestion !== undefined) this.draft = suggestion;
+                        else refresh();
                     },
                 );
             } catch (error) {
-                if (!userSaved && this.messages.length > count) {
+                if (savingUser) {
                     this.error = 'Your message did not reach the provider.';
                     throw error;
                 }
@@ -176,10 +244,10 @@ export class ChatSession {
                 }
             } finally {
                 this.controller = undefined;
+                this.writingDraft = false;
             }
-            // The user message was saved before sending. Stop also commits any partial response.
-            if (this.messages.length === count && !this.draft) this.draft = text;
-            if (this.messages.length > count + 1) await write();
+            // Stop also commits visible output that replaced a row without changing the chat length.
+            if (updated) await write();
         });
     }
 }

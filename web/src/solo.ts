@@ -7,7 +7,6 @@ import { createRegexEngine } from '#shared/regex.js';
 import type { PromptSettings } from '#shared/chat-completion-prompts.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { getCharacter } from './characters.ts';
-import type { ChatRows } from './chat.ts';
 
 export type Fields = Record<string, unknown>;
 export function fields(value: unknown): Fields {
@@ -71,13 +70,7 @@ function completionSettings(saved: Fields) {
     return { settings, active };
 }
 
-export async function soloChat(
-    avatar: string,
-    saved: Settings,
-    metadata: Fields,
-    messages: ChatRows,
-    signal: AbortSignal,
-) {
+export async function soloChat(avatar: string, saved: Settings, metadata: Fields, signal: AbortSignal) {
     const source = saved.oai_settings ?? saved;
     if (
         saved.main_api !== 'openai' ||
@@ -120,22 +113,6 @@ export async function soloChat(
     ) {
         notSupported('automatic actions, tools or multiple replies');
     }
-    if (
-        messages.some((row) => {
-            const extra = fields(row.extra);
-            return (
-                typeof row.mes !== 'string' ||
-                extra.image ||
-                extra.file ||
-                list(extra.media).length ||
-                list(extra.files).length ||
-                extra.memory ||
-                list(extra.tool_invocations).length ||
-                list(extra.swipe_tool_calls).length
-            );
-        })
-    )
-        notSupported('chats with attachments, summaries or tool calls');
 
     return solo;
 }

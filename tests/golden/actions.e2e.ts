@@ -5,7 +5,7 @@ import { test, expect, waitForApp, type WorkerServer } from '../util/e2e-fixture
 import { holdStream, readChats, replyInTurn, sendPiece } from '../journeys/journey-utils.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
-import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
+import { chooseReplyAction, editVelaReply, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 import {
     chooseOption,
     continueHiddenMessage,
@@ -45,6 +45,23 @@ function savedReply(server: WorkerServer) {
     };
 }
 
+type SavedReply = ReturnType<typeof savedReply>;
+
+function checkActions(mock: MockServer, swipe: SavedReply, regenerated: SavedReply, continued: SavedReply) {
+    const requests = mock.generations.map((request) => request.body);
+    expect(requests).toHaveLength(4);
+    expect(requests[1]).toEqual(requests[0]);
+    expect(requests[2]).toEqual(requests[0]);
+    const actions = {
+        originalRequest: requests[0],
+        swipe,
+        regenerated,
+        continueRequest: requests[3],
+        continued,
+    };
+    expect(JSON.stringify(actions, null, 4) + '\n').toMatchSnapshot('generation-actions.json');
+}
+
 async function checkStopped(server: WorkerServer, mock: MockServer) {
     await expect.poll(() => savedReply(server).mes).toBe(partial);
     expect(mock.generations).toHaveLength(1);
@@ -81,18 +98,7 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
             await reply.edit('Heavy [[redacted]].');
             await chooseOption(page, 'Continue');
             const continued = await saved('Heavy [[redacted]]. Bring a coat.');
-            const requests = mock.generations.map((request) => request.body);
-            expect(requests).toHaveLength(4);
-            expect(requests[1]).toEqual(requests[0]);
-            expect(requests[2]).toEqual(requests[0]);
-            const actions = {
-                originalRequest: requests[0],
-                swipe,
-                regenerated,
-                continueRequest: requests[3],
-                continued,
-            };
-            expect(JSON.stringify(actions, null, 4) + '\n').toMatchSnapshot('generation-actions.json');
+            checkActions(mock, swipe, regenerated, continued);
 
             await continueHiddenMessage(page);
             expect(mock.generations).toHaveLength(4);
@@ -115,6 +121,40 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
         });
     });
 }
+
+test('swipe, regenerate and continue an edited reply at /next', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        settings.power_user.user_prompt_bias = '';
+    });
+    await openPreviewChat(page, vela.chat);
+    replyInTurn(mock, ['Fog.', 'Wind.', 'Clouds.', 'Bring a coat.']);
+    const reply = page.getByRole('article').nth(2);
+
+    async function saved(text: string) {
+        await expect(reply).toContainText(text);
+        await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+        await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
+        await expect.poll(() => savedReply(server).mes).toBe(text);
+        return savedReply(server);
+    }
+
+    await sendPreviewMessage(page, 'What is coming?');
+    await saved('Fog.');
+    await page.getByRole('button', { name: 'New swipe' }).click();
+    const swipe = await saved('Wind.');
+    await page.getByRole('button', { name: 'Previous swipe' }).click();
+    expect((await saved('Fog.')).swipe_id).toBe(0);
+    await page.getByRole('button', { name: 'Next swipe' }).click();
+    expect(await saved('Wind.')).toEqual(swipe);
+    await chooseReplyAction(page, 'Regenerate');
+    const regenerated = await saved('Clouds.');
+    editVelaReply(server, 'Heavy [[redacted]].');
+    await page.reload();
+    await expect(reply).toContainText('Heavy [[redacted]].');
+    await chooseReplyAction(page, 'Continue');
+    const continued = await saved('Heavy [[redacted]]. Bring a coat.');
+    checkActions(mock, swipe, regenerated, continued);
+});
 
 test('Stop on a phone at /next keeps the streamed reply after reload and handoff to /', async ({
     page,
@@ -180,6 +220,7 @@ test('a provider error at /next keeps the user turn and allows the next send', a
     await page.setViewportSize({ width: 390, height: 844 });
     await openPreviewChat(page, vela.chat);
     mock.chatHandler = (_body, res) => MockServer.sendJson(res, 429, { error: { message: 'Please slow down.' } });
+    const refuse = mock.chatHandler;
     await sendPreviewMessage(page, 'Are you there?');
     await expect(page.getByRole('alert')).toContainText('Could not generate');
     expect(savedReply(server).mes).toBe('Are you there?');
@@ -192,6 +233,13 @@ test('a provider error at /next keeps the user turn and allows the next send', a
     await expect(page.getByRole('article').last()).toBeInViewport();
     expect(fs.readFileSync(file, 'utf8').split(/\r?\n/).slice(1, 37)).toEqual(original);
     expect(mock.generations).toHaveLength(2);
+
+    const before = fs.readFileSync(file, 'utf8');
+    mock.chatHandler = refuse;
+    await chooseReplyAction(page, 'Regenerate');
+    await expect(page.getByRole('alert')).toContainText('Could not generate');
+    await expect(page.getByRole('article').last()).toContainText('Yes.');
+    expect(fs.readFileSync(file, 'utf8')).toBe(before);
 });
 
 test('retrying a failed save at /next finishes in its original chat after switching', async ({
