@@ -13,6 +13,7 @@ const entries = [
     'chat-completion-models.js',
     'chat-completion-request.js',
     'model-limits.js',
+    'generation.js',
     'generation-parameters.js',
     'prompt-constants.js',
     'prompt-defaults.js',

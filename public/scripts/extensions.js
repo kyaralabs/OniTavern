@@ -780,40 +780,16 @@ export async function loadExtensionSettings(settings) {
     await activateExtensions();
 }
 
-/**
- * Runs the generate interceptors for all extensions.
- * @param {any[]} chat Chat array
- * @param {number} contextSize Context size
- * @param {string} type Generation type
- * @returns {Promise<boolean>} True if generation should be aborted
- */
-export async function runGenerationInterceptors(chat, contextSize, type) {
-    let aborted = false;
-    let exitImmediately = false;
-
-    const abort = (/** @type {boolean} */ immediately) => {
-        aborted = true;
-        exitImmediately = immediately;
-    };
-
+// Look up each built-in as its turn comes, after earlier interceptors have finished.
+export function* generationInterceptors() {
     for (const manifest of Object.values(manifests)
         .filter((x) => x.generate_interceptor)
         .sort((a, b) => sortManifestsByOrder(a, b))) {
         const interceptorKey = manifest.generate_interceptor;
         if (typeof globalThis[interceptorKey] === 'function') {
-            try {
-                await globalThis[interceptorKey](chat, contextSize, abort, type);
-            } catch (e) {
-                console.error(`Failed running interceptor for ${manifest.display_name}`, e);
-            }
-        }
-
-        if (exitImmediately) {
-            break;
+            yield { name: manifest.display_name, run: globalThis[interceptorKey].bind(globalThis) };
         }
     }
-
-    return aborted;
 }
 
 /**

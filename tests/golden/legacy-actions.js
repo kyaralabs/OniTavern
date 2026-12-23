@@ -481,3 +481,22 @@ export async function readWorldInfoScans(page) {
         };
     });
 }
+
+/** @param {Page} page */
+export async function swipeRight(page) {
+    await page.locator('#chat .mes.last_mes .swipe_right').click();
+}
+
+/** @param {Page} page */
+export async function stopGeneration(page) {
+    await page.locator('#mes_stop').click();
+}
+
+/** @param {Page} page */
+export async function continueHiddenMessage(page) {
+    await runScript(page, '/hide');
+    await page.evaluate(async () => {
+        await (await import('/script.js')).Generate('continue');
+    });
+    await expect(page.getByText('Cannot continue a hidden message. Unhide it first.')).toBeVisible();
+}

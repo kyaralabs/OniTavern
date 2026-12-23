@@ -190,7 +190,7 @@ export function createRegexEngine(inputs) {
 
     /**
      * Apply the allowed scripts in global, preset and character order.
-     * @param {string} rawString
+     * @param {string | undefined} rawString
      * @param {regex_placement} placement
      * @param {RegexParams} [params]
      */

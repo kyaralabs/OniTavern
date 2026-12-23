@@ -1,0 +1,78 @@
+[
+    {
+        "immediately": false
+    },
+    "next interceptor",
+    {
+        "generating": false
+    },
+    {
+        "immediately": true
+    },
+    {
+        "generating": false
+    },
+    {
+        "ready": true
+    },
+    {
+        "after": true,
+        "prompt": [
+            {
+                "role": "system",
+                "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+            },
+            {
+                "role": "system",
+                "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+            },
+            {
+                "role": "system",
+                "content": "Vela is a cartographer who maps the coast from a small boat."
+            },
+            {
+                "role": "system",
+                "content": "[Vela's personality: curious, precise]"
+            },
+            {
+                "role": "user",
+                "content": "Style: short sentences,  no lists. alpha"
+            },
+            {
+                "role": "system",
+                "content": "[Start a new chat with Vela]"
+            },
+            {
+                "role": "system",
+                "content": "Default note: keep the tone quiet."
+            },
+            {
+                "role": "system",
+                "content": "Scene rules for Vela on 2025-03-14: no magic. Mood: ."
+            },
+            {
+                "role": "assistant",
+                "content": "Vela: Hold the lantern still, Ivy. I am measuring.\n\nA lantern\n\nThe wick"
+            },
+            {
+                "role": "user",
+                "content": "*waits*"
+            },
+            {
+                "role": "system",
+                "content": "[Reply as Vela only. ]"
+            },
+            {
+                "role": "assistant",
+                "content": "*"
+            },
+            {
+                "role": "system",
+                "content": "Preview the lighthouse."
+            }
+        ]
+    },
+    {
+        "context": 7
+    }
+]

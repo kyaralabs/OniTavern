@@ -82,3 +82,22 @@ export const chat_completion_sources = {
     WORKERS_AI: 'workers_ai',
     MINIMAX: 'minimax',
 };
+
+/**
+ * Known generation triggers that can be passed to Generate function.
+ */
+export const GENERATION_TYPE_TRIGGERS = ['normal', 'continue', 'impersonate', 'swipe', 'regenerate', 'quiet'];
+
+/**
+ * Known injection IDs and helper functions for system extensions handling.
+ */
+export const inject_ids = {
+    STORY_STRING: '__STORY_STRING__',
+    QUIET_PROMPT: 'QUIET_PROMPT',
+    DEPTH_PROMPT: 'DEPTH_PROMPT',
+    DEPTH_PROMPT_INDEX: (/** @type {number} */ index) => `DEPTH_PROMPT_${index}`,
+    CUSTOM_WI_DEPTH: 'customDepthWI',
+    CUSTOM_WI_DEPTH_ROLE: (/** @type {number | undefined} */ depth, /** @type {number} */ role) =>
+        `customDepthWI_${depth}_${role}`,
+    CUSTOM_WI_OUTLET: (/** @type {string} */ key) => `customWIOutlet_${key}`,
+};
