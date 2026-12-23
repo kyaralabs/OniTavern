@@ -18,7 +18,7 @@ const REFERENCES_ROOT = path.join(CACHE_ROOT, 'reference');
 /** Where the checkout of the reference commit is, once {@link prepareReference} has run. */
 export const REFERENCE_DIRECTORY = path.join(
     REFERENCES_ROOT,
-    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros-model-defaults',
+    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros-model-defaults-portraits',
 );
 
 /**
@@ -65,16 +65,17 @@ function installReference() {
         stdio: 'inherit',
         shell: process.platform === 'win32',
     });
-    // Remove just the retired defaults from the pinned inputs. Keep all other defaults under comparison.
-    removeDefault(
+    // Only the new-install portrait default and the retired defaults differ in these inputs.
+    replaceDefault('default/content/settings.json', '"avatar_style": 0,', '"avatar_style": 1,');
+    replaceDefault(
         'default/content/settings.json',
         `        "openai_model": "gpt-4-turbo",
         "claude_model": "claude-sonnet-5",
 `,
     );
-    removeDefault('default/content/settings.json', '        "experimental_macro_engine": true,\n');
-    removeDefault('default/content/settings.json', ',\n                    "2": true'); // REPLACE_GETVAR
-    removeDefault(
+    replaceDefault('default/content/settings.json', '        "experimental_macro_engine": true,\n');
+    replaceDefault('default/content/settings.json', ',\n                    "2": true'); // REPLACE_GETVAR
+    replaceDefault(
         'default/config.yaml',
         `# -- DEEPL TRANSLATION CONFIGURATION --
 deepl:
@@ -82,7 +83,7 @@ deepl:
   formality: default
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/settings.json',
         `        "translate": {
             "target_language": "en",
@@ -92,7 +93,7 @@ deepl:
         },
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/settings.json',
         `        "speech_recognition": {
             "currentProvider": "None",
@@ -104,14 +105,14 @@ deepl:
         },
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/settings.json',
         `        "movingUI": false,
         "movingUIState": {},
         "movingUIPreset": "Default",
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/index.json',
         `    {
         "filename": "presets/moving-ui/Default.json",
@@ -119,19 +120,19 @@ deepl:
     },
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/config.yaml',
         `# Additional model tokenizers can be downloaded on demand.
 # Disabling will fallback to another locally available tokenizer.
 enableDownloadableTokenizers: true
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/settings.json',
         `        "token_padding": 64,
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/settings.json',
         `        "bias_preset_selected": "Default (none)",
         "bias_presets": {
@@ -161,7 +162,7 @@ enableDownloadableTokenizers: true
         },
 `,
     );
-    removeDefault(
+    replaceDefault(
         'default/content/presets/openai/Default.json',
         `    "bias_preset_selected": "Default (none)",
 `,
@@ -177,9 +178,9 @@ enableDownloadableTokenizers: true
     fs.writeFileSync(installed, '');
 }
 
-function removeDefault(file: string, block: string) {
+function replaceDefault(file: string, block: string, replacement = '') {
     const target = path.join(REFERENCE_DIRECTORY, file);
     const original = fs.readFileSync(target, 'utf8');
-    if (!original.includes(block)) throw new Error(`Expected retired defaults in ${file}. Has the reference moved?`);
-    fs.writeFileSync(target, original.replace(block, ''));
+    if (!original.includes(block)) throw new Error(`Expected pinned defaults in ${file}. Has the reference moved?`);
+    fs.writeFileSync(target, original.replace(block, replacement));
 }

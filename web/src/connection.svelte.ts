@@ -29,6 +29,11 @@ export class Connection {
     userAvatar = $derived(
         typeof this.#settings?.user_avatar === 'string' ? this.#settings.user_avatar : 'user-default.png',
     );
+    avatarStyle = $derived.by(() => {
+        // Older settings without a choice used circles. New installs explicitly set 1.
+        const style = this.#settings?.power_user?.avatar_style;
+        return style === 1 || style === 2 || style === 3 ? style : 0;
+    });
     background = $derived.by(() => {
         const bg = this.#settings?.background;
         return bg && typeof bg === 'object' && 'name' in bg && typeof bg.name === 'string'
@@ -106,12 +111,22 @@ export class Connection {
         const next: Settings = { ...baseline, tags, tag_map };
         if (accountStorage) next.accountStorage = accountStorage;
         if (preferences) next.power_user = { ...baseline.power_user, ...preferences };
+        return this.#savePreferences(next);
+    }
+
+    saveAvatarStyle(avatar_style: number) {
+        const settings = this.#settings;
+        if (!settings || this.stale || this.pending || this.loading) return;
+        return this.#savePreferences({ ...settings, power_user: { ...settings.power_user, avatar_style } });
+    }
+
+    #savePreferences(next: Settings) {
         this.saved = false;
-        this.pending = this.#write(next, 'tags');
+        this.pending = this.#write(next, 'preferences');
         return this.pending;
     }
 
-    async #write(next: Settings, source: 'connection' | 'tags') {
+    async #write(next: Settings, source: 'connection' | 'preferences') {
         try {
             const body = settingsSchema.parse(serializeSettings(next));
             await this.#writer.write(() => api('POST /api/settings/save', { body }));

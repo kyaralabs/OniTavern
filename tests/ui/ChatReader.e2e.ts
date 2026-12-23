@@ -44,6 +44,28 @@ test('a long chat opens at the latest message and prepending older turns keeps t
     await expect(anchor).not.toContainText(first);
     const previous = log.getByRole('article').filter({ hasText: first });
     await expect.poll(() => previous.evaluate((row) => row.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+
+    // Docking beside the same chat should only move it horizontally.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const chats = page.getByRole('button', { name: 'Chats', exact: true });
+    await expect(chats).toBeVisible();
+    const position = () =>
+        log.evaluate((view) => ({
+            left: view.getBoundingClientRect().left,
+            width: view.clientWidth,
+            scroll: view.scrollTop,
+        }));
+    const before = await position();
+    await chats.click();
+    const drawer = page.getByRole('dialog', { name: 'Chats' });
+    await expect(drawer).toBeVisible();
+    const after = await position();
+    expect(after.left).toBeGreaterThan(await drawer.evaluate((el) => el.getBoundingClientRect().right));
+    expect(after).toEqual({ ...before, left: after.left });
+    await chats.click();
+    await expect.poll(position).toEqual(before);
+
     await page.getByRole('button', { name: 'Jump to latest message' }).click();
     await expect(last).toBeInViewport();
     await page.reload();
@@ -70,7 +92,7 @@ test('a group opens by chat ID, keeps a headerless first message and recovers wh
     fs.writeFileSync(file, saved);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('article')).toContainText('All aboard!');
-    await page.getByRole('button', { name: 'Chat history' }).click();
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText(id);
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);

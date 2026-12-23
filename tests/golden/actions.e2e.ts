@@ -211,6 +211,8 @@ test('Stop on a phone at /next keeps the streamed reply after reload and handoff
     await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
     await page.reload();
     await expect(reply).toContainText(partial);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
     await page.getByRole('link', { name: 'Open current interface', exact: true }).click();
     await expect(page).toHaveURL('/');
     await waitForApp(page);
@@ -346,7 +348,7 @@ test('retrying a failed save at /next finishes in its original chat after switch
     const retry = page.waitForRequest('**/api/chats/save');
     await page.getByRole('button', { name: 'Retry save' }).click();
     await retry;
-    await page.getByRole('button', { name: 'Chat history' }).click();
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await page.getByRole('link', { name: 'Mira - 2025-06-01@18h30m00s' }).click();
     await expect(page.getByRole('article').first()).toContainText('The ferry is not coming tonight');
     await expect(page.getByRole('link', { name: 'Open current interface' })).toHaveAttribute('href', '/');

@@ -81,12 +81,13 @@
         if (!avatar || !metadata) return 'This chat is read-only here.';
         if (chat.unsupportedMessages)
             return 'Use the current interface for chats with audio, video, summaries or tool calls.';
-        if (connection.stale) return 'Settings changed in another tab. Reload settings in API connections.';
+        if (connection.stale) return 'Settings changed in another tab. Reload settings in AI.';
         if (connection.loading) return 'Loading settings…';
         const settings = connection.settings;
         if (!settings) return 'Could not load settings.';
-        if (connection.dirty || connection.pending) return 'Save your connection to send messages.';
-        if (!connection.active) return 'Sending here requires a saved Custom connection.';
+        if (connection.pending) return 'Saving settings…';
+        if (connection.dirty) return 'Save your connection in AI to send messages.';
+        if (!connection.active) return 'Set up a Custom connection in AI to send messages.';
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
@@ -166,9 +167,7 @@
     {/if}
 </MessageList>
 
-<footer
-    class="max-h-[55dvh] shrink-0 overflow-y-auto border-t border-edge bg-glass px-2.5 pb-3 text-[13px] sm:px-4 sm:pb-3.5"
->
+<footer class="max-h-[55dvh] shrink-0 overflow-y-auto border-t border-edge bg-glass px-2.5 py-2 text-[13px] sm:px-3.5">
     {#if chat.error}
         <p role="alert" class="pt-2 wrap-anywhere text-accent">{chat.error}</p>
     {/if}
@@ -181,24 +180,18 @@
     {#await available}
         <p class="flex min-h-11 items-center px-1 text-soft" role="status">Preparing chat…</p>
     {:then prepared}
-        <div class="flex items-center justify-between gap-2 px-1 text-soft">
-            <span class="min-w-0 wrap-anywhere" role="status">
-                {#if chat.controller}
-                    Generating…
-                {:else if checking}
-                    Checking files…
-                {:else if chat.pending}
-                    Saving…
-                {:else if typeof prepared === 'string'}
-                    {prepared}
-                {:else}
-                    <span class="block truncate">Custom{connection.model ? ' · ' + connection.model : ''}</span>
-                {/if}
-            </span>
-            <a class="flex min-h-11 shrink-0 items-center gap-1 text-accent" href="/" onclick={handoff}>
-                Open current interface <ArrowRight size={15} />
-            </a>
-        </div>
+        {#if chat.controller || checking || chat.pending}
+            <p class="px-1 pb-1 text-soft" role="status">
+                {chat.controller ? 'Generating…' : checking ? 'Checking files…' : 'Saving…'}
+            </p>
+        {:else if typeof prepared === 'string'}
+            <div class="flex flex-wrap items-center justify-between gap-x-2 px-1 text-soft">
+                <span class="min-w-0 wrap-anywhere" role="status">{prepared}</span>
+                <a class="flex min-h-11 shrink-0 items-center gap-1 text-accent" href="/" onclick={handoff}>
+                    Open current interface <ArrowRight size={15} />
+                </a>
+            </div>
+        {/if}
         {#if typeof prepared !== 'string' || chat.controller}
             <AttachmentChips bind:files={chat.files} disabled={blocked} />
             {#if imagesOff && chat.files.some((file) => file.type.startsWith('image/'))}
@@ -211,13 +204,24 @@
                     if (continueOnSend || hasDraft) generate(prepared, continueOnSend ? 'continue' : 'normal');
                 }}
             >
-                <ReplyActions
-                    disabled={blocked || typeof prepared === 'string'}
-                    hasDraft={!!chat.draft || !!chat.files.length}
-                    canContinue={!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))}
-                    {replace}
-                    generate={(type) => generate(prepared, type)}
-                />
+                <AttachmentPicker
+                    bind:this={picker}
+                    bind:error={chat.error}
+                    bind:files={chat.files}
+                    bind:checking
+                    disabled={blocked}
+                >
+                    {#snippet trigger(attach)}
+                        <ReplyActions
+                            {attach}
+                            disabled={blocked || typeof prepared === 'string'}
+                            hasDraft={!!chat.draft || !!chat.files.length}
+                            canContinue={!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))}
+                            {replace}
+                            generate={(type) => generate(prepared, type)}
+                        />
+                    {/snippet}
+                </AttachmentPicker>
                 <textarea
                     readonly={chat.writingDraft}
                     class="max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75"
@@ -259,13 +263,6 @@
                         }
                     }}
                 ></textarea>
-                <AttachmentPicker
-                    bind:this={picker}
-                    bind:error={chat.error}
-                    bind:files={chat.files}
-                    bind:checking
-                    disabled={blocked}
-                />
                 {#if chat.controller}
                     <button
                         class="primary size-11 shrink-0 px-0 sm:size-[38px] sm:min-h-0"
@@ -278,7 +275,7 @@
                     </button>
                 {:else}
                     <button
-                        class="primary size-11 shrink-0 px-0 sm:size-[38px] sm:min-h-0"
+                        class="primary size-11 shrink-0 px-0 disabled:bg-ink/5 disabled:text-soft disabled:opacity-100 sm:size-[38px] sm:min-h-0"
                         type="submit"
                         aria-label={continueOnSend ? 'Continue' : 'Send'}
                         title={continueOnSend ? 'Continue' : 'Send'}

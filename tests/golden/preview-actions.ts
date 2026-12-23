@@ -13,9 +13,11 @@ export async function openNewPreviewChat(page: Page, name: string) {
     await page.goto('/next');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name, exact: true }).click();
-    await page.getByRole('button', { name: 'Chat options' }).click();
+    await expect(page).toHaveURL(/#chat\?/);
     const original = page.url();
+    await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await page.getByRole('button', { name: 'New chat with ' + name }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).not.toHaveURL(original);
     await expect(page.getByRole('article').first()).toBeVisible();
 }
