@@ -4,10 +4,10 @@ import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { api, postChat, readChat } from './api.ts';
-import { ownerName, type ChatRows, type Target } from './chat.ts';
+import { newIntegrity, ownerName, type ChatRows, type Target } from './chat.ts';
 import type { PreparedChat } from './generation.ts';
 import type { GenerationType } from './solo-prompt.ts';
-import { selectSwipe } from './swipes.ts';
+import { selectSwipe, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
@@ -113,7 +113,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         messages,
         metadata,
         async () => {
-            if (!metadata.integrity && crypto.randomUUID) metadata.integrity = crypto.randomUUID();
+            if (!metadata.integrity) metadata.integrity = newIntegrity();
             const response = await writer.saveChatFile(
                 destination,
                 { ...header, chat_metadata: metadata },
@@ -183,6 +183,50 @@ export class ChatSession {
 
     retrySave() {
         this.track((write) => write());
+    }
+
+    toggleHidden(index: number) {
+        this.track(async (write) => {
+            const row = this.messages[index];
+            const is_system = !row.is_system;
+            this.messages[index] = { ...row, is_system };
+            this.visible[index].is_system = is_system;
+            await write();
+        });
+    }
+
+    deleteMessage(index: number) {
+        this.track(async (write) => {
+            this.messages.splice(index, 1);
+            this.visible.splice(index, 1);
+            this.metadata!.tainted = true;
+            this.unsupportedMessages = this.messages.some(unsupported);
+            await write();
+        });
+    }
+
+    saveEdit(
+        index: number,
+        edited: ChatRows[number] & { extra: Record<string, unknown> },
+        metadata: Record<string, unknown>,
+    ) {
+        this.track(async (write) => {
+            Object.assign(this.metadata!, metadata);
+            const row = Array.isArray(edited.swipes)
+                ? syncSwipe(edited, edited.mes === this.messages[index].mes)
+                : edited;
+            // A reasoning-only edit must leave an expanded greeting visible.
+            if (!index && edited.extra.display_text) {
+                this.visible[index].extra = {
+                    ...edited.extra,
+                    display_text: chatRow.parse(this.visible[index]).extra?.display_text,
+                };
+            } else {
+                this.visible[index] = row;
+            }
+            this.messages[index] = row;
+            await write();
+        });
     }
 
     switchSwipe(id: number) {

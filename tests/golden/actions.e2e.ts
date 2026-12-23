@@ -5,7 +5,13 @@ import { test, expect, waitForApp, type WorkerServer } from '../util/e2e-fixture
 import { holdStream, readChats, replyInTurn, sendPiece } from '../journeys/journey-utils.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
-import { chooseReplyAction, editVelaReply, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
+import {
+    chooseMessageAction,
+    chooseReplyAction,
+    editPreviewMessage,
+    openPreviewChat,
+    sendPreviewMessage,
+} from './preview-actions.ts';
 import {
     chooseOption,
     continueHiddenMessage,
@@ -148,12 +154,39 @@ test('swipe, regenerate and continue an edited reply at /next', async ({ page, s
     expect(await saved('Wind.')).toEqual(swipe);
     await chooseReplyAction(page, 'Regenerate');
     const regenerated = await saved('Clouds.');
-    editVelaReply(server, 'Heavy [[redacted]].');
-    await page.reload();
-    await expect(reply).toContainText('Heavy [[redacted]].');
+    await editPreviewMessage(reply, 'Heavy [[redacted]].');
+    await saved('Heavy [[redacted]].');
     await chooseReplyAction(page, 'Continue');
     const continued = await saved('Heavy [[redacted]]. Bring a coat.');
     checkActions(mock, swipe, regenerated, continued);
+
+    await chooseMessageAction(reply, 'Hide from prompt');
+    await expect.poll(() => savedReply(server)).toEqual({ ...continued, is_system: true });
+    await page.getByRole('button', { name: 'Reply actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Continue' })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeDisabled();
+});
+
+test('a streamed reasoning block at /next stays separate from the reply after reload', async ({
+    page,
+    server,
+    mock,
+}) => {
+    restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
+    await openPreviewChat(page, vela.chat);
+    const { opened } = holdStream(mock);
+    await sendPreviewMessage(page, 'Which way?');
+    const stream = await opened;
+    stream.send('<think>\nCheck the compass.');
+    const reply = page.getByRole('article').last();
+    await expect(reply.locator('details')).toContainText('Check the compass.');
+    // Sentence trimming must not cut back to the period inside the thought.
+    stream.send('\n</think>\n\nNorth');
+    stream.end();
+    await expect.poll(() => savedReply(server).mes).toBe('North');
+    await page.reload();
+    await expect(reply.locator('details')).toContainText('Check the compass.');
+    await expect(reply).toContainText('North');
 });
 
 test('Stop on a phone at /next keeps the streamed reply after reload and handoff to /', async ({

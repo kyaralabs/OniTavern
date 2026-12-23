@@ -9,6 +9,7 @@ import type { ChatRows } from './chat.ts';
 import { buildTurn, type GenerationType } from './solo-prompt.ts';
 import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
+import { splitReasoning } from './reasoning.ts';
 import { syncSwipe } from './swipes.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
@@ -62,7 +63,7 @@ async function request({ settings, power }: Solo, turn: Turn, signal: AbortSigna
     );
 }
 
-function cleanReply(solo: Solo, turn: Turn, text: string, finished: boolean) {
+function cleanReply(solo: Solo, turn: Turn, text: string) {
     if (!text) return '';
     const { power, regex, name1, name2 } = solo;
     text = turn.bias + text;
@@ -95,22 +96,22 @@ function cleanReply(solo: Solo, turn: Turn, text: string, finished: boolean) {
             match.replace(/([*_])[^\S\r\n]+|[^\S\r\n]+([*_])/g, '$1$2'),
         );
     }
-    // Keep an incomplete sentence when the user explicitly stops a reply.
-    if (finished && power.trim_sentences) {
-        const end = /[.!?*")}\x60\]$。！？”）】’」_\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
-        const chars = Array.from(text);
-        for (let i = chars.length - 1; i >= 0; i--) {
-            if (!end.test(chars[i])) continue;
-            const spaced =
-                i && /\s/.test(chars[i - 1]) && !/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(chars[i]);
-            text = chars
-                .slice(0, spaced ? i : i + 1)
-                .join('')
-                .trimEnd();
-            break;
-        }
+    return text;
+}
+
+function trimToEndSentence(text: string) {
+    const end = /[.!?*")}\x60\]$。！？”）】’」_\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
+    const chars = Array.from(text);
+    for (let i = chars.length - 1; i >= 0; i--) {
+        if (!end.test(chars[i])) continue;
+        const spaced =
+            i && /\s/.test(chars[i - 1]) && !/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(chars[i]);
+        return chars
+            .slice(0, spaced ? i : i + 1)
+            .join('')
+            .trimEnd();
     }
-    return power.trim_spaces === false ? text : text.trim();
+    return text;
 }
 
 export async function prepareChat(
@@ -168,14 +169,29 @@ export async function prepareChat(
             // The private history now includes any user message that was just saved.
             const index = type === 'swipe' || type === 'continue' ? history.length - 1 : history.length;
             const original = type === 'continue' ? messages[index] : undefined;
-            const gen_started = new Date().toISOString();
+            const previous = string(fields(original?.extra).reasoning);
+            const continuing = !turn.continueText && !!previous && previous !== '\u200B';
+            const started = Date.now();
+            const gen_started = new Date(started).toISOString();
             const result = await request(solo, turn, signal);
+            const streaming = typeof result === 'function';
+            const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(
+                solo.settings.custom_model,
+            );
+            let duration: number | undefined;
             let output = '';
-            let reasoning = '';
+            let native = '';
             let signature = '';
             let published = false;
             function show(finished: boolean) {
-                const chunk = cleanReply(solo, turn, output, finished);
+                const text = cleanReply(solo, turn, output);
+                const parsed = native ? undefined : splitReasoning(solo.power, text, { streaming, continuing });
+                // A period inside the thought must never cut off the answer. Stop keeps partial sentences.
+                let chunk = parsed?.content ?? text;
+                if (finished && solo.power.trim_sentences) chunk = trimToEndSentence(chunk);
+                if (solo.power.trim_spaces !== false) chunk = chunk.trim();
+                let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
+                if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();
                 if (!chunk && (!reasoning || type === 'impersonate')) return;
                 if (!published && !turn.user) Object.assign(metadata, next);
                 published = true;
@@ -183,16 +199,27 @@ export async function prepareChat(
                     update(chunk);
                     return;
                 }
-                const mes = original
-                    ? chunk
+                const mes =
+                    turn.continueText && chunk
                         ? continuationPrefix(turn.continueText, solo.settings.continue_postfix) + chunk
-                        : turn.continueText
-                    : chunk;
+                        : turn.continueText || chunk;
                 const extra: Fields = { ...fields(original?.extra), api: 'custom', model: solo.settings.custom_model };
                 if (chunk) delete extra.display_text;
-                if (reasoning) delete extra.reasoning_display_text;
-                extra.reasoning = string(extra.reasoning) + reasoning;
-                if (!original) extra.reasoning_duration = null;
+                if (reasoning) {
+                    delete extra.reasoning_display_text;
+                    if (parsed) extra.reasoning_type = 'parsed';
+                    else if (streaming) extra.reasoning_type = 'model';
+                }
+                // Apply the regex only to new text. The prior thought may already have a translation.
+                extra.reasoning =
+                    (parsed && previous && reasoning
+                        ? continuationPrefix(previous, solo.settings.continue_postfix)
+                        : previous) + reasoning;
+                if (streaming && (reasoning || (hidden && !previous))) {
+                    const elapsed = Date.now() - started;
+                    if (chunk) duration ??= elapsed;
+                    extra.reasoning_duration = duration ?? elapsed;
+                } else if (!original) extra.reasoning_duration = null;
                 if (signature || !original) extra.reasoning_signature = signature;
                 if (solo.power.message_token_count_enabled) {
                     extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
@@ -210,11 +237,11 @@ export async function prepareChat(
                 });
                 update();
             }
-            if (typeof result === 'function') {
+            if (streaming) {
                 for await (const frame of result()) {
                     signal.throwIfAborted();
                     output = frame.text;
-                    reasoning = frame.state.reasoning;
+                    native = frame.state.reasoning;
                     signature = frame.state.signature;
                     show(false);
                 }
@@ -223,7 +250,7 @@ export async function prepareChat(
                 const message = fields(choice.message);
                 const content = message.content ?? choice.text;
                 output = Array.isArray(content) ? joinTextParts(content) : string(content);
-                if (solo.settings.show_thoughts) reasoning = string(message.reasoning ?? message.reasoning_content);
+                if (solo.settings.show_thoughts) native = string(message.reasoning_content ?? message.reasoning);
             }
             signal.throwIfAborted();
             show(true);

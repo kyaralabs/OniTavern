@@ -1,22 +1,25 @@
 <script lang="ts">
     import ArrowDown from '@lucide/svelte/icons/arrow-down';
     import { onMount, tick, untrack, type Snippet } from 'svelte';
-    import type { ChatRows, Target } from './chat.ts';
+    import type { Target } from './chat.ts';
+    import type { ChatSession } from './chat-session.svelte.ts';
+    import type { Connection } from './connection.svelte.ts';
     import Message from './Message.svelte';
 
     let {
-        messages,
+        chat,
         target,
-        userAvatar,
+        connection,
         children,
         swipe,
     }: {
-        messages: ChatRows;
+        chat: ChatSession;
         target: Target;
-        userAvatar: string;
+        connection: Connection;
         children: Snippet;
         swipe?: (direction: number) => void;
     } = $props();
+    const messages = $derived(chat.visible);
     let touch: Touch | undefined;
     function startSwipe(event: TouchEvent) {
         const target = event.target;
@@ -102,7 +105,7 @@
         {/if}
         <div bind:this={history}>
             {#each messages.slice(start) as raw, index (start + index)}
-                <Message {raw} {target} {userAvatar} />
+                <Message {raw} {target} {chat} {connection} index={start + index} />
             {:else}
                 <p class="p-6 text-center text-soft">This chat has no messages yet.</p>
             {/each}

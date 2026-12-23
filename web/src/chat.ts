@@ -4,6 +4,11 @@ import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
 export type ChatRows = Reply<'POST /api/chats/group/get'>;
 export type Target = { file: string; avatar?: string; group?: string };
 
+export function newIntegrity() {
+    // randomUUID is unavailable on phones connected over plain HTTP.
+    return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+}
+
 export function chatLink(chat: Target) {
     const params = new URLSearchParams({ file: chat.file });
     if (chat.group != null) params.set('group', chat.group);
