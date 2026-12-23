@@ -21,8 +21,9 @@
     import { Connection } from './connection.svelte.ts';
     import ConnectionForm from './ConnectionForm.svelte';
     import Drawer from './Drawer.svelte';
-    import { chatTarget, loadChat, ownerName, portrait } from './chat.ts';
-    import MessageList from './MessageList.svelte';
+    import { chatTarget, ownerName, portrait } from './chat.ts';
+    import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
+    import Chat from './Chat.svelte';
     import Portrait from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
@@ -81,14 +82,19 @@
     }
 
     async function handoff(event: MouseEvent) {
-        if (!connection.pending) return;
+        const settings = connection.pending;
+        if (!settings && !hasUnsavedChats()) return;
         event.preventDefault();
-        if (await connection.pending) location.assign('/');
+        if (!(await finishChats())) {
+            toast.error('A chat has unsaved messages. Retry the save before switching.');
+            return;
+        }
+        if (!settings || (await settings)) location.assign('/');
         else if (!panel) setPanel('#connections');
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
-        if (connection.dirty || connection.pending) event.preventDefault();
+        if (connection.dirty || connection.pending || hasUnsavedChats()) event.preventDefault();
     }
 
     onMount(readLocation);
@@ -226,8 +232,8 @@
                         <div class="overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                             <Dialog.Description>
                                 This preview shares your settings with the current interface. Saving a Custom connection
-                                changes it in both places. You can read saved chats here. To send a message or manage
-                                characters, open the current interface.
+                                changes it in both places. You can read saved chats here and send messages in supported
+                                solo chats. Open the current interface to manage characters.
                             </Dialog.Description>
                             <p class="mt-4 text-soft">
                                 To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -260,7 +266,9 @@
         {#await chat}
             <p class="flex-1 p-6 text-center text-soft" role="status">Loading chat…</p>
         {:then loaded}
-            <MessageList messages={loaded.messages} {target} userAvatar={connection.userAvatar} />
+            {#key loaded}
+                <Chat chat={loaded} {target} {connection} {handoff} />
+            {/key}
         {:catch}
             <div class="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-center">
                 <p role="alert">Could not open this chat. It may be empty or unavailable.</p>
@@ -268,18 +276,10 @@
                 <a href="#home" class="text-accent">Back to recent chats</a>
             </div>
         {/await}
-        <footer
-            class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-edge bg-glass px-4 text-sm"
-        >
-            <span class="text-soft">Read-only preview</span>
-            <a class="flex min-h-11 items-center gap-2 text-accent" href="/" onclick={handoff}>
-                Open current interface <ArrowRight size={17} />
-            </a>
-        </footer>
     {:else}
         <main class="min-h-0 flex-1 overflow-y-auto p-4 text-center sm:px-10">
             <h1 class="mt-7 text-xl font-semibold tracking-tight">Welcome to the tavern</h1>
-            <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Read a saved chat or set up a Custom connection.</p>
+            <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Open a saved chat or set up a Custom connection.</p>
             <section class="mx-auto mt-7 max-w-lg text-left" aria-label="Recent chats">
                 <h2 class="mb-1 px-3 font-semibold">Recent chats</h2>
                 <RecentChats />

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, expect, waitForApp, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { holdStream, readChats, replyInTurn, sendPiece } from '../journeys/journey-utils.ts';
-import { restoreGoldenData } from './golden-utils.ts';
+import { MockServer } from '../util/mock-server.ts';
+import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
+import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 import {
     chooseOption,
     continueHiddenMessage,
@@ -16,6 +20,12 @@ import {
 import { openGoldenAppWithVite } from './vite-prompts.ts';
 
 const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
+const partial = 'The tide is';
+
+function enableStreaming(settings: GoldenSettings) {
+    settings.power_user.user_prompt_bias = '';
+    settings.oai_settings.stream_openai = true;
+}
 
 function savedReply(server: WorkerServer) {
     const { header, messages } = readChats(server, 'Vela')[0];
@@ -33,6 +43,13 @@ function savedReply(server: WorkerServer) {
         is_system,
         model: extra.model,
     };
+}
+
+async function checkStopped(server: WorkerServer, mock: MockServer) {
+    await expect.poll(() => savedReply(server).mes).toBe(partial);
+    expect(mock.generations).toHaveLength(1);
+    const stopped = { request: mock.generations[0].body, saved: savedReply(server) };
+    expect(JSON.stringify(stopped, null, 4) + '\n').toMatchSnapshot('generation-stop.json');
 }
 
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
@@ -83,25 +100,127 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
         });
 
         test('stop saves the visible partial reply and disconnects', async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-                settings.power_user.user_prompt_bias = '';
-                settings.oai_settings.stream_openai = true;
-            });
+            restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
             await open(page);
             await openChat(page, vela);
             const { opened, closedEarly } = holdStream(mock);
             await sendMessage(page, 'Which way?');
-            const partial = 'The tide is';
             const reply = message(page, 2);
             await sendPiece(page, await opened, partial, reply.text, partial);
             await stopGeneration(page);
             expect(await closedEarly).toBe(true);
             await waitForGeneration(page);
             await expect(reply.text).toHaveText(partial);
-            await expect.poll(() => savedReply(server).mes).toBe(partial);
-            expect(mock.generations).toHaveLength(1);
-            const stopped = { request: mock.generations[0].body, saved: savedReply(server) };
-            expect(JSON.stringify(stopped, null, 4) + '\n').toMatchSnapshot('generation-stop.json');
+            await checkStopped(server, mock);
         });
     });
 }
+
+test('Stop on a phone at /next keeps the streamed reply after reload and handoff to /', async ({
+    page,
+    server,
+    mock,
+}) => {
+    restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPreviewChat(page, vela.chat);
+    const { opened, closedEarly } = holdStream(mock);
+    await sendPreviewMessage(page, 'Which way?');
+    const stream = await opened;
+    const reply = page.getByRole('article').nth(2);
+    stream.send('The tide');
+    await expect(reply).toContainText('The tide');
+    stream.send(' is');
+    await expect(reply).toContainText(partial);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    expect(await closedEarly).toBe(true);
+    await checkStopped(server, mock);
+    await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
+    await page.reload();
+    await expect(reply).toContainText(partial);
+    await page.getByRole('link', { name: 'Open current interface', exact: true }).click();
+    await expect(page).toHaveURL('/');
+    await waitForApp(page);
+    await openChat(page, vela);
+    await expect(message(page, 1).text).toHaveText('Which way?');
+    await expect(message(page, 2).text).toHaveText(partial);
+});
+
+test('a chat loaded without its revision at /next cannot be sent or saved', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url);
+    const writes: string[] = [];
+    page.on('request', (request) => {
+        if (/\/api\/chats\/(save|patch)$/.test(request.url())) writes.push(request.url());
+    });
+    await page.route('**/api/chats/get', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ json: await response.json() });
+    });
+    await openPreviewChat(page, vela.chat);
+    await expect(page.getByRole('alert')).toContainText('Could not open this chat');
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveCount(0);
+    expect(writes).toEqual([]);
+    expect(mock.generations).toHaveLength(0);
+});
+
+test('a provider error at /next keeps the user turn and allows the next send', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        settings.power_user.user_prompt_bias = '';
+    });
+    const file = path.join(server.userDir, 'chats', 'Vela', vela.chat + '.jsonl');
+    const [header, first] = fs.readFileSync(file, 'utf8').split('\n');
+    const original = Array<string>(36).fill(first);
+    fs.writeFileSync(file, [header, ...original].join('\r\n'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPreviewChat(page, vela.chat);
+    mock.chatHandler = (_body, res) => MockServer.sendJson(res, 429, { error: { message: 'Please slow down.' } });
+    await sendPreviewMessage(page, 'Are you there?');
+    await expect(page.getByRole('alert')).toContainText('Could not generate');
+    expect(savedReply(server).mes).toBe('Are you there?');
+    mock.chatHandler = (_body, res) =>
+        MockServer.sendJson(res, 200, { choices: [{ message: { content: [{ type: 'text', text: 'Yes.' }] } }] });
+    const patch = page.waitForRequest('**/api/chats/patch');
+    await sendPreviewMessage(page, 'And now?\nHave you heard from the lighthouse keeper?');
+    expect((await patch).postDataJSON().offset).toBe(37);
+    await expect.poll(() => savedReply(server).mes).toBe('Yes.');
+    await expect(page.getByRole('article').last()).toBeInViewport();
+    expect(fs.readFileSync(file, 'utf8').split(/\r?\n/).slice(1, 37)).toEqual(original);
+    expect(mock.generations).toHaveLength(2);
+});
+
+test('retrying a failed save at /next finishes in its original chat after switching', async ({
+    page,
+    server,
+    mock,
+}) => {
+    restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
+    await openPreviewChat(page, vela.chat);
+    const { opened } = holdStream(mock);
+    await sendPreviewMessage(page, 'What can you see?');
+    const stream = await opened;
+    await page.route('**/api/chats/save', (route) => route.fulfill({ status: 503 }), { times: 1 });
+    stream.send('A ship.');
+    stream.end();
+    await expect(page.getByRole('alert')).toContainText('Could not save');
+    expect(savedReply(server).mes).toBe('What can you see?');
+
+    const other = readChats(server, 'Mira');
+    const resume = Promise.withResolvers<void>();
+    await page.route('**/api/chats/save', async (route) => {
+        await resume.promise;
+        await route.continue();
+    });
+    const retry = page.waitForRequest('**/api/chats/save');
+    await page.getByRole('button', { name: 'Retry save' }).click();
+    await retry;
+    await page.getByRole('button', { name: 'Chat history' }).click();
+    await page.getByRole('link', { name: 'Mira - 2025-06-01@18h30m00s' }).click();
+    await expect(page.getByRole('article').first()).toContainText('The ferry is not coming tonight');
+    await expect(page.getByRole('link', { name: 'Open current interface' })).toHaveAttribute('href', '/');
+    await expect(page.getByText('Use the current interface for')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveCount(0);
+    resume.resolve();
+    await expect.poll(() => savedReply(server).mes).toBe('A ship.');
+    expect(readChats(server, 'Mira')).toEqual(other);
+    expect(mock.generations).toHaveLength(1);
+});

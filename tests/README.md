@@ -18,10 +18,10 @@ Playwright builds the Svelte interface once before starting workers so `/next` r
 Manual CI runs and `npm test` run all suites. On pull requests, CI always checks lint and formatting. It narrows the other checks only when every changed path fits one of the following groups.
 
 - **Documentation** (the exact files listed in `ci.yml`) needs no tests. The release ZIP still builds and starts if its README or incompatibility list changes.
-- **Preview** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, Svelte components and the Playwright app tests in TypeScript or `ConnectionProfiles.e2e.js`. These cover both interfaces wherever they interact. The Node unit and contract suites don't load the preview. The other app tests, in-page tests and current golden scenarios run on the old page.
-- **Shared engine JavaScript** adds the Node unit tests, server startup and all Playwright tests, including both golden builds. The HTTP contract suite doesn't execute browser code.
+- **Preview** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, Svelte components, the Playwright app tests in TypeScript or `ConnectionProfiles.e2e.js`, and the golden tests. Both interfaces send prompts to the mock provider and compare its requests with the same recordings. The Node unit and contract suites don't load the preview.
+- **Shared engine JavaScript** adds the Node unit tests, server startup and all remaining Playwright tests. The HTTP contract suite doesn't execute browser code.
 
-The broadest group wins. Any other path, including a test outside `web/src/`, a build setting, a dependency or server code, runs everything. When golden scenarios start driving `/next`, include them in the preview selection in `ci.yml`.
+The broadest group wins. Any other path, including a test outside `web/src/`, a build setting, a dependency or server code, runs everything.
 
 ## TypeScript and the current interface
 

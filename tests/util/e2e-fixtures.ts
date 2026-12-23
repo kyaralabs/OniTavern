@@ -143,15 +143,17 @@ async function useServerUrl({ server }: { server: WorkerServer }, use: (url: str
 
 export { expect };
 
+export async function openApp(page: Page) {
+    await page.goto('/');
+    await waitForApp(page);
+}
+
 /**
- * Opens the app and waits until it has finished starting.
- *
  * The loading screen goes away before the app emits APP_READY, and its handlers still change the page: the welcome
  * screen fills the chat and Quick Reply runs its startup commands. The event emitter keeps the arguments of
  * APP_READY, to call later listeners with them, once all of its handlers have finished.
  */
-export async function openApp(page: Page) {
-    await page.goto('/');
+export async function waitForApp(page: Page) {
     await page.waitForFunction(() => document.getElementById('preloader') === null, null, { timeout: 60_000 });
     await page.waitForFunction(() => {
         type ReadyContext = {

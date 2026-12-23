@@ -7,7 +7,14 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
 
-import { readResponse, responses } from '../../../shared/contracts/responses.ts';
+import {
+    chatRevision,
+    completionFrame,
+    completionRoute,
+    readResponse,
+    responses,
+} from '../../../shared/contracts/responses.ts';
+import EventSourceStream from '../../../shared/engine/sse-stream.js';
 import { normalizeVolatile } from '../../util/data-state.ts';
 import type { Exchange, Failure } from './http.ts';
 
@@ -185,7 +192,19 @@ export async function describeExchange(
         if (Object.hasOwn(responses, route)) {
             try {
                 assert.ok(exchange.status !== undefined);
-                readResponse(route as keyof typeof responses, exchange.status, type, decoded.toString());
+                if (headers['x-chat-revision'] || (route === 'POST /api/chats/patch' && exchange.status === 200)) {
+                    chatRevision.parse(headers['x-chat-revision']?.[0]);
+                }
+                // Streamed provider responses are piped through without a Content-Type header.
+                const text = decoded.toString();
+                if (route === completionRoute && exchange.status === 200 && text.startsWith('data:')) {
+                    const frames = new Blob([text]).stream().pipeThrough(new EventSourceStream());
+                    for await (const event of frames) {
+                        if (event.data !== '[DONE]') completionFrame.parse(JSON.parse(event.data));
+                    }
+                } else {
+                    readResponse(route as keyof typeof responses, exchange.status, type, text);
+                }
             } catch (cause) {
                 throw new Error(`${route} returned an invalid HTTP ${exchange.status} response`, { cause });
             }

@@ -55,7 +55,7 @@ async function buildPrompts() {
 let chunks: Awaited<ReturnType<typeof buildPrompts>>;
 
 /**
- * Until /next can generate, the current page supplies the same actions, state and callbacks for both builds.
+ * The current page also exercises the Vite build for actions that /next cannot perform yet.
  */
 export async function openGoldenAppWithVite(page: import('@playwright/test').Page) {
     chunks ??= await buildPrompts();

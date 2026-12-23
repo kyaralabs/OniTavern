@@ -4,9 +4,9 @@
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.ts`), reached through the Custom (OpenAI-compatible) source. See `tests/util/e2e-fixtures.ts`.
 
-Each browser snapshot runs twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry. Until `/next` can generate, the current page supplies the chat actions, settings and callbacks in both runs.
+The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
-The scenarios describe the chat to open and the action to take. Keep page selectors and browser module imports in `legacy-actions.js` so another interface can run the same scenarios against the same snapshots.
+The production build at `/next` also runs `plain-chat`, `macros-in-prompts` and `generation-stop` against those same recordings. The phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
 
 ## Scenarios
 

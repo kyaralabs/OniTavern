@@ -1,6 +1,6 @@
 <script lang="ts">
     import ArrowDown from '@lucide/svelte/icons/arrow-down';
-    import { onMount, tick } from 'svelte';
+    import { onMount, tick, untrack } from 'svelte';
     import type { ChatRows, Target } from './chat.ts';
     import Message from './Message.svelte';
 
@@ -8,13 +8,17 @@
     const batch = 30;
     let log: HTMLElement;
     let history: HTMLDivElement;
-    let count = $state(batch);
+    // Keep the first rendered row stable when a reply arrives. Dropping it
+    // would move the browser's scroll anchor just as we start following text.
+    let start = $state(untrack(() => Math.max(0, messages.length - batch)));
     let atBottom = $state(true);
+    let followTop = 0;
     let loading = false;
-    const start = $derived(Math.max(0, messages.length - count));
 
-    function latest() {
+    export function latest() {
+        atBottom = true;
         log.scrollTop = log.scrollHeight;
+        followTop = log.scrollTop;
     }
 
     async function older() {
@@ -22,7 +26,7 @@
         if (!start || loading || !first) return;
         loading = true;
         const top = first.getBoundingClientRect().top;
-        count += batch;
+        start = Math.max(0, start - batch);
         await tick();
         // Measure the actual shift. Some browsers already anchor the scroll position.
         log.scrollTop += first.getBoundingClientRect().top - top;
@@ -30,6 +34,9 @@
     }
 
     function onScroll() {
+        // The composer can grow before the previous scroll event arrives.
+        // That event is still ours, even if the bottom has since moved.
+        if (atBottom && log.scrollTop >= followTop) return;
         atBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 24;
         if (log.scrollTop < 100) void older();
     }

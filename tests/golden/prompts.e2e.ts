@@ -14,6 +14,7 @@ import { test, expect } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
+import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 import {
     openGoldenApp,
     openChat,
@@ -35,6 +36,7 @@ type Scenario = {
     edit?: string;
     images?: string[];
     requests?: number;
+    preview?: boolean;
 } & ({ message: string } | { action: 'Continue' | 'Impersonate' });
 
 /**
@@ -57,6 +59,7 @@ const group = { group: '1735689600000' };
 const scenarios: Scenario[] = [
     {
         name: 'plain-chat',
+        preview: true,
         settings: (s) => {
             useDefaultPrompts(s);
             s.power_user.persona_description = '';
@@ -112,6 +115,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'macros-in-prompts',
+        preview: true,
         chat: vela,
         message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
     },
@@ -174,6 +178,12 @@ async function generate(page: Page, mock: MockServer, scenario: Scenario) {
     else await sendMessage(page, scenario.message);
 }
 
+function checkPrompt(mock: MockServer, scenario: Scenario) {
+    const bodies = mock.generations.map((r) => r.body);
+    expect(bodies).toHaveLength(scenario.requests ?? 1);
+    expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
+}
+
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test.describe(`prompt snapshots (${mode})`, () => {
         for (const scenario of scenarios) {
@@ -182,17 +192,27 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
                 await open(page);
                 await generate(page, mock, scenario);
 
-                const { requests: expected = 1 } = scenario;
-                await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(expected);
+                await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(scenario.requests ?? 1);
                 await waitForGeneration(page);
-
-                const bodies = mock.generations.map((r) => r.body);
-                expect(bodies).toHaveLength(expected);
-                expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
+                checkPrompt(mock, scenario);
             });
         }
     });
 }
+
+test.describe('prompt snapshots (/next)', () => {
+    for (const scenario of scenarios.filter((item) => item.preview)) {
+        test(scenario.name, async ({ page, server, mock }) => {
+            assert('chat' in scenario.chat && scenario.chat.chat && 'message' in scenario);
+            restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
+            await openPreviewChat(page, scenario.chat.chat);
+            await sendPreviewMessage(page, scenario.message);
+            await expect.poll(() => mock.generations.length).toBe(1);
+            await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+            checkPrompt(mock, scenario);
+        });
+    }
+});
 
 test('a required prompt that cannot fit stops the group queue', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (s) => {
