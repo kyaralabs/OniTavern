@@ -11,6 +11,7 @@ const paths = [
     'default',
     'public',
     'shared/engine',
+    'shared/contracts/character.ts',
     'src',
     '.npmrc',
     'package.json',

@@ -3,9 +3,11 @@
     import BookOpen from '@lucide/svelte/icons/book-open';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Copy from '@lucide/svelte/icons/copy';
+    import Download from '@lucide/svelte/icons/download';
     import History from '@lucide/svelte/icons/history';
     import ImagePlus from '@lucide/svelte/icons/image-plus';
     import Plus from '@lucide/svelte/icons/plus';
+    import Replace from '@lucide/svelte/icons/replace';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
     import { Dialog } from 'bits-ui';
@@ -18,6 +20,7 @@
     import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
     import { portrait } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
+    import { downloadFile } from './download.ts';
     import { fields, string } from './fields.ts';
     import CardDefinitions from './CardDefinitions.svelte';
 
@@ -28,6 +31,7 @@
         close,
         changed,
         restore,
+        replace,
     }: {
         card?: Character;
         session?: Promise<ChatSession>;
@@ -35,6 +39,7 @@
         close: () => void;
         changed: (avatar: string, name?: string) => void;
         restore: (avatar: string) => void;
+        replace: (card: Character) => void;
     } = $props();
 
     const base = untrack(() => cardDraft(card));
@@ -100,7 +105,7 @@
         else [draft.first_mes, list[0]] = [list[0], draft.first_mes];
     }
 
-    async function run(action: 'save' | 'delete' | 'duplicate') {
+    async function run(action: 'save' | 'delete' | 'duplicate' | 'png' | 'json') {
         if (busy) return;
         busy = true;
         error = '';
@@ -123,6 +128,12 @@
                 const avatar = await saveCard(card, base, { ...draft, ch_name: name }, image);
                 changed(avatar, name);
                 toast.success(card ? 'Character saved' : 'Created ' + name);
+            } else if (card && (action === 'png' || action === 'json')) {
+                const file = await api('POST /api/characters/export', {
+                    body: { avatar_url: card.avatar, format: action },
+                });
+                downloadFile(card.avatar.slice(0, -4) + '.' + action, file);
+                return;
             } else if (card && action === 'duplicate') {
                 const copy = await api('POST /api/characters/duplicate', { body: { avatar_url: card.avatar } });
                 if ('error' in copy) throw new Error();
@@ -151,7 +162,8 @@
             close();
         } catch (cause) {
             const status = cause instanceof Error && cause.cause;
-            if (status === 409) error = 'This card changed or was removed. Copy your edits before reopening it.';
+            if (action === 'png' || action === 'json') error = 'Could not download the card. Try again.';
+            else if (status === 409) error = 'This card changed or was removed. Copy your edits before reopening it.';
             else if (status === 422) error = 'Could not load the selected lorebook. Choose another book or try again.';
             else if (action === 'save' && card) error = 'Could not save the character. Your edits are still here.';
             else error = 'Could not confirm the change. Check the character list before trying again.';
@@ -372,6 +384,16 @@
                                 </summary>
                                 <div class="border-t border-edge px-1.5 py-1">
                                     {#if dirty}<p class="p-2 text-soft">Save or discard your changes first.</p>{/if}
+                                    {#each ['png', 'json'] as const as format (format)}
+                                        <button
+                                            type="button"
+                                            class="chat-option"
+                                            disabled={dirty}
+                                            onclick={() => run(format)}
+                                        >
+                                            <Download size={16} />Export {format.toUpperCase()}
+                                        </button>
+                                    {/each}
                                     <button
                                         type="button"
                                         class="chat-option"
@@ -379,6 +401,17 @@
                                         onclick={() => run('duplicate')}
                                     >
                                         <Copy size={16} />Duplicate card
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="chat-option"
+                                        disabled={dirty}
+                                        onclick={() => {
+                                            replace(card!);
+                                            close();
+                                        }}
+                                    >
+                                        <Replace size={16} />Replace card…
                                     </button>
                                     <button
                                         type="button"

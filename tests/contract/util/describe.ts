@@ -195,10 +195,18 @@ export async function describeExchange(
                 if (headers['x-chat-revision'] || (route === 'POST /api/chats/patch' && exchange.status === 200)) {
                     chatRevision.parse(headers['x-chat-revision']?.[0]);
                 }
+                const response = new Response(decoded.length ? new Uint8Array(decoded) : null, {
+                    status: exchange.status,
+                    headers: exchange.headers,
+                });
                 // Streamed provider responses are piped through without a Content-Type header.
-                const text = decoded.toString();
-                if (route === completionRoute && exchange.status === 200 && text.startsWith('data:')) {
-                    const frames = new Blob([text]).stream().pipeThrough(new EventSourceStream());
+                if (
+                    route === completionRoute &&
+                    exchange.status === 200 &&
+                    decoded.toString('utf8', 0, 5) === 'data:'
+                ) {
+                    assert.ok(response.body);
+                    const frames = response.body.pipeThrough(new EventSourceStream());
                     for await (const event of frames) {
                         if (event.data !== '[DONE]') completionFrame.parse(JSON.parse(event.data));
                     }
@@ -207,10 +215,9 @@ export async function describeExchange(
                     (exchange.status === 206 || exchange.status === 304)
                 ) {
                     // The server supports ranges and cache validators. Restore needs the entire file.
-                    const status = exchange.status;
-                    assert.throws(() => readResponse(route, status, type, text));
+                    await assert.rejects(readResponse(route, response));
                 } else {
-                    readResponse(route as keyof typeof responses, exchange.status, type, text);
+                    await readResponse(route as keyof typeof responses, response);
                 }
             } catch (cause) {
                 throw new Error(`${route} returned an invalid HTTP ${exchange.status} response`, { cause });

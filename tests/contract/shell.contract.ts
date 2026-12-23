@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { completionRoute, responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
-import { GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
+import { formWithFile, GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
 import type { Exchange } from './util/http.ts';
 import { provider } from './util/outbound.ts';
 import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
@@ -179,6 +179,15 @@ describe('the default config, on the golden data', () => {
             request.json = { avatar_url: 'Vela.png', ch_name: 'Vela', description: 'Pilot' };
         if (route === 'POST /api/characters/duplicate') request.json = { avatar_url: 'Bram.png' };
         if (route === 'POST /api/characters/delete') request.json = { avatar_url: 'Nell.png' };
+        if (route === 'POST /api/characters/import')
+            request.form = formWithFile('finch.yml', 'name: Finch\ngreeting: Hello', { file_type: 'yml' });
+        if (route === 'POST /api/characters/export') request.json = { avatar_url: 'Mira.png', format: 'png' };
+        if (route === 'POST /api/content/importurl' || route === 'POST /api/content/importuuid') {
+            const id = '7adb0ed8-d818-55c8-20b3-506980fb40f0';
+            const data = { character: { data: { name: 'Mira' } } };
+            servers.pair.answerOutbound(provider({ [`GET /api/export/character/${id}/v2`]: [200, data] }));
+            request.json = { url: route === 'POST /api/content/importurl' ? 'https://pygmalion.chat/' + id : id };
+        }
         if (route === 'POST /api/characters/merge-attributes') request.json = { avatar: 'Bram.png', chat: 'Preview' };
         if (route === 'POST /api/files/upload')
             request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };

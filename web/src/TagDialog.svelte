@@ -13,6 +13,8 @@
     import { VList } from 'virtua/svelte';
     import { tagDataSchema, type TagData } from '../../shared/contracts/settings.ts';
     import type { Connection } from './connection.svelte.ts';
+    import { downloadFile } from './download.ts';
+    import { tagImportMode } from './import-tags.ts';
     import { mergeBackup } from './tag-backup.ts';
     import {
         createTag,
@@ -47,6 +49,7 @@
     let filters = $state({ ...base.filters });
     let sort = $state(base.sort);
     let folders = $state(base.folders);
+    let importMode = $state(tagImportMode(base.settings));
     let query = $state('');
     let error = $state('');
     let editing = $state.raw<Tag>();
@@ -126,6 +129,7 @@
         const preferences = {
             ...(sort !== base.sort && { tag_sort_mode: sort }),
             ...(folders !== base.folders && { bogus_folders: folders }),
+            ...(importMode !== tagImportMode(base.settings) && { tag_import_setting: importMode }),
         };
         error = '';
         const saved = await connection.saveTags(
@@ -139,11 +143,7 @@
 
     function download() {
         const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(file);
-        link.download = 'tags_' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + '.json';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 0);
+        downloadFile('tags_' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + '.json', file);
     }
 
     async function readBackup(input: HTMLInputElement) {
@@ -249,6 +249,15 @@
                                 <option value="manual">Manual</option>
                                 <option value="alphabetical">Name</option>
                                 <option value="by_entries">Most used</option>
+                            </select>
+                        </label>
+                        <label class="flex items-center justify-between gap-2">
+                            On import
+                            <select class="field mt-0 w-44" bind:value={importMode}>
+                                <option value={1}>Ask</option>
+                                <option value={2}>No tags</option>
+                                <option value={3}>All tags</option>
+                                <option value={4}>Existing tags only</option>
                             </select>
                         </label>
                         <label class="flex min-h-9 items-center gap-2">

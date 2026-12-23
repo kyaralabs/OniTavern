@@ -569,7 +569,16 @@ router.post(
         const preservedFileName = typeof name === 'string' && name.length > 0 ? path.parse(name).name : undefined;
 
         try {
-            const fileName = await formatImportFunctions[format](upload.path, user, preservedFileName, body.user_name);
+            if (body.if_unchanged !== undefined) {
+                if (!preservedFileName || name !== preservedFileName + '.png') return sendStatus(c, 400);
+                if (!matchingCard(path.join(user.directories.characters, name), body.if_unchanged))
+                    return sendStatus(c, 409);
+            }
+            const fileName = await formatImportFunctions[format](upload.path, user, {
+                preservedFileName,
+                userName: body.user_name,
+                requireReadable: body.if_unchanged !== undefined || body.require_readable === 'true',
+            });
 
             if (!fileName) {
                 console.warn('Failed to import character');

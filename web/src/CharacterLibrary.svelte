@@ -1,5 +1,6 @@
 <script lang="ts">
     import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
+    import FileUp from '@lucide/svelte/icons/file-up';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Plus from '@lucide/svelte/icons/plus';
     import ListFilter from '@lucide/svelte/icons/list-filter';
@@ -23,11 +24,13 @@
         current,
         openChat,
         edit,
+        showImport,
         busy,
     }: {
         connection: Connection;
         current?: string;
         edit: (card: Character | null) => void;
+        showImport: () => void;
         openChat: (avatar: string, file?: string) => void;
         busy: boolean;
     } = $props();
@@ -137,6 +140,15 @@
             />
         </label>
         <button
+            class="drawer-action shrink-0 sm:size-10"
+            aria-label="Import characters"
+            title="Import characters"
+            disabled={busy || !!pending}
+            onclick={showImport}
+        >
+            <FileUp size={18} />
+        </button>
+        <button
             class="drawer-action shrink-0 text-accent sm:size-10"
             aria-label="New character"
             title="New character"
@@ -226,7 +238,7 @@
     {:else if !results.length}
         <p role="status" class="p-3 text-soft">
             {#if !cards.length}
-                Use + to create your first character.
+                Create a character with + or import a card.
             {:else if tags?.active.length || tags?.closed.length}
                 No matching characters. Check your tag filters and closed folders.
             {:else if query.trim()}

@@ -29,6 +29,7 @@ COPY --from=web ${APP_HOME}/dist/web ./dist/web
 COPY --chown=node:node .npmrc package.json package-lock.json server.js recover.js LICENSE ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node shared/engine ./shared/engine
+COPY --chown=node:node shared/contracts/character.ts ./shared/contracts/
 COPY --chown=node:node default ./default
 COPY --chown=node:node public ./public
 COPY --chown=node:node docker/docker-entrypoint.sh ./

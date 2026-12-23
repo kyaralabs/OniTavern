@@ -103,14 +103,18 @@ export class Connection {
     saveTags(
         baseline: Settings,
         changes: TagData & { accountStorage?: Record<string, unknown> },
-        preferences?: { tag_sort_mode?: string; bogus_folders?: boolean },
+        preferences?: { tag_sort_mode?: string; bogus_folders?: boolean; tag_import_setting?: number },
     ) {
         if (baseline !== this.#settings || this.stale || this.pending || this.loading) return;
         // Keep both the connection draft and any subsequent tag edits out of this save.
         const { tags, tag_map, accountStorage } = $state.snapshot(changes);
         const next: Settings = { ...baseline, tags, tag_map };
         if (accountStorage) next.accountStorage = accountStorage;
-        if (preferences) next.power_user = { ...baseline.power_user, ...preferences };
+        if (preferences) {
+            next.power_user = { ...baseline.power_user, ...preferences };
+            // The older setting takes precedence on the current page until a new choice replaces it.
+            if (preferences.tag_import_setting !== undefined) delete next.power_user.import_card_tags;
+        }
         return this.#savePreferences(next);
     }
 

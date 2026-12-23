@@ -6,6 +6,7 @@ import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import yaml from 'yaml';
 
+import { cardDetails } from '../shared/contracts/character.ts';
 import { ByafParser, type ByafScenario } from './byaf.ts';
 import { CharXParser, persistCharXAssets } from './charx.ts';
 import { parse } from './character-card-parser.ts';
@@ -17,6 +18,8 @@ import type { Visitor } from './routing.ts';
 import type { UserDirectoryList } from './users.ts';
 import { clientRelativePath, getUniqueName, humanizedDateTime, sanitizeSafeCharacterReplacements } from './util.ts';
 
+type ImportOptions = { preservedFileName?: string; userName?: string | null; requireReadable: boolean };
+
 /** JSON and YAML carry no picture. On replacement, edit the card in the existing picture. */
 async function writeTextCard(card: Character, name: string, user: Visitor, preservedFileName?: string) {
     const fileName = preservedFileName || (await getPngName(name, user.directories));
@@ -26,7 +29,7 @@ async function writeTextCard(card: Character, name: string, user: Visitor, prese
     return fileName;
 }
 
-async function importFromYaml(uploadPath: string, user: Visitor, preservedFileName?: string) {
+async function importFromYaml(uploadPath: string, user: Visitor, options: ImportOptions) {
     const fileText = fs.readFileSync(uploadPath, 'utf8');
     const yamlData: { name: string; context?: string; greeting?: string } = yaml.parse(fileText);
     console.info('Importing from YAML');
@@ -49,18 +52,20 @@ async function importFromYaml(uploadPath: string, user: Visitor, preservedFileNa
         },
         user.directories,
     );
-    return writeTextCard(char, yamlData.name, user, preservedFileName);
+    if (options.requireReadable) cardDetails.parse(char);
+    return writeTextCard(char, yamlData.name, user, options.preservedFileName);
 }
 
-async function importFromCharX(uploadPath: string, user: Visitor, preservedFileName?: string) {
+async function importFromCharX(uploadPath: string, user: Visitor, options: ImportOptions) {
     const parser = new CharXParser(fs.readFileSync(uploadPath));
     const { card, avatar, auxiliaryAssets, extractedBuffers } = await parser.parse();
 
     const processedCard = readFromV2(cleanName(card));
     unsetPrivateFields(processedCard);
     processedCard.create_date = new Date().toISOString();
+    if (options.requireReadable) cardDetails.parse(processedCard);
 
-    const fileName = preservedFileName || (await getPngName(processedCard.name, user.directories));
+    const fileName = options.preservedFileName || (await getPngName(processedCard.name, user.directories));
     // The sprite system looks up asset folders by character name.
     const characterFolder = processedCard.name;
 
@@ -83,12 +88,14 @@ async function importFromCharX(uploadPath: string, user: Visitor, preservedFileN
     return fileName;
 }
 
-async function importFromByaf(uploadPath: string, user: Visitor, preservedFileName?: string, userName?: string | null) {
+async function importFromByaf(uploadPath: string, user: Visitor, options: ImportOptions) {
+    const { userName, preservedFileName } = options;
     const data = await fs.promises.readFile(uploadPath);
     console.info('Importing from BYAF');
 
     const byafData = await new ByafParser(data).parse();
     const card = readFromV2(byafData.card);
+    if (options.requireReadable) cardDetails.parse(card);
     const fileName =
         preservedFileName ||
         (await getPngName(
@@ -193,16 +200,17 @@ function cleanName(card: Character) {
     return Object.assign(card, { name: sanitize(name) });
 }
 
-async function importFromJson(uploadPath: string, user: Visitor, preservedFileName?: string) {
+async function importFromJson(uploadPath: string, user: Visitor, options: ImportOptions) {
     const card: ImportedCard = JSON.parse(fs.readFileSync(uploadPath, 'utf8'));
 
     if (card.spec !== undefined) {
         console.info(`Importing from ${card.spec} json`);
-        importRisuSprites(user.directories, card);
         unsetPrivateFields(card);
         const v2 = readFromV2(cleanName(card));
         v2.create_date = new Date().toISOString();
-        return writeTextCard(v2, v2.name, user, preservedFileName);
+        if (options.requireReadable) cardDetails.parse(v2);
+        importRisuSprites(user.directories, card);
+        return writeTextCard(v2, v2.name, user, options.preservedFileName);
     }
 
     const gradio = card.name === undefined;
@@ -211,19 +219,20 @@ async function importFromJson(uploadPath: string, user: Visitor, preservedFileNa
     console.info(gradio ? 'Importing from gradio json' : 'Importing from v1 json');
     const name = sanitize(rawName);
     cleanCreatorNotes(card);
-    return writeTextCard(legacyCard(card, name, user.directories, gradio), name, user, preservedFileName);
+    const converted = legacyCard(card, name, user.directories, gradio);
+    if (options.requireReadable) cardDetails.parse(converted);
+    return writeTextCard(converted, name, user, options.preservedFileName);
 }
 
-async function importFromPng(uploadPath: string, user: Visitor, preservedFileName?: string) {
+async function importFromPng(uploadPath: string, user: Visitor, options: ImportOptions) {
     // The upload path is temporary. Only cache cards in their saved location.
     const card: ImportedCard = JSON.parse(await parse(uploadPath));
     const { name } = cleanName(card);
-    const pngName = preservedFileName || (await getPngName(name, user.directories));
+    const pngName = options.preservedFileName || (await getPngName(name, user.directories));
 
     let converted: Character;
     if (card.spec !== undefined) {
         console.info(`Found a ${card.spec} character file.`);
-        importRisuSprites(user.directories, card);
         unsetPrivateFields(card);
         converted = readFromV2(card);
         converted.create_date = new Date().toISOString();
@@ -233,6 +242,8 @@ async function importFromPng(uploadPath: string, user: Visitor, preservedFileNam
         converted = legacyCard(card, name, user.directories);
     }
 
+    if (options.requireReadable) cardDetails.parse(converted);
+    if (card.spec !== undefined) importRisuSprites(user.directories, card);
     await writeCharacterData(uploadPath, JSON.stringify(converted), `${pngName}.png`, user);
     return pngName;
 }

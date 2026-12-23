@@ -85,6 +85,8 @@ export const characters = {
         body: z.looseObject({
             file_type: z.enum(['png', 'json', 'yaml', 'yml', 'charx', 'byaf']),
             preserved_name: text,
+            if_unchanged,
+            require_readable: z.literal('true').optional(),
             user_name: text,
         }),
     },
