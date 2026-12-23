@@ -1,10 +1,44 @@
 <script lang="ts">
     import ArrowDown from '@lucide/svelte/icons/arrow-down';
-    import { onMount, tick, untrack } from 'svelte';
+    import { onMount, tick, untrack, type Snippet } from 'svelte';
     import type { ChatRows, Target } from './chat.ts';
     import Message from './Message.svelte';
 
-    let { messages, target, userAvatar }: { messages: ChatRows; target: Target; userAvatar: string } = $props();
+    let {
+        messages,
+        target,
+        userAvatar,
+        children,
+        swipe,
+    }: {
+        messages: ChatRows;
+        target: Target;
+        userAvatar: string;
+        children: Snippet;
+        swipe?: (direction: number) => void;
+    } = $props();
+    let touch: Touch | undefined;
+    function startSwipe(event: TouchEvent) {
+        const target = event.target;
+        touch =
+            swipe &&
+            event.touches.length === 1 &&
+            target instanceof Element &&
+            target.closest('article:last-of-type') &&
+            !target.closest('a, pre, details, button')
+                ? event.touches[0]
+                : undefined;
+    }
+
+    function endSwipe(event: TouchEvent) {
+        const start = touch;
+        touch = undefined;
+        const end = event.changedTouches[0];
+        if (!start || !end || start.identifier !== end.identifier) return;
+        const dx = start.clientX - end.clientX;
+        if (Math.abs(dx) > Math.max(50, 2 * Math.abs(start.clientY - end.clientY))) swipe?.(Math.sign(dx));
+    }
+
     const batch = 30;
     let log: HTMLElement;
     let history: HTMLDivElement;
@@ -58,6 +92,8 @@
         aria-label="Messages"
         class="h-full overflow-y-auto overscroll-contain [scrollbar-width:thin]"
         onscroll={onScroll}
+        ontouchstart={startSwipe}
+        ontouchend={endSwipe}
     >
         {#if start}
             <button type="button" class="min-h-11 w-full text-sm text-accent hover:bg-ink/5" onclick={older}>
@@ -70,6 +106,7 @@
             {:else}
                 <p class="p-6 text-center text-soft">This chat has no messages yet.</p>
             {/each}
+            {@render children()}
         </div>
     </section>
     {#if !atBottom}

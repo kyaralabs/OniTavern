@@ -10,11 +10,17 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
-import { test, expect } from '../util/e2e-fixtures.ts';
+import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
-import { openNewPreviewChat, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
+import {
+    chooseReplyAction,
+    editVelaReply,
+    openNewPreviewChat,
+    openPreviewChat,
+    sendPreviewMessage,
+} from './preview-actions.ts';
 import {
     openGoldenApp,
     openChat,
@@ -124,12 +130,14 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'continue-edited-reply',
+        preview: (page) => openPreviewChat(page, vela.chat),
         chat: vela,
         edit: 'The current is changing.\nIvy: Already?',
         action: 'Continue',
     },
     {
         name: 'continue-with-prefill',
+        preview: (page) => openPreviewChat(page, vela.chat),
         settings: (s) => {
             s.oai_settings.continue_prefill = true;
             s.oai_settings.names_behavior = 1; // Put names in the completion's name field.
@@ -139,6 +147,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'impersonate',
+        preview: (page) => openPreviewChat(page, vela.chat),
         chat: vela,
         action: 'Impersonate',
     },
@@ -182,6 +191,14 @@ async function generate(page: Page, mock: MockServer, scenario: Scenario) {
     else await sendMessage(page, scenario.message);
 }
 
+async function generatePreview(page: Page, server: WorkerServer, scenario: Scenario) {
+    assert(scenario.preview);
+    if (scenario.edit) editVelaReply(server, scenario.edit);
+    await scenario.preview(page);
+    if ('action' in scenario) await chooseReplyAction(page, scenario.action);
+    else await sendPreviewMessage(page, scenario.message);
+}
+
 function checkPrompt(mock: MockServer, scenario: Scenario) {
     const bodies = mock.generations.map((r) => r.body);
     expect(bodies).toHaveLength(scenario.requests ?? 1);
@@ -206,16 +223,14 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
 
 test.describe('prompt snapshots (/next)', () => {
     for (const scenario of scenarios) {
-        const open = scenario.preview;
-        if (!open) continue;
+        if (!scenario.preview) continue;
 
         test(scenario.name, async ({ page, server, mock }) => {
-            assert('message' in scenario);
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await open(page);
-            await sendPreviewMessage(page, scenario.message);
+            await generatePreview(page, server, scenario);
             await expect.poll(() => mock.generations.length).toBe(1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+            await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
             checkPrompt(mock, scenario);
         });
     }
