@@ -7,7 +7,7 @@ export default defineConfig(({ command, isPreview }) => ({
     base: command === 'build' || isPreview ? '/_app/ui/' : '/',
     plugins: [svelte({ configFile: false }), tailwindcss()],
     // Let the Svelte plugin compile new icons without re-optimizing during a browser test.
-    optimizeDeps: { include: ['zod/mini'], exclude: ['@lucide/svelte'] },
+    optimizeDeps: { include: ['zod/mini', 'sanitize-filename'], exclude: ['@lucide/svelte'] },
     build: {
         outDir: '../dist/web',
         emptyOutDir: true,

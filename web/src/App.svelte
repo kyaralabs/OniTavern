@@ -3,6 +3,7 @@
     import BookOpen from '@lucide/svelte/icons/book-open';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import ContactRound from '@lucide/svelte/icons/contact-round';
+    import Search from '@lucide/svelte/icons/search';
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import History from '@lucide/svelte/icons/history';
     import Image from '@lucide/svelte/icons/image';
@@ -21,8 +22,9 @@
     import { Connection } from './connection.svelte.ts';
     import ConnectionForm from './ConnectionForm.svelte';
     import Drawer from './Drawer.svelte';
-    import { chatTarget, ownerName, portrait } from './chat.ts';
+    import { chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
+    import ChatActions from './ChatActions.svelte';
     import Chat from './Chat.svelte';
     import Portrait from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
@@ -40,22 +42,27 @@
         [Smile, 'Persona management'],
         [ContactRound, 'Character management'],
     ] as const;
-    type Panel = '#about' | '#connections' | '#history' | '#drawers' | '';
+    type Panel = '#about' | '#connections' | '#history' | '#search' | '#drawers' | '';
     let panel = $state<Panel>('');
 
     let query = $state('');
     const target = $derived(chatTarget(query));
+    let actions = $state<ChatActions>();
+    let busy = $state(false);
+    let revision = $state(0);
     let attempt = $state(0);
     const chat = $derived.by(() => {
         void attempt;
-        if (target) return loadChat(target, getAbortSignal());
+        if (target) return loadChat(target, getAbortSignal(), connection);
     });
 
     function readLocation() {
         const [hash, params = ''] = location.hash.split('?');
         query = chatTarget(params) ? params : '';
         panel =
-            hash === '#about' || hash === '#connections' || ((hash === '#history' || hash === '#drawers') && query)
+            hash === '#about' ||
+            hash === '#connections' ||
+            ((hash === '#history' || hash === '#search' || hash === '#drawers') && query)
                 ? hash
                 : '';
         if ((panel === '#connections' || query) && !connection.ready) void connection.load();
@@ -81,6 +88,15 @@
         readLocation();
     }
 
+    function changed(next: Target | undefined, previous?: Target) {
+        revision++;
+        if (previous && (!target || chatLink(target) !== chatLink(previous))) return;
+        const hash = next ? chatLink(next) : '#home';
+        if (previous || panel) history.replaceState(null, '', hash);
+        else history.pushState(null, '', hash);
+        readLocation();
+    }
+
     async function handoff(event: MouseEvent) {
         const settings = connection.pending;
         if (!settings && !hasUnsavedChats()) return;
@@ -94,7 +110,7 @@
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
-        if (connection.dirty || connection.pending || hasUnsavedChats()) event.preventDefault();
+        if (busy || connection.dirty || connection.pending || hasUnsavedChats()) event.preventDefault();
     }
 
     onMount(readLocation);
@@ -112,6 +128,7 @@
     style:background-image={'url("/backgrounds/' + encodeURIComponent(connection.background) + '")'}
 ></div>
 <div
+    inert={busy}
     class="mx-auto flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-(--sheldWidth) flex-col bg-chat shadow-xl backdrop-blur-(--chat-blur) sm:border-x sm:border-edge"
 >
     <header class="flex shrink-0 items-center border-b border-edge bg-glass px-1 sm:flex-wrap sm:px-0">
@@ -170,8 +187,9 @@
         </nav>
 
         {#if target}
-            <a
-                href="#home"
+            <button
+                type="button"
+                onclick={() => setPanel(target?.avatar ? '#search' : '#history')}
                 class="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-lg text-left sm:ml-6 sm:gap-3"
                 title="Switch chat"
             >
@@ -193,27 +211,46 @@
                     <span class="block truncate text-[13px] text-soft">{target.file}</span>
                 </span>
                 <ChevronDown size={16} class="shrink-0 text-soft" />
-            </a>
+            </button>
+            {#if target.avatar}
+                <button
+                    class="drawer-action sm:size-11"
+                    aria-label="Search chats"
+                    title="Search chats"
+                    onclick={() => setPanel('#search')}
+                >
+                    <Search size={19} />
+                </button>
+            {/if}
             <Drawer
-                title="Chat history"
+                title={panel === '#search' ? 'Chats with ' + ownerName(target.avatar) : 'Chat history'}
                 right
-                open={panel === '#history'}
+                open={panel === '#history' || panel === '#search'}
                 onOpenChange={(open) => setPanel(open ? '#history' : '')}
             >
                 {#snippet trigger()}<History size={20} />{/snippet}
-                <RecentChats />
+                <a href="#home" class="mb-2 flex min-h-11 items-center gap-2 text-sm text-soft hover:text-ink">
+                    All recent chats <ArrowRight size={16} />
+                </a>
+                {#if actions}
+                    <RecentChats {actions} {revision} current={target} search={panel === '#search'} />
+                {/if}
             </Drawer>
+            <button
+                aria-label="Chat options"
+                title="Chat options"
+                class="drawer-action mr-1 sm:mr-3 sm:size-11"
+                onclick={() => target && actions?.open(target)}
+            >
+                <Ellipsis size={20} />
+            </button>
         {/if}
-        <div class="sm:mr-3">
+        <div class="sm:mr-3" hidden={!!target}>
             <Dialog.Root open={panel === '#about'} onOpenChange={(open) => setPanel(open ? '#about' : '')}>
                 <Dialog.Trigger
                     class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm text-soft hover:bg-ink/8 hover:text-ink"
                 >
-                    {#if target}<Ellipsis size={20} />{:else}<Info size={18} />{/if}<span
-                        class={target ? 'sr-only' : 'max-sm:sr-only'}
-                    >
-                        About
-                    </span>
+                    <Info size={18} /><span class="max-sm:sr-only">About</span>
                 </Dialog.Trigger>
                 <Dialog.Portal>
                     <Dialog.Overlay class="fixed inset-0 bg-black/60" />
@@ -232,8 +269,8 @@
                         <div class="overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                             <Dialog.Description>
                                 This preview shares your settings with the current interface. Saving a Custom connection
-                                changes it in both places. You can read saved chats here and send messages in supported
-                                solo chats. Open the current interface to manage characters.
+                                changes it in both places. You can start and manage chats here and send messages in
+                                supported solo chats. Open the current interface to manage characters.
                             </Dialog.Description>
                             <p class="mt-4 text-soft">
                                 To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -279,10 +316,12 @@
     {:else}
         <main class="min-h-0 flex-1 overflow-y-auto p-4 text-center sm:px-10">
             <h1 class="mt-7 text-xl font-semibold tracking-tight">Welcome to the tavern</h1>
-            <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Open a saved chat or set up a Custom connection.</p>
+            <p class="mx-auto mt-3 max-w-sm text-balance text-soft">Start a new chat or pick up where you left off.</p>
             <section class="mx-auto mt-7 max-w-lg text-left" aria-label="Recent chats">
                 <h2 class="mb-1 px-3 font-semibold">Recent chats</h2>
-                <RecentChats />
+                {#if actions}
+                    <RecentChats {actions} {revision} />
+                {/if}
             </section>
             <div class="my-4 flex flex-col items-center">
                 <button class="primary mt-6" onclick={() => setPanel('#connections')}>
@@ -305,4 +344,5 @@
     {/if}
 </div>
 
+<ChatActions bind:this={actions} {connection} current={target} bind:busy {changed} />
 <Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />

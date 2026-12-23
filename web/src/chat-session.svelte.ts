@@ -6,12 +6,17 @@ import { chatRow } from '../../shared/contracts/responses.ts';
 import { api, postChat, readChat } from './api.ts';
 import { ownerName, type ChatRows, type Target } from './chat.ts';
 import type { PreparedChat } from './generation.ts';
+import type { Connection } from './connection.svelte.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
 const unsaved = new SvelteMap<string, ChatSession>();
 
-export function hasUnsavedChats() {
-    return unsaved.size > 0;
+function chatKey({ file, group, avatar = '' }: Target) {
+    return JSON.stringify([file, group, avatar]);
+}
+
+export function hasUnsavedChats(target?: Target) {
+    return target ? unsaved.has(chatKey(target)) : unsaved.size > 0;
 }
 
 export async function finishChats() {
@@ -20,9 +25,9 @@ export async function finishChats() {
     return !hasUnsavedChats();
 }
 
-export async function loadChat(target: Target, signal: AbortSignal) {
+export async function loadChat(target: Target, signal: AbortSignal, connection: Connection) {
     const { file, group, avatar = '' } = target;
-    const key = JSON.stringify([file, group, avatar]);
+    const key = chatKey(target);
     // Starting or finishing a save must not cause the active page to reload.
     const current = untrack(() => unsaved.get(key));
     if (current) return current;
@@ -57,14 +62,36 @@ export async function loadChat(target: Target, signal: AbortSignal) {
     if (
         !avatar ||
         !metadata ||
-        !messages.length ||
+        (!messages.length && !metadata.integrity) ||
         (metadata.integrity != null && typeof metadata.integrity !== 'string')
     ) {
         return new ChatSession(key, file, name, messages);
     }
 
+    const first = chatRow.safeParse(messages[0]).data;
+    const display = first?.extra?.display_text;
+    const override = typeof display === 'string' && display;
+    const greeting = override || first?.mes;
+    let visibleGreeting: ChatRows[number] | undefined;
+    // Both legacy <USER> markers and brace macros go through the same engine.
+    if (first && !first.is_user && !first.is_system && greeting && /<|\{\{/.test(greeting)) {
+        try {
+            const { expandGreeting } = await import('./new-chat.ts');
+            await connection.loading;
+            if (!connection.settings) throw new Error('Could not load settings.');
+            const text = await expandGreeting(avatar, connection.settings, metadata, messages, greeting, file, signal);
+            // A translation or other display override must never replace the text sent or saved.
+            if (override) visibleGreeting = { ...first, extra: { ...first.extra, display_text: text } };
+            else messages[0].mes = text;
+        } catch {
+            signal.throwIfAborted();
+            const chat = new ChatSession(key, file, name, messages);
+            chat.error = 'Could not expand the greeting. Open the current interface to continue.';
+            return chat;
+        }
+    }
     writer.markChatReady();
-    return new ChatSession(key, file, name, messages, metadata, async () => {
+    const session = new ChatSession(key, file, name, messages, metadata, async () => {
         if (!metadata.integrity && crypto.randomUUID) metadata.integrity = crypto.randomUUID();
         const response = await writer.saveChatFile(
             destination,
@@ -74,6 +101,8 @@ export async function loadChat(target: Target, signal: AbortSignal) {
         );
         if (!response?.ok) throw new Error('Keep this tab open and retry.');
     });
+    if (visibleGreeting) session.visible[0] = visibleGreeting;
+    return session;
 }
 
 export class ChatSession {
@@ -147,7 +176,6 @@ export class ChatSession {
                 }
             } finally {
                 this.controller = undefined;
-                this.visible = [...this.messages];
             }
             // The user message was saved before sending. Stop also commits any partial response.
             if (this.messages.length === count && !this.draft) this.draft = text;

@@ -45,6 +45,13 @@ const recentChat = z.looseObject({
     mes: z.catch(z.string(), ''),
     last_mes: z.catch(timestamp, ''),
 });
+const chatMatch = z.object({
+    file_name: z.string(),
+    file_size: z.string(),
+    message_count: z.int(),
+    preview_message: z.catch(z.string(), ''),
+    last_mes: z.catch(timestamp, ''),
+});
 
 // The server returns the original JSONL objects, including headers and legacy fields.
 // Validate display fields one row at a time so an unrecognized row cannot hide the rest.
@@ -64,9 +71,14 @@ export const chatRow = z.looseObject({
     extra: z.nullish(z.looseObject({})),
 });
 
-export const characterCard = z.looseObject({
+// Full, shallow and compact lists all include the same card identity.
+const character = {
     avatar: z.string(),
     name: z.string(),
+    chat: z.nullish(z.string()),
+};
+export const characterCard = z.looseObject({
+    ...character,
     description: z.string(),
     personality: z.string(),
     scenario: z.string(),
@@ -88,6 +100,11 @@ const unreadableCard = z.strictObject({
 });
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
+const bulkUpdate = z.object({
+    updated: z.array(z.string()),
+    skipped: z.array(z.string()),
+    failed: z.array(z.string()),
+});
 
 export const completionRoute = 'POST /api/backends/chat-completions/generate';
 // Provider errors can also arrive with HTTP 200, including partway through a stream.
@@ -116,8 +133,23 @@ export const responses = {
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
+    'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(z.object(character)) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
+    'POST /api/characters/merge-attributes': z.object({
+        status: z.literal(200),
+        body: z.union([z.literal('OK'), bulkUpdate]),
+    }),
     'POST /api/chats/recent': z.object({ status: z.literal(200), body: z.array(recentChat) }),
+    'POST /api/chats/search': z.object({ status: z.literal(200), body: z.array(chatMatch) }),
+    'POST /api/chats/rename': z.object({
+        status: z.literal(200),
+        body: z.object({ ok: z.literal(true), sanitizedFileName: z.string() }),
+    }),
+    'POST /api/chats/delete': savedChat,
+    'POST /api/chats/export': z.object({
+        status: z.literal(200),
+        body: z.object({ message: z.string(), result: z.string() }),
+    }),
     // The first request for a missing character directory returns {} instead of [].
     'POST /api/chats/get': z.object({ status: z.literal(200), body: z.union([chatRows, z.strictObject({})]) }),
     'POST /api/chats/group/get': z.object({ status: z.literal(200), body: chatRows }),
@@ -134,6 +166,14 @@ const refusal = z.object({
     status: z.int().check(z.minimum(400), z.maximum(599)),
     body: z.union([z.string(), z.looseObject({ error: z.string() })]),
 });
+const message = z.object({ message: z.string() });
+const routeErrors: Partial<Record<Route, z.ZodMiniType>> = {
+    'POST /api/characters/all': z.object({ overflow: z.boolean(), error: z.literal(true) }),
+    'POST /api/characters/merge-attributes': message,
+    'POST /api/chats/rename': z.object({ error: z.literal(true) }),
+    'POST /api/chats/export': message,
+    [completionRoute]: providerError,
+};
 
 /** Both fetch and the contract tests supply decompressed, unmodified response bodies. */
 export function readResponse<R extends Route>(route: R, status: number, contentType: string, text: string) {
@@ -145,9 +185,8 @@ export function readResponse<R extends Route>(route: R, status: number, contentT
               ? undefined
               : text;
     if (status >= 400) {
-        if (route === completionRoute && typeof body !== 'string') {
-            return { ok: false as const, status, body: providerError.parse(body) };
-        }
+        const error = routeErrors[route]?.safeParse(body);
+        if (error?.success) return { ok: false as const, status, body: error.data };
         return { ok: false as const, ...refusal.parse({ status, body }) };
     }
     const reply = responses[route].parse({ status, body });

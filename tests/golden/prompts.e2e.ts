@@ -14,7 +14,7 @@ import { test, expect } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
-import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
+import { openNewPreviewChat, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 import {
     openGoldenApp,
     openChat,
@@ -36,7 +36,7 @@ type Scenario = {
     edit?: string;
     images?: string[];
     requests?: number;
-    preview?: boolean;
+    preview?: typeof openPreviewChat;
 } & ({ message: string } | { action: 'Continue' | 'Impersonate' });
 
 /**
@@ -59,7 +59,7 @@ const group = { group: '1735689600000' };
 const scenarios: Scenario[] = [
     {
         name: 'plain-chat',
-        preview: true,
+        preview: openNewPreviewChat,
         settings: (s) => {
             useDefaultPrompts(s);
             s.power_user.persona_description = '';
@@ -115,7 +115,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'macros-in-prompts',
-        preview: true,
+        preview: openPreviewChat,
         chat: vela,
         message: '{{char}}, tell {{user}} what day it is. The forecast says [[redacted]].',
     },
@@ -201,11 +201,14 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
 }
 
 test.describe('prompt snapshots (/next)', () => {
-    for (const scenario of scenarios.filter((item) => item.preview)) {
+    for (const scenario of scenarios) {
+        const open = scenario.preview;
+        if (!open) continue;
+
         test(scenario.name, async ({ page, server, mock }) => {
             assert('chat' in scenario.chat && scenario.chat.chat && 'message' in scenario);
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
-            await openPreviewChat(page, scenario.chat.chat);
+            await open(page, scenario.chat.chat);
             await sendPreviewMessage(page, scenario.message);
             await expect.poll(() => mock.generations.length).toBe(1);
             await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
