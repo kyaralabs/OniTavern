@@ -90,7 +90,9 @@ export function errorNotice(page, text) {
 
 /** @param {Page} page */
 export async function waitForGroupIdle(page) {
-    await page.waitForFunction(async () => !(await import('/scripts/group-chats.js')).is_group_generating);
+    await expect
+        .poll(() => page.evaluate(async () => (await import('/scripts/group-chats.js')).is_group_generating))
+        .toBe(false);
     await expect(page.locator('#send_but')).toBeVisible();
 }
 

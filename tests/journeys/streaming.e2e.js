@@ -240,7 +240,7 @@ test('a swipe can stream while the previous reply finishes saving', async ({ pag
     await lastMessage(page).locator('.swipe_right').click();
     const second = await opened;
     save.resolve(undefined);
-    await page.waitForFunction(async () => (await import('/script.js')).pendingChatSaves === 0);
+    await expect.poll(() => page.evaluate(async () => (await import('/script.js')).pendingChatSaves)).toBe(0);
     second.send('Second.');
     second.end();
     await expect(lastMessage(page).locator('.mes_text')).toHaveText('Second.');

@@ -29,7 +29,9 @@ test('a Custom edit survives handoff to the current interface without replacing 
         return allowed;
     });
     expect(couldLeave).toBe(false);
-    await page.waitForFunction(async () => !(await import('/scripts/browser-settings.js')).hasPendingSettings());
+    await expect
+        .poll(() => page.evaluate(async () => (await import('/scripts/browser-settings.js')).hasPendingSettings()))
+        .toBe(false);
     await page.goto('/next#connections');
     const form = page.getByRole('dialog');
     const model = form.getByLabel('Model ID');
