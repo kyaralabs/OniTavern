@@ -6,6 +6,8 @@
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';
     import { renderMarkdown } from './markdown.ts';
+    import { messageAttachments } from './attachments.ts';
+    import MessageAttachments from './MessageAttachments.svelte';
     import MessageActions from './MessageActions.svelte';
     import Portrait from './Portrait.svelte';
 
@@ -25,6 +27,9 @@
     const row = $derived(chatRow.safeParse(raw).data);
     const date = $derived(chatDate(row?.send_date));
     const display = $derived(row?.extra?.display_text);
+    const attachments = $derived(messageAttachments(row?.extra, connection.settings?.power_user?.media_display));
+    const hasAttachments = $derived(attachments.media.length || attachments.files.length);
+    const hideText = $derived(attachments.media.length && row?.extra?.inline_image === false);
     const text = $derived(typeof display === 'string' && display ? display : row?.mes);
     const reasoning = $derived(row?.extra?.reasoning_display_text || row?.extra?.reasoning);
     const duration = $derived(row?.extra?.reasoning_duration);
@@ -66,12 +71,15 @@
                 </div>
             </details>
         {/if}
-        {#if typeof text === 'string' && text}
+        {#if !hideText && typeof text === 'string' && text}
             <div class="message-text">
                 {@render markdown(text)}
             </div>
-        {:else if !reasoning}
+        {:else if !reasoning && !hasAttachments}
             <p class="text-sm text-soft">{row ? 'Empty message' : 'Could not display this message.'}</p>
+        {/if}
+        {#if hasAttachments}
+            <MessageAttachments {attachments} {chat} {index} title={row?.extra?.title} />
         {/if}
     </div>
 </article>

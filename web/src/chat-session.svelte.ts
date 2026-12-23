@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
+import { messageAttachments } from './attachments.ts';
 import { api, postChat, readChat } from './api.ts';
 import { newIntegrity, ownerName, type ChatRows, type Target } from './chat.ts';
 import type { PreparedChat } from './generation.ts';
@@ -132,12 +133,11 @@ function unsupported(row: ChatRows[number]) {
     const extra = row.extra as Record<string, unknown> | undefined;
     return (
         typeof row.mes !== 'string' ||
-        !!extra?.image ||
-        !!extra?.file ||
+        !!extra?.video ||
+        !!extra?.audio ||
+        (Array.isArray(extra?.media) && messageAttachments(extra).media.some((item) => item.type !== 'image')) ||
         !!extra?.memory ||
-        [extra?.media, extra?.files, extra?.tool_invocations, extra?.swipe_tool_calls].some(
-            (value) => Array.isArray(value) && value.length > 0,
-        )
+        [extra?.tool_invocations, extra?.swipe_tool_calls].some((value) => Array.isArray(value) && value.length > 0)
     );
 }
 
@@ -148,6 +148,7 @@ export class ChatSession {
     saveError = $state('');
     error = $state('');
     draft = $state('');
+    files = $state.raw<File[]>([]);
     writingDraft = $state(false);
     visible: ChatRows;
 
@@ -225,6 +226,7 @@ export class ChatSession {
                 this.visible[index] = row;
             }
             this.messages[index] = row;
+            this.unsupportedMessages = this.messages.some(unsupported);
             await write();
         });
     }
@@ -264,9 +266,11 @@ export class ChatSession {
                 await prepared.generate(
                     type,
                     draft,
+                    type === 'normal' || (type === 'continue' && draft) ? this.files : [],
                     controller.signal,
                     async () => {
                         if (this.draft === draft) this.draft = '';
+                        this.files = [];
                         refresh();
                         savingUser = true;
                         await write();

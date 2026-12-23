@@ -219,6 +219,52 @@ test('Stop on a phone at /next keeps the streamed reply after reload and handoff
     await expect(message(page, 2).text).toHaveText(partial);
 });
 
+test('a file and an image at /next reach the provider and reopen with the message', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        settings.power_user.user_prompt_bias = '';
+        settings.oai_settings.media_inlining = true;
+    });
+    await openPreviewChat(page, vela.chat);
+    const sketch = fs.readFileSync(path.join(server.userDir, 'user/images/Mira/sketch.png'));
+    await page.getByLabel('Attach images or files', { exact: true }).setInputFiles([
+        { name: 'tide.txt', mimeType: 'text/plain', buffer: Buffer.from('High tide at noon.') },
+        { name: 'sketch.png', mimeType: 'image/png', buffer: sketch },
+    ]);
+    replyInTurn(mock, ['Wait until noon.']);
+    await sendPreviewMessage(page, 'When can we sail?');
+    await expect.poll(() => savedReply(server).mes).toBe('Wait until noon.');
+    const sent = mock.generations[0].body?.messages?.findLast((message) => message.role === 'user');
+    expect(sent?.content).toEqual([
+        { type: 'text', text: 'Ivy: High tide at noon.\n\nWhen can we sail?' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,' + sketch.toString('base64'), detail: 'auto' } },
+    ]);
+    expect(readChats(server, 'Vela')[0].messages[1]).toMatchObject({
+        mes: 'When can we sail?',
+        extra: { files: [{ name: 'tide.txt' }], media: [{ type: 'image', title: 'sketch.png', source: 'upload' }] },
+    });
+    await page.reload();
+    const turn = page.getByRole('article').nth(1);
+    await expect(turn.getByRole('link', { name: 'tide.txt' })).toBeVisible();
+    await expect(turn.getByRole('img', { name: 'sketch.png' })).toHaveJSProperty('naturalWidth', 8);
+});
+
+test('an unreadable upload at /next keeps the draft even with image inlining off', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        settings.oai_settings.media_inlining = false;
+    });
+    await openPreviewChat(page, vela.chat);
+    await page.route('**/user/images/Vela/*', (route) => route.fulfill({ status: 404 }));
+    await page
+        .getByLabel('Attach images or files', { exact: true })
+        .setInputFiles(path.join(server.userDir, 'user/images/Mira/sketch.png'));
+    await sendPreviewMessage(page, 'Which way?');
+    await expect(page.getByRole('alert')).toContainText('sketch.png');
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('Which way?');
+    await expect(page.getByRole('button', { name: 'Remove sketch.png' })).toBeEnabled();
+    expect(savedReply(server).count).toBe(1);
+    expect(mock.generations).toHaveLength(0);
+});
+
 test('a chat loaded without its revision at /next cannot be sent or saved', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
     const writes: string[] = [];

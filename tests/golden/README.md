@@ -6,7 +6,7 @@ The tests run in the `golden` Playwright project. Each worker starts its own ser
 
 The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
-The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. It reopens saved chats for `macros-in-prompts`, `history-trimmed-to-context`, `continue-edited-reply`, `continue-with-prefill` and `impersonate`. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
+The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. It reopens saved chats for `macros-in-prompts`, `history-trimmed-to-context`, `continue-edited-reply`, `continue-with-prefill`, `impersonate` and `inline-images`. A separate test sends a text file and an image together, checks the provider request and reloads the saved message. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
 
 ## Scenarios
 

@@ -6,6 +6,9 @@
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { AlertDialog, Dialog, DropdownMenu } from 'bits-ui';
     import { onDestroy } from 'svelte';
+    import AttachmentChips from './AttachmentChips.svelte';
+    import AttachmentPicker from './AttachmentPicker.svelte';
+    import { messageAttachments } from './attachments.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';
@@ -35,10 +38,17 @@
     let reasoning = $state('');
     let translated = $state(false);
     let error = $state('');
+    let files = $state.raw<File[]>([]);
+    let removed = $state.raw<number[]>([]);
+    let checking = $state(false);
+    let existing = $state.raw<ReturnType<typeof messageAttachments>>();
     let loading = $state.raw<AbortController>();
 
     function edit() {
         const { mes, extra } = chatRow.parse(chat.messages[index]);
+        files = [];
+        removed = [];
+        existing = messageAttachments(extra, connection.settings?.power_user?.media_display);
         text = mes ?? '';
         reasoning = typeof extra?.reasoning === 'string' ? extra.reasoning : '';
         translated = !!(extra?.display_text || extra?.reasoning_display_text);
@@ -48,13 +58,23 @@
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        if (disabled || loading) return;
+        if (disabled || loading || checking) return;
         error = '';
         loading = new AbortController();
         try {
             const { editMessage } = await import('./edit-message.ts');
             if (!connection.settings || connection.stale) throw new Error('Reload settings before editing.');
-            await editMessage(chat, index, avatar, connection.settings, text, reasoning, loading.signal);
+            await editMessage(
+                chat,
+                index,
+                avatar,
+                connection.settings,
+                text,
+                reasoning,
+                { files, removed },
+                loading.signal,
+            );
+            files = [];
             editing = false;
         } catch (cause) {
             error = cause instanceof Error ? cause.message : 'Could not edit this message.';
@@ -96,7 +116,10 @@
     <Dialog.Root
         open
         onOpenChange={(open) => {
-            if (!loading) editing = open;
+            if (!loading && !checking) {
+                editing = open;
+                if (!open) files = [];
+            }
         }}
     >
         <Dialog.Portal>
@@ -126,10 +149,14 @@
                             placeholder="Optional"
                         ></textarea>
                     </label>
+                    <AttachmentChips {existing} bind:removed bind:files disabled={!!loading || checking} />
                     {#if error}<p role="alert" class="text-accent">{error}</p>{/if}
                     <div class="flex justify-end gap-4">
-                        <Dialog.Close disabled={!!loading}>Cancel</Dialog.Close>
-                        <button class="primary" disabled={disabled || !!loading}>Save changes</button>
+                        <div class="mr-auto">
+                            <AttachmentPicker bind:error bind:files bind:checking disabled={!!loading} />
+                        </div>
+                        <Dialog.Close disabled={!!loading || checking}>Cancel</Dialog.Close>
+                        <button class="primary" disabled={disabled || !!loading || checking}>Save changes</button>
                     </div>
                 </form>
             </Dialog.Content>

@@ -107,6 +107,7 @@ const unreadableCard = z.strictObject({
 });
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
+const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
 const bulkUpdate = z.object({
     updated: z.array(z.string()),
     skipped: z.array(z.string()),
@@ -179,6 +180,8 @@ export const responses = {
     'POST /api/chats/group/get': z.object({ status: z.literal(200), body: chatRows }),
     'POST /api/chats/save': savedChat,
     'POST /api/chats/patch': savedChat,
+    'POST /api/files/upload': uploaded,
+    'POST /api/images/upload': uploaded,
     [completionRoute]: z.object({ status: z.literal(200), body: z.union([completion, providerError]) }),
 } satisfies Partial<Record<keyof Requests, z.ZodMiniType>>;
 

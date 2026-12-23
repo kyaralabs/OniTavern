@@ -175,6 +175,12 @@ describe('the default config, on the golden data', () => {
         }
         if (route === 'POST /api/characters/get') request.json = { avatar_url: 'Vela.png' };
         if (route === 'POST /api/characters/merge-attributes') request.json = { avatar: 'Bram.png', chat: 'Preview' };
+        if (route === 'POST /api/files/upload')
+            request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };
+        if (route === 'POST /api/images/upload') {
+            const image = fs.readFileSync(`${GOLDEN}/user/images/Mira/sketch.png`, 'base64');
+            request.json = { image, format: 'png', ch_name: 'Vela' };
+        }
         if (route === 'POST /api/chats/recent') request.json = { max: 10 };
         if (route === 'POST /api/chats/search') request.json = { avatar_url: 'Mira.png', query: 'storm gulls' };
         if (route === 'POST /api/chats/export') {

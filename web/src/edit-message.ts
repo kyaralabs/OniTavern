@@ -1,6 +1,8 @@
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
+import { messageAttachments } from './attachments.ts';
+import { uploadAttachments } from './upload.ts';
 import { beginMacros } from './chat-macros.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import { splitReasoning } from './reasoning.ts';
@@ -13,13 +15,14 @@ export async function editMessage(
     settings: Settings,
     text: string,
     reasoning: string,
+    { files, removed }: { files: File[]; removed: number[] },
     signal: AbortSignal,
 ) {
     const row = chat.messages[index];
     const extra = { ...fields(row.extra) };
     const previous = string(extra.reasoning);
     let mes = string(row.mes);
-    if (text === mes && reasoning === previous) return;
+    if (text === mes && reasoning === previous && !files.length && !removed.length) return;
     const metadata = structuredClone(chat.metadata ?? {});
     const solo = await loadSolo(avatar, settings, metadata, signal);
     signal.throwIfAborted();
@@ -68,5 +71,35 @@ export async function editMessage(
     checkMacros();
     if (solo.power.message_token_count_enabled)
         extra.token_count = counter.getTokenCount(string(extra.reasoning) + mes);
+    if (files.length || removed.length) {
+        const saved = messageAttachments(extra, solo.power.media_display);
+        const { extra: uploaded } = await uploadAttachments(files, solo.name2, signal);
+        signal.throwIfAborted();
+        const removedFiles = removed.map((i) => saved.fileSlots[i]);
+        const keep = saved.rawFiles.filter((_, i) => !removedFiles.includes(i));
+        if (uploaded.files || keep.length !== saved.rawFiles.length) {
+            delete extra.file;
+            extra.files = [...keep, ...(uploaded.files ?? [])];
+        }
+        const removedMedia = removed.map((i) => saved.mediaSlots[i - saved.files.length]);
+        const media = saved.rawMedia.filter((_, i) => !removedMedia.includes(i));
+        if (uploaded.media || media.length !== saved.rawMedia.length) {
+            if (extra.image_swipes) extra.media_display = saved.display;
+            delete extra.image_swipes;
+            delete extra.image;
+            extra.media = [...media, ...(uploaded.media ?? [])];
+            if (uploaded.media) {
+                extra.inline_image = true;
+                extra.media_index = media.length + uploaded.media.length - 1;
+            } else {
+                const selected = saved.mediaSlots[saved.index];
+                const slot = removedMedia.includes(selected)
+                    ? saved.mediaSlots.find((i) => !removedMedia.includes(i))
+                    : selected;
+                extra.media_index = slot === undefined ? 0 : media.indexOf(saved.rawMedia[slot]);
+                if (!media.length) delete extra.inline_image;
+            }
+        }
+    }
     chat.saveEdit(index, { ...row, mes, extra }, metadata);
 }

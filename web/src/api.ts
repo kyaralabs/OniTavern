@@ -1,5 +1,6 @@
 import type { GenerationRequest } from '#shared/generation-parameters.js';
 import type { z } from 'zod';
+import { attachmentUrl } from './attachments.ts';
 import {
     chatRevision,
     completionRoute,
@@ -117,5 +118,13 @@ export async function sendCompletion(body: GenerationRequest, signal: AbortSigna
     const response = await request(completionRoute, { body, signal });
     // Let the shared SSE reader consume the live stream. Cloning it would buffer the reply and delay cancellation.
     if (response.ok && !body.stream) await decode(completionRoute, response.clone());
+    return response;
+}
+
+export async function fetchAttachment(path: string, signal?: AbortSignal) {
+    const url = attachmentUrl(path);
+    if (!url) throw new Error('Attachment unavailable.');
+    const response = await fetch(url, { signal, cache: 'force-cache' });
+    if (!response.ok) throw new Error('Attachment unavailable.');
     return response;
 }

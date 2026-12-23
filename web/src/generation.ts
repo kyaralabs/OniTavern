@@ -10,6 +10,7 @@ import { buildTurn, type GenerationType } from './solo-prompt.ts';
 import { fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
 import { splitReasoning } from './reasoning.ts';
+import { uploadAttachments } from './upload.ts';
 import { syncSwipe } from './swipes.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
@@ -128,6 +129,7 @@ export async function prepareChat(
         async generate(
             type: GenerationType,
             draft: string,
+            files: readonly File[],
             signal: AbortSignal,
             saveUser: () => Promise<void>,
             update: (draft?: string) => void,
@@ -149,6 +151,7 @@ export async function prepareChat(
             // expand macros in a different chat after a switch.
             const lore = await loadLore(solo, saved, worldNames, signal);
             signal.throwIfAborted();
+            const attachments = await uploadAttachments(files, solo.name2, signal);
             const turn = await buildTurn(
                 { ...solo, metadata: next },
                 history,
@@ -157,6 +160,8 @@ export async function prepareChat(
                 lore,
                 type,
                 text ? '' : draft,
+                attachments,
+                signal,
             );
             signal.throwIfAborted();
             if (turn.user) {
