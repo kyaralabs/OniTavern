@@ -33,12 +33,13 @@ const settingsResponse = z.object({
 });
 
 const timestamp = z.union([z.string(), z.number()]);
+const groupId = z.union([z.string(), z.number()]);
 const recentChat = z.looseObject({
     file_id: z.string(),
     file_name: z.string(),
     file_size: z.string(),
     avatar: z.optional(z.string()),
-    group: z.optional(z.union([z.string(), z.number()])),
+    group: z.optional(groupId),
     chat_items: z.int(),
     match: z.boolean(),
     // Both come from the last JSONL row. A malformed preview must not hide the other chats.
@@ -165,6 +166,7 @@ export const responses = {
         status: z.literal(200),
         body: z.union([z.literal('OK'), bulkUpdate]),
     }),
+    'POST /api/groups/all': z.object({ status: z.literal(200), body: z.array(z.looseObject({ id: groupId })) }),
     'POST /api/backups/chat/get': chatList,
     'POST /api/backups/chat/download': z.object({ status: z.literal(200), body: z.string() }),
     'POST /api/chats/recent': chatList,

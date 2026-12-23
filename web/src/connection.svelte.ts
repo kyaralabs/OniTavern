@@ -2,7 +2,7 @@ import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import * as z from 'zod/mini';
-import { settingsSchema, type Settings } from '../../shared/contracts/settings.ts';
+import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
 
 const endpoint = z.url({ protocol: /^https?$/ });
@@ -92,21 +92,41 @@ export class Connection {
             custom_url: url,
             custom_model: this.model,
         });
-        this.pending = this.#write(next);
+        this.pending = this.#write(next, 'connection');
     }
 
-    async #write(next: Settings) {
+    saveTags(
+        baseline: Settings,
+        changes: TagData & { accountStorage?: Record<string, unknown> },
+        preferences?: { tag_sort_mode?: string; bogus_folders?: boolean },
+    ) {
+        if (baseline !== this.#settings || this.stale || this.pending || this.loading) return;
+        // Keep both the connection draft and any subsequent tag edits out of this save.
+        const { tags, tag_map, accountStorage } = $state.snapshot(changes);
+        const next: Settings = { ...baseline, tags, tag_map };
+        if (accountStorage) next.accountStorage = accountStorage;
+        if (preferences) next.power_user = { ...baseline.power_user, ...preferences };
+        this.saved = false;
+        this.pending = this.#write(next, 'tags');
+        return this.pending;
+    }
+
+    async #write(next: Settings, source: 'connection' | 'tags') {
         try {
             const body = settingsSchema.parse(serializeSettings(next));
             await this.#writer.write(() => api('POST /api/settings/save', { body }));
             this.#settings = body;
-            this.url = this.url.trim();
             this.migrated = false;
-            this.saved = true;
+            if (source === 'connection') {
+                this.url = this.url.trim();
+                this.saved = true;
+            }
             return true;
         } catch {
             this.checkTab();
-            if (!this.stale) this.error = 'Could not save settings. Your edits are still here. Try again.';
+            if (source === 'connection' && !this.stale) {
+                this.error = 'Could not save settings. Your edits are still here. Try again.';
+            }
             return false;
         } finally {
             this.pending = undefined;

@@ -40,4 +40,6 @@ export async function editPreviewMessage(row: Locator, text: string) {
     const dialog = row.page().getByRole('dialog', { name: 'Edit message' });
     await dialog.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
     await dialog.getByRole('button', { name: 'Save changes' }).click();
+    // Editing prepares the message asynchronously before the save disables reply actions.
+    await expect(dialog).toBeHidden();
 }

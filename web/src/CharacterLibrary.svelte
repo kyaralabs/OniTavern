@@ -1,6 +1,8 @@
 <script lang="ts">
     import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
     import History from '@lucide/svelte/icons/history';
+    import ListFilter from '@lucide/svelte/icons/list-filter';
+    import Tags from '@lucide/svelte/icons/tags';
     import Search from '@lucide/svelte/icons/search';
     import Star from '@lucide/svelte/icons/star';
     import { onMount } from 'svelte';
@@ -9,14 +11,20 @@
     import { getCharacter, listCharacters, updateCharacter } from './characters.ts';
     import { searchChats } from './chat-files.ts';
     import { ownerName } from './chat.ts';
+    import type { Connection } from './connection.svelte.ts';
+    import { libraryTags, type TagView } from './tags.ts';
+    import TagDialog from './TagDialog.svelte';
+    import TagBadge from './TagBadge.svelte';
     import Portrait from './Portrait.svelte';
 
     let {
+        connection,
         current,
         openChat,
         showBackups,
         busy,
     }: {
+        connection: Connection;
         current?: string;
         showBackups: (avatar: string) => void;
         openChat: (avatar: string, file?: string) => void;
@@ -30,6 +38,8 @@
     let failed = $state(false);
     let pending = $state('');
     let query = $state('');
+    const tags = $derived(connection.settings && libraryTags(connection.settings, cards ?? []));
+    let view = $state.raw<TagView>();
     let favourites = $state(false);
     let sort = $state('recent');
     let list = $state.raw<VListHandle>();
@@ -38,6 +48,7 @@
     $effect(() => {
         void query;
         void favourites;
+        void connection.settings;
         void sort;
         list?.scrollTo(0);
     });
@@ -52,6 +63,7 @@
             .filter(
                 (card) =>
                     (!favourites || favourite(card)) &&
+                    (!tags || tags.matches(card.avatar)) &&
                     (card.name.toLowerCase().includes(search) || card.avatar.toLowerCase().includes(search)),
             )
             .sort((a, b) => {
@@ -144,6 +156,51 @@
             </select>
         </label>
     </div>
+    {#if tags}
+        <div class="flex items-center justify-between gap-1 border-b border-edge pb-2 text-sm">
+            <button
+                class={[
+                    'flex min-h-11 items-center gap-1.5 rounded-lg px-2 hover:bg-ink/6 sm:min-h-9',
+                    tags.active.length ? 'bg-accent/12 text-accent' : 'text-soft',
+                ]}
+                aria-label="Filter tags"
+                disabled={!cards}
+                onclick={() => (view = 'filter')}
+            >
+                <ListFilter size={17} /> Filter tags {#if tags.active.length}({tags.active.length}){/if}
+            </button>
+            <button
+                class="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-soft hover:bg-ink/6 sm:min-h-9"
+                onclick={() => (view = 'manage')}
+            >
+                <Tags size={16} /> Manage tags
+            </button>
+        </div>
+        {#if tags.active.length || tags.closed.length}
+            <button class="truncate px-2 text-left text-xs text-soft" onclick={() => (view = 'filter')}>
+                {tags.active.map((tag) => (tags.filters[tag.id] === 1 ? '+ ' : '− ') + tag.name).join(' · ')}
+                {#if tags.closed.length}{tags.active.length ? ' · ' : ''}Closed folders hidden{/if}
+            </button>
+        {/if}
+        {#if connection.stale && !view}
+            <p class="px-2 text-sm text-accent" role="alert">
+                {connection.dirty
+                    ? 'Settings changed in another tab. Check your unsaved edits in API connections.'
+                    : 'Settings changed in another tab.'}
+            </p>
+            {#if !connection.dirty}
+                <button class="primary" disabled={!!connection.loading} onclick={() => connection.load()}>
+                    Reload settings
+                </button>
+            {/if}
+        {/if}
+        {#if view}
+            <TagDialog {connection} {view} source={tags} close={() => (view = undefined)} />
+        {/if}
+    {:else if !connection.loading}
+        <p role="alert" class="px-2 text-sm text-soft">Could not load tags.</p>
+        {#if !connection.ready}<button class="primary" onclick={() => connection.load()}>Retry settings</button>{/if}
+    {/if}
     {#if failed}
         <p role="alert" class="p-3 text-soft">Could not load characters.</p>
         <button class="primary" onclick={load}>Try again</button>
@@ -153,6 +210,8 @@
         <p role="status" class="p-3 text-soft">
             {#if !cards.length}
                 Import a character in the current interface to get started.
+            {:else if tags?.active.length || tags?.closed.length}
+                No matching characters. Check your tag filters and closed folders.
             {:else if query.trim()}
                 No matching characters.
             {:else}
@@ -165,54 +224,74 @@
                 {const active = $derived(current === card.avatar)}
                 {const starred = $derived(favourite(card))}
                 {const filename = $derived(ownerName(card.avatar))}
-                <div class={['flex items-center rounded-xl hover:bg-ink/6', active && 'bg-accent/10']}>
-                    <button
-                        class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 text-left focus-visible:-outline-offset-2"
-                        aria-label={card.name}
-                        aria-current={active}
-                        title={card.avatar}
-                        disabled={busy || !!pending}
-                        onclick={() => open(card)}
-                    >
-                        <Portrait
-                            src={'/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar)}
-                            name={card.name}
-                            size="size-11"
-                        />
-                        <span class="min-w-0">
-                            <span class={['block truncate font-semibold', active && 'text-accent']}>{card.name}</span>
-                            <span class="block truncate text-[13px] text-soft">
-                                {#if pending === card.avatar}
-                                    Please wait…
-                                {:else if filename !== card.name}
-                                    {filename}
-                                {:else if card.date_last_chat}
-                                    Last chat {new Date(card.date_last_chat).toLocaleDateString()}
-                                {:else}
-                                    Start a new chat
-                                {/if}
+                <div class={['rounded-xl hover:bg-ink/6', active && 'bg-accent/10']}>
+                    <div class="flex items-center">
+                        <button
+                            class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 text-left focus-visible:-outline-offset-2"
+                            aria-label={card.name}
+                            aria-current={active}
+                            title={card.avatar}
+                            disabled={busy || !!pending}
+                            onclick={() => open(card)}
+                        >
+                            <Portrait
+                                src={'/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar)}
+                                name={card.name}
+                                size="size-11"
+                            />
+                            <span class="min-w-0">
+                                <span class={['block truncate font-semibold', active && 'text-accent']}>
+                                    {card.name}
+                                </span>
+                                <span class="block truncate text-[13px] text-soft">
+                                    {#if pending === card.avatar}
+                                        Please wait…
+                                    {:else if filename !== card.name}
+                                        {filename}
+                                    {:else if card.date_last_chat}
+                                        Last chat {new Date(card.date_last_chat).toLocaleDateString()}
+                                    {:else}
+                                        Start a new chat
+                                    {/if}
+                                </span>
                             </span>
-                        </span>
-                    </button>
-                    <button
-                        class="drawer-action shrink-0"
-                        aria-label={'Restore backup for ' + card.name}
-                        title="Restore backup"
-                        disabled={busy || !!pending}
-                        onclick={() => showBackups(card.avatar)}
-                    >
-                        <History size={17} />
-                    </button>
-                    <button
-                        class="grid size-11 shrink-0 place-items-center rounded-lg text-soft/60 hover:text-accent focus-visible:-outline-offset-2 aria-pressed:text-accent"
-                        aria-label={'Favourite ' + card.name}
-                        aria-pressed={starred}
-                        title={starred ? 'Remove from favourites' : 'Add to favourites'}
-                        disabled={busy || !!pending}
-                        onclick={() => toggle(card)}
-                    >
-                        <Star size={17} fill={starred ? 'currentColor' : 'none'} />
-                    </button>
+                        </button>
+                        <button
+                            class="drawer-action shrink-0"
+                            aria-label={'Restore backup for ' + card.name}
+                            title="Restore backup"
+                            disabled={busy || !!pending}
+                            onclick={() => showBackups(card.avatar)}
+                        >
+                            <History size={17} />
+                        </button>
+                        <button
+                            class="grid size-11 shrink-0 place-items-center rounded-lg text-soft/60 hover:text-accent focus-visible:-outline-offset-2 aria-pressed:text-accent"
+                            aria-label={'Favourite ' + card.name}
+                            aria-pressed={starred}
+                            title={starred ? 'Remove from favourites' : 'Add to favourites'}
+                            disabled={busy || !!pending}
+                            onclick={() => toggle(card)}
+                        >
+                            <Star size={17} fill={starred ? 'currentColor' : 'none'} />
+                        </button>
+                    </div>
+                    {#if tags}
+                        {const badges = $derived(tags.badges(card.avatar))}
+                        <button
+                            class="-mt-2 flex min-h-10 w-full items-center gap-1 overflow-hidden rounded-lg pr-2 pb-1 pl-16 text-xs text-soft hover:text-accent focus-visible:-outline-offset-2"
+                            aria-label={'Edit tags for ' + card.name}
+                            disabled={busy || !!pending}
+                            onclick={() => (view = card)}
+                        >
+                            {#each badges.slice(0, 2) as { tag }, index (index)}
+                                <TagBadge {tag} />
+                            {:else}
+                                <Tags size={14} /> Add tags
+                            {/each}
+                            {#if badges.length > 2}<span>+{badges.length - 2}</span>{/if}
+                        </button>
+                    {/if}
                 </div>
             {/snippet}
         </VList>
