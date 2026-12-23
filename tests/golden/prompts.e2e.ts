@@ -64,6 +64,21 @@ const mira = { avatar: 'Mira.png', chat: 'Mira - 2025-06-01@18h30m00s' };
 const logbook = { avatar: 'Mira.png', chat: 'Mira - long logbook' };
 const group = { group: '1735689600000' };
 
+async function openVelaPersonas(page: Page) {
+    await openPreviewChat(page, vela.chat);
+    await expect(page.getByRole('article')).toBeVisible();
+    await page.getByRole('button', { name: 'Characters', exact: true }).click();
+    await page.getByRole('button', { name: 'Your personas' }).click();
+    return page.getByRole('dialog', { name: 'Your personas' });
+}
+
+async function usePersona(page: Page, name: string) {
+    const personas = page.getByRole('dialog', { name: 'Your personas' });
+    await personas.getByRole('button', { name: 'Use ' + name, exact: true }).click();
+    await expect(personas).toBeHidden();
+    await page.getByRole('dialog', { name: 'Characters' }).getByRole('button', { name: 'Close', exact: true }).click();
+}
+
 const scenarios: Scenario[] = [
     {
         name: 'plain-chat',
@@ -114,6 +129,10 @@ const scenarios: Scenario[] = [
     })),
     {
         name: 'persona-description-at-depth',
+        preview: async (page) => {
+            await openVelaPersonas(page);
+            await usePersona(page, 'Wren');
+        },
         chat: { ...vela, persona: 'persona-wren.png' },
         message: 'Inspection. Is the barometer of the lighthouse accurate?',
     },
@@ -244,6 +263,52 @@ test.describe('prompt snapshots (/next)', () => {
             checkPrompt(mock, scenario);
         });
     }
+});
+
+test('a chat lock overrides the default persona after restoring a profile, switching and reloading (/next)', async ({
+    page,
+    server,
+    mock,
+}) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        // Wren's picture is already on disk. A temporary display name must not block restoring her settings.
+        Reflect.deleteProperty(settings.power_user.personas, 'persona-wren.png');
+        Reflect.deleteProperty(settings.power_user.persona_descriptions, 'persona-wren.png');
+    });
+    const personas = await openVelaPersonas(page);
+    await personas.getByRole('button', { name: 'Use [Unnamed Persona]' }).click();
+    await expect(personas).toBeHidden();
+    await page.getByRole('button', { name: 'Your personas' }).click();
+    await personas.getByText('Defaults and backups').click();
+    await personas.getByLabel('Restore personas').setInputFiles({
+        name: 'personas.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+            JSON.stringify({
+                personas: { 'persona-wren.png': 'Wren' },
+                persona_descriptions: { 'persona-wren.png': { extra: { keep: true } } },
+            }),
+        ),
+    });
+    await personas.getByRole('button', { name: 'Edit Wren' }).click();
+    await personas.getByLabel('Name', { exact: true }).fill('Rook');
+    await personas.getByText('Use for', { exact: true }).click();
+    await personas.getByLabel('Lock to this chat').check();
+    await personas.getByLabel('Persona lorebook').selectOption({ label: 'Old Atlas' });
+    await personas.getByRole('button', { name: 'Save persona' }).click();
+    await usePersona(page, 'Ivy');
+    await expect(page.getByRole('article')).toContainText('Hold the lantern still, Ivy.');
+
+    await page.reload();
+    await expect(page.getByRole('article')).toContainText('Hold the lantern still, Rook.');
+    expect(readChats(server, 'Vela')[0].header.chat_metadata).toMatchObject({ persona: 'persona-wren.png' });
+    expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'))).toMatchObject({
+        power_user: {
+            default_persona: 'persona-ivy.png',
+            personas: { 'persona-wren.png': 'Rook' },
+            persona_descriptions: { 'persona-wren.png': { lorebook: 'Old Atlas', extra: { keep: true } } },
+        },
+    });
 });
 
 test('a required prompt that cannot fit stops the group queue', async ({ page, server, mock }) => {

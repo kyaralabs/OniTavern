@@ -158,6 +158,11 @@ describe('the default config, on the golden data', () => {
             expect(JSON.stringify(responses[route].shape.body.parse(json))).toBe(JSON.stringify(json));
             return;
         }
+        if (route === 'POST /api/avatars/upload') {
+            const image = fs.readFileSync(`${GOLDEN}/User Avatars/persona-ivy.png`);
+            request.form = formWithFile('avatar.png', image, { overwrite_name: 'persona-preview.png' });
+        }
+        if (route === 'POST /api/avatars/delete') request.json = { avatar: 'persona-wren.png' };
         if (route === 'POST /api/characters/all') {
             // The reference only returns full cards. The picker must have the same flags and sort keys.
             const full = await visitor.same<Reply<typeof route>>(request, 200);

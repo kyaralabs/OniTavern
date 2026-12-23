@@ -10,7 +10,7 @@
     import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
     import Info from '@lucide/svelte/icons/info';
     import Plug from '@lucide/svelte/icons/plug';
-    import { DropdownMenu } from 'bits-ui';
+    import { Dialog, DropdownMenu } from 'bits-ui';
     import { getAbortSignal, onMount, tick } from 'svelte';
     import { MediaQuery } from 'svelte/reactivity';
     import { Toaster, toast } from 'svelte-sonner';
@@ -18,7 +18,7 @@
     import { Connection } from './connection.svelte.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
-    import { chatLink, chatTarget, ownerName, type Target } from './chat.ts';
+    import { chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
     import Chat from './Chat.svelte';
@@ -26,6 +26,9 @@
     import { setAvatarStyle } from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
+    import type { ChoosePersona } from './personas.ts';
+    import type { PersonaData } from '../../shared/contracts/settings.ts';
+    import Portrait from './Portrait.svelte';
 
     const connection = new Connection();
     setAvatarStyle(() => connection.avatarStyle);
@@ -56,10 +59,23 @@
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
     let importing = $state.raw<Character | null>();
+    let personas = $state.raw<Character | null>();
+    let choice = $state.raw<{ ids: string[]; data: PersonaData; select: (id: string) => void }>();
+    const choosePersona: ChoosePersona = (ids, data, signal) =>
+        new Promise((resolve) => {
+            const cancel = () => select('');
+            function select(id: string) {
+                signal.removeEventListener('abort', cancel);
+                choice = undefined;
+                resolve(id);
+            }
+            choice = { ids, data, select };
+            signal.addEventListener('abort', cancel, { once: true });
+        });
     let attempt = $state(0);
     const chat = $derived.by(() => {
         void attempt;
-        if (target) return loadChat(target, getAbortSignal(), connection);
+        if (target) return loadChat(target, getAbortSignal(), connection, choosePersona);
     });
 
     function readLocation() {
@@ -175,6 +191,7 @@
                     openChat={actions.openChat}
                     edit={(card) => (editor = card)}
                     showImport={() => (importing = null)}
+                    showPersonas={() => (personas = null)}
                     {busy}
                 />
             {/key}
@@ -332,7 +349,7 @@
             <p class="flex-1 p-6 text-center text-soft" role="status">Loading chat…</p>
         {:then loaded}
             {#key loaded}
-                <Chat chat={loaded} {target} {connection} {handoff} />
+                <Chat chat={loaded} {target} {connection} {handoff} retry={() => attempt++} />
             {/key}
         {:catch}
             <div class="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-center">
@@ -387,7 +404,49 @@
 </div>
 
 <ChatActions bind:this={actions} {connection} current={target} session={chat} bind:busy {changed} />
-{#if importing !== undefined}
+{#if choice}
+    <Dialog.Root
+        open
+        onOpenChange={(open) => {
+            if (!open) choice?.select('');
+        }}
+    >
+        <Dialog.Portal>
+            <Dialog.Overlay class="fixed inset-0 z-30 bg-black/55" />
+            <Dialog.Content
+                class="fixed top-1/2 left-1/2 z-30 max-h-[90dvh] w-[min(24rem,94vw)] -translate-1/2 overflow-auto rounded-2xl border border-edge bg-glass p-5 shadow-xl"
+            >
+                <Dialog.Title class="font-semibold">Who are you writing as?</Dialog.Title>
+                <Dialog.Description class="my-3 text-sm text-soft">
+                    Several personas are connected to this character.
+                </Dialog.Description>
+                {#each choice.ids as id (id)}
+                    <button class="chat-option" onclick={() => choice?.select(id)}>
+                        <Portrait src={portrait(id, true)} name={choice.data.personas[id]} size="size-9" />
+                        {choice.data.personas[id]} {choice.data.persona_descriptions[id].title ?? ''}
+                    </button>
+                {/each}
+                <button class="chat-option text-soft" onclick={() => choice?.select('')}>Use default</button>
+            </Dialog.Content>
+        </Dialog.Portal>
+    </Dialog.Root>
+{:else if personas !== undefined}
+    {#await import('./Personas.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading personas…</p>
+    {:then dialog}
+        <dialog.default
+            {connection}
+            {target}
+            session={chat}
+            card={personas ?? undefined}
+            close={() => (personas = undefined)}
+        />
+    {:catch}
+        <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (personas = undefined)}>
+            Personas unavailable. Dismiss
+        </button>
+    {/await}
+{:else if importing !== undefined}
     {#await import('./CardImport.svelte')}
         <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Opening import…</p>
     {:then dialog}
@@ -416,6 +475,7 @@
             changed={cardChanged}
             restore={actions.showBackups}
             replace={(card) => (importing = card)}
+            convert={(card) => (personas = card)}
         />
     {:catch}
         <button class="primary fixed bottom-4 left-4 z-30" onclick={() => (editor = undefined)}>

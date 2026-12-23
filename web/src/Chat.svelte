@@ -25,11 +25,13 @@
         target,
         connection,
         handoff,
+        retry,
     }: {
         chat: ChatSession;
         target: Target;
         connection: Connection;
         handoff: (event: MouseEvent) => void;
+        retry: () => void;
     } = $props();
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
@@ -199,6 +201,25 @@
             <p class="px-1 pb-1 text-soft" role="status">
                 {chat.controller ? 'Generating…' : checking ? 'Checking files…' : 'Saving…'}
             </p>
+        {:else if chat.needsPersona}
+            {const reload = $derived(connection.stale || !connection.ready)}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p role="alert">
+                    {connection.stale
+                        ? 'Settings changed in another tab. Copy any edits before reloading.'
+                        : 'Could not load the persona for this chat.'}
+                </p>
+                <button
+                    class="primary"
+                    disabled={!!connection.loading || !!connection.pending}
+                    onclick={() => {
+                        if (reload) void connection.load();
+                        retry();
+                    }}
+                >
+                    {reload ? 'Reload settings and retry' : 'Retry persona'}
+                </button>
+            </div>
         {:else if typeof prepared === 'string'}
             <div class="flex flex-wrap items-center justify-between gap-x-2 px-1 text-soft">
                 <span class="min-w-0 wrap-anywhere" role="status">{prepared}</span>

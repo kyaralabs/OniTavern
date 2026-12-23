@@ -94,6 +94,7 @@ const unreadableCard = z.strictObject({
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const savedChat = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
 const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
+const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
 // Providers can send a PNG as octet-stream or JSON as plain text. The filename chooses the importer.
 const linkedContent = z.object({
@@ -149,7 +150,10 @@ export const responses = {
     'GET /version': z.object({ status: z.literal(200), body: version }),
     'POST /api/ping': z.object({ status: z.literal(204), body: z.undefined() }),
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
-    'POST /api/settings/save': z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) }),
+    'POST /api/settings/save': resultOk,
+    'POST /api/avatars/get': z.object({ status: z.literal(200), body: z.array(z.string()) }),
+    'POST /api/avatars/upload': uploaded,
+    'POST /api/avatars/delete': resultOk,
     'POST /api/worldinfo/get': z.object({ status: z.literal(200), body: z.union([worldBook, nonBook]) }),
     'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),

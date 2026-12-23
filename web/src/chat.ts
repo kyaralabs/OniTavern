@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { SvelteMap } from 'svelte/reactivity';
 import { chatRow, type Reply } from '../../shared/contracts/responses.ts';
 import { cardNames, editedCards } from './characters.ts';
 
@@ -35,14 +36,19 @@ export function ownerName(avatar?: string, group?: string | number, fallback?: s
     return (avatar && cardNames.get(avatar)) || fallback || fileLabel(avatar, group);
 }
 
+export const editedAvatars = new SvelteMap<string, number>();
+
 export function portrait(avatar: string, user = false) {
-    const version = !user && editedCards.get(avatar);
+    const version = (user ? editedAvatars : editedCards).get(avatar);
     return (user ? '/User%20Avatars/' : '/characters/') + encodeURIComponent(avatar) + (version ? '?t=' + version : '');
 }
 
 export function messagePortrait(row: z.output<typeof chatRow>, target: Target, userAvatar: string) {
     const forced = row.force_avatar;
-    if (forced?.startsWith('/thumbnail?type=persona&file=')) return forced;
+    if (forced?.startsWith('/thumbnail?type=persona&file=')) {
+        const avatar = new URL(forced, location.origin).searchParams.get('file');
+        return avatar && editedAvatars.has(avatar) ? portrait(avatar, true) : forced;
+    }
     if (forced && /^\/?(?:User(?:%20| )Avatars|characters|img)\//i.test(forced)) {
         return '/' + forced.replace(/^\//, '');
     }
