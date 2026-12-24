@@ -10,6 +10,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { fields, type Fields } from './fields.ts';
 import type { PromptWork } from './prompt-manager.ts';
 import type { PromptInspection } from './prompt-inspection.ts';
+import type { ProfileChange } from './connection-profiles.ts';
 import type { PresetChange } from './writing-presets.ts';
 import { api } from './api.ts';
 import { canCheck, checkConnection, type ProviderModel } from './provider-status.ts';
@@ -186,7 +187,8 @@ export class Connection {
     }
 
     checkTab() {
-        this.stale = this.#writer.stale();
+        // A matching tab revision cannot resolve an interrupted write in this tab.
+        this.stale ||= this.#writer.stale();
         if (this.stale) this.cancel();
     }
 
@@ -218,7 +220,7 @@ export class Connection {
             this.data = null;
             this.reset();
             this.migrated = changed;
-            this.checkTab();
+            this.stale = this.#writer.stale();
             // Azure checks send a billable prompt. Only run those on request.
             if (
                 this.active &&
@@ -328,7 +330,7 @@ export class Connection {
         return this.pending;
     }
 
-    changePreset(change: PresetChange) {
+    saveConfiguration(change: PresetChange | ProfileChange) {
         if (
             !this.#settings ||
             this.stale ||
@@ -384,14 +386,18 @@ export class Connection {
     async #write(
         next: Settings | undefined,
         source: 'connection' | 'writing' | 'preferences' | 'preset' | 'prompts',
-        change?: PresetChange,
+        change?: PresetChange | ProfileChange,
     ) {
         let written = false;
+        let started = false;
+        const profile = change && 'profile' in change ? change : undefined;
         try {
             const body = next && settingsSchema.parse(serializeSettings(next));
             // Check the settings revision once for the whole operation. Rename writes
             // the new file and selection before it removes the original.
             await this.#writer.write(async () => {
+                started = true;
+                if (profile?.beforeSave) await profile.beforeSave();
                 if (change?.save) {
                     const { apiId, save } = change;
                     const { name } = await api('POST /api/presets/save', { body: { apiId, ...save } });
@@ -417,6 +423,14 @@ export class Connection {
             return true;
         } catch {
             this.checkTab();
+            if (profile) {
+                // The server might have committed the settings even if we lost its reply.
+                if (started) this.stale = true;
+                this.error = this.stale
+                    ? 'Could not finish applying the profile. Reload to check your settings and keys.'
+                    : 'Could not save the profile. Try again.';
+                return false;
+            }
             if (change) {
                 this.error = written
                     ? 'The file was saved, but the operation did not finish. Reload to check your settings.'

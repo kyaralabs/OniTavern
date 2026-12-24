@@ -116,15 +116,9 @@ export function changeName(settings: Settings, kind: PresetKind, name: string, p
     return next;
 }
 
-export function applyPreset(
-    settings: Settings,
-    kind: PresetKind,
-    name: string,
-    value: Fields,
-    bind: boolean,
-): PresetChange {
+export function applyPreset(settings: Settings, kind: PresetKind, name: string, value: Fields, bind: boolean) {
     const next = changeName(settings, kind, name);
-    const change: PresetChange = { apiId: kind, settings: next };
+    const change: PresetChange & { settings: Settings } = { apiId: kind, settings: next };
     if (kind === 'reasoning') {
         const { prefix, suffix, separator } = templateFile.parse(value);
         Object.assign(fields(next.power_user?.reasoning), { prefix, suffix, separator });

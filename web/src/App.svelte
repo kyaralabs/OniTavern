@@ -214,7 +214,7 @@
         {#await import('./ConnectionForm.svelte')}
             <p role="status" class="text-soft">Loading connection…</p>
         {:then form}
-            <form.default {connection} {handoff} />
+            <form.default {connection} {handoff} avatar={target?.avatar} />
         {:catch}
             <p role="alert">Could not open AI. Reload the page and try again.</p>
         {/await}
