@@ -190,8 +190,8 @@
                     {/if}
                     {#if embedded}
                         <p class="mt-2 text-[13px] text-soft">
-                            Embedded lore stays on the card. To use it in chat, choose Import Card Lore in the current
-                            interface.
+                            Embedded lore stays on the card. To use it in chat, open the character editor and choose
+                            Linked lore → Import embedded book.
                         </p>
                     {/if}
                     {#if tags}

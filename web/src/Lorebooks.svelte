@@ -2,6 +2,7 @@
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import Book from '@lucide/svelte/icons/book';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Globe from '@lucide/svelte/icons/globe';
     import Download from '@lucide/svelte/icons/download';
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import Plus from '@lucide/svelte/icons/plus';
@@ -12,14 +13,17 @@
     import { VList } from 'virtua/svelte';
     import type { Connection } from './connection.svelte.ts';
     import { downloadFile } from './download.ts';
-    import { fields } from './fields.ts';
+    import { globalBooks } from './lore-settings.ts';
     import { checkName, importFile, loadBook, removeBook, saveBook, updateBooks, type OpenBook } from './lore-files.ts';
     import Lorebook from './Lorebook.svelte';
     import LoreSettings from './LoreSettings.svelte';
 
-    let { connection }: { connection: Connection } = $props();
+    let {
+        connection,
+        renameBook,
+    }: { connection: Connection; renameBook: (source: OpenBook, name: string) => Promise<void> } = $props();
     let current = $state.raw<OpenBook>();
-    let settings = $state(false);
+    let settings = $state<'global' | 'activation'>();
     let options = $state<ReturnType<typeof LoreSettings>>();
     let editor = $state<ReturnType<typeof Lorebook>>();
     let working = $state(false);
@@ -29,9 +33,7 @@
     const names = $derived(
         connection.worldNames.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase())),
     );
-    const active = $derived(
-        fields(fields(connection.settings?.world_info_settings ?? connection.settings).world_info).globalSelect,
-    );
+    const active = $derived(connection.settings ? globalBooks(connection.settings) : []);
 
     export function dirty() {
         return working || options?.dirty() || editor?.dirty() || false;
@@ -81,19 +83,16 @@
             source ? source.name + (rename ? '' : ' (1)') : '',
         )?.trim();
         if (!name || name === source?.name) return;
-        if (rename && !confirm('Links will still point to “' + source?.name + '”. Rename this book anyway?')) return;
         void change(async (names) => {
             checkName(names, name);
+            if (rename && source) {
+                await renameBook(source, name);
+                names.splice(names.indexOf(source.name), 1, name);
+                show({ name, data: source.data });
+                return;
+            }
             const saved = await saveBook(name, source?.data ?? { entries: {} });
             names.push(name);
-            if (rename && source) {
-                try {
-                    await removeBook(source.name);
-                    names.splice(names.indexOf(source.name), 1);
-                } catch {
-                    toast.warning('Saved the new book. Could not confirm removal of the original. Refresh to check.');
-                }
-            }
             show(saved);
         });
     }
@@ -134,7 +133,12 @@
         <button class="chat-option text-accent" onclick={() => connection.load()}>Try again</button>
     {/if}
 {:else if settings}
-    <LoreSettings {connection} bind:this={options} close={() => (settings = false)} />
+    <LoreSettings
+        {connection}
+        global={settings === 'global'}
+        bind:this={options}
+        close={() => (settings = undefined)}
+    />
 {:else if current}
     {const book = $derived(current)}
     {#key book.name}
@@ -216,7 +220,7 @@
                         >
                             <Book size={17} class="shrink-0 text-soft" />
                             <span class="grow font-medium">{name}</span>
-                            {#if Array.isArray(active) && active.includes(name)}
+                            {#if active.includes(name)}
                                 <span class="rounded-md bg-accent/10 px-2 py-1 text-xs text-accent">Global</span>
                             {/if}
                             <ChevronRight class="shrink-0 text-soft" size={16} />
@@ -232,8 +236,11 @@
         <button
             class="chat-option shrink-0 border-t border-edge rounded-none pt-3 text-soft"
             disabled={working}
-            onclick={() => (settings = true)}
+            onclick={() => (settings = 'global')}
         >
+            <Globe size={17} />Global books <span class="ml-auto text-sm">{active.length}</span>
+        </button>
+        <button class="chat-option shrink-0 text-soft" disabled={working} onclick={() => (settings = 'activation')}>
             <Settings2 size={17} />Advanced activation
         </button>
     </div>

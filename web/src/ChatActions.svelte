@@ -15,8 +15,9 @@
     import { api } from './api.ts';
     import { exportChat, rememberChat, validTitle } from './chat-files.ts';
     import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
-    import { ownerName, type Target } from './chat.ts';
+    import { chatLink, ownerName, type Target } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
+    import BookSelect from './BookSelect.svelte';
 
     let {
         connection,
@@ -60,7 +61,7 @@
         void run(async () => {
             const file = await saveCopy(avatar ?? '', copy, 'Restored', undefined, undefined, group);
             const active = await session?.catch(() => undefined);
-            if (location.href !== from || active?.draft || active?.files.length) {
+            if (location.href !== from || active?.hasDraft) {
                 toast.success('Restored ' + file + '. Open it from the chat list.');
                 return;
             }
@@ -117,7 +118,7 @@
             const { importGroupChat } = await import('./group-files.ts');
             const file = await importGroupChat(group, source);
             const active = await session?.catch(() => undefined);
-            if (from !== location.href || active?.draft || active?.files.length) {
+            if (from !== location.href || active?.hasDraft) {
                 toast.success('Imported ' + file + '. Open it from the chat list.');
                 return;
             }
@@ -215,6 +216,31 @@
                     {/await}
                 {:else if action === 'options'}
                     <fieldset disabled={busy} class="mt-3 border-t border-edge pt-2 text-sm">
+                        {#if session && current && chatLink(current) === chatLink(chat)}
+                            {#await session then active}
+                                {#if active.metadata}
+                                    <div class="my-2">
+                                        <BookSelect
+                                            label="Chat lorebook"
+                                            names={connection.worldNames}
+                                            value={active.world}
+                                            disabled={
+                                                connection.stale ||
+                                                !!connection.loading ||
+                                                !!connection.pending ||
+                                                connection.inspecting
+                                            }
+                                            change={(name) => {
+                                                selected = undefined;
+                                                active.setWorld(name);
+                                            }}
+                                        />
+                                    </div>
+                                {/if}
+                            {:catch}
+                                <p class="my-2 text-soft">Open this chat before linking a lorebook.</p>
+                            {/await}
+                        {/if}
                         {#if chat.group}
                             <button
                                 class="chat-option"

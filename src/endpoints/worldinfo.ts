@@ -1,10 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { isDeepStrictEqual } from 'node:util';
 import sanitize from 'sanitize-filename';
 
+import { retargetCharacterLore } from '../character-storage.ts';
+import { retargetChatLore } from '../chat-lore.ts';
+import { SETTINGS_FILE } from '../constants.ts';
+import { saveSettings } from './settings.ts';
 import { readJsonFile, removeJsonFile, replaceJsonFile, replaceJsonText } from '../json-files.ts';
-import { createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
+import { type Visitor, createRouter, getUpload, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { UserDirectoryList } from '../users.ts';
 import { tryParse } from '../util.ts';
@@ -88,6 +93,63 @@ router.post('/import', (c) => {
 
     replaceJsonText(pathToNewFile, fileContents);
     return send(c, { name: worldName });
+});
+
+function retargetSettings(user: Visitor, previous: string, next: string) {
+    const settings = readJsonFile(path.join(user.directories.root, SETTINGS_FILE));
+    if (!settings || typeof settings !== 'object') throw new Error('Could not read settings');
+    const before = JSON.stringify(settings);
+    function replace(list: unknown) {
+        if (Array.isArray(list)) {
+            for (const [i, name] of list.entries()) if (name === previous) list[i] = next;
+        }
+    }
+
+    const saved = settings as {
+        world_info_settings?: { world_info?: unknown };
+        world_info?: unknown;
+        power_user?: {
+            persona_description_lorebook?: string;
+            persona_descriptions?: Record<string, { lorebook?: string }>;
+        };
+    };
+    const source = saved.world_info_settings ?? saved;
+    const links = source.world_info as { globalSelect?: unknown; charLore?: { extraBooks?: unknown }[] } | undefined;
+    replace(links?.globalSelect);
+    if (Array.isArray(links?.charLore)) for (const card of links.charLore) replace(card?.extraBooks);
+
+    const power = saved.power_user;
+    if (power?.persona_description_lorebook === previous) power.persona_description_lorebook = next;
+    for (const persona of Object.values(power?.persona_descriptions ?? {})) {
+        if (persona?.lorebook === previous) persona.lorebook = next;
+    }
+    if (JSON.stringify(settings) !== before) saveSettings(user, settings);
+}
+
+router.post('/rename', (c) => {
+    const { name, newName, data } = getBody<'POST /api/worldinfo/rename'>(c);
+    const user = getUser(c);
+    const { directories } = user;
+    if (
+        !name ||
+        !newName ||
+        sanitize(newName) !== newName ||
+        [name, newName].some((value) => sanitize(value + '.json') !== value + '.json')
+    )
+        return sendStatus(c, 400);
+
+    const source = path.join(directories.worlds, name + '.json');
+    const destination = path.join(directories.worlds, newName + '.json');
+    if (fs.existsSync(destination) || !isDeepStrictEqual(readJsonFile(source), data)) return sendStatus(c, 409);
+
+    // Keep the original until every reference has a working destination. If a
+    // write fails partway through, links to both names still resolve.
+    fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+    retargetCharacterLore(directories.characters, name, newName);
+    retargetChatLore(directories, name, newName);
+    retargetSettings(user, name, newName);
+    removeJsonFile(source);
+    return send(c, { ok: true });
 });
 
 router.post('/edit', (c) => {

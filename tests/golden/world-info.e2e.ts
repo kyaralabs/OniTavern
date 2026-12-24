@@ -40,6 +40,30 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('world-info-filters-and-outlets.json');
         });
 
+        test('overlapping global, persona, primary and additional books', async ({ page, server, mock }) => {
+            restoreGoldenData(server.dataRoot, mock.url, (s) => {
+                Object.assign(s.world_info_settings.world_info, {
+                    globalSelect: ['Signal flags'],
+                    charLore: [{ name: 'Mira', extraBooks: ['Signal flags', 'Compass', 'Harbour log'] }],
+                });
+                s.power_user.persona_description_lorebook = 'Compass';
+                s.power_user.persona_descriptions['persona-ivy.png'].lorebook = 'Compass';
+            });
+            for (const [index, title] of ['Signal flags', 'Compass', 'Harbour log'].entries()) {
+                const entry = { uid: 0, constant: true, key: [], order: 10 + index, position: 0, content: title };
+                fs.writeFileSync(
+                    path.join(server.userDir, 'worlds', title + '.json'),
+                    JSON.stringify({ entries: { 0: entry } }),
+                );
+            }
+            await openMira(page);
+            await send(page, 'Is the lamp lit?');
+            await expect.poll(() => mock.generations.length).toBe(1);
+            await wait(page);
+            const bodies = mock.generations.map((request) => request.body);
+            expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('world-info-links.json');
+        });
+
         if (!open) return;
 
         test('recursion, budget and timed effects across chat switches', async ({ page, server, mock }) => {

@@ -7,12 +7,8 @@ import { loadWorldInfoEntries } from '#shared/world-info-entries.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
 import type { injections } from './injections.ts';
-import { loreSettings } from './lore-settings.ts';
+import { extraBooks, globalBooks, loreSettings, names } from './lore-settings.ts';
 import { fields, string, type Solo } from './solo.ts';
-
-function names(value: unknown): string[] {
-    return Array.isArray(value) ? value.filter((name) => typeof name === 'string') : [];
-}
 
 export async function loadLore(
     { card, metadata, power }: Solo,
@@ -21,19 +17,13 @@ export async function loadLore(
     signal: AbortSignal,
 ) {
     const source = fields(saved.world_info_settings ?? saved);
-    const links = fields(source.world_info);
     const character = card.avatar.replace(/\.png$/, '');
     const options = loreSettings(source);
-    const selected = names(links.globalSelect);
+    const selected = globalBooks(saved);
     const entries = await loadWorldInfoEntries({
         global: selected.filter((name) => worldNames.includes(name)),
         character: { name: card.name, data: { extensions: { world: string(card.data.extensions?.world) } } },
-        charLore: Array.isArray(links.charLore)
-            ? links.charLore.map((item) => ({
-                  name: string(fields(item).name),
-                  extraBooks: names(fields(item).extraBooks),
-              }))
-            : [],
+        charLore: [{ name: character, extraBooks: extraBooks(saved, card.avatar) }],
         chat: string(metadata.world_info),
         persona: string(power.persona_description_lorebook),
         strategy: options.world_info_character_strategy,

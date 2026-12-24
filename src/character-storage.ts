@@ -6,7 +6,7 @@ import storage from 'node-persist';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
-import { parse, write, writeIfServerEncoded } from './character-card-parser.ts';
+import { parse, retargetCardLore, write, writeIfServerEncoded } from './character-card-parser.ts';
 import { toCardPicture } from './images.ts';
 import type { Visitor } from './routing.ts';
 import { getUserDirectoriesList, type UserDirectoryList } from './users.ts';
@@ -207,8 +207,25 @@ export async function writeCharacterData(
     const filename = outputFile.toLowerCase().endsWith('.png') ? outputFile : `${outputFile}.png`;
     const outputImagePath = path.join(user.directories.characters, filename);
 
-    writeFileAtomicSync(outputImagePath, outputImage);
+    saveImage(outputImagePath, outputImage);
+}
+
+function saveImage(file: string, image: Buffer) {
+    writeFileAtomicSync(file, image);
     diskCache.schedulePruning();
+}
+
+// A cached card only describes the preferred metadata chunk. The V2 fallback
+// can have a different link. Scan and update both during the synchronous rename.
+export function retargetCharacterLore(directory: string, previous: string, next: string) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        if (!entry.isFile() || path.extname(entry.name).toLowerCase() !== '.png') continue;
+        const file = path.join(directory, entry.name);
+        const updated = retargetCardLore(fs.readFileSync(file), previous, next);
+        if (!updated) continue;
+        memoryCache.delete(getCacheKey(file));
+        saveImage(file, updated);
+    }
 }
 
 /**

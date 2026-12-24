@@ -44,6 +44,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `world-info.e2e.ts` runs the 1.20 character, tag and persona filter alongside a legacy include list in both interfaces. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.
 
+`world-info-links.json` combines global, persona, primary and additional books. A book selected in several places contributes only once.
+
 `world-info-scans.json` captures recursion and budget overflow, then follows delay, sticky and cooldown effects through a dry run, a retry and a chat switch during loading. The last scan updates the chat that started it.
 
 ## Models and provider requests

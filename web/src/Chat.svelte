@@ -38,7 +38,6 @@
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
     let picker = $state<AttachmentPicker>();
-    let checking = $state(false);
     const hasDraft = $derived(!!chat.draft.trim() || !!chat.files.length);
     const imagesOff = $derived((connection.settings?.oai_settings ?? connection.settings)?.media_inlining === false);
     const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
@@ -58,7 +57,7 @@
             connection.savingKey ||
             !!chat.pending ||
             !!chat.saveError ||
-            checking,
+            chat.checkingFiles,
     );
     const swipeable = $derived(
         chat.metadata &&
@@ -147,22 +146,12 @@
         if (connection.pending) return 'Saving settings…';
         const settings = connection.settings;
         if (!settings || connectionIssue) return connectionIssue;
-        const models = connection.models;
+        const { models, worldNames } = connection;
         trackDefinitions();
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
-                prepareChat(
-                    avatar ?? '',
-                    settings,
-                    metadata,
-                    messages,
-                    signal,
-                    file,
-                    connection.worldNames,
-                    target.group,
-                    models,
-                ),
+                prepareChat(avatar ?? '', settings, metadata, messages, signal, file, worldNames, target.group, models),
             )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
     });
@@ -264,13 +253,13 @@
     {#await available}
         <p class="flex min-h-11 items-center px-1 text-soft" role="status">Preparing chat…</p>
     {:then prepared}
-        {#if chat.controller || checking || chat.pending}
+        {#if chat.controller || chat.checkingFiles || chat.pending}
             <p class="px-1 pb-1 text-soft" role="status">
                 {chat.speaker
                     ? 'Generating as ' + chat.speaker + '…'
                     : chat.controller
                       ? 'Generating…'
-                      : checking
+                      : chat.checkingFiles
                         ? 'Checking files…'
                         : 'Saving…'}
             </p>
@@ -329,7 +318,7 @@
                     bind:this={picker}
                     bind:error={chat.error}
                     bind:files={chat.files}
-                    bind:checking
+                    bind:checking={chat.checkingFiles}
                     disabled={blocked}
                 >
                     {#snippet trigger(attach)}

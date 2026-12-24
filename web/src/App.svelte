@@ -18,6 +18,7 @@
     import { Connection } from './connection.svelte.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
+    import type { OpenBook } from './lore-files.ts';
     import type Lorebooks from './Lorebooks.svelte';
     import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
@@ -145,6 +146,20 @@
         else revision++;
     }
 
+    async function renameBook(source: OpenBook, name: string) {
+        const session = await chat;
+        if (busy || session?.hasDraft || hasUnsavedChats())
+            throw new Error('Finish saving and send or clear your draft before renaming a book.');
+        busy = true;
+        try {
+            await connection.renameBook(source, name);
+        } finally {
+            // Even a lost reply may have changed the open chat's revision.
+            if (session?.world === source.name) attempt++;
+            busy = false;
+        }
+    }
+
     async function handoff(event: MouseEvent) {
         const settings = connection.pending;
         if (!settings && !hasUnsavedChats()) return;
@@ -232,7 +247,7 @@
         {#await import('./Lorebooks.svelte')}
             <p role="status" class="text-soft">Loading lorebooks…</p>
         {:then library}
-            <library.default {connection} bind:this={books} />
+            <library.default {connection} {renameBook} bind:this={books} />
         {:catch}
             <p role="alert">Could not open lorebooks. Reload the page and try again.</p>
         {/await}

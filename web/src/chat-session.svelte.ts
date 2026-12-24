@@ -165,6 +165,8 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         return chat;
     }
     writer.markChatReady();
+    // Copies of old chats without metadata must inherit the same bindings as the writer.
+    const activeHeader = { ...parsed, chat_metadata: metadata };
     const session = new ChatSession(
         key,
         file,
@@ -179,14 +181,14 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
             if (!keepHeaderless && !metadata.integrity) metadata.integrity = newIntegrity();
             const response = await writer.saveChatFile(
                 destination,
-                keepHeaderless ? null : { ...parsed, chat_metadata: metadata },
+                keepHeaderless ? null : activeHeader,
                 messages,
                 false,
             );
             if (!response?.ok) throw new Error('Keep this tab open and retry.');
         },
         group ? undefined : greeting,
-        parsed,
+        activeHeader,
         group,
     );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
@@ -223,6 +225,10 @@ export class ChatSession {
     error = $state('');
     draft = $state('');
     files = $state.raw<File[]>([]);
+    checkingFiles = $state(false);
+    hasDraft = $derived(
+        !!this.draft || !!this.files.length || this.checkingFiles || !!this.pending || !!this.saveError,
+    );
     writingDraft = $state(false);
     speaker = $state('');
     visible: ChatRows;
@@ -261,6 +267,20 @@ export class ChatSession {
 
     retrySave() {
         this.track((write) => write());
+    }
+
+    get world() {
+        return string(this.metadata?.world_info);
+    }
+
+    setWorld(name: string) {
+        const metadata = this.metadata;
+        if (!metadata || this.pending || this.saveError || this.world === name) return;
+        this.track((write) => {
+            if (name) metadata.world_info = name;
+            else delete metadata.world_info;
+            return write();
+        });
     }
 
     async updatePersona(lock: string, previousName?: string) {

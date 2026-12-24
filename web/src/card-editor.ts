@@ -1,7 +1,8 @@
 import sanitize from 'sanitize-filename';
 import { api } from './api.ts';
 import type { Character } from './characters.ts';
-import { fields, string } from './fields.ts';
+import { fields, string, type Fields } from './fields.ts';
+import { asBook, entryDefaults } from './lore-entries.ts';
 
 export function cardDraft(card?: Character) {
     const data = card?.data;
@@ -37,6 +38,51 @@ export function cardDraft(card?: Character) {
 }
 
 export type CardDraft = ReturnType<typeof cardDraft>;
+
+// Keep the full card book alongside the editable entries, as in convertCharacterBook.
+// The lore editor uses the assigned IDs to mirror later changes back into originalData.
+export function embeddedBook(raw: unknown) {
+    const book = fields(raw);
+    if (!Array.isArray(book.entries)) throw new Error('The embedded book has no entry list.');
+    const entries: Record<string, Fields> = {};
+    const originals = book.entries.map((row: unknown, index) => {
+        const entry = fields(row);
+        const uid = entry.id ?? index;
+        if (typeof uid !== 'number' || entries[uid] || typeof entry.content !== 'string')
+            throw new Error('The embedded book has invalid or duplicate entries.');
+        const ext = fields(entry.extensions);
+        // The card format uses snake_case for extension fields except these two.
+        // Apply the card's top-level fields last, so they win over any custom extensions.
+        const defaults = entryDefaults();
+        for (const key of Object.keys(defaults)) {
+            const name =
+                key === 'useProbability' || key === 'selectiveLogic'
+                    ? key
+                    : key.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase());
+            defaults[key] = ext[name] ?? defaults[key];
+        }
+        entries[uid] = {
+            ...defaults,
+            uid,
+            key: entry.keys,
+            keysecondary: entry.secondary_keys ?? [],
+            characterFilter: entry.character_filter,
+            comment: entry.comment ?? '',
+            content: entry.content,
+            constant: entry.constant ?? false,
+            selective: entry.selective ?? false,
+            order: entry.insertion_order,
+            position: ext.position ?? (entry.position === 'before_char' ? 0 : 1),
+            delayUntilRecursion: ext.delay_until_recursion ?? false,
+            disable: !entry.enabled,
+            addMemo: !!entry.comment,
+            displayIndex: ext.display_index ?? index,
+            extensions: ext,
+        };
+        return { ...entry, id: uid };
+    });
+    return asBook({ entries, originalData: { ...book, entries: originals } });
+}
 
 function withPortrait(body: object, image: File) {
     const form = new FormData();

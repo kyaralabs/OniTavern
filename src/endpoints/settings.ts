@@ -10,8 +10,8 @@ import { getConfigValue, tryParse } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
 import { getAllUserHandles, getUserDirectories } from '../users.ts';
 import { validateFileName } from '../middleware/validateFileName.ts';
-import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
-import { listJsonFiles, readJsonFiles } from '../json-files.ts';
+import { type Context, type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
+import { listJsonFiles, readJsonFiles, replaceJsonFile } from '../json-files.ts';
 import { getBody } from '../request-body.ts';
 
 const ENABLE_EXTENSIONS = getConfigValue('extensions.enabled', true, 'boolean');
@@ -60,12 +60,14 @@ export async function init() {
 
 export const router = createRouter();
 
+export function saveSettings(user: Visitor, settings: unknown) {
+    replaceJsonFile(path.join(user.directories.root, SETTINGS_FILE), settings);
+    triggerAutoSave(user.profile.handle);
+}
+
 router.post('/save', (c) => {
     try {
-        const user = getUser(c);
-        const pathToSettings = path.join(user.directories.root, SETTINGS_FILE);
-        writeFileAtomicSync(pathToSettings, JSON.stringify(getBody<'POST /api/settings/save'>(c), null, 4), 'utf8');
-        triggerAutoSave(user.profile.handle);
+        saveSettings(getUser(c), getBody<'POST /api/settings/save'>(c));
         return send(c, { result: 'ok' });
     } catch (err) {
         console.error(err);
