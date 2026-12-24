@@ -23,6 +23,8 @@
     import { canCheck } from './provider-status.ts';
     import { authorizeOpenRouter } from './openrouter.ts';
     import { hasUnsavedChats } from './chat-session.svelte.ts';
+    import ConnectionProfiles from './ConnectionProfiles.svelte';
+    import { readProfiles } from './connection-profiles.ts';
     import ProviderKeys from './ProviderKeys.svelte';
     import ProviderPicker from './ProviderPicker.svelte';
     import ProviderSetup from './ProviderSetup.svelte';
@@ -31,9 +33,13 @@
     import RequestOptions from './RequestOptions.svelte';
     import ProxySettings from './ProxySettings.svelte';
 
-    type Manager = PresetKind | 'prompts';
+    type Manager = PresetKind | 'prompts' | 'profiles';
 
-    let { connection, handoff }: { connection: Connection; handoff: (event: MouseEvent) => void } = $props();
+    let {
+        connection,
+        handoff,
+        avatar,
+    }: { avatar?: string; connection: Connection; handoff: (event: MouseEvent) => void } = $props();
     let editing = $state<boolean>();
     let manager = $state<Manager | undefined>(untrack(() => (connection.promptDraft ? 'prompts' : undefined)));
     let promptsButton = $state<HTMLButtonElement>();
@@ -42,6 +48,8 @@
     let managing = $state(false);
     let redirecting = $state(false);
     let picker = $state<'provider' | 'model'>();
+    const profiles = $derived(readProfiles(connection.settings));
+    const selected = $derived(profiles?.profiles.find((item) => item.id === profiles.selectedProfile));
     const draft = $derived(connection.draft);
     const source = $derived(draft.source);
     const options = $derived(draft.options);
@@ -73,10 +81,13 @@
 
     function manage(kind: Manager) {
         if (connection.dirty) {
-            connection.error =
+            const action =
                 kind === 'prompts'
-                    ? 'Save or discard changes before opening Prompt Manager.'
-                    : 'Save or discard changes before managing presets.';
+                    ? 'opening Prompt Manager'
+                    : kind === 'profiles'
+                      ? 'managing profiles'
+                      : 'managing presets';
+            connection.error = 'Save or discard changes before ' + action + '.';
             return;
         }
         connection.error = connection.saved = '';
@@ -139,6 +150,16 @@
     <button class="primary mt-4" onclick={() => connection.load()}>Try again</button>
 {:else if manager === 'prompts'}
     {#key connection.presetName}<PromptManager {connection} close={closePrompts} />{/key}
+{:else if manager === 'profiles'}
+    <ConnectionProfiles
+        {connection}
+        {profiles}
+        {avatar}
+        close={() => {
+            manager = undefined;
+            editing = true;
+        }}
+    />
 {:else if managing && key}
     <ProviderKeys {connection} {name} {key} close={() => (managing = false)} />
 {:else if manager}
@@ -355,6 +376,7 @@
                         </button>
                     {/if}
                 {/if}
+                {@render choice('Profiles', selected?.name || 'Save or switch', () => manage('profiles'))}
                 {#if proxy && draft.proxy.url}
                     <p class="text-[13px] wrap-anywhere text-soft">Proxy · {draft.proxy.url}</p>
                 {/if}

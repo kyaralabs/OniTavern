@@ -110,7 +110,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
                 const { applyPreset } = await import('./writing-presets.ts');
                 signal.throwIfAborted();
                 const change = applyPreset(connection.settings, 'openai', candidate, preset, connection.bindPreset);
-                if (await connection.changePreset(change)) toast.info('Writing preset applied: ' + candidate);
+                if (await connection.saveConfiguration(change)) toast.info('Writing preset applied: ' + candidate);
                 else toast.warning('Could not apply “' + candidate + '”. Check your settings in AI.');
             } catch {
                 signal.throwIfAborted();

@@ -59,7 +59,7 @@
     }
 
     async function commit(change: PresetChange, notice: string) {
-        if (!(await connection.changePreset(change))) {
+        if (!(await connection.saveConfiguration(change))) {
             error = connection.error || 'Could not save your changes.';
             return;
         }

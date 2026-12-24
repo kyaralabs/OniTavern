@@ -29,6 +29,7 @@ import {
     message,
     attachImages,
     chooseOption,
+    runScript,
     sendMessage,
     waitForGeneration,
     waitForGroupIdle,
@@ -305,6 +306,45 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
     const wait = open
         ? waitForGeneration
         : (page: Page) => expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+
+    const chooseProfile = open
+        ? async (page: Page) => expect(await runScript(page, '/profile Shore')).toBe('Shore')
+        : async (page: Page) => {
+              await page.getByRole('button', { name: 'AI', exact: true }).click();
+              const ai = page.getByRole('dialog', { name: 'AI' });
+              await ai.getByRole('button', { name: /^Connection / }).click();
+              await ai.getByRole('button', { name: /^Profiles / }).click();
+              await ai.getByLabel('Connection profile', { exact: true }).selectOption('shore');
+              await ai.getByRole('button', { name: 'Use profile', exact: true }).click();
+              await expect(ai.getByRole('button', { name: 'Reload profile', exact: true })).toBeVisible();
+              await ai.getByRole('button', { name: 'Close', exact: true }).click();
+          };
+
+    test(`a connection profile switches from Custom to a saved OpenAI proxy (${mode})`, async ({
+        page,
+        server,
+        mock,
+    }) => {
+        const scenario = scenarios.find((entry) => entry.name === 'openai-proxy');
+        assert(scenario && 'message' in scenario);
+        const profile = { id: 'shore', name: 'Shore', mode: 'cc', api: 'openai', model: 'gpt-5.2', proxy: 'Harbour' };
+        restoreGoldenData(server.dataRoot, mock.url, (s) => {
+            s.proxies.push({ name: profile.proxy, url: mock.url, password: 'test' });
+            Object.assign(s.accountStorage, { ['Proxy_SkipConfirm_' + getStringHash(mock.url)]: 'true' });
+            Object.assign(s.extension_settings, { connectionManager: { profiles: [profile] } });
+        });
+        // The current page checks the new source before applying the profile's proxy.
+        await page.route('**/api/backends/chat-completions/status', (route) => route.fulfill({ json: { data: [] } }));
+        await page.route('**/api/backends/chat-completions/generate', (route) =>
+            route.request().postDataJSON().reverse_proxy === mock.url ? route.continue() : route.abort(),
+        );
+        await openVela(page);
+        await chooseProfile(page);
+        await send(page, scenario.message);
+        await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(1);
+        await wait(page);
+        checkPrompt(mock, scenario);
+    });
 
     test(`Custom request overrides and post-processing (${mode})`, async ({ page, server, mock }) => {
         restoreGoldenData(server.dataRoot, mock.url, ({ oai_settings }) => {

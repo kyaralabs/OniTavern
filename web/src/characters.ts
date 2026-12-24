@@ -19,15 +19,18 @@ export async function getCharacter(avatar: string, signal?: AbortSignal) {
     return card;
 }
 
-export async function updateCharacter(card: Character, change: { chat: string } | { fav: boolean }) {
+export async function updateCharacter(
+    card: Character,
+    change: { chat: string } | { fav: boolean } | { regex_scripts: unknown[] },
+) {
     // The PNG writer adds a V3 chunk even to a V1 card. Carry over the server's conversion once
     // or the next read will treat the old top-level fields as a modern card with no data.
     const data =
         typeof card.json_data === 'string' && JSON.parse(card.json_data).spec === undefined ? card.data : undefined;
     const patch =
-        'fav' in change
-            ? { ...change, data: { ...data, extensions: { ...data?.extensions, fav: change.fav } } }
-            : { ...change, data };
+        'chat' in change
+            ? { ...change, data }
+            : { ...('fav' in change && change), data: { ...data, extensions: { ...data?.extensions, ...change } } };
     // A single-item bulk update keeps the selector out of the stored card.
     const result = await api('POST /api/characters/merge-attributes', {
         body: { avatars: [card.avatar], data: patch },
