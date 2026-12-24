@@ -2,7 +2,6 @@ import * as chevrotain from 'chevrotain';
 import droll from 'droll';
 import moment from 'moment';
 import seedrandom from 'seedrandom';
-import { estimateTokenCount, sliceByTokens } from 'tokenx';
 import { parseMesExamples } from '#shared/chat-completion-history.js';
 import type { ExtensionPrompts } from '#shared/chat-completion.js';
 import { getChatCompletionModel } from '#shared/chat-completion-models.js';
@@ -12,9 +11,10 @@ import { MacroRegistry, MacroCategory } from '#shared/macros/MacroRegistry.js';
 import { createVariables } from '#shared/macros/variables.js';
 import { modelMaximum } from '#shared/model-limits.js';
 import { inject_ids } from '#shared/prompt-constants.js';
-import { createTokenCounter } from '#shared/tokenizers.js';
+import { tokenCounter } from './token-counter.ts';
 import { chatDate, type ChatRows } from './chat.ts';
-import { characterNote, replaceCardText } from './injections.ts';
+import { characterNote } from './authors-note.ts';
+import { replaceCardText } from './injections.ts';
 import { fields, string, type completionSettings, type Solo } from './solo.ts';
 import type { GenerationType } from './solo-prompt.ts';
 
@@ -54,12 +54,7 @@ export function beginMacros(
     const { name1, name2, settings, power, metadata, groupContext } = solo;
     const card = solo.hasSpeaker ? solo.card : undefined;
     const model = () => getChatCompletionModel(settings);
-    const counter = createTokenCounter({
-        estimateTokenCount,
-        sliceByTokens,
-        getChatCompletionModel: model,
-        getSettings: () => settings,
-    });
+    const counter = tokenCounter(settings);
     const getInputBudget = (response = settings.openai_max_tokens) =>
         counter.inputBudget(settings.openai_max_context, response, modelMaximum(settings, solo.models));
     const depth = fields(card?.data.extensions?.depth_prompt);
@@ -172,7 +167,7 @@ export function beginMacros(
     const reasoning = fields(power.reasoning);
     promptValues = {
         authorsNote: string(metadata.note_prompt ?? solo.note.default),
-        charAuthorsNote: solo.hasSpeaker ? string(characterNote(solo).prompt) : '',
+        charAuthorsNote: solo.hasSpeaker ? string(characterNote(solo.note, solo.card.avatar).prompt) : '',
         defaultAuthorsNote: string(solo.note.default),
         reasoningPrefix: string(reasoning.prefix ?? '<think>'),
         reasoningSuffix: string(reasoning.suffix ?? '</think>'),

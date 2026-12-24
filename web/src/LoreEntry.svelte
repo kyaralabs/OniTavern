@@ -1,8 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { estimateTokenCount, sliceByTokens } from 'tokenx';
-    import { getChatCompletionModel } from '#shared/chat-completion-models.js';
-    import { createTokenCounter } from '#shared/tokenizers.js';
+    import { tokenCounter } from './token-counter.ts';
     import { MAX_SCAN_DEPTH } from '#shared/world-info-activation.js';
     import { world_info_position as positions } from '#shared/world-info-prompt.js';
     import type { Connection } from './connection.svelte.ts';
@@ -30,13 +28,7 @@
     const defaults = entryDefaults();
     const original = untrack(() => ({ ...entry }));
     const content = $derived(string(entry.content));
-    const settings = $derived(writingSettings(connection.settings ?? {}));
-    const counter = createTokenCounter({
-        estimateTokenCount,
-        sliceByTokens,
-        getChatCompletionModel: () => getChatCompletionModel(settings),
-        getSettings: () => settings,
-    });
+    const counter = $derived(tokenCounter(writingSettings(connection.settings ?? {})));
     const mode = $derived(entry.constant ? 'constant' : entry.vectorized ? 'vectorized' : 'keys');
     const atDepth = $derived(entry.position === positions.atDepth);
 

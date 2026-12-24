@@ -3,6 +3,7 @@ import sanitize from 'sanitize-filename';
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
+import { chatNote, noteSettings } from './authors-note.ts';
 import { rememberChat, saveNewChat } from './chat-files.ts';
 import { newIntegrity, type ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
@@ -19,7 +20,7 @@ function greetings({ card, regex }: Solo) {
 }
 
 export async function createChat(avatar: string, saved: Settings): Promise<string> {
-    const metadata = { integrity: newIntegrity() };
+    const metadata = { integrity: newIntegrity(), ...chatNote(noteSettings(saved)) };
     const solo = await loadSolo(avatar, saved, metadata);
     const { card } = solo;
     const now = moment();

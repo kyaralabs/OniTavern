@@ -2,6 +2,7 @@ import moment from 'moment';
 import { toast } from 'svelte-sonner';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api, postChat } from './api.ts';
+import { chatNote, noteSettings } from './authors-note.ts';
 import { readBackup } from './chat-copies.ts';
 import { validTitle } from './chat-files.ts';
 import { newIntegrity, type ChatRows } from './chat.ts';
@@ -86,7 +87,7 @@ export async function newGroupChat(id: string, settings: Settings) {
     const first = String(group.chat_id);
     const placeholder = !group.chat_size && group.chats?.length === 1 && String(group.chats[0]) === first;
     const file = placeholder && (await missingGroupChat(first)) ? first : timestamp(group);
-    const metadata = { integrity: newIntegrity() };
+    const metadata = { integrity: newIntegrity(), ...chatNote(noteSettings(settings)) };
     const messages: ChatRows = [];
     // Each member sees the greetings and chat variables established by earlier members.
     for (const card of members) {

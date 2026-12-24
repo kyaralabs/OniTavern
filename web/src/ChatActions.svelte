@@ -5,6 +5,7 @@
     import FileText from '@lucide/svelte/icons/file-text';
     import History from '@lucide/svelte/icons/history';
     import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
+    import NotebookPen from '@lucide/svelte/icons/notebook-pen';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
@@ -36,6 +37,13 @@
     } = $props();
 
     let selected = $state.raw<Target>();
+    let editing = $state.raw<{
+        Editor: typeof import('./AuthorsNote.svelte').default;
+        chat: ChatSession;
+        name: string;
+        avatar?: string;
+        source: Promise<ChatSession>;
+    }>();
     let action = $state<'options' | 'rename' | 'delete' | 'restore'>('options');
     let title = $state('');
     let field = $state<HTMLInputElement>();
@@ -84,6 +92,15 @@
         } finally {
             busy = false;
         }
+    }
+
+    function editNote(chat: ChatSession, name: string, avatar?: string) {
+        const source = session;
+        if (!source) return;
+        void run(async () => {
+            const { default: Editor } = await import('./AuthorsNote.svelte');
+            if (source === session && connection.ready) editing = { Editor, chat, name, avatar, source };
+        }, 'Could not open Author’s Note. Reload the page and try again.');
     }
 
     export function openGroup(group: string, existing?: string) {
@@ -219,17 +236,26 @@
                         {#if session && current && chatLink(current) === chatLink(chat)}
                             {#await session then active}
                                 {#if active.metadata}
+                                    {const blocked = $derived(
+                                        !connection.ready ||
+                                            connection.stale ||
+                                            !!connection.loading ||
+                                            !!connection.pending ||
+                                            connection.inspecting,
+                                    )}
+                                    <button
+                                        class="chat-option"
+                                        disabled={blocked}
+                                        onclick={() => editNote(active, name, chat.avatar)}
+                                    >
+                                        <NotebookPen size={18} />Author’s Note
+                                    </button>
                                     <div class="my-2">
                                         <BookSelect
                                             label="Chat lorebook"
                                             names={connection.worldNames}
                                             value={active.world}
-                                            disabled={
-                                                connection.stale ||
-                                                !!connection.loading ||
-                                                !!connection.pending ||
-                                                connection.inspecting
-                                            }
+                                            disabled={blocked}
                                             change={(name) => {
                                                 selected = undefined;
                                                 active.setWorld(name);
@@ -238,7 +264,7 @@
                                     </div>
                                 {/if}
                             {:catch}
-                                <p class="my-2 text-soft">Open this chat before linking a lorebook.</p>
+                                <p class="my-2 text-soft">Open this chat before changing its note or lorebook.</p>
                             {/await}
                         {/if}
                         {#if chat.group}
@@ -343,3 +369,14 @@
         </Dialog.Content>
     </Dialog.Portal>
 </Dialog.Root>
+
+{#if editing}
+    <editing.Editor
+        {connection}
+        chat={editing.chat}
+        name={editing.name}
+        avatar={editing.avatar}
+        moved={editing.source !== session}
+        close={() => (editing = undefined)}
+    />
+{/if}

@@ -46,6 +46,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `world-info-links.json` combines global, persona, primary and additional books. A book selected in several places contributes only once.
 
+`authors-note-and-lore.json` follows two turns in Vela’s chat. The first request skips the note. On the second, the character note precedes the chat note, whose key activates a lore entry below both. All three share one assistant message at depth 1.
+
 `world-info-scans.json` captures recursion and budget overflow, then follows delay, sticky and cooldown effects through a dry run, a retry and a chat switch during loading. The last scan updates the chat that started it.
 
 ## Models and provider requests
