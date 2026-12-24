@@ -116,7 +116,7 @@ export async function resolvePersona(
     if (!id && !avatars.includes(connection.userAvatar)) id = avatars.find(valid) ?? '';
     const switched = !!id && id !== connection.userAvatar;
     if (switched) {
-        if (!(await connection.savePersonas(settings, personaSettings(settings, data, id)))) {
+        if (!(await connection.savePreferences(settings, personaSettings(settings, data, id)))) {
             throw new Error('Could not switch personas.');
         }
         signal.throwIfAborted();

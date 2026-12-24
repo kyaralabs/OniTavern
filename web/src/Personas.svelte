@@ -129,7 +129,7 @@
         const settings = personaSettings(base, next, active);
         if (preferences) Object.assign(settings.power_user!, preferences);
         const switched = active && next.personas[active] && (active !== current || base.username !== settings.username);
-        if (opened !== session || !(await connection.savePersonas(base, settings)))
+        if (opened !== session || !(await connection.savePreferences(base, settings)))
             throw new Error(
                 uploaded
                     ? 'Picture saved. Retry to save the persona settings.'

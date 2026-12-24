@@ -122,6 +122,7 @@ const unreadableCard = z.strictObject({
 export const chatRevision = z.union([z.literal('new'), z.hash('sha256')]);
 const saved = z.object({ status: z.literal(200), body: z.object({ ok: z.literal(true) }) });
 const ok = z.object({ status: z.literal(200), body: z.literal('OK') });
+const savedName = z.object({ status: z.literal(200), body: z.object({ name: z.string() }) });
 const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
 const nanoProviders = z.object({ supportsProviderSelection: z.boolean(), providers: z.array(z.string()) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
@@ -143,10 +144,10 @@ const entryFields = z.looseObject({
     content: z.optional(z.string()),
     order: z.optional(z.union([z.number(), z.string()])),
 });
-const worldEntry = z.custom<z.output<typeof entryFields>>((entry) => entryFields.safeParse(entry).success);
-const worldBook = z.looseObject({
-    entries: z.union([z.record(z.string(), worldEntry), z.array(worldEntry)]),
+const bookFields = z.looseObject({
+    entries: z.union([z.record(z.string(), entryFields), z.array(entryFields)]),
 });
+export const worldBook = z.custom<z.output<typeof bookFields>>((book) => bookFields.safeParse(book).success);
 // Hand-installed files can return a scalar, a list or an empty body. A missing book returns { entries: {} }.
 const nonBook = z.pipe(
     z.union([z.string(), z.number(), z.boolean(), z.array(z.unknown())]),
@@ -228,7 +229,7 @@ export const responses = {
     'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
-    'POST /api/presets/save': z.object({ status: z.literal(200), body: z.object({ name: z.string() }) }),
+    'POST /api/presets/save': savedName,
     'POST /api/presets/delete': ok,
     'POST /api/presets/restore': z.object({
         status: z.literal(200),
@@ -277,6 +278,9 @@ export const responses = {
     'POST /api/avatars/upload': uploaded,
     'POST /api/avatars/delete': resultOk,
     'POST /api/worldinfo/get': z.object({ status: z.literal(200), body: z.union([worldBook, nonBook]) }),
+    'POST /api/worldinfo/edit': saved,
+    'POST /api/worldinfo/import': savedName,
+    'POST /api/worldinfo/delete': ok,
     'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
     'POST /api/characters/create': z.object({ status: z.literal(200), body: z.string().check(z.endsWith('.png')) }),
