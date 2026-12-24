@@ -18,6 +18,7 @@
     import { Connection } from './connection.svelte.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
+    import type Lorebooks from './Lorebooks.svelte';
     import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import ChatActions from './ChatActions.svelte';
@@ -54,6 +55,7 @@
     let query = $state('');
     const target = $derived(chatTarget(query));
     let actions = $state<ChatActions>();
+    let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
@@ -78,9 +80,16 @@
         if (target) return loadChat(target, getAbortSignal(), connection, choosePersona);
     });
 
-    function readLocation() {
+    function readLocation(traversed = false) {
         const previous = panel;
         const [hash, params = ''] = location.hash.split('?');
+        if (previous === '#lorebooks' && hash !== previous && books && !books.canClose()) {
+            // Cancel Back by returning to the drawer. Switching drawers replaced the current entry.
+            const restore = previous + (query ? '?' + query : '');
+            if (traversed) history.pushState({ fromHome: true }, '', restore);
+            else history.replaceState(history.state, '', restore);
+            return;
+        }
         query = chatTarget(params) ? params : '';
         panel =
             sections.find(([id]) => id === hash)?.[0] ??
@@ -149,7 +158,8 @@
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
-        if (busy || connection.dirty || connection.pending || hasUnsavedChats()) event.preventDefault();
+        if (busy || books?.dirty() || connection.dirty || connection.pending || hasUnsavedChats())
+            event.preventDefault();
     }
 
     onMount(readLocation);
@@ -157,7 +167,7 @@
 
 <svelte:window
     bind:innerWidth={viewport}
-    onpopstate={readLocation}
+    onpopstate={() => readLocation(true)}
     onstorage={() => connection.checkTab()}
     onpageshow={() => connection.checkTab()}
     onbeforeunload={beforeUnload}
@@ -219,8 +229,13 @@
             <p role="alert">Could not open AI. Reload the page and try again.</p>
         {/await}
     {:else if panel === '#lorebooks'}
-        <p>Linked lorebooks apply when you send a message. Open the current interface to edit entries and bindings.</p>
-        {@render currentInterface()}
+        {#await import('./Lorebooks.svelte')}
+            <p role="status" class="text-soft">Loading lorebooks…</p>
+        {:then library}
+            <library.default {connection} bind:this={books} />
+        {:catch}
+            <p role="alert">Could not open lorebooks. Reload the page and try again.</p>
+        {/await}
     {:else if panel === '#settings'}
         <details class="group mb-4 rounded-xl border border-edge">
             <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">

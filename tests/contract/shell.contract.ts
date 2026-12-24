@@ -192,6 +192,15 @@ describe('the default config, on the golden data', () => {
                 }),
             );
         }
+        if (route === 'POST /api/worldinfo/edit' || route === 'POST /api/worldinfo/delete') {
+            const name = 'Preview';
+            const book = { name, data: { entries: {} } };
+            if (route === 'POST /api/worldinfo/delete') {
+                await visitor.same({ path: '/api/worldinfo/edit', json: book }, 200);
+                request.json = { name };
+            } else request.json = book;
+        }
+        if (route === 'POST /api/worldinfo/import') request.form = formWithFile('Preview.json', '{"entries":{}}');
         if (route === 'POST /api/worldinfo/get') {
             request.json = { name: 'Lumen Atlas' };
             const { json } = await visitor.same(request, 200);

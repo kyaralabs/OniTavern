@@ -353,7 +353,6 @@ export class Connection {
         changes: TagData & { accountStorage?: Record<string, unknown> },
         preferences?: { tag_sort_mode?: string; bogus_folders?: boolean; tag_import_setting?: number },
     ) {
-        if (baseline !== this.#settings || this.stale || this.pending || this.loading) return;
         // Keep both the connection draft and any subsequent tag edits out of this save.
         const { tags, tag_map, accountStorage } = $state.snapshot(changes);
         const next: Settings = { ...baseline, tags, tag_map };
@@ -363,21 +362,17 @@ export class Connection {
             // The older setting takes precedence on the current page until a new choice replaces it.
             if (preferences.tag_import_setting !== undefined) delete next.power_user.import_card_tags;
         }
-        return this.#savePreferences(next);
+        return this.savePreferences(baseline, next);
     }
 
     saveAvatarStyle(avatar_style: number) {
         const settings = this.#settings;
-        if (!settings || this.stale || this.pending || this.loading) return;
-        return this.#savePreferences({ ...settings, power_user: { ...settings.power_user, avatar_style } });
+        if (!settings) return;
+        return this.savePreferences(settings, { ...settings, power_user: { ...settings.power_user, avatar_style } });
     }
 
-    savePersonas(baseline: Settings, settings: Settings) {
+    savePreferences(baseline: Settings, next: Settings) {
         if (baseline !== this.#settings || this.stale || this.pending || this.loading) return;
-        return this.#savePreferences(settings);
-    }
-
-    #savePreferences(next: Settings) {
         this.saved = '';
         this.pending = this.#write(next, 'preferences');
         return this.pending;
