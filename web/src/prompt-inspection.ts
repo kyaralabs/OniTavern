@@ -36,6 +36,7 @@ export async function inspectPrompt(
     const saved = structuredClone(settings);
     const solo = await loadSolo(speaker, saved, structuredClone(metadata), signal, context, models);
     const lore = await loadLore(solo, saved, worldNames, signal);
+    const rows: PromptInspection['messages'] = Object.create(null);
     const { promptManager, checkMacros } = await prepareTurn(
         {
             solo,
@@ -48,10 +49,11 @@ export async function inspectPrompt(
             uploads: { extra: {}, read: (url) => fetchAttachment(url, signal) },
             signal,
         },
-        true,
+        (id, role, content) => {
+            rows[id] = [{ role, content }];
+        },
     );
     checkMacros();
-    const rows: PromptInspection['messages'] = Object.create(null);
     promptManager.messages?.getCollection().forEach((section) => {
         if (!section.identifier) return;
         const parts = 'flatten' in section ? section.flatten() : [section];

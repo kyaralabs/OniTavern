@@ -99,6 +99,7 @@
     const connectionIssue = $derived.by(() => {
         if (connection.stale) return 'Settings changed in another tab. Reload settings in AI.';
         if (!connection.ready) return 'Could not load settings. Open AI to retry.';
+        if (connection.promptDraft) return 'Save or discard prompt changes in AI to send messages.';
         if (connection.dirty) return 'Save your connection in AI to send messages.';
         if (!connection.active) return connection.problem || 'Set up a connection in AI to send messages.';
         return connection.modelProblem;

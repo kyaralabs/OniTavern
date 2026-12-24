@@ -14,7 +14,7 @@ import { INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
  * @typedef {import('./chat-completion-history.js').MediaAttachment} MediaAttachment
  * @typedef {import('./chat-completion-history.js').ExampleMessage} ExampleMessage
  * @typedef {ReturnType<typeof import('./chat-completion-history.js').formatChatHistory>[number]} FormattedMessage
- * @typedef {Partial<FormattedMessage> & {role: string, content: string, injected?: boolean}} HistoryMessage
+ * @typedef {Partial<FormattedMessage> & {role: string, content: string, injected?: boolean, sources?: Prompt[]}} HistoryMessage
  * @typedef {Record<string, {value: string, position: number, role: number, depth?: number, scan?: boolean, filter?: (() => boolean|Promise<boolean>) | null}>} ExtensionPrompts
  */
 
@@ -63,6 +63,7 @@ import { INJECTION_POSITION, Prompt } from './chat-completion-prompts.js';
  * @property {() => void} render
  * @property {(data: {chat: ReturnType<ChatCompletion['getChat']>, dryRun: boolean}) => Promise<unknown>} onPromptReady
  * @property {(count: number) => void} setMessageCount
+ * @property {(identifier: string, role: string, content: string) => void} [onInjection]
  */
 
 export const tool_reasoning_modes = {
@@ -188,10 +189,8 @@ async function injectPrompts(prompts, messages, inputs) {
             // Order of priority for roles (most important go lower)
             const roles = ['system', 'user', 'assistant'];
             for (const role of roles) {
-                const rolePrompts = orderPrompts
-                    .filter((prompt) => prompt.role === role)
-                    .map((x) => x.content)
-                    .join(separator);
+                const sources = orderPrompts.filter((prompt) => prompt.role === role);
+                const rolePrompts = sources.map((x) => x.content).join(separator);
 
                 // Get extension prompt
                 const extensionPrompt =
@@ -204,7 +203,7 @@ async function injectPrompts(prompts, messages, inputs) {
                     .join(separator);
 
                 if (jointPrompt && jointPrompt.length) {
-                    roleMessages.push({ role: role, content: jointPrompt, injected: true });
+                    roleMessages.push({ role, content: jointPrompt, injected: true, sources });
                 }
             }
         }
@@ -454,6 +453,12 @@ async function populateChatHistory(
         if (index <= requiredEnd || chatCompletion.canAfford(chatMessage)) {
             chatMessage.optionalHistory = index > requiredEnd && !chatPrompt.injected;
             chatCompletion.insertAtStart(chatMessage, 'chatHistory');
+            // Show the actual combined message only if it fit. Expanding it again could reroll macros.
+            if (inputs.onInjection && chatPrompt.sources && typeof chatMessage.content === 'string') {
+                for (const source of chatPrompt.sources) {
+                    if (source.identifier) inputs.onInjection(source.identifier, chatMessage.role, chatMessage.content);
+                }
+            }
         } else {
             break;
         }

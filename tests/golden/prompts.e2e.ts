@@ -357,6 +357,9 @@ test('Prompt Manager restores the recorded order and inspects a marker without s
     await button('Edit Persona Description').click();
     await expect(ai.getByText(/Ivy is a cartographer's apprentice/)).toBeVisible();
     await button('Done').click();
+    await button('Edit Scene rules').click();
+    await expect(ai.getByText(/Scene rules for Vela on 2025-03-14/)).toBeVisible();
+    await button('Done').click();
     expect(mock.generations).toHaveLength(0);
     expect(readChats(server, 'Vela')).toEqual(original);
 

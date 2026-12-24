@@ -28,6 +28,11 @@ export type PromptDraft = {
     preferences: ReturnType<typeof preferences>;
 };
 
+export type PromptWork = {
+    draft: PromptDraft;
+    editing?: { index: number; before?: PromptDefinition };
+};
+
 function active(orders: PromptSettings['prompt_order']) {
     return orders.find((item) => String(item.character_id) === String(promptOrderId));
 }
@@ -72,25 +77,24 @@ export function withPrompts(saved: Settings, draft: PromptDraft) {
 }
 
 const identifier = z.string().check(z.minLength(1));
+const customPrompt = z.looseObject({
+    identifier,
+    name: z.string(),
+    content: z.string(),
+    role: z.optional(z.enum(['system', 'assistant', 'user'])),
+    marker: z.optional(z.literal(false)),
+    system_prompt: z.optional(z.literal(false)),
+    injection_position: z.optional(z.union([z.literal(0), z.literal(1)])),
+    injection_order: z.optional(z.number()),
+    injection_depth: z.optional(z.number()),
+    injection_trigger: z.optional(z.array(z.string())),
+    forbid_overrides: z.optional(z.boolean()),
+});
 const promptFile = z.object({
     version: z.literal(1),
     type: z.enum(['full', 'character']),
     data: z.object({
-        prompts: z.array(
-            z.looseObject({
-                identifier,
-                name: z.string(),
-                content: z.string(),
-                role: z.optional(z.enum(['system', 'assistant', 'user'])),
-                marker: z.optional(z.literal(false)),
-                system_prompt: z.optional(z.literal(false)),
-                injection_position: z.optional(z.union([z.literal(0), z.literal(1)])),
-                injection_order: z.optional(z.number()),
-                injection_depth: z.optional(z.number()),
-                injection_trigger: z.optional(z.array(z.string())),
-                forbid_overrides: z.optional(z.boolean()),
-            }),
-        ),
+        prompts: z.array(customPrompt),
         prompt_order: z.nullish(z.array(z.looseObject({ identifier, enabled: z.boolean() }))),
     }),
 });
@@ -101,7 +105,11 @@ export function importPrompts(draft: PromptDraft, file: unknown): PromptDraft {
     for (const prompt of prompts) {
         const existing = merged.get(prompt.identifier);
         if (existing && builtIn(existing)) throw new Error('Cannot replace a built-in prompt.');
-        merged.set(prompt.identifier, { ...existing, system_prompt: false, marker: false, ...prompt });
+        // An omitted trigger or placement must not inherit the previous prompt's behavior.
+        const extras = Object.fromEntries(
+            Object.entries(existing ?? {}).filter(([key]) => !Object.hasOwn(customPrompt.shape, key)),
+        );
+        merged.set(prompt.identifier, { ...extras, role: 'system', system_prompt: false, marker: false, ...prompt });
     }
     // A shorter order replaces the whole list. Copying numeric keys would keep
     // old entries at the end and could send a prompt twice.
@@ -117,12 +125,14 @@ export function importPrompts(draft: PromptDraft, file: unknown): PromptDraft {
 
 export function exportPrompts({ prompts, order }: PromptDraft, listed: boolean) {
     const ids = new Set(order.map((item) => item.identifier));
+    const custom = prompts.filter((item) => !builtIn(item) && (!listed || ids.has(item.identifier)));
+    const exported = new Set(custom.map((item) => item.identifier));
     return {
         version: 1,
         type: listed ? 'character' : 'full',
         data: {
-            prompts: prompts.filter((item) => !builtIn(item) && (!listed || ids.has(item.identifier))),
-            prompt_order: order,
+            prompts: custom,
+            prompt_order: order.filter(({ identifier }) => defaults.has(identifier) || exported.has(identifier)),
         },
     };
 }

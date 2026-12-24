@@ -12,14 +12,22 @@
     import { downloadFile } from './download.ts';
     import PromptEditor from './PromptEditor.svelte';
     import type { PromptInspection } from './prompt-inspection.ts';
-    import { builtIn, defaults, exportPrompts, importPrompts, promptDraft, withPrompts } from './prompt-manager.ts';
+    import {
+        builtIn,
+        defaults,
+        exportPrompts,
+        importPrompts,
+        promptDraft,
+        withPrompts,
+        type PromptWork,
+    } from './prompt-manager.ts';
 
     let { connection, close }: { connection: Connection; close: () => void } = $props();
-    let draft = $state(untrack(() => connection.promptDraft ?? promptDraft(connection.settings ?? {})));
+    let draft = $state(untrack(() => connection.promptDraft?.draft ?? promptDraft(connection.settings ?? {})));
     const baseline = $derived(promptDraft(connection.settings ?? {}));
     const signature = $derived(JSON.stringify(draft));
     const dirty = $derived(signature !== JSON.stringify(baseline));
-    let editing = $state.raw<{ index: number; before?: PromptDefinition }>();
+    let editing = $state.raw<PromptWork['editing']>(untrack(() => connection.promptDraft?.editing));
     const buttons: HTMLButtonElement[] = [];
     let inspection = $state.raw<PromptInspection>();
     let error = $state('');
@@ -36,7 +44,7 @@
 
     // A docked drawer can be closed at any time. Keep unsaved work available on return.
     $effect(() => {
-        connection.promptDraft = dirty ? draft : undefined;
+        connection.promptDraft = dirty ? { draft, editing } : undefined;
     });
     $effect(() => {
         void signature;
@@ -211,6 +219,9 @@
                         />
                     </label>
                     {#if prompt}
+                        {const inHistory = $derived(
+                            prompt.injection_position === 1 && inspection?.counts[id] === undefined,
+                        )}
                         <button
                             class={[
                                 'min-h-11 min-w-0 grow py-1.5 pr-1 text-left text-sm wrap-anywhere hover:text-accent',
@@ -224,12 +235,10 @@
                         >
                             {name}
                             <span class="block text-xs text-soft">
-                                {inspection && prompt.injection_position !== 1
-                                    ? (inspection.counts[id] ?? 0) + ' · '
-                                    : ''}
+                                {inspection && !inHistory ? (inspection.counts[id] ?? 0) + ' · ' : ''}
                                 {inspection?.overridden.includes(id)
                                     ? 'Card override'
-                                    : prompt.injection_position === 1
+                                    : inHistory
                                       ? 'Depth ' + (prompt.injection_depth ?? 4)
                                       : prompt.marker
                                         ? 'Marker'
@@ -270,6 +279,14 @@
         {#if unused.length}
             <details class="border-t border-edge">
                 <summary class="cursor-pointer py-3">Outside the order · {unused.length}</summary>
+                {#if
+                    unused.some((item) => item.marker && !['dialogueExamples', 'chatHistory'].includes(item.identifier))
+                }
+                    <p class="pb-2 text-xs text-soft">
+                        Card, persona and World Info markers can still supply text at their default position. Add them
+                        to the order and leave them unchecked to exclude them.
+                    </p>
+                {/if}
                 {#each unused as prompt (prompt)}
                     <div class="flex flex-wrap items-center border-t border-edge py-1">
                         <button class="chat-option w-full" onclick={() => edit(prompt)}>

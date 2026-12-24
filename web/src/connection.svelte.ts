@@ -8,7 +8,7 @@ import { formattingProblem } from './reply-formatting.ts';
 import { writingProblem } from './writing-options.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { fields, type Fields } from './fields.ts';
-import type { PromptDraft } from './prompt-manager.ts';
+import type { PromptWork } from './prompt-manager.ts';
 import type { PromptInspection } from './prompt-inspection.ts';
 import type { PresetChange } from './writing-presets.ts';
 import { api } from './api.ts';
@@ -42,7 +42,7 @@ export class Connection {
     generating = $state(false);
     inspecting = $state(false);
     inspectPrompt = $state.raw<(settings: Settings, signal: AbortSignal) => Promise<PromptInspection>>();
-    promptDraft = $state<PromptDraft>();
+    promptDraft = $state.raw<PromptWork>();
     data = $state.raw<ProviderModel[] | null>(null);
     loading = $state.raw<Promise<void>>();
     error = $state('');

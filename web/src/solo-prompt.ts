@@ -104,8 +104,9 @@ type TurnInput = {
 
 export async function prepareTurn(
     { solo, chat, file, text, lore, type, draft, uploads, signal }: TurnInput,
-    dryRun: boolean,
+    inspect?: (identifier: string, role: string, content: string) => void,
 ) {
+    const dryRun = !!inspect;
     const { name1, name2, settings, active, power, regex, metadata, groupContext } = solo;
     const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
     signal.throwIfAborted();
@@ -229,6 +230,7 @@ export async function prepareTurn(
                 // Don't present those as the cost of the full prompt.
                 onError,
                 render: noop,
+                onInjection: inspect,
                 onPromptReady: async () => {},
                 setMessageCount(count) {
                     // Match setInContextMessages even when Regenerate has already removed the reply.
@@ -245,7 +247,7 @@ export async function prepareTurn(
 export async function buildTurn(input: TurnInput) {
     const { solo, file, type, signal } = input;
     const { generated, names, user, counter, promptParts, source, userBias, promptBias, checkMacros } =
-        await prepareTurn(input, false);
+        await prepareTurn(input);
     if (!generated?.data.prompt) throw new Error('Could not build this prompt.');
     const parts = generated.data.prompt;
     if (

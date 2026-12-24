@@ -25,7 +25,7 @@ test('Prompt Manager stages legacy edits and replaces only the active order on i
     ];
     server.changeSettings(({ oai_settings }) => {
         oai_settings.main_prompt = 'Original text';
-        oai_settings.prompts = [custom];
+        oai_settings.prompts = [{ ...custom, injection_trigger: ['swipe'], injection_position: 1, injection_depth: 2 }];
         oai_settings.prompt_order = [
             inactive,
             { character_id: '100001', order: [...order, { identifier: 'chatHistory', enabled: true }], future: 0 },
@@ -57,15 +57,17 @@ test('Prompt Manager stages legacy edits and replaces only the active order on i
     await expect(button('Inspect Chat History')).toHaveCount(0);
     await button('Edit Story').click();
     await expect(text).toHaveValue('Imported');
+    await expect(ai.getByLabel('Placement')).toHaveValue('0');
     await ai.getByLabel('Placement').selectOption({ label: 'In chat' });
     await ai.getByLabel('Depth').fill('0');
     await ai.getByText(/^Triggers ·/).click();
     await ai.getByRole('checkbox', { name: 'Continue' }).check();
-    await button('Done').click();
     await button('Close').click();
     expect(read()).toEqual(original);
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: 'AI', exact: true }).click();
+    await expect(ai.getByLabel('Depth')).toHaveValue('0');
+    await button('Done').click();
     await button('Save prompts').click();
     await expect(ai.getByText('Prompts saved.')).toBeVisible();
     const story = {

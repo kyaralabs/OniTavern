@@ -20,6 +20,7 @@
     const history = $derived(id === 'chatHistory' || id === 'dialogueExamples');
     const source = $derived(prompt.marker ? original?.name || 'Marker' : '');
     const messages = $derived(inspection?.messages[id]);
+    const inHistory = $derived(prompt.injection_position === 1 && inspection?.counts[id] === undefined);
     const triggers = ['normal', 'continue', 'impersonate', 'swipe', 'regenerate', 'quiet'];
     let back: HTMLButtonElement;
     onMount(() => back.focus());
@@ -86,19 +87,18 @@
     {/if}
     {#if inspection}
         <section class="space-y-2 rounded-xl border border-edge p-3 text-sm">
-            <h4 class="font-medium">
-                Preview{prompt.injection_position === 1 ? '' : ' · ' + (inspection.counts[id] ?? 0) + ' tokens'}
-            </h4>
+            <h4 class="font-medium">Preview{inHistory ? '' : ' · ' + (inspection.counts[id] ?? 0) + ' tokens'}</h4>
+            {#if inHistory && messages?.length}
+                <p class="text-xs text-soft">
+                    This message can include other instructions at the same depth. Its tokens count toward Chat History.
+                </p>
+            {/if}
             {#if inspection.overridden.includes(id)}<p class="text-accent">Overridden by the character card</p>{/if}
             {#each messages ?? [] as message, index (index)}
                 <p class="text-xs text-soft capitalize">{message.role}</p>
                 <p class="whitespace-pre-wrap wrap-anywhere">{message.content}</p>
             {:else}
-                <p class="text-soft">
-                    {prompt.injection_position === 1
-                        ? 'Included in the chat history count when triggered.'
-                        : 'No messages here for this chat.'}
-                </p>
+                <p class="text-soft">No messages here for this chat.</p>
             {/each}
         </section>
     {:else if source}
@@ -157,9 +157,13 @@
         {/if}
         <details class="rounded-xl border border-edge px-3">
             <summary class="cursor-pointer py-3">
-                Triggers · {prompt.injection_trigger?.length || 'All replies'}
+                {source ? 'Role and placement' : 'Triggers'} · {prompt.injection_trigger?.length || 'All replies'}
             </summary>
-            <p class="text-xs text-soft">Leave all unchecked to use this prompt for every reply.</p>
+            <p class="text-xs text-soft">
+                {source
+                    ? 'Choose when to apply this role and placement. Other replies use the defaults. To exclude the text, uncheck the marker in Prompt order.'
+                    : 'Leave all unchecked to use this prompt for every reply.'}
+            </p>
             <div class="grid grid-cols-2 gap-x-1 text-[13px]">
                 {#each triggers as value (value)}
                     <label class="flex min-h-11 items-center gap-1.5 capitalize">
