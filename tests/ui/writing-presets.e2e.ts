@@ -86,6 +86,10 @@ test('a reasoning template keeps validated custom stop strings across reload', a
     const advanced = ai.getByText('Advanced', { exact: true });
     await advanced.click();
     const stops = ai.getByRole('textbox', { name: /^Stop strings/ });
+    const openStops = ai.getByText('Stop strings', { exact: true });
+    const openReasoning = ai.locator('summary').filter({ hasText: /^Reasoning/ });
+    await expect(stops).toBeHidden();
+    await openStops.click();
     const save = ai.getByRole('button', { name: 'Save changes' });
     await stops.fill('["END", 1]');
     await save.click();
@@ -94,6 +98,7 @@ test('a reasoning template keeps validated custom stop strings across reload', a
     await stops.fill(valid);
     await save.click();
     await expect(ai.getByText('Writing settings saved')).toBeVisible();
+    await openReasoning.click();
     await ai.getByRole('button', { name: /^Reasoning templates/ }).click();
     await ai
         .getByRole('combobox', { name: 'Reasoning template', exact: true })
@@ -107,7 +112,9 @@ test('a reasoning template keeps validated custom stop strings across reload', a
 
     await page.reload();
     await advanced.click();
+    await openStops.click();
     await expect(stops).toHaveValue(valid);
+    await openReasoning.click();
     await expect(ai.getByLabel('Prefix', { exact: true })).toHaveValue(
         '<|start|>assistant<|channel|>analysis<|message|>',
     );

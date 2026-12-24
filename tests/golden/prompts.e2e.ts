@@ -257,6 +257,12 @@ function checkPrompt(mock: MockServer, scenario: Scenario) {
     expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot(`${scenario.name}.json`);
 }
 
+async function expectPreviewPrompt(page: Page, mock: MockServer, scenario: Scenario) {
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
+    await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
+    checkPrompt(mock, scenario);
+}
+
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test.describe(`prompt snapshots (${mode})`, () => {
         for (const scenario of scenarios) {
@@ -282,9 +288,7 @@ test.describe('prompt snapshots (/next)', () => {
             restoreGoldenData(server.dataRoot, mock.url, scenario.settings);
             await generatePreview(page, server, scenario);
             await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(scenario.requests ?? 1);
-            await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
-            await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
-            checkPrompt(mock, scenario);
+            await expectPreviewPrompt(page, mock, scenario);
         });
     }
 });
@@ -321,6 +325,51 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
         expect(JSON.stringify(requests, null, 4) + '\n').toMatchSnapshot('custom-request.json');
     });
 }
+
+test('Prompt Manager restores the recorded order and inspects a marker without sending (/next)', async ({
+    page,
+    server,
+    mock,
+}) => {
+    const scenario = scenarios.find((entry) => entry.name === 'macros-in-prompts');
+    assert(scenario && 'message' in scenario);
+    restoreGoldenData(server.dataRoot, mock.url, ({ oai_settings }) => {
+        const order = oai_settings.prompt_order.find((item) => item.character_id === 100001)?.order;
+        assert(order);
+        const style = order.find((item) => item.identifier === 'golden-style');
+        const persona = order.findIndex((item) => item.identifier === 'personaDescription');
+        assert(style && persona >= 0);
+        style.enabled = false;
+        [order[persona], order[persona + 1]] = [order[persona + 1], order[persona]];
+    });
+    await openPreviewChat(page, vela.chat);
+    await expect(page.getByRole('article')).toBeVisible();
+    const original = readChats(server, 'Vela');
+    await page.getByRole('button', { name: 'AI', exact: true }).click();
+    const ai = page.getByRole('dialog', { name: 'AI' });
+    const button = (name: string) => ai.getByRole('button', { name, exact: true });
+    await ai.getByText('Advanced', { exact: true }).click();
+    await button('Prompt Manager').click();
+    await button('Move Persona Description up').click();
+    await ai.getByRole('checkbox', { name: 'Enable Style' }).check();
+    await button('Inspect prompt').click();
+    await expect(ai.getByText(/^[1-9]\d* tokens$/)).toBeVisible();
+    await button('Edit Persona Description').click();
+    await expect(ai.getByText(/Ivy is a cartographer's apprentice/)).toBeVisible();
+    await button('Done').click();
+    await button('Edit Scene rules').click();
+    await expect(ai.getByText(/Scene rules for Vela on 2025-03-14/)).toBeVisible();
+    await button('Done').click();
+    expect(mock.generations).toHaveLength(0);
+    expect(readChats(server, 'Vela')).toEqual(original);
+
+    await button('Save prompts').click();
+    await expect(ai.getByText('Prompts saved.', { exact: true })).toBeVisible();
+    await button('Close').click();
+    await sendPreviewMessage(page, scenario.message);
+    await expect.poll(() => mock.generations.length, { timeout: 20_000 }).toBe(1);
+    await expectPreviewPrompt(page, mock, scenario);
+});
 
 test('a chat lock overrides the default persona after restoring a profile, switching and reloading (/next)', async ({
     page,

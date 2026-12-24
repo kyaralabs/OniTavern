@@ -21,6 +21,9 @@ import type { Uploads } from './upload.ts';
 
 const noop = () => {};
 const off = () => false;
+function onError(error: unknown): never {
+    throw error;
+}
 const toolManager = {
     RECURSE_LIMIT: 0,
     canPerformToolCalls: off,
@@ -87,24 +90,30 @@ export function userMessage(
     };
 }
 
-export async function buildTurn(
-    solo: Solo,
-    chat: ChatRows,
-    file: string,
-    text: string,
-    lore: Lore,
-    type: GenerationType,
-    draft: string,
-    uploads: Uploads,
-    signal: AbortSignal,
+type TurnInput = {
+    solo: Solo;
+    chat: ChatRows;
+    file: string;
+    text: string;
+    lore: Lore;
+    type: GenerationType;
+    draft: string;
+    uploads: Uploads;
+    signal: AbortSignal;
+};
+
+export async function prepareTurn(
+    { solo, chat, file, text, lore, type, draft, uploads, signal }: TurnInput,
+    inspect?: (identifier: string, role: string, content: string) => void,
 ) {
+    const dryRun = !!inspect;
     const { name1, name2, settings, active, power, regex, metadata, groupContext } = solo;
     const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
     signal.throwIfAborted();
     const promptChat = chat.map(media.normalize);
     const prompts = injections(solo, promptChat);
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        beginMacros(solo, promptChat, file, type, prompts.extensionPrompts, draft);
+        beginMacros(solo, promptChat, file, dryRun ? 'edit' : type, prompts.extensionPrompts, draft);
     const { getRegexedString } = regex;
     metadata.tainted = true;
     const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
@@ -112,7 +121,7 @@ export async function buildTurn(
     const promptBias = substituteParams(source);
     let user: ChatRows[number] | undefined;
     const attached = uploads.extra.media || uploads.extra.files;
-    const message = !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
+    const message = !dryRun && !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
     if (message || attached) {
         user = userMessage(solo, message, uploads, counter);
         chat.push(user);
@@ -163,7 +172,7 @@ export async function buildTurn(
         getGroupNames: () => groupContext?.members.map((card) => card.name).filter(Boolean) ?? [],
     };
     const generated = await prepareGeneration(
-        { type, dryRun: false, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
+        { type, dryRun, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
         {
             ...prompts,
             chat: promptChat,
@@ -192,9 +201,7 @@ export async function buildTurn(
             stripExamples: Boolean(power.strip_examples),
             continuePostfix: settings.continue_postfix,
             onBeforeBuild: noop,
-            onError(error) {
-                throw error;
-            },
+            onError,
             onContextReady: noop,
             onAfterData: async () => {},
             getCompletionInputs: () => ({
@@ -219,8 +226,11 @@ export async function buildTurn(
                 toolManager,
                 requestTokens: counter.requestTokens,
                 messageTokens: counter.messageTokens,
-                onError: noop,
+                // The shared builder can return partial results for a dry run.
+                // Don't present those as the cost of the full prompt.
+                onError,
                 render: noop,
+                onInjection: inspect,
                 onPromptReady: async () => {},
                 setMessageCount(count) {
                     // Match setInContextMessages even when Regenerate has already removed the reply.
@@ -231,6 +241,13 @@ export async function buildTurn(
         },
     );
     signal.throwIfAborted();
+    return { generated, promptManager, names, user, counter, promptParts, source, userBias, promptBias, checkMacros };
+}
+
+export async function buildTurn(input: TurnInput) {
+    const { solo, file, type, signal } = input;
+    const { generated, names, user, counter, promptParts, source, userBias, promptBias, checkMacros } =
+        await prepareTurn(input);
     if (!generated?.data.prompt) throw new Error('Could not build this prompt.');
     const parts = generated.data.prompt;
     if (
@@ -239,7 +256,7 @@ export async function buildTurn(
         )
     )
         unsupportedMedia();
-    const stops = stoppingStrings(power);
+    const stops = stoppingStrings(solo.power);
     const parameters = await requestParameters(solo, names, file, type, parts, stops);
     signal.throwIfAborted();
     // An inline bias changes only the prompt. Only the configured bias prefixes the reply.

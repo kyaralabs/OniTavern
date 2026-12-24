@@ -56,6 +56,8 @@ export function writingSettings(saved: Settings) {
     return settings;
 }
 
+export const promptOrderId = 100001;
+
 export function completionSettings(saved: Settings, data: ProviderModel[] | null) {
     const settings = writingSettings(saved);
     // The current page clamps the sliders when a model is applied. Before a live
@@ -75,10 +77,11 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
     const cohere = provider === 'cohere';
     settings.pres_pen_openai = slider(settings.pres_pen_openai, cohere ? 0 : -2, cohere ? 1 : 2);
     settings.freq_pen_openai = slider(settings.freq_pen_openai, cohere ? 0 : -2, cohere ? 1 : 2);
-    const active = { id: 100001 };
+    const active = { id: promptOrderId };
     const orders: PromptSettings['prompt_order'] = settings.prompt_order;
-    const order = orders.find((item) => Number(item.character_id) === active.id);
-    if (!order?.order.length) {
+    const order = orders.find((item) => String(item.character_id) === String(active.id));
+    // An explicit empty order is still the first match used by CompletionPrompts.
+    if (!order) {
         orders.push({ character_id: active.id, order: structuredClone(promptManagerDefaultPromptOrder) });
     }
     for (const prompt of default_settings.prompts) {

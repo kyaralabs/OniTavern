@@ -241,17 +241,17 @@ export async function prepareChat(
                 const lore = await loadLore(solo, saved, worldNames, signal);
                 signal.throwIfAborted();
                 const attachments = await uploadAttachments(i ? [] : files, solo.name2, signal);
-                const turn = await buildTurn(
-                    { ...solo, metadata: next },
-                    history,
+                const turn = await buildTurn({
+                    solo: { ...solo, metadata: next },
+                    chat: history,
                     file,
                     text,
                     lore,
                     type,
-                    text || i ? '' : draft,
-                    attachments,
+                    draft: text || i ? '' : draft,
+                    uploads: attachments,
                     signal,
-                );
+                });
                 signal.throwIfAborted();
                 if (turn.user) {
                     Object.assign(metadata, next);
