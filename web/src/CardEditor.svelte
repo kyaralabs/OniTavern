@@ -16,13 +16,17 @@
     import { toast } from 'svelte-sonner';
     import { estimateTokenCount } from 'tokenx';
     import { api } from './api.ts';
-    import { cardDraft, saveCard, validCardName } from './card-editor.ts';
+    import { cardDraft, embeddedBook, saveCard, validCardName } from './card-editor.ts';
     import type { Character } from './characters.ts';
     import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
     import { portrait } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
     import { downloadFile } from './download.ts';
     import { fields, string } from './fields.ts';
+    import { checkName, saveBook, updateBooks } from './lore-files.ts';
+    import { extraBooks, withExtraBooks } from './lore-settings.ts';
+    import BookChoices from './BookChoices.svelte';
+    import BookSelect from './BookSelect.svelte';
     import CardDefinitions from './CardDefinitions.svelte';
 
     let {
@@ -54,18 +58,18 @@
     let confirm = $state<'discard' | 'delete'>();
     let removeChats = $state(false);
     let lastGreeting = $state<HTMLTextAreaElement>();
-    const dirty = $derived(!!image || JSON.stringify(draft) !== JSON.stringify(base));
+    const cardDirty = $derived(!!image || JSON.stringify(draft) !== JSON.stringify(base));
     const name = $derived(draft.ch_name === base.ch_name ? base.ch_name : draft.ch_name.trim());
     const embedded = $derived(card?.data.character_book);
-    const extras = $derived.by(() => {
-        if (!card) return [];
-        const settings = connection.settings;
-        const links = fields(fields(settings?.world_info_settings ?? settings).world_info).charLore;
-        if (!Array.isArray(links)) return [];
-        const entry = links.find((item) => fields(item).name === card?.avatar.slice(0, -4));
-        const books = fields(entry).extraBooks;
-        return Array.isArray(books) ? books.map(string).filter(Boolean) : [];
-    });
+    const embeddedName = $derived(string(fields(embedded).name));
+    const savedBooks = $derived(card && connection.settings ? extraBooks(connection.settings, card.avatar) : []);
+    let selection = $state.raw<string[]>();
+    const extras = $derived(selection ?? savedBooks);
+    const booksDirty = $derived(JSON.stringify(extras) !== JSON.stringify(savedBooks));
+    const dirty = $derived(cardDirty || booksDirty);
+    const booksLocked = $derived(!connection.ready || connection.stale || !!connection.pending || !!connection.loading);
+    // The card and additional links live in separate files. Retry only the second write if it failed.
+    let savedAvatar = $state<string>();
     const tokens = $derived(
         estimateTokenCount(
             [
@@ -108,6 +112,35 @@
         else [draft.first_mes, list[0]] = [list[0], draft.first_mes];
     }
 
+    async function importEmbedded() {
+        if (busy || booksLocked || !card || !embedded) return;
+        const title = prompt(
+            'Import embedded book into Lorebooks as',
+            embeddedName || base.world || card.name + '’s Lorebook',
+        )?.trim();
+        if (!title) return;
+        busy = true;
+        error = '';
+        try {
+            const book = embeddedBook(embedded);
+            await updateBooks(undefined, async (names) => {
+                checkName(names, title);
+                await saveBook(title, book);
+                connection.worldNames = [...names, title].sort((a, b) => a.localeCompare(b));
+            });
+            // Changing the primary link rewrites the embedded copy. Leave the card intact.
+            if (title !== draft.world && !extras.includes(title)) selection = [...extras, title];
+            toast.success(booksDirty ? 'Book imported. Save changes to link it.' : 'Book imported and linked.');
+        } catch (reason) {
+            error =
+                reason instanceof Error && !reason.cause && !(reason instanceof TypeError)
+                    ? reason.message
+                    : 'Could not import the embedded book. Check Lorebooks before trying again.';
+        } finally {
+            busy = false;
+        }
+    }
+
     async function run(action: 'save' | 'delete' | 'duplicate' | 'png' | 'json') {
         if (busy) return;
         busy = true;
@@ -118,7 +151,13 @@
                     error = 'Enter a name that can be used as a filename, without .png.';
                     return;
                 }
-                if (image) {
+                if (booksDirty && booksLocked) {
+                    error = connection.stale
+                        ? 'Settings changed elsewhere. Reload before editing links.'
+                        : 'Settings are busy. Try again.';
+                    return;
+                }
+                if (!savedAvatar && image) {
                     const test = new Image();
                     test.src = preview;
                     try {
@@ -128,8 +167,23 @@
                         return;
                     }
                 }
-                const avatar = await saveCard(card, base, { ...draft, ch_name: name }, image);
-                changed(avatar, name);
+                const settings = connection.settings;
+                if (!savedAvatar && (cardDirty || !card)) {
+                    savedAvatar = await saveCard(card, base, { ...draft, ch_name: name }, image);
+                    changed(savedAvatar, name);
+                }
+                const avatar = savedAvatar ?? card?.avatar;
+                if (
+                    booksDirty &&
+                    (!settings ||
+                        !avatar ||
+                        !(await connection.savePreferences(settings, withExtraBooks(settings, avatar, extras))))
+                ) {
+                    error =
+                        (savedAvatar ? 'Character saved. ' : '') +
+                        'Could not save additional books. Your selection is still here. Try again.';
+                    return;
+                }
                 toast.success(card ? 'Character saved' : 'Created ' + name);
             } else if (card && (action === 'png' || action === 'json')) {
                 const file = await api('POST /api/characters/export', {
@@ -144,7 +198,7 @@
                 toast.success('Created ' + copy.path);
             } else if (card && action === 'delete') {
                 const active = await session?.catch(() => undefined);
-                if (active?.draft || active?.files.length) {
+                if (active?.hasDraft) {
                     error = 'Send or clear the draft before deleting this character.';
                     return;
                 }
@@ -216,7 +270,7 @@
                 }}
             >
                 <div class="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-                    <fieldset disabled={busy || !!confirm} class="grid min-w-0 gap-4">
+                    <fieldset disabled={busy || !!confirm || !!savedAvatar} class="grid min-w-0 gap-4">
                         <div class="flex items-center gap-4">
                             <label
                                 class="relative grid h-24 w-18 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-edge bg-ink/5 text-soft focus-within:outline-2 focus-within:outline-accent"
@@ -342,25 +396,27 @@
                                 </span><ChevronDown size={16} class="text-soft group-open:rotate-180" />
                             </summary>
                             <div class="grid gap-2 border-t border-edge p-3">
-                                <label for="card-world">Primary lorebook</label>
-                                <select
+                                <BookSelect
                                     id="card-world"
-                                    class="field mt-0 text-base sm:text-sm"
-                                    bind:value={draft.world}
-                                    disabled={!connection.ready || connection.stale}
-                                >
-                                    <option value="">None</option>
-                                    {#if base.world && !connection.worldNames.includes(base.world)}
-                                        <option value={base.world}>{base.world} (unavailable)</option>
-                                    {/if}
-                                    {#each connection.worldNames as book (book)}
-                                        <option value={book}>{book}</option>
-                                    {/each}
-                                </select>
+                                    label="Primary lorebook"
+                                    names={connection.worldNames}
+                                    value={draft.world}
+                                    change={(book) => (draft.world = book)}
+                                    disabled={booksLocked}
+                                />
                                 {#if embedded}
                                     <p class="wrap-anywhere text-soft">
-                                        Embedded in this card · {string(fields(embedded).name) || 'Unnamed book'}
+                                        Embedded in this card · {embeddedName || 'Unnamed book'}
                                     </p>
+                                    <button
+                                        type="button"
+                                        class="min-h-11 justify-self-start text-accent"
+                                        disabled={booksLocked}
+                                        onclick={importEmbedded}
+                                    >
+                                        Import embedded book
+                                    </button>
+
                                     {#if draft.world !== base.world}
                                         <p class="text-accent">
                                             {draft.world
@@ -369,12 +425,18 @@
                                         </p>
                                     {/if}
                                 {/if}
-                                {#if extras.length}
-                                    <p class="wrap-anywhere text-soft">Additional books · {extras.join(', ')}</p>
-                                {/if}
-                                <p class="text-[13px] text-soft">
-                                    Manage additional books and entries in the current interface.
-                                </p>
+                                <fieldset class="mt-1 min-w-0 border-t border-edge pt-2">
+                                    <legend class="pr-2">Additional books</legend>
+                                    <BookChoices
+                                        names={connection.worldNames}
+                                        selected={extras}
+                                        change={(books) => (selection = books)}
+                                        disabled={booksLocked}
+                                    />
+                                    <p class="mt-2 text-[13px] text-soft">
+                                        Additional links stay in your settings when you export this card.
+                                    </p>
+                                </fieldset>
                             </div>
                         </details>
                         <CardDefinitions bind:draft />
@@ -478,7 +540,9 @@
                         </div>
                     {:else if confirm === 'discard'}
                         <div class="flex flex-wrap items-center justify-end gap-4">
-                            <span class="grow">Discard changes?</span>
+                            <span class="grow">
+                                {savedAvatar ? 'Discard unsaved additional links?' : 'Discard changes?'}
+                            </span>
                             <button type="button" onclick={cancel}>Keep editing</button>
                             <button type="button" class="primary" onclick={close}>Discard</button>
                         </div>
@@ -487,7 +551,13 @@
                             <div class="grow text-xs text-soft tabular-nums">≈ {tokens.toLocaleString()} tokens</div>
                             <button type="button" class="min-h-11 px-1" disabled={busy} onclick={cancel}>Cancel</button>
                             <button type="submit" class="primary shrink-0" disabled={busy || !dirty}>
-                                {busy ? 'Working…' : card ? 'Save changes' : 'Create character'}
+                                {busy
+                                    ? 'Working…'
+                                    : savedAvatar
+                                      ? 'Retry links'
+                                      : card
+                                        ? 'Save changes'
+                                        : 'Create character'}
                             </button>
                         </div>
                     {/if}

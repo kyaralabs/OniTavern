@@ -279,6 +279,7 @@ export const responses = {
     'POST /api/avatars/delete': resultOk,
     'POST /api/worldinfo/get': z.object({ status: z.literal(200), body: z.union([worldBook, nonBook]) }),
     'POST /api/worldinfo/edit': saved,
+    'POST /api/worldinfo/rename': saved,
     'POST /api/worldinfo/import': savedName,
     'POST /api/worldinfo/delete': ok,
     'POST /api/characters/all': z.object({ status: z.literal(200), body: z.array(listedCharacter) }),

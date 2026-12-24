@@ -200,6 +200,26 @@ describe('the default config, on the golden data', () => {
                 request.json = { name };
             } else request.json = book;
         }
+        if (route === 'POST /api/worldinfo/rename') {
+            const book = { name: 'Moving book', data: { entries: {} } };
+            const edit = '/api/worldinfo/edit';
+            await visitor.same({ path: edit, json: book }, 200);
+            // The reference uses two requests to rename. Compare both the reply and the saved files.
+            const newName = 'Moved book';
+            const { candidate, reference } = await visitor.send(({ name }) =>
+                name === 'candidate'
+                    ? { path, json: { ...book, newName } }
+                    : { path: edit, json: { ...book, name: newName } },
+            );
+            expect(reference.description.status).toBe(200);
+            expect(candidate.description).toMatchObject({ status: 200, body: reference.description.body });
+            await visitor.send(({ name }) =>
+                name === 'candidate'
+                    ? { path: '/api/worldinfo/get', json: { name: newName } }
+                    : { path: '/api/worldinfo/delete', json: { name: book.name } },
+            );
+            return;
+        }
         if (route === 'POST /api/worldinfo/import') request.form = formWithFile('Preview.json', '{"entries":{}}');
         if (route === 'POST /api/worldinfo/get') {
             request.json = { name: 'Lumen Atlas' };

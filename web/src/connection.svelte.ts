@@ -12,6 +12,7 @@ import type { PromptWork } from './prompt-manager.ts';
 import type { PromptInspection } from './prompt-inspection.ts';
 import type { ProfileChange } from './connection-profiles.ts';
 import type { PresetChange } from './writing-presets.ts';
+import type { OpenBook } from './lore-files.ts';
 import { api } from './api.ts';
 import { canCheck, checkConnection, type ProviderModel } from './provider-status.ts';
 import {
@@ -369,6 +370,26 @@ export class Connection {
         const settings = this.#settings;
         if (!settings) return;
         return this.savePreferences(settings, { ...settings, power_user: { ...settings.power_user, avatar_style } });
+    }
+
+    async renameBook({ name, data }: OpenBook, newName: string) {
+        if (this.dirty || this.pending || this.loading || this.stale || this.generating || this.inspecting)
+            throw new Error('Finish any settings changes or reload stale settings before renaming a book.');
+        // The server updates global, persona and character links in settings.json.
+        // Claim the same lock as a settings save, even when the response is lost.
+        this.pending = this.#writer
+            .write(() => api('POST /api/worldinfo/rename', { body: { name, newName, data } }))
+            .then(
+                () => true,
+                () => false,
+            );
+        const renamed = await this.pending;
+        this.pending = undefined;
+        this.stale = true;
+        await this.load();
+        if (!renamed)
+            throw new Error('Could not confirm the rename. Check both books and their links before trying again.');
+        if (this.stale) throw new Error('Book renamed. Reload to see the updated links.');
     }
 
     savePreferences(baseline: Settings, next: Settings) {

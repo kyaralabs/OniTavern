@@ -186,3 +186,4 @@ POST /api/worldinfo/delete: empty 403
 POST /api/worldinfo/edit: empty 403
 POST /api/worldinfo/get: empty 403
 POST /api/worldinfo/import: empty 403
+POST /api/worldinfo/rename: empty 403

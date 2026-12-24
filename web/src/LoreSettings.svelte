@@ -3,13 +3,16 @@
     import { onMount, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
     import { world_info_insertion_strategy as strategy } from '#shared/world-info-entries.js';
+    import BookChoices from './BookChoices.svelte';
     import type { Connection } from './connection.svelte.ts';
     import { fields } from './fields.ts';
-    import { loreSettings, withLoreSettings } from './lore-settings.ts';
+    import { globalBooks, loreSettings, withGlobalBooks, withLoreSettings } from './lore-settings.ts';
     import WritingGroup from './WritingGroup.svelte';
 
-    let { connection, close }: { connection: Connection; close: () => void } = $props();
+    let { connection, global, close }: { connection: Connection; global: boolean; close: () => void } = $props();
     const saved = untrack(() => connection.settings);
+    const selected = saved ? globalBooks(saved) : [];
+    let books = $state.raw(selected);
     const separateKeys = saved?.power_user?.wi_key_input_plaintext === false;
     let separate = $state(separateKeys);
     const original = loreSettings(fields(saved?.world_info_settings ?? saved));
@@ -33,24 +36,27 @@
     } as const;
 
     export function dirty() {
-        return changes.length > 0 || separate !== separateKeys;
+        return JSON.stringify(books) !== JSON.stringify(selected) || changes.length > 0 || separate !== separateKeys;
     }
 
     export function canClose() {
-        return !busy && (!dirty() || confirm('Discard unsaved activation settings?'));
+        return (
+            !busy &&
+            (!dirty() || confirm(global ? 'Discard unsaved global books?' : 'Discard unsaved activation settings?'))
+        );
     }
 
     async function save(event: SubmitEvent) {
         event.preventDefault();
         if (!saved || busy || stale || !dirty() || connection.generating || connection.inspecting) return;
         error = '';
-        const next = withLoreSettings(saved, Object.fromEntries(changes));
+        const next = global ? withGlobalBooks(saved, books) : withLoreSettings(saved, Object.fromEntries(changes));
         if (separate !== separateKeys) next.power_user = { ...saved.power_user, wi_key_input_plaintext: !separate };
         if (!(await connection.savePreferences(saved, next))) {
-            error = 'Could not save activation settings. Your changes are still here. Try again.';
+            error = 'Could not save settings. Your changes are still here. Try again.';
             return;
         }
-        toast.success('Activation settings saved.');
+        toast.success(global ? 'Global books saved.' : 'Activation settings saved.');
         close();
     }
 </script>
@@ -97,70 +103,95 @@
         >
             <ArrowLeft size={16} /> Lorebooks
         </button>
-        <div>
-            <h3 class="font-semibold">Advanced activation</h3>
-            <p class="text-[13px] text-soft">These settings apply to all lorebooks.</p>
-        </div>
-        <fieldset class="min-w-0 rounded-xl border border-edge" disabled={busy}>
-            <div class="space-y-3 p-3">
-                {@render amount('world_info_depth')}
-                {@render amount('world_info_budget')}
-            </div>
-            <WritingGroup title="Match keys" hint="Names, capitalization and group scoring">
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={separate} />
-                    Edit keys one per line
-                </label>
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_include_names} />
-                    Include speaker names
-                </label>
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_case_sensitive} />
-                    Match case
-                </label>
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_match_whole_words} />
-                    Match whole words
-                </label>
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_use_group_scoring} />
-                    Favor entries with more matching keys in each group
-                </label>
-            </WritingGroup>
-            <WritingGroup title="Budget and priority" hint="Token cap, alerts and book order">
-                {@render amount('world_info_budget_cap')}
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_overflow_alert} />
-                    Warn when lore exceeds the budget
-                </label>
-                <label class="block">
-                    After chat and persona lore
-                    <select class="field text-base sm:text-sm" bind:value={draft.world_info_character_strategy}>
-                        <option value={strategy.character_first}>Character books first</option>
-                        <option value={strategy.global_first}>Global books first</option>
-                        <option value={strategy.evenly}>Combine by entry order</option>
-                        {#if !Object.values(strategy).includes(draft.world_info_character_strategy)}
-                            <option value={draft.world_info_character_strategy}>
-                                Saved strategy {draft.world_info_character_strategy}
-                            </option>
-                        {/if}
-                    </select>
-                </label>
-            </WritingGroup>
-            <WritingGroup title="Additional scans" hint="Recursion and minimum activations">
-                <label class="chat-option px-0">
-                    <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_recursive} />
-                    Let entries trigger other entries
-                </label>
-                {@render amount('world_info_max_recursion_steps')}
-                {@render amount('world_info_min_activations')}
-                {@render amount('world_info_min_activations_depth_max')}
+        {#if global}
+            <div>
+                <h3 class="font-semibold">Global books</h3>
                 <p class="text-[13px] text-soft">
-                    Setting a minimum number of activations clears the scan limit, and vice versa.
+                    Use these books in every chat. Entry keys and activation rules still apply.
                 </p>
-            </WritingGroup>
-        </fieldset>
+            </div>
+            <div class="rounded-xl border border-edge p-2">
+                <BookChoices
+                    names={connection.worldNames}
+                    selected={books}
+                    change={(next) => (books = next)}
+                    disabled={busy}
+                />
+            </div>
+        {:else}
+            <div>
+                <h3 class="font-semibold">Advanced activation</h3>
+                <p class="text-[13px] text-soft">These settings apply to all lorebooks.</p>
+            </div>
+            <fieldset class="min-w-0 rounded-xl border border-edge" disabled={busy}>
+                <div class="space-y-3 p-3">
+                    {@render amount('world_info_depth')}
+                    {@render amount('world_info_budget')}
+                </div>
+                <WritingGroup title="Match keys" hint="Names, capitalization and group scoring">
+                    <label class="chat-option px-0">
+                        <input type="checkbox" class="accent-accent" bind:checked={separate} />
+                        Edit keys one per line
+                    </label>
+                    <label class="chat-option px-0">
+                        <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_include_names} />
+                        Include speaker names
+                    </label>
+                    <label class="chat-option px-0">
+                        <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_case_sensitive} />
+                        Match case
+                    </label>
+                    <label class="chat-option px-0">
+                        <input
+                            type="checkbox"
+                            class="accent-accent"
+                            bind:checked={draft.world_info_match_whole_words}
+                        />
+                        Match whole words
+                    </label>
+                    <label class="chat-option px-0">
+                        <input
+                            type="checkbox"
+                            class="accent-accent"
+                            bind:checked={draft.world_info_use_group_scoring}
+                        />
+                        Favor entries with more matching keys in each group
+                    </label>
+                </WritingGroup>
+                <WritingGroup title="Budget and priority" hint="Token cap, alerts and book order">
+                    {@render amount('world_info_budget_cap')}
+                    <label class="chat-option px-0">
+                        <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_overflow_alert} />
+                        Warn when lore exceeds the budget
+                    </label>
+                    <label class="block">
+                        After chat and persona lore
+                        <select class="field text-base sm:text-sm" bind:value={draft.world_info_character_strategy}>
+                            <option value={strategy.character_first}>Character books first</option>
+                            <option value={strategy.global_first}>Global books first</option>
+                            <option value={strategy.evenly}>Combine by entry order</option>
+                            {#if !Object.values(strategy).includes(draft.world_info_character_strategy)}
+                                <option value={draft.world_info_character_strategy}>
+                                    Saved strategy {draft.world_info_character_strategy}
+                                </option>
+                            {/if}
+                        </select>
+                    </label>
+                </WritingGroup>
+                <WritingGroup title="Additional scans" hint="Recursion and minimum activations">
+                    <label class="chat-option px-0">
+                        <input type="checkbox" class="accent-accent" bind:checked={draft.world_info_recursive} />
+                        Let entries trigger other entries
+                    </label>
+                    {@render amount('world_info_max_recursion_steps')}
+                    {@render amount('world_info_min_activations')}
+                    {@render amount('world_info_min_activations_depth_max')}
+                    <p class="text-[13px] text-soft">
+                        Setting a minimum number of activations clears the scan limit, and vice versa.
+                    </p>
+                </WritingGroup>
+            </fieldset>
+        {/if}
     </div>
     {#if dirty() || stale || error}
         <div class="space-y-2 border-t border-edge pt-2">

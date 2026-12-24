@@ -21,6 +21,7 @@
     import type { PersonaData } from '../../shared/contracts/settings.ts';
     import { connected, linkFor, matches } from './personas.ts';
     import { ownerName, portrait, type Target } from './chat.ts';
+    import BookSelect from './BookSelect.svelte';
     import Portrait from './Portrait.svelte';
 
     let {
@@ -201,20 +202,14 @@
                                 </label>
                             {/each}
                         {/if}
-                        <label class="mt-3 block">
-                            Persona lorebook
-                            <select
-                                aria-label="Persona lorebook"
-                                class="field block text-base sm:text-sm"
-                                bind:value={lorebook}
-                            >
-                                <option value="">None</option>
-                                {#if lorebook && !books.includes(lorebook)}
-                                    <option value={lorebook}>{lorebook} (missing)</option>
-                                {/if}
-                                {#each books as book (book)}<option value={book}>{book}</option>{/each}
-                            </select>
-                        </label>
+                        <div class="mt-3">
+                            <BookSelect
+                                label="Persona lorebook"
+                                names={books}
+                                value={lorebook}
+                                change={(name) => (lorebook = name)}
+                            />
+                        </div>
                     </div>
                 </details>
                 <details class="group">

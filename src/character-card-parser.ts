@@ -221,6 +221,32 @@ export const read = (image: Buffer): string => {
     throw new Error('No PNG metadata.');
 };
 
+// A rename must not upgrade a V2-only file, replace the picture, or copy
+// the V3 metadata over a distinct V2 fallback. Check both chunks in place.
+export function retargetCardLore(image: Buffer, previous: string, next: string) {
+    const chunks: Chunk[] | undefined = readSoundChunks(image);
+    if (!chunks) return;
+    let changed = false;
+    for (const [index, chunk] of chunks.entries()) {
+        if (!isCardChunk(chunk)) continue;
+        let keyword: string;
+        let card: { data?: { extensions?: { world?: string } } };
+        try {
+            const metadata = PNGtext.decode(chunk.data);
+            keyword = metadata.keyword;
+            card = JSON.parse(Buffer.from(metadata.text, 'base64').toString('utf8'));
+        } catch {
+            continue;
+        }
+        const links = card?.data?.extensions;
+        if (links?.world !== previous) continue;
+        links.world = next;
+        chunks[index] = PNGtext.encode(keyword, Buffer.from(JSON.stringify(card)).toString('base64'));
+        changed = true;
+    }
+    if (changed) return Buffer.from(encode(chunks));
+}
+
 /** Parses a card image and returns the character metadata. */
 export const parse = async (cardUrl: string, format = 'png'): Promise<string> => {
     if (format !== 'png') {
