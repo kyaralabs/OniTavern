@@ -2,6 +2,7 @@ import type { ExtensionPrompts } from '#shared/chat-completion.js';
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { extension_prompt_roles, extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
 import { addWorldInfoToAuthorsNote } from '#shared/world-info-prompt.js';
+import { characterNote, chatNote, noteSchedule } from './authors-note.ts';
 import type { Character } from './characters.ts';
 import type { ChatRows } from './chat.ts';
 import { fields, string, type Solo } from './solo.ts';
@@ -11,11 +12,6 @@ const authorsNote = '2_floating_prompt';
 export function replaceCardText(power: Solo['power'], value: string, name2Override?: string) {
     const text = substituteParams(value, { replaceCharacterCard: false, name2Override });
     return (power.collapse_newlines ? text.replace(/\n+/g, '\n') : text).replaceAll('\r', '');
-}
-
-export function characterNote({ card, note }: Solo) {
-    const filename = card.avatar.replace(/\.png$/, '');
-    return fields(Array.isArray(note.chara) && note.chara.find((item) => fields(item).name === filename));
 }
 
 export function injections(solo: Solo, chat: ChatRows) {
@@ -62,12 +58,12 @@ export function injections(solo: Solo, chat: ChatRows) {
             if (!index) setDepthPrompt(inject_ids.DEPTH_PROMPT, card, text);
         },
         setFloatingPrompt() {
-            const interval = Number(metadata.note_interval ?? note.defaultInterval ?? 1);
-            const count = interval === 1 ? 1 : chat.filter((m) => m.is_user).length;
-            if (!count || interval <= 0 || count % interval !== 0) return;
+            const values = chatNote(note, metadata);
+            const count = values.note_interval === 1 ? 1 : chat.filter((m) => m.is_user).length;
+            if (!noteSchedule(values.note_interval, count)?.due) return;
 
-            let text = string(metadata.note_prompt ?? note.default);
-            const character = characterNote(solo);
+            let text = values.note_prompt;
+            const character = characterNote(note, card.avatar);
             if (character.useChara) {
                 const extra = string(character.prompt);
                 if (character.position === 1) text = extra + '\n' + text;
@@ -75,14 +71,7 @@ export function injections(solo: Solo, chat: ChatRows) {
                 else text = extra;
             }
             // Even a blank note can receive lore on a turn when it is due.
-            setExtensionPrompt(
-                authorsNote,
-                text,
-                Number(metadata.note_position ?? note.defaultPosition ?? IN_CHAT),
-                Number(metadata.note_depth ?? note.defaultDepth ?? 4),
-                scanNote,
-                Number(metadata.note_role ?? note.defaultRole ?? SYSTEM),
-            );
+            setExtensionPrompt(authorsNote, text, values.note_position, values.note_depth, scanNote, values.note_role);
         },
         updateAuthorsNote(prompt: Parameters<typeof addWorldInfoToAuthorsNote>[1]) {
             const current = extensionPrompts[authorsNote];

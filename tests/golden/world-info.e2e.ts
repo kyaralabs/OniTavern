@@ -1,20 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect } from '../util/e2e-fixtures.ts';
+import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
+import { readChats } from '../journeys/journey-utils.ts';
 import { restoreGoldenData } from './golden-utils.ts';
 import { openChat, openGoldenApp, readWorldInfoScans, sendMessage, waitForGeneration } from './legacy-actions.js';
 import { openGoldenAppWithVite } from './vite-prompts.ts';
-import { openNewPreviewChat, sendPreviewMessage } from './preview-actions.ts';
+import { openNewPreviewChat, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
 for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
     test.describe(`World Info (${mode})`, () => {
+        if (open) test.beforeEach(async ({ page }) => ignoreSettingsSaves(page));
+
         const openMira = open
             ? async (page: Page) => {
                   await open(page);
                   await openChat(page, { avatar: 'Mira.png', chat: null });
               }
             : (page: Page) => openNewPreviewChat(page, 'Mira');
+        const openVela = open
+            ? async (page: Page, chat: string) => {
+                  await open(page);
+                  await openChat(page, { avatar: 'Vela.png', chat });
+              }
+            : openPreviewChat;
         const send = open ? sendMessage : sendPreviewMessage;
         const wait = open
             ? waitForGeneration
@@ -62,6 +71,41 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
             await wait(page);
             const bodies = mock.generations.map((request) => request.body);
             expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('world-info-links.json');
+        });
+
+        test('Author’s Note activates lore on the scheduled turn', async ({ page, server, mock }) => {
+            restoreGoldenData(server.dataRoot, mock.url, (s) => {
+                Object.assign(s.extension_settings.note, {
+                    allowWIScan: true,
+                    chara: [{ name: 'Vela', useChara: true, position: 1, prompt: '{{char}} keeps a secret.' }],
+                });
+            });
+            const [{ file, header, messages }] = readChats(server, 'Vela');
+            Object.assign(header.chat_metadata, {
+                note_prompt: 'Show {{user}} the star chart.',
+                note_interval: 2,
+                note_position: 1,
+                note_depth: 1,
+                note_role: 2,
+                world_info: 'Night sky',
+            });
+            const lines = [header, ...messages].map((row) => JSON.stringify(row));
+            fs.writeFileSync(path.join(server.userDir, 'chats', 'Vela', file), lines.join('\n'));
+            // Only the chat note contains this key. Insert the matching entry below both notes.
+            const entry = { uid: 0, key: ['star chart'], position: 3, content: 'The northern star is missing.' };
+            fs.writeFileSync(
+                path.join(server.userDir, 'worlds', 'Night sky.json'),
+                JSON.stringify({ entries: { 0: entry } }),
+            );
+            await openVela(page, path.parse(file).name);
+            await send(page, 'What are you measuring?');
+            await expect.poll(() => mock.generations.length).toBe(1);
+            await wait(page);
+            await send(page, 'Can I see?');
+            await expect.poll(() => mock.generations.length).toBe(2);
+            await wait(page);
+            const bodies = mock.generations.map((request) => request.body);
+            expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('authors-note-and-lore.json');
         });
 
         if (!open) return;

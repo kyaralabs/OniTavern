@@ -15,7 +15,7 @@ import type { GenerationType } from './solo-prompt.ts';
 import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
-import { string } from './fields.ts';
+import { string, type Fields } from './fields.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
 const unsaved = new SvelteMap<string, ChatSession>();
@@ -274,13 +274,21 @@ export class ChatSession {
     }
 
     setWorld(name: string) {
+        if (!this.saveError && this.world !== name) void this.saveMetadata({ world_info: name || undefined });
+    }
+
+    async saveMetadata(changes: Fields) {
         const metadata = this.metadata;
-        if (!metadata || this.pending || this.saveError || this.world === name) return;
+        if (!metadata || this.pending) return false;
         this.track((write) => {
-            if (name) metadata.world_info = name;
-            else delete metadata.world_info;
+            for (const [key, value] of Object.entries(changes)) {
+                if (value === undefined) delete metadata[key];
+                else metadata[key] = value;
+            }
             return write();
         });
+        await this.pending;
+        return !this.saveError;
     }
 
     async updatePersona(lock: string, previousName?: string) {

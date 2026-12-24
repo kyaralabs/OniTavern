@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, expect } from '../util/e2e-fixtures.ts';
+import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData } from './golden-utils.ts';
 import { openChat, openGoldenApp, readReplyStreams, sendMessage, waitForGeneration } from './legacy-actions.js';
@@ -76,6 +76,9 @@ const cases = {
         profile: true,
     },
 };
+
+// A late save on page close can turn streaming on in the next scenario.
+test.beforeEach(async ({ page }) => ignoreSettingsSaves(page));
 
 for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
     test(`streamed replies piece by piece (${mode})`, async ({ page, server, mock }) => {
