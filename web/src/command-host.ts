@@ -7,6 +7,7 @@ import type { Connection } from './connection.svelte.ts';
 import type { prepareCommands } from './commands.ts';
 import { replyFormatting } from './reply-formatting.ts';
 import { navigationCommands, characterChat } from './navigation-commands.ts';
+import { regexCommands } from './regex-commands.ts';
 import { dialogCommands } from './dialog-commands.ts';
 import { findCommandCharacter, peopleCommands } from './people-commands.ts';
 import { connectionCommands } from './connection-commands.ts';
@@ -30,6 +31,7 @@ export type CommandShell = {
     editCharacter: (card: Character) => void;
     refresh: () => void;
     showChats: () => void;
+    closeDrawer: () => Promise<void>;
 };
 
 export type CommandView = {
@@ -219,6 +221,7 @@ export function attachCommands(
         },
         ...navigationCommands(host, chat, shell, view),
         ...dialogCommands(host, generation.stop),
+        ...regexCommands(host, connection),
         ...peopleCommands(host),
         ...connectionCommands(host, connection),
         ...loreCommands(host, connection),
@@ -229,11 +232,13 @@ export function attachCommands(
         ...generation.commands,
     ];
     for (const command of commands) {
-        const extension = command.name.startsWith('profile')
-            ? 'connection-manager'
-            : command.name === 'count'
-              ? 'token-counter'
-              : undefined;
+        const extension = command.name.startsWith('regex')
+            ? 'regex'
+            : command.name.startsWith('profile')
+              ? 'connection-manager'
+              : command.name === 'count'
+                ? 'token-counter'
+                : undefined;
         if (extension && solo.disabledExtensions.includes(extension)) {
             command.callback = () => {
                 throw new Error('Enable ' + extension + ' to use /' + command.name + '.');

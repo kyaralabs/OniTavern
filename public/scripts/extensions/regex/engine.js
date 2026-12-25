@@ -5,6 +5,7 @@ import { lodash } from '../../../lib.js';
 import { createRegexEngine, SCRIPT_TYPES } from '#shared/regex.js';
 
 export { regex_placement, runRegexScript } from '#shared/regex.js';
+export { createRegexCommands, migrateRegexScripts, orderedScripts } from '#shared/regex-commands.js';
 
 /** @typedef {import('#shared/regex.js').RegexScript} RegexScript */
 

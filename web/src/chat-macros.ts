@@ -50,6 +50,30 @@ type TestChat = ReturnType<typeof completionSettings> & {
     groupContext?: never;
 };
 
+// Rendering can interrupt a running script or a streamed reply. Expand against
+// private variables and restore the active turn before handing control back.
+export function withDisplayMacros<T>(
+    solo: MacroContext,
+    chat: ChatRows,
+    file: string,
+    render: () => T,
+    draft?: () => string,
+    displayed?: () => string | undefined,
+): T {
+    const previous = inputs && { ...inputs };
+    const binding = { globals, writes, promptValues, unavailable };
+    try {
+        const metadata = { ...solo.metadata, variables: structuredClone(solo.metadata.variables) };
+        beginMacros({ ...solo, metadata }, chat, file, 'edit', {}, draft, displayed);
+        return render();
+    } finally {
+        if (previous) {
+            Object.assign(inputs, previous);
+            ({ globals, writes, promptValues, unavailable } = binding);
+        }
+    }
+}
+
 export function beginMacros(
     solo: MacroContext | TestChat,
     chat: ChatRows,

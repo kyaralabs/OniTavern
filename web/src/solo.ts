@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import { scripts, regexEnabled, permission } from './regex-script.ts';
 import { needsModelStatus, selectedModel, type ProviderModel } from '#shared/chat-completion-models.js';
 import { migrateChatCompletionSettings } from '#shared/chat-completion-presets.js';
 import { default_settings } from '#shared/generation-parameters.js';
@@ -23,24 +23,6 @@ function list(value: unknown): unknown[] {
 function notSupported(feature: string): never {
     throw new Error('Use the current interface for ' + feature + '.');
 }
-
-const scripts = z.array(
-    z.looseObject({
-        id: z.string(),
-        scriptName: z.string(),
-        findRegex: z.string(),
-        replaceString: z.string(),
-        trimStrings: z.array(z.string()),
-        placement: z.array(z.number()),
-        disabled: z.boolean(),
-        markdownOnly: z.boolean(),
-        promptOnly: z.boolean(),
-        runOnEdit: z.boolean(),
-        substituteRegex: z.number(),
-        minDepth: z.nullable(z.number()),
-        maxDepth: z.nullable(z.number()),
-    }),
-);
 
 // A preset stores the user's choices before model-specific limits and
 // missing prompt slots are applied to a request.
@@ -198,17 +180,16 @@ export async function loadSolo(...args: Parameters<typeof loadMacroContext>) {
 export function chatRegex(context: MacroContext, saved: Settings) {
     const { settings, card, hasSpeaker } = context;
     const extensions = fields(saved.extension_settings);
-    const disabled = list(extensions.disabledExtensions);
-    const globalScripts = scripts.safeParse(disabled.includes('regex') ? [] : (extensions.regex ?? []));
-    if (!globalScripts.success) notSupported('these regex settings');
+    const enabled = regexEnabled(saved);
+    const globalScripts = scripts.safeParse(enabled ? (extensions.regex ?? []) : []);
+    if (!globalScripts.success) throw new Error('Check unreadable scripts in Settings → Automation → Regex.');
     return createRegexEngine({
-        isDisabled: () => disabled.includes('regex'),
+        isDisabled: () => !enabled,
         getGlobalScripts: () => globalScripts.data,
-        getScopedScripts: () => card.data.extensions?.regex_scripts,
+        getScopedScripts: () => (hasSpeaker ? card.data.extensions?.regex_scripts : undefined),
         getPresetScripts: () => fields(settings.extensions).regex_scripts,
-        isScopedAllowed: () => hasSpeaker && list(extensions.character_allowed_regex).includes(card.avatar),
-        isPresetAllowed: () =>
-            list(fields(extensions.preset_allowed_regex).openai).includes(settings.preset_settings_openai),
+        isScopedAllowed: () => hasSpeaker && permission(saved, 'scoped', card.avatar).allowed,
+        isPresetAllowed: () => permission(saved, 'preset', settings.preset_settings_openai).allowed,
     });
 }
 export type Solo = Awaited<ReturnType<typeof loadSolo>>;

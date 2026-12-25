@@ -19,6 +19,8 @@ import { regexFromString } from './strings.js';
  *
  * @typedef {{characterOverride?: string}} RegexScriptParams
  * @typedef {RegexScriptParams & {isMarkdown?: boolean, isPrompt?: boolean, isEdit?: boolean, depth?: number}} RegexParams
+ * @typedef {{index: number, match: string, replacement: string, captures: string[]}} RegexMatch
+ * @typedef {{matches: RegexMatch[], invalid?: boolean}} RegexTrace
  */
 
 /**
@@ -250,10 +252,10 @@ export function createRegexEngine(inputs) {
  * Runs the provided regex script on the given string
  * @param {RegexScript} regexScript The regex script to run
  * @param {string} rawString The string to run the regex script on
- * @param {RegexScriptParams} params The parameters to use for the regex script
+ * @param {RegexScriptParams & {trace?: RegexTrace}} params The debugger can collect matches during the actual replacement.
  * @returns {string} The new string
  */
-export function runRegexScript(regexScript, rawString, { characterOverride } = {}) {
+export function runRegexScript(regexScript, rawString, { characterOverride, trace } = {}) {
     if (!regexScript || regexScript.disabled || !regexScript.findRegex || !rawString) {
         return rawString;
     }
@@ -276,12 +278,15 @@ export function runRegexScript(regexScript, rawString, { characterOverride } = {
     const findRegex = regexProvider.get(getRegexString());
 
     if (!findRegex) {
+        if (trace) trace.invalid = true;
         return rawString;
     }
 
     return rawString.replace(findRegex, (...args) => {
+        // A repeated reference only preserves the original capture once.
+        const captures = trace ? new Map() : undefined;
         const replaceString = regexScript.replaceString.replace(/{{match}}/gi, '$0');
-        const replaceWithGroups = replaceString.replaceAll(/\$(\d+)|\$<([^>]+)>/g, (_, num, groupName) => {
+        const replaceWithGroups = replaceString.replaceAll(/\$(\d+)|\$<([^>]+)>/g, (reference, num, groupName) => {
             let match;
             if (num) {
                 // Handle numbered capture groups ($1, $2, etc.)
@@ -298,11 +303,19 @@ export function runRegexScript(regexScript, rawString, { characterOverride } = {
             }
 
             // Remove trim strings from the match
-            return filterString(match, regexScript.trimStrings, { characterOverride });
+            const filtered = filterString(match, regexScript.trimStrings, { characterOverride });
+            captures?.set(reference, filtered);
+            return filtered;
         });
 
         // Substitute at the end
-        return substituteParams(replaceWithGroups);
+        const replacement = substituteParams(replaceWithGroups);
+        if (trace && captures) {
+            // Named groups append one more argument after the offset and source.
+            const index = args.at(typeof args.at(-1) === 'object' ? -3 : -2);
+            trace.matches.push({ index, match: args[0], replacement, captures: [...captures.values()] });
+        }
+        return replacement;
     });
 }
 

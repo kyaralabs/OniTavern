@@ -262,6 +262,9 @@ export class ChatSession {
     );
     writingDraft = $state(false);
     speaker = $state('');
+    // The composer and /trigger prepare separate turns. Keep only the speaker's
+    // avatar for each live row so rendering can use the current card and settings.
+    readonly displaySpeakers = new WeakMap<ChatRows[number], string>();
     visible: ChatRows;
 
     constructor(
@@ -758,7 +761,6 @@ export class ChatSession {
                         else this.refreshReply();
                     },
                     forced,
-                    (name) => (this.speaker = name),
                 );
             } catch (error) {
                 if (saving) {

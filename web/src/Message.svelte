@@ -5,6 +5,7 @@
     import { chatDate, messagePortrait, type ChatRows, type Target } from './chat.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';
+    import type { DisplayRegex } from './regex-display.ts';
     import { fields, string } from './fields.ts';
     import { renderMarkdown, sanitizeMessage } from './markdown.ts';
     import { messageAttachments } from './attachments.ts';
@@ -17,12 +18,16 @@
         target,
         chat,
         connection,
+        regex,
+        depth,
         index,
     }: {
         raw: ChatRows[number];
         target: Target;
         chat: ChatSession;
         connection: Connection;
+        regex?: DisplayRegex;
+        depth?: number;
         index: number;
     } = $props();
     const row = $derived(chatRow.safeParse(raw).data);
@@ -42,11 +47,15 @@
         return prefix && source.startsWith(prefix) ? source.slice(prefix.length) : source;
     });
     const exclusions = $derived(displayNames(power?.markdown_escape_strings));
-    const reasoning = $derived(row?.extra?.reasoning_display_text || row?.extra?.reasoning);
+    const reasoning = $derived(row?.extra?.reasoning_display_text ?? row?.extra?.reasoning);
     const duration = $derived(row?.extra?.reasoning_duration);
     const thoughts = $derived(typeof reasoning === 'string' && reasoning.trim() ? reasoning : '');
     const options = $derived(fields(power?.reasoning));
     const name = $derived(row?.name || (row?.is_user ? 'You' : 'System'));
+
+    function format(source: string, isReasoning = false) {
+        return row && regex ? regex.format(source, row, index, depth, isReasoning) : source;
+    }
 
     // Repainting a streamed reply must never run macros that change chat variables.
     function displayNames(value: unknown) {
@@ -94,13 +103,13 @@
                     <ChevronRight class="group-open:rotate-90" size={14} />
                 </summary>
                 <div class="message-text mb-2 border-l-2 border-edge pl-3 text-sm">
-                    {@render content(thoughts || 'No reasoning text was saved.')}
+                    {@render content(thoughts ? format(thoughts, true) : 'No reasoning text was saved.')}
                 </div>
             </details>
         {/if}
         {#if !hideText && typeof text === 'string' && text}
             <div class={['message-text', system && !text.startsWith('<') && 'whitespace-pre-wrap']}>
-                {@render content(text, system)}
+                {@render content(system ? text : format(text), system)}
             </div>
         {:else if !reasoning && !hasAttachments}
             <p class="text-sm text-soft">{row ? 'Empty message' : 'Could not display this message.'}</p>

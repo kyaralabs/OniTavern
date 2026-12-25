@@ -97,7 +97,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
             signal,
             file,
             connection.worldNames,
-            chat.group,
+            chat,
             connection.models,
         );
         chat.writingDraft = type === 'impersonate';
@@ -121,9 +121,6 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                     }
                 },
                 forced,
-                (name) => {
-                    chat.speaker = name;
-                },
                 prompt ? { quietPrompt: prompt, quietToLoud: true } : undefined,
             );
         } finally {

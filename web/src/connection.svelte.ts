@@ -1,5 +1,8 @@
 import { proxySupportedSources } from '#shared/generation-parameters.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
+import { migrateRegexScripts } from '#shared/regex-commands.js';
+import { newIntegrity } from './chat.ts';
+import { regexEnabled } from './regex-script.ts';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
@@ -215,7 +218,11 @@ export class Connection {
                     const template = fields(value);
                     if (typeof template.name === 'string') this.library.reasoning.set(template.name, template);
                 }
-                return { settings: settingsSchema.parse(loaded.settings), changed: loaded.changed };
+                const settings = settingsSchema.parse(loaded.settings);
+                const regex = fields(settings.extension_settings).regex;
+                const migrated =
+                    regexEnabled(settings) && Array.isArray(regex) && migrateRegexScripts(regex, newIntegrity);
+                return { settings, changed: loaded.changed || migrated };
             });
             this.keys = await keys;
             this.#settings = settings;
@@ -410,21 +417,27 @@ export class Connection {
     ) {
         let written = false;
         let started = false;
-        const profile = change && 'profile' in change ? change : undefined;
+        const batch = change && 'kind' in change ? change : undefined;
         try {
             const body = next && settingsSchema.parse(serializeSettings(next));
             // Check the settings revision once for the whole operation. Rename writes
             // the new file and selection before it removes the original.
             await this.#writer.write(async () => {
                 started = true;
-                if (profile?.beforeSave) await profile.beforeSave();
-                if (change?.save) {
+                // Save the destination of a script move before removing the source.
+                // An interrupted move may leave a duplicate, never a missing script.
+                const savePreset = async () => {
+                    if (!change?.save) return;
                     const { apiId, save } = change;
                     const { name } = await api('POST /api/presets/save', { body: { apiId, ...save } });
                     this.library[apiId].set(name, save.preset);
                     written = true;
-                }
+                };
+                if (batch?.moveFrom !== 'scoped') await batch?.beforeSave?.();
+                if (batch?.moveFrom !== 'preset' && change?.save) await savePreset();
                 if (body) await api('POST /api/settings/save', { body });
+                if (batch?.moveFrom === 'preset') await savePreset();
+                if (batch?.moveFrom === 'scoped') await batch.beforeSave?.();
                 if (change?.remove) {
                     const { apiId, remove: name } = change;
                     await api('POST /api/presets/delete', { body: { apiId, name } });
@@ -443,12 +456,17 @@ export class Connection {
             return true;
         } catch {
             this.checkTab();
-            if (profile) {
+            if (batch) {
                 // The server might have committed the settings even if we lost its reply.
                 if (started) this.stale = true;
-                this.error = this.stale
-                    ? 'Could not finish applying the profile. Reload to check your settings and keys.'
-                    : 'Could not save the profile. Try again.';
+                this.error =
+                    batch.kind === 'regex'
+                        ? this.stale
+                            ? 'Regex changes may be incomplete. Reload to check your scripts.'
+                            : 'Could not save your scripts.'
+                        : this.stale
+                          ? 'Could not finish applying the profile. Reload to check your settings and keys.'
+                          : 'Could not save the profile. Try again.';
                 return false;
             }
             if (change) {

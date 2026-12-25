@@ -10,7 +10,7 @@ import {
 } from '#shared/generation-parameters.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
-import { getCharacter, updateCharacter, editedCards } from './characters.ts';
+import { applyRegex, regexPreset, regexPresets } from './regex-settings.ts';
 import type { Connection } from './connection.svelte.ts';
 import { fields, string } from './fields.ts';
 import { isSource, keyName, presets, providerDraft, providers, savedSource, type Source } from './providers.ts';
@@ -43,7 +43,12 @@ const manager = z.looseObject({
     selectedProfile: z.nullish(z.string()),
 });
 export type Profile = z.output<typeof profile>;
-export type ProfileChange = PresetChange & { settings: Settings; profile: true; beforeSave?: () => Promise<void> };
+export type ProfileChange = PresetChange & {
+    settings: Settings;
+    kind: 'profile' | 'regex';
+    moveFrom?: 'preset' | 'scoped';
+    beforeSave?: () => Promise<void>;
+};
 
 export function readProfiles(settings: Settings | undefined) {
     const saved = fields(settings?.extension_settings).connectionManager;
@@ -65,18 +70,6 @@ export const endpoints: Partial<Record<Source, [string, string[]?]>> = {
     siliconflow: ['siliconflow_endpoint', Object.values(SILICONFLOW_ENDPOINT)],
     minimax: ['minimax_endpoint', Object.values(MINIMAX_ENDPOINT)],
 };
-
-function regexPresets(settings: Settings) {
-    const extensions = fields(settings.extension_settings);
-    if (Array.isArray(extensions.disabledExtensions) && extensions.disabledExtensions.includes('regex')) return;
-    return Array.isArray(extensions.regex_presets) ? extensions.regex_presets.map(fields) : [];
-}
-
-function regexPreset(settings: Settings, id: string) {
-    return regexPresets(settings)?.find((item) =>
-        [item.id, item.name].some((value) => string(value).localeCompare(id, undefined, { sensitivity: 'base' }) === 0),
-    );
-}
 
 export function describe(connection: Connection, key: Command, value: string) {
     if (!value) return 'Clears on use';
@@ -154,7 +147,7 @@ export function withProfiles(settings: Settings, profiles: Profile[], selectedPr
     const connectionManager = { ...fields(extensions.connectionManager), profiles, selectedProfile };
     return {
         apiId: 'openai',
-        profile: true,
+        kind: 'profile',
         settings: { ...settings, extension_settings: { ...extensions, connectionManager } },
     };
 }
@@ -171,48 +164,6 @@ function file(connection: Connection, kind: PresetKind, value: string) {
                 ' not found. Edit the profile to exclude it.',
         );
     return { name, preset };
-}
-
-// Preset items contain only IDs. An empty list disables every script, an absent list leaves it alone.
-function orderedScripts(scripts: unknown, order: unknown) {
-    if (!Array.isArray(scripts) || !scripts.length || !Array.isArray(order)) return;
-    const ids = order.map((item) => fields(item).id);
-    return scripts
-        .map(fields)
-        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-        .map((script) => ({ ...script, disabled: !ids.includes(script.id) }));
-}
-
-function applyRegex(change: ProfileChange, connection: Connection, id: string, avatar?: string) {
-    const settings = change.settings;
-    const options = regexPresets(settings);
-    if (!options) return;
-    const preset = regexPreset(settings, id);
-    if (!preset) throw new Error('Regex preset unavailable. Edit the profile to exclude it.');
-    const extensions = fields(settings.extension_settings);
-    for (const entry of options) entry.isSelected = entry.id === preset.id;
-    const global = orderedScripts(extensions.regex, preset.global);
-    if (global) extensions.regex = global;
-    const saved = settings.oai_settings ?? settings;
-    const name = saved.preset_settings_openai ?? 'Default';
-    const original = change.save?.preset ?? connection.library.openai.get(name);
-    const scripts = orderedScripts(fields(saved.extensions).regex_scripts, preset.preset);
-    if (scripts) {
-        saved.extensions = { ...fields(saved.extensions), regex_scripts: scripts };
-        if (original) {
-            const updated = { ...original, extensions: { ...fields(original.extensions), regex_scripts: scripts } };
-            change.save = { name, preset: updated };
-        }
-    }
-    if (avatar && Array.isArray(preset.scoped)) {
-        return async () => {
-            const card = await getCharacter(avatar);
-            const scripts = orderedScripts(card.data.extensions?.regex_scripts, preset.scoped);
-            if (!scripts) return;
-            await updateCharacter(card, { regex_scripts: scripts });
-            editedCards.set(avatar, Date.now());
-        };
-    }
 }
 
 export function applyProfile(connection: Connection, item: Profile, avatar?: string): ProfileChange {
@@ -292,7 +243,7 @@ export function applyProfile(connection: Connection, item: Profile, avatar?: str
 
     const extensions = fields(next.extension_settings);
     fields(extensions.connectionManager).selectedProfile = item.id;
-    const change: ProfileChange = { apiId: 'openai', profile: true, settings: next, save };
+    const change: ProfileChange = { apiId: 'openai', kind: 'profile', settings: next, save };
     const regex = value('regex-preset');
     const updateCard = regex && applyRegex(change, connection, regex, avatar);
     const secret = value('secret-id')?.trim();

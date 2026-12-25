@@ -25,6 +25,7 @@
     import { fields, string } from './fields.ts';
     import { checkName, saveBook, updateBooks } from './lore-files.ts';
     import { extraBooks, withExtraBooks } from './lore-settings.ts';
+    import { forgetCardScripts } from './regex-script.ts';
     import BookChoices from './BookChoices.svelte';
     import BookSelect from './BookSelect.svelte';
     import CardDefinitions from './CardDefinitions.svelte';
@@ -215,6 +216,12 @@
                 });
                 changed(card.avatar);
                 toast.success('Deleted ' + card.name);
+                const settings = connection.settings;
+                if (settings) {
+                    const next = forgetCardScripts(settings, card.avatar);
+                    if (next !== settings && !(await connection.savePreferences(settings, next)))
+                        toast.warning('Could not clear regex permissions for the deleted character.');
+                }
             }
             close();
         } catch (cause) {

@@ -100,6 +100,15 @@ export function navigationCommands(
     }
 
     return [
+        {
+            name: 'panels',
+            aliases: ['togglepanels'],
+            namedArgumentList: [],
+            async callback() {
+                await shell.closeDrawer();
+                return '';
+            },
+        },
         ...['exists', 'state', 'toggle', 'enable', 'disable'].map(extension),
         { name: 'reload-page', namedArgumentList: [], callback: reload },
         { name: 'getchatname', namedArgumentList: [], callback: () => (stored ? file : '') },

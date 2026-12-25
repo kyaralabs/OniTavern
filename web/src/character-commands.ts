@@ -9,6 +9,7 @@ import { commandAvatar } from './command-avatar.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields, string, type Fields } from './fields.ts';
 import { listGroups, saveGroup } from './groups.ts';
+import { forgetCardScripts } from './regex-script.ts';
 import { names } from './lore-settings.ts';
 
 function getCard(host: CommandHost, args: NamedArguments, card: Character) {
@@ -179,9 +180,9 @@ async function updateLinks(host: CommandHost, avatar: string, next?: string) {
             if (old) fields(old).name = next.slice(0, -4);
         }
     } else {
-        for (const prefix of ['AlertWI_', 'AlertRegex_', 'mediaWarningShown:']) delete account[prefix + avatar];
+        for (const prefix of ['AlertWI_', 'mediaWarningShown:']) delete account[prefix + avatar];
     }
-    await host.saveSettings(settings);
+    await host.saveSettings(forgetCardScripts(settings, avatar));
 }
 
 // Use the revision of each file we read. A concurrent edit must not be overwritten by a batch rename.

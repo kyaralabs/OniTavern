@@ -6,6 +6,7 @@ import { escapeRegex, trimToEndSentence } from '#shared/strings.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
+import type { ChatSession } from './chat-session.svelte.ts';
 import { beginMacros } from './chat-macros.ts';
 import { groupContext, groupStart, speakers, speakerFields } from './group-turn.ts';
 import {
@@ -221,13 +222,14 @@ export async function prepareChat(
     signal: AbortSignal,
     file: string,
     worldNames: string[],
-    groupId: string | undefined,
+    session: Pick<ChatSession, 'group' | 'displaySpeakers' | 'speaker'>,
     models: ProviderModel[] | null,
 ) {
-    const context = groupId ? await groupContext(groupId, signal) : undefined;
+    const context = session.group ? await groupContext(session.group, signal) : undefined;
     const load = (id: string, signal: AbortSignal) => soloChat(id, saved, metadata, signal, context, models);
     const first = await load(context?.members[0]?.avatar ?? avatar, signal);
     return {
+        first,
         members: context?.members,
         async generate(
             type: GenerationType,
@@ -237,7 +239,6 @@ export async function prepareChat(
             save: (kind: 'user' | 'reply') => Promise<void>,
             update: (draft?: string) => void,
             forced?: string,
-            speaking?: (name: string) => void,
             options?: CommandGeneration,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
@@ -268,7 +269,7 @@ export async function prepareChat(
             if (context && type === 'regenerate') type = 'normal';
             for (const [i, card] of queue.entries()) {
                 signal.throwIfAborted();
-                if (context) speaking?.(card.name);
+                if (context) session.speaker = card.name;
                 const solo = card === first.card ? first : await load(card.avatar, signal);
                 await respond(solo, i);
                 // Don't let a provider error or Stop lose an earlier speaker's answer.
@@ -308,6 +309,7 @@ export async function prepareChat(
                     Object.assign(metadata, next);
                     if (!i && start < messages.length) messages.length = start;
                     messages.push(turn.user);
+                    if (context) session.displaySpeakers.set(turn.user, solo.card.avatar);
                     await save('user');
                     signal.throwIfAborted();
                 }
@@ -390,6 +392,7 @@ export async function prepareChat(
                     });
                     if (finished && alternatives.length) appendAlternatives(row, alternatives, solo, turn);
                     messages[index] = row;
+                    if (context) session.displaySpeakers.set(row, solo.card.avatar);
                     update();
                 }
                 if (streaming) {

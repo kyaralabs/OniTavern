@@ -263,7 +263,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Slash commands
 
-- The preview at `/next` drops `/panels` and its alias `/togglepanels`, which toggled the old page’s panels. Remove those calls from scripts. Use the sidebar or the phone menu to open a drawer.
+- In the preview at `/next`, `/panels` and its alias `/togglepanels` close the open drawer. They do nothing if it’s already closed. Use the sidebar or the phone menu to open a drawer.
+- The regex script editor moved from the old Extensions panel to **Settings → Automation → Regex** at `/next`. Both interfaces still use the same scripts, permissions and presets. In the preview, deleting or renaming a character clears the script permission for its old filename. Allow the scripts again when prompted.
 - In the preview, `/tag-remove` returns `false` and leaves other tags alone when the named tag is absent. The old page could remove the last assigned tag instead. Name the tag you want to remove.
 - The preview lets you type while `/profile-genstream` runs. Even with `lock=off`, wait for the script to finish or stop it before sending another message.
 - The SillyTavern 1.20 change to stored `/inject` filters is deferred. Use `/inject` with the 1.19 behaviour.

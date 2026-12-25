@@ -14,6 +14,8 @@ test('a connection profile applies regex to the new writing preset and the open 
     connectToMock(server, mock);
     const makeScript = (id: string, disabled: boolean) => ({ ...golden.extension_settings.regex[0], id, disabled });
     const global = makeScript('global', true);
+    const second = makeScript('second', false);
+    const unreadable = { ...makeScript('unknown', false), minDepth: 'invalid' };
     const scoped = makeScript('card', true);
     const preset = makeScript('writing', false);
     const profile = { id: 'local', name: 'Local', mode: 'cc', preset: 'Harbour', 'regex-preset': 'filters' };
@@ -27,17 +29,17 @@ test('a connection profile applies regex to the new writing preset and the open 
     };
     server.changeSettings(({ extension_settings }) => {
         extension_settings.connectionManager = { profiles: [profile] };
-        extension_settings.regex = [global];
+        extension_settings.regex = [global, null, second];
         extension_settings.regex_presets = [filters];
     });
     const file = path.join(server.userDir, 'OpenAI Settings', 'Harbour.json');
-    const writing = { openai_max_tokens: 321, extensions: { future: true, regex_scripts: [preset] } };
+    const writing = { openai_max_tokens: 321, extensions: { future: true, regex_scripts: [unreadable, preset] } };
     fs.writeFileSync(file, JSON.stringify(writing));
     const avatar = SERAPHINA.chatFolder + '.png';
     const card = path.join(server.userDir, 'characters', avatar);
     const png = fs.readFileSync(card);
     const original: TavernCardV2 = JSON.parse(read(png));
-    original.data.extensions.regex_scripts = [scoped];
+    original.data.extensions.regex_scripts = [scoped, unreadable];
     fs.writeFileSync(card, write(png, JSON.stringify(original)));
     const folder = path.join(server.userDir, 'chats', SERAPHINA.chatFolder);
     fs.mkdirSync(folder, { recursive: true });
@@ -55,17 +57,17 @@ test('a connection profile applies regex to the new writing preset and the open 
     await ai.getByRole('button', { name: 'Use profile', exact: true }).click();
     await expect(page.getByText(/Profile applied/)).toBeVisible();
 
-    const extensions = { future: true, regex_scripts: [{ ...preset, disabled: true }] };
+    const extensions = { future: true, regex_scripts: [unreadable, { ...preset, disabled: true }] };
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({ ...writing, extensions });
     expect(JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'))).toMatchObject({
         oai_settings: { preset_settings_openai: 'Harbour', openai_max_tokens: 321, extensions },
         extension_settings: {
-            regex: [{ ...global, disabled: false }],
+            regex: [{ ...second, disabled: true }, null, { ...global, disabled: false }],
             regex_presets: [{ ...filters, isSelected: true }],
         },
     });
     expect(JSON.parse(read(fs.readFileSync(card))).data).toEqual({
         ...original.data,
-        extensions: { ...original.data.extensions, regex_scripts: [{ ...scoped, disabled: false }] },
+        extensions: { ...original.data.extensions, regex_scripts: [{ ...scoped, disabled: false }, unreadable] },
     });
 });

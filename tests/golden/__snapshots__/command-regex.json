@@ -1,0 +1,15 @@
+{
+    "initial": "active",
+    "enabled": "true",
+    "replaced": "tide: rising",
+    "noMatch": "Sea rising",
+    "disabled": "Marée",
+    "state": "false",
+    "unchanged": "Sea falling",
+    "toggled": "Marée",
+    "restored": "true",
+    "selected": "still",
+    "current": "still",
+    "missing": "",
+    "finished": "false"
+}

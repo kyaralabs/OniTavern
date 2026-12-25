@@ -23,6 +23,7 @@ const entries = [
     'tokenizers.js',
     'strings.js',
     'regex.js',
+    'regex-commands.js',
     'world-info-activation.js',
     'world-info-character-filter.js',
     'world-info-entries.js',
