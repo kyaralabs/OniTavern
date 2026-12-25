@@ -4,6 +4,7 @@ import { migrateRegexScripts } from '#shared/regex-commands.js';
 import { newIntegrity } from './chat.ts';
 import { readThemes, type Theme } from './appearance.ts';
 import { regexEnabled } from './regex-script.ts';
+import { initTools } from './tool-commands.ts';
 import { extensionHost } from './extension-host.svelte.ts';
 import { readQuickReplies, type QuickReplySet } from './quick-replies.ts';
 import { readSettings, serializeSettings } from '#shared/settings.js';
@@ -238,6 +239,7 @@ export class Connection {
             }
             this.keys = await keys;
             this.#settings = settings;
+            initTools(settings);
             this.data = null;
             this.reset();
             this.migrated = changed;

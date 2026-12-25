@@ -129,6 +129,7 @@ const scenarios: Scenario[] = [
     },
     {
         name: 'authors-note-and-chat-history',
+        preview: (page) => openPreviewChat(page, mira.chat),
         // Mira's main chat: author's note in the chat metadata, chat lore, variables, reasoning, tool calls,
         // a hidden message, an image in the old media format, and a character author's note.
         chat: mira,
@@ -136,6 +137,7 @@ const scenarios: Scenario[] = [
     },
     ...['merge', 'merge_tools', 'semi', 'semi_tools', 'strict', 'strict_tools', 'single'].map((mode) => ({
         name: `post-process-${mode}`,
+        preview: (page: Page) => openPreviewChat(page, mira.chat),
 
         settings(s: GoldenSettings) {
             if (mode.startsWith('strict')) {

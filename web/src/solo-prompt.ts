@@ -16,6 +16,8 @@ import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
 import { vectorInterceptors } from './vectors.ts';
 import { latestSummary } from './summary.ts';
+import { completionTools } from './tool-calling.ts';
+import type { ToolRunner } from './tool-commands.ts';
 import type { QuickEvent } from './quick-events.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { scanLore, type Lore } from './lore.ts';
@@ -29,14 +31,8 @@ const off = () => false;
 function onError(error: unknown): never {
     throw error;
 }
-const toolManager = {
-    RECURSE_LIMIT: 0,
-    canPerformToolCalls: off,
-    isToolCallingSupported: off,
-    registerFunctionToolsOpenAI: async () => {},
-};
 function unsupportedMedia(): never {
-    throw new Error('Use the current interface for audio, video or tools.');
+    throw new Error('Use the current interface for audio or video.');
 }
 
 function stoppingStrings(power: Solo['power'], additional?: string[]) {
@@ -56,6 +52,8 @@ function stoppingStrings(power: Solo['power'], additional?: string[]) {
 export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate' | 'quiet';
 
 export type CommandGeneration = {
+    tools?: { run: (speaker: Solo['card']) => ToolRunner; settings: () => Settings; active: () => boolean };
+    depth?: number;
     quick?: {
         run: (event: QuickEvent, speaker?: Solo['card']) => Promise<void>;
         settings: () => Settings;
@@ -238,11 +236,24 @@ export async function prepareTurn(
 
     const selectedGroup = groupContext ? String(groupContext.group.id) : null;
     const names = chatNames(solo);
+    const tools = options?.tools;
+    const toolManager = completionTools(
+        solo,
+        tools && !dryRun
+            ? async (closure) => {
+                  binding.checkMacros();
+                  const result = await tools.run(solo.card)(closure);
+                  signal.throwIfAborted();
+                  binding.resume();
+                  return result;
+              }
+            : undefined,
+    );
     const generated = await prepareGeneration(
         {
             type,
             dryRun,
-            depth: 0,
+            depth: options?.depth ?? 0,
             promptBias,
             isUserPromptBias: source === power.user_prompt_bias,
             quietPrompt,
@@ -266,7 +277,7 @@ export async function prepareTurn(
                 getMediaDisplay: media.getMediaDisplay,
                 getMediaIndex: media.getMediaIndex,
             },
-            systemUserName: 'System',
+            systemUserName: 'SillyTavern System',
             appendFileContent: media.appendFileContent,
             getMaxPromptTokens: getInputBudget,
             generationInterceptors: () => (saved ? vectorInterceptors(saved, solo, file, lore, prompts, signal) : []),
@@ -323,28 +334,51 @@ export async function prepareTurn(
         },
     );
     signal.throwIfAborted();
-    return { generated, promptManager, names, user, counter, promptParts, source, userBias, promptBias, checkMacros };
+    return {
+        generated,
+        toolManager,
+        promptManager,
+        names,
+        user,
+        counter,
+        promptParts,
+        source,
+        userBias,
+        promptBias,
+        checkMacros,
+    };
 }
 
 export async function buildTurn(input: TurnInput) {
     const { solo, file, type, signal } = input;
-    const { generated, names, user, counter, promptParts, source, userBias, promptBias, checkMacros } =
+    const { generated, toolManager, names, user, counter, promptParts, source, userBias, promptBias, checkMacros } =
         await prepareTurn(input);
     if (!generated?.data.prompt) throw new Error('Could not build this prompt.');
     const parts = generated.data.prompt;
     if (
         !parts.every(
-            (part): part is ChatCompletionMessage => typeof part.content === 'string' || Array.isArray(part.content),
+            (part): part is typeof part & ChatCompletionMessage =>
+                typeof part.content === 'string' || Array.isArray(part.content) || Array.isArray(part.tool_calls),
         )
     )
         unsupportedMedia();
     const stops = stoppingStrings(solo.power, input.options?.stop);
-    const parameters = await requestParameters(solo, names, file, type, parts, stops);
+    const parameters = await requestParameters(solo, names, file, type, parts, stops, toolManager);
     signal.throwIfAborted();
     // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
     const bias = source === userBias ? promptBias : substituteParams(userBias);
     checkMacros();
-    return { type, user, parameters, counter, promptParts, stops, bias, continueText: generated.continueText };
+    return {
+        type,
+        user,
+        parameters,
+        counter,
+        promptParts,
+        stops,
+        bias,
+        canPerformToolCalls: generated.canPerformToolCalls,
+        continueText: generated.continueText,
+    };
 }
 
 // Raw commands expand macros in the calling script's context, without building a history or applying prompt bias.
@@ -378,10 +412,11 @@ function requestParameters(
     type: GenerationType,
     parts: ChatCompletionMessage[],
     stops?: string[],
+    toolManager = completionTools(solo),
 ) {
     const { settings } = solo;
     return createGenerationParameters(
-        generationInputs(solo, names, file, stops),
+        generationInputs(solo, names, file, stops, toolManager),
         settings,
         getChatCompletionModel(settings),
         type,
@@ -390,11 +425,13 @@ function requestParameters(
 }
 
 export function generationInputs(
-    { power, models }: Pick<Solo, 'power' | 'models'>,
+    solo: Pick<Solo, 'power' | 'models' | 'settings'>,
     names: ReturnType<typeof chatNames>,
     file: string,
-    stops = stoppingStrings(power),
+    stops = stoppingStrings(solo.power),
+    toolManager = completionTools(solo),
 ): import('#shared/generation-parameters.js').GenerationInputs {
+    const { power, models } = solo;
     return {
         ...names,
         modelList: models,

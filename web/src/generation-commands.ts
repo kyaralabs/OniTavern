@@ -7,6 +7,7 @@ import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashC
 import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
 import type { Character } from './characters.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
+import type { ToolRunner } from './tool-commands.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';
 import { prepareChat, quietGeneration, rawGeneration } from './generation.ts';
@@ -30,12 +31,33 @@ function stopStrings(value: string) {
     return [];
 }
 
-export function generationCommands(host: CommandHost, connection: Connection, chat: ChatSession) {
+export function generationCommands(host: CommandHost, connection: Connection, chat: ChatSession, runTool: ToolRunner) {
     const { solo, messages, file, signal } = host;
     const { groupContext, metadata } = solo;
     const queue: ((signal: AbortSignal) => Promise<void>)[] = [];
     type Pending = { controller: AbortController; settled: Promise<void>; done: boolean; error?: unknown };
     let active: Pending | undefined;
+
+    // The parser starts a group turn without a speaker. Bind character macros
+    // for the active member only while their Quick Reply or tool script runs.
+    async function withSpeaker<T>(speaker: Character | undefined, action: () => Promise<T>) {
+        const original = { card: solo.card, name2: solo.name2, hasSpeaker: solo.hasSpeaker };
+        const bind = speaker && (groupContext || speaker.avatar !== solo.card.avatar);
+        if (bind) {
+            Object.assign(solo, { card: speaker, name2: speaker.name, hasSpeaker: true });
+            host.settingsChanged();
+        }
+        try {
+            const result = await action();
+            if (!chat.view) throw new Error('Stopped generation after switching chats.');
+            return result;
+        } finally {
+            if (bind && chat.view) {
+                Object.assign(solo, original);
+                host.settingsChanged();
+            }
+        }
+    }
 
     function automation(): CommandGeneration['quick'] {
         if (host.autoStack.at(-1)) return;
@@ -43,25 +65,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         if (!triggers) return;
         return {
             ...triggers,
-            async run(event, speaker) {
-                // In groups the command parser starts out with no speaker. Rebind
-                // character macros only for the member whose turn is in progress.
-                const original = { card: solo.card, name2: solo.name2, hasSpeaker: solo.hasSpeaker };
-                const bind = speaker && groupContext;
-                if (bind) {
-                    Object.assign(solo, { card: speaker, name2: speaker.name, hasSpeaker: true });
-                    host.settingsChanged();
-                }
-                try {
-                    await host.automate(event);
-                    if (!chat.view) throw new Error('Stopped generation after switching chats.');
-                } finally {
-                    if (bind && chat.view) {
-                        Object.assign(solo, original);
-                        host.settingsChanged();
-                    }
-                }
-            },
+            run: (event, speaker) => withSpeaker(speaker, () => host.automate(event)),
             settings: host.promptSettings,
             takeInput: host.takeInput,
         };
@@ -198,7 +202,27 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                     }
                 },
                 forced,
-                { quick: automation(), ...(prompt ? { quietPrompt: prompt, quietToLoud: true } : {}) },
+                {
+                    quick: automation(),
+                    tools: {
+                        settings: host.promptSettings,
+                        active: () => !!chat.view,
+                        run: (speaker) => async (closure) => {
+                            signal.throwIfAborted();
+                            if (!chat.view) throw new Error('Stopped generation after switching chats.');
+                            host.resume();
+                            // Like a Quick Reply, this script runs inside the active generation.
+                            // Waiting for that generation to finish would block its own result.
+                            host.autoStack.push(true);
+                            try {
+                                return await withSpeaker(speaker, () => runTool(closure));
+                            } finally {
+                                host.autoStack.pop();
+                            }
+                        },
+                    },
+                    ...(prompt ? { quietPrompt: prompt, quietToLoud: true } : {}),
+                },
             );
         } finally {
             chat.speaker = '';

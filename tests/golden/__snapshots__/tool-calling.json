@@ -1,0 +1,194 @@
+{
+    "variables": {
+        "lastPort": "Pier",
+        "manual": "Harbor at low tide",
+        "tools": "[{\"type\":\"function\",\"function\":{\"name\":\"Tide\",\"description\":\"Read the tide\",\"parameters\":{\"type\":\"object\",\"properties\":{\"port\":{\"type\":\"string\"}},\"required\":[\"port\"]}}},{\"type\":\"function\",\"function\":{\"name\":\"Local\",\"description\":\"Local only\",\"parameters\":{}}}]",
+        "remaining": "[{\"type\":\"function\",\"function\":{\"name\":\"Tide\",\"description\":\"Read the tide\",\"parameters\":{\"type\":\"object\",\"properties\":{\"port\":{\"type\":\"string\"}},\"required\":[\"port\"]}}}]"
+    },
+    "invocations": [
+        {
+            "id": "call-1",
+            "displayName": "Tide table",
+            "name": "Tide",
+            "parameters": "{\"port\":\"Pier\"}",
+            "result": "Pier at low tide",
+            "error": false,
+            "signature": null,
+            "reasoning": null
+        }
+    ],
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Is it safe to dock?"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Tide",
+                        "description": "Read the tide",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "port": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "port"
+                            ]
+                        }
+                    }
+                }
+            ],
+            "tool_choice": "auto"
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Is it safe to dock?"
+                },
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "id": "call-1",
+                            "type": "function",
+                            "function": {
+                                "arguments": "{\"port\":\"Pier\"}",
+                                "name": "Tide"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "role": "tool",
+                    "content": "Pier at low tide",
+                    "tool_call_id": "call-1"
+                },
+                {
+                    "role": "user",
+                    "content": "*waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Tide",
+                        "description": "Read the tide",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "port": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "port"
+                            ]
+                        }
+                    }
+                }
+            ],
+            "tool_choice": "auto"
+        }
+    ]
+}

@@ -31,6 +31,8 @@
     import AttachmentPicker from './AttachmentPicker.svelte';
     import AttachmentChips from './AttachmentChips.svelte';
     import QuickReplyBar from './QuickReplyBar.svelte';
+    import { hasTools } from './tool-commands.ts';
+    import { supportsTools } from './tool-calling.ts';
     import { turnTriggers } from './quick-events.ts';
     import ReplyActions from './ReplyActions.svelte';
     import MessageList from './MessageList.svelte';
@@ -243,7 +245,8 @@
             paused = false;
             chat.runCommand(connection, shell);
         } else if (typeof prepared !== 'string') {
-            if (turnTriggers(connection, chat)) chat.runCommand(connection, shell, { type, forced });
+            if (turnTriggers(connection, chat) || (hasTools() && supportsTools(prepared.first)))
+                chat.runCommand(connection, shell, { type, forced });
             else chat.generate(prepared, type, forced);
         }
     }
@@ -286,7 +289,7 @@
         const { avatar, file } = target;
         const { metadata, messages } = chat;
         if (!metadata) return 'This chat is read-only here.';
-        if (chat.unsupportedMessages) return 'Use the current interface for chats with audio, video or tool calls.';
+        if (chat.unsupportedMessages) return 'Use the current interface for chats with audio or video.';
         if (connection.loading) return 'Loading settings…';
         if (connection.pending) return 'Saving settings…';
         const settings = connection.settings;

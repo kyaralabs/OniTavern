@@ -30,6 +30,7 @@ export class SlashCommandClosure {
     rawText = '';
     fullText = '';
     parserContext = '';
+    /** @type {import('./SlashCommandParser.js').ParserFlags | undefined} */ parserFlags;
     /** @type {string | null} */ #source = uuidv4();
     get source() {
         return this.#source;
@@ -166,6 +167,7 @@ export class SlashCommandClosure {
         closure.rawText = this.rawText;
         closure.fullText = this.fullText;
         closure.parserContext = this.parserContext;
+        closure.parserFlags = this.parserFlags;
         closure.source = this.source;
         closure.onProgress = this.onProgress;
         return closure;

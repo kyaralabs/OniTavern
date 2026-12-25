@@ -26,9 +26,41 @@ import type { GenerationType } from './solo-prompt.ts';
 let globals: MacroContext['globals'];
 let writes: { local: boolean; global: boolean } | undefined;
 let unavailable: string;
-let promptValues: Record<string, string>;
+let promptValues: Record<string, string | undefined>;
 let generationStarted: Parameters<MacroInputs['onGenerationStarted']>[0];
 let chatChanged: Parameters<MacroInputs['onChatChanged']>[0];
+
+// Keep the built-in order from Character Expressions. Scripts can index the result.
+const expressionLabels = [
+    'admiration',
+    'amusement',
+    'anger',
+    'annoyance',
+    'approval',
+    'caring',
+    'confusion',
+    'curiosity',
+    'desire',
+    'disappointment',
+    'disapproval',
+    'disgust',
+    'embarrassment',
+    'excitement',
+    'fear',
+    'gratitude',
+    'grief',
+    'joy',
+    'love',
+    'nervousness',
+    'optimism',
+    'pride',
+    'realization',
+    'relief',
+    'remorse',
+    'sadness',
+    'surprise',
+    'neutral',
+];
 
 const variables = createVariables({
     getChatMetadata: () => inputs.chatMetadata,
@@ -209,6 +241,14 @@ export function beginMacros(
     globals = script?.globals ?? structuredClone(solo.globals);
     writes = script?.writes ?? (action === 'script' ? { local: false, global: false } : undefined);
     unavailable = '';
+    function imagePrefix(negative: boolean) {
+        if (!turn.hasExtension('stable-diffusion')) return;
+        if (group || !card?.avatar) return '';
+        const key = card.avatar.replace(/\.[^/.]+$/, '');
+        const local = fields(negative ? solo.sd.character_negative_prompts : solo.sd.character_prompts);
+        const shared = fields(card.data.extensions?.sd_character_prompt);
+        return string(local[key]) || string(negative ? shared.negative : shared.positive);
+    }
     promptValues = {
         get authorsNote() {
             return string(metadata.note_prompt ?? solo.note.default);
@@ -225,7 +265,29 @@ export function beginMacros(
             return string(fields(solo.power.reasoning).separator ?? '\n');
         },
         get summary() {
-            return solo.memory ? (solo.summary ?? latestSummary(chat).value) : '{{summary}}';
+            return solo.memory ? (solo.summary ?? latestSummary(chat).value) : undefined;
+        },
+        get charPrefix() {
+            return imagePrefix(false);
+        },
+        get charNegativePrefix() {
+            return imagePrefix(true);
+        },
+        get defaultExpression() {
+            if (!turn.hasExtension('expressions')) return;
+            return string(solo.expressions.fallback_expression) || (solo.expressions.showDefault ? '#emoji' : '#none');
+        },
+        get availableExpressions() {
+            if (!turn.hasExtension('expressions')) return;
+            const { custom } = solo.expressions;
+            const labels = Array.isArray(custom)
+                ? custom.filter((label): label is string => typeof label === 'string')
+                : [];
+            return [...new Set([...expressionLabels, ...labels.sort((a, b) => a.localeCompare(b))])].join(', ');
+        },
+        get lastExpression() {
+            // The last sprite is page-local. The preview has not displayed one.
+            return turn.hasExtension('expressions') ? '' : undefined;
         },
     };
     if (inputs) Object.assign(inputs, turn);
@@ -250,7 +312,12 @@ export function beginMacros(
         initRegisterMacros();
         const register = MacroRegistry.registerFrom('chat-macros.ts');
         for (const name of Object.keys(promptValues)) {
-            register(name, { category: MacroCategory.PROMPTS, handler: () => promptValues[name] });
+            register(name, {
+                category: name.includes('Expression') ? MacroCategory.MISC : MacroCategory.PROMPTS,
+                unnamedArgs: name === 'lastExpression' ? [{ name: 'name', optional: true }] : [],
+                // A disabled built-in leaves the macro intact after nested arguments expand.
+                handler: ({ raw }) => promptValues[name] ?? '{{' + raw + '}}',
+            });
         }
     }
     if (action === 'greeting') chatChanged();

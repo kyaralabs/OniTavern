@@ -157,6 +157,8 @@ export class SlashCommandParser {
         const parent = this.scope;
         const closure = new SlashCommandClosure(isRoot ? null : parent);
         closure.parserContext = this.parserContext;
+        // A saved closure can be rebound after the script that set these flags has finished.
+        closure.parserFlags = { ...this.flags };
         closure.fullText = this.text;
         closure.abortController = this.abortController;
         closure.debugController = this.debugController;

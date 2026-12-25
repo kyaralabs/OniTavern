@@ -3,7 +3,7 @@ import { escapeRegex } from '#shared/strings.js';
 import { fields, string, type Fields } from './fields.ts';
 import type { Solo } from './solo.ts';
 
-function parts(value: unknown) {
+export function parts(value: unknown) {
     return Array.isArray(value) ? value.map(fields) : [];
 }
 

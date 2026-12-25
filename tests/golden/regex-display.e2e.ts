@@ -4,7 +4,7 @@ import golden from '../fixtures/golden-data/default-user/settings.json' with { t
 import { expect, test } from '../util/e2e-fixtures.ts';
 import expected from './__snapshots__/regex-behavior.json' with { type: 'json' };
 import { restoreGoldenData } from './golden-utils.ts';
-import { editPreviewMessage, openPreviewChat } from './preview-actions.ts';
+import { editPreviewMessage, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
 test('regex display depth and edits (/next)', async ({ page, server, mock }) => {
     const global = {
@@ -61,5 +61,6 @@ test('regex display depth and edits (/next)', async ({ page, server, mock }) => 
         await expect(rows.nth(5 + i).locator('.message-text')).toHaveText(text);
     await editPreviewMessage(rows.nth(7), 'Keep the lantern lit.');
     await expect(rows.nth(7).locator('.message-text')).toHaveText(expected.edited);
-    // Step 53 can compare requests too once the preview can send this chat's saved tool exchange.
+    await sendPreviewMessage(page, 'Where is the lantern?');
+    await expect.poll(() => mock.generations.map((r) => r.body)).toEqual(expected.requests);
 });

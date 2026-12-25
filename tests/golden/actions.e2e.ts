@@ -398,9 +398,9 @@ test('retrying a failed save at /next finishes in its original chat after switch
     await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await page.getByRole('link', { name: 'Mira - 2025-06-01@18h30m00s' }).click();
     await expect(page.getByRole('article').first()).toContainText('The ferry is not coming tonight');
-    await expect(page.getByRole('link', { name: 'Open current interface' })).toHaveAttribute('href', '/');
-    await expect(page.getByText('Use the current interface for')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Message' })).toHaveCount(0);
+    await page.locator('summary').filter({ hasText: 'Check Tide' }).click();
+    await expect(page.getByText('High tide at 21:40, 4.2 m.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeEditable();
     resume.resolve();
     await expect.poll(() => savedReply(server).mes).toBe('A ship.');
     expect(readChats(server, 'Mira')).toEqual(other);

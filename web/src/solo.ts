@@ -80,6 +80,8 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
         power: saved.power_user ?? {},
         name1: string(saved.username) || 'User',
         disabledExtensions: list(extensions.disabledExtensions),
+        sd: fields(extensions.sd),
+        expressions: fields(extensions.expressions),
         note: fields(extensions.note),
         memory: summaryEnabled(saved) ? summarySettings(saved) : undefined,
         globals: fields(fields(extensions.variables).global),
@@ -102,8 +104,6 @@ export async function soloChat(
     const solo = await loadSolo(speaker, saved, metadata, signal, groupContext, models);
     const { settings, power } = solo;
     const auto = fields(power.auto_continue);
-    const extensions = fields(saved.extension_settings);
-    const disabled = list(extensions.disabledExtensions);
 
     // Refuse the whole turn before editing the log if the active configuration
     // needs a prompt source or an automatic action we cannot yet run.
@@ -112,10 +112,9 @@ export async function soloChat(
         (power.auto_swipe &&
             (Number(power.auto_swipe_minimum_length) > 0 ||
                 (list(power.auto_swipe_blacklist).length && (power.auto_swipe_blacklist_threshold ?? 2)))) ||
-        (settings.function_calling && !disabled.includes('stable-diffusion') && fields(extensions.sd).function_tool) ||
         settings.request_images
     ) {
-        notSupported('automatic actions, tools or image generation');
+        notSupported('automatic actions or image generation');
     }
 
     return solo;

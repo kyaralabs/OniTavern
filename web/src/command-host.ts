@@ -23,6 +23,8 @@ import { vectorCommands } from './vector-commands.ts';
 import { dataBankCommands } from './data-bank-commands.ts';
 import { detailCommands } from './detail-commands.ts';
 import { promptCommands } from './prompt-commands.ts';
+import { toolCommands, toolRunner } from './tool-commands.ts';
+import { unavailableCommands } from './unavailable-commands.ts';
 import { generationCommands } from './generation-commands.ts';
 import { injectionCommands } from './script-injections.ts';
 import type { CommandOutput } from '#shared/slash-commands/returns.js';
@@ -227,7 +229,7 @@ export function attachCommands(
             return { ...host.settings, extension_settings: { ...extensions, variables } };
         },
     };
-    const generation = generationCommands(host, connection, chat);
+    const generation = generationCommands(host, connection, chat, toolRunner(run));
     const backgrounds = backgroundCommands(host, connection, generation.quietPrompt);
     const quick = quickExecution(host, connection, chat, run, generation);
     run.controller.beforeCommand = generation.beforeCommand;
@@ -255,6 +257,8 @@ export function attachCommands(
                 return '';
             },
         },
+        ...toolCommands(host, run),
+        ...unavailableCommands(),
         ...navigationCommands(host, chat, shell, view),
         ...appearanceCommands(host, connection),
         ...backgrounds.commands,
