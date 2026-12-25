@@ -126,6 +126,21 @@ const savedName = z.object({ status: z.literal(200), body: z.object({ name: z.st
 const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
 const nanoProviders = z.object({ supportsProviderSelection: z.boolean(), providers: z.array(z.string()) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
+const backgroundChanged = z.object({ status: z.literal(200), body: z.literal('ok') });
+const backgroundFolder = z.object({ id: z.string(), name: z.string(), thumbnailFile: z.nullable(z.string()) });
+const savedFolder = z.object({ status: z.literal(200), body: backgroundFolder });
+const folderIds = z.array(z.string());
+// A folder assignment can create an index entry before the image has been read.
+const imageMetadata = z.object({
+    folderIds,
+    hash: z.optional(z.string()),
+    aspectRatio: z.optional(z.number()),
+    isAnimated: z.optional(z.boolean()),
+    dominantColor: z.optional(z.string()),
+    addedTimestamp: z.optional(z.number()),
+    thumbnailResolution: z.optional(z.number()),
+    mtime: z.optional(z.number()),
+});
 // Providers can send a PNG as octet-stream or JSON as plain text. The filename chooses the importer.
 const linkedContent = z.object({
     status: z.literal(200),
@@ -355,6 +370,37 @@ export const responses = {
     'POST /api/chats/patch': saved,
     'POST /api/files/upload': uploaded,
     'POST /api/images/upload': uploaded,
+    'POST /api/images/delete': ok,
+    'POST /api/backgrounds/all': z.object({
+        status: z.literal(200),
+        body: z.object({
+            images: z.array(z.object({ filename: z.string(), isAnimated: z.boolean() })),
+            config: z.object({ width: z.number(), height: z.number() }),
+        }),
+    }),
+    'POST /api/backgrounds/folders': z.object({
+        status: z.literal(200),
+        body: z.object({
+            folders: z.array(backgroundFolder),
+            imageFolderMap: z.record(z.string(), folderIds),
+        }),
+    }),
+    'POST /api/backgrounds/upload': z.object({ status: z.literal(200), body: z.string().check(z.minLength(1)) }),
+    'POST /api/backgrounds/rename': backgroundChanged,
+    'POST /api/backgrounds/delete': backgroundChanged,
+    'POST /api/image-metadata/all': z.object({
+        status: z.literal(200),
+        body: z.object({
+            version: z.number(),
+            images: z.record(z.string(), imageMetadata),
+            folders: z.optional(z.array(backgroundFolder)),
+        }),
+    }),
+    'POST /api/image-metadata/folders/create': savedFolder,
+    'POST /api/image-metadata/folders/update': savedFolder,
+    'POST /api/image-metadata/folders/assign': saved,
+    'POST /api/image-metadata/folders/unassign': saved,
+    'POST /api/image-metadata/folders/delete': saved,
     'POST /api/backends/chat-completions/status': z.object({ status: z.literal(200), body: modelStatus }),
     [completionRoute]: z.object({ status: z.literal(200), body: z.union([completion, cohere, providerError]) }),
 } satisfies Partial<Record<keyof Requests, z.ZodMiniType>>;

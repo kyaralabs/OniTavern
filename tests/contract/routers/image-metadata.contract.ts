@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import type { readMetadataIndex } from '../../../src/endpoints/image-metadata.ts';
-import { GOLDEN } from '../util/fixtures.ts';
+import { createBackgroundFolder, GOLDEN } from '../util/fixtures.ts';
 import { usePair } from '../util/pair.ts';
 
 type MetadataIndex = Awaited<ReturnType<typeof readMetadataIndex>>;
@@ -44,12 +44,7 @@ describe('image metadata and background folders', () => {
                 fs.copyFileSync(path.join(userDirectory, ivy), path.join(userDirectory, file));
             }
         });
-        const made = await visitor.send({ path: folders + '/create', json: { name: '  Trips ☂  ' } });
-        expect(visitor.compare<{ name: string }>(made, 200).json.name).toBe('Trips ☂');
-        const ids = {
-            reference: JSON.parse(String(made.reference.exchange.body)).id,
-            candidate: JSON.parse(String(made.candidate.exchange.body)).id,
-        };
+        const ids = await createBackgroundFolder(visitor, '  Trips ☂  ');
         const change = (route: string, fields: object = {}, status = 200) =>
             visitor.same(({ name }) => ({ path: folders + route, json: { id: ids[name], ...fields } }), status);
 

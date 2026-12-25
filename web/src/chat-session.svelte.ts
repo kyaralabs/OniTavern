@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
+import { restoreBackground } from './backgrounds.ts';
 import { messageAttachments } from './attachments.ts';
 import { cardNames, getCharacter } from './characters.ts';
 import { getGroup } from './groups.ts';
@@ -99,6 +100,7 @@ export async function loadChat(
         return new ChatSession(key, file, name, messages);
     }
 
+    restoreBackground(metadata);
     let groupName: string | undefined;
     if (group) {
         const record = await getGroup(group, signal).catch(() => undefined);
@@ -614,7 +616,7 @@ export class ChatSession {
     runCommand(
         connection: Connection,
         shell: CommandShell,
-        callback?: SlashCommandClosure | QuickTask | { automatic: boolean },
+        callback?: SlashCommandClosure | QuickTask | { automatic: boolean } | { backgrounds: string[] },
     ) {
         const initial = this.view?.target;
         const settings = connection.settings;
@@ -739,6 +741,8 @@ export class ChatSession {
                     signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
                     try {
                         if (callback && 'automatic' in callback) await commands!.summarize(callback.automatic);
+                        else if (callback && 'backgrounds' in callback)
+                            await commands!.chooseBackground(callback.backgrounds);
                         else if (callback && !('rawText' in callback)) await commands!.start(callback);
                         else {
                             const closure = run!.parse(text);

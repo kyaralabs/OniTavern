@@ -8,6 +8,7 @@ import type { prepareCommands } from './commands.ts';
 import { replyFormatting } from './reply-formatting.ts';
 import { navigationCommands, characterChat } from './navigation-commands.ts';
 import { appearanceCommands } from './appearance-commands.ts';
+import { backgroundCommands } from './background-commands.ts';
 import { quickExecution } from './quick-execution.ts';
 import { quickReplyCommands } from './quick-reply-commands.ts';
 import type { QuickEvent } from './quick-events.ts';
@@ -225,6 +226,7 @@ export function attachCommands(
         },
     };
     const generation = generationCommands(host, connection, chat);
+    const backgrounds = backgroundCommands(host, connection, generation.quietPrompt);
     const quick = quickExecution(host, connection, chat, run, generation);
     run.controller.beforeCommand = generation.beforeCommand;
     const commands: SlashCommand[] = [
@@ -242,6 +244,7 @@ export function attachCommands(
         },
         ...navigationCommands(host, chat, shell, view),
         ...appearanceCommands(host, connection),
+        ...backgrounds.commands,
         ...dialogCommands(host, generation.stop),
         ...regexCommands(host, connection),
         ...quickReplyCommands(host, connection, chat, run, quick.execute),
@@ -275,5 +278,10 @@ export function attachCommands(
         }
         registerCommand(run.parser.commands, command);
     }
-    return { finish: generation.finish, start: quick.start, summarize: generation.summarize };
+    return {
+        finish: generation.finish,
+        start: quick.start,
+        summarize: generation.summarize,
+        chooseBackground: backgrounds.automatic,
+    };
 }

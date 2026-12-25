@@ -131,6 +131,8 @@ Temporary files in `_uploads` are now removed when the server finishes handling 
 
 `POST /api/characters/import` no longer saves PNG metadata under a temporary upload path in `_cache/characters`.
 
+`POST /api/backgrounds/upload` accepts `If-None-Match: *` to keep an existing file. If the name is taken, the server replies with 412. Without the header, uploads still replace files of the same name.
+
 `POST /api/backgrounds/rename` now uses the filename on disk for folder assignments, folder covers and thumbnails. For example, renaming a background to `night:2.png` keeps its folder under `night2.png`. Use the name returned by `POST /api/backgrounds/all` for later requests. Previously lost assignments need to be set again.
 
 A folder in the address of `/api/images/list/:folder` that cannot be decoded, such as `%E0%A4%A`, is still refused with 400 for `POST`, and gets 404 for other methods, where SillyTavern answered 400. With CORS on, the default, `OPTIONS` is answered by the CORS handling, as before.
@@ -322,6 +324,8 @@ The remaining engine also fixes group `{{notChar}}` (everyone except the speaker
 
 ## Data and settings
 
+- At `/next`, open **Settings → Appearance → Background**. When the chat is locked, picking a library image changes only that chat. Shift-click or use **Manage → Set for all chats** to change the global choice while keeping the lock. Rename and Delete update the global choice and the open chat. Other chats locked to that file need a new selection.
+- Library uploads and copies in the preview require a free filename. Under **This chat → Manage**, **Copy to global** keeps the original in the chat. **Remove from chat** keeps the file on disk. **Delete file** also removes it from the server, including for other chats that use it.
 - At `/next`, **Settings → Appearance** changes the shared settings immediately. Custom CSS text waits for **Save CSS**. Use **Manage themes** beside the picker to update a file, save a copy or reapply the file. **Export JSON** downloads the current appearance without overwriting the selected theme. Import keeps your current selection.
 - The preview loads saved CSS and theme variables, but page-specific selectors may need changes. Use `#chat`, `.mes`, `.mes_text`, `#send_form`, `#send_textarea` and `#bg1` for the chat, messages, composer and background. Open `/next?no-css#settings` to skip custom CSS for one visit. **Enable custom CSS** keeps the saved text when switched off.
 - In **Layout**, chat width is at least 320 pixels where space permits. Phones use the full width. Text size applies to messages, with smaller limits on control sizes. Favourite shortcuts appear in the character and group lists. The preview keeps old Mad Lab and hover zoom settings for the original page. Use the standard sliders and open images directly.

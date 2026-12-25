@@ -2,16 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import type { Reply } from '../../../shared/contracts/responses.ts';
 import type { readMetadataIndex } from '../../../src/endpoints/image-metadata.ts';
 import { REPO_ROOT } from '../../util/test-server.ts';
 import { describePicture } from '../util/describe.ts';
-import { formWithFile, GOLDEN } from '../util/fixtures.ts';
+import { createBackgroundFolder, formWithFile, GOLDEN } from '../util/fixtures.ts';
 import { usePair, type Visitor } from '../util/pair.ts';
 
-interface BackgroundList {
-    images: { filename: string; isAnimated: boolean }[];
-    config: { width: number; height: number };
-}
+type BackgroundList = Reply<'POST /api/backgrounds/all'>;
 
 describe('the backgrounds', () => {
     const servers = usePair({ userTemplate: GOLDEN });
@@ -69,28 +67,13 @@ describe('the backgrounds', () => {
         await visitor.same({ schemaIssue: 'file (required)', method: 'POST', path: upload }, 400);
     });
 
-    async function putInFolder(visitor: Visitor, name: string, file: string) {
-        const made = await visitor.send({ path: '/api/image-metadata/folders/create', json: { name } });
-        visitor.compare(made, 200);
-        const idIn = (body: Buffer | undefined) => JSON.parse(String(body)).id;
-        const ids = { reference: idIn(made.reference.exchange.body), candidate: idIn(made.candidate.exchange.body) };
-        await visitor.same(
-            (side) => ({
-                path: '/api/image-metadata/folders/assign',
-                json: { paths: [`backgrounds/${file}`], id: ids[side.name] },
-            }),
-            200,
-        );
-        return ids;
-    }
-
     test('the folders of the backgrounds', async () => {
         const visitor = await servers.open();
         const none = await to(visitor, 'folders')({}, 200);
         expect(none.json).toEqual({ folders: [], imageFolderMap: {} });
 
         await visitor.same({ path: upload, form: formWithFile('in a folder.png', ivy) }, 200);
-        const ids = await putInFolder(visitor, 'Night ☂', 'in a folder.png');
+        const ids = await createBackgroundFolder(visitor, 'Night ☂', 'in a folder.png');
         const some = await visitor.send({ path: '/api/backgrounds/folders', json: {} });
         for (const side of ['reference', 'candidate'] as const) {
             const answer = JSON.parse(String(some[side].exchange.body));
@@ -116,7 +99,7 @@ describe('the backgrounds', () => {
         // One that is not there, a name that is taken, and names that are cleaned.
         expect((await rename({ old_bg: 'Old name.png', new_bg: 'x.png' }, 400)).text).toBe('Bad Request');
         await rename({ old_bg: 'New name ☂.png', new_bg: 'Other.png' }, 400);
-        const ids = await putInFolder(visitor, 'Covers', 'Other.png');
+        const ids = await createBackgroundFolder(visitor, 'Covers', 'Other.png');
         await visitor.same(
             ({ name }) => ({
                 path: '/api/image-metadata/folders/update',
