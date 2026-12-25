@@ -4,14 +4,14 @@ import { page, userEvent } from 'vitest/browser';
 import Start from './Start.svelte';
 import './app.css';
 
-test('Back closes the preview sheet and restores focus on a phone', async ({ onTestFinished }) => {
+test('Back closes the About sheet and restores focus on a phone', async ({ onTestFinished }) => {
     await page.viewport(320, 568);
     const app = mount(Start, { target: document.body });
     onTestFinished(() => unmount(app));
 
     const about = page.getByRole('button', { name: 'About' });
-    const panel = page.getByRole('dialog', { name: 'About this preview' });
-    await expect.element(page.getByRole('link', { name: 'Open current interface' })).toHaveAttribute('href', '/');
+    const panel = page.getByRole('dialog', { name: 'About OniTavern' });
+    await expect.element(page.getByRole('link', { name: 'Open old interface' })).toHaveAttribute('href', '/old');
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     await about.click();
     await expect.element(panel).toBeVisible();

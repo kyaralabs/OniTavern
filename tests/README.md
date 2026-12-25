@@ -11,23 +11,23 @@ npm run test:web       # Svelte components in Chromium with Vitest browser mode
 npm run typecheck      # includes the tests: typecheck:tests must report no errors
 ```
 
-Playwright builds the Svelte interface once before starting workers so `/next` runs the production build. The tests start their own servers on isolated data folders.
+Playwright builds the Svelte interface once before starting workers so `/` runs the production build. The old interface tests visit `/old`. The tests start their own servers on isolated data folders.
 
 ## What CI runs
 
 Manual CI runs and `npm test` run all suites. On pull requests, CI always checks lint and formatting. It narrows the other checks only when every changed path fits one of the following groups.
 
 - **Documentation** (the exact files listed in `ci.yml`) needs no tests. The release ZIP still builds and starts if its README or incompatibility list changes.
-- **Preview** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, Svelte components, the Playwright app tests in TypeScript or `ConnectionProfiles.e2e.js`, and the golden tests. Both interfaces send prompts to the mock provider and compare its requests with the same recordings. The Node unit and contract suites don't load the preview.
+- **Svelte interface** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, Svelte components, the Playwright app tests in TypeScript or `ConnectionProfiles.e2e.js`, and the golden tests. Both interfaces send prompts to the mock provider and compare its requests with the same recordings. The Node unit and contract suites don't run the Svelte interface.
 - **Shared engine JavaScript** adds the Node unit tests, server startup and all remaining Playwright tests. The HTTP contract suite doesn't execute browser code.
 
 The broadest group wins. Any other path, including a test outside `web/src/`, a build setting, a dependency or server code, runs everything.
 
-## TypeScript and the current interface
+## TypeScript and the old interface
 
 Use strict TypeScript for new tests. Run `npm run typecheck:tests` to check the TypeScript suites and runner configs under `tsconfig.json` and the remaining JavaScript tests under `jsconfig.json`. Both projects must have zero errors.
 
-The legacy adapters in `golden/` and the tests tied to the current page stay in JavaScript. These include the in-page tests, journeys, UI regressions outside `Preview.e2e.ts`, and the two unit suites for versioned page assets and secret inputs. The shared journey helpers and the golden scenarios are TypeScript.
+The legacy adapters in `golden/` and the tests tied to the old page stay in JavaScript. These include the in-page tests, journeys, UI regressions specific to that page, and the two unit suites for versioned page assets and secret inputs. The shared journey helpers and the golden scenarios are TypeScript.
 
 ## Kinds of tests
 

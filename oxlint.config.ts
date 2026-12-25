@@ -30,7 +30,7 @@ export const dotNotation = ['error', { allowPattern: '[A-Z]\\w*$' }] satisfies [
 export const typedFetch = [
     'error',
     {
-        globals: [{ name: 'fetch', message: 'Use api() so the preview checks the response schema.' }],
+        globals: [{ name: 'fetch', message: 'Use api() so the web interface checks the response schema.' }],
         checkGlobalObject: true,
     },
 ] satisfies ['error', object];

@@ -56,7 +56,7 @@ test('a saved CometAPI connection stays offline until the user chooses Custom', 
         await saveSettingsDebounced.flush();
         await saveSettings();
     });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await expect(page.getByText(/CometAPI was removed/)).toBeVisible();
     await expect(page.getByLabel('Base URL')).toHaveValue(saved.custom_url);
     await expect(page.getByLabel('Model ID')).toHaveValue(saved.custom_model);

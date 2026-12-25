@@ -4,13 +4,13 @@
 
 The tests run in the `golden` Playwright project. Each worker starts its own server on a copy of the golden user data in `tests/fixtures/golden-data/default-user/` (see its README), and its own mock provider (`tests/util/mock-server.ts`), reached through the Custom (OpenAI-compatible) source or a saved OpenAI proxy. See `tests/util/e2e-fixtures.ts`.
 
-The current interface runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
+The old interface at `/old` runs each browser snapshot twice against one recording. The native run loads the versioned browser modules. The Vite run builds the shared engine modules in memory with the `web/` production configuration and serves them at those same URLs. It checks that the page loaded every entry.
 
-The production build at `/next` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. For `group-chat`, Bram answers first and Cora’s request includes his answer. `group-joined` checks the combined card text and the difference between the full roster and the members allowed to reply. It reopens saved chats for `macros-in-prompts`, `history-trimmed-to-context`, `continue-edited-reply`, `continue-with-prefill`, `impersonate` and `inline-images`.
+The production Svelte build at `/` uses the same recordings. Through the character picker it starts a fresh chat with Vela for `plain-chat` and with Mira for `character-system-prompt-and-examples` and `world-info-positions-and-depths`. The latter two check Mira’s linked lorebook. For `group-chat`, Bram answers first and Cora’s request includes his answer. `group-joined` checks the combined card text and the difference between the full roster and the members allowed to reply. It reopens saved chats for `macros-in-prompts`, `history-trimmed-to-context`, `continue-edited-reply`, `continue-with-prefill`, `impersonate` and `inline-images`.
 
-In `persona-description-at-depth` the preview opens Vela’s saved chat and switches from Ivy to Wren. The request checks the updated greeting, Wren’s description and the linked lorebook. A separate test restores a profile whose picture is already on disk, locks it to that chat, switches temporarily and checks that the lock overrides the default after a reload.
+In `persona-description-at-depth` the Svelte interface opens Vela’s saved chat and switches from Ivy to Wren. The request checks the updated greeting, Wren’s description and the linked lorebook. A separate test restores a profile whose picture is already on disk, locks it to that chat, switches temporarily and checks that the lock overrides the default after a reload.
 
-A separate test sends a text file and an image together, checks the provider request and reloads the saved message. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
+A separate test sends a text file and an image together, checks the provider request and reloads the saved message. The `generation-stop` phone test stops a live stream, reloads the saved partial reply and reopens it at `/old`. Keep the two sets of page actions in `legacy-actions.js` and `preview-actions.ts`.
 
 ## Scenarios
 
@@ -38,7 +38,7 @@ In `vectors.e2e.ts`, a local mock supplies embeddings to the real index. `vector
 
 ## Generation actions and hooks
 
-`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. At `/next`, hiding the last reply also disables Regenerate. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
+`generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. At `/`, hiding the last reply also disables Regenerate. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
 
 `generation-hooks.json` follows a quiet request through the ordered interceptors, Author's Note, World Info, persona, asynchronous filters and both mutable prompt events. It records when the context marker changes. `generation-preview.json` covers immediate and deferred cancellation, then a dry run with attachment titles that leaves the marker alone.
 
@@ -68,21 +68,21 @@ In `vectors.e2e.ts`, a local mock supplies embeddings to the real index. `vector
 
 ## Scripting and imported settings
 
-`tools.e2e.ts` compares registration, direct invocation, closure arguments, variables and provider requests across native, Vite and the preview. It records both a separate tool result and a streamed call saved on a swipe. `media-macros.e2e.ts` checks saved image prefixes and expression labels in scripts and prompts.
+`tools.e2e.ts` compares registration, direct invocation, closure arguments, variables and provider requests across native, Vite and the Svelte interface. It records both a separate tool result and a streamed call saved on a swipe. `media-macros.e2e.ts` checks saved image prefixes and expression labels in scripts and prompts.
 
 `command-parser.json` records quoted and escaped arguments, repeated names, aliases, pipe injection, nested closures, a parent variable change, a break and the location of a parser error. Its test commands only record arguments and update the enclosing scope.
 
-`command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the preview's command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.
+`command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the Svelte command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.
 
-`command-appearance.json` records the theme name, CSS switches, display modes and temporary variables set on the chat and background. The same script runs on the original page, with Vite and in the preview.
+`command-appearance.json` records the theme name, CSS switches, display modes and temporary variables set on the chat and background. The same script runs on the original page, with Vite and in the Svelte interface.
 
-`command-backgrounds.json` records the global name, chat lock, saved variables, generated theme and both complete `/autobg` requests. Native, Vite and the preview use reduced motion so `/bgcol` samples the selected image after a switch.
+`command-backgrounds.json` records the global name, chat lock, saved variables, generated theme and both complete `/autobg` requests. Native, Vite and the Svelte interface use reduced motion so `/bgcol` samples the selected image after a switch.
 
-`command-quick-replies.e2e.ts` checks indexed and named replies, arguments, imported closures, aliases and saved links. `quick-reply-triggers.e2e.ts` compares the variables and complete requests for a user message that changes lore, World Info activation and a three-speaker turn with both a scripted handoff and an empty-message fallback. Both run on the native page, Vite and the preview.
+`command-quick-replies.e2e.ts` checks indexed and named replies, arguments, imported closures, aliases and saved links. `quick-reply-triggers.e2e.ts` compares the variables and complete requests for a user message that changes lore, World Info activation and a three-speaker turn with both a scripted handoff and an empty-message fallback. Both run on the native page, Vite and the Svelte interface.
 
-`command-chat.e2e.ts` runs the same scripts through both old engine builds and the preview composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.
+`command-chat.e2e.ts` runs the same scripts through both old engine builds and the Svelte composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.
 
-`command-navigation.e2e.ts` checks what a script saves in the parent and checkpoint, how a newly bound lorebook and its timed effects behave, and how toggling a built-in affects the next macro. It compares only the two named files because opening the original page can create a separate timestamped chat. `command-dialogs.e2e.ts` records choices, cancellations and loader callbacks. `command-people.e2e.ts` checks card, tag, persona and member changes. `command-connection.e2e.ts` compares profile changes and the full independent streaming request. All four run against native, Vite and `/next`.
+`command-navigation.e2e.ts` checks what a script saves in the parent and checkpoint, how a newly bound lorebook and its timed effects behave, and how toggling a built-in affects the next macro. It compares only the two named files because opening the original page can create a separate timestamped chat. `command-dialogs.e2e.ts` records choices, cancellations and loader callbacks. `command-people.e2e.ts` checks card, tag, persona and member changes. `command-connection.e2e.ts` compares profile changes and the full independent streaming request. All four run against native, Vite and `/`.
 
 `scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
@@ -102,7 +102,7 @@ A separate native case loads the golden user's original Text Completion connecti
 
 ## Updating the snapshots
 
-For an intentional change, update only the affected suite and review the diff before committing. Record changes from the native run only. Run again without `--update-snapshots` to verify both builds against the same files.
+For an intentional change, update only the affected suite and review the diff before committing. Record changes from the native run only. Run again without `--update-snapshots` to verify all three runs against the same files.
 
 ```sh
 npx playwright test prompts.e2e.ts --project=golden --grep native --update-snapshots

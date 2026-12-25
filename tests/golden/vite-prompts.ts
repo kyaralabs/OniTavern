@@ -99,7 +99,7 @@ export async function routeEngine(page: Page) {
 }
 
 /**
- * The current page also exercises the Vite build for actions that /next cannot perform yet.
+ * The old page also exercises the Vite build for actions the Svelte interface cannot perform yet.
  */
 export async function openGoldenAppWithVite(page: Page) {
     const loaded = await routeEngine(page);
@@ -107,7 +107,7 @@ export async function openGoldenAppWithVite(page: Page) {
     expect([...loaded]).toEqual(expect.arrayContaining(entries));
 }
 
-export const scriptHosts = { native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null };
+export const scriptHosts = { native: openGoldenApp, Vite: openGoldenAppWithVite, Svelte: null };
 export const scriptChat = 'Vela - 2025-07-01@09h00m00s';
 
 export async function openScriptChat(page: Page, open: typeof openGoldenApp | null) {

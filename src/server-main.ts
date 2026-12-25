@@ -188,13 +188,19 @@ app.use(checkRequests(pages));
 
 const publicRoot = path.join(serverDirectory, 'public');
 let assets: ReturnType<typeof appAssets>;
-const preview = webAssets(path.join(serverDirectory, 'dist', 'web'));
-app.on('GET', ['/', '/next'], cacheBuster.middleware, (c) => {
-    const isPreview = c.req.path === '/next';
+const web = webAssets(path.join(serverDirectory, 'dist', 'web'));
+
+// Keep bookmarked queries intact. Browsers carry the fragment across the redirect.
+app.on('GET', ['/next', '/next/login', '/next/callback/openrouter'], (c) =>
+    redirect(c, (c.req.path.slice('/next'.length) || '/') + new URL(c.req.url).search),
+);
+
+app.on('GET', ['/', '/old'], cacheBuster.middleware, (c) => {
+    const old = c.req.path === '/old';
     if (shouldRedirectToLogin(c.env.incoming)) {
-        return redirect(c, (isPreview ? '/next/login' : '/login') + new URL(c.req.url).search);
+        return redirect(c, (old ? '/old/login' : '/login') + new URL(c.req.url).search);
     }
-    return isPreview ? preview.index(c) : assets.index(c);
+    return old ? assets.index(c) : web.index(c);
 });
 
 // Decode before method selection, as a malformed callback used to fail even on POST.
@@ -211,18 +217,18 @@ function callback(c: Context, home: string, source?: string) {
     return redirect(c, home + '?' + search, 307);
 }
 app.get('/callback/:source?', (c) => callback(c, '/', c.get('source')));
-app.get('/next/callback/openrouter', (c) => callback(c, '/next', 'openrouter'));
+app.get('/old/callback/openrouter', (c) => callback(c, '/old', 'openrouter'));
 
 // Host login page
-app.on('GET', ['/login', '/next/login'], loginPageMiddleware, (c) =>
-    c.req.path === '/next/login' ? preview.index(c) : assets.login(c),
+app.on('GET', ['/login', '/old/login'], loginPageMiddleware, (c) =>
+    c.req.path === '/old/login' ? assets.login(c) : web.index(c),
 );
 
 // Keep unversioned static URLs available, including the bundled libraries.
 app.get('/index.html', (c) => assets.index(c));
 app.get('/login.html', (c) => assets.login(c));
 app.get('/lib.js', (c) => assets.lib(c));
-app.get('/_app/ui/*', (c) => preview.asset(c));
+app.get('/_app/ui/*', (c) => web.asset(c));
 app.get('/_app/*', (c) => assets.asset(c));
 app.use(userCssMiddleware);
 app.use(nodeMiddleware(serveStatic(publicRoot)));

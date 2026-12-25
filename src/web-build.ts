@@ -37,7 +37,7 @@ export function needsWebBuild() {
 }
 
 export default function buildWeb() {
-    console.log('Building the interface for /next...');
+    console.log('Building the web interface...');
     const source = fingerprint(inputs);
     fs.mkdirSync('dist', { recursive: true });
     const staging = fs.mkdtempSync('dist/.web-');

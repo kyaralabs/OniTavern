@@ -20,7 +20,7 @@ const NOT_RESTORED = new Set(['backgrounds']);
 /** Where the workers' data roots go. */
 const E2E_ROOT = path.join(CACHE_ROOT, 'e2e');
 
-// The installed fixture has these sections, including fields that the preview does not edit.
+// The installed fixture has these sections, including fields that the Svelte interface does not edit.
 type InstalledSettings = import('../../shared/contracts/settings.ts').Settings & {
     oai_settings: Record<string, unknown>;
     power_user: Record<string, unknown>;
@@ -150,7 +150,7 @@ export function ignoreSettingsSaves(page: Page) {
 }
 
 export async function openApp(page: Page) {
-    await page.goto('/');
+    await page.goto('/old');
     await waitForApp(page);
 }
 

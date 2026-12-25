@@ -15,7 +15,7 @@ import { test, expect, ignoreSettingsSaves, type WorkerServer } from '../util/e2
 import { readChats } from '../journeys/journey-utils.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
-import { openGoldenAppWithVite } from './vite-prompts.ts';
+import { openGoldenAppWithVite, scriptHosts } from './vite-prompts.ts';
 import {
     chooseReplyAction,
     editPreviewMessage,
@@ -241,7 +241,7 @@ async function generate(page: Page, mock: MockServer, scenario: Scenario) {
 async function generatePreview(page: Page, server: WorkerServer, scenario: Scenario) {
     assert(scenario.preview);
     if (scenario.images) {
-        // Give Vela's saved greeting the same list that attachImages adds in the current interface.
+        // Give Vela's saved greeting the same list that attachImages adds in the old interface.
         const [{ file, header, messages }] = readChats(server, 'Vela');
         const media = scenario.images.map((url) => ({ type: 'image', url }));
         Object.assign(messages[0].extra, { media_display: 'list', media });
@@ -283,7 +283,7 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
     });
 }
 
-test.describe('prompt snapshots (/next)', () => {
+test.describe('prompt snapshots (Svelte)', () => {
     for (const scenario of scenarios) {
         if (!scenario.preview) continue;
 
@@ -296,7 +296,7 @@ test.describe('prompt snapshots (/next)', () => {
     }
 });
 
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
+for (const [mode, open] of Object.entries(scriptHosts)) {
     const openVela = open
         ? async (page: Page) => {
               await ignoreSettingsSaves(page);
@@ -335,7 +335,7 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
             Object.assign(s.accountStorage, { ['Proxy_SkipConfirm_' + getStringHash(mock.url)]: 'true' });
             Object.assign(s.extension_settings, { connectionManager: { profiles: [profile] } });
         });
-        // The current page checks the new source before applying the profile's proxy.
+        // The old page checks the new source before applying the profile's proxy.
         await page.route('**/api/backends/chat-completions/status', (route) => route.fulfill({ json: { data: [] } }));
         await page.route('**/api/backends/chat-completions/generate', (route) =>
             route.request().postDataJSON().reverse_proxy === mock.url ? route.continue() : route.abort(),
@@ -368,7 +368,7 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
     });
 }
 
-test('Prompt Manager restores the recorded order and inspects a marker without sending (/next)', async ({
+test('Prompt Manager restores the recorded order and inspects a marker without sending (Svelte)', async ({
     page,
     server,
     mock,
@@ -413,7 +413,7 @@ test('Prompt Manager restores the recorded order and inspects a marker without s
     await expectPreviewPrompt(page, mock, scenario);
 });
 
-test('a chat lock overrides the default persona after restoring a profile, switching and reloading (/next)', async ({
+test('a chat lock overrides the default persona after restoring a profile, switching and reloading (Svelte)', async ({
     page,
     server,
     mock,

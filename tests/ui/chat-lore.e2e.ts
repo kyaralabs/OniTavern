@@ -21,7 +21,7 @@ test('a chat lorebook survives a save retry and applies to the next turn only in
     fs.writeFileSync(file, original);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#chat?file=Voyage&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Voyage&avatar=default_Seraphina.png');
     const composer = page.getByRole('textbox', { name: 'Message' });
     const options = page.getByRole('button', { name: 'Chat options' });
     const book = page.getByLabel('Chat lorebook');
@@ -63,7 +63,7 @@ test('linking and unlinking a group lorebook keeps a headerless history and patc
     const rows = Array.from({ length: 32 }, (_, i) => JSON.stringify({ name: 'Bram', mes: 'Day ' + i }));
     fs.writeFileSync(file, rows.join('\n'));
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#chat?file=' + id + '&group=' + group.id);
+    await page.goto('/#chat?file=' + id + '&group=' + group.id);
     const options = page.getByRole('button', { name: 'Chat options' });
     const book = page.getByLabel('Chat lorebook');
     await options.click();

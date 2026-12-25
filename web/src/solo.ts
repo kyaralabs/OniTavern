@@ -22,7 +22,7 @@ function list(value: unknown): unknown[] {
 }
 
 function notSupported(feature: string): never {
-    throw new Error('Use the current interface for ' + feature + '.');
+    throw new Error('Use the old interface for ' + feature + '.');
 }
 
 // A preset stores the user's choices before model-specific limits and
@@ -43,7 +43,7 @@ export const promptOrderId = 100001;
 
 export function completionSettings(saved: Settings, data: ProviderModel[] | null) {
     const settings = writingSettings(saved);
-    // The current page clamps the sliders when a model is applied. Before a live
+    // The old page clamps the sliders when a model is applied. Before a live
     // list arrives, keep the configured context for models with provisional limits.
     const provider = settings.chat_completion_source;
     const id = selectedModel(settings);

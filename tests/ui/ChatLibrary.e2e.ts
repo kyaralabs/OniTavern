@@ -5,7 +5,7 @@ import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.t
 
 test('a phone can start its first chat and keep it when starting another', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'Seraphina', exact: true }).click();
     const greeting = page.getByRole('article').locator('em').first();
@@ -24,7 +24,7 @@ test('a phone can start its first chat and keep it when starting another', async
 
 test('a failed lorebook read keeps the draft until a retry sends Seraphina’s lore', async ({ page, server, mock }) => {
     connectToMock(server, mock);
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'Seraphina', exact: true }).click();
     const composer = page.getByRole('textbox', { name: 'Message' });
@@ -65,7 +65,7 @@ test('search, rename, export and delete act on the selected file and preserve th
     const sailor = path.join(server.userDir, 'chats', 'sailor');
     fs.mkdirSync(sailor);
     fs.writeFileSync(path.join(sailor, 'Shore leave.jsonl'), other);
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('link', { name: /Other/ }).click();
     const chats = page.getByRole('button', { name: 'Chats', exact: true });
     const drawer = page.getByRole('dialog', { name: 'Chats', exact: true });
@@ -135,7 +135,7 @@ test('a checkpoint and a branch keep the selected swipe and leave later messages
     server,
 }) => {
     seedCrossing(server.userDir);
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('link', { name: /Crossing/ }).click();
     const messages = page.getByRole('article');
     const middle = messages.nth(1);
@@ -188,7 +188,7 @@ test('restoring a backup opens an independent chat and leaves both source files 
     const saved = [branchHeader, archived, answer].map((row) => JSON.stringify(row)).join('\r\n');
     fs.mkdirSync(path.dirname(backup), { recursive: true });
     fs.writeFileSync(backup, saved);
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('link', { name: /Crossing/ }).click();
     await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await page.getByRole('button', { name: 'Chat options' }).click();

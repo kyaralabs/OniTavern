@@ -64,7 +64,7 @@ for (const [mode, open] of Object.entries(scriptHosts)) {
     });
 }
 
-test('saving script results can retry without repeating a command at /next', async ({ page, server, mock }) => {
+test('saving script results can retry without repeating a command in Svelte', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
     await openPreviewChat(page, title);
     const input = page.getByRole('textbox', { name: 'Message', exact: true });

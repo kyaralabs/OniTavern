@@ -78,7 +78,7 @@
         }
         await api('POST /api/users/login', { body: { handle, password } });
         const url = new SvelteURL(location.href);
-        url.pathname = '/next';
+        url.pathname = '/';
         if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
         location.replace(url);
     }

@@ -4,7 +4,7 @@ import { prepareGoldenPage } from './golden-utils.ts';
 
 async function openPreview(page: Page, preset?: string) {
     await prepareGoldenPage(page);
-    await page.goto(preset ? '/next#connections' : '/next');
+    await page.goto(preset ? '/#connections' : '/');
     if (!preset) return;
 
     const ai = page.getByRole('dialog', { name: 'AI' });

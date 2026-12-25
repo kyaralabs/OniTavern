@@ -15,7 +15,7 @@ async function open(page: Page, server: WorkerServer, count: number) {
     }));
     const header = { chat_metadata: { integrity: 'journey' } };
     writeFileSync(join(dir, 'Journey.jsonl'), [header, ...rows].map((row) => JSON.stringify(row)).join('\n'));
-    await page.goto('/next#chat?file=Journey&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Journey&avatar=default_Seraphina.png');
     await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
     return () => readChats(server, SERAPHINA.chatFolder)[0].messages;
 }

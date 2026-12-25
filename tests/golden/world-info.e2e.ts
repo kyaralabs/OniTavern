@@ -4,11 +4,11 @@ import type { Page } from '@playwright/test';
 import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
 import { readChats } from '../journeys/journey-utils.ts';
 import { restoreGoldenData } from './golden-utils.ts';
-import { openChat, openGoldenApp, readWorldInfoScans, sendMessage, waitForGeneration } from './legacy-actions.js';
-import { openGoldenAppWithVite } from './vite-prompts.ts';
+import { openChat, readWorldInfoScans, sendMessage, waitForGeneration } from './legacy-actions.js';
+import { scriptHosts } from './vite-prompts.ts';
 import { openNewPreviewChat, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
+for (const [mode, open] of Object.entries(scriptHosts)) {
     test.describe(`World Info (${mode})`, () => {
         if (open) test.beforeEach(async ({ page }) => ignoreSettingsSaves(page));
 

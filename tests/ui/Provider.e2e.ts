@@ -13,7 +13,7 @@ test('a named proxy is confirmed once, then used for both model discovery and a 
         s.oai_settings.openrouter_model = 'vendor/other';
         s.power_user.auto_connect = false;
     });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByRole('button', { name: 'Provider OpenRouter' }).click();
     await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
     await page.getByText('Advanced', { exact: true }).click();
@@ -79,7 +79,7 @@ test('changing keys takes effect immediately without saving the provider draft',
         s.power_user.auto_connect = false;
         s.oai_settings.chat_completion_source = 'openrouter';
     });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByRole('button', { name: 'Provider OpenRouter' }).click();
     await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
     await page.getByRole('button', { name: 'API keys Personal' }).click();
@@ -122,7 +122,7 @@ test('a stale model is only replaced after saving the suggested live choice', as
     await page.route('**/api/backends/chat-completions/status', (r) =>
         r.fulfill({ json: { data: [{ id: 'fast' }, { id: 'small' }] } }),
     );
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByRole('button', { name: /Connection Groq/ }).click();
     await page.getByRole('button', { name: 'Check connection' }).click();
     await expect(page.getByRole('button', { name: 'Model fast' })).toBeVisible();
@@ -156,7 +156,7 @@ test('changing Azure deployments forgets the old model and waits for an explicit
         checks.push(route.request().postDataJSON());
         await route.fulfill({ json: { data: [{ id: 'o3' }] } });
     });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByRole('button', { name: /Connection Azure/ }).click();
     await page.getByLabel('Deployment name').fill('new');
     await page.getByLabel('API version').fill('2024-10-21');
@@ -194,7 +194,7 @@ test('routing order and extra parameters stay with their provider', async ({ pag
         });
     });
     await page.route('**/api/openrouter/models/providers', (route) => route.fulfill({ json: ['New'] }));
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByText('Advanced', { exact: true }).click();
     await page.getByRole('button', { name: 'Check providers' }).click();
     await expect(page.getByText('Unavailable', { exact: true })).toBeVisible();

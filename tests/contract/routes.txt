@@ -17,9 +17,12 @@ GET /index.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequ
 GET /lib.js csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 GET /login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 GET /login.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
-GET /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+GET /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 GET /next/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
-GET /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
+GET /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+GET /old csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+GET /old/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+GET /old/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 GET /thumbnail/ csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 GET /version csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 HEAD / csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
@@ -34,9 +37,12 @@ HEAD /index.html csrfSynchronisedProtection jsonParser urlencodedParser checkReq
 HEAD /lib.js csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 HEAD /login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 HEAD /login.html csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
-HEAD /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+HEAD /next csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
 HEAD /next/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
-HEAD /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
+HEAD /next/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+HEAD /old csrfSynchronisedProtection jsonParser urlencodedParser checkRequest bound #middleware
+HEAD /old/callback/openrouter csrfSynchronisedProtection jsonParser urlencodedParser checkRequest
+HEAD /old/login csrfSynchronisedProtection jsonParser urlencodedParser checkRequest loginPageMiddleware
 HEAD /thumbnail/ csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 HEAD /version csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest
 POST /api/anthropic/caption-image csrfSynchronisedProtection jsonParser urlencodedParser checkRequest userCssMiddleware serveStatic requireLoginMiddleware multerMiddleware checkRequest

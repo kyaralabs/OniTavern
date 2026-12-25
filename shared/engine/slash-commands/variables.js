@@ -293,7 +293,7 @@ export function createVariableCommands({ variables, parse, execute, list, wait }
             const command = body(counted ? parts.slice(1) : parts);
             let result;
             for (let i = 0; i < iterations; i++) {
-                // Let the preview process Pause and Stop even with guard=off and a synchronous body.
+                // Let the web interface process Pause and Stop even with guard=off and a synchronous body.
                 if (wait && i && i % MAX_LOOPS === 0) {
                     await wait(0);
                     if (args._abortController?.signal.aborted) break;

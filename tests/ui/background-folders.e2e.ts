@@ -2,7 +2,7 @@ import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('background folders share images, keep a chosen cover and preserve mixed assignments', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     const open = page.getByRole('button', { name: 'Background', exact: true });
     const gallery = page.getByRole('dialog', { name: 'Background', exact: true });
     const folders = gallery.getByRole('group', { name: 'Background folders' });
@@ -73,7 +73,7 @@ test('background folders share images, keep a chosen cover and preserve mixed as
 });
 
 test('a folder created before an assignment fails is available for retry', async ({ page }) => {
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     await page.getByRole('button', { name: 'Background', exact: true }).click();
     const gallery = page.getByRole('dialog', { name: 'Background', exact: true });
     const button = (name: string) => gallery.getByRole('button', { name, exact: true });

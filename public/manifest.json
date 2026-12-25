@@ -1,7 +1,8 @@
 {
     "name": "SillyTavern",
     "short_name": "SillyTavern",
-    "start_url": "/",
+    "id": "/",
+    "start_url": "/old",
     "display": "standalone",
     "theme_color": "#202124",
     "background_color": "#202124",

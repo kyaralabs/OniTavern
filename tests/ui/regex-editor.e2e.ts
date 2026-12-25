@@ -15,7 +15,7 @@ test('a tested display script moves to the card and runs only after consent', as
     const history = '{"chat_metadata":{"integrity":"original"}}\n{"name":"Seraphina","mes":"Welcome!"}';
     fs.writeFileSync(file, history);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#settings?file=Pier&avatar=' + avatar);
+    await page.goto('/#settings?file=Pier&avatar=' + avatar);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.getByRole('button', { name: /Regex Find/ }).click();
     await button('New script').click();
@@ -42,7 +42,7 @@ test('a tested display script moves to the card and runs only after consent', as
     expect(fs.readFileSync(file, 'utf8')).toBe(history);
 
     // Failing to save the destination must leave the only copy on the card.
-    await page.goto('/next#settings?file=Pier&avatar=' + avatar);
+    await page.goto('/#settings?file=Pier&avatar=' + avatar);
     await page.getByRole('button', { name: /Regex Find/ }).click();
     await button('Character').click();
     await button('Select').click();

@@ -18,7 +18,7 @@ test('a chat can have its own reply buttons, draft insertion and hidden triggers
         '{"chat_metadata":{"integrity":"original"}}\n{"name":"Seraphina","mes":"Welcome!"}',
     );
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#settings?file=Pier&avatar=' + SERAPHINA.chatFolder + '.png');
+    await page.goto('/#settings?file=Pier&avatar=' + SERAPHINA.chatFolder + '.png');
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.getByRole('button', { name: /Quick Replies Reuse/ }).click();
     await page.getByLabel('Enable Quick Replies').check();
@@ -83,7 +83,7 @@ test('a button can chain a linked reply with the parent label', async ({ page, s
         ],
     };
     writeFileSync(join(server.userDir, 'QuickReplies', 'Actions.json'), JSON.stringify(set));
-    await page.goto('/next#chat?file=Temporary+chat&avatar=');
+    await page.goto('/#chat?file=Temporary+chat&avatar=');
     await page.getByRole('button', { name: 'More for Wind' }).click();
     await page.getByRole('button', { name: 'Forecast' }).click();
     await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('Wind from north');

@@ -259,7 +259,7 @@ export function init() {
     function updateLink() {
         const file = getCurrentChatId();
         const avatar = !selected_group && characters[this_chid]?.avatar;
-        link.href = '/next#settings' + (file && avatar ? '?' + new URLSearchParams({ file, avatar }) : '');
+        link.href = '/#settings' + (file && avatar ? '?' + new URLSearchParams({ file, avatar }) : '');
     }
     updateLink();
     document.getElementById('regex_container').append(link);

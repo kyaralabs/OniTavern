@@ -10,7 +10,7 @@ for (const [mode, open] of Object.entries(scriptHosts)) {
             async ({ preview, title }) => {
                 const root = preview ? '/shared/engine/' : '#shared/';
                 if (preview) {
-                    // Use the preview's own macro host in the test build.
+                    // Use the Svelte interface's own macro host in the test build.
                     const { beginMacros }: typeof import('../../web/src/chat-macros.ts') = await import(
                         root + 'preview/chat-macros.js'
                     );

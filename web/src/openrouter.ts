@@ -11,12 +11,12 @@ function base64url(bytes: Uint8Array | number[]) {
 }
 
 export async function authorizeOpenRouter() {
-    // Use the same library as the current page. SubtleCrypto is unavailable on LAN HTTP origins.
+    // Use the same library as the old page. SubtleCrypto is unavailable on LAN HTTP origins.
     const { sha256 } = await import('js-sha256');
     const { handle } = await api('GET /api/users/me', {});
     const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
     const url = new URL('https://openrouter.ai/auth');
-    url.searchParams.set('callback_url', new URL('/next/callback/openrouter', location.origin).href);
+    url.searchParams.set('callback_url', new URL('/callback/openrouter', location.origin).href);
     url.searchParams.set('code_challenge', base64url(sha256.array(verifier)));
     url.searchParams.set('code_challenge_method', 'S256');
     sessionStorage.setItem(signIn, JSON.stringify({ verifier, handle, hash: location.hash }));

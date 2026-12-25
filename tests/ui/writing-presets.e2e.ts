@@ -42,7 +42,7 @@ test('a writing preset can keep the connection and survive file edits without lo
                 },
             });
 
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await manager.click();
     await ai.getByRole('combobox', { name: 'Writing preset' }).selectOption({ label: 'Harbour' });
     await ai.getByLabel('Use the connection saved in the preset').uncheck();
@@ -81,7 +81,7 @@ test('a writing preset can keep the connection and survive file edits without lo
 
 test('a reasoning template keeps validated custom stop strings across reload', async ({ page, server, mock }) => {
     connectToMock(server, mock);
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     const ai = page.getByRole('dialog', { name: 'AI' });
     const advanced = ai.getByText('Advanced', { exact: true });
     await advanced.click();
@@ -122,7 +122,7 @@ test('a reasoning template keeps validated custom stop strings across reload', a
 
 test('a shared preset omits connection fields without changing the imported file', async ({ page, server, mock }) => {
     connectToMock(server, mock);
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     const ai = page.getByRole('dialog', { name: 'AI' });
     await ai.getByRole('button', { name: /^Writing preset / }).click();
     const writing = { temperature: '0.45', n: '2', openai_max_tokens: '713', extensions: { extra: 'kept' } };

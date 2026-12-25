@@ -9,16 +9,16 @@ A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/Si
 > [!NOTE]
 > OniTavern is a work in progress for now. It works today, but expect changes: more legacy features will be removed over time. It is based on SillyTavern 1.19.1 with selected fixes, data formats and provider updates through 1.20.1. Check the incompatibilities below before you switch from SillyTavern.
 >
-> A new interface is being built and will replace the current one. You can test it at `/next`, for example <http://localhost:8000/next>. It uses the same data as the current interface at `/`, and it does not cover every feature yet. The launchers, the release ZIP and Docker include it. If you start a source checkout with `npm start`, run `npm run build:web` first.
+> The new interface is now the default at `/` (usually <http://localhost:8000/>). Until the old interface is removed, you can still open it at `/old` for features such as account administration, image generation and voice. Both interfaces use the same chats, characters and settings. Bookmarks to `/next` redirect to the new address.
 
 ## Requirements
 
 - [Node.js](https://nodejs.org/) 26.13.0 or newer, which includes npm. Bun and Deno are not supported.
 - [Git](https://git-scm.com/), optional, to update with `git pull` (see `Update-Instructions.txt`).
 
-Then run `./start.sh` on Linux or macOS, or `Start.bat` on Windows. The current interface opens at `/`. From a source checkout, the launcher also installs the build tools and builds the preview at `/next` on first start. The release ZIP and Docker image include the preview prebuilt.
+Run `./start.sh` on Linux or macOS, or `Start.bat` on Windows. From a source checkout, the launcher installs the build tools and builds the interface on first start and when it changes. If you use `npm start` directly, run `npm ci` and `npm run build:web` first. The release ZIP and Docker image include the built interface.
 
-With Docker you need neither: run `docker compose up` in the `docker` folder.
+With Docker you can skip installing Node.js and Git. Run `docker compose up` in the `docker` folder.
 
 Hosting on Android, including through Termux, is not supported. Run OniTavern on a computer or server, and reach it from your phone's browser.
 
@@ -27,7 +27,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
 - AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
 - The disabled CometAPI chat source is gone. Old connections stay offline until you choose another source. Saved keys and models are kept.
-- Image Generation supports Automatic1111 / Forge, SD.Next, standard ComfyUI, OpenAI, Google, OpenRouter and NanoGPT. Video generation is gone. Saved images and videos still display.
+- Image Generation at `/old` supports Automatic1111 / Forge, SD.Next, standard ComfyUI, OpenAI, Google, OpenRouter and NanoGPT. Video generation is gone. Saved images and videos still display.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.
 - Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
@@ -37,13 +37,13 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Data Maid (Clean-Up) and lifetime statistics are gone for now. Existing files stay in place. Message timers and token estimates still work.
 - The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.
 - MovingUI and saved panel layouts are gone. Panels and the character sprite use the default layout.
-- The preview at `/next` loads saved themes and custom CSS. Some selectors have changed. Open `/next?no-css#settings` to edit styles without applying them.
+- The new interface loads saved themes and custom CSS. Some selectors have changed. Open `/?no-css#settings` to edit styles without applying them.
 - The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
 - The deprecated `/qrset` slash command is gone.
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.
 - Reverse proxies must forward the HTML pages and `/_app/*` to the server for browser caching across updates.
 - The Docker Compose service and container are named `onitavern`, and the image is built from this repository.
-- The global `sillytavern` command is gone. Run `npm start` from a clone or use Docker.
+- The global `sillytavern` command is gone. Use the launcher from a clone or run with Docker.
 - Node.js 26.13.0 or newer is required, and the Bun and Deno start scripts are gone.
 - The Electron desktop wrapper is gone.
 - Hosting on Android, including through Termux, is not supported.
@@ -56,7 +56,7 @@ See [the full list](.github/INCOMPATIBILITIES.md) for every removed slash comman
 
 ## Extensions and server plugins
 
-OniTavern does not support SillyTavern extensions or server plugins, and does not load them. It has no extension installer, and ignores the `plugins` folder and the extension folders of SillyTavern. The extensions that come with OniTavern, such as Image Generation, TTS and Vector Storage, are part of the app and keep working.
+OniTavern does not support SillyTavern extensions or server plugins, and does not load them. It has no extension installer, and ignores the `plugins` folder and the extension folders of SillyTavern. For built-in features such as Image Generation, TTS and the Vector Storage settings, open `/old`. The new interface uses your saved Vector Storage settings.
 
 ## SillyTavern resources
 

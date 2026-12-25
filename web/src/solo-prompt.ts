@@ -32,7 +32,7 @@ function onError(error: unknown): never {
     throw error;
 }
 function unsupportedMedia(): never {
-    throw new Error('Use the current interface for audio or video.');
+    throw new Error('Use the old interface for audio or video.');
 }
 
 function stoppingStrings(power: Solo['power'], additional?: string[]) {
@@ -44,7 +44,7 @@ function stoppingStrings(power: Solo['power'], additional?: string[]) {
                 .filter((s) => typeof s === 'string' && s.length)
                 .map((s: string) => (power.custom_stopping_strings_macro === false ? s : substituteParams(s)));
     } catch {
-        /* The current interface ignores invalid stop lists. */
+        /* The old interface ignores invalid stop lists. */
     }
     return additional ? [...stops, ...new Set(additional)] : stops;
 }

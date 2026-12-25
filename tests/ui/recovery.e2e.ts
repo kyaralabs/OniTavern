@@ -13,7 +13,8 @@ test('discreet sign-in can cancel recovery and sign in with a new password on a 
         const file = path.join(dataRoot, 'default-user', 'settings.json');
         fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), firstRun: false }));
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(server.url + '/next?noauto=true');
+        await page.goto(server.url + '/next/login?noauto=true');
+        await expect(page).toHaveURL(server.url + '/login?noauto=true');
         const handle = page.getByLabel('User handle');
         const forgot = page.getByRole('button', { name: 'Forgot password?' });
         const code = page.getByLabel('Recovery code');
@@ -34,7 +35,7 @@ test('discreet sign-in can cancel recovery and sign in with a new password on a 
         const login = page.waitForResponse('**/api/users/login');
         await password.press('Enter');
         expect((await login).ok()).toBe(true);
-        await expect(page).toHaveURL(server.url + '/next');
+        await expect(page).toHaveURL(server.url + '/');
     } finally {
         await server.stop();
         fs.rmSync(dataRoot, { recursive: true, force: true });

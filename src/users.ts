@@ -820,7 +820,7 @@ export async function setUserDataMiddleware(c: Context, next: Next) {
     };
 
     // Both interfaces extend the session on a page load, never on HEAD or an asset request.
-    if (request.method === 'GET' && (c.req.path === '/' || c.req.path === '/next')) {
+    if (request.method === 'GET' && (c.req.path === '/' || c.req.path === '/old')) {
         request.session.touch = Date.now();
     }
 
@@ -837,7 +837,7 @@ export async function loginPageMiddleware(c: Context, next: Next) {
     function home() {
         const url = new URL(c.req.url);
         if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
-        return redirect(c, (c.req.path === '/next/login' ? '/next' : '/') + url.search);
+        return redirect(c, (c.req.path === '/old/login' ? '/old' : '/') + url.search);
     }
 
     if (!ENABLE_ACCOUNTS) {

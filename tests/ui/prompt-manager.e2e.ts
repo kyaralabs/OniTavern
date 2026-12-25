@@ -34,7 +34,7 @@ test('Prompt Manager stages legacy edits and replaces only the active order on i
     const read = (): unknown => JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
     const original = read();
     await page.setViewportSize({ width: 320, height: 680 });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     const ai = page.getByRole('dialog', { name: 'AI' });
     const button = (name: string) => ai.getByRole('button', { name, exact: true });
     await ai.getByText('Advanced', { exact: true }).click();

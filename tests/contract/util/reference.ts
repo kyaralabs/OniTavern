@@ -31,6 +31,7 @@ export default function prepareReference() {
     for (const file of [
         'public/index.html',
         'public/login.html',
+        'public/manifest.json',
         'public/lib.js',
         'public/script.js',
         'public/locales/fr-fr.json',

@@ -92,7 +92,7 @@
                 if (chat?.metadata) locked = string(chat.metadata.persona);
                 data = library(baseline);
             } catch {
-                error = 'Could not load personas. Reopen this panel or check the current interface.';
+                error = 'Could not load personas. Reopen this panel or check the old interface.';
             }
         }
         void open();

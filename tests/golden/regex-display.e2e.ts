@@ -6,7 +6,7 @@ import expected from './__snapshots__/regex-behavior.json' with { type: 'json' }
 import { restoreGoldenData } from './golden-utils.ts';
 import { editPreviewMessage, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-test('regex display depth and edits (/next)', async ({ page, server, mock }) => {
+test('regex display depth and edits (Svelte)', async ({ page, server, mock }) => {
     const global = {
         ...golden.extension_settings.regex[0],
         id: 'global',

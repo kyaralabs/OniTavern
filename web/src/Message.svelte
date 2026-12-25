@@ -3,6 +3,7 @@
     import Brain from '@lucide/svelte/icons/brain';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import { on } from 'svelte/events';
+    import { systemAvatar } from '#shared/slash-commands/messages.js';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import { chatDate, messagePortrait, type ChatRows, type Target } from './chat.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
@@ -15,6 +16,7 @@
     import MessageAttachments from './MessageAttachments.svelte';
     import MessageActions from './MessageActions.svelte';
     import Portrait from './Portrait.svelte';
+    import mark from './oni.svg';
 
     let {
         raw,
@@ -67,7 +69,8 @@
     const duration = $derived(row?.extra?.reasoning_duration);
     const thoughts = $derived(typeof reasoning === 'string' && reasoning.trim() ? reasoning : '');
     const options = $derived(fields(power?.reasoning));
-    const name = $derived(row?.name || (row?.is_user ? 'You' : 'System'));
+    const name = $derived(system ? 'System' : row?.name || (row?.is_user ? 'You' : 'System'));
+    const systemIcon = $derived(system && (!row?.force_avatar || row.force_avatar === systemAvatar));
     let actions = $state<MessageActions>();
 
     export function edit() {
@@ -107,7 +110,7 @@
 <article class={['mes chat-message', row?.is_user && 'user-message', hideAvatar && 'no-avatar']}>
     {#if !hideAvatar}
         <Portrait
-            src={row && messagePortrait(row, target, connection.userAvatar)}
+            src={systemIcon ? mark : row && messagePortrait(row, target, connection.userAvatar)}
             {name}
             size="size-[34px] sm:size-[46px]"
         />

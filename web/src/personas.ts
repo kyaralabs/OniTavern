@@ -63,7 +63,7 @@ export function bindPersona(data: PersonaData, id: string, link: Link, enabled: 
 export function personaSettings(base: Settings, data: PersonaData, active?: string): Settings {
     const power = { ...base.power_user, ...data };
     if (!active) return { ...base, power_user: power };
-    // A standalone image changes only the picture, as on the current page.
+    // A standalone image changes only the picture, as on the old page.
     if (!data.personas[active]) return { ...base, user_avatar: active, power_user: power };
     const profile = data.persona_descriptions[active];
     return {

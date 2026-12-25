@@ -7,9 +7,9 @@ import './app.css';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Missing app container');
-const login = /^\/next\/login\/?$/i.test(location.pathname);
+const login = /^\/login\/?$/i.test(location.pathname);
 async function start(target: HTMLElement) {
-    // An OpenRouter callback can arrive while signed out. Finish it only after returning to /next.
+    // An OpenRouter callback can arrive while signed out. Finish it only after sign-in.
     if (login) {
         mount(Login, { target });
         return;
@@ -50,7 +50,7 @@ window.addEventListener('vite:preloadError', (event) => {
     offerReload('preload-error', 'Part of the interface could not load.');
 });
 
-// Restoring a page from the back/forward cache skips the session check on GET /next.
+// Restoring a page from the back/forward cache skips the session check on GET /.
 window.addEventListener('pageshow', async (event) => {
     if (login || !event.persisted) return;
     try {

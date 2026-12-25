@@ -47,7 +47,7 @@ jobs:
           cp dist/web/.build before
           echo 'throw new Error("broken build")' >> web/vite.config.ts
           node --import ./src/install-dependencies.ts -e '0' > failed.log 2>&1
-          grep -q 'Could not build /next' failed.log
+          grep -q 'Could not build the web interface' failed.log
           cmp before dist/web/.build
           git restore web/vite.config.ts
           echo '<!-- launcher test -->' >> web/index.html

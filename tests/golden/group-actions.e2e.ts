@@ -5,7 +5,7 @@ import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData } from './golden-utils.ts';
 import { chooseReplyAction, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-test('a phone creates a manual group, chooses a speaker and reopens its renamed chat (/next)', async ({
+test('a phone creates a manual group, chooses a speaker and reopens its renamed chat (Svelte)', async ({
     page,
     server,
     mock,
@@ -15,7 +15,7 @@ test('a phone creates a manual group, chooses a speaker and reopens its renamed 
         settings.oai_settings.send_if_empty = '';
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await button('Choose a character').click();
     await button('Groups').click();
@@ -62,7 +62,7 @@ test('a phone creates a manual group, chooses a speaker and reopens its renamed 
     expect(mock.generations).toHaveLength(1);
 });
 
-test('each group reply is saved before the next, and regeneration replaces only that round (/next)', async ({
+test('each group reply is saved before the next, and regeneration replaces only that round (Svelte)', async ({
     page,
     server,
     mock,

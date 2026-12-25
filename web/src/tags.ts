@@ -4,7 +4,7 @@ import { newIntegrity as newId } from './chat.ts';
 export type Tag = TagData['tags'][number];
 export type TagView = 'filter' | 'manage' | { avatar: string; name: string };
 const names = new Intl.Collator('en', { sensitivity: 'base' });
-// Match existing tag names the same way as the current interface.
+// Match existing tag names the same way as the old interface.
 export function tagName(name: string) {
     return name
         .trim()

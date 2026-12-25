@@ -9,7 +9,7 @@ test('a refused Data Bank update keeps the disabled file until the replacement i
     mock,
 }) => {
     connectToMock(server, mock);
-    await page.goto('/next#chat?file=Temporary+chat&avatar=');
+    await page.goto('/#chat?file=Temporary+chat&avatar=');
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     const run = page.getByRole('button', { name: 'Run command' });
     const idle = page.getByRole('button', { name: 'Send', exact: true });
@@ -66,7 +66,7 @@ test('retrying a chat save finishes a disabled Data Bank replacement without upl
     });
     const settings = () => JSON.parse(readFileSync(join(server.userDir, 'settings.json'), 'utf8'));
     const chat = () => readChats(server, SERAPHINA.chatFolder)[0].header;
-    await page.goto('/next#chat?file=Notes&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Notes&avatar=default_Seraphina.png');
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     await composer.fill('/db-update url=' + url + ' New text');
     await page.route('**/api/chats/save', (route) => route.fulfill({ status: 503 }), { times: 1 });
@@ -100,7 +100,7 @@ test('changing a vector threshold preserves the omitted model and unknown fields
     server.changeSettings(({ extension_settings }) => {
         extension_settings.vectors = original;
     });
-    await page.goto('/next#chat?file=Temporary+chat&avatar=');
+    await page.goto('/#chat?file=Temporary+chat&avatar=');
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill('/vector-threshold 0.6');
     await page.getByRole('button', { name: 'Run command' }).click();
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();

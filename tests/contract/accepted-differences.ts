@@ -151,11 +151,25 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         },
     },
     {
+        reason: 'The old page and its login redirect to each other under /old.',
+        routes: /^GET \/old(\/login)?$/,
+        settle(reference) {
+            const location = reference.headers?.location?.[0];
+            if (reference.status !== 302 || !reference.headers || (location !== '/' && location !== '/login')) return;
+            const target = location === '/' ? '/old' : '/old/login';
+            const text = 'Found. Redirecting to ' + target;
+            expect(reference.body?.text).toBe('Found. Redirecting to ' + location);
+            reference.headers.location = [target];
+            reference.headers['content-length'] = [String(Buffer.byteLength(text))];
+            reference.body = { text };
+        },
+    },
+    {
         reason: 'The app and login HTML now name a single immutable set of assets. A file date cannot detect a change to an imported module, so only the page ETag can yield 304.',
-        routes: /^(GET|HEAD) \/(index\.html|login(?:\.html)?)?$/i,
+        routes: /^(GET|HEAD) \/(old(?:\/login)?|index\.html|login\.html)$/i,
         settle(reference: Description<unknown, string>, candidate, request) {
             const headers = reference.headers;
-            const name = request.path.startsWith('/login') ? 'login.html' : 'index.html';
+            const name = request.path.includes('/login') ? 'login.html' : 'index.html';
             const tag = candidate.headers?.etag?.[0] ?? '';
             const version = /^W\/"([a-f0-9]{24})-/.exec(tag)?.[1];
             if (!headers || !version || ![200, 304].includes(candidate.status ?? 0)) return;

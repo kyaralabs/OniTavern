@@ -17,7 +17,7 @@ test('a chat lock survives reload, AI selection and unlocking without changing t
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     const global = () => JSON.parse(readFileSync(join(server.userDir, 'settings.json'), 'utf8')).background;
     const background = page.locator('#bg1');
-    await page.goto('/next#settings?file=Pier&avatar=' + SERAPHINA.chatFolder + '.png');
+    await page.goto('/#settings?file=Pier&avatar=' + SERAPHINA.chatFolder + '.png');
     await button('Background').click();
     await button('Use bedroom clean.jpg').click();
     await expect(background).toHaveCSS('background-image', /bedroom%20clean\.jpg/);
@@ -46,7 +46,7 @@ test('a duplicate background upload never replaces the existing image', async ({
     const folder = join(server.userDir, 'backgrounds');
     const name = 'bedroom clean.jpg';
     const original = readFileSync(join(folder, name));
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     await page.getByRole('button', { name: 'Background', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeEnabled();
     await page.getByLabel('Background files').setInputFiles({

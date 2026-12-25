@@ -14,7 +14,7 @@ test('first run retries the persona save and opens Characters only after the AI 
     const read = () => JSON.parse(readFileSync(join(server.userDir, 'settings.json'), 'utf8'));
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     const persona = page.getByLabel('Persona name');
     await persona.fill('  ');
     const setup = button('Set up AI');
