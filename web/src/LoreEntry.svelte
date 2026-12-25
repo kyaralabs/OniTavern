@@ -172,6 +172,7 @@
             </div>
             <textarea
                 id="{id}-content"
+                data-markdown
                 rows="6"
                 class={area}
                 value={content}

@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { completionRoute, groupDetails, responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
-import { createBackgroundFolder, formWithFile, GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
+import { createBackgroundFolder, formWithFile, GOLDEN, keepStartupSnapshot, recoveryCodes } from './util/fixtures.ts';
 import type { Exchange } from './util/http.ts';
 import { provider } from './util/outbound.ts';
 import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
@@ -151,6 +151,17 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/users/login' || route === 'POST /api/users/recover-step1')
+            request.json = { handle: 'default-user' };
+        if (route === 'POST /api/users/recover-step2') {
+            const handle = 'default-user';
+            const codes = await recoveryCodes(servers.pair, visitor, handle);
+            await visitor.same(
+                ({ name }) => ({ ...request, json: { handle, code: codes[name], newPassword: '' } }),
+                204,
+            );
+            return;
+        }
         if (route === 'POST /api/themes/save') request.json = { name: 'Evening', font_scale: 1.1 };
         if (route === 'POST /api/themes/delete') {
             request.json = { name: 'Evening' };

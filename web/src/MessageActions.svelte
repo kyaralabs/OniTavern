@@ -70,6 +70,20 @@
         editing = reasoningFirst ? 'reasoning' : 'message';
     }
 
+    function editShortcut(event: KeyboardEvent) {
+        if (
+            event.key !== 'Enter' ||
+            !event.ctrlKey ||
+            event.altKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.isComposing
+        )
+            return;
+        event.preventDefault();
+        if (!event.repeat && event.target instanceof HTMLTextAreaElement) event.target.form?.requestSubmit();
+    }
+
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         if (disabled || loading || checking) return;
@@ -257,6 +271,8 @@
                 <form class="mt-4 grid gap-3 text-sm" onsubmit={submit}>
                     <label>
                         Message<textarea
+                            data-markdown
+                            onkeydown={editShortcut}
                             class="field h-auto resize-y py-2 text-base sm:h-auto"
                             rows="5"
                             readonly={!!loading}
@@ -266,6 +282,7 @@
                     <label>
                         Reasoning<textarea
                             bind:this={reasoningInput}
+                            onkeydown={editShortcut}
                             class="field h-auto resize-y py-2 text-base sm:h-auto"
                             rows="3"
                             readonly={!!loading}

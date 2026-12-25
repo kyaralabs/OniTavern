@@ -23,6 +23,7 @@
         swipe?: (direction: number) => void;
     } = $props();
     const messages = $derived(chat.visible);
+    const rows: Message[] = [];
     let touch: Touch | undefined;
     function startSwipe(event: TouchEvent) {
         const target = event.target;
@@ -73,6 +74,14 @@
 
     export function firstDisplayed() {
         return messages.length ? String(start) : undefined;
+    }
+
+    export async function editLast(user: boolean) {
+        let index = messages.length - 1;
+        while (user && index >= 0 && !messages[index].is_user) index--;
+        if (index < 0) return;
+        if (index < start) await reveal(0, false, index);
+        rows[index]?.edit();
     }
 
     export async function reveal(count: number, scroll: boolean, index?: number) {
@@ -157,7 +166,16 @@
         <div bind:this={history}>
             {#each messages.slice(start) as raw, index (start + index)}
                 {const depth = $derived(depths?.[index])}
-                <Message {raw} {target} {chat} {connection} {regex} {depth} index={start + index} />
+                <Message
+                    bind:this={rows[start + index]}
+                    {raw}
+                    {target}
+                    {chat}
+                    {connection}
+                    {regex}
+                    {depth}
+                    index={start + index}
+                />
             {:else}
                 <p class="p-6 text-center text-soft">This chat has no messages yet.</p>
             {/each}

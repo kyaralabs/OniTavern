@@ -14,6 +14,8 @@
     import CommandText from './CommandText.svelte';
     import { commandMessage } from './markdown.ts';
     import { getAbortSignal, onMount } from 'svelte';
+    import { on } from 'svelte/events';
+    import { shouldSendOnEnter } from './built-ins.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
     import { editedCards, getCharacter, type Character } from './characters.ts';
@@ -90,9 +92,68 @@
             connection.settings?.swipes !== false,
     );
     const browse = $derived(swipeable && count > 1 && !blocked);
+    const canAdd = $derived(
+        swipeable &&
+            !last?.is_system &&
+            (chat.visible.length > 1 || chat.metadata?.tainted) &&
+            !['none', 'loop', 'pristine_greeting'].includes(String(last?.extra?.overswipe_behavior)),
+    );
+    const canContinue = $derived(!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length)));
+    const sendOnEnter = $derived(shouldSendOnEnter(connection.settings?.power_user?.send_on_enter));
 
     function step(direction: number) {
         if (browse) chat.switchSwipe((current + count + direction) % count);
+    }
+
+    function shortcut(event: KeyboardEvent, form: HTMLFormElement, prepared: PreparedChat | string) {
+        const { key, ctrlKey, shiftKey, altKey } = event;
+        if (key !== 'Enter' && !key.startsWith('Arrow')) return;
+        if (event.defaultPrevented || event.isComposing || event.metaKey || form.closest('[inert]')) return;
+        if (event.target !== document.body && !(event.target instanceof Node && form.contains(event.target))) return;
+        const composer = event.target instanceof HTMLTextAreaElement;
+        if (document.querySelector('[role=dialog]:not(.drawer), [role=alertdialog], [role=menu]')) return;
+        if (ctrlKey && shiftKey && !altKey && (key === 'ArrowDown' || key === 'ArrowUp')) {
+            event.preventDefault();
+            const index = chat.metadata?.lastInContextMessageId;
+            if (key === 'ArrowDown') list.latest();
+            else if (typeof index === 'number' && chat.visible[index]) void list.reveal(0, false, index);
+            else toast.warning('Send a message first to see where context starts.');
+            return;
+        }
+        if (shiftKey) return;
+        const draft = !!chat.draft || !!chat.files.length;
+        if (key === 'Enter' && (composer || ctrlKey || altKey)) {
+            const send = !altKey && (!ctrlKey || draft);
+            if (send && !sendOnEnter) return;
+            event.preventDefault();
+            if (event.repeat || blocked) return;
+            if (send) form.requestSubmit();
+            else if (typeof prepared !== 'string') {
+                if (altKey) {
+                    if (canContinue) generate(prepared, 'continue');
+                } else if (
+                    replace &&
+                    (fields(connection.settings?.accountStorage).RegenerateWithCtrlEnter === 'true' ||
+                        confirm(replace + '?'))
+                ) {
+                    generate(prepared, 'regenerate');
+                }
+            }
+            return;
+        }
+        if (draft || altKey || blocked) return;
+        if (key === 'ArrowUp' && composer) {
+            event.preventDefault();
+            if (!event.repeat) void list.editLast(ctrlKey);
+        }
+        if (!ctrlKey && swipeable && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+            event.preventDefault();
+            const right = key === 'ArrowRight';
+            const edge = right ? current >= count - 1 : current === 0;
+            if (event.repeat && edge) return;
+            if (right && edge && canAdd && typeof prepared !== 'string') generate(prepared, 'swipe');
+            else if (!(right && edge && last?.extra?.overswipe_behavior === 'none')) step(right ? 1 : -1);
+        }
     }
 
     const continueOnSend = $derived(
@@ -268,6 +329,14 @@
     });
 </script>
 
+<svelte:window
+    onkeydown={(event) => {
+        // Dialogs, menus and drawers consume Escape on the document before it reaches the window.
+        if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.repeat)
+            chat.controller?.abort();
+    }}
+/>
+
 {#if parent}
     <button
         class="flex min-h-11 items-center gap-2 border-b border-edge px-4 text-sm text-soft hover:text-accent"
@@ -291,13 +360,8 @@
 >
     {#if swipeable && last}
         {#await available then prepared}
-            {const canAdd = $derived(
-                typeof prepared !== 'string' &&
-                    !last.is_system &&
-                    (chat.visible.length > 1 || chat.metadata?.tainted) &&
-                    !['none', 'loop', 'pristine_greeting'].includes(String(last.extra?.overswipe_behavior)),
-            )}
-            {#if count > 1 || canAdd}
+            {const add = $derived(canAdd && typeof prepared !== 'string')}
+            {#if count > 1 || add}
                 <div
                     class="flex items-center justify-end gap-1 bg-(--SmartThemeBotMesBlurTintColor) px-3 pb-2 text-[13px] text-soft sm:px-5"
                 >
@@ -322,7 +386,7 @@
                             <ChevronRight size={17} />
                         </button>
                     {/if}
-                    {#if canAdd}
+                    {#if add}
                         <button
                             class="flex min-h-11 items-center gap-1 rounded-lg px-2 hover:bg-ink/8 hover:text-ink sm:min-h-8"
                             disabled={blocked}
@@ -433,6 +497,7 @@
             {/if}
             <form
                 id="send_form"
+                {@attach (form) => on(window, 'keydown', (event) => shortcut(event, form, prepared))}
                 class={[
                     'flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5',
                     compact ? 'compact' : 'max-sm:flex-wrap max-sm:justify-between',
@@ -457,9 +522,7 @@
                                 openQuickReplies={connection.extensionsEnabled ? openQuickReplies : undefined}
                                 disabled={blocked || typeof prepared === 'string'}
                                 hasDraft={!!chat.draft || !!chat.files.length}
-                                canContinue={
-                                    !last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))
-                                }
+                                {canContinue}
                                 {replace}
                                 members={typeof prepared === 'string' ? undefined : prepared.members}
                                 generate={(type, avatar) => generate(prepared, type, avatar)}
@@ -469,6 +532,7 @@
                 {/if}
                 <textarea
                     id="send_textarea"
+                    data-markdown
                     readonly={chat.writingDraft}
                     class={[
                         'max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75',
@@ -481,7 +545,7 @@
                             : 'Message ' + ownerName(target.avatar, target.group, chat.name) + '…'
                     }
                     rows="1"
-                    enterkeyhint="send"
+                    enterkeyhint={sendOnEnter ? 'send' : 'enter'}
                     bind:value={chat.draft}
                     onpaste={(event) => {
                         if (event.clipboardData?.files.length) {
@@ -496,23 +560,6 @@
                         if (event.dataTransfer?.files.length) {
                             event.preventDefault();
                             void picker?.select(event.dataTransfer.files);
-                        }
-                    }}
-                    onkeydown={(event) => {
-                        if (
-                            browse &&
-                            !chat.draft &&
-                            !event.isComposing &&
-                            !event.altKey &&
-                            !event.metaKey &&
-                            !event.ctrlKey
-                        ) {
-                            if (event.key === 'ArrowLeft') step(-1);
-                            if (event.key === 'ArrowRight') step(1);
-                        }
-                        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-                            event.preventDefault();
-                            event.currentTarget.form?.requestSubmit();
                         }
                     }}
                 ></textarea>

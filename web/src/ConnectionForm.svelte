@@ -39,7 +39,8 @@
         connection,
         handoff,
         avatar,
-    }: { avatar?: string; connection: Connection; handoff: (event: MouseEvent) => void } = $props();
+        next,
+    }: { avatar?: string; connection: Connection; handoff: (event: MouseEvent) => void; next?: () => void } = $props();
     let editing = $state<boolean>();
     let manager = $state<Manager | undefined>(untrack(() => (connection.promptDraft ? 'prompts' : undefined)));
     let promptsButton = $state<HTMLButtonElement>();
@@ -78,6 +79,8 @@
     const controls = $derived(writingControls(draft, connection.models));
     const maxTemp = $derived(temperatureMaximum(source, draft.model, connection.models ?? []));
     const busy = $derived(redirecting || !!connection.pending || !!connection.checking || connection.savingKey);
+
+    const ready = $derived(!connection.stale && !busy && !changed && !connection.dirty && connection.active);
 
     function manage(kind: Manager) {
         if (connection.dirty) {
@@ -179,11 +182,11 @@
             // Saving the first key can enable Writing. Keep the setup fields and result in view.
             if (!writing) editing = true;
         }}
-        onsubmit={(event) => {
+        onsubmit={async (event) => {
             event.preventDefault();
             if (busy || (!connection.dirty && (writing || !changed) && !connection.migrated)) return;
             if (!writing) editing = true;
-            connection.save(writing);
+            if ((await connection.save(writing)) && connection.active && !connection.modelProblem) next?.();
         }}
         novalidate
     >
@@ -448,7 +451,13 @@
             {:else if connection.dirty || (!writing && changed) || connection.migrated}
                 <button class="primary w-full" type="submit" disabled={busy}>
                     <Save size={17} />
-                    {connection.pending ? 'Saving…' : !writing && changed ? 'Save and use ' + name : 'Save changes'}
+                    {connection.pending
+                        ? 'Saving…'
+                        : next
+                          ? 'Save and continue'
+                          : !writing && changed
+                            ? 'Save and use ' + name
+                            : 'Save changes'}
                 </button>
                 {#if connection.dirty}
                     <button
@@ -462,7 +471,12 @@
                 {/if}
             {/if}
         </div>
-        {#if !writing && !connection.stale && !busy && !changed && !connection.dirty && connection.active}
+        {#if next && ready && !connection.modelProblem}
+            <button type="button" class="primary mt-3 w-full" onclick={next}>
+                Choose a character <ArrowRight size={17} />
+            </button>
+        {/if}
+        {#if !writing && ready}
             <div class="mt-2 flex flex-wrap gap-2">
                 {#if canCheck(source)}
                     <button type="button" class="primary grow" onclick={() => check()}>

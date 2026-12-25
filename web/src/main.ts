@@ -1,12 +1,19 @@
 import { mount } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { api } from './api.ts';
-import App from './App.svelte';
+import Login from './Login.svelte';
+import Start from './Start.svelte';
 import './app.css';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Missing app container');
+const login = /^\/next\/login\/?$/i.test(location.pathname);
 async function start(target: HTMLElement) {
+    // An OpenRouter callback can arrive while signed out. Finish it only after returning to /next.
+    if (login) {
+        mount(Login, { target });
+        return;
+    }
     const url = new URL(location.href);
     const signingIn = url.searchParams.get('source') === 'openrouter';
     let signedIn = false;
@@ -21,7 +28,7 @@ async function start(target: HTMLElement) {
         }
         target.textContent = '';
     }
-    mount(App, { target });
+    mount(Start, { target });
     if (signedIn) toast.success('OpenRouter key saved.');
     else if (signingIn) toast.error('Could not finish OpenRouter sign-in. Try again from AI.');
 }
@@ -45,7 +52,7 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // Restoring a page from the back/forward cache skips the session check on GET /next.
 window.addEventListener('pageshow', async (event) => {
-    if (!event.persisted) return;
+    if (login || !event.persisted) return;
     try {
         await api('POST /api/ping', { query: { extend: '1' } });
         toast.dismiss('session-error');

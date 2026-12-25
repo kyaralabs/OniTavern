@@ -59,6 +59,8 @@ export class Connection {
     saved = $state('');
     pending = $state.raw<Promise<boolean>>();
     migrated = $state(false);
+    accountsEnabled = $state(false);
+    accountName = $state('');
     library = {
         openai: new SvelteMap<string, Fields>(),
         reasoning: new SvelteMap<string, Fields>(),
@@ -212,6 +214,7 @@ export class Connection {
             const { settings, changed } = await this.#writer.read(async () => {
                 const response = await api('POST /api/settings/get', {});
                 const loaded = readSettings(response);
+                this.accountsEnabled = response.enable_accounts;
                 this.worldNames = response.world_names;
                 extensionHost.enabled = response.enable_extensions;
                 this.quickReplies = readQuickReplies(response.quickReplyPresets);
@@ -229,6 +232,10 @@ export class Connection {
                     regexEnabled(settings) && Array.isArray(regex) && migrateRegexScripts(regex, newIntegrity);
                 return { settings, changed: loaded.changed || migrated };
             });
+            if (settings.firstRun && this.accountsEnabled) {
+                const account = await api('GET /api/users/me', {}).catch(() => undefined);
+                this.accountName = account?.name ?? '';
+            }
             this.keys = await keys;
             this.#settings = settings;
             this.data = null;
@@ -337,6 +344,7 @@ export class Connection {
         if (this.error) return;
         this.cancel();
         this.pending = this.#write(next, writing ? 'writing' : 'connection');
+        return this.pending;
     }
 
     savePrompts(settings: Settings) {

@@ -4,9 +4,28 @@ import { expect } from 'vitest';
 
 import { responses } from '../../../shared/contracts/responses.ts';
 import { REPO_ROOT } from '../../util/test-server.ts';
-import type { Visitor } from './pair.ts';
+import type { Pair, Visitor } from './pair.ts';
 
 export const GOLDEN = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
+
+/** Each server prints its own code. Ignore old requests and allow stdout to follow the HTTP reply. */
+export async function recoveryCodes(pair: Pair, visitor: Visitor, handle: string) {
+    const codes = { reference: '', candidate: '' };
+    const offsets = {
+        reference: pair.reference.server.readOutput().length,
+        candidate: pair.candidate.server.readOutput().length,
+    };
+    await visitor.same({ path: '/api/users/recover-step1', json: { handle } }, 204);
+    for (const { name, server } of [pair.reference, pair.candidate]) {
+        await expect
+            .poll(() => {
+                codes[name] = /recovery code is: (\d{6})/.exec(server.readOutput().slice(offsets[name]))?.[1] ?? '';
+                return codes[name];
+            })
+            .toBeTruthy();
+    }
+    return codes;
+}
 
 /** Keep the startup snapshot out of the second in which the first save might overwrite it on the reference. */
 export function keepStartupSnapshot({ userDirectory }: { userDirectory: string }) {

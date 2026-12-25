@@ -1,6 +1,7 @@
 import type { GenerationRequest } from '#shared/generation-parameters.js';
 import type { z } from 'zod';
 import { attachmentUrl } from './attachments.ts';
+import { fields, string } from './fields.ts';
 import {
     chatRevision,
     completionRoute,
@@ -76,7 +77,10 @@ async function request(
 
 async function decode<R extends Route>(route: R, response: Response): Promise<Reply<R>> {
     const reply = await readResponse(route, response);
-    if (!reply.ok) throw new Error(`${route} failed (HTTP ${reply.status})`, { cause: reply.status });
+    if (!reply.ok) {
+        const message = route.startsWith('POST /api/users/') && string(fields(reply.body).error);
+        throw new Error(message || `${route} failed (HTTP ${reply.status})`, { cause: reply.status });
+    }
     return reply.body;
 }
 
