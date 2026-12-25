@@ -5,7 +5,7 @@ import mime from 'mime-types';
 import { type Context, createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { forwardFetchResponse } from '../util.ts';
-import { readSecret, SECRET_KEYS } from './secrets.ts';
+import { elevenLabsKey } from './secrets.ts';
 
 export const router = createRouter();
 
@@ -18,7 +18,7 @@ function elevenLabs(
 ) {
     return async (c: Context) => {
         try {
-            const apiKey = readSecret(getUser(c).directories, SECRET_KEYS.ELEVENLABS);
+            const apiKey = elevenLabsKey(getUser(c).directories);
             if (!apiKey) {
                 console.warn('ElevenLabs API key not found');
                 return sendStatus(c, 400);

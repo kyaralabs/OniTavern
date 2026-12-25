@@ -70,9 +70,9 @@ async function htmlText(file: File) {
     return article ? normalize(article) : normalize(fallback, true);
 }
 
-// Hono serves these vendored readers to both interfaces. Only load them for the selected format.
+// Load the document readers only for the selected format.
 function reader(name: string): Promise<unknown> {
-    return import(/* @vite-ignore */ `/lib/${name}`);
+    return import(/* @vite-ignore */ `/readers/${name}`);
 }
 
 type PdfDocument = {
@@ -85,7 +85,7 @@ async function pdfText(file: File, signal: AbortSignal) {
         GlobalWorkerOptions: { workerSrc: string };
         getDocument(data: ArrayBuffer): { promise: Promise<PdfDocument>; destroy(): Promise<void> };
     };
-    pdfjs.GlobalWorkerOptions.workerSrc ||= '/lib/pdf.worker.min.mjs';
+    pdfjs.GlobalWorkerOptions.workerSrc ||= '/readers/pdf.worker.min.mjs';
     const task = pdfjs.getDocument(await file.arrayBuffer());
     const pages = [];
     try {

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { connectToMock } from '../journeys/journey-utils.ts';
+import { connectToMock } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 const savedKeys = [
@@ -165,3 +165,37 @@ for (const rotate of [true, false]) {
         await expect(ai.getByLabel('Model ID')).toHaveValue(model);
     });
 }
+
+test('a saved CometAPI connection stays offline until the user chooses Custom', async ({ page, server }) => {
+    const saved = {
+        cometapi_model: 'old-model',
+        additional_parameters: { cometapi: { include_body: 'old: true' } },
+        custom_url: 'https://custom.invalid/v1',
+        custom_model: 'local',
+    };
+    server.changeSettings((s) => {
+        s.power_user.auto_connect = true;
+        Object.assign(s.oai_settings, saved, { chat_completion_source: 'cometapi' });
+    });
+    const keys = {
+        api_key_cometapi: [{ id: 'old-id', value: 'old-key', label: 'Old', active: true }],
+        api_key_custom: [{ id: 'custom-id', value: 'custom-key', label: 'Custom', active: true }],
+    };
+    const secrets = path.join(server.userDir, 'secrets.json');
+    fs.writeFileSync(secrets, JSON.stringify(keys));
+    const requests: string[] = [];
+    await page.route('**/api/backends/chat-completions/**', (route) => {
+        requests.push(route.request().url());
+        return route.fulfill({ json: { data: [] } });
+    });
+    await page.goto('/#connections');
+    await expect(page.getByText(/CometAPI was removed/)).toBeVisible();
+    await expect(page.getByLabel('Base URL')).toHaveValue(saved.custom_url);
+    await expect(page.getByLabel('Model ID')).toHaveValue(saved.custom_model);
+    await page.getByRole('button', { name: 'Save and use Custom' }).click();
+    await expect(page.getByText('Custom connection saved')).toBeVisible();
+    const settings = JSON.parse(fs.readFileSync(path.join(server.userDir, 'settings.json'), 'utf8'));
+    expect(settings.oai_settings).toMatchObject({ ...saved, chat_completion_source: 'custom' });
+    expect(JSON.parse(fs.readFileSync(secrets, 'utf8'))).toEqual(keys);
+    expect(requests).toEqual([]);
+});

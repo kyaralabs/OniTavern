@@ -50,19 +50,12 @@
     let field = $state<HTMLInputElement>();
     let error = $state('');
 
-    export function showOptions(chat: Target) {
+    export function showOptions(chat: Target, initial: 'options' | 'restore' = 'options') {
         if (busy) return;
         error = '';
         selected = chat;
-        action = 'options';
+        action = initial;
         title = chat.file;
-    }
-
-    export function showBackups(avatar: string) {
-        if (busy) return;
-        error = '';
-        selected = { avatar, file: '' };
-        action = 'restore';
     }
 
     function restore({ avatar, group }: Target, copy: ReturnType<typeof readBackup>) {

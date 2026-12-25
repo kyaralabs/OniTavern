@@ -1,6 +1,5 @@
 <script lang="ts">
     import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
-    import ArrowRight from '@lucide/svelte/icons/arrow-right';
     import ChevronLeft from '@lucide/svelte/icons/chevron-left';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import Plus from '@lucide/svelte/icons/plus';
@@ -41,8 +40,8 @@
         chat,
         target,
         connection,
-        handoff,
         retry,
+        openOptions,
         openAI,
         shell,
         onRegexCard,
@@ -51,8 +50,8 @@
         chat: ChatSession;
         target: Target;
         connection: Connection;
-        handoff: (event: MouseEvent) => void;
         retry: () => void;
+        openOptions: () => void;
         openAI: () => void;
         shell: import('./command-host.ts').CommandShell;
         openQuickReplies: () => void;
@@ -270,7 +269,7 @@
 
     $effect(() => {
         const { metadata, messages, draft } = chat;
-        if (!metadata || chat.unsupportedMessages || chat.pending || connection.testing) return;
+        if (!metadata || chat.pending || connection.testing) return;
         trackDefinitions();
         const { worldNames, models } = connection;
         const active = getAbortSignal();
@@ -288,8 +287,8 @@
     const available = $derived.by(() => {
         const { avatar, file } = target;
         const { metadata, messages } = chat;
-        if (!metadata) return 'This chat is read-only here.';
-        if (chat.unsupportedMessages) return 'Use the old interface for chats with audio or video.';
+        if (!metadata)
+            return 'The chat header or group is missing or unreadable. Use Chat options to export the chat or restore a backup.';
         if (connection.loading) return 'Loading settings…';
         if (connection.pending) return 'Saving settings…';
         const settings = connection.settings;
@@ -301,7 +300,9 @@
             .then(({ prepareChat }) =>
                 prepareChat(avatar ?? '', settings, metadata, messages, signal, file, worldNames, chat, models),
             )
-            .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
+            .catch((error: unknown) =>
+                error instanceof Error ? error.message : 'Could not prepare this chat. Reload to try again.',
+            );
     });
 
     // Reuse the prepared card. Reading a chat and its display scripts also
@@ -464,8 +465,7 @@
                 !connection.loading &&
                 !connection.pending &&
                 !connection.stale &&
-                !!chat.metadata &&
-                !chat.unsupportedMessages,
+                !!chat.metadata,
         )}
         {#if chat.summarizing}
             <span class="sr-only" role="status">Updating summary…</span>
@@ -512,12 +512,10 @@
         {:else if connection.loading || connection.pending}
             <p class="px-1 text-soft" role="status">{connection.loading ? 'Loading settings…' : 'Saving settings…'}</p>
         {:else if typeof prepared === 'string'}
-            <div class="flex flex-wrap items-center justify-between gap-x-2 px-1 text-soft">
-                <span class="min-w-0 wrap-anywhere" role="status">{prepared}</span>
-                <a class="flex min-h-11 shrink-0 items-center gap-1 text-accent" href="/old" onclick={handoff}>
-                    Open old interface <ArrowRight size={15} />
-                </a>
-            </div>
+            <p class="px-1 wrap-anywhere text-soft" role="status">{prepared}</p>
+            {#if !chat.metadata}
+                <button class="min-h-11 px-1 text-accent" onclick={openOptions}>Chat options</button>
+            {/if}
         {/if}
         {#if typeof prepared !== 'string' || chat.controller || commandsOnly}
             {#if connection.extensionsEnabled}

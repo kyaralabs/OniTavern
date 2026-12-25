@@ -12,7 +12,7 @@
 /docker/data
 /docker/plugins
 /docker/dist
-/public/scripts/extensions/third-party
+/public
 
 # --- The Folders ---
 /plugins

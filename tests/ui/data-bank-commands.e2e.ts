@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('a refused Data Bank update keeps the disabled file until the replacement is saved', async ({

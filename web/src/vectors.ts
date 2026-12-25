@@ -9,6 +9,7 @@ import { loadCommandChat } from './commands.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { injections } from './injections.ts';
 import type { Lore } from './lore.ts';
+import { noticeOnce } from './notice.ts';
 import { splitReasoning } from './reasoning.ts';
 import { chatRegex, fields, string, type Fields, type Solo } from './solo.ts';
 import { vectorApi, type VectorItem } from './vector-api.ts';
@@ -55,6 +56,13 @@ export function vectorContext(saved: Settings, metadata: Fields, avatar: string,
             return substituteParams(template, { dynamicMacros: { text } });
         },
     };
+}
+
+// Skip retrieval before it replaces file text with excerpts from an unavailable index.
+function hasSource(context: VectorContext) {
+    if (context.settings.source) return true;
+    noticeOnce('Vector search is unavailable because no source is configured. Attached files keep their full text.');
+    return false;
 }
 
 async function indexChanges(api: VectorContext['api'], id: string, items: VectorItem[]) {
@@ -108,6 +116,7 @@ export async function syncChat(
     const { file } = target;
     const context = vectorContext(saved, metadata, target.avatar ?? '', signal);
     const { settings, api } = context;
+    if (!hasSource(context)) return;
     const solo = await loadCommandChat(target, saved, metadata, connection.models, signal);
     signal.throwIfAborted();
     const items = withDisplayMacros(solo, messages, file, () =>
@@ -219,6 +228,7 @@ export function vectorInterceptors(
     const context = vectorContext(saved, solo.metadata, solo.card.avatar, signal);
     const { settings: v } = context;
     if (!v.enabled_files && !v.enabled_chats && !v.enabled_world_info) return [];
+    if (!hasSource(context)) return [];
     return [
         {
             name: 'vectors',

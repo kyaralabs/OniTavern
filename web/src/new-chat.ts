@@ -28,9 +28,8 @@ export async function createChat(avatar: string, saved: Settings): Promise<strin
     // Leave room for the timestamp and .jsonl even for four-byte characters.
     const prefix = sanitize(Array.from(card.name).slice(0, 55).join('')) || 'Chat';
     const file = prefix + ' - ' + now.format('YYYY-MM-DD@HH[h]mm[m]ss[s]SSS[ms]');
-    const { checkMacros } = beginMacros(solo, [], file, 'greeting');
+    beginMacros(solo, [], file, 'greeting');
     const { swipes, hasAlternates } = greetings(solo);
-    checkMacros();
 
     // Store the original macros. The reader expands the selected greeting in memory.
     const chat: ChatRows = [{ chat_metadata: metadata, user_name: 'unused', character_name: 'unused' }];
@@ -81,9 +80,8 @@ export async function expandGreeting(
             if (previous === greeting) greeting = template;
         }
     }
-    const { checkMacros } = beginMacros(solo, messages, file, 'greeting');
+    beginMacros(solo, messages, file, 'greeting');
     const text = substituteParams(greeting, { name2Override });
-    checkMacros();
     Object.assign(metadata, next);
     return text;
 }

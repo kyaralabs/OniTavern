@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { resolveGoogleTtsModel } from '../../public/scripts/extensions/tts/google-native-models.js';
+import { resolveGoogleTtsModel } from '../../src/google-native-models.ts';
 
 test('Google speech chooses current models for direct requests and preserves other endpoint IDs', () => {
     const lite = 'gemini-3.8-flash-lite-tts';

@@ -53,7 +53,6 @@ export function quickExecution(
                 scope.setMacro('arg::*', '');
             closure.scope.parent = scope;
             const result = await closure.execute();
-            run.checkMacros();
             return result.pipe ?? '';
         }
         host.setInput(substituteParams(text));

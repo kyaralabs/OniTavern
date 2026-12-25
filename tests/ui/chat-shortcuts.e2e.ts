@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { connectToMock, holdStream, readChats, replyInTurn, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, holdStream, readChats, replyInTurn, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test, type WorkerServer } from '../util/e2e-fixtures.ts';
 
 async function open(page: Page, server: WorkerServer, replies = 1) {

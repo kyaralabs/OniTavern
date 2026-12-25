@@ -207,7 +207,7 @@
             {@render slider('font_scale', 'Text size', 50, 150)}
             {@render toggle('timestamps_enabled', 'Timestamps')}
             <p class="mt-1 mb-3 text-[13px] text-soft">
-                Changes save in both interfaces. {#if connection.migrated}Saving also updates older settings.{/if}
+                Changes save automatically. {#if connection.migrated}Saving also updates older settings.{/if}
             </p>
             {@render section('Layout', layout)}
             {@render section('Message display', messages)}

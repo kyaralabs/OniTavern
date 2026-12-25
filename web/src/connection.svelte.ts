@@ -1,6 +1,7 @@
 import { proxySupportedSources } from '#shared/generation-parameters.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { migrateRegexScripts } from '#shared/regex-commands.js';
+import { migrateAccountStorage } from './account-storage.ts';
 import { newIntegrity } from './chat.ts';
 import { readThemes, type Theme } from './appearance.ts';
 import { regexEnabled } from './regex-script.ts';
@@ -11,7 +12,7 @@ import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
 import type { Reply } from '../../shared/contracts/responses.ts';
-import { formattingProblem } from './reply-formatting.ts';
+import { formattingProblem, replyFormatting } from './reply-formatting.ts';
 import { writingProblem } from './writing-options.ts';
 import { SvelteMap } from 'svelte/reactivity';
 import { fields, type Fields } from './fields.ts';
@@ -37,6 +38,7 @@ import {
 
 export class Connection {
     #writer = createSettingsWriter(localStorage, navigator.locks);
+    #finishMigration?: () => void;
     #settings = $state.raw<Settings>();
     #original = $derived(this.#settings?.oai_settings ?? this.#settings);
     keys = $state.raw<Reply<'POST /api/secrets/read'>>();
@@ -228,10 +230,11 @@ export class Connection {
                     if (typeof template.name === 'string') this.library.reasoning.set(template.name, template);
                 }
                 const settings = settingsSchema.parse(loaded.settings);
+                this.#finishMigration = migrateAccountStorage(settings, localStorage);
                 const regex = fields(settings.extension_settings).regex;
                 const migrated =
                     regexEnabled(settings) && Array.isArray(regex) && migrateRegexScripts(regex, newIntegrity);
-                return { settings, changed: loaded.changed || migrated };
+                return { settings, changed: loaded.changed || migrated || !!this.#finishMigration };
             });
             if (settings.firstRun && this.accountsEnabled) {
                 const account = await api('GET /api/users/me', {}).catch(() => undefined);
@@ -254,7 +257,7 @@ export class Connection {
             )
                 void this.check();
         } catch {
-            this.error = 'Could not load settings. Check the connection or open the old interface.';
+            this.error = 'Could not load settings. Check the server connection and try again.';
         } finally {
             this.loading = undefined;
         }
@@ -419,6 +422,30 @@ export class Connection {
         return this.pending;
     }
 
+    // Older accounts could customize the markers before templates had names.
+    // Back them up on the first switch, without writing anything just for opening a chat.
+    async #keepCustomMarkers(next: Settings) {
+        const previous = this.#settings;
+        if (
+            !previous ||
+            fields(previous.power_user?.reasoning).name !== undefined ||
+            !fields(next.power_user?.reasoning).name
+        )
+            return;
+        const { name, prefix, suffix, separator } = replyFormatting(previous).reasoning;
+        if (name) return;
+        const base = '[Migrated] Custom';
+        let label = base;
+        for (let i = 2; this.library.reasoning.has(label); i++) {
+            const saved = this.library.reasoning.get(label);
+            if (saved?.prefix === prefix && saved.suffix === suffix && saved.separator === separator) return;
+            label = base + ' ' + i;
+        }
+        const preset = { name: label, prefix, suffix, separator };
+        await api('POST /api/presets/save', { body: { apiId: 'reasoning', name: label, preset } });
+        this.library.reasoning.set(label, preset);
+    }
+
     async #write(
         next: Settings | undefined,
         source: 'connection' | 'writing' | 'preferences' | 'preset' | 'prompts',
@@ -444,7 +471,10 @@ export class Connection {
                 };
                 if (batch?.moveFrom !== 'scoped') await batch?.beforeSave?.();
                 if (batch?.moveFrom !== 'preset' && change?.save) await savePreset();
-                if (body) await api('POST /api/settings/save', { body });
+                if (body) {
+                    await this.#keepCustomMarkers(body);
+                    await api('POST /api/settings/save', { body });
+                }
                 if (batch?.moveFrom === 'preset') await savePreset();
                 if (batch?.moveFrom === 'scoped') await batch.beforeSave?.();
                 if (change?.remove) {
@@ -456,6 +486,8 @@ export class Connection {
             if (body) {
                 if (source !== 'preferences' && endpointChanged(providerDraft(body), this.baseline)) this.data = null;
                 this.#settings = body;
+                this.#finishMigration?.();
+                this.#finishMigration = undefined;
                 this.migrated = false;
                 if (source !== 'preferences') {
                     this.reset();

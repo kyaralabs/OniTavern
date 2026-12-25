@@ -36,7 +36,7 @@ jobs:
           while IFS= read -r -d '' file; do
             case "$file" in
               README.md|.github/INCOMPATIBILITIES.md) echo "packaged=true" >> "$GITHUB_OUTPUT" ;;
-              AGENTS.md|CLAUDE.md|tests/README.md|tests/contract/README.md|tests/golden/README.md|tests/in-page/README.md|tests/fixtures/golden-data/README.md) ;;
+              AGENTS.md|CLAUDE.md|tests/README.md|tests/contract/README.md|tests/golden/README.md|tests/fixtures/golden-data/README.md) ;;
               web/src/*|web/public/*|web/index.html) if [[ $scope != engine ]]; then scope=web; fi ;;
               shared/engine/*.js) scope=engine ;;
               *) exit 0 ;;
@@ -78,11 +78,12 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
-      - name: Start the server and fetch the browser bundle
+      - name: Check build instructions on a source checkout without a build
         run: |
           setsid npm start -- --browserLaunchEnabled false &
           trap 'kill -- -"$!" 2>/dev/null || true' EXIT
-          curl --retry 15 --retry-delay 1 --retry-connrefused --fail --output /dev/null http://127.0.0.1:8000/lib.js
+          curl --retry 15 --retry-delay 1 --retry-connrefused --fail --output /dev/null http://127.0.0.1:8000/csrf-token
+          curl -sS http://127.0.0.1:8000/ | grep -q 'npm run build:web'
 
   contract:
     name: Contract tests
@@ -125,11 +126,7 @@ jobs:
       - if: steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npm run test:web
-      # Run the golden recordings alongside the typed app tests and the older connection test that visits both interfaces.
-      - if: needs.lint.outputs.scope == 'web'
-        run: npx playwright test --project=app --project=golden '\.e2e\.ts$|ConnectionProfiles\.e2e\.js$'
-      - if: needs.lint.outputs.scope != 'web'
-        run: npx playwright test
+      - run: npx playwright test
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -183,7 +180,7 @@ jobs:
       # The image runs on musl, for which the image library has a build of its own.
       - run: |
           docker run --rm --entrypoint node onitavern:ci -e "import('./src/images.ts').then((images) => images.checkImages()).then((library) => { console.log(library); process.exit(library.includes('WebAssembly') ? 1 : 0); })"
-      - name: Start the production image and fetch both interfaces
+      - name: Start the production image and fetch the prebuilt interface
         run: |
           container=$(docker run -d onitavern:ci)
           trap 'docker logs "$container"; docker rm -f "$container"' EXIT

@@ -1,19 +1,16 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import samples from '../fixtures/token-counts.json' with { type: 'json' };
-import { retryBudget, type UsageFrame, type UsageRequest } from '#shared/tokenizers.js';
-import {
-    tokenFactor,
-    getTokenCount,
-    messageTokens,
-    requestTokens,
-    inputBudget,
-    trackPromptUsage,
-    trimTokens,
-} from '../../public/scripts/tokenizers.js';
+import { estimateTokenCount, sliceByTokens } from 'tokenx';
+import { createTokenCounter, retryBudget, type UsageFrame, type UsageRequest } from '#shared/tokenizers.js';
+const settings = { chat_completion_source: 'openai', token_estimates: {} };
+const { tokenFactor, getTokenCount, messageTokens, requestTokens, inputBudget, trackPromptUsage, trimTokens } =
+    createTokenCounter({
+        estimateTokenCount,
+        sliceByTokens,
+        getChatCompletionModel: () => 'gpt-4o',
+        getSettings: () => settings,
+    });
 
-vi.mock('../../public/lib.js', () => import('tokenx'));
-const settings = vi.hoisted(() => ({ chat_completion_source: 'openai', token_estimates: {} }));
-vi.mock('../../public/scripts/openai.js', () => ({ getChatCompletionModel: () => 'gpt-4o', oai_settings: settings }));
 afterEach(() => {
     settings.token_estimates = {};
 });

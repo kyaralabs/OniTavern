@@ -13,6 +13,7 @@ import { convertValueType } from '#shared/slash-commands/convertValueType.js';
 import { modelMaximum } from '#shared/model-limits.js';
 import { inject_ids } from '#shared/prompt-constants.js';
 import { builtIn, isMobile } from './built-ins.ts';
+import { noticeOnce } from './notice.ts';
 import { tokenCounter } from './token-counter.ts';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote } from './authors-note.ts';
@@ -25,7 +26,6 @@ import type { GenerationType } from './solo-prompt.ts';
 // immediately before running its macros.
 let globals: MacroContext['globals'];
 let writes: { local: boolean; global: boolean } | undefined;
-let unavailable: string;
 let promptValues: Record<string, string | undefined>;
 let generationStarted: Parameters<MacroInputs['onGenerationStarted']>[0];
 let chatChanged: Parameters<MacroInputs['onChatChanged']>[0];
@@ -71,7 +71,7 @@ const variables = createVariables({
     },
     saveSettingsDebounced: () => {
         if (writes) writes.global = true;
-        else unavailable = 'macros that write global variables';
+        else noticeOnce('Global variable changes outside scripts apply only to this expansion.');
     },
     convertValueType,
 });
@@ -94,7 +94,7 @@ export function withDisplayMacros<T>(
     displayed?: () => string | undefined,
 ): T {
     const previous = inputs && { ...inputs };
-    const binding = { globals, writes, promptValues, unavailable };
+    const binding = { globals, writes, promptValues };
     try {
         const metadata = { ...solo.metadata, variables: structuredClone(solo.metadata.variables) };
         beginMacros({ ...solo, metadata }, chat, file, 'edit', {}, draft, displayed);
@@ -102,7 +102,7 @@ export function withDisplayMacros<T>(
     } finally {
         if (previous) {
             Object.assign(inputs, previous);
-            ({ globals, writes, promptValues, unavailable } = binding);
+            ({ globals, writes, promptValues } = binding);
         }
     }
 }
@@ -227,7 +227,9 @@ export function beginMacros(
         getFirstDisplayedMessageId:
             displayed ??
             (() => {
-                unavailable = 'macros that depend on the displayed history';
+                noticeOnce(
+                    'The first displayed message is unknown here. The firstDisplayedMessageId macro returns empty text.',
+                );
                 return undefined;
             }),
         getCurrentChatId: () => file,
@@ -240,7 +242,6 @@ export function beginMacros(
     };
     globals = script?.globals ?? structuredClone(solo.globals);
     writes = script?.writes ?? (action === 'script' ? { local: false, global: false } : undefined);
-    unavailable = '';
     function imagePrefix(negative: boolean) {
         if (!turn.hasExtension('stable-diffusion')) return;
         if (group || !card?.avatar) return '';
@@ -328,7 +329,6 @@ export function beginMacros(
         resume() {
             Object.assign(inputs, turn);
             ({ globals, writes, promptValues } = binding);
-            unavailable = '';
         },
         variables,
         globals,
@@ -338,8 +338,5 @@ export function beginMacros(
         getChatCompletionModel: model,
         baseChatReplace,
         getCharacterCardFields: () => ({ ...getCharacterCardFieldsLazy() }),
-        checkMacros() {
-            if (unavailable) throw new Error('Use the old interface for ' + unavailable + '.');
-        },
     };
 }

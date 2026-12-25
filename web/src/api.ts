@@ -2,6 +2,7 @@ import type { GenerationRequest } from '#shared/generation-parameters.js';
 import type { z } from 'zod';
 import { attachmentUrl } from './attachments.ts';
 import { fields, string } from './fields.ts';
+import { noticeOnce } from './notice.ts';
 import {
     chatRevision,
     completionRoute,
@@ -124,6 +125,11 @@ export async function postChat(
 }
 
 export async function sendCompletion(body: GenerationRequest, signal: AbortSignal) {
+    // Both chat turns and scripts can apply a saved image-generation preset.
+    if (body.request_images) {
+        noticeOnce('Image generation is unavailable. Your request will use text output.');
+        body = { ...body, request_images: false };
+    }
     const response = await request(completionRoute, { body, signal });
     // Let the shared SSE reader consume the live stream. Cloning it would buffer the reply and delay cancellation.
     if (response.ok && !body.stream) await decode(completionRoute, response.clone());

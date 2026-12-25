@@ -15,10 +15,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
+import etag from 'etag';
 import escapeRegExp from 'lodash/escapeRegExp.js';
 import { expect } from 'vitest';
 
 import type { Description } from './util/describe.ts';
+import { REFERENCE_DIRECTORY } from './util/reference.ts';
 
 interface AcceptedDifference {
     reason: string;
@@ -151,38 +153,15 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         },
     },
     {
-        reason: 'The old page and its login redirect to each other under /old.',
-        routes: /^GET \/old(\/login)?$/,
+        reason: 'Both pages revalidate against the built HTML by ETag alone. They do not serve byte ranges.',
+        routes: /^(GET|HEAD) \/(login)?$/i,
         settle(reference) {
-            const location = reference.headers?.location?.[0];
-            if (reference.status !== 302 || !reference.headers || (location !== '/' && location !== '/login')) return;
-            const target = location === '/' ? '/old' : '/old/login';
-            const text = 'Found. Redirecting to ' + target;
-            expect(reference.body?.text).toBe('Found. Redirecting to ' + location);
-            reference.headers.location = [target];
-            reference.headers['content-length'] = [String(Buffer.byteLength(text))];
-            reference.body = { text };
-        },
-    },
-    {
-        reason: 'The app and login HTML now name a single immutable set of assets. A file date cannot detect a change to an imported module, so only the page ETag can yield 304.',
-        routes: /^(GET|HEAD) \/(old(?:\/login)?|index\.html|login\.html)$/i,
-        settle(reference: Description<unknown, string>, candidate, request) {
             const headers = reference.headers;
-            const name = request.path.includes('/login') ? 'login.html' : 'index.html';
-            const tag = candidate.headers?.etag?.[0] ?? '';
-            const version = /^W\/"([a-f0-9]{24})-/.exec(tag)?.[1];
-            if (!headers || !version || ![200, 304].includes(candidate.status ?? 0)) return;
-            headers.etag = [`W/"${version}-${name}"`];
+            if (!headers || (reference.status !== 200 && reference.status !== 304)) return;
+            headers.etag = [etag(readFileSync(path.join(REFERENCE_DIRECTORY, 'public/index.html')), { weak: true })];
             headers['cache-control'] = ['no-cache'];
             delete headers['last-modified'];
             delete headers['accept-ranges'];
-            if (reference.status !== 200) return;
-            const template =
-                reference.body.text ?? readFileSync(new URL('../../public/' + name, import.meta.url), 'utf8');
-            const html = template.replaceAll('__APP__/', '/_app/' + version + '/');
-            if (reference.body.text) reference.body.text = html;
-            if (headers['content-length']) headers['content-length'] = [String(Buffer.byteLength(html))];
         },
     },
     {
@@ -421,21 +400,6 @@ export const ACCEPTED_DIFFERENCES: AcceptedDifference[] = [
         settle(reference, candidate) {
             if (reference.status === 400 && candidate.status === 404) {
                 takeCandidate(reference, candidate);
-            }
-        },
-    },
-    {
-        reason:
-            'The libraries of the browser code (`/lib.js`) say that they depend on the origin of the request, as ' +
-            'well as on the encodings it accepts. With CORS on, each allowed origin gets its own answer, and the ' +
-            'route of the reference replaced the `Vary: Origin` of CORS, so a shared cache could give one origin ' +
-            'the answer of another. A fix of the fork: SillyTavern said both.',
-        routes: /^(GET|HEAD) \/lib\.js$/i,
-        settle(reference, candidate) {
-            const before = JSON.stringify(reference.headers?.vary) === JSON.stringify(['Accept-Encoding']);
-            const after = JSON.stringify(candidate.headers?.vary) === JSON.stringify(['Origin, Accept-Encoding']);
-            if (before && after && reference.headers && candidate.headers) {
-                reference.headers.vary = candidate.headers.vary;
             }
         },
     },

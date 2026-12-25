@@ -1,4 +1,4 @@
-// Both interfaces replace the whole file. Remember only a counter in the
+// Each save replaces the whole file. Remember only a counter in the
 // browser, never a copy of the user's settings.
 const key = 'settings-write';
 

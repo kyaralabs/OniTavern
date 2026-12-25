@@ -99,9 +99,8 @@ export async function newGroupChat(id: string, settings: Settings) {
         if (!choices.length) continue;
         const greeting = choices[Math.floor(Math.random() * choices.length)];
         const solo = await loadSolo(card.avatar, settings, metadata, undefined, context);
-        const { checkMacros } = beginMacros(solo, messages, file, 'greeting');
+        beginMacros(solo, messages, file, 'greeting');
         const mes = substituteParams(greeting.trim(), { name2Override: card.name });
-        checkMacros();
         if (!mes) continue;
         messages.push({
             name: card.name,

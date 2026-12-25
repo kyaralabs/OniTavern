@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.ts';
-import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, SERAPHINA } from '../util/chat-steps.ts';
 
 test('a phone can start its first chat and keep it when starting another', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -1,9 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { connectToMock, readChats, replyInTurn, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, replyInTurn, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test, type WorkerServer } from '../util/e2e-fixtures.ts';
-import { sendPreviewMessage } from '../golden/preview-actions.ts';
+import { sendMessage } from '../golden/actions.ts';
 
 async function open(page: Page, server: WorkerServer, count: number) {
     const dir = join(server.userDir, 'chats', SERAPHINA.chatFolder);
@@ -83,7 +83,7 @@ test('a summary saved on a lone greeting reopens in the editor and stays out of 
     await expect(dialog.getByText(/saved on the only message/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     replyInTurn(mock, ['A quiet morning.']);
-    await sendPreviewMessage(page, 'Good morning.');
+    await sendMessage(page, 'Good morning.');
     await expect.poll(() => rows().at(-1)?.mes).toBe('A quiet morning.');
     expect(JSON.stringify(mock.generations[0].body)).not.toContain('Meet at the bridge.');
 });
@@ -111,10 +111,10 @@ test('a background summary attaches to the messages it read while the conversati
     });
     replyInTurn(mock, ['We ride at dawn.', 'The road leads north.', 'At first light.']);
     try {
-        await sendPreviewMessage(page, 'Which road?');
+        await sendMessage(page, 'Which road?');
         await page.getByRole('button', { name: 'Retry save' }).click();
         await expect.poll(() => mock.generations.length).toBe(2);
-        await sendPreviewMessage(page, 'When?');
+        await sendMessage(page, 'When?');
         await expect.poll(() => rows().at(-1)?.mes).toBe('At first light.');
     } finally {
         hold.resolve();

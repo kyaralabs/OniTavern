@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { SERAPHINA, connectToMock, readChats } from '../journeys/journey-utils.ts';
+import { SERAPHINA, connectToMock, readChats } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('a chat can have its own reply buttons, draft insertion and hidden triggers', async ({ page, server, mock }) => {

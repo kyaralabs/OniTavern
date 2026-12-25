@@ -2,10 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
-test('a theme updates both pages without losing custom CSS preferences or unrelated fields', async ({
-    page,
-    server,
-}) => {
+test('a theme survives reload without losing custom CSS preferences or unrelated fields', async ({ page, server }) => {
     const css = '#chat { --sky: evening }';
     const original = { name: 'Evening', font_scale: 1.15, custom_css: css, future: { keep: true } };
     const file = join(server.userDir, 'themes', 'Evening.json');

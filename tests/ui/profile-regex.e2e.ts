@@ -3,7 +3,7 @@ import path from 'node:path';
 import { read, write } from '../../src/character-card-parser.ts';
 import type { TavernCardV2 } from '../../src/types/spec-v2.ts';
 import golden from '../fixtures/golden-data/default-user/settings.json' with { type: 'json' };
-import { connectToMock, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('a connection profile applies regex to the new writing preset and the open character', async ({

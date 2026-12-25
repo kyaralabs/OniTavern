@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { read } from '../../src/character-card-parser.ts';
-import { SERAPHINA, connectToMock } from '../journeys/journey-utils.ts';
+import { SERAPHINA, connectToMock } from '../util/chat-steps.ts';
 import { test, expect } from '../util/e2e-fixtures.ts';
 
 test('a tested display script moves to the card and runs only after consent', async ({ page, server, mock }) => {

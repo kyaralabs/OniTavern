@@ -14,7 +14,7 @@ import {
     generateAccountCode,
     changeUserPassword,
     createBackupArchive,
-    ensurePublicDirectoriesExist,
+    ensureUserDirectoriesExist,
     toAvatarKey,
 } from '../users.ts';
 import { createRouter, getUser, sendJson, sendStatus } from '../routing.ts';
@@ -308,7 +308,7 @@ router.post('/reset-step2', async (c) => {
         await inCharactersTurn(visitor.directories.root, async () => {
             await fsPromises.rm(visitor.directories.root, { recursive: true, force: true });
 
-            await ensurePublicDirectoriesExist();
+            await ensureUserDirectoriesExist();
             await checkForNewContent([visitor.directories]);
         });
 

@@ -35,12 +35,7 @@
 
     type Manager = PresetKind | 'prompts' | 'profiles';
 
-    let {
-        connection,
-        handoff,
-        avatar,
-        next,
-    }: { avatar?: string; connection: Connection; handoff: (event: MouseEvent) => void; next?: () => void } = $props();
+    let { connection, avatar, next }: { avatar?: string; connection: Connection; next?: () => void } = $props();
     let editing = $state<boolean>();
     let manager = $state<Manager | undefined>(untrack(() => (connection.promptDraft ? 'prompts' : undefined)));
     let promptsButton = $state<HTMLButtonElement>();
@@ -429,13 +424,10 @@
                         {#key source}<ProviderBilling {source} />{/key}
                     </div>
                 </details>
-                {#if changed || connection.dirty}
-                    <p class="text-[13px] text-soft">Saving changes the connection on both pages.</p>
-                {/if}
             {/if}
         </fieldset>
         {#if connection.migrated}
-            <p class="mb-3 text-[13px] text-soft">Saving will update older settings, as in the old interface.</p>
+            <p class="mb-3 text-[13px] text-soft">Saving will update older settings.</p>
         {/if}
         <div class={writing && advanced && connection.dirty ? 'sticky bottom-0 z-10 rounded-xl bg-glass' : ''}>
             {#if connection.error}<p role="alert" class="mb-3 text-accent">{connection.error}</p>{/if}
@@ -513,12 +505,5 @@
                 {connection.saved === 'writing' ? 'Writing settings saved' : name + ' connection saved'}
             </p>
         {/if}
-        <a
-            href="/old"
-            onclick={handoff}
-            class="mt-2 flex min-h-11 items-center justify-center gap-2 text-sm text-soft hover:text-ink"
-        >
-            Open old interface <ArrowRight size={17} />
-        </a>
     </form>
 {/if}

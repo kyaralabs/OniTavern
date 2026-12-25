@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 
-import { oldPage, usePair } from './util/pair.ts';
+import { usePair } from './util/pair.ts';
 
 /**
  * A folder with a certificate that this machine signed for itself and its key, or null
@@ -56,12 +56,12 @@ describe.skipIf(!certificate)('TLS', () => {
 
     test('pages, the session cookie and a route', async () => {
         const visitor = servers.visitor();
-        await visitor.same(oldPage(), 200);
+        await visitor.same({ path: '/' }, 200);
         const token = await visitor.same({ path: '/csrf-token' }, 200);
         expect(token.headers['set-cookie']).toHaveLength(2);
         await visitor.same({ path: '/api/settings/get', json: {} }, 200);
-        await visitor.same({ path: '/scripts' }, 301);
-        await visitor.same(oldPage('/', { 'accept-encoding': 'br' }), 200);
+        await visitor.same({ path: '/img' }, 301);
+        await visitor.same({ path: '/', headers: { 'accept-encoding': 'br' } }, 200);
     });
 });
 
@@ -70,7 +70,7 @@ describe.skipIf(!(await hasIPv6()))('IPv6', () => {
 
     test('pages, the session cookie and a route', async () => {
         const visitor = servers.visitor();
-        await visitor.same(oldPage(), 200);
+        await visitor.same({ path: '/' }, 200);
         await visitor.same({ path: '/csrf-token' }, 200);
         await visitor.same({ path: '/api/settings/get', json: {} }, 200);
     });

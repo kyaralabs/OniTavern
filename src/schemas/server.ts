@@ -8,7 +8,7 @@ export const pages = {
     'GET /': page,
     'GET /login': login,
     'GET /old': page,
-    'GET /old/login': login,
+    'GET /old/login': page,
     'GET /old/callback/openrouter': page,
     'GET /next': page,
     'GET /next/login': page,
@@ -17,8 +17,6 @@ export const pages = {
     'GET /index.html': page,
     'GET /login.html': page,
     'GET /_app/ui/*': file,
-    'GET /_app/*': file,
-    'GET /lib.js': {},
     'GET /csrf-token': {},
     'POST /api/ping': { query: z.looseObject({ extend: z.string().optional() }) },
 };

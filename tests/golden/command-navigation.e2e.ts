@@ -1,8 +1,8 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { expect, test, type WorkerServer } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts, scriptChat } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const scenarios = {
     navigation: [
@@ -52,24 +52,22 @@ function results(server: WorkerServer) {
         });
 }
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    for (const [name, lines] of Object.entries(scenarios)) {
-        test(`saved ${name} command results (${mode})`, async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
-            await openScriptChat(page, open);
-            const script = lines.join(' || ');
-            await executeScript(page, !open, script);
-            await expect.poll(() => results(server).at(-1)?.variables).toHaveProperty('finished');
-            expect(JSON.stringify(results(server), null, 4) + '\n').toMatchSnapshot(`command-${name}.json`);
-        });
-    }
+for (const [name, lines] of Object.entries(scenarios)) {
+    test(`saved ${name} command results`, async ({ page, server, mock }) => {
+        restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
+        await openChat(page, scriptChat);
+        const script = lines.join(' || ');
+        await executeScript(page, script);
+        await expect.poll(() => results(server).at(-1)?.variables).toHaveProperty('finished');
+        expect(JSON.stringify(results(server), null, 4) + '\n').toMatchSnapshot(`command-${name}.json`);
+    });
 }
 
 test('a failed save stops a chat switch and retry only writes the original chat', async ({ page, server, mock }) => {
-    restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
-    await openScriptChat(page, null);
+    restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
+    await openChat(page, scriptChat);
     await page.route('**/api/chats/save', (route) => route.fulfill({ status: 500 }), { times: 1 });
-    await executeScript(page, true, '/send In the harbour || /newchat || /send Out at sea');
+    await executeScript(page, '/send In the harbour || /newchat || /send Out at sea');
     const retry = page.getByRole('button', { name: 'Retry save' });
     await expect(retry).toBeVisible();
     const saved = page.waitForResponse('**/api/chats/save');

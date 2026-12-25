@@ -10,6 +10,7 @@ import {
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { isImageInliningSupported } from '#shared/model-limits.js';
 import { regex_placement } from '#shared/regex.js';
+import { messageBias, removeMacros } from '#shared/slash-commands/messages.js';
 import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
@@ -32,7 +33,7 @@ function onError(error: unknown): never {
     throw error;
 }
 function unsupportedMedia(): never {
-    throw new Error('Use the old interface for audio or video.');
+    throw new Error('The model cannot use this message format. Check the chat attachments.');
 }
 
 function stoppingStrings(power: Solo['power'], additional?: string[]) {
@@ -44,7 +45,7 @@ function stoppingStrings(power: Solo['power'], additional?: string[]) {
                 .filter((s) => typeof s === 'string' && s.length)
                 .map((s: string) => (power.custom_stopping_strings_macro === false ? s : substituteParams(s)));
     } catch {
-        /* The old interface ignores invalid stop lists. */
+        /* Ignore invalid stop lists. */
     }
     return additional ? [...stops, ...new Set(additional)] : stops;
 }
@@ -100,23 +101,39 @@ function previousBias(chat: ChatRows, type: GenerationType) {
     return '';
 }
 
+export async function biasFor(text: string) {
+    if (!text.includes('{{')) return '';
+    return messageBias((await import('handlebars')).default, text);
+}
+
 export function userMessage(
     solo: Solo,
     text: string,
     uploads: Uploads,
     counter: ReturnType<typeof beginMacros>['counter'],
+    bias = '',
 ): ChatRows[number] {
     const { name1, userAvatar, power, regex, metadata } = solo;
-    const mes = substituteParams(regex.getRegexedString(text, regex_placement.USER_INPUT));
     metadata.tainted = true;
+    if (bias && !removeMacros(text) && !uploads.extra.media && !uploads.extra.files)
+        return {
+            name: 'SillyTavern System',
+            is_system: true,
+            is_user: false,
+            send_date: new Date().toISOString(),
+            mes: ' ',
+            extra: { bias },
+        };
+    const mes = substituteParams(regex.getRegexedString(text, regex_placement.USER_INPUT));
     return {
         name: name1,
         is_user: true,
         is_system: false,
         send_date: new Date().toISOString(),
-        mes,
+        mes: bias ? removeMacros(mes) : mes,
         extra: {
             ...uploads.extra,
+            ...(bias ? { bias } : {}),
             isSmallSys: false,
             token_count: power.message_token_count_enabled ? counter.getTokenCount(mes) : undefined,
         },
@@ -164,6 +181,7 @@ export async function prepareTurn(
     const dryRun = !!inspect;
     const { settings, active, power, regex, metadata, groupContext } = solo;
     const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
+    const inline = await biasFor(text);
     signal.throwIfAborted();
     const promptChat = chat.map(media.normalize);
     const prompts = injections(solo, promptChat);
@@ -177,22 +195,21 @@ export async function prepareTurn(
         prompts.extensionPrompts,
         draft,
     );
-    const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        binding;
+    const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace } = binding;
     prompts.setSummary(summary);
     scripts?.restoreInjections(solo, file, binding, prompts.extensionPrompts, sourceMetadata);
     const { getRegexedString } = regex;
     metadata.tainted = true;
     const quietPrompt = options?.quietPrompt && substituteParams(options.quietPrompt);
     const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
-    const source = (!text && previousBias(chat, type)) || userBias;
+    const source = inline || (!text && previousBias(chat, type)) || userBias;
     const promptBias = substituteParams(source);
     let user: ChatRows[number] | undefined;
     const attached = uploads.extra.media || uploads.extra.files;
     const message =
         !dryRun && !options?.sent && !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
     if (message || attached) {
-        user = userMessage(solo, message, uploads, counter);
+        user = userMessage(solo, message, uploads, counter, inline && promptBias);
         chat.push(user);
         promptChat.push(media.normalize(user, promptChat.length));
     }
@@ -241,7 +258,6 @@ export async function prepareTurn(
         solo,
         tools && !dryRun
             ? async (closure) => {
-                  binding.checkMacros();
                   const result = await tools.run(solo.card)(closure);
                   signal.throwIfAborted();
                   binding.resume();
@@ -285,7 +301,6 @@ export async function prepareTurn(
             includeNames: lore.includeNames,
             getWorldInfoPrompt: scanLore(lore, solo, prompts, counter.getTokenCount, async (ids) => {
                 if (!options?.quick || dryRun) return;
-                binding.checkMacros();
                 await options.quick.run(ids, solo.card);
                 signal.throwIfAborted();
                 binding.resume();
@@ -345,13 +360,12 @@ export async function prepareTurn(
         source,
         userBias,
         promptBias,
-        checkMacros,
     };
 }
 
 export async function buildTurn(input: TurnInput) {
     const { solo, file, type, signal } = input;
-    const { generated, toolManager, names, user, counter, promptParts, source, userBias, promptBias, checkMacros } =
+    const { generated, toolManager, names, user, counter, promptParts, source, userBias, promptBias } =
         await prepareTurn(input);
     if (!generated?.data.prompt) throw new Error('Could not build this prompt.');
     const parts = generated.data.prompt;
@@ -367,7 +381,6 @@ export async function buildTurn(input: TurnInput) {
     signal.throwIfAborted();
     // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
     const bias = source === userBias ? promptBias : substituteParams(userBias);
-    checkMacros();
     return {
         type,
         user,
@@ -394,14 +407,13 @@ export async function buildRawTurn(solo: Solo, options: RawGeneration) {
 // without attaching chat history, expanding a previous chat's variables or saving a reply.
 export async function buildTestTurn(completion: ReturnType<typeof completionSettings>) {
     const names = { name1: completion.name1, name2: 'Assistant', getGroupNames: () => [] };
-    const { counter, checkMacros } = beginMacros(
+    const { counter } = beginMacros(
         { ...completion, name2: names.name2, hasSpeaker: false, metadata: {} },
         [],
         '',
         'edit',
     );
     const parameters = await requestParameters(completion, names, '', 'quiet', [{ role: 'user', content: 'Hi' }]);
-    checkMacros();
     return { type: 'quiet', parameters, counter, promptParts: new WeakMap() };
 }
 

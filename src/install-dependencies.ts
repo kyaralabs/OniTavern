@@ -36,7 +36,7 @@ function install(buildTools: boolean) {
     fs.rmSync(receipt, { force: true });
     console.log('Installing dependencies...');
     const mode = buildTools ? '--include=dev' : '--omit=dev';
-    // Both esbuild and Vite need platform binaries that npm classifies as optional.
+    // Vite needs platform binaries that npm classifies as optional.
     execSync(
         `npm install --no-save --no-audit --no-fund --loglevel=error --no-progress ${mode} --include=optional --ignore-scripts`,
         {

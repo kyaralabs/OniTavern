@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import buildWeb, { needsWebBuild } from '../../../src/web-build.ts';
 import { CACHE_ROOT, REPO_ROOT } from '../../util/test-server.ts';
 
 const { commit }: { commit: string } = JSON.parse(
@@ -18,7 +19,7 @@ const REFERENCES_ROOT = path.join(CACHE_ROOT, 'reference');
 /** Where the checkout of the reference commit is, once {@link prepareReference} has run. */
 export const REFERENCE_DIRECTORY = path.join(
     REFERENCES_ROOT,
-    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros-model-defaults-portraits',
+    commit + '-without-translate-moving-ui-speech-tokenizers-legacy-macros-model-defaults-portraits-svelte',
 );
 
 /**
@@ -27,16 +28,10 @@ export const REFERENCE_DIRECTORY = path.join(
  */
 export default function prepareReference() {
     installReference();
-    // Exercise both static file handlers on the same inputs, including on a warm checkout.
-    for (const file of [
-        'public/index.html',
-        'public/login.html',
-        'public/manifest.json',
-        'public/lib.js',
-        'public/script.js',
-        'public/locales/fr-fr.json',
-    ]) {
-        fs.copyFileSync(path.join(REPO_ROOT, file), path.join(REFERENCE_DIRECTORY, file));
+    if (needsWebBuild()) buildWeb();
+    // Compare the same entry document on both servers, including on a warm checkout.
+    for (const file of ['index.html', 'login.html']) {
+        fs.copyFileSync(path.join(REPO_ROOT, 'dist/web/index.html'), path.join(REFERENCE_DIRECTORY, 'public', file));
     }
 }
 
@@ -167,14 +162,6 @@ enableDownloadableTokenizers: true
         'default/content/presets/openai/Default.json',
         `    "bias_preset_selected": "Default (none)",
 `,
-    );
-    const bundle = path.join(REFERENCE_DIRECTORY, 'src/lib-bundle.js');
-    const original = fs.readFileSync(bundle, 'utf8');
-    const anchor = "            platform: 'browser',";
-    if (!original.includes(anchor)) throw new Error('Expected browser bundle configuration');
-    fs.writeFileSync(
-        bundle,
-        original.replace(anchor, anchor + "\n            supported: { 'logical-assignment': false },"),
     );
     fs.writeFileSync(installed, '');
 }

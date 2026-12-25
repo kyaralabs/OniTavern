@@ -1,9 +1,9 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import type { RegexScript } from '../../shared/engine/regex.js';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const tide: RegexScript = {
     id: 'tide',
@@ -40,22 +40,20 @@ const script = [
     '/regex-state Marée | /setvar key=finished',
 ].join(' || ');
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`regex command names, pipe, toggles and preset selection (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-            omitPreviewVariable(settings);
-            settings.extension_settings.regex = [tide];
-            Object.assign(settings.extension_settings, {
-                regex_presets: [
-                    { id: 'active', name: 'Courant', global: [{ id: tide.id }], isSelected: true },
-                    { id: 'still', name: 'Calme', global: [] },
-                ],
-            });
+test('regex command names, pipe, toggles and preset selection', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        omitSceneRules(settings);
+        settings.extension_settings.regex = [tide];
+        Object.assign(settings.extension_settings, {
+            regex_presets: [
+                { id: 'active', name: 'Courant', global: [{ id: tide.id }], isSelected: true },
+                { id: 'still', name: 'Calme', global: [] },
+            ],
         });
-        await openScriptChat(page, open);
-        await executeScript(page, !open, script);
-        const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata?.variables;
-        await expect.poll(saved).toHaveProperty('finished');
-        expect(JSON.stringify(saved(), null, 4) + '\n').toMatchSnapshot('command-regex.json');
     });
-}
+    await openChat(page, scriptChat);
+    await executeScript(page, script);
+    const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata?.variables;
+    await expect.poll(saved).toHaveProperty('finished');
+    expect(JSON.stringify(saved(), null, 4) + '\n').toMatchSnapshot('command-regex.json');
+});

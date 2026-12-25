@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { MockServer } from './mock-server.ts';
 import { ApiClient, CACHE_ROOT, createDataRoot, startServer } from './test-server.ts';
 
@@ -142,32 +142,3 @@ async function useServerUrl({ server }: { server: WorkerServer }, use: (url: str
 }
 
 export { expect };
-
-// Closing the original page can flush a pending settings write after the next test
-// restores its fixture. Use only in scenarios that never need to persist settings.
-export function ignoreSettingsSaves(page: Page) {
-    return page.route('**/api/settings/save', (route) => route.fulfill({ json: { result: 'ok' } }));
-}
-
-export async function openApp(page: Page) {
-    await page.goto('/old');
-    await waitForApp(page);
-}
-
-/**
- * The loading screen goes away before the app emits APP_READY, and its handlers still change the page: the welcome
- * screen fills the chat and Quick Reply runs its startup commands. The event emitter keeps the arguments of
- * APP_READY, to call later listeners with them, once all of its handlers have finished.
- */
-export async function waitForApp(page: Page) {
-    await page.waitForFunction(() => document.getElementById('preloader') === null, null, { timeout: 60_000 });
-    await page.waitForFunction(() => {
-        type ReadyContext = {
-            eventSource: { autoFireLastArgs: Map<string, unknown> };
-            eventTypes: { APP_READY: string };
-        };
-        const appWindow = window as typeof window & { SillyTavern: { getContext(): ReadyContext } };
-        const { eventSource, eventTypes } = appWindow.SillyTavern.getContext();
-        return eventSource.autoFireLastArgs.has(eventTypes.APP_READY);
-    });
-}

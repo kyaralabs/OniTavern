@@ -1,9 +1,9 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import type { Page } from '@playwright/test';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats, replyInTurn } from '../journeys/journey-utils.ts';
+import { readChats, replyInTurn } from '../util/chat-steps.ts';
 import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const scenarios = [
     {
@@ -94,36 +94,34 @@ function saved(server: WorkerServer) {
     return { tainted, variables, rows };
 }
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    for (const { name, script, last, replies, check } of scenarios) {
-        test(`saved ${name} command results and requests (${mode})`, async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-                settings.power_user.user_prompt_bias = '';
-                omitPreviewVariable(settings);
-            });
-            await openScriptChat(page, open);
-            const other = readChats(server, 'Mira');
-            replyInTurn(mock, replies);
-            await executeScript(page, !open, script.join(' || '));
-            await expect.poll(() => saved(server).variables).toHaveProperty(last);
-            await check?.(page, server);
-            expect(readChats(server, 'Mira')).toEqual(other);
-            const requests = mock.generations.map((request) => request.body);
-            expect(requests).toHaveLength(replies.length);
-            const result = { ...saved(server), requests };
-            expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot(`command-${name}.json`);
+for (const { name, script, last, replies, check } of scenarios) {
+    test(`saved ${name} command results and requests`, async ({ page, server, mock }) => {
+        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+            settings.power_user.user_prompt_bias = '';
+            omitSceneRules(settings);
         });
-    }
+        await openChat(page, scriptChat);
+        const other = readChats(server, 'Mira');
+        replyInTurn(mock, replies);
+        await executeScript(page, script.join(' || '));
+        await expect.poll(() => saved(server).variables).toHaveProperty(last);
+        await check?.(page, server);
+        expect(readChats(server, 'Mira')).toEqual(other);
+        const requests = mock.generations.map((request) => request.body);
+        expect(requests).toHaveLength(replies.length);
+        const result = { ...saved(server), requests };
+        expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot(`command-${name}.json`);
+    });
 }
 
 test('command reply settings leave the composer ready for the next turn', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
-    await openScriptChat(page, null);
+    await openChat(page, scriptChat);
     const saved = page.waitForResponse(
         (response) =>
             response.url().endsWith('/api/settings/save') && response.request().postData()?.includes('Calm') === true,
     );
-    await executeScript(page, true, '/stop-strings ["END"] || /start-reply-with Calm');
+    await executeScript(page, '/stop-strings ["END"] || /start-reply-with Calm');
     expect((await saved).ok()).toBe(true);
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     await composer.fill('Are we close?');

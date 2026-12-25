@@ -1,0 +1,153 @@
+/**
+ * Shared steps for browser tests: connect the app to the worker's mock provider, open a character, use the
+ * chat like a user does, and read what the server saved.
+ *
+ * App tests run on the data of a new install, which has one character: Seraphina.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Page, Locator } from '@playwright/test';
+import { expect, type WorkerServer } from './e2e-fixtures.ts';
+import { MockServer, type ChatBody } from './mock-server.ts';
+
+interface SavedMessage {
+    mes: string;
+    is_user?: boolean;
+    is_system?: boolean;
+    swipes?: string[];
+    swipe_id?: number;
+    extra: { model?: string };
+}
+
+interface SavedChat {
+    file: string;
+    header: { chat_metadata: { tainted?: boolean; lastInContextMessageId?: number } };
+    messages: SavedMessage[];
+}
+
+/** The character of a new install. */
+export const SERAPHINA = {
+    name: 'Seraphina',
+    /** Her chats are saved in chats/<this folder>/ */
+    chatFolder: 'default_Seraphina',
+    greetingStart: '*You wake with a start',
+};
+
+/**
+ * Connects the app to the mock provider through the Custom (OpenAI-compatible) source, in the saved settings.
+ * Call it before the app loads.
+ */
+export function connectToMock(server: WorkerServer, mock: MockServer, { stream = false } = {}) {
+    server.changeSettings((settings) => {
+        settings.main_api = 'openai';
+        Object.assign(settings.oai_settings, {
+            chat_completion_source: 'custom',
+            custom_url: mock.url,
+            custom_model: 'journey-model',
+            stream_openai: stream,
+        });
+        settings.power_user.auto_connect = true;
+        // Auto-swipe has no retry limit: a reply its filter rejects would regenerate forever.
+        settings.power_user.auto_swipe = false;
+        // The summarize extension would send its own requests once a chat is long enough.
+        settings.extension_settings.memory.promptInterval = 0;
+    });
+}
+
+/**
+ * Answers each generation request with the next reply of the list, in order: whole, or in one piece if the request
+ * asks for a stream. A request beyond the list gets an error, which shows up in the app and fails the test.
+ */
+export function replyInTurn(mock: MockServer, replies: string[]) {
+    let next = 0;
+    mock.chatHandler = (body, res) => {
+        if (next >= replies.length) {
+            MockServer.sendJson(res, 500, { error: { message: `Unexpected request #${next + 1}` } });
+            return;
+        }
+        const reply = replies[next++];
+        if (body?.stream) {
+            const stream = MockServer.startStream(res);
+            stream.send(reply);
+            stream.end();
+        } else {
+            MockServer.sendJson(res, 200, MockServer.completion(reply, { model: body?.model }));
+        }
+    };
+}
+
+export interface HeldStream {
+    body: ChatBody | undefined;
+    send: (text: string) => void;
+    end: () => void;
+}
+
+/**
+ * Answers the next generation with a streamed reply that the test controls: nothing is sent until the test calls
+ * `send` or `end` on the stream that `opened` gives.
+ */
+export function holdStream(mock: MockServer) {
+    const { promise: opened, resolve: resolveOpened } = Promise.withResolvers<HeldStream>();
+    const { promise: closedEarly, resolve: resolveClosed } = Promise.withResolvers<boolean>();
+    mock.chatHandler = (body, res) =>
+        new Promise<void>((resolve) => {
+            let ended = false;
+            res.on('close', () => {
+                resolveClosed(!ended);
+                resolve();
+            });
+            const stream = MockServer.startStream(res);
+            resolveOpened({
+                body,
+                send: stream.send,
+                end: () => {
+                    ended = true;
+                    stream.end();
+                },
+            });
+        });
+    return { opened, closedEarly };
+}
+
+/**
+ * Sends a piece of a held streamed reply, and waits until the message shows the reply so far.
+ *
+ * The app redraws a streaming message at most once per frame of its "Streaming FPS" (30 by default), and skips the
+ * redraw for a piece that arrives sooner than that after the previous redraw: that piece shows only with the next
+ * one. While the piece is not shown, this moves the page's clock a second ahead and sends an empty piece, as
+ * providers do, so that the next redraw is not skipped. It fails if the reply so far never shows.
+ */
+export async function sendPiece(page: Page, stream: HeldStream, text: string, shown: Locator, expected: string) {
+    stream.send(text);
+    await expect(async () => {
+        try {
+            await expect(shown).toHaveText(expected, { timeout: 250 });
+        } catch (error) {
+            await page.clock.fastForward(1000);
+            stream.send('');
+            throw error;
+        }
+    }).toPass({ timeout: 10_000 });
+}
+
+/**
+ * The chat files of a character, as the server saved them.
+ */
+export function readChats(server: WorkerServer, folder: string): SavedChat[] {
+    const dir = path.join(server.userDir, 'chats', folder);
+    if (!fs.existsSync(dir)) {
+        return [];
+    }
+    return fs
+        .readdirSync(dir)
+        .filter((file) => file.endsWith('.jsonl'))
+        .sort()
+        .map((file) => {
+            const lines = fs
+                .readFileSync(path.join(dir, file), 'utf8')
+                .split('\n')
+                .filter((line) => line.trim())
+                .map((line) => JSON.parse(line));
+            return { file, header: lines[0], messages: lines.slice(1) };
+        });
+}

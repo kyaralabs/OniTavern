@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
     migrateCaptionSource,
     migrateExpressionsApi,
+    migrateExpressionSettings,
+    restoreImageSeed,
     migrateSpeechRecognitionSettings,
     migrateTranslationSettings,
     migrateTtsProvider,
@@ -48,6 +50,16 @@ describe('migrateTranslationSettings', () => {
     });
 });
 
+test('expression and image settings are upgraded only when their features load', () => {
+    const expressions = { api: 2, fallback_expression: 'joy', showDefault: true, allowMultiple: false };
+    expect(migrateExpressionSettings(expressions)).toEqual({ changed: true, notice: false });
+    expect(expressions).toMatchObject({ showDefault: false, promptType: 'raw', allowMultiple: false });
+    expect(migrateExpressionSettings(expressions)).toEqual({ changed: false, notice: false });
+    const image = { seed: -1, original_seed: '0' };
+    restoreImageSeed(image);
+    expect(image).toEqual({ seed: '0' });
+});
+
 describe('migrateExpressionsApi', () => {
     test.each([
         ['no saved API', {}, { api: 99 }, true, false],
@@ -72,6 +84,11 @@ describe('migrateExpressionsApi', () => {
 });
 
 describe('migrateCaptionSource', () => {
+    test('a saved Google caption model can migrate without a source selector', () => {
+        const caption = { multimodal_api: 'google', multimodal_model: 'gemini-3.1-flash-image-preview' };
+        expect(migrateCaptionSource(caption, { keepApi: false }).changed).toBe(true);
+        expect(caption.multimodal_model).toBe('gemini-3.1-flash-image');
+    });
     const local = { source: 'local', multimodal_api: 'openai', auto_mode: true };
     test.each([
         ['nothing saved', {}, false, {}, false, false],

@@ -1,7 +1,7 @@
 import { test, expect } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { openPreviewChat } from './preview-actions.ts';
-import { openScriptChat, scriptChat as title, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
+import { openChat, scriptChat } from './actions.ts';
+import { probe } from './probe.ts';
 const scripts = [
     '/setchatvar key=count 1 | /incchatvar count | /mul count 3 | /setglobalvar key=total',
     '/while left=count rule=lt right=5 {: /incvar count | /if a=count b=4 {: /break done :} :}',
@@ -20,53 +20,17 @@ const scripts = [
     '/listvar return=object',
 ];
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`variable commands, control flow and pipes (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
-        await openScriptChat(page, open);
+test('variable commands, control flow and pipes', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
+    await openChat(page, scriptChat);
+    // Appending a capture command changes the scope and /listvar output.
+    const result = await probe(page, 'variables', scripts);
+    expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-variables.json');
+});
 
-        // Read the pipe directly. Appending a capture command changes the scope and /listvar output.
-        const result = await page.evaluate(
-            async ({ scripts, title, preview }) => {
-                const pipes = [];
-                if (preview) {
-                    const root = '/shared/engine/preview/';
-                    const { prepareCommands }: typeof import('../../web/src/commands.ts') = await import(
-                        root + 'commands.js'
-                    );
-                    const { loadMacroContext }: typeof import('../../web/src/solo.ts') = await import(root + 'solo.js');
-                    const solo = await loadMacroContext('Vela.png', {}, {});
-                    const run = prepareCommands(
-                        solo,
-                        [],
-                        title,
-                        async () => {},
-                        () => undefined,
-                    );
-                    for (const script of scripts) pipes.push((await run.execute(script)).pipe);
-                    return { pipes, local: solo.metadata.variables, global: run.globals };
-                }
-                const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { chat_metadata } = await import('/script.js');
-                const { extension_settings } = await import('/scripts/extensions.js');
-                for (const script of scripts) {
-                    const result = await executeSlashCommandsWithOptions(script, {
-                        handleParserErrors: false,
-                        handleExecutionErrors: false,
-                    });
-                    pipes.push(result.pipe);
-                }
-                return { pipes, local: chat_metadata.variables, global: extension_settings.variables.global };
-            },
-            { scripts, title, preview: !open },
-        );
-        expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-variables.json');
-    });
-}
-
-test('saving script results can retry without repeating a command in Svelte', async ({ page, server, mock }) => {
+test('saving script results can retry without repeating a command', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
-    await openPreviewChat(page, title);
+    await openChat(page, scriptChat);
     const input = page.getByRole('textbox', { name: 'Message', exact: true });
     await input.fill('/incchatvar turns | /add 2 {{pipe}} | /setglobalvar key=stars');
     await page.route('**/api/settings/save', (route) => route.fulfill({ status: 500 }), { times: 1 });

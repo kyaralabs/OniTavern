@@ -1,11 +1,11 @@
+import { openChat, sendMessage, chooseReplyAction } from './actions.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData } from './golden-utils.ts';
-import { chooseReplyAction, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-test('a phone creates a manual group, chooses a speaker and reopens its renamed chat (Svelte)', async ({
+test('a phone creates a manual group, chooses a speaker and reopens its renamed chat', async ({
     page,
     server,
     mock,
@@ -31,7 +31,7 @@ test('a phone creates a manual group, chooses a speaker and reopens its renamed 
     const rows = page.getByRole('article');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('Cora');
-    await sendPreviewMessage(page, 'Any news?');
+    await sendMessage(page, 'Any news?');
     await expect(rows.last()).toContainText('Any news?');
     await expect(button('Stop')).toBeHidden();
     expect(mock.generations).toHaveLength(0);
@@ -62,7 +62,7 @@ test('a phone creates a manual group, chooses a speaker and reopens its renamed 
     expect(mock.generations).toHaveLength(1);
 });
 
-test('each group reply is saved before the next, and regeneration replaces only that round (Svelte)', async ({
+test('each group reply is saved before the next, and regeneration replaces only that round', async ({
     page,
     server,
     mock,
@@ -72,14 +72,14 @@ test('each group reply is saved before the next, and regeneration replaces only 
     });
     const file = '1735689600001';
     const saved = () => fs.readFileSync(path.join(server.userDir, 'group chats', file + '.jsonl'), 'utf8');
-    await openPreviewChat(page, file);
+    await openChat(page, file);
     const savedBefore: string[] = [];
     mock.chatHandler = (_, res) => {
         const count = mock.generations.length;
         savedBefore.push(saved());
         MockServer.sendJson(res, 200, MockServer.completion('Reply ' + count + '.'));
     };
-    await sendPreviewMessage(page, 'Today?');
+    await sendMessage(page, 'Today?');
     const rows = page.getByRole('article');
     await expect(rows.last()).toContainText('Reply 2');
     expect(savedBefore[1]).toContain('Reply 1');

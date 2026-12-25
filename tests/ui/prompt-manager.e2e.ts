@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { connectToMock } from '../journeys/journey-utils.ts';
+import { connectToMock } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('Prompt Manager stages legacy edits and replaces only the active order on import', async ({

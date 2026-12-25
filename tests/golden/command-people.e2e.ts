@@ -1,10 +1,10 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const script = [
     '/char-create name=Finch description="A sailor" select=false | /setvar key=created',
@@ -26,20 +26,18 @@ const script = [
     '/member-count | /setvar key=total',
 ].join(' || ');
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`characters, tags, personas and group members in one script (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
-        await openScriptChat(page, open);
-        await executeScript(page, !open, script);
-        const group = () => {
-            const file = path.join(server.userDir, 'group chats', '1735689600001.jsonl');
-            const header = JSON.parse(fs.readFileSync(file, 'utf8').split('\n')[0]);
-            return chatRow.parse(header).chat_metadata?.variables;
-        };
-        await expect.poll(group).toHaveProperty('total');
-        const { variables, persona } = chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata ?? {};
-        expect(JSON.stringify({ variables, persona, group: group() }, null, 4) + '\n').toMatchSnapshot(
-            'command-people.json',
-        );
-    });
-}
+test('characters, tags, personas and group members in one script', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
+    await openChat(page, scriptChat);
+    await executeScript(page, script);
+    const group = () => {
+        const file = path.join(server.userDir, 'group chats', '1735689600001.jsonl');
+        const header = JSON.parse(fs.readFileSync(file, 'utf8').split('\n')[0]);
+        return chatRow.parse(header).chat_metadata?.variables;
+    };
+    await expect.poll(group).toHaveProperty('total');
+    const { variables, persona } = chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata ?? {};
+    expect(JSON.stringify({ variables, persona, group: group() }, null, 4) + '\n').toMatchSnapshot(
+        'command-people.json',
+    );
+});

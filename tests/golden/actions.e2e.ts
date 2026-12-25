@@ -1,30 +1,11 @@
+import { openChat, editMessage, sendMessage, chooseMessageAction, chooseReplyAction } from './actions.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect, waitForApp, type WorkerServer } from '../util/e2e-fixtures.ts';
-import { holdStream, readChats, replyInTurn, sendPiece } from '../journeys/journey-utils.ts';
+import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
+import { holdStream, readChats, replyInTurn } from '../util/chat-steps.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData, type GoldenSettings } from './golden-utils.ts';
-import {
-    chooseMessageAction,
-    chooseReplyAction,
-    editPreviewMessage,
-    openPreviewChat,
-    sendPreviewMessage,
-} from './preview-actions.ts';
-import {
-    chooseOption,
-    continueHiddenMessage,
-    message,
-    openChat,
-    openGoldenApp,
-    sendMessage,
-    stopGeneration,
-    swipeRight,
-    waitForGeneration,
-} from './legacy-actions.js';
-import { openGoldenAppWithVite } from './vite-prompts.ts';
-
 const vela = { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' };
 const partial = 'The tide is';
 
@@ -75,64 +56,11 @@ async function checkStopped(server: WorkerServer, mock: MockServer) {
     expect(JSON.stringify(stopped, null, 4) + '\n').toMatchSnapshot('generation-stop.json');
 }
 
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
-    test.describe(`Generation actions (${mode})`, () => {
-        test('swipe, regenerate and continue an edited reply', async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-                settings.power_user.user_prompt_bias = '';
-            });
-            await open(page);
-            await openChat(page, vela);
-            replyInTurn(mock, ['Fog.', 'Wind.', 'Clouds.', 'Bring a coat.']);
-            const reply = message(page, 2);
-
-            async function saved(text: string) {
-                await expect(reply.text).toHaveText(text);
-                await waitForGeneration(page);
-                await expect.poll(() => savedReply(server).mes).toBe(text);
-                return savedReply(server);
-            }
-
-            await sendMessage(page, 'What is coming?');
-            await saved('Fog.');
-            await swipeRight(page);
-            const swipe = await saved('Wind.');
-            await chooseOption(page, 'Regenerate');
-            const regenerated = await saved('Clouds.');
-
-            // The prompt-only regex changes [[redacted]] to rain for the provider alone.
-            await reply.edit('Heavy [[redacted]].');
-            await chooseOption(page, 'Continue');
-            const continued = await saved('Heavy [[redacted]]. Bring a coat.');
-            checkActions(mock, swipe, regenerated, continued);
-
-            await continueHiddenMessage(page);
-            expect(mock.generations).toHaveLength(4);
-            expect(savedReply(server)).toEqual({ ...continued, is_system: true });
-        });
-
-        test('stop saves the visible partial reply and disconnects', async ({ page, server, mock }) => {
-            restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
-            await open(page);
-            await openChat(page, vela);
-            const { opened, closedEarly } = holdStream(mock);
-            await sendMessage(page, 'Which way?');
-            const reply = message(page, 2);
-            await sendPiece(page, await opened, partial, reply.text, partial);
-            await stopGeneration(page);
-            expect(await closedEarly).toBe(true);
-            await waitForGeneration(page);
-            await expect(reply.text).toHaveText(partial);
-            await checkStopped(server, mock);
-        });
-    });
-}
-
-test('swipe, regenerate and continue an edited reply in Svelte', async ({ page, server, mock }) => {
+test('swipe, regenerate and continue an edited reply', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
     });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     replyInTurn(mock, ['Fog.', 'Wind.', 'Clouds.', 'Bring a coat.']);
     const reply = page.getByRole('article').nth(2);
 
@@ -144,7 +72,7 @@ test('swipe, regenerate and continue an edited reply in Svelte', async ({ page, 
         return savedReply(server);
     }
 
-    await sendPreviewMessage(page, 'What is coming?');
+    await sendMessage(page, 'What is coming?');
     await saved('Fog.');
     await page.getByRole('button', { name: 'New swipe' }).click();
     const swipe = await saved('Wind.');
@@ -154,7 +82,7 @@ test('swipe, regenerate and continue an edited reply in Svelte', async ({ page, 
     expect(await saved('Wind.')).toEqual(swipe);
     await chooseReplyAction(page, 'Regenerate');
     const regenerated = await saved('Clouds.');
-    await editPreviewMessage(reply, 'Heavy [[redacted]].');
+    await editMessage(reply, 'Heavy [[redacted]].');
     await saved('Heavy [[redacted]].');
     await chooseReplyAction(page, 'Continue');
     const continued = await saved('Heavy [[redacted]]. Bring a coat.');
@@ -186,16 +114,16 @@ function offerTwoReplies(mock: MockServer) {
 }
 
 for (const stream of [false, true]) {
-    test(`multiple replies in Svelte become saved swipes (stream=${stream})`, async ({ page, server, mock }) => {
+    test(`multiple replies become saved swipes (stream=${stream})`, async ({ page, server, mock }) => {
         restoreGoldenData(server.dataRoot, mock.url, (settings) => {
             settings.power_user.user_prompt_bias = '';
             settings.power_user.trim_sentences = true;
             settings.oai_settings.n = 2;
             settings.oai_settings.stream_openai = stream;
         });
-        await openPreviewChat(page, vela.chat);
+        await openChat(page, vela.chat);
         offerTwoReplies(mock);
-        await sendPreviewMessage(page, 'Which way?');
+        await sendMessage(page, 'Which way?');
         await expect.poll(() => savedReply(server).swipes).toEqual(['North.', 'East']);
         expect(mock.generations[0].body).toMatchObject({ n: 2, stream });
         expect(savedReply(server).swipe_id).toBe(0);
@@ -214,15 +142,11 @@ for (const stream of [false, true]) {
     });
 }
 
-test('a streamed reasoning block in Svelte stays separate from the reply after reload', async ({
-    page,
-    server,
-    mock,
-}) => {
+test('a streamed reasoning block stays separate from the reply after reload', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     const { opened } = holdStream(mock);
-    await sendPreviewMessage(page, 'Which way?');
+    await sendMessage(page, 'Which way?');
     const stream = await opened;
     stream.send('<think>\nCheck the compass.');
     const reply = page.getByRole('article').last();
@@ -236,16 +160,12 @@ test('a streamed reasoning block in Svelte stays separate from the reply after r
     await expect(reply).toContainText('North');
 });
 
-test('Stop on a phone in Svelte keeps the streamed reply after reload and handoff to /old', async ({
-    page,
-    server,
-    mock,
-}) => {
+test('Stop on a phone keeps the streamed reply after reload', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
     await page.setViewportSize({ width: 390, height: 844 });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     const { opened, closedEarly } = holdStream(mock);
-    await sendPreviewMessage(page, 'Which way?');
+    await sendMessage(page, 'Which way?');
     const stream = await opened;
     const reply = page.getByRole('article').nth(2);
     stream.send('The tide');
@@ -258,29 +178,21 @@ test('Stop on a phone in Svelte keeps the streamed reply after reload and handof
     await expect(page.getByText('Saving…', { exact: true })).toBeHidden();
     await page.reload();
     await expect(reply).toContainText(partial);
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await page.getByRole('menuitem', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Open old interface', exact: true }).click();
-    await expect(page).toHaveURL('/old');
-    await waitForApp(page);
-    await openChat(page, vela);
-    await expect(message(page, 1).text).toHaveText('Which way?');
-    await expect(message(page, 2).text).toHaveText(partial);
 });
 
-test('a file and an image in Svelte reach the provider and reopen with the message', async ({ page, server, mock }) => {
+test('a file and an image reach the provider and reopen with the message', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
         settings.oai_settings.media_inlining = true;
     });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     const sketch = fs.readFileSync(path.join(server.userDir, 'user/images/Mira/sketch.png'));
     await page.getByLabel('Attach images or files', { exact: true }).setInputFiles([
         { name: 'tide.txt', mimeType: 'text/plain', buffer: Buffer.from('High tide at noon.') },
         { name: 'sketch.png', mimeType: 'image/png', buffer: sketch },
     ]);
     replyInTurn(mock, ['Wait until noon.']);
-    await sendPreviewMessage(page, 'When can we sail?');
+    await sendMessage(page, 'When can we sail?');
     await expect.poll(() => savedReply(server).mes).toBe('Wait until noon.');
     const sent = mock.generations[0].body?.messages?.findLast((message) => message.role === 'user');
     expect(sent?.content).toEqual([
@@ -297,16 +209,16 @@ test('a file and an image in Svelte reach the provider and reopen with the messa
     await expect(turn.getByRole('img', { name: 'sketch.png' })).toHaveJSProperty('naturalWidth', 8);
 });
 
-test('an unreadable upload in Svelte keeps the draft even with image inlining off', async ({ page, server, mock }) => {
+test('an unreadable upload keeps the draft even with image inlining off', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.oai_settings.media_inlining = false;
     });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     await page.route('**/user/images/Vela/*', (route) => route.fulfill({ status: 404 }));
     await page
         .getByLabel('Attach images or files', { exact: true })
         .setInputFiles(path.join(server.userDir, 'user/images/Mira/sketch.png'));
-    await sendPreviewMessage(page, 'Which way?');
+    await sendMessage(page, 'Which way?');
     await expect(page.getByRole('alert')).toContainText('sketch.png');
     await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('Which way?');
     await expect(page.getByRole('button', { name: 'Remove sketch.png' })).toBeEnabled();
@@ -314,7 +226,7 @@ test('an unreadable upload in Svelte keeps the draft even with image inlining of
     expect(mock.generations).toHaveLength(0);
 });
 
-test('a chat loaded without its revision in Svelte cannot be sent or saved', async ({ page, server, mock }) => {
+test('a chat loaded without its revision cannot be sent or saved', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
     const writes: string[] = [];
     page.on('request', (request) => {
@@ -324,14 +236,14 @@ test('a chat loaded without its revision in Svelte cannot be sent or saved', asy
         const response = await route.fetch();
         await route.fulfill({ json: await response.json() });
     });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     await expect(page.getByRole('alert')).toContainText('Could not open this chat');
     await expect(page.getByRole('textbox', { name: 'Message' })).toHaveCount(0);
     expect(writes).toEqual([]);
     expect(mock.generations).toHaveLength(0);
 });
 
-test('a provider error in Svelte keeps the user turn and allows the next send', async ({ page, server, mock }) => {
+test('a provider error keeps the user turn and allows the next send', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
     });
@@ -346,16 +258,16 @@ test('a provider error in Svelte keeps the user turn and allows the next send', 
     });
     fs.writeFileSync(file, [header, ...original].join('\r\n'));
     await page.setViewportSize({ width: 390, height: 844 });
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     mock.chatHandler = (_body, res) => MockServer.sendJson(res, 429, { error: { message: 'Please slow down.' } });
     const refuse = mock.chatHandler;
-    await sendPreviewMessage(page, 'Are you there?');
+    await sendMessage(page, 'Are you there?');
     await expect(page.getByRole('alert')).toContainText('Could not generate');
     expect(savedReply(server).mes).toBe('Are you there?');
     mock.chatHandler = (_body, res) =>
         MockServer.sendJson(res, 200, { choices: [{ message: { content: [{ type: 'text', text: 'Yes.' }] } }] });
     const patch = page.waitForRequest('**/api/chats/patch');
-    await sendPreviewMessage(page, 'And now?\nHave you heard from the lighthouse keeper?');
+    await sendMessage(page, 'And now?\nHave you heard from the lighthouse keeper?');
     expect((await patch).postDataJSON().offset).toBe(37);
     await expect.poll(() => savedReply(server).mes).toBe('Yes.');
     await expect(page.getByRole('article').last()).toBeInViewport();
@@ -370,15 +282,11 @@ test('a provider error in Svelte keeps the user turn and allows the next send', 
     expect(fs.readFileSync(file, 'utf8')).toBe(before);
 });
 
-test('retrying a failed save in Svelte finishes in its original chat after switching', async ({
-    page,
-    server,
-    mock,
-}) => {
+test('retrying a failed save finishes in its original chat after switching', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, enableStreaming);
-    await openPreviewChat(page, vela.chat);
+    await openChat(page, vela.chat);
     const { opened } = holdStream(mock);
-    await sendPreviewMessage(page, 'What can you see?');
+    await sendMessage(page, 'What can you see?');
     const stream = await opened;
     await page.route('**/api/chats/save', (route) => route.fulfill({ status: 503 }), { times: 1 });
     stream.send('A ship.');

@@ -1,10 +1,10 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { replyInTurn } from '../journeys/journey-utils.ts';
+import { replyInTurn } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const script = [
     '/bg | /setvar key=before',
@@ -45,47 +45,41 @@ function seedBackgrounds(userDir: string) {
     };
 }
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`background selection, chat locks, generated themes and AI requests (${mode})`, async ({
-        page,
-        server,
-        mock,
-    }) => {
-        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-            omitPreviewVariable(settings);
-            // /bgcol reads the current image immediately, before a CSS transition can finish.
-            settings.power_user.reduced_motion = true;
-        });
-        const { userDir } = server;
-        const file = join(userDir, 'chats', 'Vela', scriptChat + '.jsonl');
-        const rows = readFileSync(file, 'utf8').split('\n');
-        const header = JSON.parse(rows[0]);
-        header.chat_metadata.chat_backgrounds = ['user/images/Mira/sketch.png'];
-        rows[0] = JSON.stringify(header);
-        writeFileSync(file, rows.join('\n'));
-
-        const restore = seedBackgrounds(userDir);
-        try {
-            await openScriptChat(page, open);
-            replyInTurn(mock, ['Moon_Cove', 'The location for this scene is Beacon Hill.']);
-            await executeScript(page, !open, script);
-            const saved = () => chatRow.parse(JSON.parse(readFileSync(file, 'utf8').split('\n', 1)[0])).chat_metadata;
-            await expect.poll(() => saved()?.variables).toHaveProperty('last');
-            const { variables, custom_background, chat_backgrounds } = saved() ?? {};
-            const fileTheme: Record<string, unknown> = JSON.parse(
-                readFileSync(join(userDir, 'themes', 'Harbour.json'), 'utf8'),
-            );
-            const theme = Object.fromEntries(
-                Object.keys(fileTheme)
-                    .sort()
-                    .map((key) => [key, fileTheme[key]]),
-            );
-            const requests = mock.generations.map((request) => request.body);
-            expect(requests).toHaveLength(2);
-            const result = { variables, custom_background, chat_backgrounds, theme, requests };
-            expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-backgrounds.json');
-        } finally {
-            restore();
-        }
+test('background selection, chat locks, generated themes and AI requests', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        omitSceneRules(settings);
+        // /bgcol reads the current image immediately, before a CSS transition can finish.
+        settings.power_user.reduced_motion = true;
     });
-}
+    const { userDir } = server;
+    const file = join(userDir, 'chats', 'Vela', scriptChat + '.jsonl');
+    const rows = readFileSync(file, 'utf8').split('\n');
+    const header = JSON.parse(rows[0]);
+    header.chat_metadata.chat_backgrounds = ['user/images/Mira/sketch.png'];
+    rows[0] = JSON.stringify(header);
+    writeFileSync(file, rows.join('\n'));
+
+    const restore = seedBackgrounds(userDir);
+    try {
+        await openChat(page, scriptChat);
+        replyInTurn(mock, ['Moon_Cove', 'The location for this scene is Beacon Hill.']);
+        await executeScript(page, script);
+        const saved = () => chatRow.parse(JSON.parse(readFileSync(file, 'utf8').split('\n', 1)[0])).chat_metadata;
+        await expect.poll(() => saved()?.variables).toHaveProperty('last');
+        const { variables, custom_background, chat_backgrounds } = saved() ?? {};
+        const fileTheme: Record<string, unknown> = JSON.parse(
+            readFileSync(join(userDir, 'themes', 'Harbour.json'), 'utf8'),
+        );
+        const theme = Object.fromEntries(
+            Object.keys(fileTheme)
+                .sort()
+                .map((key) => [key, fileTheme[key]]),
+        );
+        const requests = mock.generations.map((request) => request.body);
+        expect(requests).toHaveLength(2);
+        const result = { variables, custom_background, chat_backgrounds, theme, requests };
+        expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-backgrounds.json');
+    } finally {
+        restore();
+    }
+});

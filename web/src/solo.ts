@@ -4,6 +4,7 @@ import { migrateChatCompletionSettings } from '#shared/chat-completion-presets.j
 import { default_settings } from '#shared/generation-parameters.js';
 import { contextSliderMaximum, temperatureMaximum } from '#shared/model-limits.js';
 import { promptManagerDefaultPromptOrder } from '#shared/prompt-defaults.js';
+import { migrateExpressionSettings, restoreImageSeed } from '#shared/removed-sources.js';
 import { migratePromptFields } from '#shared/settings.js';
 import { createRegexEngine } from '#shared/regex.js';
 import type { PromptSettings } from '#shared/chat-completion-prompts.js';
@@ -12,6 +13,7 @@ import { getCharacter, type Character } from './characters.ts';
 import { fields, string, type Fields } from './fields.ts';
 import type { Group } from './groups.ts';
 import { connectionProblem, resolveProvider } from './providers.ts';
+import { noticeOnce } from './notice.ts';
 import { summaryEnabled, summarySettings } from './summary.ts';
 
 export { fields, string, type Fields };
@@ -19,10 +21,6 @@ export type GroupContext = { group: Group; members: Character[] };
 
 function list(value: unknown): unknown[] {
     return Array.isArray(value) ? value : [];
-}
-
-function notSupported(feature: string): never {
-    throw new Error('Use the old interface for ' + feature + '.');
 }
 
 // A preset stores the user's choices before model-specific limits and
@@ -73,6 +71,12 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
         }
     }
     const extensions = fields(saved.extension_settings);
+    // Macros still read these settings. Upgrade their working copies without
+    // rewriting the inactive features' saved options on a chat or settings save.
+    const sd = { ...fields(extensions.sd) };
+    const expressions = { ...fields(extensions.expressions) };
+    restoreImageSeed(sd);
+    migrateExpressionSettings(expressions);
     return {
         settings,
         active,
@@ -80,8 +84,8 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
         power: saved.power_user ?? {},
         name1: string(saved.username) || 'User',
         disabledExtensions: list(extensions.disabledExtensions),
-        sd: fields(extensions.sd),
-        expressions: fields(extensions.expressions),
+        sd,
+        expressions,
         note: fields(extensions.note),
         memory: summaryEnabled(saved) ? summarySettings(saved) : undefined,
         globals: fields(fields(extensions.variables).global),
@@ -102,21 +106,16 @@ export async function soloChat(
     const problem = connectionProblem(saved);
     if (problem) throw new Error(problem);
     const solo = await loadSolo(speaker, saved, metadata, signal, groupContext, models);
-    const { settings, power } = solo;
+    const { power } = solo;
     const auto = fields(power.auto_continue);
-
-    // Refuse the whole turn before editing the log if the active configuration
-    // needs a prompt source or an automatic action we cannot yet run.
+    if (auto.enabled && auto.allow_chat_completions && Number(auto.target_length ?? 400) > 0)
+        noticeOnce('Auto-continue is unavailable. Use Continue to extend a reply.');
     if (
-        (auto.enabled && auto.allow_chat_completions && Number(auto.target_length ?? 400) > 0) ||
-        (power.auto_swipe &&
-            (Number(power.auto_swipe_minimum_length) > 0 ||
-                (list(power.auto_swipe_blacklist).length && (power.auto_swipe_blacklist_threshold ?? 2)))) ||
-        settings.request_images
-    ) {
-        notSupported('automatic actions or image generation');
-    }
-
+        power.auto_swipe &&
+        (Number(power.auto_swipe_minimum_length) > 0 ||
+            (list(power.auto_swipe_blacklist).length && (power.auto_swipe_blacklist_threshold ?? 2)))
+    )
+        noticeOnce('Auto-swipe is unavailable. Use New swipe to request another reply.');
     return solo;
 }
 

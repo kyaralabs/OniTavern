@@ -15,7 +15,7 @@ import {
     getPasswordSalt,
     getPasswordHash,
     getUserDirectories,
-    ensurePublicDirectoriesExist,
+    ensureUserDirectoriesExist,
 } from '../users.ts';
 import { type Context, type Middleware, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
@@ -152,7 +152,7 @@ router.post('/create', requireAdminMiddleware, async (c) => {
 
             // Create user directories
             console.info('Creating data directories for', newUser.handle);
-            await ensurePublicDirectoriesExist();
+            await ensureUserDirectoriesExist();
             await checkForNewContent([directories], [CONTENT_TYPES.SETTINGS]);
             return sendJson(c, { handle: newUser.handle });
         });

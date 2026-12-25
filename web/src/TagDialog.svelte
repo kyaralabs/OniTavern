@@ -357,7 +357,7 @@
                     {/if}
                 {/key}
                 {#if connection.migrated}
-                    <p class="mb-2 text-xs text-soft">Saving also updates older settings, as in the old interface.</p>
+                    <p class="mb-2 text-xs text-soft">Saving also updates older settings.</p>
                 {/if}
                 {#if stale}
                     <p role="alert" class="mb-2 text-accent">

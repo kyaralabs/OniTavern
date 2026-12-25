@@ -54,7 +54,9 @@
     const display = $derived(row?.extra?.display_text);
     const attachments = $derived(messageAttachments(row?.extra, power?.media_display));
     const hasAttachments = $derived(attachments.media.length || attachments.files.length);
-    const hideText = $derived(attachments.media.length && row?.extra?.inline_image === false);
+    const hideText = $derived(
+        attachments.media.some((item) => item.type === 'image') && row?.extra?.inline_image === false,
+    );
     // A hidden character reply still uses Markdown. System output is already HTML or escaped text.
     const system = $derived(!!row?.is_system && row.name === 'SillyTavern System');
     const text = $derived.by(() => {

@@ -8,13 +8,6 @@ export {
     OPENAI_VERBOSITY_MODELS,
 } from '../shared/engine/model-capabilities.js';
 
-export const PUBLIC_DIRECTORIES = {
-    images: 'public/img/',
-    backups: 'backups/',
-    sounds: 'public/sounds',
-    extensions: 'public/scripts/extensions',
-};
-
 export const SETTINGS_FILE = 'settings.json';
 
 export const USER_DIRECTORY_TEMPLATE = Object.freeze({
@@ -232,7 +225,7 @@ export const TEXTGEN_TYPES = {
 
 export const AVATAR_WIDTH = 512;
 export const AVATAR_HEIGHT = 768;
-export const DEFAULT_AVATAR_PATH = './public/img/ai4.png';
+export const DEFAULT_AVATAR_PATH = './static/img/ai4.png';
 
 export const OPENROUTER_HEADERS = {
     'HTTP-Referer': 'https://sillytavern.app',

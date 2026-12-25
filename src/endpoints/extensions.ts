@@ -1,7 +1,3 @@
-import path from 'node:path';
-import fs from 'node:fs';
-
-import { PUBLIC_DIRECTORIES } from '../constants.ts';
 import { type Middleware, createRouter, send, sendStatus } from '../routing.ts';
 import { getConfigValue } from '../util.ts';
 
@@ -17,16 +13,20 @@ const extensionsEnabledFeatureGuard: Middleware = async (c, next) => {
 
 router.use(extensionsEnabledFeatureGuard);
 
-/**
- * List the folders in public/scripts/extensions that have a manifest.json.
- */
-router.get('/discover', (c) => {
-    const extensions = fs
-        .readdirSync(PUBLIC_DIRECTORIES.extensions, { withFileTypes: true })
-        .filter(
-            (f) => f.isDirectory() && fs.existsSync(path.join(PUBLIC_DIRECTORIES.extensions, f.name, 'manifest.json')),
-        )
-        .map((f) => ({ type: 'system', name: f.name }));
+// These identifiers are also used in saved extension settings and scripts.
+const extensions = [
+    'attachments',
+    'caption',
+    'connection-manager',
+    'expressions',
+    'gallery',
+    'memory',
+    'quick-reply',
+    'regex',
+    'stable-diffusion',
+    'token-counter',
+    'tts',
+    'vectors',
+].map((name) => ({ type: 'system', name }));
 
-    return send(c, extensions);
-});
+router.get('/discover', (c) => send(c, extensions));
