@@ -16,7 +16,10 @@
     import { getAbortSignal, onMount } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
-    import { cardNames, editedCards, getCharacter } from './characters.ts';
+    import { editedCards, getCharacter, type Character } from './characters.ts';
+    import type { DisplayRegex } from './regex-display.ts';
+    import { regexEnabled } from './regex-script.ts';
+    import { fields } from './fields.ts';
     import type { Connection } from './connection.svelte.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { PreparedChat } from './generation.ts';
@@ -35,6 +38,7 @@
         retry,
         openAI,
         shell,
+        onRegexCard,
     }: {
         chat: ChatSession;
         target: Target;
@@ -43,6 +47,7 @@
         retry: () => void;
         openAI: () => void;
         shell: import('./command-host.ts').CommandShell;
+        onRegexCard?: (card: Character) => void;
     } = $props();
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
@@ -188,22 +193,52 @@
         const signal = getAbortSignal();
         return import('./generation.ts')
             .then(({ prepareChat }) =>
-                prepareChat(avatar ?? '', settings, metadata, messages, signal, file, worldNames, target.group, models),
+                prepareChat(avatar ?? '', settings, metadata, messages, signal, file, worldNames, chat, models),
             )
             .catch((error: unknown) => (error instanceof Error ? error.message : 'This chat is read-only here.'));
     });
 
-    // Preparing a reply normally loads the name. Read-only chats can skip that step.
+    // Reuse the prepared card. Reading a chat and its display scripts also
+    // works without a connection, when there is no prepared reply.
+    let regex = $state.raw<DisplayRegex>();
     $effect(() => {
         const { avatar } = target;
-        if (!avatar || chat.script || connection.loading || cardNames.has(avatar)) return;
+        if (connection.loading || connection.pending) return;
+        const { settings, models } = connection;
+        trackDefinitions();
         const signal = getAbortSignal();
-        void Promise.resolve(available).then(() => {
-            if (!signal.aborted && !cardNames.has(avatar)) {
-                // Keep the header or filename for missing cards.
-                void getCharacter(avatar, signal).catch(() => {});
-            }
-        });
+        void Promise.resolve(available)
+            .then(async (result) => {
+                if (signal.aborted) return;
+                const prepared = typeof result === 'string' ? undefined : result;
+                const card = avatar
+                    ? (prepared?.first.card ?? (await getCharacter(avatar, signal).catch(() => undefined)))
+                    : undefined;
+                if (signal.aborted) return;
+                if (card) onRegexCard?.(card);
+                const scripts = [
+                    fields(settings?.extension_settings).regex,
+                    fields((settings?.oai_settings ?? settings)?.extensions).regex_scripts,
+                    card?.data.extensions?.regex_scripts,
+                    ...(prepared?.members ?? []).map((member) => member.data.extensions?.regex_scripts),
+                ];
+                if (
+                    !settings ||
+                    !regexEnabled(settings) ||
+                    !scripts.some((s) => Array.isArray(s) && s.some((entry) => fields(entry).markdownOnly))
+                ) {
+                    regex = undefined;
+                    return;
+                }
+                const { displayRegex } = await import('./regex-display.ts');
+                if (signal.aborted) return;
+                const next = await displayRegex(chat, settings, models, prepared, card, signal);
+                if (!signal.aborted) regex = next;
+            })
+            .catch(() => {
+                // A missing card or malformed script must not make the chat unreadable.
+                if (!signal.aborted) regex = undefined;
+            });
     });
 
     onMount(() => {
@@ -240,6 +275,7 @@
     {chat}
     {target}
     {connection}
+    {regex}
     swipe={browse && connection.settings?.power_user?.gestures !== false ? step : undefined}
 >
     {#if swipeable && last}

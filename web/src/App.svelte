@@ -6,6 +6,7 @@
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import Menu from '@lucide/svelte/icons/menu';
     import MessagesSquare from '@lucide/svelte/icons/messages-square';
+    import Regex from '@lucide/svelte/icons/regex';
     import Settings from '@lucide/svelte/icons/settings';
     import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
     import Info from '@lucide/svelte/icons/info';
@@ -24,6 +25,7 @@
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
     import CommandDialog from './CommandDialog.svelte';
     import ChatActions from './ChatActions.svelte';
+    import RegexConsent from './RegexConsent.svelte';
     import AvatarSettings from './AvatarSettings.svelte';
     import { setAvatarStyle } from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
@@ -60,6 +62,8 @@
     let actions = $state<ChatActions>();
     let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
+    let regexOpen = $state(false);
+    let regexCard = $state.raw<Character>();
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
     let importing = $state.raw<Character | null>();
@@ -254,6 +258,15 @@
             <p role="alert">Could not open lorebooks. Reload the page and try again.</p>
         {/await}
     {:else if panel === '#settings'}
+        <h3 class="mt-1 mb-2 px-2 font-semibold">Automation</h3>
+        <button
+            class="chat-option mb-4"
+            disabled={!connection.ready || !!connection.loading}
+            onclick={() => (regexOpen = true)}
+        >
+            <Regex size={18} class="shrink-0 text-accent" />
+            <span>Regex<span class="block text-[13px] text-soft">Find and replace text with scripts</span></span>
+        </button>
         <details class="group mb-4 rounded-xl border border-edge">
             <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
                 Advanced <ChevronDown size={16} class="group-open:rotate-180" />
@@ -387,12 +400,24 @@
             {#key loaded}
                 <view.default
                     chat={loaded}
+                    onRegexCard={(card) => (regexCard = card)}
                     openAI={() => setPanel('#connections')}
                     shell={{
                         choosePersona,
                         editCharacter: (card) => (editor = card),
                         refresh: () => revision++,
                         showChats: () => setPanel('#search'),
+                        async closeDrawer() {
+                            if (!panel) return;
+                            // Wait for Back before a second command can undo the chat navigation as well.
+                            const closed = history.state?.fromHome
+                                ? new Promise<void>((resolve) =>
+                                      window.addEventListener('popstate', () => resolve(), { once: true }),
+                                  )
+                                : undefined;
+                            setPanel('');
+                            await closed;
+                        },
                         show(next) {
                             // A script can navigate behind a docked lorebook with unsaved edits.
                             if (panel === '#lorebooks' && books?.dirty()) {
@@ -500,6 +525,22 @@
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>
+{:else if regexOpen && connection.settings}
+    {#await import('./RegexEditor.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading scripts…</p>
+    {:then dialog}
+        <dialog.default
+            {connection}
+            {target}
+            session={chat}
+            settings={connection.settings}
+            close={() => (regexOpen = false)}
+        />
+    {:catch}
+        <button class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3" onclick={() => (regexOpen = false)}>
+            Could not load scripts. Dismiss
+        </button>
+    {/await}
 {:else if groups !== undefined && actions}
     {#await import('./Groups.svelte')}
         <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading groups…</p>
@@ -578,6 +619,12 @@
             Editor unavailable. Dismiss
         </button>
     {/await}
+{:else if !panel && connection.settings && !connection.generating && !busy}
+    <RegexConsent
+        {connection}
+        settings={connection.settings}
+        card={regexCard?.avatar === target?.avatar ? regexCard : undefined}
+    />
 {/if}
 <CommandDialog />
 <Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />

@@ -4,18 +4,21 @@
     import type { Target } from './chat.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';
+    import type { DisplayRegex } from './regex-display.ts';
     import Message from './Message.svelte';
 
     let {
         chat,
         target,
         connection,
+        regex,
         children,
         swipe,
     }: {
         chat: ChatSession;
         target: Target;
         connection: Connection;
+        regex?: DisplayRegex;
         children: Snippet;
         swipe?: (direction: number) => void;
     } = $props();
@@ -48,6 +51,18 @@
     // Keep the first rendered row stable when a reply arrives. Dropping it
     // would move the browser's scroll anchor just as we start following text.
     let start = $state(untrack(() => Math.max(0, messages.length - batch)));
+    // Count subsequent visible messages once for the whole rendered page.
+    // A hidden row has a depth but does not increment the preceding row's.
+    const depths = $derived.by(() => {
+        if (!regex?.limited) return;
+        const values: number[] = [];
+        let depth = 0;
+        for (let i = messages.length - 1; i >= start; i--) {
+            values[i - start] = depth;
+            if (!messages[i].is_system) depth++;
+        }
+        return values;
+    });
     // A script can cut the whole rendered page in one command.
     $effect(() => {
         if (start && start >= messages.length) start = Math.max(0, messages.length - batch);
@@ -137,7 +152,8 @@
         {/if}
         <div bind:this={history}>
             {#each messages.slice(start) as raw, index (start + index)}
-                <Message {raw} {target} {chat} {connection} index={start + index} />
+                {const depth = $derived(depths?.[index])}
+                <Message {raw} {target} {chat} {connection} {regex} {depth} index={start + index} />
             {:else}
                 <p class="p-6 text-center text-soft">This chat has no messages yet.</p>
             {/each}
