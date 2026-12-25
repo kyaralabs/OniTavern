@@ -96,6 +96,7 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
         models,
         power: saved.power_user ?? {},
         name1: string(saved.username) || 'User',
+        disabledExtensions: list(extensions.disabledExtensions),
         note: fields(extensions.note),
         globals: fields(fields(extensions.variables).global),
     };
@@ -109,6 +110,9 @@ export async function soloChat(
     groupContext: GroupContext | undefined,
     models: ProviderModel[] | null,
 ) {
+    // Empty groups still need a command context for /member-add.
+    if (groupContext && !groupContext.members.length)
+        throw new Error('Add a character to this group to start chatting.');
     const problem = connectionProblem(saved);
     if (problem) throw new Error(problem);
     const solo = await loadSolo(speaker, saved, metadata, signal, groupContext, models);
@@ -138,6 +142,20 @@ export async function soloChat(
     return solo;
 }
 
+function temporaryAssistant(): Character {
+    return {
+        name: 'Assistant',
+        avatar: '',
+        date_added: 0,
+        description: '',
+        personality: '',
+        scenario: '',
+        first_mes: '',
+        mes_example: '',
+        data: {},
+    };
+}
+
 // Scripts need the speaker and macro inputs even when generation cannot run.
 export async function loadMacroContext(
     speaker: string | Character,
@@ -154,9 +172,11 @@ export async function loadMacroContext(
     const card =
         typeof speaker !== 'string'
             ? speaker
-            : groupContext
-              ? groupContext.members.find((member) => !hasSpeaker || member.avatar === speaker)
-              : await getCharacter(speaker, signal);
+            : !speaker
+              ? (groupContext?.members[0] ?? temporaryAssistant())
+              : groupContext
+                ? groupContext.members.find((member) => member.avatar === speaker)
+                : await getCharacter(speaker, signal);
     if (!card) throw new Error('Could not find this group member.');
     return {
         ...completionSettings(saved, models),

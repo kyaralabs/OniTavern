@@ -1,39 +1,8 @@
-import { getPresetManager } from './preset-manager.js';
-import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { extractJsonFromData, extractMessageFromData, getRequestHeaders } from '../script.js';
 import { extractReasoningFromData } from './reasoning.js';
-import {
-    chat_completion_sources,
-    getChatCompletionErrorMessage,
-    tryParseStreamingError,
-    applyOpenAITokenLimit,
-    applyAdditionalParameters,
-    getAdditionalParameters,
-    createGenerationParameters,
-    settingsToUpdate,
-    oai_settings,
-} from './openai.js';
+import { getChatCompletionErrorMessage, tryParseStreamingError, oai_settings } from './openai.js';
 import { readProfileStream } from '#shared/chat-completion-request.js';
 import { isDataURL } from './utils.js';
-
-// #region Type Definitions
-/**
- * @typedef {Object} ChatCompletionPayloadBase
- * @property {boolean?} [stream=false] - Whether to stream the response
- * @property {ChatCompletionMessage[]} messages - Array of chat messages
- * @property {string} [model] - Optional model name to use for completion
- * @property {string} chat_completion_source - Source provider
- * @property {number} [max_tokens] - Maximum number of tokens to generate
- * @property {number} [max_completion_tokens] - OpenAI completion token limit
- * @property {number} [temperature] - Optional temperature parameter for response randomness
- * @property {string} [custom_url] - Optional custom URL
- * @property {string} [reverse_proxy] - Optional reverse proxy URL
- * @property {string} [proxy_password] - Optional proxy password
- * @property {string} [custom_prompt_post_processing] - Optional custom prompt post-processing
- * @property {import('../script.js').JsonSchema} [json_schema] - Optional JSON schema for structured generation
- */
-
-/** @typedef {Record<string, any> & ChatCompletionPayloadBase} ChatCompletionPayload */
 
 /**
  * @typedef {Object} ExtractedData
@@ -43,73 +12,10 @@ import { isDataURL } from './utils.js';
 
 /** @typedef {import('#shared/chat-completion-request.js').StreamResponse} StreamResponse */
 
-// #endregion
-
-// A profile can outlive the model behind a deployment. Use the current detection when routing to it.
-function applyAzureDeployment(payload, settings) {
-    if (payload.chat_completion_source !== chat_completion_sources.AZURE_OPENAI) return;
-    payload.azure_base_url ??= settings.azure_base_url;
-    payload.azure_deployment_name ??= settings.azure_deployment_name;
-    payload.azure_api_version ??= settings.azure_api_version;
-    if (
-        payload.azure_base_url === oai_settings.azure_base_url &&
-        payload.azure_deployment_name === oai_settings.azure_deployment_name
-    ) {
-        payload.model = oai_settings.azure_openai_model;
-    }
-}
-
-/**
- * Creates & sends a chat completion request.
- */
 export class ChatCompletionService {
-    static TYPE = 'openai';
-
-    /**
-     * @param {ChatCompletionPayload} custom
-     * @returns {ChatCompletionPayload}
-     */
-    static createRequestData({
-        stream = false,
-        messages,
-        model,
-        chat_completion_source,
-        max_tokens,
-        temperature,
-        custom_url,
-        reverse_proxy,
-        proxy_password,
-        custom_prompt_post_processing,
-        ...props
-    }) {
-        const payload = {
-            stream,
-            messages,
-            model,
-            chat_completion_source,
-            max_tokens,
-            temperature,
-            custom_url,
-            reverse_proxy,
-            proxy_password,
-            custom_prompt_post_processing,
-            use_sysprompt: true,
-            ...props,
-        };
-
-        // Remove undefined values to avoid API errors
-        Object.keys(payload).forEach((key) => {
-            if (payload[key] === undefined) {
-                delete payload[key];
-            }
-        });
-
-        return payload;
-    }
-
     /**
      * Sends a chat completion request
-     * @param {ChatCompletionPayload} data Request data
+     * @param {Pick<import('#shared/generation-parameters.js').GenerationRequest, 'chat_completion_source' | 'messages' | 'stream' | 'json_schema'>} data Request data
      * @param {boolean?} extractData Extract message from the response. Default true
      * @param {AbortSignal?} signal Abort signal
      * @returns {Promise<ExtractedData | (() => AsyncGenerator<StreamResponse>)>} If not streaming, returns extracted data; if streaming, returns a function that creates an AsyncGenerator
@@ -162,101 +68,5 @@ export class ChatCompletionService {
             checkError: (rawData) => tryParseStreamingError(response, rawData, { quiet: true }),
             isDataURL,
         });
-    }
-
-    /**
-     * Process and send a chat completion request with optional preset
-     * @param {ChatCompletionPayload} requestData - payload data, overriding preset if given
-     * @param {Object} options - Configuration options
-     * @param {string?} [options.presetName] - Name of the preset to use for generation settings
-     * @param {object} [options.additionalParameters] - Unexpanded YAML fields saved by a connection profile
-     * @param {boolean} [extractData=true] - Whether to extract structured data from response
-     * @param {AbortSignal?} [signal] - Abort signal
-     * @returns {Promise<ExtractedData | (() => AsyncGenerator<StreamResponse>)>} If not streaming, returns extracted data; if streaming, returns a function that creates an AsyncGenerator
-     * @throws {Error}
-     */
-    static async processRequest(requestData, options, extractData = true, signal = null) {
-        const { presetName, additionalParameters } = options;
-        requestData = this.createRequestData(requestData);
-
-        const preset = presetName && getPresetManager(this.TYPE)?.getCompletionPresetByName(presetName);
-        if (preset) {
-            requestData = await this.presetToGeneratePayload(preset, {}, requestData, additionalParameters);
-        } else {
-            if (presetName) console.warn(`Preset "${presetName}" not found, continuing with default settings`);
-            const source = requestData.chat_completion_source;
-            if (source === chat_completion_sources.OPENROUTER)
-                requestData.provider ??= oai_settings.openrouter_providers;
-            const fields = {};
-            applyAdditionalParameters(
-                fields,
-                source,
-                additionalParameters ?? getAdditionalParameters(oai_settings, source),
-            );
-            requestData = { ...fields, ...requestData };
-            applyOpenAITokenLimit(requestData, oai_settings);
-        }
-
-        applyAzureDeployment(requestData, oai_settings);
-        return await this.sendRequest(requestData, extractData, signal);
-    }
-
-    /**
-     * Converts a preset to a valid chat completion payload
-     * @param {Object} preset - The preset configuration
-     * @param {Object} overridePreset - Additional parameters to override preset values
-     * @param {Object} overridePayload - Additional parameters to override payload values
-     * @param {object} [additionalParameters] - Unexpanded YAML fields saved by a connection profile
-     * @returns {Promise<any>} - Formatted payload for chat completion API
-     */
-    static async presetToGeneratePayload(preset, overridePreset = {}, overridePayload = {}, additionalParameters) {
-        if (!preset || typeof preset !== 'object') {
-            throw new Error('Invalid preset: must be an object');
-        }
-
-        // apply preset overrides
-        preset = { ...preset, ...overridePreset };
-
-        // Convert from preset to ChatCompletionSettings
-        const settings = structuredClone(oai_settings);
-        const retired = isRetiredChatSource(preset.chat_completion_source);
-        for (const [key, value] of Object.entries(preset)) {
-            const settingToUpdate = settingsToUpdate[key];
-            if (!settingToUpdate) continue;
-            const [, setting, , isConnection] = settingToUpdate;
-            if (retired && isConnection) continue;
-            settings[setting] = value;
-        }
-
-        // Build provider-specific parameters for the profile even when the preset belongs to another source.
-        settings.chat_completion_source = overridePayload.chat_completion_source ?? settings.chat_completion_source;
-        settings.custom_prompt_post_processing =
-            overridePayload.custom_prompt_post_processing ?? settings.custom_prompt_post_processing;
-        applyAzureDeployment(overridePayload, settings);
-
-        // Ensure api-url is properly applied for all sources that accept it
-        [
-            'custom_url',
-            'vertexai_region',
-            'zai_endpoint',
-            'siliconflow_endpoint',
-            'minimax_endpoint',
-            'pollinations_endpoint',
-        ].forEach((field) => {
-            // The order is: connection profile => CC preset => CC settings
-            overridePayload[field] = overridePayload[field] || settings[field] || oai_settings[field];
-        });
-
-        // Convert from settings to generation payload
-        const data = await createGenerationParameters(
-            settings,
-            overridePayload.model,
-            'quiet',
-            overridePayload.messages,
-            { additionalParameters },
-        );
-        const payload = this.createRequestData({ ...data.generate_data, ...overridePayload });
-        applyOpenAITokenLimit(payload, settings, overridePayload.max_completion_tokens ?? overridePayload.max_tokens);
-        return payload;
     }
 }

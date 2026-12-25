@@ -1,8 +1,9 @@
 import { CONNECT_API_MAP, createModelIcon, getRequestHeaders, substituteParams } from '../../script.js';
 import { extension_settings } from '../extensions.js';
 import { t } from '../i18n.js';
-import { requestModel } from '#shared/chat-completion-models.js';
-import { oai_settings, proxies, ZAI_ENDPOINT, POLLINATIONS_ENDPOINT } from '../openai.js';
+import { getProfileValues, profileRequest } from '#shared/profile-request.js';
+import { getPresetManager } from '../preset-manager.js';
+import { getGenerationInputs, oai_settings, proxies, ZAI_ENDPOINT, POLLINATIONS_ENDPOINT } from '../openai.js';
 import { SECRET_KEYS, secret_state } from '../secrets.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
 import { createThumbnail, isValidUrl, requestError, showRequestError } from '../utils.js';
@@ -311,23 +312,7 @@ function throwIfInvalidModel(useReverseProxy) {
     }
 }
 
-/** @param {import('./connection-manager/index.js').ConnectionProfile} profile */
-export function getProfileValues(profile) {
-    const values = { ...profile };
-    for (const command of values.exclude ?? []) delete values[command];
-    // Older profiles saved the post-processing command's display value.
-    if (values['prompt-post-processing'] === 'none') values['prompt-post-processing'] = '';
-    return values;
-}
-
-function parseProfileJson(value) {
-    if (typeof value !== 'string') return;
-    try {
-        return JSON.parse(value);
-    } catch {
-        return undefined;
-    }
-}
+export { getProfileValues };
 
 /** Send a generation request without switching the active connection. */
 export class ConnectionManagerRequestService {
@@ -378,44 +363,21 @@ export class ConnectionManagerRequestService {
                 throw new Error(`API type ${selectedApiMap.selected} does not support chat completions`);
             }
 
-            const proxyPreset = proxies.find((p) => p.name === profile.proxy);
-            const providers =
-                selectedApiMap.source === 'openrouter' ? parseProfileJson(profile['openrouter-providers']) : undefined;
-            // An empty string explicitly clears the preset's parameters. Missing fields inherit them.
-            const saved = profile['additional-parameters'];
-            const parameters = saved === '' ? {} : parseProfileJson(saved);
-
-            const messages = Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }];
-            return await context.ChatCompletionService.processRequest(
-                {
-                    stream,
-                    messages,
-                    max_tokens: maxTokens,
-                    model: requestModel(selectedApiMap.source, profile.model),
-                    chat_completion_source: selectedApiMap.source,
-                    secret_id: profile['secret-id'],
-                    custom_url: profile['api-url'],
-                    vertexai_region: profile['api-url'],
-                    zai_endpoint: profile['api-url'],
-                    siliconflow_endpoint: profile['api-url'],
-                    minimax_endpoint: profile['api-url'],
-                    pollinations_endpoint: profile['api-url'],
-                    reverse_proxy: proxyPreset?.url,
-                    proxy_password: proxyPreset?.password,
-                    custom_prompt_post_processing: profile['prompt-post-processing'],
-                    provider: Array.isArray(providers) ? providers : undefined,
-                    ...overridePayload,
-                },
-                {
-                    presetName: includePreset ? profile.preset : undefined,
-                    additionalParameters:
-                        parameters && typeof parameters === 'object' && !Array.isArray(parameters)
-                            ? parameters
-                            : undefined,
-                },
-                extractData,
-                signal,
-            );
+            const preset =
+                includePreset && profile.preset
+                    ? getPresetManager('openai')?.getCompletionPresetByName(profile.preset)
+                    : undefined;
+            const data = await profileRequest(getGenerationInputs(), oai_settings, {
+                profile,
+                source: selectedApiMap.source,
+                proxies,
+                preset,
+                stream,
+                messages: Array.isArray(prompt) ? prompt : [{ role: 'user', content: prompt }],
+                maxTokens,
+                overrides: overridePayload,
+            });
+            return await context.ChatCompletionService.sendRequest(data, extractData, signal);
         } catch (error) {
             throw new Error('API request failed', { cause: error });
         }

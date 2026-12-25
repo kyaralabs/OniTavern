@@ -56,7 +56,6 @@ import {
     isFalseBoolean,
     getSanitizedFilename,
     checkOverwriteExistingData,
-    parseStringArray,
     cancelDebounce,
     findChar,
     onlyUnique,
@@ -77,8 +76,15 @@ import { isMobile } from './RossAscends-mods.js';
 import { FILTER_TYPES, FilterHelper } from './filters.js';
 import { getTokenCount } from './tokenizers.js';
 import { power_user } from './power-user.js';
-import { filterItems, filterStates, isFilterItem, updateLegacyFilter } from '#shared/world-info-character-filter.js';
-import { debounce_timeout, GENERATION_TYPE_TRIGGERS } from './constants.js';
+import {
+    newWorldInfoEntryDefinition,
+    newWorldInfoEntryTemplate,
+    readEntryField,
+    writeEntryField,
+} from '#shared/world-info-fields.js';
+export { newWorldInfoEntryDefinition, newWorldInfoEntryTemplate };
+import { filterItems, filterStates } from '#shared/world-info-character-filter.js';
+import { debounce_timeout } from './constants.js';
 import { getRegexedString, regex_placement } from './extensions/regex/engine.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
@@ -93,7 +99,7 @@ import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.
 import { callGenericPopup, Popup, POPUP_RESULT, POPUP_TYPE } from './popup.js';
 import { StructuredCloneMap } from './util/StructuredCloneMap.js';
 import { renderTemplateAsync } from './templates.js';
-import { t } from './i18n.js';
+import { t, translate } from './i18n.js';
 import { accountStorage } from './util/AccountStorage.js';
 import { getOrCreatePersonaDescriptor, setPersonaDescription, user_avatar } from './personas.js';
 
@@ -142,15 +148,6 @@ export const SORT_ORDER_KEY = 'world_info_sort_order';
 export const METADATA_KEY = 'world_info';
 
 const MAX_COMMENT_LENGTH = 100;
-
-/**
- * @typedef {object} WIEntryFieldDefinition
- * @property {any} default - Default value for the field
- * @property {string} type - Type of the field, can be 'string', 'number', 'boolean', 'array', 'enum'
- * @property {boolean} [legacyFilter=false] - Read and write the old character filter fields for existing scripts
- * @property {boolean} [excludeFromTemplate=false] - Whether to exclude this field from the template
- * @property {(value: any) => boolean} [arrayFilter] - Optional filter function for array fields to filter out unwanted values
- */
 
 export function getWorldInfoSettings() {
     return {
@@ -616,42 +613,7 @@ function registerWorldInfoSlashCommands() {
             return '';
         }
 
-        // handle special cases, otherwise execute default logic
-        const filter = entry.characterFilter;
-        let fieldValue;
-        switch (field) {
-            case 'characterFilter':
-                return JSON.stringify(filterItems(filter));
-            case 'characterFilterNames':
-                fieldValue = filterItems(filter)
-                    .filter((item) => item.type === 'character')
-                    .map((item) => item.name);
-                break;
-            case 'characterFilterTags': {
-                const items = filterItems(filter);
-                fieldValue = tags
-                    .filter((tag) => items.some((item) => item.type === 'tag' && item.name === tag.id))
-                    .map((tag) => tag.name);
-                break;
-            }
-            case 'characterFilterExclude':
-                fieldValue = Array.isArray(filter)
-                    ? filter.length > 0 && filterItems(filter).every((item) => item.state === 'excluded')
-                    : (filter?.isExclude ?? false);
-                break;
-            default:
-                fieldValue = entry[field] ?? newWorldInfoEntryDefinition[field]?.default;
-        }
-
-        if (fieldValue === undefined) {
-            return '';
-        }
-
-        if (Array.isArray(fieldValue)) {
-            return JSON.stringify(fieldValue.map((x) => substituteParams(x)));
-        }
-
-        return substituteParams(String(fieldValue));
+        return readEntryField(entry, field, tags, substituteParams);
     }
 
     async function createEntryCallback(args, content) {
@@ -720,57 +682,21 @@ function registerWorldInfoSlashCommands() {
             return '';
         }
 
-        const filter = entry.characterFilter;
-        switch (field) {
-            case 'characterFilter': {
-                let items;
-                try {
-                    items = JSON.parse(value);
-                } catch {
-                    toastr.warning(t`characterFilter must be a JSON array`);
-                    return '';
-                }
-                if (!Array.isArray(items) || !items.every(isFilterItem)) {
-                    toastr.warning(t`Each filter item needs a type, name and state.`);
-                    return '';
-                }
-                warnImpossibleFilter(items);
-                entry.characterFilter = items;
-                break;
-            }
-            case 'characterFilterNames': {
-                const names = parseStringArray(value)
-                    .map((name) => findChar({ name, allowAvatar: true, preferCurrentChar: false, quiet: true })?.avatar)
-                    .filter(Boolean)
-                    .map((manualAvatarKey) => getCharaFilename(null, { manualAvatarKey }))
-                    .filter(onlyUnique);
-                entry.characterFilter = updateLegacyFilter(filter, 'names', names);
-                break;
-            }
-            case 'characterFilterTags': {
-                const names = parseStringArray(value);
-                const ids = tags.filter((tag) => names.includes(tag.name)).map((tag) => tag.id);
-                entry.characterFilter = updateLegacyFilter(filter, 'tags', ids);
-                break;
-            }
-            case 'characterFilterExclude':
-                entry.characterFilter = updateLegacyFilter(filter, 'isExclude', isTrueBoolean(value));
-                break;
-            default: {
-                const { default: initial, arrayFilter = () => true } = newWorldInfoEntryDefinition[field];
-                if (!Object.hasOwn(entry, field)) entry[field] = initial;
-                if (Array.isArray(entry[field])) {
-                    entry[field] = parseStringArray(value).filter(arrayFilter);
-                } else if (typeof entry[field] === 'boolean') {
-                    entry[field] = isTrueBoolean(value);
-                } else if (typeof entry[field] === 'number') {
-                    entry[field] = Number(value);
-                } else {
-                    entry[field] = value;
-                }
-            }
-        }
-
+        const characterName = (name) => {
+            const manualAvatarKey = findChar({
+                name,
+                allowAvatar: true,
+                preferCurrentChar: false,
+                quiet: true,
+            })?.avatar;
+            return manualAvatarKey ? getCharaFilename(null, { manualAvatarKey }) : '';
+        };
+        if (
+            !writeEntryField(entry, field, value, tags, characterName, warnImpossibleFilter, (message) =>
+                toastr.warning(translate(message)),
+            )
+        )
+            return '';
         const savedField = newWorldInfoEntryDefinition[field].legacyFilter ? 'characterFilter' : field;
         if (originalWIDataKeyMap[savedField]) {
             setWIOriginalDataValue(data, entry.uid, originalWIDataKeyMap[savedField], entry[savedField]);
@@ -3635,65 +3561,6 @@ export async function deleteWorldInfoEntry(data, uid, { silent = false } = {}) {
     delete data.entries[uid];
     return true;
 }
-
-/**
- * Definitions of types for new WI entries
- *
- * Use `newEntryTemplate` if you just need the template that contains default values
- *
- * @type {{[key: string]: WIEntryFieldDefinition}}
- */
-export const newWorldInfoEntryDefinition = {
-    key: { default: [], type: 'array' },
-    keysecondary: { default: [], type: 'array' },
-    comment: { default: '', type: 'string' },
-    content: { default: '', type: 'string' },
-    constant: { default: false, type: 'boolean' },
-    vectorized: { default: false, type: 'boolean' },
-    selective: { default: true, type: 'boolean' },
-    selectiveLogic: { default: world_info_logic.AND_ANY, type: 'enum' },
-    addMemo: { default: false, type: 'boolean' },
-    order: { default: 100, type: 'number' },
-    position: { default: 0, type: 'number' },
-    disable: { default: false, type: 'boolean' },
-    ignoreBudget: { default: false, type: 'boolean' },
-    excludeRecursion: { default: false, type: 'boolean' },
-    preventRecursion: { default: false, type: 'boolean' },
-    matchPersonaDescription: { default: false, type: 'boolean' },
-    matchCharacterDescription: { default: false, type: 'boolean' },
-    matchCharacterPersonality: { default: false, type: 'boolean' },
-    matchCharacterDepthPrompt: { default: false, type: 'boolean' },
-    matchScenario: { default: false, type: 'boolean' },
-    matchCreatorNotes: { default: false, type: 'boolean' },
-    delayUntilRecursion: { default: 0, type: 'number' },
-    probability: { default: 100, type: 'number' },
-    useProbability: { default: true, type: 'boolean' },
-    depth: { default: DEFAULT_DEPTH, type: 'number' },
-    outletName: { default: '', type: 'string' },
-    group: { default: '', type: 'string' },
-    groupOverride: { default: false, type: 'boolean' },
-    groupWeight: { default: DEFAULT_WEIGHT, type: 'number' },
-    scanDepth: { default: null, type: 'number?' },
-    caseSensitive: { default: null, type: 'boolean?' },
-    matchWholeWords: { default: null, type: 'boolean?' },
-    useGroupScoring: { default: null, type: 'boolean?' },
-    automationId: { default: '', type: 'string' },
-    role: { default: 0, type: 'enum' },
-    sticky: { default: null, type: 'number?' },
-    cooldown: { default: null, type: 'number?' },
-    delay: { default: null, type: 'number?' },
-    characterFilter: { default: [], type: 'array', excludeFromTemplate: true },
-    characterFilterNames: { default: [], type: 'array', legacyFilter: true },
-    characterFilterTags: { default: [], type: 'array', legacyFilter: true },
-    characterFilterExclude: { default: false, type: 'boolean', legacyFilter: true },
-    triggers: { default: [], type: 'array', arrayFilter: (value) => GENERATION_TYPE_TRIGGERS.includes(value) },
-};
-
-export const newWorldInfoEntryTemplate = Object.fromEntries(
-    Object.entries(newWorldInfoEntryDefinition)
-        .filter(([_, value]) => !value.excludeFromTemplate && !value.legacyFilter)
-        .map(([key, value]) => [key, value.default]),
-);
 
 /**
  * Creates a new world info entry from template.

@@ -21,7 +21,7 @@ export async function getCharacter(avatar: string, signal?: AbortSignal) {
 
 export async function updateCharacter(
     card: Character,
-    change: { chat: string } | { fav: boolean } | { regex_scripts: unknown[] },
+    change: { chat: string } | { fav: boolean } | { regex_scripts: unknown[] } | { world: string },
 ) {
     // The PNG writer adds a V3 chunk even to a V1 card. Carry over the server's conversion once
     // or the next read will treat the old top-level fields as a modern card with no data.

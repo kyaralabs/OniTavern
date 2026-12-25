@@ -37,6 +37,11 @@ export type GoldenSettings = Pick<
     };
 };
 
+// The original prompt preview can run in the background and write a variable of its own.
+export function omitPreviewVariable(settings: GoldenSettings) {
+    settings.oai_settings.prompts = settings.oai_settings.prompts.filter((p) => p.identifier !== 'golden-scene-rules');
+}
+
 const GOLDEN_USER = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
 /** Folders and files that the app changes while it runs, and that each test restores. */

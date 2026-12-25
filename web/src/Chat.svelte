@@ -13,7 +13,7 @@
     import type { CommandOutput } from './commands.ts';
     import CommandText from './CommandText.svelte';
     import { commandMessage } from './markdown.ts';
-    import { getAbortSignal, onDestroy } from 'svelte';
+    import { getAbortSignal, onMount } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
     import { cardNames, editedCards, getCharacter } from './characters.ts';
@@ -34,6 +34,7 @@
         handoff,
         retry,
         openAI,
+        shell,
     }: {
         chat: ChatSession;
         target: Target;
@@ -41,6 +42,7 @@
         handoff: (event: MouseEvent) => void;
         retry: () => void;
         openAI: () => void;
+        shell: import('./command-host.ts').CommandShell;
     } = $props();
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
@@ -133,7 +135,7 @@
         list.latest();
         if (command && (type === 'normal' || type === 'continue' || type === 'impersonate')) {
             paused = false;
-            chat.runCommand(target, connection, showOutput, list.firstDisplayed, list.reasoningVisibility);
+            chat.runCommand(connection, shell);
         } else if (typeof prepared !== 'string') chat.generate(prepared, type, forced);
     }
 
@@ -156,14 +158,7 @@
 
     $effect(() => {
         const { metadata, messages, draft } = chat;
-        if (
-            (!target.avatar && !target.group) ||
-            !metadata ||
-            chat.unsupportedMessages ||
-            chat.pending ||
-            connection.testing
-        )
-            return;
+        if (!metadata || chat.unsupportedMessages || chat.pending || connection.testing) return;
         trackDefinitions();
         const { worldNames, models } = connection;
         const active = getAbortSignal();
@@ -181,7 +176,7 @@
     const available = $derived.by(() => {
         const { avatar, file } = target;
         const { metadata, messages } = chat;
-        if ((!avatar && !target.group) || !metadata) return 'This chat is read-only here.';
+        if (!metadata) return 'This chat is read-only here.';
         if (chat.unsupportedMessages)
             return 'Use the current interface for chats with audio, video, summaries or tool calls.';
         if (connection.loading) return 'Loading settings…';
@@ -201,7 +196,7 @@
     // Preparing a reply normally loads the name. Read-only chats can skip that step.
     $effect(() => {
         const { avatar } = target;
-        if (!avatar || connection.loading || cardNames.has(avatar)) return;
+        if (!avatar || chat.script || connection.loading || cardNames.has(avatar)) return;
         const signal = getAbortSignal();
         void Promise.resolve(available).then(() => {
             if (!signal.aborted && !cardNames.has(avatar)) {
@@ -211,7 +206,20 @@
         });
     });
 
-    onDestroy(() => chat.controller?.abort());
+    onMount(() => {
+        chat.view = {
+            target,
+            output: showOutput,
+            displayed: list.firstDisplayed,
+            reasoningVisibility: list.reasoningVisibility,
+            reveal: list.reveal,
+        };
+        chat.mounted?.();
+        return () => {
+            chat.view = undefined;
+            chat.controller?.abort();
+        };
+    });
 </script>
 
 {#if parent}

@@ -1,0 +1,12 @@
+[
+    {
+        "file": "Vela - 2025-07-01@09h00m00s.jsonl",
+        "variables": {
+            "exists": "true",
+            "disabled": "regex",
+            "state": "false",
+            "enabled": "true",
+            "finished": "15"
+        }
+    }
+]

@@ -244,6 +244,7 @@ export const responses = {
         body: z.record(z.string(), z.nullable(z.array(secret))),
     }),
     'POST /api/secrets/write': z.object({ status: z.literal(200), body: z.object({ id: z.uuid() }) }),
+    'POST /api/secrets/find': z.object({ status: z.literal(200), body: z.object({ value: z.string() }) }),
     'POST /api/secrets/rotate': noContent,
     'POST /api/secrets/rename': noContent,
     'POST /api/secrets/delete': noContent,
@@ -286,6 +287,11 @@ export const responses = {
     'POST /api/characters/get': z.object({ status: z.literal(200), body: z.union([characterCard, unreadableCard]) }),
     'POST /api/characters/create': z.object({ status: z.literal(200), body: z.string().check(z.endsWith('.png')) }),
     'POST /api/characters/edit': ok,
+    'POST /api/characters/edit-avatar': ok,
+    'POST /api/characters/rename': z.object({
+        status: z.literal(200),
+        body: z.object({ avatar: z.string().check(z.endsWith('.png')) }),
+    }),
     'POST /api/characters/delete': ok,
     'POST /api/characters/import': z.object({
         status: z.literal(200),

@@ -124,7 +124,6 @@ import {
     default_settings,
     textCompletionModels,
     getAdditionalParameters as readAdditionalParameters,
-    applyAdditionalParameters as applyParameters,
     createGenerationParameters as buildGenerationParameters,
 } from '#shared/generation-parameters.js';
 export {
@@ -869,34 +868,32 @@ export function restoreProfileModel(id) {
  * @param {Parameters<typeof buildGenerationParameters>[5]} [options]
  */
 export function createGenerationParameters(settings, model, type, messages, options) {
-    return buildGenerationParameters(
-        {
-            get name1() {
-                return name1;
-            },
-            get name2() {
-                return name2;
-            },
-            get modelList() {
-                return model_list;
-            },
-            get requestTokenProbabilities() {
-                return power_user.request_token_probabilities;
-            },
-            getGroupNames,
-            getCurrentChatId,
-            getCustomStoppingStrings,
-            substituteParams,
-            validateReverseProxy,
-            clamp,
-            toolManager: ToolManager,
+    return buildGenerationParameters(getGenerationInputs(), settings, model, type, messages, options);
+}
+
+/** @returns {import('#shared/generation-parameters.js').GenerationInputs} */
+export function getGenerationInputs() {
+    return {
+        get name1() {
+            return name1;
         },
-        settings,
-        model,
-        type,
-        messages,
-        options,
-    );
+        get name2() {
+            return name2;
+        },
+        get modelList() {
+            return model_list;
+        },
+        get requestTokenProbabilities() {
+            return power_user.request_token_probabilities;
+        },
+        getGroupNames,
+        getCurrentChatId,
+        getCustomStoppingStrings,
+        substituteParams,
+        validateReverseProxy,
+        clamp,
+        toolManager: ToolManager,
+    };
 }
 
 /**
@@ -1887,10 +1884,6 @@ async function onCustomizeParametersClick() {
 
     await callGenericPopup(template, POPUP_TYPE.TEXT, '', { wide: true, large: true });
     renderAdditionalParametersSummary();
-}
-
-export function applyAdditionalParameters(payload, source, parameters) {
-    applyParameters(payload, source, parameters, substituteParams);
 }
 
 export function isImageInliningSupported() {

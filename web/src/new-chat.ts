@@ -55,13 +55,13 @@ export async function expandGreeting(
     messages: ChatRows,
     greeting: string,
     file: string,
-    signal: AbortSignal,
+    signal?: AbortSignal,
     previousName?: string,
 ) {
     const next = structuredClone(metadata);
     const solo = await loadSolo(avatar, saved, next, signal);
     // Bind and expand synchronously. A late card load must not change another chat's macro inputs.
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     const name2Override = string(messages[0].name) || solo.name2;
     if (previousName !== undefined) {
         const index = swipeIndex(messages[0]);

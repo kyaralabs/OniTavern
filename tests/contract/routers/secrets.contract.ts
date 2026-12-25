@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import type { Reply } from '../../../shared/contracts/responses.ts';
 import type { SecretStateMap } from '../../../src/endpoints/secrets.ts';
 import { usePair, type Visitor } from '../util/pair.ts';
 
@@ -99,8 +100,8 @@ describe('secrets with exposure enabled', () => {
         await write(ann, 'second test value');
         expect((await ann.same<SavedKeys>(read, 200)).json[key][0].value).toBe('first test value');
         expect((await ann.same(view, 200)).json).toEqual({ [key]: 'second test value' });
-        expect((await ann.same<{ value: string }>(find, 200)).json.value).toBe('second test value');
-        const previous = await ann.same<{ value: string }>(
+        expect((await ann.same<Reply<'POST /api/secrets/find'>>(find, 200)).json.value).toBe('second test value');
+        const previous = await ann.same<Reply<'POST /api/secrets/find'>>(
             ({ name }) => ({ path: find.path, json: { key, id: old[name] } }),
             200,
         );

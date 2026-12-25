@@ -45,6 +45,7 @@ export class Connection {
     inspecting = $state(false);
     inspectPrompt = $state.raw<(settings: Settings, signal: AbortSignal) => Promise<PromptInspection>>();
     promptDraft = $state.raw<PromptWork>();
+    renderPrompts?: (refresh: boolean) => Promise<void>;
     data = $state.raw<ProviderModel[] | null>(null);
     loading = $state.raw<Promise<void>>();
     error = $state('');
@@ -246,7 +247,7 @@ export class Connection {
         this.checkError = '';
     }
 
-    async check(test = false) {
+    async check(test = false, selection: 'draft' | 'command' = 'draft') {
         const settings = this.#settings;
         if (
             !settings ||
@@ -278,6 +279,8 @@ export class Connection {
                 if (result.models) this.data = result.models;
                 this.status = result.bypass ? 'No model list. You can still send a test.' : 'Connection checked.';
                 if (result.models && !this.dirty && this.choices.id && this.choices.id !== this.draft.model) {
+                    // A script chooses the live fallback before its following /model, without editing the form.
+                    if (selection === 'command') return this.choices.id;
                     this.draft.model = this.choices.id;
                     this.status = 'The model list changed. Check the selection and save to continue.';
                 }
@@ -331,14 +334,15 @@ export class Connection {
         return this.pending;
     }
 
-    saveConfiguration(change: PresetChange | ProfileChange) {
+    saveConfiguration(change: PresetChange | ProfileChange, commandBase?: Settings) {
+        // A running script owns the generation lock. Only that script may change its configuration.
         if (
             !this.#settings ||
             this.stale ||
             this.dirty ||
             this.pending ||
             this.loading ||
-            this.generating ||
+            (commandBase ? commandBase !== this.#settings : this.generating) ||
             this.inspecting ||
             this.savingKey
         )

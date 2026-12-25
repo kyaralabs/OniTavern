@@ -34,7 +34,7 @@ async function biasFor(text: string) {
     return messageBias((await import('handlebars')).default, text);
 }
 
-function findPersona({ solo }: CommandHost, name: string) {
+export function findPersona({ solo }: CommandHost, name: string) {
     const personas = Object.entries(fields(solo.power.personas)).map(([avatar, value]) => ({
         avatar,
         name: string(value),

@@ -68,7 +68,7 @@ export type RawGeneration = {
     stop: string[];
 };
 
-function chatNames({ name1, name2, groupContext }: Solo) {
+export function chatNames({ name1, name2, groupContext }: Pick<Solo, 'name1' | 'name2' | 'groupContext'>) {
     return {
         name1,
         name2,
@@ -328,28 +328,38 @@ export async function buildTestTurn(completion: ReturnType<typeof completionSett
 }
 
 function requestParameters(
-    { settings, power, models }: Pick<Solo, 'settings' | 'power' | 'models'>,
+    solo: Pick<Solo, 'settings' | 'power' | 'models'>,
     names: { name1: string; name2: string; getGroupNames(): string[] },
     file: string,
     type: GenerationType,
     parts: ChatCompletionMessage[],
-    stops = stoppingStrings(power),
+    stops?: string[],
 ) {
+    const { settings } = solo;
     return createGenerationParameters(
-        {
-            ...names,
-            modelList: models,
-            requestTokenProbabilities: Boolean(power.request_token_probabilities),
-            getCurrentChatId: () => file,
-            getCustomStoppingStrings: (limit) => (limit ? stops.slice(0, limit) : stops),
-            substituteParams,
-            validateReverseProxy: async () => {},
-            clamp: (n, min, max) => Math.min(max, Math.max(min, n)),
-            toolManager,
-        },
+        generationInputs(solo, names, file, stops),
         settings,
         getChatCompletionModel(settings),
         type,
         parts,
     );
+}
+
+export function generationInputs(
+    { power, models }: Pick<Solo, 'power' | 'models'>,
+    names: ReturnType<typeof chatNames>,
+    file: string,
+    stops = stoppingStrings(power),
+): import('#shared/generation-parameters.js').GenerationInputs {
+    return {
+        ...names,
+        modelList: models,
+        requestTokenProbabilities: Boolean(power.request_token_probabilities),
+        getCurrentChatId: () => file,
+        getCustomStoppingStrings: (limit) => (limit ? stops.slice(0, limit) : stops),
+        substituteParams,
+        validateReverseProxy: async () => {},
+        clamp: (n, min, max) => Math.min(max, Math.max(min, n)),
+        toolManager,
+    };
 }

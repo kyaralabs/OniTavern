@@ -1,0 +1,16 @@
+[
+    {
+        "file": "Vela - 2025-07-01@09h00m00s.jsonl",
+        "variables": {
+            "global": "[]",
+            "books": "[]",
+            "book": "Logbook",
+            "id": "0",
+            "keys": "[\"sea\",\"lighthouse\"]",
+            "found": "0",
+            "duration": "3",
+            "finished": "[\"Logbook\"]"
+        },
+        "world_info": "Logbook"
+    }
+]

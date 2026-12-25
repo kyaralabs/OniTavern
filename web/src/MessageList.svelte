@@ -60,6 +60,21 @@
         return messages.length ? String(start) : undefined;
     }
 
+    export async function reveal(count: number, scroll: boolean, index?: number) {
+        const first = history.firstElementChild;
+        const top = first?.getBoundingClientRect().top ?? 0;
+        start = Math.max(0, Math.min(start, index ?? start - count));
+        atBottom = false;
+        await tick();
+        if (!log || !history) return;
+        if (index !== undefined) {
+            const row = history.children.item(index - start);
+            row?.scrollIntoView({ block: 'start' });
+            row?.animate([{ backgroundColor: 'var(--color-accent)' }, { backgroundColor: 'transparent' }], 1200);
+        } else if (scroll) log.scrollTop = 0;
+        else if (first) log.scrollTop += first.getBoundingClientRect().top - top;
+    }
+
     export async function reasoningVisibility(first: number, last: number, open?: boolean) {
         // A preceding command can add the message or its reasoning block.
         await tick();
@@ -81,15 +96,13 @@
         const first = history.firstElementChild;
         if (!start || loading || !first) return;
         loading = true;
-        const top = first.getBoundingClientRect().top;
-        start = Math.max(0, start - batch);
-        await tick();
-        // Measure the actual shift. Some browsers already anchor the scroll position.
-        log.scrollTop += first.getBoundingClientRect().top - top;
+        await reveal(batch, false);
         loading = false;
     }
 
     function onScroll() {
+        // A queued scroll can arrive after a script has switched chats.
+        if (!log) return;
         // The composer can grow before the previous scroll event arrives.
         // That event is still ours, even if the bottom has since moved.
         if (atBottom && log.scrollTop >= followTop) return;
@@ -100,7 +113,7 @@
     onMount(() => {
         latest();
         const resize = new ResizeObserver(() => {
-            if (atBottom) latest();
+            if (log && atBottom) latest();
         });
         resize.observe(history);
         resize.observe(log);

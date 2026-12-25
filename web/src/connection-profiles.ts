@@ -38,7 +38,8 @@ export const commands = Object.keys(labels) as Command[];
 const clearable: Command[] = ['stop-strings', 'start-reply-with', 'prompt-post-processing', 'additional-parameters'];
 const profile = z.looseObject({ id: z.string(), name: z.string(), exclude: z.nullish(z.array(z.string())) });
 const manager = z.looseObject({
-    profiles: z.array(profile),
+    // /profile-get returns the original JSON, including the saved key order.
+    profiles: z.array(z.custom<Profile>((value) => profile.safeParse(value).success)),
     selectedProfile: z.nullish(z.string()),
 });
 export type Profile = z.output<typeof profile>;
@@ -49,14 +50,14 @@ export function readProfiles(settings: Settings | undefined) {
     return manager.safeParse(saved ?? { profiles: [] }).data;
 }
 
-function sourceFor(api: string) {
+export function sourceFor(api: string) {
     const name = api.toLowerCase();
     if (name === 'google') return 'makersuite';
     if (name === 'oai') return 'openai';
     return isSource(name) ? name : undefined;
 }
 
-const endpoints: Partial<Record<Source, [string, string[]?]>> = {
+export const endpoints: Partial<Record<Source, [string, string[]?]>> = {
     custom: ['custom_url'],
     vertexai: ['vertexai_region'],
     pollinations: ['pollinations_endpoint', Object.values(POLLINATIONS_ENDPOINT)],
@@ -115,11 +116,10 @@ export function capture(connection: Connection) {
     const key = profileKey(baseline);
     return {
         api: source === 'makersuite' ? 'google' : source,
-        model: baseline.model,
         preset: connection.presetName,
         'api-url': source === 'custom' ? baseline.url : endpoint && string(fields(baseline.options)[endpoint]),
         proxy: baseline.proxy.name || (baseline.proxy.url ? '' : 'None'),
-        'secret-id': keys?.[key]?.find((entry) => entry.active)?.id,
+        model: baseline.model,
         'openrouter-providers':
             source === 'openrouter' ? JSON.stringify(baseline.options.openrouter_providers) : undefined,
         'stop-strings': baseline.formatting.custom_stopping_strings,
@@ -127,6 +127,7 @@ export function capture(connection: Connection) {
         'reasoning-template': baseline.formatting.reasoning.name,
         'prompt-post-processing': custom_prompt_post_processing,
         'additional-parameters': Object.values(parameters).some(Boolean) ? JSON.stringify(parameters) : '',
+        'secret-id': keys?.[key]?.find((entry) => entry.active)?.id,
         'regex-preset': string((regex.find((item) => item.isSelected) ?? regex[0])?.id),
     };
 }

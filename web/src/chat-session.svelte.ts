@@ -16,8 +16,9 @@ import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
 import { fields, string, type Fields } from './fields.ts';
-import type { CommandHost } from './command-host.ts';
-import type { CommandOutput, prepareCommands } from './commands.ts';
+import type { CommandShell, CommandView } from './command-host.ts';
+import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import type { prepareCommands } from './commands.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
 const unsaved = new SvelteMap<string, ChatSession>();
@@ -36,12 +37,36 @@ export async function finishChats() {
     return !hasUnsavedChats();
 }
 
-export async function loadChat(target: Target, signal: AbortSignal, connection: Connection, choose: ChoosePersona) {
+export async function loadChat(
+    target: Target,
+    signal: AbortSignal,
+    connection: Connection,
+    choose: ChoosePersona,
+    replacing?: ChatSession,
+) {
     const { file, group, avatar = '' } = target;
     const key = chatKey(target);
     // Starting or finishing a save must not cause the active page to reload.
     const current = untrack(() => unsaved.get(key));
-    if (current) return current;
+    if (current && current !== replacing) return current;
+    if (avatar === '' && !group && file === 'Temporary chat') {
+        return new ChatSession(
+            key,
+            file,
+            'Assistant',
+            [
+                {
+                    name: 'SillyTavern System',
+                    is_system: true,
+                    is_user: false,
+                    mes: 'This chat is temporary. Its messages disappear when you leave.',
+                    extra: { type: 'assistant_note', isSmallSys: true },
+                },
+            ],
+            {},
+            async () => {},
+        );
+    }
 
     const writer = createChatWriter({
         getHeaders: () => ({}),
@@ -112,7 +137,8 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
                 const { applyPreset } = await import('./writing-presets.ts');
                 signal.throwIfAborted();
                 const change = applyPreset(connection.settings, 'openai', candidate, preset, connection.bindPreset);
-                if (await connection.saveConfiguration(change)) toast.info('Writing preset applied: ' + candidate);
+                if (await connection.saveConfiguration(change, replacing ? connection.settings : undefined))
+                    toast.info('Writing preset applied: ' + candidate);
                 else toast.warning('Could not apply “' + candidate + '”. Check your settings in AI.');
             } catch {
                 signal.throwIfAborted();
@@ -124,7 +150,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
 
     // Greeting alternatives retain their original macros. Expand the selected one
     // on every visit, even when the user has not configured a provider yet.
-    async function greeting(row: ChatRows[number], previousName?: string) {
+    async function greeting(row: ChatRows[number], operation?: AbortSignal, previousName?: string) {
         const first = chatRow.safeParse(row).data;
         const display = first?.extra?.display_text;
         const override = typeof display === 'string' && display;
@@ -147,7 +173,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
             messages[0] === row ? messages : [row],
             source,
             file,
-            signal,
+            operation,
             override ? undefined : previousName,
         );
         // Set both fields on the display copy. An override can expand to empty, when
@@ -159,7 +185,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
     const refresh = !group && persona?.previousName !== undefined && canRefreshGreeting(messages, metadata);
     let visibleGreeting: ChatRows[number] | undefined;
     try {
-        if (!group && messages.length && !refresh) visibleGreeting = await greeting(messages[0]);
+        if (!group && messages.length && !refresh) visibleGreeting = await greeting(messages[0], signal);
     } catch {
         signal.throwIfAborted();
         const chat = new ChatSession(key, file, name, messages);
@@ -194,7 +220,7 @@ export async function loadChat(target: Target, signal: AbortSignal, connection: 
         group,
     );
     if (visibleGreeting) session.visible[0] = visibleGreeting;
-    if (persona) await session.updatePersona(persona.lock, persona.previousName);
+    if (persona) await session.updatePersona(persona.lock, persona.previousName, signal);
     return session;
 }
 
@@ -245,7 +271,11 @@ export class ChatSession {
         readonly messages: ChatRows,
         readonly metadata?: Record<string, unknown>,
         private readonly write?: () => Promise<void>,
-        private readonly greeting?: (row: ChatRows[number], previousName?: string) => Promise<ChatRows[number]>,
+        private readonly greeting?: (
+            row: ChatRows[number],
+            signal?: AbortSignal,
+            previousName?: string,
+        ) => Promise<ChatRows[number]>,
         private readonly header?: ChatRows[number],
         readonly group?: string,
     ) {
@@ -253,20 +283,22 @@ export class ChatSession {
         this.unsupportedMessages = $state(messages.some(unsupported));
     }
 
-    private track(task: (write: () => Promise<void>) => Promise<void>) {
+    private track(task: (write: () => Promise<void>) => Promise<void>, owner: () => ChatSession = () => this) {
         if (this.pending || !this.write) return;
         unsaved.set(this.key, this);
         this.saveError = '';
         this.pending = task(this.write)
             .then(() => {
-                unsaved.delete(this.key);
+                unsaved.delete(owner().key);
             })
             .catch((error: unknown) => {
-                this.saveError = 'Could not save ' + this.file + '. ' + (error instanceof Error ? error.message : '');
-                toast.error(this.saveError, { position: 'top-center' });
+                const session = owner();
+                session.saveError =
+                    'Could not save ' + session.file + '. ' + (error instanceof Error ? error.message : '');
+                toast.error(session.saveError, { position: 'top-center' });
             })
             .finally(() => {
-                this.pending = undefined;
+                owner().pending = undefined;
             });
     }
 
@@ -304,7 +336,14 @@ export class ChatSession {
         return !this.saveError;
     }
 
-    async updatePersona(lock: string, previousName?: string) {
+    async refreshGreeting(previousName: string, signal = this.controller?.signal) {
+        if (this.group || !this.metadata || !this.greeting || !canRefreshGreeting(this.messages, this.metadata))
+            return false;
+        this.visible[0] = await this.greeting(this.messages[0], signal, previousName);
+        return true;
+    }
+
+    async updatePersona(lock: string, previousName?: string, signal?: AbortSignal) {
         if (!this.metadata || this.pending || this.saveError) return;
         const refresh = !this.group && previousName !== undefined && canRefreshGreeting(this.messages, this.metadata);
         const changed = lock !== string(this.metadata.persona);
@@ -314,7 +353,7 @@ export class ChatSession {
             else delete this.metadata!.persona;
             if (refresh && this.greeting) {
                 try {
-                    this.visible[0] = await this.greeting(this.messages[0], previousName);
+                    await this.refreshGreeting(previousName!, signal);
                 } catch {
                     this.error = 'Persona switched, but the greeting could not be updated.';
                     if (!changed) return;
@@ -386,6 +425,39 @@ export class ChatSession {
         });
     }
 
+    async copyChat(avatar: string, index: number, checkpoint?: string) {
+        const header = this.header;
+        if (!header) throw new Error('Save a chat before making a copy.');
+        const branch = checkpoint === undefined;
+        const row = this.messages[index];
+        const file = await saveCopy(
+            avatar,
+            { header, messages: this.messages.slice(0, index + 1) },
+            branch ? 'Branch' : 'Checkpoint',
+            this.file,
+            checkpoint,
+            this.group,
+        );
+        // The row and its active swipe can have distinct timestamps and extra fields.
+        const linked = (item: ChatRows[number]) => {
+            const extra = item.extra as Record<string, unknown> | undefined;
+            return branch
+                ? { ...extra, branches: [...(Array.isArray(extra?.branches) ? extra.branches : []), file] }
+                : { ...extra, bookmark_link: file };
+        };
+        const updated: ChatRows[number] = { ...row, extra: linked(row) };
+        const id = swipeIndex(row);
+        if (Array.isArray(row.swipe_info) && row.swipe_info[id]) {
+            const info: ChatRows = [...row.swipe_info];
+            info[id] = { ...info[id], extra: linked(info[id]) };
+            updated.swipe_info = info;
+        }
+        this.messages[index] = updated;
+        this.visible[index].extra = linked(this.visible[index]);
+
+        return file;
+    }
+
     async fork(avatar: string, index: number, checkpoint?: string) {
         const header = this.header;
         if (!header || this.pending || this.saveError) return;
@@ -395,37 +467,13 @@ export class ChatSession {
         let file = '';
         this.error = '';
         this.track(async (write) => {
-            const row = this.messages[index];
             try {
-                file = await saveCopy(
-                    avatar,
-                    { header, messages: this.messages.slice(0, index + 1) },
-                    branch ? 'Branch' : 'Checkpoint',
-                    this.file,
-                    checkpoint,
-                    this.group,
-                );
+                file = await this.copyChat(avatar, index, checkpoint);
             } catch (error) {
                 // A failed copy has not dirtied the parent. Don't offer to retry its save.
                 failure = error instanceof Error ? error.message : 'Could not copy this chat.';
                 return;
             }
-            // The row and its active swipe can have distinct timestamps and extra fields.
-            const linked = (item: ChatRows[number]) => {
-                const extra = item.extra as Record<string, unknown> | undefined;
-                return branch
-                    ? { ...extra, branches: [...(Array.isArray(extra?.branches) ? extra.branches : []), file] }
-                    : { ...extra, bookmark_link: file };
-            };
-            const updated: ChatRows[number] = { ...row, extra: linked(row) };
-            const id = swipeIndex(row);
-            if (Array.isArray(row.swipe_info) && row.swipe_info[id]) {
-                const info: ChatRows = [...row.swipe_info];
-                info[id] = { ...info[id], extra: linked(info[id]) };
-                updated.swipe_info = info;
-            }
-            this.messages[index] = updated;
-            this.visible[index].extra = linked(this.visible[index]);
             await write();
         });
         await this.pending;
@@ -461,7 +509,7 @@ export class ChatSession {
         const index = this.messages.length - 1;
         const pristine = index === 0 && !this.metadata?.tainted;
         const row = selectSwipe(this.messages[index], id, pristine);
-        this.visible[index] = pristine && this.greeting ? await this.greeting(row) : row;
+        this.visible[index] = pristine && this.greeting ? await this.greeting(row, this.controller?.signal) : row;
         this.messages[index] = row;
         this.unsupportedMessages = this.messages.some(unsupported);
     }
@@ -489,107 +537,185 @@ export class ChatSession {
         return true;
     }
 
-    runCommand(
-        target: Target,
-        connection: Connection,
-        output: CommandOutput,
-        displayed: () => string | undefined,
-        reasoningVisibility: CommandHost['reasoningVisibility'],
-    ) {
+    view?: CommandView;
+    mounted?: () => void;
+
+    runCommand(connection: Connection, shell: CommandShell, callback?: SlashCommandClosure) {
+        const initial = this.view?.target;
         const settings = connection.settings;
-        const metadata = this.metadata;
-        if (!metadata || !settings || connection.stale || connection.pending || this.saveError) return;
-        const text = this.draft;
-        this.track(async (write) => {
-            this.error = '';
-            const controller = new AbortController();
-            this.controller = controller;
-            const { signal } = controller;
-            let length = this.messages.length;
-            let saveFailure: unknown;
-            const saveChat = async () => {
-                try {
-                    await write();
-                    length = this.messages.length;
-                    if (run?.writes) run.writes.local = false;
-                } catch (error) {
-                    saveFailure = error;
-                    controller.abort();
-                    throw error;
-                }
-            };
-            let run: ReturnType<typeof prepareCommands> | undefined;
-            try {
-                const [{ prepareCommands, loadCommandChat }, { attachCommands }] = await Promise.all([
-                    import('./commands.ts'),
-                    import('./command-host.ts'),
-                ]);
-                const solo = await loadCommandChat(target, settings, metadata, connection.models, signal);
-                signal.throwIfAborted();
-                if (this.draft === text) this.draft = '';
-                run = prepareCommands(solo, this.messages, this.file, output, displayed, () => this.draft);
-                const finish = attachCommands(
-                    run,
-                    solo,
-                    this,
-                    connection,
-                    settings,
-                    signal,
-                    output,
-                    reasoningVisibility,
-                    saveChat,
-                );
-                const script = run.controller;
-                this.script = script;
-                signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
-                const result = await run.execute(text).finally(finish);
-                if (result.isAborted && !result.isQuietlyAborted)
-                    toast.warning(result.abortReason || 'Command stopped.');
-            } catch (error) {
-                if (!signal.aborted && !saveFailure) {
-                    this.error = error instanceof Error ? error.message : 'Could not run command.';
-                    if (!this.draft) this.draft = text;
-                }
-            } finally {
-                this.script = undefined;
-                this.controller = undefined;
-            }
-            // Keep completed commands, including those before /abort or an execution error.
-            // Retrying a failed save must never execute the script a second time.
-            this.unsupportedMessages = this.messages.some(unsupported);
-            let changed = !!saveFailure || run?.writes?.local || this.messages.length !== length;
-            if (run?.writes?.global) {
-                const global = run.globals;
-                const original = fields(fields(settings.extension_settings).variables).global;
-                this.retryCommandSave = async () => {
-                    if (changed) {
-                        await write();
-                        changed = false;
+        if (!initial || !this.metadata || !settings || connection.stale || connection.pending || this.saveError) return;
+        const text = callback?.rawText ?? this.draft;
+        let active: ChatSession = this;
+        this.track(
+            async () => {
+                this.error = '';
+                const controller = new AbortController();
+                this.controller = controller;
+                const { signal } = controller;
+                let length = this.messages.length;
+                let saveFailure: unknown;
+                let run: ReturnType<typeof prepareCommands> | undefined;
+                let finish: () => Promise<void>;
+                let close = false;
+                const dirty = () => !!run?.writes?.local || active.messages.length !== length;
+                const saveChat = async () => {
+                    try {
+                        await active.write!();
+                        length = active.messages.length;
+                        if (run?.writes) run.writes.local = false;
+                    } catch (error) {
+                        saveFailure = error;
+                        controller.abort();
+                        throw error;
                     }
-                    // Preserve unrelated preferences saved while the script or retry was waiting.
-                    const current = connection.settings;
-                    const extensions = fields(current?.extension_settings);
-                    const variables = fields(extensions.variables);
-                    if (!current || connection.stale) throw new Error('Reload settings in AI before retrying.');
-                    if (JSON.stringify(variables.global) !== JSON.stringify(original)) {
-                        this.globalConflict = true;
-                        throw new Error(
-                            'Global variables changed elsewhere. Keep the newer values to discard this script’s global changes.',
-                        );
-                    }
-                    const next = {
-                        ...current,
-                        extension_settings: { ...extensions, variables: { ...variables, global } },
-                    };
-                    if (!(await connection.savePreferences(current, next)))
-                        throw new Error('Global variables could not be saved. Check your settings before retrying.');
-                    this.retryCommandSave = undefined;
                 };
-            }
-            if (saveFailure) throw saveFailure;
-            if (this.retryCommandSave) await this.retryCommandSave();
-            else if (changed) await write();
-        });
+                try {
+                    const [{ prepareCommands, loadCommandChat }, { attachCommands }] = await Promise.all([
+                        import('./commands.ts'),
+                        import('./command-host.ts'),
+                    ]);
+                    const flush = async () => {
+                        await finish();
+                        if (dirty()) await saveChat();
+                        signal.throwIfAborted();
+                    };
+                    const bind = async (target: Target, chat: ChatSession) => {
+                        const saved = connection.settings;
+                        if (!saved || !chat.metadata) throw new Error('Reload settings before running this command.');
+                        const solo = await loadCommandChat(target, saved, chat.metadata, connection.models, signal);
+                        signal.throwIfAborted();
+                        length = chat.messages.length;
+                        if (chat !== active) {
+                            // Hand off the one pending writer before the old component unmounts.
+                            const previous = active;
+                            chat.pending = previous.pending;
+                            chat.controller = controller;
+                            chat.script = previous.script;
+                            chat.draft = previous.draft;
+                            chat.files = previous.files;
+                            previous.pending = previous.controller = previous.script = undefined;
+                            unsaved.delete(previous.key);
+                            active = chat;
+                            unsaved.set(chat.key, chat);
+                            // Chat.svelte is lazy loaded. Wait for its actual mount, including the message list.
+                            await new Promise<void>((resolve) => {
+                                function mounted() {
+                                    signal.removeEventListener('abort', mounted);
+                                    chat.mounted = undefined;
+                                    resolve();
+                                }
+                                chat.mounted = mounted;
+                                signal.addEventListener('abort', mounted, { once: true });
+                                shell.show(target);
+                            });
+                            signal.throwIfAborted();
+                        } else if (!callback && chat.draft === text) chat.draft = '';
+                        const view = chat.view;
+                        if (!view) throw new Error('Reopen the chat to run this command.');
+                        const next = prepareCommands(
+                            solo,
+                            chat.messages,
+                            chat.file,
+                            view.output,
+                            view.displayed,
+                            () => chat.draft,
+                            run?.controller,
+                            run,
+                        );
+                        finish = attachCommands(next, solo, chat, connection, shell, {
+                            current: () => active,
+                            settings: saved,
+                            signal,
+                            view,
+                            saveChat,
+                            flush,
+                            async switchChat(destination) {
+                                await flush();
+                                close = !destination;
+                                const to = destination ?? { avatar: '', file: 'Temporary chat' };
+                                const session = await loadChat(to, signal, connection, shell.choosePersona, active);
+                                signal.throwIfAborted();
+                                if (session.pending || session.saveError)
+                                    throw new Error('Finish saving that chat before switching to it.');
+                                if (!session.write || !session.metadata || session.unsupportedMessages) {
+                                    // Navigation works for read-only chats, but the rest of the script cannot run there.
+                                    controller.abort();
+                                    shell.show(to);
+                                    return;
+                                }
+                                await bind(to, session);
+                            },
+                        });
+                        if (run) {
+                            // A closure was parsed once, including commands nested inside loops. Keep
+                            // its scopes and pipe, but bind every callback to the new destination.
+                            for (const [name, command] of Object.entries(run.parser.commands))
+                                command.callback = next.parser.commands[name].callback;
+                            next.parser.commands = run.parser.commands;
+                        }
+                        run = next;
+                        chat.script = run.controller;
+                    };
+                    await bind(initial, this);
+                    const script = run!.controller;
+                    signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
+                    const closure = run!.parse(text);
+                    if (callback) closure.scope.parent = callback.scope.parent;
+                    const result = await closure.execute().finally(() => finish());
+                    run!.checkMacros();
+                    if (result.isAborted && !result.isQuietlyAborted)
+                        toast.warning(result.abortReason || 'Command stopped.');
+                } catch (error) {
+                    if (!signal.aborted && !saveFailure) {
+                        active.error = error instanceof Error ? error.message : 'Could not run command.';
+                        if (!callback && active === this && !this.draft) this.draft = text;
+                    }
+                } finally {
+                    active.script = undefined;
+                    active.controller = undefined;
+                }
+                // Keep completed commands, including those before /abort or an execution error.
+                // Retrying a failed save must never execute the script a second time.
+                active.unsupportedMessages = active.messages.some(unsupported);
+                let changed = !!saveFailure || dirty();
+                const write = active.write!;
+                if (run?.writes?.global) {
+                    const global = run.globals;
+                    const original = fields(fields(settings.extension_settings).variables).global;
+                    active.retryCommandSave = async () => {
+                        if (changed) {
+                            await write();
+                            changed = false;
+                        }
+                        // Preserve unrelated preferences saved while the script or retry was waiting.
+                        const current = connection.settings;
+                        const extensions = fields(current?.extension_settings);
+                        const variables = fields(extensions.variables);
+                        if (!current || connection.stale) throw new Error('Reload settings in AI before retrying.');
+                        if (JSON.stringify(variables.global) !== JSON.stringify(original)) {
+                            active.globalConflict = true;
+                            throw new Error(
+                                'Global variables changed elsewhere. Keep the newer values to discard this script’s global changes.',
+                            );
+                        }
+                        const next = {
+                            ...current,
+                            extension_settings: { ...extensions, variables: { ...variables, global } },
+                        };
+                        if (!(await connection.savePreferences(current, next)))
+                            throw new Error(
+                                'Global variables could not be saved. Check your settings before retrying.',
+                            );
+                        active.retryCommandSave = undefined;
+                    };
+                }
+                if (saveFailure) throw saveFailure;
+                if (active.retryCommandSave) await active.retryCommandSave();
+                else if (changed) await write();
+                if (close && !signal.aborted) shell.show(undefined);
+            },
+            () => active,
+        );
     }
 
     refreshReply() {

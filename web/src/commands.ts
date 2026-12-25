@@ -33,9 +33,18 @@ export function prepareCommands(
     output: CommandOutput,
     displayed: () => string | undefined,
     input?: () => string,
+    controller?: SlashCommandAbortController,
+    previous?: Pick<ReturnType<typeof beginMacros>, 'globals' | 'writes'>,
 ) {
-    const binding = beginMacros(solo, messages, file, 'script', {}, input, displayed);
-    return { ...commandParser(solo, file, output, binding), ...binding };
+    let binding = beginMacros(solo, messages, file, 'script', {}, input, displayed, previous);
+    return {
+        ...commandParser(solo, file, output, binding, controller),
+        ...binding,
+        refresh() {
+            binding = beginMacros(solo, messages, file, 'script', {}, input, displayed, binding);
+        },
+        resume: () => binding.resume(),
+    };
 }
 
 export function commandParser(
@@ -48,8 +57,8 @@ export function commandParser(
         writes,
         checkMacros,
     }: Pick<ReturnType<typeof beginMacros>, 'variables' | 'globals' | 'writes' | 'checkMacros'>,
+    controller = new SlashCommandAbortController(),
 ) {
-    const controller = new SlashCommandAbortController();
     const parser = new SlashCommandParser();
     const strict = PARSER_FLAG.STRICT_ESCAPING;
     const flags = fields(fields(fields(solo.power.stscript).parser).flags);

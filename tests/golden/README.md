@@ -70,6 +70,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `command-chat.e2e.ts` runs the same scripts through both old engine builds and the preview composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.
 
+`command-navigation.e2e.ts` checks what a script saves in the parent and checkpoint, how a newly bound lorebook and its timed effects behave, and how toggling a built-in affects the next macro. It compares only the two named files because opening the original page can create a separate timestamped chat. `command-dialogs.e2e.ts` records choices, cancellations and loader callbacks. `command-people.e2e.ts` checks card, tag, persona and member changes. `command-connection.e2e.ts` compares profile changes and the full independent streaming request. All four run against native, Vite and `/next`.
+
 `scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
 `macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.

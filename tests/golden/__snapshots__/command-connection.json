@@ -1,0 +1,39 @@
+{
+    "variables": {
+        "source": "custom",
+        "preset": "Golden Preset",
+        "proxy": "None",
+        "region": "us-central1",
+        "model": "scout",
+        "macro": "scout",
+        "post": "single",
+        "parameters": "{\"include_body\":\"temperature: 0.3\",\"exclude_body\":\"\",\"include_headers\":\"\"}",
+        "created": "Lookout",
+        "profiles": "[\"Lookout\"]",
+        "finished": "yes",
+        "reply": "East.",
+        "unchanged": "other",
+        "selected": "Lookout",
+        "restored": "scout"
+    },
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "Scout ahead\n\nIvy: Where?"
+                }
+            ],
+            "model": "scout",
+            "temperature": 0.3,
+            "max_tokens": 32,
+            "stream": true,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}
