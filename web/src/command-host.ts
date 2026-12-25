@@ -7,6 +7,7 @@ import type { Connection } from './connection.svelte.ts';
 import type { prepareCommands } from './commands.ts';
 import { replyFormatting } from './reply-formatting.ts';
 import { navigationCommands, characterChat } from './navigation-commands.ts';
+import { appearanceCommands } from './appearance-commands.ts';
 import { quickExecution } from './quick-execution.ts';
 import { quickReplyCommands } from './quick-reply-commands.ts';
 import type { QuickEvent } from './quick-events.ts';
@@ -240,6 +241,7 @@ export function attachCommands(
             },
         },
         ...navigationCommands(host, chat, shell, view),
+        ...appearanceCommands(host, connection),
         ...dialogCommands(host, generation.stop),
         ...regexCommands(host, connection),
         ...quickReplyCommands(host, connection, chat, run, quick.execute),

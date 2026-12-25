@@ -61,6 +61,7 @@
     const command = $derived(chat.draft.trimStart().startsWith('/'));
     const hasDraft = $derived(!!chat.draft.trim() || !!chat.files.length);
     const imagesOff = $derived((connection.settings?.oai_settings ?? connection.settings)?.media_inlining === false);
+    const compact = $derived(connection.settings?.power_user?.compact_input_area !== false);
     const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
     const count = $derived(Array.isArray(last?.swipes) ? last.swipes.length : 0);
     const current = $derived(last ? swipeIndex(last) : 0);
@@ -310,7 +311,7 @@
                         >
                             <ChevronLeft size={17} />
                         </button>
-                        <span class="tabular-nums" aria-live="polite">{current + 1} / {count}</span>
+                        <span class="swipes-counter tabular-nums" aria-live="polite">{current + 1} / {count}</span>
                         <button
                             class="drawer-action"
                             disabled={blocked}
@@ -431,7 +432,11 @@
                 <p class="pb-2 text-soft">Image inlining is off. Images will only appear in the chat.</p>
             {/if}
             <form
-                class="flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5"
+                id="send_form"
+                class={[
+                    'flex items-end gap-1 rounded-xl border border-edge bg-ink/4 p-1 text-base focus-within:border-accent/70 sm:p-1.5',
+                    compact ? 'compact' : 'max-sm:flex-wrap max-sm:justify-between',
+                ]}
                 onsubmit={(event) => {
                     event.preventDefault();
                     if (continueOnSend || hasDraft || target.group)
@@ -463,8 +468,12 @@
                     </AttachmentPicker>
                 {/if}
                 <textarea
+                    id="send_textarea"
                     readonly={chat.writingDraft}
-                    class="max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75"
+                    class={[
+                        'max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75',
+                        !compact && 'max-sm:-order-1 max-sm:basis-full',
+                    ]}
                     aria-label={commandsOnly ? 'Command' : 'Message'}
                     placeholder={
                         commandsOnly

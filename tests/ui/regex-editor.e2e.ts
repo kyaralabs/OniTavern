@@ -50,7 +50,7 @@ test('a tested display script moves to the card and runs only after consent', as
     await page.route('**/api/settings/save', (route) => route.fulfill({ status: 500 }));
     page.once('dialog', (dialog) => dialog.accept());
     await button('Move to Global').click();
-    await expect(page.getByRole('alert')).toContainText('Reload');
+    await expect(page.getByRole('dialog', { name: 'Regex scripts' }).getByRole('alert')).toContainText('Reload');
 
     expect(JSON.parse(read(fs.readFileSync(card))).data).toEqual({
         ...original,

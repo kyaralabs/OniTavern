@@ -6,9 +6,6 @@ import { expect, test } from '../util/e2e-fixtures.ts';
 import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
 import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
 
-// This script writes a card. Restore the character folder along with the usual golden files.
-test.use({ restoreBetweenTests: true });
-
 const script = [
     '/char-create name=Finch description="A sailor" select=false | /setvar key=created',
     '/char-update char=Finch tags="Sea, Ships" | /char-data char=Finch field=tags | /setvar key=tags',

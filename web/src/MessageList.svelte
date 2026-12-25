@@ -85,7 +85,11 @@
         if (index !== undefined) {
             const row = history.children.item(index - start);
             row?.scrollIntoView({ block: 'start' });
-            row?.animate([{ backgroundColor: 'var(--color-accent)' }, { backgroundColor: 'transparent' }], 1200);
+            if (!document.body.classList.contains('reduced-motion'))
+                row?.animate(
+                    [{ backgroundColor: 'var(--SmartThemeQuoteColor)' }, { backgroundColor: 'transparent' }],
+                    1200,
+                );
         } else if (scroll) log.scrollTop = 0;
         else if (first) log.scrollTop += first.getBoundingClientRect().top - top;
     }

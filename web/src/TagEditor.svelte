@@ -2,6 +2,7 @@
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { untrack } from 'svelte';
     import { tagName, type Tag } from './tags.ts';
+    import { pickerColor } from './color.ts';
     import TagBadge from './TagBadge.svelte';
 
     let {
@@ -27,18 +28,6 @@
     let position = $state(initial);
     let deleting = $state(false);
     let merge = $state('');
-    // The existing picker stores rgba(), while a native color input expects hex.
-    function pickerColor(value: string) {
-        const rgb = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/i.exec(value);
-        return rgb
-            ? '#' +
-                  rgb
-                      .slice(1)
-                      .map((part) => Number(part).toString(16).padStart(2, '0'))
-                      .join('')
-            : value;
-    }
-
     const duplicate = $derived(
         draft.name.trim() !== tag.name &&
             list.some((item) => item.id !== tag.id && tagName(item.name) === tagName(draft.name)),

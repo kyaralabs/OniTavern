@@ -16,6 +16,7 @@
     import { deleteGroup, enabled, groupName, groupPhoto, listGroups, type Cards, type Group } from './groups.ts';
     import { libraryTags, type TagView } from './tags.ts';
     import GroupEditor from './GroupEditor.svelte';
+    import FavouriteShortcuts from './FavouriteShortcuts.svelte';
     import Portrait from './Portrait.svelte';
     import TagBadge from './TagBadge.svelte';
     import TagDialog from './TagDialog.svelte';
@@ -243,6 +244,19 @@
                         </button>
                     {/if}
                 </div>
+                {#if connection.settings?.power_user?.hotswap_enabled !== false && !query && !favourites}
+                    <FavouriteShortcuts
+                        items={results
+                            .filter((group) => enabled(group.fav))
+                            .slice(0, 25)
+                            .map((group) => ({
+                                name: groupName(group),
+                                src: groupPhoto(group.avatar_url),
+                                open: () => open(group),
+                            }))}
+                        disabled={busy}
+                    />
+                {/if}
                 {#if results.length}
                     <VList
                         data={results}

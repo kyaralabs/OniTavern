@@ -151,6 +151,11 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/themes/save') request.json = { name: 'Evening', font_scale: 1.1 };
+        if (route === 'POST /api/themes/delete') {
+            request.json = { name: 'Evening' };
+            await visitor.same({ path: '/api/themes/save', json: request.json }, 200);
+        }
         if (route === 'POST /api/quick-replies/save') request.json = { name: 'Greetings', version: 2, qrList: [] };
         if (route === 'POST /api/quick-replies/delete') request.json = { name: 'Greetings' };
         if (route === 'POST /api/presets/save' || route === 'POST /api/presets/delete') {

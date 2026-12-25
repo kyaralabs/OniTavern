@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { chatRow } from '../../shared/contracts/responses.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
 
 /**
@@ -42,10 +43,26 @@ export function omitPreviewVariable(settings: GoldenSettings) {
     settings.oai_settings.prompts = settings.oai_settings.prompts.filter((p) => p.identifier !== 'golden-scene-rules');
 }
 
+export function savedVariables(file: string) {
+    const header = JSON.parse(fs.readFileSync(file, 'utf8').split('\n', 1)[0]);
+    return chatRow.parse(header).chat_metadata?.variables;
+}
+
 const GOLDEN_USER = path.join(REPO_ROOT, 'tests', 'fixtures', 'golden-data', 'default-user');
 
 /** Folders and files that the app changes while it runs, and that each test restores. */
-const RESTORED = ['chats', 'group chats', 'groups', 'worlds', 'OpenAI Settings', 'QuickReplies', 'User Avatars'];
+const RESTORED = [
+    // Cards remember the last chat. Opening a character can recreate it before the test opens its own.
+    'characters',
+    'chats',
+    'group chats',
+    'groups',
+    'worlds',
+    'OpenAI Settings',
+    'QuickReplies',
+    'themes',
+    'User Avatars',
+];
 
 /**
  * Restores the user data that a previous test may have changed, and writes the settings for the next one:

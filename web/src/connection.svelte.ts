@@ -2,6 +2,7 @@ import { proxySupportedSources } from '#shared/generation-parameters.js';
 import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { migrateRegexScripts } from '#shared/regex-commands.js';
 import { newIntegrity } from './chat.ts';
+import { readThemes, type Theme } from './appearance.ts';
 import { regexEnabled } from './regex-script.ts';
 import { extensionHost } from './extension-host.svelte.ts';
 import { readQuickReplies, type QuickReplySet } from './quick-replies.ts';
@@ -69,6 +70,7 @@ export class Connection {
         return extensionHost.enabled;
     }
     quickReplies = $state.raw<QuickReplySet[]>([]);
+    themes = $state.raw<Theme[]>([]);
 
     get settings() {
         return this.#settings;
@@ -219,6 +221,7 @@ export class Connection {
                 this.worldNames = response.world_names;
                 extensionHost.enabled = response.enable_extensions;
                 this.quickReplies = readQuickReplies(response.quickReplyPresets);
+                this.themes = readThemes(response.themes);
                 this.library.openai.clear();
                 this.library.reasoning.clear();
                 response.openai_setting_names.forEach((name, i) => this.library.openai.set(name, loaded.presets[i]));
@@ -383,12 +386,6 @@ export class Connection {
             if (preferences.tag_import_setting !== undefined) delete next.power_user.import_card_tags;
         }
         return this.savePreferences(baseline, next);
-    }
-
-    saveAvatarStyle(avatar_style: number) {
-        const settings = this.#settings;
-        if (!settings) return;
-        return this.savePreferences(settings, { ...settings, power_user: { ...settings.power_user, avatar_style } });
     }
 
     async renameBook({ name, data }: OpenBook, newName: string) {

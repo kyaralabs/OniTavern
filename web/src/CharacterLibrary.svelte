@@ -19,6 +19,7 @@
     import { libraryTags, type TagView } from './tags.ts';
     import TagDialog from './TagDialog.svelte';
     import TagBadge from './TagBadge.svelte';
+    import FavouriteShortcuts from './FavouriteShortcuts.svelte';
     import Portrait from './Portrait.svelte';
 
     let {
@@ -62,6 +63,10 @@
         void sort;
         list?.scrollTo(0);
     });
+
+    function thumbnail(card: Card) {
+        return '/thumbnail?type=avatar&file=' + encodeURIComponent(card.avatar) + '&t=' + card.date_added;
+    }
 
     function favourite({ fav }: Card) {
         return fav === true || fav === 'true' || fav === 1;
@@ -159,6 +164,15 @@
             <Users size={18} /> Groups
         </button>
     </div>
+    {#if connection.settings?.power_user?.hotswap_enabled !== false && !query && !favourites}
+        <FavouriteShortcuts
+            items={results
+                .filter(favourite)
+                .slice(0, 25)
+                .map((card) => ({ name: card.name, src: thumbnail(card), open: () => open(card) }))}
+            disabled={busy || !!pending}
+        />
+    {/if}
     <div class="flex items-center gap-1">
         <label class="relative min-w-0 grow">
             <Search class="absolute top-1/2 left-3 -translate-y-1/2 text-soft" size={17} />
@@ -294,16 +308,7 @@
                             disabled={busy || !!pending}
                             onclick={() => open(card)}
                         >
-                            <Portrait
-                                src={
-                                    '/thumbnail?type=avatar&file=' +
-                                    encodeURIComponent(card.avatar) +
-                                    '&t=' +
-                                    card.date_added
-                                }
-                                name={card.name}
-                                size="size-11"
-                            />
+                            <Portrait src={thumbnail(card)} name={card.name} size="size-11" />
                             <span class="min-w-0">
                                 <span class={['block truncate font-semibold', active && 'text-accent']}>
                                     {card.name}

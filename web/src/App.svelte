@@ -29,15 +29,30 @@
     import CommandDialog from './CommandDialog.svelte';
     import ChatActions from './ChatActions.svelte';
     import RegexConsent from './RegexConsent.svelte';
-    import AvatarSettings from './AvatarSettings.svelte';
     import { setAvatarStyle } from './Portrait.svelte';
     import RecentChats from './RecentChats.svelte';
     import mark from './oni.svg';
     import type { ChoosePersona } from './personas.ts';
     import type { PersonaData } from '../../shared/contracts/settings.ts';
     import Portrait from './Portrait.svelte';
+    import { displaySettings, toastPosition } from './appearance.ts';
+    import { string } from './fields.ts';
 
     const connection = new Connection();
+    const power = $derived(connection.settings?.power_user);
+    const skipCSS = new URLSearchParams(location.search).has('no-css');
+    const customCSS = $derived(skipCSS || power?.custom_css_enabled === false ? '' : string(power?.custom_css));
+    $effect(() => {
+        if (connection.settings) displaySettings(power);
+    });
+    $effect(() => {
+        if (!customCSS) return;
+        const style = document.createElement('style');
+        style.id = 'custom-style';
+        style.textContent = customCSS;
+        document.head.append(style);
+        return () => style.remove();
+    });
     setAvatarStyle(() => connection.avatarStyle);
     const sections = [
         ['#history', 'Chats', MessagesSquare],
@@ -65,6 +80,7 @@
     let actions = $state<ChatActions>();
     let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
+    let cssDraft = $state<{ text: string; original: string }>();
     let automation = $state<'Regex' | 'Quick Replies'>();
     let regexCard = $state.raw<Character>();
     let revision = $state(0);
@@ -217,7 +233,7 @@
     }
 
     function beforeUnload(event: BeforeUnloadEvent) {
-        if (busy || books?.dirty() || connection.dirty || connection.pending || hasUnsavedChats())
+        if (busy || cssDraft || books?.dirty() || connection.dirty || connection.pending || hasUnsavedChats())
             event.preventDefault();
     }
 
@@ -258,6 +274,7 @@
 />
 
 <div
+    id="bg1"
     class="fixed inset-0 -z-10 bg-cover bg-center"
     style:background-image={'url("/backgrounds/' + encodeURIComponent(connection.background) + '")'}
 ></div>
@@ -321,6 +338,13 @@
             <p role="alert">Could not open lorebooks. Reload the page and try again.</p>
         {/await}
     {:else if panel === '#settings'}
+        {#await import('./Appearance.svelte')}
+            <p role="status">Loading appearance…</p>
+        {:then appearance}
+            <appearance.default {connection} {skipCSS} bind:css={cssDraft} />
+        {:catch}
+            <p role="alert">Could not load appearance. Reload the page and try again.</p>
+        {/await}
         <h3 class="mt-1 mb-2 px-2 font-semibold">Automation</h3>
         <button
             class="chat-option"
@@ -342,12 +366,6 @@
                 </span>
             </span>
         </button>
-        <details class="group mb-4 rounded-xl border border-edge">
-            <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
-                Advanced <ChevronDown size={16} class="group-open:rotate-180" />
-            </summary>
-            <div class="border-t border-edge p-3"><AvatarSettings {connection} /></div>
-        </details>
         <p class="text-soft">Other settings are available in the current interface.</p>
         {@render currentInterface()}
         <button class="chat-option text-sm text-soft" onclick={() => setPanel('#about')}>
@@ -394,10 +412,12 @@
 
 <div
     inert={busy || (!!panel && !docked)}
+    id="chat"
     bind:offsetWidth={chatWidth}
     class={[
         'chat-shell flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col bg-chat shadow-xl backdrop-blur-(--chat-blur) sm:border-x sm:border-edge',
         sidebar.current && 'with-sidebar',
+        target && 'open-chat',
         docked && panel && 'with-drawer',
     ]}
 >
@@ -674,4 +694,9 @@
     />
 {/if}
 <CommandDialog />
-<Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />
+<Toaster
+    position={toastPosition(power?.toastr_position)}
+    mobileOffset={{ top: 'calc(74px + env(safe-area-inset-top))' }}
+    theme="dark"
+    toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }}
+/>

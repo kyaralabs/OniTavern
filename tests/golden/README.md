@@ -70,6 +70,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the preview's command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.
 
+`command-appearance.json` records the theme name, CSS switches, display modes and temporary variables set on the chat and background. The same script runs on the original page, with Vite and in the preview.
+
 `command-quick-replies.e2e.ts` checks indexed and named replies, arguments, imported closures, aliases and saved links. `quick-reply-triggers.e2e.ts` compares the variables and complete requests for a user message that changes lore, World Info activation and a three-speaker turn with both a scripted handoff and an empty-message fallback. Both run on the native page, Vite and the preview.
 
 `command-chat.e2e.ts` runs the same scripts through both old engine builds and the preview composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.
@@ -88,7 +90,7 @@ A separate native case loads the golden user's original Text Completion connecti
 
 - **Time.** Each page's clock starts at `FIXED_NOW` (`page.clock.setSystemTime`), so `{{isodate}}`, `{{time}}` and message dates do not change. The clock keeps running from there: a frozen clock would stop every debounced function, and generation would never finish. The page uses the `UTC` time zone and the `en-US` locale, and the server runs with `TZ=UTC`.
 - **Randomness.** An init script replaces `Math.random` with a seeded generator (mulberry32), so the same values come out in the same order. The `{{random}}` macro in the fixture has two identical options anyway.
-- **Data.** Before each test, `restoreGoldenData` puts back the chats, groups, worlds, presets and personas, and writes `settings.json` again, so no test sees what an earlier one saved.
+- **Data.** Before each test, `restoreGoldenData` puts back character cards, chats, groups, worlds, presets, Quick Replies, themes and personas, and writes `settings.json` again, so no test sees what an earlier one saved.
 - **Requests.** The prompt scenarios turn streaming off and the mock answers with the last message of the prompt, so its reply depends only on the request. Auto-swipe is off, because it has no retry limit (a product bug), and the summarize extension does not summarize on its own, because its request would race the one under test. Image generation is turned off, so it does not poll a Stable Diffusion server. The test waits for the expected number of requests and for generation to end, then checks that no other request arrived.
 - **Order.** Each Playwright worker has its own server, data root and mock provider, so the scenarios run in parallel.
 
