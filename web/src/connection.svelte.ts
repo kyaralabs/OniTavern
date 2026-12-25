@@ -85,12 +85,6 @@ export class Connection {
         const style = this.#settings?.power_user?.avatar_style;
         return style === 1 || style === 2 || style === 3 ? style : 0;
     });
-    background = $derived.by(() => {
-        const bg = this.#settings?.background;
-        return bg && typeof bg === 'object' && 'name' in bg && typeof bg.name === 'string'
-            ? bg.name
-            : 'cityscape medieval night.jpg';
-    });
     source = $derived(this.#settings && savedSource(this.#settings));
     retired = $derived(isRetiredChatSource(this.#original?.chat_completion_source));
     baseline = $derived(providerDraft(this.#settings ?? {}));

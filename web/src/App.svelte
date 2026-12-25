@@ -25,7 +25,7 @@
     import type { OpenBook } from './lore-files.ts';
     import type Lorebooks from './Lorebooks.svelte';
     import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
-    import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
+    import { finishChats, hasUnsavedChats, loadChat, type ChatSession } from './chat-session.svelte.ts';
     import CommandDialog from './CommandDialog.svelte';
     import ChatActions from './ChatActions.svelte';
     import RegexConsent from './RegexConsent.svelte';
@@ -37,6 +37,7 @@
     import Portrait from './Portrait.svelte';
     import { displaySettings, toastPosition } from './appearance.ts';
     import { string } from './fields.ts';
+    import { backgroundImage, backgroundSettings } from './backgrounds.ts';
 
     const connection = new Connection();
     const power = $derived(connection.settings?.power_user);
@@ -81,7 +82,7 @@
     let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
     let cssDraft = $state<{ text: string; original: string }>();
-    let automation = $state<'Regex' | 'Quick Replies'>();
+    let settingsDialog = $state<'Regex' | 'Quick Replies' | 'Background'>();
     let regexCard = $state.raw<Character>();
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
@@ -140,6 +141,25 @@
         void attempt;
         if (target) return loadChat(target, getAbortSignal(), connection, choosePersona);
     });
+
+    let currentChat = $state.raw<ChatSession>();
+    $effect(() => {
+        const signal = getAbortSignal();
+        currentChat = undefined;
+        void chat?.then(
+            (opened) => {
+                if (!signal.aborted) currentChat = opened;
+            },
+            () => {}, // The chat view shows the load error.
+        );
+    });
+    const background = $derived(backgroundSettings(connection.settings));
+    const lock = $derived.by(() => {
+        // Chat metadata is written in place by the single chat writer.
+        void currentChat?.pending;
+        return string(currentChat?.metadata?.custom_background);
+    });
+    const image = $derived(backgroundImage(lock || background.url));
 
     function readLocation(traversed = false) {
         const previous = panel;
@@ -275,8 +295,8 @@
 
 <div
     id="bg1"
-    class="fixed inset-0 -z-10 bg-cover bg-center"
-    style:background-image={'url("/backgrounds/' + encodeURIComponent(connection.background) + '")'}
+    class={['fixed inset-0 -z-10 bg-cover bg-no-repeat', background.fitting]}
+    style:background-image={image ? 'url("' + image + '")' : 'none'}
 ></div>
 
 {#if sidebar.current}
@@ -341,7 +361,14 @@
         {#await import('./Appearance.svelte')}
             <p role="status">Loading appearance…</p>
         {:then appearance}
-            <appearance.default {connection} {skipCSS} bind:css={cssDraft} />
+            <appearance.default
+                {connection}
+                {skipCSS}
+                bind:css={cssDraft}
+                {image}
+                locked={!!lock}
+                openBackground={() => (settingsDialog = 'Background')}
+            />
         {:catch}
             <p role="alert">Could not load appearance. Reload the page and try again.</p>
         {/await}
@@ -349,7 +376,7 @@
         <button
             class="chat-option"
             disabled={!connection.ready || !!connection.loading}
-            onclick={() => (automation = 'Regex')}
+            onclick={() => (settingsDialog = 'Regex')}
         >
             <Regex size={18} class="shrink-0 text-accent" />
             <span>Regex<span class="block text-[13px] text-soft">Find and replace text with scripts</span></span>
@@ -357,7 +384,7 @@
         <button
             class="chat-option mb-4"
             disabled={!connection.ready || !!connection.loading || !connection.extensionsEnabled}
-            onclick={() => (automation = 'Quick Replies')}
+            onclick={() => (settingsDialog = 'Quick Replies')}
         >
             <Zap size={18} class="shrink-0 text-accent" />
             <span>
@@ -495,7 +522,7 @@
             {#key loaded}
                 <view.default
                     chat={loaded}
-                    openQuickReplies={() => (automation = 'Quick Replies')}
+                    openQuickReplies={() => (settingsDialog = 'Quick Replies')}
                     onRegexCard={(card) => (regexCard = card)}
                     openAI={() => setPanel('#connections')}
                     {shell}
@@ -592,20 +619,26 @@
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>
-{:else if automation && connection.settings}
-    {#await automation === 'Regex' ? import('./RegexEditor.svelte') : import('./QuickReplies.svelte')}
-        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading {automation}…</p>
+{:else if settingsDialog && connection.settings}
+    {#await
+        settingsDialog === 'Regex'
+            ? import('./RegexEditor.svelte')
+            : settingsDialog === 'Background'
+              ? import('./Backgrounds.svelte')
+              : import('./QuickReplies.svelte')
+    }
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading {settingsDialog}…</p>
     {:then dialog}
         <dialog.default
             {connection}
             {target}
             session={chat}
             settings={connection.settings}
-            close={() => (automation = undefined)}
+            close={() => (settingsDialog = undefined)}
         />
     {:catch}
-        <button class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3" onclick={() => (automation = undefined)}>
-            Could not load {automation}. Dismiss
+        <button class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3" onclick={() => (settingsDialog = undefined)}>
+            Could not load {settingsDialog}. Dismiss
         </button>
     {/await}
 {:else if groups !== undefined && actions}

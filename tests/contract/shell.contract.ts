@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 
 import { completionRoute, groupDetails, responses, type Reply } from '../../shared/contracts/responses.ts';
 import { settingsSchema } from '../../shared/contracts/settings.ts';
-import { formWithFile, GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
+import { createBackgroundFolder, formWithFile, GOLDEN, keepStartupSnapshot } from './util/fixtures.ts';
 import type { Exchange } from './util/http.ts';
 import { provider } from './util/outbound.ts';
 import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
@@ -315,9 +315,44 @@ describe('the default config, on the golden data', () => {
         }
         if (route === 'POST /api/files/upload')
             request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };
-        if (route === 'POST /api/images/upload') {
+        if (route === 'POST /api/images/upload' || route === 'POST /api/images/delete') {
             const image = fs.readFileSync(`${GOLDEN}/user/images/Mira/sketch.png`, 'base64');
-            request.json = { image, format: 'png', ch_name: 'Vela' };
+            const json = { image, format: 'png', ch_name: 'Vela' };
+            if (route === 'POST /api/images/delete') {
+                const uploaded = await visitor.same<Reply<'POST /api/images/upload'>>(
+                    { path: '/api/images/upload', json: { ...json, filename: 'preview' } },
+                    200,
+                );
+                request.json = uploaded.json;
+            } else request.json = json;
+        }
+        if (path.startsWith('/api/backgrounds/') || path.startsWith('/api/image-metadata/')) {
+            const bg = 'Preview.png';
+            const folders = path.startsWith('/api/image-metadata/folders/');
+            const assignment = path.endsWith('/assign') || path.endsWith('/unassign');
+            if (!folders || assignment) {
+                const form = formWithFile(bg, fs.readFileSync(`${GOLDEN}/user/images/Mira/sketch.png`));
+                if (route === 'POST /api/backgrounds/upload') request.form = form;
+                else await visitor.same({ path: '/api/backgrounds/upload', form }, 200);
+            }
+            if (route === 'POST /api/backgrounds/folders') await createBackgroundFolder(visitor, 'Gallery', bg);
+            if (route === 'POST /api/backgrounds/rename') request.json = { old_bg: bg, new_bg: 'Renamed.png' };
+            if (route === 'POST /api/backgrounds/delete') request.json = { bg };
+            if (route === 'POST /api/image-metadata/all') request.json = { prefix: 'backgrounds/' };
+            if (route === 'POST /api/image-metadata/folders/create') request.json = { name: 'Preview' };
+            else if (folders) {
+                const ids = await createBackgroundFolder(
+                    visitor,
+                    'Gallery',
+                    path.endsWith('/unassign') ? bg : undefined,
+                );
+                const change = (fields: object = {}) =>
+                    visitor.same(({ name }) => ({ ...request, json: { id: ids[name], ...fields } }), 200);
+                if (assignment) await change({ paths: [`backgrounds/${bg}`] });
+                else if (path.endsWith('/update')) await change({ name: 'Renamed' });
+                else await change();
+                return;
+            }
         }
         if (route === 'POST /api/backups/chat/get' || route === 'POST /api/backups/chat/download') {
             const name = 'chat_preview.jsonl';

@@ -149,7 +149,17 @@ router.post('/upload', async (c) => {
         if (!file) return sendStatus(c, 400);
 
         const filename = sanitize(file.originalname);
-        fs.copyFileSync(file.path, path.join(directories.backgrounds, filename));
+        const exclusive = c.req.header('If-None-Match') === '*';
+        try {
+            fs.copyFileSync(
+                file.path,
+                path.join(directories.backgrounds, filename),
+                exclusive ? fs.constants.COPYFILE_EXCL : 0,
+            );
+        } catch (error) {
+            if (exclusive && (error as NodeJS.ErrnoException).code === 'EEXIST') return sendStatus(c, 412);
+            throw error;
+        }
         invalidateThumbnail(directories, 'bg', filename);
 
         // Generate metadata for the new image

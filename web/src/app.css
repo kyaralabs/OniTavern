@@ -156,6 +156,22 @@ body:not(.noShadows) .message-text {
     animation-duration: 0s !important;
 }
 
+#bg1:is(.cover, .contain, .center) {
+    background-position: center;
+}
+
+#bg1.contain {
+    background-size: contain;
+}
+
+#bg1.stretch {
+    background-size: 100% 100%;
+}
+
+#bg1.center {
+    background-size: auto;
+}
+
 .waifuMode .open-chat {
     --available: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     height: min(var(--available), max(340px, 40dvh));

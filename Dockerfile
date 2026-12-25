@@ -20,6 +20,7 @@ FROM packages AS web
 RUN npm ci --include=dev --no-audit --no-fund --loglevel=error
 COPY src/web-build.ts ./src/
 COPY shared ./shared
+COPY public/scripts/util/ThemeGenerator.js ./public/scripts/util/
 COPY web ./web
 RUN npm run build:web
 

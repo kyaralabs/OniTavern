@@ -72,6 +72,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `command-appearance.json` records the theme name, CSS switches, display modes and temporary variables set on the chat and background. The same script runs on the original page, with Vite and in the preview.
 
+`command-backgrounds.json` records the global name, chat lock, saved variables, generated theme and both complete `/autobg` requests. Native, Vite and the preview use reduced motion so `/bgcol` samples the selected image after a switch.
+
 `command-quick-replies.e2e.ts` checks indexed and named replies, arguments, imported closures, aliases and saved links. `quick-reply-triggers.e2e.ts` compares the variables and complete requests for a user message that changes lore, World Info activation and a three-speaker turn with both a scripted handoff and an empty-message fallback. Both run on the native page, Vite and the preview.
 
 `command-chat.e2e.ts` runs the same scripts through both old engine builds and the preview composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.

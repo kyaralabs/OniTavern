@@ -1,5 +1,6 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import { toast } from 'svelte-sonner';
     import type { Snippet } from 'svelte';
     import { prefersReducedMotion } from 'svelte/motion';
@@ -12,10 +13,16 @@
     let {
         connection,
         skipCSS,
+        image,
+        locked,
+        openBackground,
         css = $bindable(),
     }: {
         connection: Connection;
         skipCSS: boolean;
+        image?: string;
+        locked: boolean;
+        openBackground: () => void;
         css?: { text: string; original: string };
     } = $props();
 
@@ -181,6 +188,21 @@
         <ThemeFiles {connection} {settings} bind:busy={working} blocked={blocked || !!css} />
         {#if css}<p class="mt-2 text-[13px] text-accent">Save or discard custom CSS before changing themes.</p>{/if}
         <fieldset disabled={blocked} class="min-w-0">
+            <button
+                aria-label="Background"
+                class="mt-2 flex w-full items-center gap-3 rounded-lg border border-edge p-2 text-left hover:bg-ink/5"
+                onclick={openBackground}
+            >
+                <span class="h-10 w-16 shrink-0 overflow-hidden rounded-md bg-ink/5">
+                    {#if image}<img src={image} alt="" class="size-full object-cover" />{/if}
+                </span>
+                <span class="grow">
+                    Background<span class="block text-[13px] text-soft">
+                        {locked ? 'Locked to this chat' : 'All chats'}
+                    </span>
+                </span>
+                <ChevronRight class="shrink-0 text-soft" size={16} />
+            </button>
             {@render slider('font_scale', 'Text size', 50, 150)}
             {@render toggle('timestamps_enabled', 'Timestamps')}
             <p class="mt-1 mb-3 text-[13px] text-soft">

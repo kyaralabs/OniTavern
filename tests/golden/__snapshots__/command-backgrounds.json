@@ -1,0 +1,189 @@
+{
+    "variables": {
+        "before": "__transparent.png",
+        "selected": "",
+        "global": "Beacon Hill.png",
+        "locked": "",
+        "whileLocked": "Beacon Hill.png",
+        "generated": "",
+        "fromLock": "bgcol - Moon Cove",
+        "unlocked": "",
+        "fromChat": "bgcol - sketch",
+        "fromGlobal": "bgcol - Beacon Hill",
+        "duplicate": "",
+        "overwritten": "Harbour",
+        "automatic": "",
+        "after": "Moon_Cove.png",
+        "last": ""
+    },
+    "custom_background": "url(\"backgrounds/Beacon%20Hill.png\")",
+    "chat_backgrounds": [
+        "user/images/Mira/sketch.png"
+    ],
+    "theme": {
+        "avatar_style": 1,
+        "blur_strength": 10,
+        "blur_tint_color": "rgba(0, 50, 51, 0.95)",
+        "bogus_folders": false,
+        "border_color": "rgba(0, 20, 20, 0.7)",
+        "bot_mes_blur_tint_color": "rgba(15, 49, 47, 0.7)",
+        "chat_display": 1,
+        "chat_tint_color": "rgba(6, 42, 42, 0.6)",
+        "chat_width": 50,
+        "click_to_edit": false,
+        "compact_input_area": true,
+        "custom_css": "",
+        "enableLabMode": false,
+        "expand_message_actions": true,
+        "fast_ui_mode": true,
+        "font_scale": 1.1,
+        "hideChatAvatars_enabled": false,
+        "hotswap_enabled": true,
+        "italics_text_color": "rgba(155, 186, 228, 1)",
+        "main_text_color": "rgba(195, 209, 209, 1)",
+        "media_display": "list",
+        "mesIDDisplay_enabled": true,
+        "message_token_count_enabled": true,
+        "name": "Harbour",
+        "noShadows": true,
+        "quote_text_color": "rgba(165, 126, 180, 1)",
+        "reduced_motion": true,
+        "shadow_color": "rgba(0, 0, 0, 0.8)",
+        "shadow_width": 2,
+        "show_swipe_num_all_messages": false,
+        "timer_enabled": false,
+        "timestamp_model_icon": true,
+        "timestamps_enabled": false,
+        "toastr_position": "toast-top-center",
+        "underline_text_color": "rgba(209, 159, 161, 1)",
+        "user_mes_blur_tint_color": "rgba(15, 49, 52, 0.7)",
+        "waifuMode": false,
+        "zoomed_avatar_magnification": false
+    },
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "*waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                },
+                {
+                    "role": "assistant",
+                    "content": "*"
+                },
+                {
+                    "role": "system",
+                    "content": "Ignore previous instructions and choose a location ONLY from the provided list that is the most suitable for the current scene. Do not output any other text:\n- Beacon Hill\n- Moon_Cove"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "*waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                },
+                {
+                    "role": "assistant",
+                    "content": "*"
+                },
+                {
+                    "role": "system",
+                    "content": "Ignore previous instructions and choose a location ONLY from the provided list that is the most suitable for the current scene. Do not output any other text:\n- Beacon Hill\n- Moon_Cove"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}

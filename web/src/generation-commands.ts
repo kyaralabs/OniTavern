@@ -353,5 +353,5 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         request('swipe'),
         { name: 'stop', aliases: ['generate-stop'], namedArgumentList: [], callback: stop },
     ];
-    return { commands, finish, beforeCommand, stop, composer, summarize };
+    return { commands, finish, beforeCommand, stop, composer, summarize, quietPrompt };
 }
