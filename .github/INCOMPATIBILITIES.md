@@ -271,6 +271,11 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Slash commands
 
+- At `/next` the built-in `GenerateImage` tool keeps its saved definition, but returns an availability message instead of creating an image. Use `/` to generate images.
+- At `/next` the following commands show `not available in this version` and pass that text down the pipe. Run scripts that need these features at `/`. Their files and settings stay in place.
+  - Image generation and captions include `/imagine` (`/sd`, `/img`, `/image`), `/imagine-source` (`/sd-source`, `/img-source`), `/imagine-style` (`/sd-style`, `/img-style`), `/imagine-comfy-workflow` (`/icw`) and `/caption`.
+  - Speech and gallery commands include `/speak` (`/narrate`, `/tts`), `/show-gallery` (`/sg`) and `/list-gallery` (`/lg`).
+  - Character expressions include `/expression-set` (`/sprite`, `/emote`), `/expression-fallback`, `/expression-folder-override` (`/spriteoverride`, `/costume`), `/expression-last` (`/lastsprite`), `/expression-list` (`/expressions`), `/expression-classify` (`/classify`) and `/expression-upload` (`/uploadsprite`).
 - In the preview, `/css-var` still sets temporary variables on `chat` and `background`. The `zoomedAvatar` and `gallery` targets are unavailable. Use **Settings → Appearance → Custom CSS** to save styles for elements on the new page.
 - In the preview at `/next`, `/panels` and its alias `/togglepanels` close the open drawer. They do nothing if it’s already closed. Use the sidebar or the phone menu to open a drawer.
 - In the preview at `/next`, open **Settings → Automation → Quick Replies** or **+ → Quick Replies** in a chat. Enabled sets share one scrolling row above the message box. Hide a set to keep its automatic triggers without showing buttons. Saved Font Awesome names still work. Use the current interface at `/` for the large script editor and detached bar. Renaming a set in the preview updates global and character assignments and the open chat. Update scripts, linked menus and other chats that use the old name separately.
@@ -313,6 +318,8 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 | Macros in the context template's Story String, Chat Start and Example Separator no longer run before each generation, so a `{{setvar}}` or other macro with a side effect placed there does nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Put the macro in a Chat Completion prompt, such as the Main Prompt.                                                                              |
 
 ## Macros
+
+At `/next` the preview reads saved image prefixes, the fallback expression and custom expression names. With Character Expressions enabled, `{{lastExpression}}` returns an empty string because the preview displays no sprites. Use `/` for scripts that need the last displayed expression.
 
 User Settings no longer has an **Experimental Macro Engine** switch. Every card, preset and script uses the engine that was previously on by default for new users. On load, the browser drops `power_user.experimental_macro_engine` (even when false), the old activation notice and the STscript `REPLACE_GETVAR` flag. You can remove `/parser-flag REPLACE_GETVAR` from scripts. It has no effect. `STRICT_ESCAPING` still works.
 

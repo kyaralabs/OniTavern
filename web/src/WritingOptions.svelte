@@ -23,6 +23,7 @@
     const model = $derived(
         [
             controls.search && 'Search',
+            controls.tools && 'Tools',
             controls.media && 'Media',
             (controls.thoughts || controls.effort) && 'Reasoning',
             controls.verbosity && 'Verbosity',
@@ -116,6 +117,25 @@
                 <input type="checkbox" class="accent-accent" bind:checked={options.enable_web_search} />
                 Allow web search
             </label>
+        {/if}
+        {#if controls.tools}
+            <label class="flex min-h-11 items-center gap-2">
+                <input type="checkbox" class="accent-accent" bind:checked={options.function_calling} />
+                Allow tool calls
+            </label>
+            {#if options.function_calling}
+                {@render amount('tool_call_recurse_limit')}
+            {/if}
+            {#if options.function_calling && options.show_thoughts && ['custom', 'openrouter'].includes(draft.source)}
+                <label class="block">
+                    Reasoning to send with tool results
+                    <select class="field text-base sm:text-sm" bind:value={options.tool_reasoning_mode}>
+                        <option value="disabled">None</option>
+                        <option value="active_chain">Only for the current tool calls</option>
+                        <option value="since_last_user">Everything since your last message</option>
+                    </select>
+                </label>
+            {/if}
         {/if}
         {#if controls.media}
             <label class="flex min-h-11 items-center gap-2">

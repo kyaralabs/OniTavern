@@ -68,6 +68,8 @@ In `vectors.e2e.ts`, a local mock supplies embeddings to the real index. `vector
 
 ## Scripting and imported settings
 
+`tools.e2e.ts` compares registration, direct invocation, closure arguments, variables and provider requests across native, Vite and the preview. It records both a separate tool result and a streamed call saved on a swipe. `media-macros.e2e.ts` checks saved image prefixes and expression labels in scripts and prompts.
+
 `command-parser.json` records quoted and escaped arguments, repeated names, aliases, pipe injection, nested closures, a parent variable change, a break and the location of a parser error. Its test commands only record arguments and update the enclosing scope.
 
 `command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the preview's command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.

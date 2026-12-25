@@ -63,7 +63,7 @@ export function commandParser(
     const strict = PARSER_FLAG.STRICT_ESCAPING;
     const flags = fields(fields(fields(solo.power.stscript).parser).flags);
 
-    function parse(text: string, args?: NamedArguments) {
+    function parse(text: string, args?: Pick<NamedArguments, '_parserFlags'>) {
         return parser.parse(text, true, args?._parserFlags ?? { [strict]: !!flags[strict] }, controller);
     }
 

@@ -1,3 +1,4 @@
+import { getMessageDeletionStartId } from '#shared/slash-commands/messages.js';
 import { createChatWriter } from '#shared/chat-save.js';
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -242,8 +243,7 @@ function unsupported(row: ChatRows[number]) {
         typeof row.mes !== 'string' ||
         !!extra?.video ||
         !!extra?.audio ||
-        (Array.isArray(extra?.media) && messageAttachments(extra).media.some((item) => item.type !== 'image')) ||
-        [extra?.tool_invocations, extra?.swipe_tool_calls].some((value) => Array.isArray(value) && value.length > 0)
+        (Array.isArray(extra?.media) && messageAttachments(extra).media.some((item) => item.type !== 'image'))
     );
 }
 
@@ -463,10 +463,15 @@ export class ChatSession {
         });
     }
 
+    deletionStart(index: number) {
+        return getMessageDeletionStartId(this.messages, index);
+    }
+
     deleteMessage(index: number) {
         this.track(async (write) => {
-            this.messages.splice(index, 1);
-            this.visible.splice(index, 1);
+            const start = this.deletionStart(index);
+            this.messages.splice(start, index - start + 1);
+            this.visible.splice(start, index - start + 1);
             this.metadata!.tainted = true;
             this.unsupportedMessages = this.messages.some(unsupported);
             await write();

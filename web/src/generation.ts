@@ -24,6 +24,7 @@ import { connectionProblem } from './providers.ts';
 import { readCompletion, splitReasoning } from './reasoning.ts';
 import { uploadAttachments } from './upload.ts';
 import { syncSwipe } from './swipes.ts';
+import { executeTools, supportsTools, toolCalls, toolMessage } from './tool-calling.ts';
 import { latestSummary } from './summary.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
@@ -45,14 +46,17 @@ function providerError(data: unknown, response: Response) {
 }
 
 async function request(
-    { settings, power }: Pick<Solo, 'settings' | 'power'>,
+    solo: Pick<Solo, 'settings' | 'power' | 'models'>,
     turn: Turn | Awaited<ReturnType<typeof buildTestTurn>>,
     signal: AbortSignal,
+    depth = 0,
 ) {
+    const { settings, power } = solo;
     const { parameters, promptParts, counter } = turn;
+    const tools = supportsTools(solo);
     return requestChatCompletion(
         parameters,
-        { type: turn.type, signal, itemized: null, depth: 0 },
+        { type: turn.type, signal, itemized: null, depth },
         {
             settings,
             promptParts,
@@ -70,7 +74,7 @@ async function request(
             send: sendCompletion,
             getChatCompletionErrorMessage: providerError,
             isDataURL: (url) => url.startsWith('data:'),
-            isToolCallingSupported: () => false,
+            isToolCallingSupported: () => tools,
             // Keep learned token estimates for this session without rewriting the settings file.
             saveSettingsDebounced: () => {},
             checkQuotaError: () => {},
@@ -296,33 +300,41 @@ export async function prepareChat(
                     if (type === 'normal' || type === 'continue') text = quick?.takeInput() ?? text;
                 }
                 const solo = card === first.card ? first : await load(card.avatar, signal);
-                await respond(solo, i, text);
-                if (type !== 'impersonate' && messages.at(-1)?.mes !== '...') await quick?.run('executeOnAi', card);
+                const replied = await respond(solo, i, text, type);
+                if (replied && type !== 'impersonate' && messages.at(-1)?.mes !== '...')
+                    await quick?.run('executeOnAi', card);
                 // Don't let a provider error or Stop lose an earlier speaker's answer.
                 if (i + 1 < queue.length) await save('reply');
             }
 
-            async function respond(solo: Solo, i: number, text: string) {
-                const pendingFiles = i ? [] : files;
+            async function respond(
+                solo: Solo,
+                i: number,
+                text: string,
+                type: GenerationType,
+                depth = 0,
+            ): Promise<boolean> {
+                const pendingFiles = i || depth ? [] : files;
                 // A user-message script can change variables, injections and even
                 // the history itself. Run it before taking the prompt snapshot.
                 const fallback = type === 'normal' && !pendingFiles.length ? solo.settings.send_if_empty.trim() : '';
-                const sent = quick?.beforeUserPrompt && !!(text || fallback || pendingFiles.length);
+                const sent = !depth && quick?.beforeUserPrompt && !!(text || fallback || pendingFiles.length);
                 if (sent) {
                     await sendUser(solo, text || fallback, pendingFiles, text);
                     text = '';
                 }
-                const current = quick?.settings() ?? saved;
-                if (quick) solo = await soloChat(solo.card, current, metadata, signal, context, models);
+                const current = quick?.settings() ?? options?.tools?.settings() ?? saved;
+                if (quick || depth) solo = await soloChat(solo.card, current, metadata, signal, context, models);
                 // Only the prompt sees a removed reply or a provisional swipe. Keep the saved
                 // message intact until the provider actually returns replacement text.
-                const next = quick ? metadata : structuredClone(metadata);
+                const next = quick || options?.tools ? metadata : structuredClone(metadata);
                 const history = (replaced.size ? messages.filter((row) => !replaced.has(row)) : messages).map(
                     (row) => ({ ...row }),
                 );
                 const last = messages.at(-1);
                 const swipe = type === 'swipe' && last ? syncSwipe(last) : undefined;
-                if (swipe) history[history.length - 1] = { ...swipe, swipe_id: swipe.swipes.length };
+                if (swipe && !depth) swipe.swipe_id = swipe.swipes.length;
+                if (swipe) history[history.length - 1] = swipe;
 
                 // Fetch lore before binding the shared macro registry. A late response must never
                 // expand macros in a different chat after a switch.
@@ -341,10 +353,10 @@ export async function prepareChat(
                     text,
                     lore,
                     type,
-                    draft: text || i || sent ? '' : draft,
+                    draft: text || i || sent || depth ? '' : draft,
                     uploads: attachments,
                     signal,
-                    options: sent ? { ...options, sent: true } : options,
+                    options: sent || depth ? { ...options, sent: true, depth } : options,
                 });
                 signal.throwIfAborted();
                 if (turn.user) {
@@ -362,7 +374,8 @@ export async function prepareChat(
                 const continuing = !turn.continueText && !!previous && previous !== '\u200B';
                 const started = Date.now();
                 const gen_started = new Date(started).toISOString();
-                const result = await request(solo, turn, signal);
+                const result = await request(solo, turn, signal, depth);
+                let callData: unknown = result;
                 const streaming = typeof result === 'function';
                 const model = getChatCompletionModel(solo.settings);
                 const hidden = /^(?:gpt-4\.5|o[13]|gemini-2\.0-(?:flash-thinking|pro)-exp)/.test(model ?? '');
@@ -372,7 +385,7 @@ export async function prepareChat(
                 let signature = '';
                 let alternatives: string[] = [];
                 let published = false;
-                function show(finished: boolean) {
+                function show(finished: boolean, calling = false) {
                     const text = cleanReply(solo, turn, output);
                     const parsed = native ? undefined : splitReasoning(solo.power, text, { streaming, continuing });
                     // A period inside the thought must never cut off the answer. Stop keeps partial sentences.
@@ -381,7 +394,7 @@ export async function prepareChat(
                     if (solo.power.trim_spaces !== false) chunk = chunk.trim();
                     let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
                     if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();
-                    if (!chunk && (!reasoning || type === 'impersonate')) return;
+                    if (!chunk && (!reasoning || type === 'impersonate') && !(calling && swipe)) return;
                     if (!published) {
                         if (!turn.user) Object.assign(metadata, next);
                         commitReplacement();
@@ -401,6 +414,7 @@ export async function prepareChat(
                         api: solo.settings.chat_completion_source,
                         model,
                     };
+                    if (swipe && depth) extra.swipe_tool_calls = fields(last?.extra).swipe_tool_calls;
                     if (context && !original) extra.gen_id = (swipe && fields(last?.extra).gen_id) ?? batch;
                     if (chunk) delete extra.display_text;
                     if (reasoning) {
@@ -422,9 +436,7 @@ export async function prepareChat(
                     if (solo.power.message_token_count_enabled) {
                         extra.token_count = turn.counter.getTokenCount(extra.reasoning + mes);
                     }
-                    const base =
-                        original ??
-                        (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
+                    const base = original ?? swipe ?? { name: solo.name2, is_user: false };
                     const row = syncSwipe({
                         ...base,
                         ...(context && !original ? speakerFields(solo.card) : {}),
@@ -442,6 +454,7 @@ export async function prepareChat(
                 if (streaming) {
                     for await (const frame of result()) {
                         signal.throwIfAborted();
+                        callData = frame.toolCalls;
                         output = frame.text;
                         native = frame.state.reasoning;
                         signature = frame.state.signature;
@@ -457,8 +470,55 @@ export async function prepareChat(
                     }
                 }
                 signal.throwIfAborted();
-                show(true);
-                if (!published) throw new Error('The provider returned an empty reply.');
+                const calls = turn.canPerformToolCalls ? toolCalls(callData) : [];
+                show(true, !!calls.length);
+                if (!calls.length) {
+                    // As on the current page, the final request still includes the definitions.
+                    // Enforce the saved limit on execution without changing the provider request.
+                    if (!published && depth >= solo.settings.tool_call_recurse_limit && toolCalls(callData).length)
+                        throw new Error('The model requested another tool call after reaching the round limit.');
+                    if (!published) throw new Error('The provider returned an empty reply.');
+                    return true;
+                }
+
+                // Preserve intermediate text and thoughts, but not a streaming placeholder.
+                if (!swipe && published && messages[index].mes === '...' && !fields(messages[index].extra).reasoning) {
+                    messages.splice(index, 1);
+                    update();
+                }
+                const owner = swipe && messages[index];
+                const reasoning = native && published ? string(fields(messages[index]?.extra).reasoning) : '';
+                const invocations = await executeTools(calls, reasoning, signal, options?.tools?.run(solo.card));
+                if (options?.tools && !options.tools.active())
+                    throw new Error('Stopped generation after switching chats.');
+                if (!invocations.length) return false;
+                const api = solo.settings.chat_completion_source;
+                if (owner) {
+                    if (owner !== messages[index]) throw new Error('The tool changed the swipe being generated.');
+                    const extra = fields(owner.extra);
+                    const prior = Array.isArray(extra.swipe_tool_calls) ? extra.swipe_tool_calls : [];
+                    const call = {
+                        text: owner.mes === '...' ? '' : owner.mes,
+                        tool_invocations: invocations,
+                        api,
+                        model,
+                    };
+                    const row = syncSwipe({ ...owner, extra: { ...extra, swipe_tool_calls: [...prior, call] } });
+                    messages[index] = row;
+                    if (context) session.displaySpeakers.set(row, solo.card.avatar);
+                } else {
+                    if (!published && !turn.user) Object.assign(metadata, next);
+                    commitReplacement();
+                    index = messages.push(toolMessage(invocations, api, model)) - 1;
+                }
+                update(undefined, index);
+                // A failed follow-up or Stop must not lose a tool result or replay its action.
+                await save('reply');
+                signal.throwIfAborted();
+                // A tool can itself append messages. Never overwrite one as a new swipe.
+                if (owner && index !== messages.length - 1)
+                    throw new Error('The tool added a message after this swipe.');
+                return respond(solo, i, '', swipe ? 'swipe' : 'normal', depth + 1);
             }
         },
     };

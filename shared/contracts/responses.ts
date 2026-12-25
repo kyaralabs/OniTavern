@@ -196,10 +196,26 @@ const model = z.object({
     type: hint(z.string()),
     endpoints: modalities,
     features: modalities,
+    supported_features: modalities,
+    supported_parameters: modalities,
+    tools: hint(z.boolean()),
+    supports_tools: hint(z.boolean()),
     input_modalities: modalities,
     architecture: hint(z.object({ input_modalities: modalities })),
-    capabilities: hint(z.object({ completion_chat: hint(z.boolean()), vision: hint(z.boolean()) })),
-    metadata: hint(z.object({ supported_reasoning_efforts: modalities, vision: hint(z.boolean()) })),
+    capabilities: hint(
+        z.object({
+            completion_chat: hint(z.boolean()),
+            function_calling: hint(z.boolean()),
+            vision: hint(z.boolean()),
+        }),
+    ),
+    metadata: hint(
+        z.object({
+            supported_reasoning_efforts: modalities,
+            function_call: hint(z.boolean()),
+            vision: hint(z.boolean()),
+        }),
+    ),
     supports_image_in: hint(z.boolean()),
     supports_image_input: hint(z.boolean()),
     inputTokenLimit: hint(z.number()),
@@ -236,6 +252,7 @@ const cohere = z.looseObject({
     message: z.union([
         z.looseObject({ content: z.array(z.looseObject({ text: z.string() })) }),
         z.looseObject({ tool_plan: z.string() }),
+        z.looseObject({ tool_calls: z.union([z.looseObject({}), z.array(z.looseObject({}))]) }),
     ]),
 });
 export const completionFrame = z.union([

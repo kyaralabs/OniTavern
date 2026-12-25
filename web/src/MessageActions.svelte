@@ -312,7 +312,11 @@
             <AlertDialog.Content class={[panel, 'w-[min(24rem,92vw)]']}>
                 <AlertDialog.Title class="font-semibold">Delete message?</AlertDialog.Title>
                 <AlertDialog.Description class="mt-2 text-sm text-soft">
-                    This permanently removes the message and all its swipes. Later messages stay in the chat.
+                    {#if chat.deletionStart(index) < index}
+                        This permanently removes the message, its swipes and the tool calls immediately before it.
+                    {:else}
+                        This permanently removes the message and all its swipes. Later messages stay in the chat.
+                    {/if}
                 </AlertDialog.Description>
                 <div class="mt-5 flex justify-end gap-4 text-sm">
                     <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>

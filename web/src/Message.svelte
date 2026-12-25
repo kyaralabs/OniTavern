@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { parts } from './reasoning.ts';
     import Brain from '@lucide/svelte/icons/brain';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import { on } from 'svelte/events';
@@ -46,6 +47,8 @@
         const end = chatDate(String(row.gen_finished));
         if (start && end && end >= start) return ((end.getTime() - start.getTime()) / 1000).toFixed(1) + 's';
     });
+    const calls = $derived(parts(row?.extra?.tool_invocations));
+    const steps = $derived(parts(row?.extra?.swipe_tool_calls));
     const display = $derived(row?.extra?.display_text);
     const attachments = $derived(messageAttachments(row?.extra, power?.media_display));
     const hasAttachments = $derived(attachments.media.length || attachments.files.length);
@@ -142,7 +145,7 @@
                 {/if}
             {/if}
         {/if}
-        {#if row?.is_system}<span class="text-xs text-soft">Hidden from prompt</span>{/if}
+        {#if row?.is_system && !calls.length}<span class="text-xs text-soft">Hidden from prompt</span>{/if}
         {#if row && chat.metadata}
             <MessageActions
                 bind:this={actions}
@@ -170,11 +173,20 @@
                 </div>
             </details>
         {/if}
-        {#if !hideText && typeof text === 'string' && text}
+        {#each steps as step, i (i)}
+            {@render results(parts(step.tool_invocations), string(step.text))}
+        {/each}
+        {#if calls.length}
+            {@render results(calls)}
+        {/if}
+        {const toolSummary = $derived(
+            calls.length && (text?.startsWith('<details>') || text?.startsWith('Tool calls: ')),
+        )}
+        {#if !toolSummary && !hideText && typeof text === 'string' && text}
             <div class={['mes_text message-text', system && !text.startsWith('<') && 'whitespace-pre-wrap']}>
                 {@render content(system ? text : format(text), system)}
             </div>
-        {:else if !reasoning && !hasAttachments}
+        {:else if !reasoning && !hasAttachments && !steps.length && !calls.length}
             <p class="text-sm text-soft">{row ? 'Empty message' : 'Could not display this message.'}</p>
         {/if}
         {#if hasAttachments}
@@ -182,6 +194,26 @@
         {/if}
     </div>
 </article>
+
+{#snippet results(items: ReturnType<typeof parts>, intermediate = '')}
+    <details class="group mb-1 text-sm">
+        <summary class="flex min-h-9 cursor-pointer items-center gap-2 text-soft">
+            <ChevronRight class="shrink-0 group-open:rotate-90" size={14} />
+            <span class="wrap-anywhere">
+                Tool calls · {items.map((item) => string(item.displayName) || string(item.name)).join(', ')}
+            </span>
+        </summary>
+        <div class="space-y-2 border-l-2 border-edge pl-3 wrap-anywhere">
+            {#if intermediate}<p class="whitespace-pre-wrap">{intermediate}</p>{/if}
+            {#each items as item, i (i)}
+                <div>
+                    <code>{string(item.name)}({string(item.parameters)})</code>
+                    <p class="whitespace-pre-wrap">{string(item.result)}</p>
+                </div>
+            {/each}
+        </div>
+    </details>
+{/snippet}
 
 {#snippet content(source: string, formatted = false)}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -- Both paths sanitize with DOMPurify. -->

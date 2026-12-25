@@ -23,6 +23,7 @@ import type { ProviderDraft } from './providers.ts';
 
 export const writingRanges = {
     openai_max_context: ['Context size', 512, 2000000, 1],
+    tool_call_recurse_limit: ['Tool rounds per reply', 1, 50, 1],
     n: ['Swipes per generation', 1, Number.MAX_SAFE_INTEGER, 1],
     freq_pen_openai: ['Frequency penalty', -2, 2, 0.01],
     pres_pen_openai: ['Presence penalty', -2, 2, 0.01],
@@ -40,6 +41,8 @@ const keys = [
     'max_context_unlocked',
     'openrouter_middleout',
     'enable_web_search',
+    'function_calling',
+    'tool_reasoning_mode',
     'media_inlining',
     'inline_image_quality',
     'show_thoughts',
@@ -173,6 +176,7 @@ export function writingControls(draft: ProviderDraft, models: ProviderModel[] | 
             ['mistralai', 'cohere', 'groq', 'electronhub', 'xai', 'pollinations', 'aimlapi', 'workers_ai'].includes(
                 source,
             ),
+        tools: source !== 'perplexity',
         search:
             (claude && (thinking || /^claude-3-5/.test(model))) ||
             (googleSystem && !/learnlm|^gemini-2\.0-flash-lite|^gemini-robotics-er-1\.5-preview$/.test(model)) ||

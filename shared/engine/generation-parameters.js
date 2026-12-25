@@ -125,7 +125,7 @@ export const MINIMAX_ENDPOINT = {
 /**
  * @typedef {typeof default_settings} ChatCompletionSettings
  * @typedef {import('./chat-completion-models.js').ProviderModel} ProviderModel
- * @typedef {{role: string, name?: string, content: string | {type: string, [key: string]: unknown}[]}} ChatCompletionMessage
+ * @typedef {{role: string, name?: string} & ({content: string | {type: string, [key: string]: unknown}[]} | {content?: undefined, tool_calls: unknown[]})} ChatCompletionMessage
  * @typedef {typeof import('../../src/schemas/chat-completions.ts').chatCompletions['POST /api/backends/chat-completions/generate']['body']} RequestSchema
  * @typedef {{messages: ChatCompletionMessage[], temperature?: number, top_p?: number, max_tokens?: number, max_completion_tokens?: number} & import('zod').input<RequestSchema>} GenerationRequest
  * @typedef {Partial<Record<typeof ADDITIONAL_PARAMETER_FIELDS[number], string>>} AdditionalParameters
