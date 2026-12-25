@@ -146,7 +146,7 @@ test.describe('MacroSlashCommands', () => {
         test('should support custom SlashCommandScope macros', async ({ page }) => {
             const output = await page.evaluate(async () => {
                 const { executeSlashCommandsWithOptions } = await import('/scripts/slash-commands.js');
-                const { SlashCommandScope } = await import('/scripts/slash-commands/SlashCommandScope.js');
+                const { SlashCommandScope } = await import('#shared/slash-commands/SlashCommandScope.js');
 
                 // Create a custom scope with a macro
                 const customScope = new SlashCommandScope(null);

@@ -1,5 +1,5 @@
-import { SlashCommandClosure } from './SlashCommandClosure.js';
-import { SlashCommandExecutor } from './SlashCommandExecutor.js';
+/** @import { SlashCommandClosure } from './SlashCommandClosure.js' */
+/** @import { SlashCommandExecutor } from './SlashCommandExecutor.js' */
 
 export class SlashCommandDebugController {
     /** @type {SlashCommandClosure[]} */ stack = [];
@@ -9,18 +9,20 @@ export class SlashCommandDebugController {
     /** @type {boolean} */ isSteppingInto = false;
     /** @type {boolean} */ isSteppingOut = false;
 
-    /** @type {object} */ namedArguments;
-    /** @type {string|SlashCommandClosure|(string|SlashCommandClosure)[]} */ unnamedArguments;
+    /** @type {import('./SlashCommand.js').NamedArguments | undefined} */ namedArguments;
+    /** @type {import('./SlashCommand.js').UnnamedArguments | undefined} */ unnamedArguments;
 
-    /** @type {Promise<boolean>} */ continuePromise;
-    /** @type {(boolean)=>void} */ continueResolver;
+    /** @type {Promise<boolean> | null} */ continuePromise = null;
+    /** @type {((step: boolean) => void) | undefined} */ continueResolver;
 
-    /** @type {(closure:SlashCommandClosure, executor:SlashCommandExecutor)=>Promise<boolean>} */ onBreakPoint;
+    /** @type {((closure:SlashCommandClosure, executor:SlashCommandExecutor)=>Promise<boolean>) | undefined} */ onBreakPoint;
 
+    /** @param {SlashCommandClosure} closure */
     testStepping(closure) {
         return this.stepStack[this.stack.indexOf(closure)];
     }
 
+    /** @param {SlashCommandClosure} closure */
     down(closure) {
         this.stack.push(closure);
         if (this.stepStack.length < this.stack.length) {
@@ -33,6 +35,7 @@ export class SlashCommandDebugController {
         this.stepStack.pop();
     }
 
+    /** @param {SlashCommandExecutor} executor */
     setExecutor(executor) {
         this.cmdStack[this.stack.length - 1] = executor;
     }
@@ -40,16 +43,16 @@ export class SlashCommandDebugController {
     resume() {
         this.continueResolver?.(false);
         this.continuePromise = null;
-        this.stepStack.forEach((_, idx) => (this.stepStack[idx] = false));
+        this.stepStack.fill(false);
     }
     step() {
-        this.stepStack.forEach((_, idx) => (this.stepStack[idx] = true));
+        this.stepStack.fill(true);
         this.continueResolver?.(true);
         this.continuePromise = null;
     }
     stepInto() {
         this.isSteppingInto = true;
-        this.stepStack.forEach((_, idx) => (this.stepStack[idx] = true));
+        this.stepStack.fill(true);
         this.continueResolver?.(true);
         this.continuePromise = null;
     }
@@ -68,8 +71,12 @@ export class SlashCommandDebugController {
         return this.isStepping;
     }
 
+    /**
+     * @param {SlashCommandClosure} closure
+     * @param {SlashCommandExecutor} executor
+     */
     async awaitBreakPoint(closure, executor) {
-        this.isStepping = await this.onBreakPoint(closure, executor);
+        this.isStepping = (await this.onBreakPoint?.(closure, executor)) ?? false;
         return this.isStepping;
     }
 }

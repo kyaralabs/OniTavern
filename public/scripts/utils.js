@@ -1,4 +1,4 @@
-import { getStringHash, isTrueBoolean } from '#shared/strings.js';
+import { getStringHash } from '#shared/strings.js';
 import { moment, DOMPurify, Readability, isProbablyReaderable, lodash } from '../lib.js';
 
 import { getContext } from './extensions.js';
@@ -14,13 +14,13 @@ import { isMobile } from './RossAscends-mods.js';
 import { collapseNewlines, power_user } from './power-user.js';
 import { debounce_timeout } from './constants.js';
 import { Popup, POPUP_RESULT, POPUP_TYPE } from './popup.js';
-import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
 import { getTagsList } from './tags.js';
 import { groups, selected_group } from './group-chats.js';
 import { getCurrentLocale, t } from './i18n.js';
 import { importWorldInfo } from './world-info.js';
 
-export { getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean, regexFromString } from '#shared/strings.js';
+export { convertValueType } from '#shared/slash-commands/convertValueType.js';
+export { uuidv4, getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean, regexFromString } from '#shared/strings.js';
 
 export const shiftUpByOne = (e, i, a) => (a[i] = e + 1);
 export const shiftDownByOne = (e, i, a) => (a[i] = e - 1);
@@ -199,74 +199,6 @@ export function isUuid(value) {
     // Regular expression to match UUIDs
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     return uuidRegex.test(value);
-}
-
-/**
- * Converts string to a value of a given type. Includes pythonista-friendly aliases.
- * @param {string|SlashCommandClosure} value String value
- * @param {string} type Type to convert to
- * @returns {any} Converted value
- */
-export function convertValueType(value, type) {
-    if (value instanceof SlashCommandClosure || typeof type !== 'string') {
-        return value;
-    }
-
-    switch (type.trim().toLowerCase()) {
-        case 'string':
-        case 'str':
-            return String(value);
-
-        case 'null':
-            return null;
-
-        case 'undefined':
-        case 'none':
-            return undefined;
-
-        case 'number':
-            return Number(value);
-
-        case 'int':
-            return parseInt(value, 10);
-
-        case 'float':
-            return parseFloat(value);
-
-        case 'boolean':
-        case 'bool':
-            return isTrueBoolean(value);
-
-        case 'list':
-        case 'array':
-            try {
-                const parsedArray = JSON.parse(value);
-                if (Array.isArray(parsedArray)) {
-                    return parsedArray;
-                }
-                // The value is not an array
-                return [];
-            } catch {
-                return [];
-            }
-
-        case 'object':
-        case 'dict':
-        case 'dictionary':
-            try {
-                const parsedObject = JSON.parse(value);
-                if (typeof parsedObject === 'object') {
-                    return parsedObject;
-                }
-                // The value is not an object
-                return {};
-            } catch {
-                return {};
-            }
-
-        default:
-            return value;
-    }
 }
 
 /**
@@ -1921,23 +1853,6 @@ export async function waitUntilCondition(condition, timeout = 1000, interval = 1
                 resolve();
             }
         }, interval);
-    });
-}
-
-/**
- * Returns a UUID v4 string.
- * @returns {string} A UUID v4 string.
- * @example
- * uuidv4(); // '3e2fd9e1-0a7a-4f6d-9aaf-8a7a4babe7eb'
- */
-export function uuidv4() {
-    if ('randomUUID' in crypto) {
-        return crypto.randomUUID();
-    }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        const r = (Math.random() * 16) | 0;
-        const v = c === 'x' ? r : (r & 0x3) | 0x8;
-        return v.toString(16);
     });
 }
 

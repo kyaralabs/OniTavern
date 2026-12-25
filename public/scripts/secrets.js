@@ -11,9 +11,9 @@ import {
 } from './slash-commands/SlashCommandArgument.js';
 import { enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
-import { SlashCommandExecutor } from './slash-commands/SlashCommandExecutor.js';
+import { SlashCommandExecutor } from '#shared/slash-commands/SlashCommandExecutor.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
-import { SlashCommandScope } from './slash-commands/SlashCommandScope.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import { renderTemplateAsync } from './templates.js';
 import { getCurrentUserHandle } from './user.js';
 import { reconnectApi } from './RossAscends-mods.js';

@@ -12,21 +12,21 @@ import {
 import { extension_settings, getContext, renderExtensionTemplateAsync } from '../../extensions.js';
 import { callGenericPopup, Popup, POPUP_RESULT, POPUP_TYPE } from '../../popup.js';
 import { SlashCommand } from '../../slash-commands/SlashCommand.js';
-import { SlashCommandAbortController } from '../../slash-commands/SlashCommandAbortController.js';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
 import {
     ARGUMENT_TYPE,
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from '../../slash-commands/SlashCommandArgument.js';
 import { commonEnumProviders, enumIcons } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
-import { SlashCommandDebugController } from '../../slash-commands/SlashCommandDebugController.js';
+import { SlashCommandDebugController } from '#shared/slash-commands/SlashCommandDebugController.js';
 import { enumTypes, SlashCommandEnumValue } from '../../slash-commands/SlashCommandEnumValue.js';
-import { SlashCommandClosure } from '../../slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 import { CONNECT_API_MAP } from '../../slash-commands.js';
 import { oai_settings, restoreProfileModel } from '../../openai.js';
 import { selectedModel } from '#shared/chat-completion-models.js';
-import { SlashCommandScope } from '../../slash-commands/SlashCommandScope.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import {
     collapseSpaces,
     getUniqueName,

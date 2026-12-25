@@ -1,15 +1,15 @@
 import { hljs, morphdom } from '../../../../lib.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
 import { setSlashCommandAutoComplete } from '../../../slash-commands.js';
-import { SlashCommandAbortController } from '../../../slash-commands/SlashCommandAbortController.js';
-import { SlashCommandBreakPoint } from '../../../slash-commands/SlashCommandBreakPoint.js';
-import { SlashCommandClosure } from '../../../slash-commands/SlashCommandClosure.js';
-import { SlashCommandClosureResult } from '../../../slash-commands/SlashCommandClosureResult.js';
-import { SlashCommandDebugController } from '../../../slash-commands/SlashCommandDebugController.js';
-import { SlashCommandExecutor } from '../../../slash-commands/SlashCommandExecutor.js';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
+import { SlashCommandBreakPoint } from '#shared/slash-commands/SlashCommandBreakPoint.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosureResult } from '#shared/slash-commands/SlashCommandClosureResult.js';
+import { SlashCommandDebugController } from '#shared/slash-commands/SlashCommandDebugController.js';
+import { SlashCommandExecutor } from '#shared/slash-commands/SlashCommandExecutor.js';
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
-import { SlashCommandParserError } from '../../../slash-commands/SlashCommandParserError.js';
-import { SlashCommandScope } from '../../../slash-commands/SlashCommandScope.js';
+import { SlashCommandParserError } from '#shared/slash-commands/SlashCommandParserError.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import { accountStorage } from '../../../util/AccountStorage.js';
 import { debounce, delay, getSortableDelay, showFontAwesomePicker } from '../../../utils.js';
 import { log, quickReplyApi, warn } from '../index.js';
@@ -1505,14 +1505,14 @@ export class QuickReply {
                                                 } else {
                                                     let jsonVal;
                                                     try {
-                                                        jsonVal = JSON.parse(val);
+                                                        jsonVal = JSON.parse(String(val));
                                                     } catch {
                                                         /* empty */
                                                     }
                                                     if (jsonVal && typeof jsonVal == 'object') {
                                                         vResolved.textContent = JSON.stringify(jsonVal, null, 2);
                                                     } else {
-                                                        vResolved.textContent = val;
+                                                        vResolved.textContent = String(val);
                                                         vResolved.classList.add('qr--simple');
                                                     }
                                                 }
@@ -1722,14 +1722,14 @@ export class QuickReply {
                                     } else {
                                         let jsonVal;
                                         try {
-                                            jsonVal = JSON.parse(val);
+                                            jsonVal = JSON.parse(String(val));
                                         } catch {
                                             /* empty */
                                         }
                                         if (jsonVal && typeof jsonVal == 'object') {
                                             v.textContent = JSON.stringify(jsonVal, null, 2);
                                         } else {
-                                            v.textContent = val;
+                                            v.textContent = String(val);
                                             v.classList.add('qr--simple');
                                         }
                                     }
@@ -1761,14 +1761,14 @@ export class QuickReply {
                                 } else {
                                     let jsonVal;
                                     try {
-                                        jsonVal = JSON.parse(val);
+                                        jsonVal = JSON.parse(String(val));
                                     } catch {
                                         /* empty */
                                     }
                                     if (jsonVal && typeof jsonVal == 'object') {
                                         v.textContent = JSON.stringify(jsonVal, null, 2);
                                     } else {
-                                        v.textContent = val;
+                                        v.textContent = String(val);
                                         v.classList.add('qr--simple');
                                     }
                                 }

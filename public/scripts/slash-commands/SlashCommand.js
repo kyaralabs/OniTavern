@@ -1,39 +1,20 @@
 import { hljs } from '../../lib.js';
 import { t } from '../i18n.js';
-import { SlashCommandAbortController } from './SlashCommandAbortController.js';
 import { SlashCommandArgument, SlashCommandNamedArgument } from './SlashCommandArgument.js';
-import { SlashCommandClosure } from './SlashCommandClosure.js';
-import { SlashCommandDebugController } from './SlashCommandDebugController.js';
-import { SlashCommandScope } from './SlashCommandScope.js';
 
-/**
- * @typedef {NamedArgumentsCapture & {
- * _scope:SlashCommandScope,
- * _parserFlags:import('./SlashCommandParser.js').ParserFlags,
- * _abortController:SlashCommandAbortController,
- * _debugController:SlashCommandDebugController,
- * _hasUnnamedArgument:boolean,
- * }} NamedArguments
- */
-
-/**
- * Alternative object for local JSDocs, where you don't need existing pipe, scope, etc. arguments
- * @typedef {{[id:string]:string|SlashCommandClosure|(string|SlashCommandClosure)[]|undefined}} NamedArgumentsCapture
- */
-
-/**
- * @typedef {string|SlashCommandClosure|(string|SlashCommandClosure)[]} UnnamedArguments
- */
+/** @typedef {import('#shared/slash-commands/SlashCommand.js').NamedArguments} NamedArguments */
+/** @typedef {import('#shared/slash-commands/SlashCommand.js').NamedArgumentsCapture} NamedArgumentsCapture */
+/** @typedef {import('#shared/slash-commands/SlashCommand.js').UnnamedArguments} UnnamedArguments */
 
 export class SlashCommand {
     /**
      * Creates a SlashCommand from a properties object.
      * @param {Object} props
      * @param {string} [props.name]
-     * @param {(namedArguments:NamedArguments|NamedArgumentsCapture, unnamedArguments:string|SlashCommandClosure|(string|SlashCommandClosure)[])=>string|SlashCommandClosure|Promise<string|SlashCommandClosure>} [props.callback]
+     * @param {(namedArguments:NamedArguments|NamedArgumentsCapture, unnamedArguments:UnnamedArguments)=>UnnamedArguments|Promise<UnnamedArguments>} [props.callback]
      * @param {string} [props.helpString]
      * @param {boolean} [props.splitUnnamedArgument]
-     * @param {Number} [props.splitUnnamedArgumentCount]
+     * @param {number} [props.splitUnnamedArgumentCount]
      * @param {boolean} [props.rawQuotes] If set to true, does not remove wrapping quotes from the unnamed argument.
      * @param {string[]} [props.aliases]
      * @param {string} [props.returns]
@@ -46,10 +27,10 @@ export class SlashCommand {
     }
 
     /**@type {string}*/ name;
-    /**@type {(namedArguments:NamedArguments, unnamedArguments:UnnamedArguments)=>string|SlashCommandClosure|Promise<string|SlashCommandClosure>}*/ callback;
+    /**@type {import('#shared/slash-commands/SlashCommand.js').SlashCommand['callback']}*/ callback;
     /**@type {string}*/ helpString;
     /**@type {boolean}*/ splitUnnamedArgument = false;
-    /**@type {Number}*/ splitUnnamedArgumentCount;
+    /**@type {number}*/ splitUnnamedArgumentCount;
     /** @type {boolean} */ rawQuotes = false;
     /**@type {string[]}*/ aliases = [];
     /**@type {string}*/ returns;

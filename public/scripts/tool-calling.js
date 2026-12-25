@@ -25,7 +25,7 @@ import {
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from './slash-commands/SlashCommandArgument.js';
-import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
@@ -75,7 +75,7 @@ import { isTrueBoolean } from './utils.js';
 
 /**
  * Assigns nested variables to a scope.
- * @param {import('./slash-commands/SlashCommandScope.js').SlashCommandScope} scope The scope to assign variables to.
+ * @param {import('#shared/slash-commands/SlashCommandScope.js').SlashCommandScope} scope The scope to assign variables to.
  * @param {object} arg Object to assign variables from.
  * @param {string} prefix Prefix for the variable names.
  */

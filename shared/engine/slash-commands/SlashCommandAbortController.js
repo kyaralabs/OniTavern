@@ -1,6 +1,4 @@
-import { AbstractEventTarget } from './AbstractEventTarget.js';
-
-export class SlashCommandAbortController extends AbstractEventTarget {
+export class SlashCommandAbortController extends globalThis.EventTarget {
     /**@type {SlashCommandAbortSignal}*/ signal;
 
     constructor() {
@@ -11,17 +9,17 @@ export class SlashCommandAbortController extends AbstractEventTarget {
         this.signal.isQuiet = isQuiet;
         this.signal.aborted = true;
         this.signal.reason = reason;
-        this.dispatchEvent(new Event('abort'));
+        this.dispatchEvent(new globalThis.Event('abort'));
     }
     pause(reason = 'No reason.') {
         this.signal.paused = true;
         this.signal.reason = reason;
-        this.dispatchEvent(new Event('pause'));
+        this.dispatchEvent(new globalThis.Event('pause'));
     }
     continue(reason = 'No reason.') {
         this.signal.paused = false;
         this.signal.reason = reason;
-        this.dispatchEvent(new Event('continue'));
+        this.dispatchEvent(new globalThis.Event('continue'));
     }
 }
 
@@ -29,5 +27,5 @@ export class SlashCommandAbortSignal {
     /**@type {boolean}*/ isQuiet = false;
     /**@type {boolean}*/ paused = false;
     /**@type {boolean}*/ aborted = false;
-    /**@type {string}*/ reason = null;
+    /** @type {string | null} */ reason = null;
 }

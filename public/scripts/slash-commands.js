@@ -66,7 +66,7 @@ import {
     updateSwipeCounter,
 } from '../script.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
-import { SlashCommandParserError } from './slash-commands/SlashCommandParserError.js';
+import { SlashCommandParserError } from '#shared/slash-commands/SlashCommandParserError.js';
 import { getMessageTimeStamp, isMobile } from './RossAscends-mods.js';
 import { hideChatMessageRange } from './chats.js';
 import { getContext, saveMetadataDebounced } from './extensions.js';
@@ -126,8 +126,8 @@ import {
 import { registerVariableCommands, resolveVariable } from './variables.js';
 import { registerActionLoaderSlashCommands } from './action-loader-slashcommands.js';
 import { background_settings } from './backgrounds.js';
-import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
-import { SlashCommandClosureResult } from './slash-commands/SlashCommandClosureResult.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosureResult } from '#shared/slash-commands/SlashCommandClosureResult.js';
 import {
     ARGUMENT_TYPE,
     SlashCommandArgument,
@@ -135,8 +135,8 @@ import {
 } from './slash-commands/SlashCommandArgument.js';
 import { AutoComplete, AUTOCOMPLETE_STATE } from './autocomplete/AutoComplete.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { SlashCommandAbortController } from './slash-commands/SlashCommandAbortController.js';
-import { SlashCommandNamedArgumentAssignment } from './slash-commands/SlashCommandNamedArgumentAssignment.js';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
+import { SlashCommandNamedArgumentAssignment } from '#shared/slash-commands/SlashCommandNamedArgumentAssignment.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import {
@@ -144,12 +144,12 @@ import {
     enumIcons,
     commonEnumMatchProviders,
 } from './slash-commands/SlashCommandCommonEnumsProvider.js';
-import { SlashCommandBreakController } from './slash-commands/SlashCommandBreakController.js';
-import { SlashCommandExecutionError } from './slash-commands/SlashCommandExecutionError.js';
+import { SlashCommandBreakController } from '#shared/slash-commands/SlashCommandBreakController.js';
+import { SlashCommandExecutionError } from '#shared/slash-commands/SlashCommandExecutionError.js';
 import { slashCommandReturnHelper } from './slash-commands/SlashCommandReturnHelper.js';
 import { accountStorage } from './util/AccountStorage.js';
-import { SlashCommandDebugController } from './slash-commands/SlashCommandDebugController.js';
-import { SlashCommandScope } from './slash-commands/SlashCommandScope.js';
+import { SlashCommandDebugController } from '#shared/slash-commands/SlashCommandDebugController.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import { t } from './i18n.js';
 import { debounce_timeout, SWIPE_DIRECTION, SWIPE_SOURCE } from './constants.js';
 export { executeSlashCommands, executeSlashCommandsWithOptions, getSlashCommandsHelp, registerSlashCommand };
@@ -172,7 +172,7 @@ function closureToFilter(closure) {
             const localClosure = closure.getCopy();
             localClosure.onProgress = () => {};
             const result = await localClosure.execute();
-            return isTrueBoolean(result.pipe);
+            return typeof result.pipe === 'string' && isTrueBoolean(result.pipe);
         } catch (e) {
             console.error('Error executing filter closure', e);
             return false;

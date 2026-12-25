@@ -3,12 +3,12 @@ import { AutoCompleteSecondaryNameResult } from '../autocomplete/AutoCompleteSec
 import { SlashCommand } from './SlashCommand.js';
 import { SlashCommandCommandAutoCompleteOption } from './SlashCommandCommandAutoCompleteOption.js';
 import { SlashCommandEnumAutoCompleteOption } from './SlashCommandEnumAutoCompleteOption.js';
-import { SlashCommandExecutor } from './SlashCommandExecutor.js';
+import { SlashCommandExecutor } from '#shared/slash-commands/SlashCommandExecutor.js';
 import { SlashCommandNamedArgumentAutoCompleteOption } from './SlashCommandNamedArgumentAutoCompleteOption.js';
-import { SlashCommandScope } from './SlashCommandScope.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 
 export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
-    /**@type {SlashCommandExecutor}*/ executor;
+    /** @type {SlashCommandExecutor} */ executor;
     /**@type {SlashCommandScope}*/ scope;
 
     /**
@@ -26,6 +26,8 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
             () => 'No slash commands found!',
         );
         this.executor = executor;
+        // Commands registered by this page carry autocomplete details in addition to the execution rules.
+        this.command = /** @type {SlashCommand | undefined} */ (executor.command);
         this.scope = scope;
     }
 
@@ -56,10 +58,10 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
                 return new RegExp('=(.*)');
             }
         }
-        if (!Array.isArray(this.executor.command?.namedArgumentList)) {
+        if (!Array.isArray(this.command?.namedArgumentList)) {
             return null;
         }
-        const notProvidedNamedArguments = this.executor.command.namedArgumentList.filter(
+        const notProvidedNamedArguments = this.command.namedArgumentList.filter(
             (arg) => !this.executor.namedArgumentList.find((it) => it.name == arg.name),
         );
         let name;
@@ -80,9 +82,7 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
                 name = argName;
                 value = v.join('');
                 start = argAssign.start;
-                cmdArg = this.executor.command.namedArgumentList.find((it) =>
-                    [it.name, `${it.name}=`].includes(argAssign.name),
-                );
+                cmdArg = this.command.namedArgumentList.find((it) => [it.name, `${it.name}=`].includes(argAssign.name));
                 if (cmdArg) notProvidedNamedArguments.push(cmdArg);
             } else {
                 name = '';
@@ -119,7 +119,7 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
                 const result = new AutoCompleteSecondaryNameResult(
                     value,
                     start + name.length,
-                    enumList.map((it) => SlashCommandEnumAutoCompleteOption.from(this.executor.command, it)),
+                    enumList.map((it) => SlashCommandEnumAutoCompleteOption.from(this.command, it)),
                     true,
                 );
                 result.isRequired = true;
@@ -133,7 +133,7 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
                 name,
                 start,
                 notProvidedNamedArguments.map(
-                    (it) => new SlashCommandNamedArgumentAutoCompleteOption(it, this.executor.command),
+                    (it) => new SlashCommandNamedArgumentAutoCompleteOption(it, this.command),
                 ),
                 false,
             );
@@ -145,11 +145,11 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
     }
 
     getUnnamedArgumentAt(text, index, isSelect) {
-        if (!Array.isArray(this.executor.command?.unnamedArgumentList)) {
+        if (!Array.isArray(this.command?.unnamedArgumentList)) {
             return null;
         }
         const lastArgIsBlank = this.executor.unnamedArgumentList.slice(-1)[0]?.value == '';
-        const notProvidedArguments = this.executor.command.unnamedArgumentList.slice(
+        const notProvidedArguments = this.command.unnamedArgumentList.slice(
             this.executor.unnamedArgumentList.length - (lastArgIsBlank ? 1 : 0),
         );
         let value;
@@ -161,9 +161,9 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
             const idx = this.executor.unnamedArgumentList.findIndex((it) => it.start <= index && it.end >= index);
             if (idx > -1) {
                 argAssign = this.executor.unnamedArgumentList[idx];
-                cmdArg = this.executor.command.unnamedArgumentList[idx];
-                if (cmdArg === undefined && this.executor.command.unnamedArgumentList.slice(-1)[0]?.acceptsMultiple) {
-                    cmdArg = this.executor.command.unnamedArgumentList.slice(-1)[0];
+                cmdArg = this.command.unnamedArgumentList[idx];
+                if (cmdArg === undefined && this.command.unnamedArgumentList.slice(-1)[0]?.acceptsMultiple) {
+                    cmdArg = this.command.unnamedArgumentList.slice(-1)[0];
                 }
                 const enumList = cmdArg?.enumProvider?.(this.executor, this.scope) ?? cmdArg?.enumList;
                 if (cmdArg && enumList.length > 0) {
@@ -176,8 +176,8 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
                 value = '';
                 start = index;
                 cmdArg = notProvidedArguments[0];
-                if (cmdArg === undefined && this.executor.command.unnamedArgumentList.slice(-1)[0]?.acceptsMultiple) {
-                    cmdArg = this.executor.command.unnamedArgumentList.slice(-1)[0];
+                if (cmdArg === undefined && this.command.unnamedArgumentList.slice(-1)[0]?.acceptsMultiple) {
+                    cmdArg = this.command.unnamedArgumentList.slice(-1)[0];
                 }
             }
         } else {
@@ -190,7 +190,7 @@ export class SlashCommandAutoCompleteNameResult extends AutoCompleteNameResult {
         const result = new AutoCompleteSecondaryNameResult(
             value,
             start,
-            enumList.map((it) => SlashCommandEnumAutoCompleteOption.from(this.executor.command, it)),
+            enumList.map((it) => SlashCommandEnumAutoCompleteOption.from(this.command, it)),
             false,
         );
         const isCompleteValue = enumList.find((it) => it.value == value);

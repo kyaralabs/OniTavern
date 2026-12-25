@@ -1,22 +1,26 @@
-export class SlashCommandExecutionError extends Error {
-    /**@type {string} */ commandName;
-    /**@type {number} */ start;
-    /**@type {number} */ end;
-    /**@type {string} */ commandText;
-
-    /**@type {string} */ text;
-    get index() {
-        return this.start;
+/** Shared script location and source excerpt for parser and execution diagnostics. */
+export class SlashCommandError extends Error {
+    /**
+     * @param {string} [message]
+     * @param {string} [text]
+     * @param {number} [index]
+     * @param {ErrorOptions} [options]
+     */
+    constructor(message = '', text = '', index = 0, options) {
+        super(message, options);
+        this.text = text;
+        this.index = index;
     }
 
     get line() {
         return this.text.slice(0, this.index).replace(/[^\n]/g, '').length;
     }
     get column() {
-        return this.text.slice(0, this.index).split('\n').pop().length;
+        const before = this.text.slice(0, this.index);
+        return before.length - before.lastIndexOf('\n') - 1;
     }
     get hint() {
-        let lineOffset = this.line.toString().length;
+        const lineOffset = this.line.toString().length;
         let lineStart = this.index;
         let start = this.index;
         let end = this.index;
@@ -34,8 +38,8 @@ export class SlashCommandExecutionError extends Error {
             offset++;
             end++;
         }
-        let hint = [];
-        let lines = this.text.slice(start + 1, end - 1).split('\n');
+        const hint = [];
+        const lines = this.text.slice(start + 1, end - 1).split('\n');
         let lineNum = this.line - lines.length + 1;
         let tabOffset = 0;
         for (const line of lines) {
@@ -47,14 +51,5 @@ export class SlashCommandExecutionError extends Error {
         }
         hint.push(`${' '.repeat(this.index - lineStart + lineOffset + 1 + tabOffset)}^^^^^`);
         return hint.join('\n');
-    }
-
-    constructor(cause, message, commandName, start, end, commandText, fullText) {
-        super(message, { cause });
-        this.commandName = commandName;
-        this.start = start;
-        this.end = end;
-        this.commandText = commandText;
-        this.text = fullText;
     }
 }

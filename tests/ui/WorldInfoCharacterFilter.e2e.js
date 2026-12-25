@@ -25,11 +25,11 @@ test('editing a World Info filter keeps uninstalled characters, tags and persona
     expect(edited[0].characterFilter).toHaveLength(4);
     expect(edited[0].characterFilter).toEqual(expect.arrayContaining(before[0].characterFilter));
     const read = '/getentryfield file="Harbour Rules" field=characterFilter 0';
-    expect(JSON.parse(await runScript(page, read))).toEqual(edited[0].characterFilter);
+    expect(JSON.parse(String(await runScript(page, read)))).toEqual(edited[0].characterFilter);
     const replacement = [{ type: 'persona', name: 'other.png', state: 'required' }];
     await runScript(
         page,
         '/setentryfield file="Harbour Rules" uid=0 field=characterFilter ' + JSON.stringify(replacement),
     );
-    expect(JSON.parse(await runScript(page, read))).toEqual(replacement);
+    expect(JSON.parse(String(await runScript(page, read)))).toEqual(replacement);
 });

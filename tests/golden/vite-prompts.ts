@@ -33,6 +33,20 @@ const entries = [
     'macros/MacroFlags.js',
     'macros/MacroCstWalker.js',
     'macros/chat-macros.js',
+    'slash-commands/SlashCommand.js',
+    'slash-commands/SlashCommandAbortController.js',
+    'slash-commands/SlashCommandBreakController.js',
+    'slash-commands/SlashCommandBreakPoint.js',
+    'slash-commands/SlashCommandClosure.js',
+    'slash-commands/SlashCommandClosureResult.js',
+    'slash-commands/SlashCommandDebugController.js',
+    'slash-commands/SlashCommandExecutionError.js',
+    'slash-commands/SlashCommandExecutor.js',
+    'slash-commands/SlashCommandNamedArgumentAssignment.js',
+    'slash-commands/SlashCommandParser.js',
+    'slash-commands/SlashCommandParserError.js',
+    'slash-commands/SlashCommandScope.js',
+    'slash-commands/convertValueType.js',
 ];
 
 async function buildPrompts() {
@@ -42,7 +56,11 @@ async function buildPrompts() {
         build: {
             write: false,
             rolldownOptions: {
-                input: Object.fromEntries(entries.map((name) => [name.slice(0, -3), `#shared/${name}`])),
+                input: {
+                    ...Object.fromEntries(entries.map((name) => [name.slice(0, -3), `#shared/${name}`])),
+                    'preview/chat-macros': path.join(REPO_ROOT, 'web/src/chat-macros.ts'),
+                    'preview/solo': path.join(REPO_ROOT, 'web/src/solo.ts'),
+                },
                 preserveEntrySignatures: 'strict',
                 output: { entryFileNames: '[name].js' },
             },
@@ -54,10 +72,7 @@ async function buildPrompts() {
 
 let chunks: Awaited<ReturnType<typeof buildPrompts>>;
 
-/**
- * The current page also exercises the Vite build for actions that /next cannot perform yet.
- */
-export async function openGoldenAppWithVite(page: import('@playwright/test').Page) {
+export async function routeEngine(page: import('@playwright/test').Page) {
     chunks ??= await buildPrompts();
     const loaded = new Set();
     await page.route('**/shared/engine/**', (route) => {
@@ -67,6 +82,14 @@ export async function openGoldenAppWithVite(page: import('@playwright/test').Pag
         loaded.add(name);
         return route.fulfill({ contentType: 'text/javascript', body });
     });
+    return loaded;
+}
+
+/**
+ * The current page also exercises the Vite build for actions that /next cannot perform yet.
+ */
+export async function openGoldenAppWithVite(page: import('@playwright/test').Page) {
+    const loaded = await routeEngine(page);
     await openGoldenApp(page);
     expect([...loaded]).toEqual(expect.arrayContaining(entries));
 }
