@@ -159,7 +159,7 @@
                 <p class="mt-1 text-[13px] text-soft">This entry is always active. Change that in Matching.</p>
             {:else if mode === 'vectorized'}
                 <p class="mt-1 text-[13px] text-soft">
-                    The preview uses keys. Vector retrieval needs the current interface.
+                    Keys still work. With vector retrieval enabled, related messages can also activate this entry.
                 </p>
             {/if}
         </div>

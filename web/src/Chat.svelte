@@ -15,6 +15,7 @@
     import { commandMessage } from './markdown.ts';
     import { getAbortSignal, onMount } from 'svelte';
     import { on } from 'svelte/events';
+    import { vectorsEnabled, vectorSettings } from './vector-settings.ts';
     import { shouldSendOnEnter } from './built-ins.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
@@ -74,6 +75,40 @@
             connection.composing = false;
             connection.generating = false;
         };
+    });
+    // Only index committed message changes. Loading a chat or saving settings alone must not send text.
+    let indexed: unknown[] | undefined;
+    $effect(() => {
+        const saved = connection.settings;
+        const { metadata, messages } = chat;
+        if (
+            !saved ||
+            !metadata ||
+            !(target.avatar || target.group) ||
+            !vectorsEnabled(saved) ||
+            !vectorSettings(saved).enabled_chats
+        ) {
+            indexed = undefined;
+            return;
+        }
+        if (chat.pending || chat.saveError || connection.stale) return;
+        const rows = messages.flatMap((row) => [row.mes, row.is_system]);
+        if (!indexed) {
+            indexed = rows;
+            return;
+        }
+        if (indexed.length === rows.length && rows.every((value, i) => value === indexed?.[i])) return;
+        const signal = getAbortSignal();
+        const timer = setTimeout(async () => {
+            try {
+                const { syncChat } = await import('./vectors.ts');
+                await syncChat(saved, metadata, messages, target, connection, signal);
+                if (!signal.aborted) indexed = rows;
+            } catch {
+                if (!signal.aborted) toast.warning('Could not update the chat vector index.');
+            }
+        }, 1000);
+        return () => clearTimeout(timer);
     });
     const blocked = $derived(
         connection.testing ||

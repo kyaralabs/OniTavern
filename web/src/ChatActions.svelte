@@ -153,7 +153,7 @@
         if (hasUnsavedChats(chat)) return;
         if (action === 'delete') {
             void run(async () => {
-                await removeChat(chat);
+                await removeChat(chat, connection.settings);
                 changed(undefined, chat);
             }, 'Could not confirm deletion. Check the chat list.');
         } else if (action === 'rename') {

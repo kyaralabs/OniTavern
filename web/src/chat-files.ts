@@ -2,6 +2,8 @@ import sanitize from 'sanitize-filename';
 import { toast } from 'svelte-sonner';
 import { getGroup, groupNames, listGroups } from './groups.ts';
 import { api } from './api.ts';
+import type { Settings } from '../../shared/contracts/settings.ts';
+import { vectorsEnabled, vectorSettings } from './vector-settings.ts';
 import { getCharacter, listCharacters, updateCharacter, type Character } from './characters.ts';
 import { downloadFile } from './download.ts';
 import { chatDate, fileLabel, type ChatRows, type Target } from './chat.ts';
@@ -82,13 +84,18 @@ export async function exportChat({ file, avatar, group }: Target, format: 'jsonl
     downloadFile(exportfilename, new Blob([result], { type: 'text/plain;charset=utf-8' }));
 }
 
-export async function removeChat({ avatar, group, file }: Target) {
+export async function removeChat({ avatar, group, file }: Target, settings: Settings | undefined) {
     if (group) {
         const { deleteGroupChat } = await import('./group-files.ts');
         await deleteGroupChat(group, file);
     } else if (avatar) {
         await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
         await rememberChat(avatar, undefined, file);
+    }
+    if (settings && vectorsEnabled(settings) && vectorSettings(settings).enabled_chats) {
+        await api('POST /api/vector/purge', { body: { collectionId: file } }).catch(() =>
+            toast.warning('Could not remove the chat vector index.'),
+        );
     }
 }
 

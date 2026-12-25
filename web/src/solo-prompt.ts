@@ -14,6 +14,7 @@ import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
+import { vectorInterceptors } from './vectors.ts';
 import { latestSummary } from './summary.ts';
 import type { QuickEvent } from './quick-events.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
@@ -130,6 +131,7 @@ export function userMessage(
 
 type TurnInput = {
     solo: Solo;
+    saved?: Settings;
     chat: ChatRows;
     file: string;
     text: string;
@@ -146,6 +148,7 @@ type TurnInput = {
 export async function prepareTurn(
     {
         solo,
+        saved,
         chat,
         file,
         text,
@@ -266,7 +269,7 @@ export async function prepareTurn(
             systemUserName: 'System',
             appendFileContent: media.appendFileContent,
             getMaxPromptTokens: getInputBudget,
-            generationInterceptors: () => [],
+            generationInterceptors: () => (saved ? vectorInterceptors(saved, solo, file, lore, prompts, signal) : []),
             onAbort: noop,
             includeNames: lore.includeNames,
             getWorldInfoPrompt: scanLore(lore, solo, prompts, counter.getTokenCount, async (ids) => {

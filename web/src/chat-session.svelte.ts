@@ -636,16 +636,19 @@ export class ChatSession {
                 let commands: ReturnType<typeof attachCommands>;
                 let close = false;
                 const dirty = () => !!run?.writes?.local || active.messages.length !== length;
-                const saveChat = async () => {
+                let afterRetry: (() => Promise<void>) | undefined;
+                const saveChat = async (afterSave?: () => Promise<void>) => {
                     try {
                         await active.write!();
                         length = active.messages.length;
                         if (run?.writes) run.writes.local = false;
                     } catch (error) {
                         saveFailure = error;
+                        afterRetry = afterSave;
                         controller.abort();
                         throw error;
                     }
+                    await afterSave?.();
                 };
                 try {
                     const [{ prepareCommands, loadCommandChat }, { attachCommands }] = await Promise.all([
@@ -769,13 +772,18 @@ export class ChatSession {
                 active.unsupportedMessages = active.messages.some(unsupported);
                 let changed = !!saveFailure || dirty();
                 const write = active.write!;
-                if (run?.writes?.global) {
-                    const global = run.globals;
+                const global = run?.writes?.global ? run.globals : undefined;
+                if (global || afterRetry) {
                     const original = fields(fields(settings.extension_settings).variables).global;
                     active.retryCommandSave = async () => {
                         if (changed) {
                             await write();
                             changed = false;
+                            await afterRetry?.();
+                        }
+                        if (!global) {
+                            active.retryCommandSave = undefined;
+                            return;
                         }
                         // Preserve unrelated preferences saved while the script or retry was waiting.
                         const current = connection.settings;

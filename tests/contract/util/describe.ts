@@ -213,15 +213,17 @@ export async function describeExchange(
                     for await (const event of frames) {
                         if (event.data !== '[DONE]') completionFrame.parse(JSON.parse(event.data));
                     }
-                } else if (
-                    (route === 'POST /api/backups/chat/download' &&
-                        (exchange.status === 206 || exchange.status === 304)) ||
-                    (route === 'POST /api/backends/chat-completions/status' && exchange.status === 304)
-                ) {
-                    // Neither a partial backup nor a forwarded 304 supplies a complete answer.
-                    await assert.rejects(readResponse(route, response));
                 } else {
-                    await readResponse(route as keyof typeof responses, response);
+                    const answer = readResponse(route as keyof typeof responses, response);
+                    // A partial backup, forwarded 304 or index rebuild redirect is not a complete answer.
+                    if (
+                        (route === 'POST /api/backups/chat/download' &&
+                            (exchange.status === 206 || exchange.status === 304)) ||
+                        (route === 'POST /api/backends/chat-completions/status' && exchange.status === 304) ||
+                        (route.startsWith('POST /api/vector/') && exchange.status === 307)
+                    )
+                        await assert.rejects(answer);
+                    else await answer;
                 }
             } catch (cause) {
                 throw new Error(`${route} returned an invalid HTTP ${exchange.status} response`, { cause });

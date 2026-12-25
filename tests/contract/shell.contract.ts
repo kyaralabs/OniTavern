@@ -324,8 +324,37 @@ describe('the default config, on the golden data', () => {
             await visitor.same({ path: '/api/groups/edit', json: { id: 'Disposable', chats: [] } }, 200);
             request.json = { id: 'Disposable' };
         }
-        if (route === 'POST /api/files/upload')
-            request.json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };
+        if (route === 'POST /api/files/upload' || route === 'POST /api/files/delete') {
+            const json = { name: 'note.txt', data: Buffer.from('Hello').toString('base64') };
+            if (route === 'POST /api/files/delete') {
+                const uploaded = await visitor.same<Reply<'POST /api/files/upload'>>(
+                    { path: '/api/files/upload', json },
+                    200,
+                );
+                request.json = uploaded.json;
+            } else request.json = json;
+        }
+        if (route === 'POST /api/backends/kobold/embed') {
+            const data = [{ index: 0, embedding: [1, 0] }];
+            servers.pair.answerOutbound(
+                provider({ 'POST /api/extra/embeddings': [200, { model: 'directions', data }] }),
+            );
+            request.json = { server: 'http://kobold.test:5001', items: ['east'] };
+        }
+        if (path.startsWith('/api/vector/')) {
+            const collectionId = 'Preview';
+            const options = { source: 'koboldcpp', model: 'directions', embeddings: { east: [1, 0] } };
+            const json = { ...options, collectionId, items: [{ hash: 11, index: 0, text: 'east' }] };
+            if (route !== 'POST /api/vector/insert') await visitor.same({ path: '/api/vector/insert', json }, 200);
+            if (route === 'POST /api/vector/query-multi')
+                request.json = { ...options, collectionIds: [collectionId], searchText: 'east' };
+            else if (route === 'POST /api/vector/query')
+                request.json = { ...options, collectionId, searchText: 'east' };
+            else if (route === 'POST /api/vector/delete') request.json = { ...options, collectionId, hashes: [11] };
+            else if (route === 'POST /api/vector/list') request.json = { ...options, collectionId };
+            else if (route === 'POST /api/vector/purge') request.json = { collectionId };
+            else request.json = json;
+        }
         if (route === 'POST /api/images/upload' || route === 'POST /api/images/delete') {
             const image = fs.readFileSync(`${GOLDEN}/user/images/Mira/sketch.png`, 'base64');
             const json = { image, format: 'png', ch_name: 'Vela' };

@@ -19,6 +19,8 @@ import { connectionCommands } from './connection-commands.ts';
 import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { loreCommands } from './lore-commands.ts';
 import { messageCommands } from './message-commands.ts';
+import { vectorCommands } from './vector-commands.ts';
+import { dataBankCommands } from './data-bank-commands.ts';
 import { detailCommands } from './detail-commands.ts';
 import { promptCommands } from './prompt-commands.ts';
 import { generationCommands } from './generation-commands.ts';
@@ -82,7 +84,7 @@ export type CommandHost = {
     confirm: (text: string) => Promise<boolean>;
     deleteFrom: () => Promise<number | undefined>;
     reasoningVisibility: (start: number, end: number, open?: boolean) => Promise<void>;
-    saveChat: () => Promise<void>;
+    saveChat: (afterSave?: () => Promise<void>) => Promise<void>;
     forceSave: () => Promise<void>;
     regex: () => Solo['regex'];
     findCharacter: (name: string) => Promise<Character | undefined>;
@@ -229,6 +231,17 @@ export function attachCommands(
     const backgrounds = backgroundCommands(host, connection, generation.quietPrompt);
     const quick = quickExecution(host, connection, chat, run, generation);
     run.controller.beforeCommand = generation.beforeCommand;
+    function extensionCommands(extension: string, commands: SlashCommand[]) {
+        if (solo.disabledExtensions.includes(extension) || !connection.extensionsEnabled) {
+            for (const command of commands) disable(command, extension);
+        }
+        return commands;
+    }
+    function disable(command: SlashCommand, extension: string) {
+        command.callback = () => {
+            throw new Error('Enable ' + extension + ' to use /' + command.name + '.');
+        };
+    }
     const commands: SlashCommand[] = [
         {
             name: 'pm-render',
@@ -247,7 +260,9 @@ export function attachCommands(
         ...backgrounds.commands,
         ...dialogCommands(host, generation.stop),
         ...regexCommands(host, connection),
-        ...quickReplyCommands(host, connection, chat, run, quick.execute),
+        ...extensionCommands('vectors', vectorCommands(host)),
+        ...extensionCommands('attachments', dataBankCommands(host, connection)),
+        ...extensionCommands('quick-reply', quickReplyCommands(host, connection, chat, run, quick.execute)),
         ...peopleCommands(host),
         ...connectionCommands(host, connection),
         ...loreCommands(host, connection),
@@ -260,22 +275,12 @@ export function attachCommands(
     for (const command of commands) {
         const extension = command.name.startsWith('regex')
             ? 'regex'
-            : command.name.startsWith('qr') || command.name === 'import'
-              ? 'quick-reply'
-              : command.name.startsWith('profile')
-                ? 'connection-manager'
-                : command.name === 'count'
-                  ? 'token-counter'
-                  : undefined;
-        if (
-            extension &&
-            (solo.disabledExtensions.includes(extension) ||
-                (extension === 'quick-reply' && !connection.extensionsEnabled))
-        ) {
-            command.callback = () => {
-                throw new Error('Enable ' + extension + ' to use /' + command.name + '.');
-            };
-        }
+            : command.name.startsWith('profile')
+              ? 'connection-manager'
+              : command.name === 'count'
+                ? 'token-counter'
+                : undefined;
+        if (extension && solo.disabledExtensions.includes(extension)) disable(command, extension);
         registerCommand(run.parser.commands, command);
     }
     return {

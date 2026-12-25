@@ -209,7 +209,7 @@ export function navigationCommands(
                 await host.flush();
                 const file = group ? await newGroupChat(group, host.settings) : await createChat(avatar, host.settings);
                 await host.switchChat({ ...target, file });
-                if (isTrueBoolean(String(args.delete))) await removeChat(target);
+                if (isTrueBoolean(String(args.delete))) await removeChat(target, host.settings);
                 return '';
             },
         },
@@ -219,7 +219,7 @@ export function navigationCommands(
             async callback() {
                 if (!stored) return '';
                 await host.flush();
-                await removeChat(target);
+                await removeChat(target, host.settings);
                 if (group) await openGroup(group);
                 else await host.openCharacter(avatar);
                 return '';

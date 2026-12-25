@@ -331,6 +331,7 @@ export async function prepareChat(
                 const attachments = await uploadAttachments(sent ? [] : pendingFiles, solo.name2, signal);
                 const turn = await buildTurn({
                     solo: { ...solo, metadata: next },
+                    saved: current,
                     source: metadata,
                     // Regenerate omits the last reply from history, but keeps
                     // the summary attached to the preceding message.
