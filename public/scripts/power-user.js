@@ -1,4 +1,5 @@
 import { Fuse } from '../lib.js';
+import { createReplySettingCommands } from '#shared/slash-commands/prompt-entries.js';
 
 import {
     saveSettingsDebounced,
@@ -3178,10 +3179,17 @@ jQuery(() => {
         `,
         }),
     );
+    const [stopStrings, startReplyWith] = createReplySettingCommands(
+        (key) => power_user[key],
+        (key, value) => {
+            power_user[key] = value;
+            $(key === 'custom_stopping_strings' ? '#custom_stopping_strings' : '#start_reply_with').val(value);
+            saveSettingsDebounced();
+        },
+    );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'stop-strings',
-            aliases: ['stopping-strings', 'custom-stopping-strings', 'custom-stop-strings'],
+            ...stopStrings,
             helpString: `
             <div>
                 Sets a list of custom stopping strings. Gets the list if no value is provided.
@@ -3214,44 +3222,11 @@ jQuery(() => {
                     isRequired: false,
                 }),
             ],
-            callback: (args, value) => {
-                const force = isTrueBoolean(String(args?.force ?? false));
-                value = String(value ?? '').trim();
-
-                // Skip processing if no value and not forced
-                if (!force && !value) {
-                    return power_user.custom_stopping_strings;
-                }
-
-                // Use empty array for forced empty value
-                if (force && !value) {
-                    value = JSON.stringify([]);
-                }
-
-                const parsedValue = ((x) => {
-                    try {
-                        return JSON.parse(x.toString());
-                    } catch {
-                        return null;
-                    }
-                })(value);
-                if (!parsedValue || !Array.isArray(parsedValue)) {
-                    throw new Error('Invalid list format. The value must be a JSON-serialized array of strings.');
-                }
-                parsedValue.forEach((item, index) => {
-                    parsedValue[index] = String(item);
-                });
-                power_user.custom_stopping_strings = JSON.stringify(parsedValue);
-                $('#custom_stopping_strings').val(power_user.custom_stopping_strings);
-                saveSettingsDebounced();
-
-                return power_user.custom_stopping_strings;
-            },
         }),
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'start-reply-with',
+            ...startReplyWith,
             helpString: `
             <div>
                 Sets a "Start Reply With". Gets the current value if no value is provided.
@@ -3282,20 +3257,6 @@ jQuery(() => {
                     isRequired: false,
                 }),
             ],
-            callback: (args, value) => {
-                const force = isTrueBoolean(String(args?.force ?? false));
-
-                // Skip processing if no value and not forced
-                if (!force && !value) {
-                    return power_user.user_prompt_bias;
-                }
-
-                power_user.user_prompt_bias = String(value ?? '');
-                $('#start_reply_with').val(power_user.user_prompt_bias);
-                saveSettingsDebounced();
-
-                return power_user.user_prompt_bias;
-            },
         }),
     );
 });

@@ -5,6 +5,7 @@ export class SlashCommandAbortController extends globalThis.EventTarget {
         super();
         this.signal = new SlashCommandAbortSignal();
     }
+    /** @type {((name?: string) => Promise<void> | void) | undefined} */ beforeCommand;
     abort(reason = 'No reason.', isQuiet = false) {
         this.signal.isQuiet = isQuiet;
         this.signal.aborted = true;

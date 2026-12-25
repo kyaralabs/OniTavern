@@ -9,6 +9,7 @@ import {
     saveSettingsDebounced,
     this_chid,
 } from '../script.js';
+import { notePositions as validPositions, noteRoles as validRoles } from '#shared/slash-commands/details.js';
 import { selected_group } from './group-chats.js';
 import { extension_settings, getContext, saveMetadataDebounced } from './extensions.js';
 import { getCharaFilename, debounce, delay } from './utils.js';
@@ -78,14 +79,6 @@ function setNoteIntervalCommand(_, text) {
 }
 
 function setNotePositionCommand(_, text) {
-    const validPositions = {
-        after: 0,
-        scenario: 0,
-        chat: 1,
-        before_scenario: 2,
-        before: 2,
-    };
-
     if (text) {
         const position = validPositions[text?.trim()?.toLowerCase()];
 
@@ -104,12 +97,6 @@ function setNotePositionCommand(_, text) {
 }
 
 function setNoteRoleCommand(_, text) {
-    const validRoles = {
-        system: 0,
-        user: 1,
-        assistant: 2,
-    };
-
     if (text) {
         const role = validRoles[text?.trim()?.toLowerCase()];
 

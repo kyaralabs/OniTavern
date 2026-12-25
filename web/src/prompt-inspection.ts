@@ -41,6 +41,7 @@ export async function inspectPrompt(
         {
             solo,
             chat: structuredClone(messages),
+            source: metadata,
             file,
             text: '',
             lore,

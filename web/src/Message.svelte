@@ -85,7 +85,7 @@
     </div>
     <div class="col-span-2 min-w-0 sm:col-start-2">
         {#if thoughts || (options.show_hidden && (duration || reasoning))}
-            <details class="group text-soft" open={!!thoughts && !!options.auto_expand}>
+            <details class="group text-soft" data-reasoning={!!thoughts} open={!!thoughts && !!options.auto_expand}>
                 <summary class="flex min-h-9 cursor-pointer items-center gap-2 text-[13px]">
                     <Brain size={16} /> Reasoning
                     {#if typeof duration === 'number' && duration > 0}

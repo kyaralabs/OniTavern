@@ -55,15 +55,17 @@ export function speakers(
     const last = history.at(-1);
     if (forced) return members.filter((m) => m.avatar === forced);
     if (type === 'impersonate') return random(members);
-    if (type === 'swipe' || type === 'continue') {
+    if (type === 'swipe' || type === 'continue' || type === 'quiet') {
+        const quiet = type === 'quiet';
+        if (quiet && !last) return members.slice(0, 1);
         const speaker =
-            last?.is_user || last?.is_system || fields(last?.extra).type === 'narrator'
+            last?.is_user || (!quiet && last?.is_system) || fields(last?.extra).type === 'narrator'
                 ? [...history]
                       .reverse()
                       .find(
                           (row) =>
                               !row.is_user &&
-                              !row.is_system &&
+                              (quiet || !row.is_system) &&
                               fields(row.extra).type !== 'narrator' &&
                               row.original_avatar,
                       )
@@ -72,6 +74,7 @@ export function speakers(
         const card = members.find((m) =>
             speaker.original_avatar ? m.avatar === speaker.original_avatar : m.name === speaker.name,
         );
+        if (!card && quiet) return members.slice(0, 1);
         if (!card) throw new Error('Add the previous speaker back to the group to continue.');
         return [card];
     }

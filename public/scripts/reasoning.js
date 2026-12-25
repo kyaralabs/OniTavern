@@ -1,4 +1,5 @@
 import { moment } from '../lib.js';
+import { formatReasoningBlock, parseReasoningBlock } from '#shared/slash-commands/details.js';
 import {
     chat,
     closeMessageEditor,
@@ -29,15 +30,7 @@ import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCom
 import { enumTypes, SlashCommandEnumValue } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { applyStreamFadeIn } from './util/stream-fadein.js';
-import {
-    copyText,
-    escapeRegex,
-    isFalseBoolean,
-    isTrueBoolean,
-    setDatasetProperty,
-    stringToRange,
-    trimSpaces,
-} from './utils.js';
+import { copyText, isFalseBoolean, isTrueBoolean, setDatasetProperty, stringToRange, trimSpaces } from './utils.js';
 
 /**
  * @typedef {object} ReasoningTemplate
@@ -1501,37 +1494,7 @@ export function getReasoningTemplateByName(name) {
  * @returns {ParsedReasoning|null} Parsed reasoning block and message content
  */
 export function parseReasoningFromString(str, { strict = true } = {}, template = null) {
-    template = template ?? power_user.reasoning; // if no template given, use the currently selected template
-
-    // Both prefix and suffix must be defined
-    if (!template.prefix || !template.suffix) {
-        return null;
-    }
-
-    try {
-        const regex = new RegExp(
-            `${strict ? '^\\s*?' : ''}${escapeRegex(template.prefix)}(.*?)${escapeRegex(template.suffix)}`,
-            'is',
-        );
-
-        let didReplace = false;
-        let reasoning = '';
-        let content = String(str).replace(regex, (_match, captureGroup) => {
-            didReplace = true;
-            reasoning = captureGroup;
-            return '';
-        });
-
-        if (didReplace) {
-            reasoning = trimSpaces(reasoning);
-            content = trimSpaces(content);
-        }
-
-        return { reasoning, content };
-    } catch (error) {
-        console.error('[Reasoning] Error parsing reasoning block', error);
-        return null;
-    }
+    return parseReasoningBlock(str, template ?? power_user.reasoning, strict, power_user.trim_spaces);
 }
 
 /**
@@ -1546,22 +1509,7 @@ export function parseReasoningFromString(str, { strict = true } = {}, template =
  * @returns {FormattedReasoning} Object containing both formatted (reasoning + content) and contentOnly
  */
 export function formatReasoning(reasoning, content, template = null) {
-    template = template ?? power_user.reasoning;
-
-    // If no reasoning provided, return content only
-    if (!reasoning || !template.prefix || !template.suffix) {
-        return { formatted: content, contentOnly: content };
-    }
-
-    // Substitute macros in template parts
-    const prefix = substituteParams(template.prefix || '');
-    const suffix = substituteParams(template.suffix || '');
-    const separator = substituteParams(template.separator || '');
-
-    // Build the formatted string: prefix + reasoning + suffix + separator + content
-    const formatted = `${prefix}${reasoning}${suffix}${separator}${content}`;
-
-    return { formatted, contentOnly: content };
+    return formatReasoningBlock(reasoning, content, template ?? power_user.reasoning);
 }
 
 /**

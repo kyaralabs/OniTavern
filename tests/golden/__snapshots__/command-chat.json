@@ -1,0 +1,56 @@
+{
+    "tainted": true,
+    "variables": {
+        "sent": "Meet me at dawn, Vela.",
+        "swipe": "1",
+        "visible": "System: It starts to rain.",
+        "all": "Meet me at dawn, Vela.\n\nBefore midnight.\n\nPrivate note.\n\nIt starts to rain.",
+        "role": "assistant",
+        "speaker": "Mira"
+    },
+    "rows": [
+        {
+            "name": "Ivy",
+            "mes": "Meet me at dawn, Vela.",
+            "is_user": true,
+            "is_system": true,
+            "compact": false
+        },
+        {
+            "name": "Mira",
+            "mes": "Before midnight.",
+            "is_user": false,
+            "is_system": false,
+            "swipes": [
+                "Sunset instead.",
+                "Before midnight."
+            ],
+            "swipe_id": 1
+        },
+        {
+            "name": "Note",
+            "mes": "Private note.",
+            "is_user": false,
+            "is_system": true,
+            "type": "comment",
+            "compact": false,
+            "swipes": [
+                "Private note."
+            ],
+            "swipe_id": 0
+        },
+        {
+            "name": "System",
+            "mes": "It starts to rain.",
+            "is_user": false,
+            "is_system": "",
+            "type": "narrator",
+            "compact": false,
+            "swipes": [
+                "It starts to rain."
+            ],
+            "swipe_id": 0
+        }
+    ],
+    "requests": []
+}

@@ -32,12 +32,27 @@ export function prepareCommands(
     file: string,
     output: CommandOutput,
     displayed: () => string | undefined,
+    input?: () => string,
+) {
+    const binding = beginMacros(solo, messages, file, 'script', {}, input, displayed);
+    return { ...commandParser(solo, file, output, binding), ...binding };
+}
+
+export function commandParser(
+    solo: MacroContext,
+    file: string,
+    output: CommandOutput,
+    {
+        variables,
+        globals,
+        writes,
+        checkMacros,
+    }: Pick<ReturnType<typeof beginMacros>, 'variables' | 'globals' | 'writes' | 'checkMacros'>,
 ) {
     const controller = new SlashCommandAbortController();
     const parser = new SlashCommandParser();
     const strict = PARSER_FLAG.STRICT_ESCAPING;
     const flags = fields(fields(fields(solo.power.stscript).parser).flags);
-    const { variables, globals, writes, checkMacros } = beginMacros(solo, messages, file, 'script', {}, '', displayed);
 
     function parse(text: string, args?: NamedArguments) {
         return parser.parse(text, true, args?._parserFlags ?? { [strict]: !!flags[strict] }, controller);
@@ -79,5 +94,5 @@ export function prepareCommands(
         },
     });
     for (const command of [...commands, ...pipes]) registerCommand(parser.commands, command);
-    return { execute, controller, globals, writes };
+    return { execute, parse, controller, parser, resolveVariable };
 }

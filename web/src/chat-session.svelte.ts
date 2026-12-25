@@ -1,6 +1,6 @@
 import { createChatWriter } from '#shared/chat-save.js';
 import { untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { messageAttachments } from './attachments.ts';
@@ -16,6 +16,7 @@ import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
 import { fields, string, type Fields } from './fields.ts';
+import type { CommandHost } from './command-host.ts';
 import type { CommandOutput, prepareCommands } from './commands.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
@@ -456,16 +457,20 @@ export class ChatSession {
         if (created && !this.group) await rememberChat(avatar, file);
     }
 
+    async showSwipe(id: number) {
+        const index = this.messages.length - 1;
+        const pristine = index === 0 && !this.metadata?.tainted;
+        const row = selectSwipe(this.messages[index], id, pristine);
+        this.visible[index] = pristine && this.greeting ? await this.greeting(row) : row;
+        this.messages[index] = row;
+        this.unsupportedMessages = this.messages.some(unsupported);
+    }
+
     switchSwipe(id: number) {
         this.track(async (write) => {
             this.error = '';
-            const index = this.messages.length - 1;
-            const pristine = index === 0 && !this.metadata?.tainted;
             try {
-                const row = selectSwipe(this.messages[index], id, pristine);
-                this.visible[index] = pristine && this.greeting ? await this.greeting(row) : row;
-                this.messages[index] = row;
-                this.unsupportedMessages = this.messages.some(unsupported);
+                await this.showSwipe(id);
             } catch {
                 this.error = 'Could not open this swipe.';
                 return;
@@ -474,7 +479,23 @@ export class ChatSession {
         });
     }
 
-    runCommand(target: Target, connection: Connection, output: CommandOutput, displayed: () => string | undefined) {
+    readonly ephemeral = new SvelteSet<string>();
+
+    clearEphemeral() {
+        if (!this.ephemeral.size) return false;
+        const injections = fields(this.metadata?.script_injects);
+        for (const id of this.ephemeral) delete injections[id];
+        this.ephemeral.clear();
+        return true;
+    }
+
+    runCommand(
+        target: Target,
+        connection: Connection,
+        output: CommandOutput,
+        displayed: () => string | undefined,
+        reasoningVisibility: CommandHost['reasoningVisibility'],
+    ) {
         const settings = connection.settings;
         const metadata = this.metadata;
         if (!metadata || !settings || connection.stale || connection.pending || this.saveError) return;
@@ -484,29 +505,59 @@ export class ChatSession {
             const controller = new AbortController();
             this.controller = controller;
             const { signal } = controller;
-            const length = this.messages.length;
+            let length = this.messages.length;
+            let saveFailure: unknown;
+            const saveChat = async () => {
+                try {
+                    await write();
+                    length = this.messages.length;
+                    if (run?.writes) run.writes.local = false;
+                } catch (error) {
+                    saveFailure = error;
+                    controller.abort();
+                    throw error;
+                }
+            };
             let run: ReturnType<typeof prepareCommands> | undefined;
             try {
-                const { prepareCommands, loadCommandChat } = await import('./commands.ts');
+                const [{ prepareCommands, loadCommandChat }, { attachCommands }] = await Promise.all([
+                    import('./commands.ts'),
+                    import('./command-host.ts'),
+                ]);
                 const solo = await loadCommandChat(target, settings, metadata, connection.models, signal);
                 signal.throwIfAborted();
-                run = prepareCommands(solo, this.messages, this.file, output, displayed);
+                if (this.draft === text) this.draft = '';
+                run = prepareCommands(solo, this.messages, this.file, output, displayed, () => this.draft);
+                const finish = attachCommands(
+                    run,
+                    solo,
+                    this,
+                    connection,
+                    settings,
+                    signal,
+                    output,
+                    reasoningVisibility,
+                    saveChat,
+                );
                 const script = run.controller;
                 this.script = script;
                 signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
-                const result = await run.execute(text);
+                const result = await run.execute(text).finally(finish);
                 if (result.isAborted && !result.isQuietlyAborted)
                     toast.warning(result.abortReason || 'Command stopped.');
-                if (this.draft === text) this.draft = '';
             } catch (error) {
-                if (!signal.aborted) this.error = error instanceof Error ? error.message : 'Could not run command.';
+                if (!signal.aborted && !saveFailure) {
+                    this.error = error instanceof Error ? error.message : 'Could not run command.';
+                    if (!this.draft) this.draft = text;
+                }
             } finally {
                 this.script = undefined;
                 this.controller = undefined;
             }
             // Keep completed commands, including those before /abort or an execution error.
             // Retrying a failed save must never execute the script a second time.
-            let changed = run?.writes?.local || this.messages.length !== length;
+            this.unsupportedMessages = this.messages.some(unsupported);
+            let changed = !!saveFailure || run?.writes?.local || this.messages.length !== length;
             if (run?.writes?.global) {
                 const global = run.globals;
                 const original = fields(fields(settings.extension_settings).variables).global;
@@ -534,9 +585,17 @@ export class ChatSession {
                         throw new Error('Global variables could not be saved. Check your settings before retrying.');
                     this.retryCommandSave = undefined;
                 };
-                await this.retryCommandSave();
-            } else if (changed) await write();
+            }
+            if (saveFailure) throw saveFailure;
+            if (this.retryCommandSave) await this.retryCommandSave();
+            else if (changed) await write();
         });
+    }
+
+    refreshReply() {
+        const last = this.messages.length - 1;
+        if (this.visible.length > this.messages.length) this.visible.length = this.messages.length;
+        this.visible[last] = this.messages[last];
     }
 
     generate(prepared: PreparedChat, type: GenerationType, forced?: string) {
@@ -548,11 +607,6 @@ export class ChatSession {
             const draft = this.draft;
             let saving: 'user' | 'reply' | undefined;
             let updated = false;
-            const refresh = () => {
-                const last = this.messages.length - 1;
-                if (this.visible.length > this.messages.length) this.visible.length = this.messages.length;
-                this.visible[last] = this.messages[last];
-            };
             try {
                 await prepared.generate(
                     type,
@@ -565,7 +619,7 @@ export class ChatSession {
                                 if (this.draft === draft) this.draft = '';
                                 this.files = [];
                             }
-                            refresh();
+                            this.refreshReply();
                         }
                         saving = kind;
                         await write();
@@ -575,7 +629,7 @@ export class ChatSession {
                     (suggestion) => {
                         updated = true;
                         if (suggestion !== undefined) this.draft = suggestion;
-                        else refresh();
+                        else this.refreshReply();
                     },
                     forced,
                     (name) => (this.speaker = name),
@@ -594,7 +648,7 @@ export class ChatSession {
                 this.writingDraft = false;
             }
             // Stop also commits visible output that replaced a row without changing the chat length.
-            if (updated) await write();
+            if (this.clearEphemeral() || updated) await write();
         });
     }
 }

@@ -8,7 +8,15 @@ import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { groupContext, groupStart, speakers, speakerFields } from './group-turn.ts';
-import { userMessage, buildTurn, buildTestTurn, type GenerationType } from './solo-prompt.ts';
+import {
+    userMessage,
+    buildTurn,
+    buildRawTurn,
+    buildTestTurn,
+    type CommandGeneration,
+    type GenerationType,
+    type RawGeneration,
+} from './solo-prompt.ts';
 import { completionSettings, fields, soloChat, string, type Fields, type Solo } from './solo.ts';
 import { loadLore } from './lore.ts';
 import { connectionProblem } from './providers.ts';
@@ -18,6 +26,7 @@ import { syncSwipe } from './swipes.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
 export type PreparedChat = Awaited<ReturnType<typeof prepareChat>>;
+export type { CommandGeneration, RawGeneration };
 
 function providerError(data: unknown, response: Response) {
     const body = fields(data);
@@ -82,7 +91,7 @@ export async function testReply(saved: Settings, models: ProviderModel[] | null,
     }
 }
 
-function cleanReply(solo: Solo, turn: Turn, text: string) {
+function cleanReply(solo: Solo, turn: Pick<Turn, 'type' | 'stops' | 'bias'>, text: string, trimNames = true) {
     if (!text) return '';
     const { power, regex, name1, name2 } = solo;
     text = turn.bias + text;
@@ -99,7 +108,7 @@ function cleanReply(solo: Solo, turn: Turn, text: string) {
     if (power.collapse_newlines) text = text.replace(/\n+/g, '\n');
     text = text.replace(/[^\S\r\n]+$/gm, '');
     const other = impersonate ? name2 : name1;
-    if (!(impersonate ? power.allow_name2_display : power.allow_name1_display)) {
+    if (trimNames && !(impersonate ? power.allow_name2_display : power.allow_name1_display)) {
         if (text.startsWith(other + ':')) return '';
         text = text.split('\n' + other + ':')[0];
     }
@@ -120,6 +129,62 @@ function cleanReply(solo: Solo, turn: Turn, text: string) {
             match.replace(/([*_])[^\S\r\n]+|[^\S\r\n]+([*_])/g, '$1$2'),
         );
     }
+    return text;
+}
+
+// Set the limit before budgeting the prompt, without changing another command's settings.
+function withLength(solo: Solo, length = 0): Solo {
+    return length > 0 ? { ...solo, settings: { ...solo.settings, openai_max_tokens: length } } : solo;
+}
+
+async function quietReply(
+    solo: Solo,
+    turn: Turn | Awaited<ReturnType<typeof buildRawTurn>>,
+    signal: AbortSignal,
+    trimNames = true,
+) {
+    signal.throwIfAborted();
+    const result = await request(solo, turn, signal);
+    signal.throwIfAborted();
+    if (typeof result === 'function') throw new Error('Unexpected stream for a quiet request.');
+    const text = cleanReply(solo, turn, readCompletion(result, solo.settings).text, trimNames);
+    return solo.power.trim_spaces === false ? text : text.trim();
+}
+
+export async function quietGeneration(
+    solo: Solo,
+    saved: Settings,
+    messages: ChatRows,
+    file: string,
+    worldNames: string[],
+    signal: AbortSignal,
+    options: CommandGeneration,
+) {
+    solo = withLength(solo, options.length);
+    const lore = await loadLore(solo, saved, worldNames, signal);
+    signal.throwIfAborted();
+    const turn = await buildTurn({
+        solo,
+        chat: messages,
+        file,
+        text: '',
+        lore,
+        type: 'quiet',
+        draft: '',
+        uploads: await uploadAttachments([], solo.name2, signal),
+        signal,
+        options,
+    });
+    let text = await quietReply(solo, turn, signal);
+    if (options.trim || (options.quietToLoud && solo.power.trim_sentences)) text = trimToEndSentence(text);
+    return splitReasoning(solo.power, text)?.content ?? text;
+}
+
+export async function rawGeneration(solo: Solo, signal: AbortSignal, options: RawGeneration) {
+    signal.throwIfAborted();
+    solo = withLength(solo, options.length);
+    const text = await quietReply(solo, await buildRawTurn(solo, options), signal, options.trim);
+    if (!text) throw new Error('No message generated');
     return text;
 }
 
@@ -173,6 +238,7 @@ export async function prepareChat(
             update: (draft?: string) => void,
             forced?: string,
             speaking?: (name: string) => void,
+            options?: CommandGeneration,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
             if (/\{\{bias\s/i.test(input)) throw new Error('Use the current interface for inline bias.');
@@ -226,6 +292,7 @@ export async function prepareChat(
                 const attachments = await uploadAttachments(i ? [] : files, solo.name2, signal);
                 const turn = await buildTurn({
                     solo: { ...solo, metadata: next },
+                    source: metadata,
                     chat: history,
                     file,
                     text,
@@ -234,6 +301,7 @@ export async function prepareChat(
                     draft: text || i ? '' : draft,
                     uploads: attachments,
                     signal,
+                    options,
                 });
                 signal.throwIfAborted();
                 if (turn.user) {

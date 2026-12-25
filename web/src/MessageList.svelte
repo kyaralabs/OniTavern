@@ -48,12 +48,27 @@
     // Keep the first rendered row stable when a reply arrives. Dropping it
     // would move the browser's scroll anchor just as we start following text.
     let start = $state(untrack(() => Math.max(0, messages.length - batch)));
+    // A script can cut the whole rendered page in one command.
+    $effect(() => {
+        if (start && start >= messages.length) start = Math.max(0, messages.length - batch);
+    });
     let atBottom = $state(true);
     let followTop = 0;
     let loading = false;
 
     export function firstDisplayed() {
         return messages.length ? String(start) : undefined;
+    }
+
+    export async function reasoningVisibility(first: number, last: number, open?: boolean) {
+        // A preceding command can add the message or its reasoning block.
+        await tick();
+        if (!history) return;
+        for (let id = Math.max(start, first); id <= last && id < messages.length; id++) {
+            const row = history.children.item(id - start);
+            const block = row?.querySelector<HTMLDetailsElement>(':scope > div > details[data-reasoning]');
+            if (block) block.open = block.dataset.reasoning === 'true' && (open ?? !block.open);
+        }
     }
 
     export function latest() {

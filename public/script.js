@@ -32,8 +32,16 @@ import {
     charUpdatePrimaryWorld,
     charSetAuxWorlds,
 } from './scripts/world-info.js';
+import {
+    commentName as COMMENT_NAME_DEFAULT,
+    getMessageDeletionStartId,
+    messageBias,
+    removeMacros,
+    systemAvatar as system_avatar,
+} from '#shared/slash-commands/messages.js';
+import { joinExtensionPrompts } from '#shared/chat-completion.js';
 import { getSwipeToolCalls } from '#shared/chat-completion-history.js';
-import { continuationPrefix, prepareGeneration } from '#shared/generation.js';
+import { continuationPrefix, createRawPrompt, prepareGeneration } from '#shared/generation.js';
 
 import {
     groups,
@@ -157,7 +165,6 @@ import {
     generationInterceptors,
 } from './scripts/extensions.js';
 import {
-    COMMENT_NAME_DEFAULT,
     CONNECT_API_MAP,
     executeSlashCommandsOnChatInput,
     initDefaultSlashCommands,
@@ -327,6 +334,7 @@ globalThis.SillyTavern = {
 
 export {
     substituteParams,
+    createRawPrompt,
     user_avatar,
     setUserAvatar,
     getUserAvatars,
@@ -447,8 +455,7 @@ export let characters = [];
 export let this_chid;
 let saveCharactersPage = 0;
 export const default_avatar = 'img/ai4.png';
-export const system_avatar = 'img/five.png';
-export const comment_avatar = 'img/quill.png';
+export { system_avatar };
 export const default_user_avatar = 'img/user-default.png';
 export let CLIENT_VERSION = 'SillyTavern:UNKNOWN:Cohee#1207'; // Extensions read the version from this agent string
 let optionsPopper = Popper.createPopper(document.getElementById('options_button'), document.getElementById('options'), {
@@ -1652,24 +1659,6 @@ export async function deleteLastMessage() {
     await eventSource.emit(event_types.MESSAGE_DELETED, chat.length);
 }
 
-function getMessageDeletionStartId(id, deleteToolCalls = true) {
-    const message = chat[id];
-    if (!deleteToolCalls || message?.is_user || message?.is_system) {
-        return id;
-    }
-
-    let startId = id;
-    while (startId > 0) {
-        const previousMessage = chat[startId - 1];
-        if (!previousMessage?.is_system || !Array.isArray(previousMessage.extra?.tool_invocations)) {
-            break;
-        }
-        startId--;
-    }
-
-    return startId;
-}
-
 /**
  * Deletes a message from the chat by its ID, optionally asking for confirmation.
  * @param {number} id The ID of the message to delete.
@@ -1725,7 +1714,7 @@ export async function deleteMessage(
         return;
     }
 
-    const firstMessageId = getMessageDeletionStartId(id, deleteToolCalls);
+    const firstMessageId = getMessageDeletionStartId(chat, id, deleteToolCalls);
     const messageIds = Array.from({ length: id - firstMessageId + 1 }, (_, index) => id - index);
 
     // Delete from the end so earlier indices remain stable.
@@ -3061,28 +3050,7 @@ export async function processCommands(message) {
  * @returns {string} Message bias extracted from the message (or an empty string if not found)
  */
 export function extractMessageBias(message) {
-    if (!message) {
-        return '';
-    }
-
-    try {
-        const biasHandlebars = Handlebars.create();
-        const biasMatches = [];
-        biasHandlebars.registerHelper('bias', function (text) {
-            biasMatches.push(text);
-            return '';
-        });
-        const template = biasHandlebars.compile(message);
-        template({});
-
-        if (biasMatches && biasMatches.length > 0) {
-            return ` ${biasMatches.join(' ')}`;
-        }
-
-        return '';
-    } catch {
-        return '';
-    }
+    return messageBias(Handlebars, message);
 }
 
 /**
@@ -3282,28 +3250,7 @@ export async function getExtensionPrompt(
     role = undefined,
     wrap = true,
 ) {
-    const candidates = Object.keys(extension_prompts)
-        .sort()
-        .map((x) => extension_prompts[x])
-        .filter((x) => x.position == position && x.value)
-        .filter((x) => depth === undefined || x.depth === undefined || x.depth === depth)
-        .filter((x) => role === undefined || x.role === undefined || x.role === role);
-    const passes = await Promise.all(
-        candidates.map((prompt) => typeof prompt.filter !== 'function' || prompt.filter()),
-    );
-    const prompts = candidates.filter((_, index) => passes[index]);
-
-    let values = prompts.map((x) => x.value.trim()).join(separator);
-    if (wrap && values.length && !values.startsWith(separator)) {
-        values = separator + values;
-    }
-    if (wrap && values.length && !values.endsWith(separator)) {
-        values = values + separator;
-    }
-    if (values.length) {
-        values = substituteParams(values);
-    }
-    return values;
+    return joinExtensionPrompts(extension_prompts, substituteParams, position, depth, separator, role, wrap);
 }
 
 /**
@@ -3899,40 +3846,8 @@ class StreamingProcessor {
 }
 
 /**
- * Builds the Chat Completion messages of a raw generation.
- * @param {string | object[]} prompt Input prompt. Can be a string or an array of chat-style messages, i.e. [{role: '', content: ''}, ...]
- * @param {string} [systemPrompt] System prompt to use.
- * @param {string} [prefill] Prefill for the prompt, sent as a last assistant message.
- * @returns {object[]} Chat-style messages
- */
-export function createRawPrompt(prompt, systemPrompt, prefill) {
-    // If the prompt was given as a string, convert to a message-style object assuming user role
-    if (typeof prompt === 'string') {
-        prompt = [{ role: 'user', content: prompt.trim() }];
-    } else if (prompt.length === 0 && !systemPrompt) {
-        throw Error('No messages provided');
-    }
-
-    prefill = substituteParams(prefill ?? '');
-
-    for (const message of prompt) {
-        message.content = substituteParams(message.content ?? '');
-    }
-
-    if (systemPrompt) {
-        prompt.unshift({ role: 'system', content: substituteParams(systemPrompt).trim() });
-    }
-
-    if (prefill) {
-        prompt.push({ role: 'assistant', content: prefill });
-    }
-
-    return prompt;
-}
-
-/**
  * @typedef {object} GenerateRawParams
- * @prop {string | object[]} [prompt] Prompt to generate a message from. Can be a string or an array of chat-style messages, i.e. [{role: '', content: ''}, ...]
+ * @prop {Parameters<typeof createRawPrompt>[0]} [prompt] A string or an array of chat messages.
  * @prop {string} [systemPrompt] System prompt to use.
  * @prop {number} [responseLength] Maximum response length. If unset, the global default value is used.
  * @prop {boolean} [trimNames] Whether to allow trimming "{{user}}:" and "{{char}}:" from the response.
@@ -4924,15 +4839,6 @@ export function getBiasStrings(textareaText, type) {
     promptBias = substituteParams(promptBias);
 
     return { messageBias, promptBias, isUserPromptBias };
-}
-
-/**
- * Removes all {{macros}} from a string.
- * @param {string} str String to remove macros from.
- * @returns {string} String with macros removed.
- */
-export function removeMacros(str) {
-    return (str ?? '').replace(/\{\{[\s\S]*?\}\}/gm, '').trim();
 }
 
 /**
@@ -10230,7 +10136,7 @@ jQuery(async function () {
             });
         $(this).addClass('selected'); //sets the bg of the mes selected for deletion
         var i = Number($(this).attr('mesid')); //checks the message ID in the chat
-        i = getMessageDeletionStartId(i, deleteToolCallsInDeleteMode);
+        i = getMessageDeletionStartId(chat, i, deleteToolCallsInDeleteMode);
         this_del_mes = i;
         //as long as the current message ID is less than the total chat length
         while (i < chat.length) {

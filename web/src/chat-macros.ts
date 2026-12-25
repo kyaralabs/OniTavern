@@ -55,7 +55,7 @@ export function beginMacros(
     file: string,
     action: 'greeting' | 'edit' | 'script' | GenerationType,
     prompts: ExtensionPrompts = {},
-    draft = '',
+    draft: string | (() => string) = '',
     displayed?: () => string | undefined,
 ) {
     const { name1, name2, settings, power, metadata, groupContext } = solo;
@@ -160,7 +160,7 @@ export function beginMacros(
                   },
               ]
             : [],
-        getInput: () => draft,
+        getInput: typeof draft === 'function' ? draft : () => draft,
         getFirstDisplayedMessageId:
             displayed ??
             (() => {
@@ -178,14 +178,21 @@ export function beginMacros(
     globals = structuredClone(solo.globals);
     writes = action === 'script' ? { local: false, global: false } : undefined;
     unavailable = '';
-    const reasoning = fields(power.reasoning);
     promptValues = {
-        authorsNote: string(metadata.note_prompt ?? solo.note.default),
+        get authorsNote() {
+            return string(metadata.note_prompt ?? solo.note.default);
+        },
         charAuthorsNote: solo.hasSpeaker ? string(characterNote(solo.note, solo.card.avatar).prompt) : '',
         defaultAuthorsNote: string(solo.note.default),
-        reasoningPrefix: string(reasoning.prefix ?? '<think>'),
-        reasoningSuffix: string(reasoning.suffix ?? '</think>'),
-        reasoningSeparator: string(reasoning.separator ?? '\n'),
+        get reasoningPrefix() {
+            return string(fields(solo.power.reasoning).prefix ?? '<think>');
+        },
+        get reasoningSuffix() {
+            return string(fields(solo.power.reasoning).suffix ?? '</think>');
+        },
+        get reasoningSeparator() {
+            return string(fields(solo.power.reasoning).separator ?? '\n');
+        },
         summary: '', // The availability check excludes chats with saved summaries.
     };
     if (inputs) Object.assign(inputs, turn);
@@ -219,7 +226,14 @@ export function beginMacros(
     }
     if (action === 'greeting') chatChanged();
     else if (action !== 'edit' && action !== 'script') generationStarted(action, {}, false);
+    // A generation within a script temporarily binds the registry to its own prompt history and speaker.
+    const binding = { globals, writes, promptValues };
     return {
+        resume() {
+            Object.assign(inputs, turn);
+            ({ globals, writes, promptValues } = binding);
+            unavailable = '';
+        },
         variables,
         globals,
         writes,

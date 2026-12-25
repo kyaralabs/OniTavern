@@ -1,0 +1,17 @@
+{
+    "variables": {
+        "note": "Watch the sky.",
+        "depth": "3",
+        "frequency": "2",
+        "position": "before_scenario",
+        "role": "assistant",
+        "count": "6",
+        "trimmed": "The moon",
+        "thought": "Check the tide.",
+        "formatted": "<think>\nWatch the tide.\n</think>\n\nWait here.",
+        "parsed": "Watch the tide.",
+        "content": "Wait here."
+    },
+    "rows": [],
+    "requests": []
+}

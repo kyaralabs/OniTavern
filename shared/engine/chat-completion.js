@@ -1043,3 +1043,45 @@ export async function buildChatCompletion(
 
     return [chat, promptManager.tokenCounts];
 }
+
+/**
+ * @param {ExtensionPrompts} promptsById
+ * @param {(text: string) => string} substituteParams
+ * @param {number} position
+ * @param {number} [depth]
+ * @param {string} [separator]
+ * @param {number} [role]
+ * @param {boolean} [wrap]
+ */
+export async function joinExtensionPrompts(
+    promptsById,
+    substituteParams,
+    position,
+    depth,
+    separator = '\n',
+    role,
+    wrap = true,
+) {
+    const candidates = Object.keys(promptsById)
+        .sort()
+        .map((x) => promptsById[x])
+        .filter((x) => x.position == position && x.value)
+        .filter((x) => depth === undefined || x.depth === undefined || x.depth === depth)
+        .filter((x) => role === undefined || x.role === undefined || x.role === role);
+    const passes = await Promise.all(
+        candidates.map((prompt) => typeof prompt.filter !== 'function' || prompt.filter()),
+    );
+    const prompts = candidates.filter((_, index) => passes[index]);
+
+    let values = prompts.map((x) => x.value.trim()).join(separator);
+    if (wrap && values.length && !values.startsWith(separator)) {
+        values = separator + values;
+    }
+    if (wrap && values.length && !values.endsWith(separator)) {
+        values = values + separator;
+    }
+    if (values.length) {
+        values = substituteParams(values);
+    }
+    return values;
+}
