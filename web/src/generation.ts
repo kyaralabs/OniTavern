@@ -2,7 +2,7 @@ import { getChatCompletionModel, type ProviderModel } from '#shared/chat-complet
 import { requestChatCompletion } from '#shared/chat-completion-request.js';
 import { continuationPrefix } from '#shared/generation.js';
 import { regex_placement } from '#shared/regex.js';
-import { escapeRegex } from '#shared/strings.js';
+import { escapeRegex, trimToEndSentence } from '#shared/strings.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';
@@ -123,21 +123,6 @@ function cleanReply(solo: Solo, turn: Turn, text: string) {
     return text;
 }
 
-function trimToEndSentence(text: string) {
-    const end = /[.!?*")}\x60\]$。！？”）】’」_\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
-    const chars = Array.from(text);
-    for (let i = chars.length - 1; i >= 0; i--) {
-        if (!end.test(chars[i])) continue;
-        const spaced =
-            i && /\s/.test(chars[i - 1]) && !/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(chars[i]);
-        return chars
-            .slice(0, spaced ? i : i + 1)
-            .join('')
-            .trimEnd();
-    }
-    return text;
-}
-
 function appendAlternatives(row: ReturnType<typeof syncSwipe>, alternatives: string[], solo: Solo, turn: Turn) {
     const { send_date, gen_started, gen_finished, extra: primary } = row.swipe_info[row.swipe_id];
     const { api, model, gen_id, reasoning_duration } = fields(primary);
@@ -146,7 +131,7 @@ function appendAlternatives(row: ReturnType<typeof syncSwipe>, alternatives: str
         const parsed = splitReasoning(solo.power, cleaned);
         let text = parsed?.content ?? cleaned;
         // The current page keeps incomplete sentences in streamed alternatives.
-        if (!turn.parameters.stream && solo.power.trim_sentences) text = trimToEndSentence(text);
+        if (!turn.parameters.stream && solo.power.trim_sentences) text = trimToEndSentence(text, true);
         if (solo.power.trim_spaces !== false) text = text.trim();
         if (!text && !parsed?.reasoning) continue;
 
@@ -190,9 +175,7 @@ export async function prepareChat(
             speaking?: (name: string) => void,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
-            if (input.trimStart().startsWith('/') || /\{\{bias\s/i.test(input)) {
-                throw new Error('Use the current interface for commands or inline bias.');
-            }
+            if (/\{\{bias\s/i.test(input)) throw new Error('Use the current interface for inline bias.');
             const start =
                 type === 'regenerate' && messages.length && !messages.at(-1)?.is_user
                     ? context
@@ -283,7 +266,7 @@ export async function prepareChat(
                     const parsed = native ? undefined : splitReasoning(solo.power, text, { streaming, continuing });
                     // A period inside the thought must never cut off the answer. Stop keeps partial sentences.
                     let chunk = parsed?.content ?? text;
-                    if (finished && solo.power.trim_sentences) chunk = trimToEndSentence(chunk);
+                    if (finished && solo.power.trim_sentences) chunk = trimToEndSentence(chunk, true);
                     if (solo.power.trim_spaces !== false) chunk = chunk.trim();
                     let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
                     if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();

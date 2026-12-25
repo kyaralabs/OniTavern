@@ -1,3 +1,4 @@
+import { createVariableCommands, variableList } from '#shared/slash-commands/variables.js';
 import { createVariables } from '#shared/macros/variables.js';
 import { chat_metadata, getCurrentChatId, saveSettingsDebounced } from '../script.js';
 import { extension_settings, saveMetadataDebounced } from './extensions.js';
@@ -9,20 +10,11 @@ import {
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from './slash-commands/SlashCommandArgument.js';
-import { SlashCommandBreakController } from '#shared/slash-commands/SlashCommandBreakController.js';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import { SlashCommandClosureResult } from '#shared/slash-commands/SlashCommandClosureResult.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { slashCommandReturnHelper } from './slash-commands/SlashCommandReturnHelper.js';
-import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
-import { isFalseBoolean, convertValueType, isTrueBoolean } from './utils.js';
-
-/** @typedef {import('./slash-commands/SlashCommandParser.js').NamedArguments} NamedArguments */
-/** @typedef {import('./slash-commands/SlashCommand.js').UnnamedArguments} UnnamedArguments */
-
-const MAX_LOOPS = 100;
+import { convertValueType } from '#shared/slash-commands/convertValueType.js';
 
 export const variables = createVariables({
     getChatMetadata: () => chat_metadata,
@@ -32,675 +24,38 @@ export const variables = createVariables({
     convertValueType,
 });
 
-/**
- * Resolves a variable name to its value or returns the string as is if the variable does not exist.
- * @param {string} name Variable name
- * @param {SlashCommandScope} scope Scope
- * @returns {string} Variable value or the string literal
- */
-export function resolveVariable(name, scope = null) {
-    if (scope?.existsVariable(name)) {
-        return scope.getVariable(name);
-    }
+const { commands: definitions, resolveVariable } = createVariableCommands({
+    variables,
+    parse: (text, args) => new SlashCommandParser().parse(text, true, args._parserFlags, args._abortController),
+    execute: (text, args) =>
+        executeSlashCommandsWithOptions(text, {
+            handleExecutionErrors: false,
+            handleParserErrors: false,
+            parserFlags: args._parserFlags,
+            scope: args._scope,
+            abortController: args._abortController ?? new SlashCommandAbortController(),
+        }),
+    list: listVariablesCallback,
+});
 
-    if (variables.local.has(name)) {
-        return variables.local.get(name);
-    }
+export { resolveVariable };
 
-    if (variables.global.has(name)) {
-        return variables.global.get(name);
-    }
-
-    return name;
-}
-
-async function listVariablesCallback(args) {
-    /** @type {import('./slash-commands/SlashCommandReturnHelper.js').SlashCommandReturnType} */
-    let returnType = args.return;
-
-    // Now the actual new return type handling
-    const scope =
-        String(args?.scope || '')
-            .toLowerCase()
-            .trim() || 'all';
-    if (!chat_metadata.variables) {
-        chat_metadata.variables = {};
-    }
-
-    const includeLocalVariables = scope === 'all' || scope === 'local';
-    const includeGlobalVariables = scope === 'all' || scope === 'global';
-
-    const localVariables = includeLocalVariables
-        ? Object.entries(chat_metadata.variables).map(([name, value]) => `${name}: ${value}`)
-        : [];
-    const globalVariables = includeGlobalVariables
-        ? Object.entries(extension_settings.variables.global).map(([name, value]) => `${name}: ${value}`)
-        : [];
-
-    const buildTextValue = (_) => {
-        const localVariablesString = localVariables.length > 0 ? localVariables.join('\n\n') : 'No local variables';
-        const globalVariablesString = globalVariables.length > 0 ? globalVariables.join('\n\n') : 'No global variables';
-        const chatName = getCurrentChatId();
-
-        const message = [
-            includeLocalVariables ? `### Local variables (${chatName}):\n${localVariablesString}` : '',
-            includeGlobalVariables ? `### Global variables:\n${globalVariablesString}` : '',
-        ]
-            .filter((x) => x)
-            .join('\n\n');
-        return message;
-    };
-
-    const jsonVariables = [
-        ...Object.entries(chat_metadata.variables).map((x) => ({ key: x[0], value: x[1], scope: 'local' })),
-        ...Object.entries(extension_settings.variables.global).map((x) => ({
-            key: x[0],
-            value: x[1],
-            scope: 'global',
-        })),
-    ];
-
-    return await slashCommandReturnHelper.doReturn(returnType ?? 'popup-html', jsonVariables, {
-        objectToStringFunc: buildTextValue,
-    });
-}
-
-/**
- *
- * @param {NamedArguments} args
- * @param {(string|SlashCommandClosure)[]} value
- */
-async function whileCallback(args, value) {
-    if (args.guard instanceof SlashCommandClosure)
-        throw new Error("argument 'guard' cannot be a closure for command /while");
-    const isGuardOff = isFalseBoolean(args.guard?.toString());
-    const iterations = isGuardOff ? Number.MAX_SAFE_INTEGER : MAX_LOOPS;
-    /**@type {string|SlashCommandClosure} */
-    let command;
-    if (value) {
-        if (value[0] instanceof SlashCommandClosure) {
-            command = value[0];
-        } else {
-            command = value.join(' ');
-        }
-    }
-
-    let commandResult;
-    for (let i = 0; i < iterations; i++) {
-        const { a, b, rule } = parseBooleanOperands(args);
-        const result = evalBoolean(rule, a, b);
-
-        if (result && command) {
-            if (command instanceof SlashCommandClosure) {
-                command.breakController = new SlashCommandBreakController();
-                commandResult = await command.execute();
-            } else {
-                commandResult = await executeSubCommands(
-                    command,
-                    args._scope,
-                    args._parserFlags,
-                    args._abortController,
-                );
-            }
-            if (commandResult.isAborted) break;
-            if (commandResult.isBreak) break;
-        } else {
-            break;
-        }
-    }
-
-    if (commandResult) {
-        return commandResult.pipe;
-    }
-
-    return '';
-}
-
-/**
- *
- * @param {NamedArguments} args
- * @param {UnnamedArguments} value
- * @returns
- */
-async function timesCallback(args, value) {
-    if (args.guard instanceof SlashCommandClosure)
-        throw new Error("argument 'guard' cannot be a closure for command /while");
-    let repeats;
-    let command;
-    if (Array.isArray(value)) {
-        [repeats, ...command] = value;
-        if (command[0] instanceof SlashCommandClosure) {
-            command = command[0];
-        } else {
-            command = command.join(' ');
-        }
-    } else {
-        [repeats, ...command] = /**@type {string}*/ (value).split(' ');
-        command = command.join(' ');
-    }
-    const isGuardOff = isFalseBoolean(args.guard?.toString());
-    const iterations = Math.min(Number(repeats), isGuardOff ? Number.MAX_SAFE_INTEGER : MAX_LOOPS);
-    let result;
-    for (let i = 0; i < iterations; i++) {
-        if (command instanceof SlashCommandClosure) {
-            command.breakController = new SlashCommandBreakController();
-            command.scope.setMacro('timesIndex', i);
-            result = await command.execute();
-        } else {
-            result = await executeSubCommands(
-                command.replace(/\{\{timesIndex\}\}/g, i.toString()),
-                args._scope,
-                args._parserFlags,
-                args._abortController,
-            );
-        }
-        if (result.isAborted) break;
-        if (result.isBreak) break;
-    }
-
-    return result?.pipe ?? '';
-}
-
-/**
- *
- * @param {NamedArguments} args
- * @param {(string|SlashCommandClosure)[]} value
- */
-async function ifCallback(args, value) {
-    const { a, b, rule } = parseBooleanOperands(args);
-    const result = evalBoolean(rule, a, b);
-
-    /** @type {string|SlashCommandClosure} */
-    let command;
-    if (value) {
-        if (value[0] instanceof SlashCommandClosure) {
-            command = value[0];
-        } else {
-            command = value.join(' ');
-        }
-    }
-
-    let commandResult;
-    if (result && command) {
-        if (command instanceof SlashCommandClosure) return (await command.execute()).pipe;
-        commandResult = await executeSubCommands(command, args._scope, args._parserFlags, args._abortController);
-    } else if (
-        !result &&
-        args.else &&
-        ((typeof args.else === 'string' && args.else !== '') || args.else instanceof SlashCommandClosure)
-    ) {
-        if (args.else instanceof SlashCommandClosure) return (await args.else.execute()).pipe;
-        commandResult = await executeSubCommands(args.else, args._scope, args._parserFlags, args._abortController);
-    }
-
-    if (commandResult) {
-        return commandResult.pipe;
-    }
-    return '';
-}
-
-/**
- * Parses boolean operands from command arguments.
- * @param {object} args Command arguments
- * @returns {{a: string | number, b: string | number?, rule: string}} Boolean operands
- */
-export function parseBooleanOperands(args) {
-    // Resolution order: numeric literal, local variable, global variable, string literal
-    /**
-     * @param {string} operand Boolean operand candidate
-     */
-    function getOperand(operand) {
-        if (operand === undefined) {
-            return undefined;
-        }
-        if (operand === '') {
-            return '';
-        }
-
-        // Number parses spaces as 0, and parseFloat is weird
-        const operandNumber = typeof operand === 'string' && operand.trim().length ? Number(operand) : NaN;
-
-        if (!isNaN(operandNumber)) {
-            return operandNumber;
-        }
-
-        if (args._scope.existsVariable(operand)) {
-            const operandVariable = args._scope.getVariable(operand);
-            return operandVariable ?? '';
-        }
-
-        if (variables.local.has(operand)) {
-            const operandLocalVariable = variables.local.get(operand);
-            return operandLocalVariable ?? '';
-        }
-
-        if (variables.global.has(operand)) {
-            const operandGlobalVariable = variables.global.get(operand);
-            return operandGlobalVariable ?? '';
-        }
-
-        const stringLiteral = String(operand);
-        return stringLiteral || '';
-    }
-
-    const left = getOperand(args.a ?? args.left ?? args.first ?? args.x);
-    const right = getOperand(args.b ?? args.right ?? args.second ?? args.y);
-    const rule = args.rule;
-
-    return { a: left, b: right, rule };
-}
-
-/**
- * Evaluates a boolean comparison rule.
- *
- * @param {string?} rule Boolean comparison rule
- * @param {string|number} a The left operand
- * @param {string|number?} b The right operand
- * @returns {boolean} True if the rule yields true, false otherwise
- */
-export function evalBoolean(rule, a, b) {
-    if (a === undefined) {
-        throw new Error('Left operand is not provided');
-    }
-
-    // If right-hand side was not provided, whe just check if the left side is truthy
-    if (b === undefined) {
-        switch (rule) {
-            case undefined:
-            case 'not': {
-                const resultOnTruthy = rule !== 'not';
-                if (isTrueBoolean(String(a))) return resultOnTruthy;
-                if (isFalseBoolean(String(a))) return !resultOnTruthy;
-                return a ? resultOnTruthy : !resultOnTruthy;
-            }
-            default:
-                throw new Error(
-                    `Unknown boolean comparison rule for truthy check. If right operand is not provided, the rule must not provided or be 'not'. Provided: ${rule}`,
-                );
-        }
-    }
-
-    // If no rule was provided, we are implicitly using 'eq', as defined for the slash commands
-    rule ??= 'eq';
-
-    if (typeof a === 'number' && typeof b === 'number') {
-        // only do numeric comparison if both operands are numbers
-        const aNumber = Number(a);
-        const bNumber = Number(b);
-
-        switch (rule) {
-            case 'gt':
-                return aNumber > bNumber;
-            case 'gte':
-                return aNumber >= bNumber;
-            case 'lt':
-                return aNumber < bNumber;
-            case 'lte':
-                return aNumber <= bNumber;
-            case 'eq':
-                return aNumber === bNumber;
-            case 'neq':
-                return aNumber !== bNumber;
-            case 'in':
-            case 'nin':
-                // Fall through to string comparison. Otherwise you could not check if 12345 contains 45 for example.
-                console.debug(
-                    `Boolean comparison rule '${rule}' is not supported for type number. Falling back to string comparison.`,
-                );
-                break;
-            default:
-                throw new Error(
-                    `Unknown boolean comparison rule for type number. Accepted: gt, gte, lt, lte, eq, neq. Provided: ${rule}`,
-                );
-        }
-    }
-
-    // otherwise do case-insensitive string comparsion, stringify non-strings
-    let aString = typeof a === 'string' ? a.toLowerCase() : JSON.stringify(a).toLowerCase();
-    let bString = typeof b === 'string' ? b.toLowerCase() : JSON.stringify(b).toLowerCase();
-
-    switch (rule) {
-        case 'in':
-            return aString.includes(bString);
-        case 'nin':
-            return !aString.includes(bString);
-        case 'eq':
-            return aString === bString;
-        case 'neq':
-            return aString !== bString;
-        default:
-            throw new Error(
-                `Unknown boolean comparison rule for type string. Accepted: in, nin, eq, neq. Provided: ${rule}`,
-            );
-    }
-}
-
-/**
- * Executes a slash command from a string (may be enclosed in quotes) and returns the result.
- * @param {string} command Command to execute. May contain escaped macro and batch separators.
- * @param {SlashCommandScope} [scope] The scope to use.
- * @param {import('./slash-commands/SlashCommandParser.js').ParserFlags} [parserFlags] The parser flags to use.
- * @param {SlashCommandAbortController} [abortController] The abort controller to use.
- * @returns {Promise<SlashCommandClosureResult>} Closure execution result
- */
-async function executeSubCommands(command, scope = null, parserFlags = null, abortController = null) {
-    if (command.startsWith('"') && command.endsWith('"')) {
-        command = command.slice(1, -1);
-    }
-
-    const result = await executeSlashCommandsWithOptions(command, {
-        handleExecutionErrors: false,
-        handleParserErrors: false,
-        parserFlags,
-        scope,
-        abortController: abortController ?? new SlashCommandAbortController(),
-    });
-
-    return result;
-}
-
-/**
- * Parses a series of numeric values from a string or a string array.
- * @param {string|string[]} value A space-separated list of numeric values or variable names
- * @param {SlashCommandScope} scope Scope
- * @returns {number[]} An array of numeric values
- */
-function parseNumericSeries(value, scope = null) {
-    if (typeof value === 'number') {
-        return [value];
-    }
-
-    /** @type {(string|number)[]} */
-    let values = Array.isArray(value) ? value : value.split(' ');
-
-    // If an array of strings was provided as the only value, convert it to an array
-    if (values.length === 1 && typeof values[0] === 'string') {
-        if (values[0].startsWith('[')) {
-            // JSON-style array
-            values = convertValueType(values[0], 'array');
-        } else {
-            // Space-separated string
-            values = values[0].split(' ');
-        }
-    }
-
-    const array = values
-        .map((i) => (typeof i === 'string' ? i.trim() : i))
-        .filter((i) => i !== '')
-        .map((i) => (isNaN(Number(i)) ? Number(resolveVariable(String(i), scope)) : Number(i)))
-        .filter((i) => !isNaN(i));
-
-    return array;
-}
-
-function performOperation(value, operation, singleOperand = false, scope = null) {
-    function getResult() {
-        if (!value) {
-            return 0;
-        }
-
-        const array = parseNumericSeries(value, scope);
-
-        if (array.length === 0) {
-            return 0;
-        }
-
-        const result = singleOperand ? operation(array[0]) : operation(array);
-
-        if (isNaN(result)) {
-            return 0;
-        }
-
-        return result;
-    }
-
-    const result = getResult();
-    return String(result);
-}
-
-function addValuesCallback(args, value) {
-    return performOperation(value, (array) => array.reduce((a, b) => a + b, 0), false, args._scope);
-}
-
-function mulValuesCallback(args, value) {
-    return performOperation(value, (array) => array.reduce((a, b) => a * b, 1), false, args._scope);
-}
-
-function minValuesCallback(args, value) {
-    return performOperation(value, (array) => Math.min(...array), false, args._scope);
-}
-
-function maxValuesCallback(args, value) {
-    return performOperation(value, (array) => Math.max(...array), false, args._scope);
-}
-
-function subValuesCallback(args, value) {
-    return performOperation(value, (array) => array.reduce((a, b) => a - b, array.shift() ?? 0), false, args._scope);
-}
-
-function divValuesCallback(args, value) {
-    return performOperation(
-        value,
-        (array) => {
-            if (array[1] === 0) {
-                console.warn('Division by zero.');
-                return 0;
-            }
-            return array[0] / array[1];
-        },
-        false,
-        args._scope,
+function listVariablesCallback(args) {
+    const { entries, text } = variableList(
+        args.scope,
+        getCurrentChatId(),
+        (chat_metadata.variables ??= {}),
+        extension_settings.variables.global,
     );
-}
-
-function modValuesCallback(args, value) {
-    return performOperation(
-        value,
-        (array) => {
-            if (array[1] === 0) {
-                console.warn('Division by zero.');
-                return 0;
-            }
-            return array[0] % array[1];
-        },
-        false,
-        args._scope,
-    );
-}
-
-function powValuesCallback(args, value) {
-    return performOperation(value, (array) => Math.pow(array[0], array[1]), false, args._scope);
-}
-
-function sinValuesCallback(args, value) {
-    return performOperation(value, Math.sin, true, args._scope);
-}
-
-function cosValuesCallback(args, value) {
-    return performOperation(value, Math.cos, true, args._scope);
-}
-
-function logValuesCallback(args, value) {
-    return performOperation(value, Math.log, true, args._scope);
-}
-
-function roundValuesCallback(args, value) {
-    return performOperation(value, Math.round, true, args._scope);
-}
-
-function absValuesCallback(args, value) {
-    return performOperation(value, Math.abs, true, args._scope);
-}
-
-function sqrtValuesCallback(args, value) {
-    return performOperation(value, Math.sqrt, true, args._scope);
-}
-
-function lenValuesCallback(value) {
-    let parsedValue = value;
-    try {
-        parsedValue = JSON.parse(value);
-    } catch {
-        // could not parse
-    }
-    if (Array.isArray(parsedValue)) {
-        return parsedValue.length;
-    }
-    switch (typeof parsedValue) {
-        case 'string':
-            return parsedValue.length;
-        case 'object':
-            return Object.keys(parsedValue).length;
-        case 'number':
-            return String(parsedValue).length;
-        default:
-            return 0;
-    }
-}
-
-function randValuesCallback(from, to, args) {
-    const range = to - from;
-    const value = from + Math.random() * range;
-    if (args.round == 'round') {
-        return Math.round(value);
-    }
-    if (args.round == 'ceil') {
-        return Math.ceil(value);
-    }
-    if (args.round == 'floor') {
-        return Math.floor(value);
-    }
-    return value;
-}
-
-function customSortComparitor(a, b) {
-    if (typeof a != typeof b) {
-        a = typeof a;
-        b = typeof b;
-    }
-    return a > b ? 1 : a < b ? -1 : 0;
-}
-
-function sortArrayObjectCallback(args, value) {
-    let parsedValue;
-    if (typeof value == 'string') {
-        try {
-            parsedValue = JSON.parse(value);
-        } catch {
-            // return the original input if it was invalid
-            return value;
-        }
-    } else {
-        parsedValue = value;
-    }
-    if (Array.isArray(parsedValue)) {
-        // always sort lists by value
-        parsedValue.sort(customSortComparitor);
-    } else if (typeof parsedValue == 'object') {
-        let keysort = args.keysort;
-        if (isFalseBoolean(keysort)) {
-            parsedValue = Object.keys(parsedValue).sort(function (a, b) {
-                return customSortComparitor(parsedValue[a], parsedValue[b]);
-            });
-        } else {
-            parsedValue = Object.keys(parsedValue).sort(customSortComparitor);
-        }
-    }
-    return JSON.stringify(parsedValue);
-}
-
-/**
- * Declare a new variable in the current scope.
- * @param {NamedArguments} args Named arguments.
- * @param {string|SlashCommandClosure|(string|SlashCommandClosure)[]} value Name and optional value for the variable.
- * @returns The variable's value
- */
-function letCallback(args, value) {
-    if (!Array.isArray(value)) value = [value];
-    if (args.key !== undefined) {
-        const key = args.key;
-        if (typeof key != 'string') throw new Error('Key must be a string');
-        if (args._hasUnnamedArgument) {
-            const val = typeof value[0] == 'string' ? value.join(' ') : value[0];
-            args._scope.letVariable(key, val);
-            return val;
-        } else {
-            args._scope.letVariable(key);
-            return '';
-        }
-    }
-    const key = value.shift();
-    if (typeof key != 'string') throw new Error('Key must be a string');
-    if (value.length > 0) {
-        const val = typeof value[0] == 'string' ? value.join(' ') : value[0];
-        args._scope.letVariable(key, val);
-        return val;
-    } else {
-        args._scope.letVariable(key);
-        return '';
-    }
-}
-
-/**
- * Set or retrieve a variable in the current scope or nearest ancestor scope.
- * @param {NamedArguments & {index?: string, as?: string}} args Named arguments.
- * @param {string|SlashCommandClosure|(string|SlashCommandClosure)[]} value Name and optional value for the variable.
- * @returns The variable's value
- */
-function varCallback(args, value) {
-    if (!Array.isArray(value)) value = [value];
-    if (args.key !== undefined) {
-        const key = args.key;
-        if (typeof key != 'string') throw new Error('Key must be a string');
-        if (args._hasUnnamedArgument) {
-            const val = typeof value[0] == 'string' ? value.join(' ') : value[0];
-            args._scope.setVariable(key, val, args.index, args.as);
-            return val;
-        } else {
-            return args._scope.getVariable(key, args.index);
-        }
-    }
-    const key = value.shift();
-    if (typeof key != 'string') throw new Error('Key must be a string');
-    if (value.length > 0) {
-        const val = typeof value[0] == 'string' ? value.join(' ') : value[0];
-        args._scope.setVariable(key, val, args.index, args.as);
-        return val;
-    } else {
-        return args._scope.getVariable(key, args.index);
-    }
-}
-
-/**
- * @param {NamedArguments} args
- * @param {SlashCommandClosure} value
- * @returns {string}
- */
-function closureSerializeCallback(args, value) {
-    if (!(value instanceof SlashCommandClosure)) {
-        throw new Error('unnamed argument must be a closure');
-    }
-    return value.rawText;
-}
-
-/**
- * @param {NamedArguments} args
- * @param {UnnamedArguments} value
- * @returns {SlashCommandClosure}
- */
-function closureDeserializeCallback(args, value) {
-    const parser = new SlashCommandParser();
-    const closure = parser.parse(value, true, args._parserFlags, args._abortController);
-    closure.scope.parent = args._scope;
-    return closure;
+    return slashCommandReturnHelper.doReturn(args.return ?? 'popup-html', entries, { objectToStringFunc: () => text });
 }
 
 export function registerVariableCommands() {
+    const commands = Object.fromEntries(definitions.map((command) => [command.name, command]));
+
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'listvar',
-            callback: listVariablesCallback,
-            aliases: ['listchatvar'],
+            ...commands.listvar,
             helpString:
                 'List registered chat variables. Displays variables in a popup by default. Use the <code>return</code> argument to change the return type.',
             returns: 'JSON list of local variables',
@@ -742,10 +97,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'setvar',
-            callback: (/** @type {Record<string, string>} */ args, value) =>
-                String(variables.local.set(args.key || args.name, value, args)),
-            aliases: ['setchatvar'],
+            ...commands.setvar,
             returns: 'the set variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -805,9 +157,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'getvar',
-            callback: (args, /** @type {string} */ value) => String(variables.local.get(value, args)),
-            aliases: ['getchatvar'],
+            ...commands.getvar,
             returns: 'the variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -854,10 +204,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'addvar',
-            callback: (/** @type {Record<string, string>} */ args, value) =>
-                String(variables.local.add(args.key || args.name, value)),
-            aliases: ['addchatvar'],
+            ...commands.addvar,
             returns: 'the new variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -893,9 +240,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'setglobalvar',
-            callback: (/** @type {Record<string, string>} */ args, value) =>
-                String(variables.global.set(args.key || args.name, value, args)),
+            ...commands.setglobalvar,
             returns: 'the set global variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -955,8 +300,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'getglobalvar',
-            callback: (args, /** @type {string} */ value) => String(variables.global.get(value, args)),
+            ...commands.getglobalvar,
             returns: 'global variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1002,9 +346,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'addglobalvar',
-            callback: (/** @type {Record<string, string>} */ args, value) =>
-                String(variables.global.add(args.key || args.name, value)),
+            ...commands.addglobalvar,
             returns: 'the new variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1040,9 +382,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'incvar',
-            callback: (_, /** @type {string} */ value) => String(variables.local.inc(value)),
-            aliases: ['incchatvar'],
+            ...commands.incvar,
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1071,9 +411,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'decvar',
-            callback: (_, /** @type {string} */ value) => String(variables.local.dec(value)),
-            aliases: ['decchatvar'],
+            ...commands.decvar,
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1102,8 +440,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'incglobalvar',
-            callback: (_, /** @type {string} */ value) => String(variables.global.inc(value)),
+            ...commands.incglobalvar,
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1132,8 +469,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'decglobalvar',
-            callback: (_, /** @type {string} */ value) => String(variables.global.dec(value)),
+            ...commands.decglobalvar,
             returns: 'the new variable value',
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1162,8 +498,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'if',
-            callback: ifCallback,
+            ...commands.if,
             returns: 'result of the executed command ("then" or "else")',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1210,7 +545,6 @@ export function registerVariableCommands() {
                     true,
                 ),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Compares the value of the left operand <code>a</code> with the value of the right operand <code>b</code>,
@@ -1267,8 +601,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'while',
-            callback: whileCallback,
+            ...commands.while,
             returns: 'result of the last executed command',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1317,7 +650,6 @@ export function registerVariableCommands() {
                     true,
                 ),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Compares the value of the left operand <code>a</code> with the value of the right operand <code>b</code>,
@@ -1361,8 +693,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'times',
-            callback: timesCallback,
+            ...commands.times,
             returns: 'result of the last executed command',
             namedArgumentList: [
                 new SlashCommandNamedArgument(
@@ -1379,8 +710,6 @@ export function registerVariableCommands() {
                 new SlashCommandArgument('repeats', [ARGUMENT_TYPE.NUMBER], true),
                 new SlashCommandArgument('command', [ARGUMENT_TYPE.CLOSURE, ARGUMENT_TYPE.SUBCOMMAND], true),
             ],
-            splitUnnamedArgument: true,
-            splitUnnamedArgumentCount: 1,
             helpString: `
             <div>
                 Run a command <code>repeats</code> times. Use a closure to evaluate macros on each iteration.
@@ -1406,12 +735,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'flushvar',
-            callback: async (_, value) =>
-                variables.local.del(
-                    String(value instanceof SlashCommandClosure ? (await value.execute())?.pipe : value),
-                ),
-            aliases: ['flushchatvar'],
+            ...commands.flushvar,
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
                     name: 'key',
@@ -1437,11 +761,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'flushglobalvar',
-            callback: async (_, value) =>
-                variables.global.del(
-                    String(value instanceof SlashCommandClosure ? (await value.execute())?.pipe : value),
-                ),
+            ...commands.flushglobalvar,
             namedArgumentList: [],
             unnamedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -1469,8 +789,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'add',
-            callback: (args, value) => addValuesCallback(args, value),
+            ...commands.add,
             returns: 'sum of the provided values',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1482,7 +801,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs an addition of the set of values and passes the result down the pipe.
@@ -1506,8 +824,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'mul',
-            callback: (args, value) => mulValuesCallback(args, value),
+            ...commands.mul,
             returns: 'product of the provided values',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1519,7 +836,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs a multiplication of the set of values and passes the result down the pipe.
@@ -1543,8 +859,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'max',
-            callback: maxValuesCallback,
+            ...commands.max,
             returns: 'maximum value of the set of values',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1556,7 +871,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Returns the maximum value of the set of values and passes the result down the pipe.
@@ -1580,8 +894,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'min',
-            callback: minValuesCallback,
+            ...commands.min,
             returns: 'minimum value of the set of values',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1593,7 +906,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Returns the minimum value of the set of values and passes the result down the pipe.
@@ -1617,8 +929,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'sub',
-            callback: subValuesCallback,
+            ...commands.sub,
             returns: 'difference of the provided values',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1630,7 +941,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs a subtraction of the set of values and passes the result down the pipe.
@@ -1654,8 +964,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'div',
-            callback: divValuesCallback,
+            ...commands.div,
             returns: 'result of division',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1673,7 +982,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs a division of two values and passes the result down the pipe.
@@ -1692,8 +1000,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'mod',
-            callback: modValuesCallback,
+            ...commands.mod,
             returns: 'result of modulo operation',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1711,7 +1018,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs a modulo operation of two values and passes the result down the pipe.
@@ -1730,8 +1036,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'pow',
-            callback: powValuesCallback,
+            ...commands.pow,
             returns: 'result of power operation',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1749,7 +1054,6 @@ export function registerVariableCommands() {
                     forceEnum: false,
                 }),
             ],
-            splitUnnamedArgument: true,
             helpString: `
             <div>
                 Performs a power operation of two values and passes the result down the pipe.
@@ -1768,8 +1072,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'sin',
-            callback: sinValuesCallback,
+            ...commands.sin,
             returns: 'sine of the provided value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1798,8 +1101,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'cos',
-            callback: cosValuesCallback,
+            ...commands.cos,
             returns: 'cosine of the provided value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1828,8 +1130,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'log',
-            callback: logValuesCallback,
+            ...commands.log,
             returns: 'log of the provided value',
             namedArgumentList: [],
             unnamedArgumentList: [
@@ -1859,8 +1160,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'abs',
-            callback: absValuesCallback,
+            ...commands.abs,
             returns: 'absolute value of the provided value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1889,8 +1189,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'sqrt',
-            callback: sqrtValuesCallback,
+            ...commands.sqrt,
             returns: 'square root of the provided value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1919,8 +1218,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'round',
-            callback: roundValuesCallback,
+            ...commands.round,
             returns: 'rounded value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1949,9 +1247,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'len',
-            callback: (_, value) => String(lenValuesCallback(value)),
-            aliases: ['length'],
+            ...commands.len,
             returns: 'length of the provided value',
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -1994,8 +1290,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'sort',
-            callback: sortArrayObjectCallback,
+            ...commands.sort,
             returns: 'the sorted list or dictionary keys',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -2047,9 +1342,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'rand',
-            callback: (args, value) =>
-                String(randValuesCallback(Number(args.from ?? 0), Number(args.to ?? (value ? value : 1)), args)),
+            ...commands.rand,
             returns: 'random number',
             namedArgumentList: [
                 new SlashCommandNamedArgument(
@@ -2104,8 +1397,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'var',
-            callback: (/** @type {NamedArguments} */ args, value) => varCallback(args, value),
+            ...commands.var,
             returns: 'the variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -2152,8 +1444,6 @@ export function registerVariableCommands() {
                     false, // acceptsMultiple
                 ),
             ],
-            splitUnnamedArgument: true,
-            splitUnnamedArgumentCount: 1,
             helpString: `
             <div>
                 Get or set a variable. Use <code>index</code> to access elements of a JSON-serialized list or dictionary.
@@ -2178,8 +1468,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'let',
-            callback: (/** @type {NamedArguments} */ args, value) => letCallback(args, value),
+            ...commands.let,
             returns: 'the variable value',
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -2206,8 +1495,6 @@ export function registerVariableCommands() {
                     ARGUMENT_TYPE.CLOSURE,
                 ]),
             ],
-            splitUnnamedArgument: true,
-            splitUnnamedArgumentCount: 1,
             helpString: `
             <div>
                 Declares a new variable in the current scope.
@@ -2231,14 +1518,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'closure-serialize',
-            /**
-             *
-             * @param {NamedArguments} args
-             * @param {SlashCommandClosure} value
-             * @returns {string}
-             */
-            callback: (args, value) => closureSerializeCallback(args, value),
+            ...commands['closure-serialize'],
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
                     description: 'the closure to serialize',
@@ -2264,13 +1544,7 @@ export function registerVariableCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'closure-deserialize',
-            /**
-             * @param {NamedArguments} args
-             * @param {UnnamedArguments} value
-             * @returns {SlashCommandClosure}
-             */
-            callback: (args, value) => closureDeserializeCallback(args, value),
+            ...commands['closure-deserialize'],
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
                     description: 'serialized closure',

@@ -139,8 +139,8 @@ export async function soloChat(
     return solo;
 }
 
-// Greetings use the card and the same regex and macro settings even without a connection.
-export async function loadSolo(
+// Scripts need the speaker and macro inputs even when generation cannot run.
+export async function loadMacroContext(
     avatar: string,
     saved: Settings,
     metadata: Fields,
@@ -155,11 +155,24 @@ export async function loadSolo(
         ? groupContext.members.find((member) => !hasSpeaker || member.avatar === avatar)
         : await getCharacter(avatar, signal);
     if (!card) throw new Error('Could not find this group member.');
-    const completion = completionSettings(saved, models);
-    const { settings } = completion;
+    return {
+        ...completionSettings(saved, models),
+        card,
+        metadata,
+        name2: hasSpeaker ? card.name : '',
+        hasSpeaker,
+        userAvatar: string(saved.user_avatar),
+        groupContext,
+    };
+}
+export type MacroContext = Awaited<ReturnType<typeof loadMacroContext>>;
+
+export async function loadSolo(...args: Parameters<typeof loadMacroContext>) {
+    const [avatar, saved] = args;
+    const context = await loadMacroContext(...args);
+    const { settings, card, hasSpeaker } = context;
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
-    const userAvatar = string(saved.user_avatar);
     const globalScripts = scripts.safeParse(disabled.includes('regex') ? [] : (extensions.regex ?? []));
     if (!globalScripts.success) notSupported('these regex settings');
     const regex = createRegexEngine({
@@ -171,15 +184,6 @@ export async function loadSolo(
         isPresetAllowed: () =>
             list(fields(extensions.preset_allowed_regex).openai).includes(settings.preset_settings_openai),
     });
-    return {
-        ...completion,
-        card,
-        regex,
-        metadata,
-        name2: hasSpeaker ? card.name : '',
-        hasSpeaker,
-        userAvatar,
-        groupContext,
-    };
+    return { ...context, regex };
 }
 export type Solo = Awaited<ReturnType<typeof loadSolo>>;

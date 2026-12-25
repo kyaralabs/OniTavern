@@ -1,5 +1,12 @@
 import DOMPurify from 'dompurify';
 import showdown from 'showdown';
+import { escapeHtml } from '#shared/strings.js';
+
+// These results are stored as system messages. Preserve the command's original
+// formatting before the chat renderer applies its own display options.
+export function commandMessage(text: string, html: boolean) {
+    return html ? DOMPurify.sanitize(new showdown.Converter().makeHtml(text)) : escapeHtml(text);
+}
 
 const converter = new showdown.Converter({
     emoji: true,
@@ -71,7 +78,11 @@ function scopeStyles(body: Element) {
 
 export function renderMarkdown(text: string, exclusions = ''): string {
     converter.setOption('markdown_escape_strings', exclusions);
-    const body = DOMPurify.sanitize(converter.makeHtml(text).trim(), {
+    return sanitizeMessage(converter.makeHtml(text).trim());
+}
+
+export function sanitizeMessage(html: string): string {
+    const body = DOMPurify.sanitize(html, {
         RETURN_DOM: true,
         FORCE_BODY: true,
         ALLOWED_TAGS: messageTags,

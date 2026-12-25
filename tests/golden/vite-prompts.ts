@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { build } from 'vite';
-import { expect } from '../util/e2e-fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
-import { openGoldenApp } from './legacy-actions.js';
+import { openChat, openGoldenApp } from './legacy-actions.js';
+import { openPreviewChat } from './preview-actions.ts';
 
 // Keep the same module graph and class identities across all of the page's imports.
 const entries = [
@@ -47,6 +49,9 @@ const entries = [
     'slash-commands/SlashCommandParserError.js',
     'slash-commands/SlashCommandScope.js',
     'slash-commands/convertValueType.js',
+    'slash-commands/variables.js',
+    'slash-commands/pipes.js',
+    'slash-commands/returns.js',
 ];
 
 async function buildPrompts() {
@@ -60,6 +65,7 @@ async function buildPrompts() {
                     ...Object.fromEntries(entries.map((name) => [name.slice(0, -3), `#shared/${name}`])),
                     'preview/chat-macros': path.join(REPO_ROOT, 'web/src/chat-macros.ts'),
                     'preview/solo': path.join(REPO_ROOT, 'web/src/solo.ts'),
+                    'preview/commands': path.join(REPO_ROOT, 'web/src/commands.ts'),
                 },
                 preserveEntrySignatures: 'strict',
                 output: { entryFileNames: '[name].js' },
@@ -72,7 +78,7 @@ async function buildPrompts() {
 
 let chunks: Awaited<ReturnType<typeof buildPrompts>>;
 
-export async function routeEngine(page: import('@playwright/test').Page) {
+export async function routeEngine(page: Page) {
     chunks ??= await buildPrompts();
     const loaded = new Set();
     await page.route('**/shared/engine/**', (route) => {
@@ -88,8 +94,22 @@ export async function routeEngine(page: import('@playwright/test').Page) {
 /**
  * The current page also exercises the Vite build for actions that /next cannot perform yet.
  */
-export async function openGoldenAppWithVite(page: import('@playwright/test').Page) {
+export async function openGoldenAppWithVite(page: Page) {
     const loaded = await routeEngine(page);
     await openGoldenApp(page);
     expect([...loaded]).toEqual(expect.arrayContaining(entries));
+}
+
+export const scriptHosts = { native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null };
+export const scriptChat = 'Vela - 2025-07-01@09h00m00s';
+
+export async function openScriptChat(page: Page, open: typeof openGoldenApp | null) {
+    if (open) {
+        await ignoreSettingsSaves(page);
+        await open(page);
+        await openChat(page, { avatar: 'Vela.png', chat: scriptChat });
+    } else {
+        await routeEngine(page);
+        await openPreviewChat(page, scriptChat);
+    }
 }

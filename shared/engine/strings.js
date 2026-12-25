@@ -82,6 +82,52 @@ export function regexFromString(input) {
 }
 
 /**
+ * Escapes text for safe HTML rendering.
+ * @param {string?} str
+ * @returns {string}
+ */
+export function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/**
+ * @param {string} text
+ * @param {boolean} [preserveUnfinished] Keep trailing spaces on unfinished generated replies.
+ */
+export function trimToEndSentence(text, preserveUnfinished = false) {
+    if (!text) return '';
+    const end = /[.!?*")}\x60\]$。！？”）】’」_\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
+    const chars = Array.from(text);
+    for (let i = chars.length - 1; i >= 0; i--) {
+        if (!end.test(chars[i])) continue;
+        const spaced =
+            i && /\s/.test(chars[i - 1]) && !/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(chars[i]);
+        return chars
+            .slice(0, spaced ? i : i + 1)
+            .join('')
+            .trimEnd();
+    }
+    return preserveUnfinished ? text : text.trimEnd();
+}
+
+/** @param {string} input */
+export function trimToStartSentence(input) {
+    if (!input) {
+        return '';
+    }
+
+    // Skip the first character, so that leading punctuation or a leading line break doesn't count as a sentence
+    const sentenceEnd = /(?:[.!?。！？]+["'*”’」)）\]】]*|\n)\s*/g;
+    sentenceEnd.lastIndex = 1;
+    return sentenceEnd.test(input) ? input.slice(sentenceEnd.lastIndex) : input;
+}
+
+/**
  * Returns a UUID v4 string.
  * @returns {string} A UUID v4 string.
  * @example

@@ -6,7 +6,7 @@
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';
     import { fields, string } from './fields.ts';
-    import { renderMarkdown } from './markdown.ts';
+    import { renderMarkdown, sanitizeMessage } from './markdown.ts';
     import { messageAttachments } from './attachments.ts';
     import MessageAttachments from './MessageAttachments.svelte';
     import MessageActions from './MessageActions.svelte';
@@ -32,11 +32,12 @@
     const attachments = $derived(messageAttachments(row?.extra, power?.media_display));
     const hasAttachments = $derived(attachments.media.length || attachments.files.length);
     const hideText = $derived(attachments.media.length && row?.extra?.inline_image === false);
+    // A hidden character reply still uses Markdown. System output is already HTML or escaped text.
+    const system = $derived(!!row?.is_system && row.name === 'SillyTavern System');
     const text = $derived.by(() => {
         const source = typeof display === 'string' && display ? display : row?.mes;
         if (!source || power?.show_user_prompt_bias !== false || row?.is_user || !row?.name) return source;
-        // A character message hidden from the prompt still displays like a regular reply.
-        if (row.is_system && row.name === 'SillyTavern System') return source;
+        if (system) return source;
         const prefix = displayNames(power.user_prompt_bias);
         return prefix && source.startsWith(prefix) ? source.slice(prefix.length) : source;
     });
@@ -93,13 +94,13 @@
                     <ChevronRight class="group-open:rotate-90" size={14} />
                 </summary>
                 <div class="message-text mb-2 border-l-2 border-edge pl-3 text-sm">
-                    {@render markdown(thoughts || 'No reasoning text was saved.')}
+                    {@render content(thoughts || 'No reasoning text was saved.')}
                 </div>
             </details>
         {/if}
         {#if !hideText && typeof text === 'string' && text}
-            <div class="message-text">
-                {@render markdown(text)}
+            <div class={['message-text', system && !text.startsWith('<') && 'whitespace-pre-wrap']}>
+                {@render content(text, system)}
             </div>
         {:else if !reasoning && !hasAttachments}
             <p class="text-sm text-soft">{row ? 'Empty message' : 'Could not display this message.'}</p>
@@ -110,7 +111,7 @@
     </div>
 </article>
 
-{#snippet markdown(source: string)}
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -- renderMarkdown sanitizes with DOMPurify. -->
-    {@html renderMarkdown(source, exclusions)}
+{#snippet content(source: string, formatted = false)}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Both paths sanitize with DOMPurify. -->
+    {@html formatted ? sanitizeMessage(source) : renderMarkdown(source, exclusions)}
 {/snippet}

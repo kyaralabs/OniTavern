@@ -1,32 +1,16 @@
-import type { Page } from '@playwright/test';
-import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import { restoreGoldenData } from './golden-utils.ts';
-import { openChat, openGoldenApp } from './legacy-actions.js';
-import { openPreviewChat } from './preview-actions.ts';
-import { openGoldenAppWithVite, routeEngine } from './vite-prompts.ts';
+import { openScriptChat, scriptChat as title, scriptHosts } from './vite-prompts.ts';
 
-const title = 'Vela - 2025-07-01@09h00m00s';
-
-async function openParser(page: Page, open: typeof openGoldenApp | null) {
-    if (open) {
-        await ignoreSettingsSaves(page);
-        await open(page);
-        await openChat(page, { avatar: 'Vela.png', chat: title });
-    } else {
-        await routeEngine(page);
-        await openPreviewChat(page, title);
-    }
-}
-
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
+for (const [mode, open] of Object.entries(scriptHosts)) {
     test(`parser, scopes and closures (${mode})`, async ({ page, server, mock }) => {
         restoreGoldenData(server.dataRoot, mock.url);
-        await openParser(page, open);
+        await openScriptChat(page, open);
         const result = await page.evaluate(
             async ({ preview, title }) => {
                 const root = preview ? '/shared/engine/' : '#shared/';
                 if (preview) {
-                    // Before the composer runs commands, use the preview's own macro host in the test build.
+                    // Use the preview's own macro host in the test build.
                     const { beginMacros }: typeof import('../../web/src/chat-macros.ts') = await import(
                         root + 'preview/chat-macros.js'
                     );
@@ -63,7 +47,6 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
                     ...record,
                     name: 'split',
                     splitUnnamedArgument: true,
-                    unnamedArgumentList: [{}],
                 });
                 registerCommand(parser.commands, {
                     name: 'remember',
