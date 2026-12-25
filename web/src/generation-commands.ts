@@ -10,10 +10,11 @@ import type { ChatSession } from './chat-session.svelte.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';
 import { prepareChat, quietGeneration, rawGeneration } from './generation.ts';
+import { turnTriggers } from './quick-events.ts';
 import { speakers } from './group-turn.ts';
 import { sendCommandMessage } from './message-commands.ts';
 import { fields, soloChat, string } from './solo.ts';
-import type { GenerationType } from './solo-prompt.ts';
+import type { GenerationType, CommandGeneration } from './solo-prompt.ts';
 import { swipeIndex } from './swipes.ts';
 
 function stopStrings(value: string) {
@@ -35,6 +36,36 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
     type Pending = { controller: AbortController; settled: Promise<void>; done: boolean; error?: unknown };
     let active: Pending | undefined;
 
+    function automation(): CommandGeneration['quick'] {
+        if (host.autoStack.at(-1)) return;
+        const triggers = turnTriggers(connection, chat);
+        if (!triggers) return;
+        return {
+            ...triggers,
+            async run(event, speaker) {
+                // In groups the command parser starts out with no speaker. Rebind
+                // character macros only for the member whose turn is in progress.
+                const original = { card: solo.card, name2: solo.name2, hasSpeaker: solo.hasSpeaker };
+                const bind = speaker && groupContext;
+                if (bind) {
+                    Object.assign(solo, { card: speaker, name2: speaker.name, hasSpeaker: true });
+                    host.settingsChanged();
+                }
+                try {
+                    await host.automate(event);
+                    if (!chat.view) throw new Error('Stopped generation after switching chats.');
+                } finally {
+                    if (bind && chat.view) {
+                        Object.assign(solo, original);
+                        host.settingsChanged();
+                    }
+                }
+            },
+            settings: host.promptSettings,
+            takeInput: host.takeInput,
+        };
+    }
+
     function member(value: string) {
         const members = groupContext?.members;
         if (!members || !value) return;
@@ -49,12 +80,15 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         const resolve = (key: string) => (args[key] ? String(host.resolveVariable(String(args[key])) || '') : '');
         const length = Number(resolve('length')) || 0;
         const stop = stopStrings(resolve('stop'));
-        const settings = host.promptSettings();
         let reply: string;
         try {
+            const quick = kind !== 'genraw' ? automation() : undefined;
             const name = kind === 'gen' ? string(args.name) : '';
             const named = groupContext && name ? await host.findCharacter(name) : undefined;
             const speaker = named ?? (groupContext ? speakers(groupContext, messages, 'quiet', '')[0] : solo.card);
+            if (groupContext) await quick?.run('executeOnGroupMemberDraft', speaker);
+            await quick?.run('executeBeforeGeneration', speaker);
+            const settings = host.promptSettings();
             const context = await soloChat(speaker, settings, metadata, signal, groupContext, connection.models);
             if (kind === 'genraw') {
                 return await rawGeneration(context, signal, {
@@ -67,6 +101,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                 });
             }
             reply = await quietGeneration(context, settings, messages, file, connection.worldNames, signal, {
+                quick,
                 quietPrompt: prompt,
                 quietToLoud: args.as === 'char',
                 length,
@@ -86,8 +121,16 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         return sendCommandMessage(host, 'sys', args, text);
     }
 
-    async function generate(type: GenerationType, value: string, signal: AbortSignal, guest?: Character) {
-        const forced = type === 'normal' ? member(value) : undefined;
+    async function generate(
+        type: GenerationType,
+        value: string,
+        signal: AbortSignal,
+        guest?: Character,
+        composer?: { forced?: string },
+    ) {
+        if (!groupContext) await automation()?.run('executeBeforeGeneration');
+        const draft = composer ? chat.draft : '';
+        const forced = composer ? composer.forced : type === 'normal' ? member(value) : undefined;
         const prompt = type === 'impersonate' || type === 'continue' ? value.trim() : '';
         const prepared = await prepareChat(
             guest?.avatar ?? solo.card.avatar,
@@ -101,34 +144,51 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
             connection.models,
         );
         chat.writingDraft = type === 'impersonate';
+        // Removing a previous answer may also shift rows appended by a trigger.
+        let refreshAll = type === 'regenerate';
+        function changed(index = messages.length - 1) {
+            // A World Info action can add messages after the reply being continued or swiped.
+            host.changed(!refreshAll && index === messages.length - 1);
+            refreshAll = false;
+        }
         try {
             await prepared.generate(
                 type,
-                '',
-                [],
+                draft,
+                composer && (type === 'normal' || (type === 'continue' && draft)) ? host.files : [],
                 signal,
-                async () => {
-                    host.changed();
+                async (kind, sent) => {
+                    if (kind === 'user') {
+                        if (chat.draft === sent) chat.draft = '';
+                        if (composer) host.files = [];
+                    }
+                    changed();
                     await host.saveChat();
                 },
-                (suggestion) => {
+                (suggestion, index = messages.length - 1) => {
                     if (suggestion !== undefined) host.setInput(suggestion);
                     else {
-                        const row = messages.at(-1);
+                        const row = messages[index];
                         if (guest && row?.name === guest.name)
                             Object.assign(row, characterAvatar(guest.avatar, solo.card.avatar));
-                        host.changed(true);
+                        changed(index);
                     }
                 },
                 forced,
-                prompt ? { quietPrompt: prompt, quietToLoud: true } : undefined,
+                { quick: automation(), ...(prompt ? { quietPrompt: prompt, quietToLoud: true } : {}) },
             );
         } finally {
             chat.speaker = '';
             chat.writingDraft = false;
             host.generationEnded();
-            if (!host.signal.aborted) host.resume();
+            if (!host.signal.aborted && chat.view) host.resume();
         }
+    }
+
+    async function composer(type: GenerationType, forced?: string) {
+        if (!connection.active || connection.dirty || connection.modelProblem)
+            throw new Error('Check your connection in AI before sending messages.');
+        await generate(type, '', signal, undefined, { forced });
     }
 
     async function ask(args: NamedArguments, text: string) {
@@ -166,6 +226,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
     }
 
     async function finish() {
+        if (active && host.autoStack.length) return;
         if (active) {
             const pending = active;
             await pending.settled;
@@ -178,6 +239,8 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
     // Let a non-awaited turn run during /delay. Before another command can change the chat or use
     // its macros, join that turn. /stop can cancel it without stopping the rest of the script.
     function beforeCommand(name?: string) {
+        // A trigger can run inside the turn we would otherwise wait for.
+        if (host.autoStack.length) return;
         if (name === 'delay' && queue.length && !active) {
             const controller = new AbortController();
             const pending: Pending = {
@@ -213,7 +276,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
             namedArgumentList: [],
             async callback(args, value) {
                 // Non-waiting commands release the pipe immediately. Drain in order with the same chat writer.
-                queue.push(async (signal) => {
+                const turn = async (signal: AbortSignal) => {
                     const last = messages.at(-1);
                     if (!last && (name === 'swipe' || name === 'continue')) return;
                     if (name === 'swipe' && last) {
@@ -240,8 +303,12 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                         }
                     }
                     await generate(name === 'trigger' ? 'normal' : name, String(value), signal);
-                });
-                if (isTrueBoolean(String(args.await))) await finish();
+                };
+                if (host.autoStack.length) await turn(signal);
+                else {
+                    queue.push(turn);
+                    if (isTrueBoolean(String(args.await))) await finish();
+                }
                 return '';
             },
         };
@@ -261,5 +328,5 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         request('swipe'),
         { name: 'stop', aliases: ['generate-stop'], namedArgumentList: [], callback: stop },
     ];
-    return { commands, finish, beforeCommand, stop };
+    return { commands, finish, beforeCommand, stop, composer };
 }

@@ -121,6 +121,8 @@ export async function sendCommandMessage(host: CommandHost, kind: Sender, args: 
     messages.splice(insert ? at : messages.length, 0, displayed);
     solo.metadata.tainted = true;
     host.changed();
+    if (kind !== 'sendas' || displayed.mes !== '...')
+        await host.automate(kind === 'sendas' ? 'executeOnAi' : 'executeOnUser');
     return returnCommandValue(String(args.return ?? 'none'), insert ? row : displayed, string(row.mes), host.output);
 }
 

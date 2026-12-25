@@ -7,6 +7,9 @@ import type { Connection } from './connection.svelte.ts';
 import type { prepareCommands } from './commands.ts';
 import { replyFormatting } from './reply-formatting.ts';
 import { navigationCommands, characterChat } from './navigation-commands.ts';
+import { quickExecution } from './quick-execution.ts';
+import { quickReplyCommands } from './quick-reply-commands.ts';
+import type { QuickEvent } from './quick-events.ts';
 import { regexCommands } from './regex-commands.ts';
 import { dialogCommands } from './dialog-commands.ts';
 import { findCommandCharacter, peopleCommands } from './people-commands.ts';
@@ -26,6 +29,7 @@ import type { Character } from './characters.ts';
 import type { MacroContext, Solo } from './solo.ts';
 
 export type CommandShell = {
+    opened: (chat: ChatSession) => Promise<void>;
     choosePersona: ChoosePersona;
     show: (target?: Target) => void;
     editCharacter: (card: Character) => void;
@@ -67,7 +71,10 @@ export type CommandHost = {
     resume: () => void;
     ephemeral: Set<string>;
     generationEnded: () => void;
+    automate: (event: QuickEvent) => Promise<void>;
+    autoStack: boolean[];
     setInput: (text: string) => void;
+    takeInput: () => string | undefined;
     confirm: (text: string) => Promise<boolean>;
     deleteFrom: () => Promise<number | undefined>;
     reasoningVisibility: (start: number, end: number, open?: boolean) => Promise<void>;
@@ -85,6 +92,7 @@ export function attachCommands(
     shell: CommandShell,
     actions: Pick<CommandHost, 'saveChat' | 'flush' | 'switchChat' | 'signal' | 'settings'> & {
         view: CommandView;
+        autoStack: boolean[];
         current: () => ChatSession;
     },
 ) {
@@ -92,6 +100,7 @@ export function attachCommands(
     const { saveChat, flush, switchChat, signal, settings, view } = actions;
     let regex: Solo['regex'] | undefined;
     let greeting = messages[0];
+    let scriptedInput: string | undefined;
     const host: CommandHost = {
         solo,
         settings,
@@ -99,6 +108,8 @@ export function attachCommands(
         file,
         signal,
         output: view.output,
+        autoStack: actions.autoStack,
+        automate: (event) => quick.automate(event),
         reasoningVisibility: view.reasoningVisibility,
         flush,
         switchChat,
@@ -159,8 +170,14 @@ export function attachCommands(
         generationEnded() {
             if (chat.clearEphemeral() && run.writes) run.writes.local = true;
         },
-        setInput: (text) => {
+        setInput(text) {
+            scriptedInput = text;
             chat.draft = text;
+        },
+        takeInput() {
+            const text = scriptedInput;
+            scriptedInput = undefined;
+            return chat.draft === text ? text : undefined;
         },
         confirm: async (text) => window.confirm(text),
         async deleteFrom() {
@@ -205,6 +222,7 @@ export function attachCommands(
         },
     };
     const generation = generationCommands(host, connection, chat);
+    const quick = quickExecution(host, connection, chat, run, generation);
     run.controller.beforeCommand = generation.beforeCommand;
     const commands: SlashCommand[] = [
         {
@@ -222,6 +240,7 @@ export function attachCommands(
         ...navigationCommands(host, chat, shell, view),
         ...dialogCommands(host, generation.stop),
         ...regexCommands(host, connection),
+        ...quickReplyCommands(host, connection, chat, run, quick.execute),
         ...peopleCommands(host),
         ...connectionCommands(host, connection),
         ...loreCommands(host, connection),
@@ -234,17 +253,23 @@ export function attachCommands(
     for (const command of commands) {
         const extension = command.name.startsWith('regex')
             ? 'regex'
-            : command.name.startsWith('profile')
-              ? 'connection-manager'
-              : command.name === 'count'
-                ? 'token-counter'
-                : undefined;
-        if (extension && solo.disabledExtensions.includes(extension)) {
+            : command.name.startsWith('qr') || command.name === 'import'
+              ? 'quick-reply'
+              : command.name.startsWith('profile')
+                ? 'connection-manager'
+                : command.name === 'count'
+                  ? 'token-counter'
+                  : undefined;
+        if (
+            extension &&
+            (solo.disabledExtensions.includes(extension) ||
+                (extension === 'quick-reply' && !connection.extensionsEnabled))
+        ) {
             command.callback = () => {
                 throw new Error('Enable ' + extension + ' to use /' + command.name + '.');
             };
         }
         registerCommand(run.parser.commands, command);
     }
-    return generation.finish;
+    return { finish: generation.finish, start: quick.start };
 }

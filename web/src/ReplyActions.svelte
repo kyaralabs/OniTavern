@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Zap from '@lucide/svelte/icons/zap';
     import Paperclip from '@lucide/svelte/icons/paperclip';
     import Plus from '@lucide/svelte/icons/plus';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -17,6 +18,7 @@
         replace,
         generate,
         attach,
+        openQuickReplies,
     }: {
         disabled: boolean;
         members?: { name: string; avatar: string }[];
@@ -25,6 +27,7 @@
         replace: string | undefined;
         generate: (type: GenerationType, avatar?: string) => void;
         attach: () => void;
+        openQuickReplies?: () => void;
     } = $props();
 </script>
 
@@ -47,6 +50,11 @@
             class="z-50 max-h-(--bits-dropdown-menu-content-available-height) w-64 overflow-y-auto rounded-xl border border-edge bg-glass p-1.5 text-sm shadow-xl backdrop-blur-xl"
         >
             <DropdownMenu.Item class={item} onSelect={attach}><Paperclip size={17} /> Attach a file</DropdownMenu.Item>
+            {#if openQuickReplies}
+                <DropdownMenu.Item class={item} onSelect={openQuickReplies}>
+                    <Zap size={17} /> Quick Replies
+                </DropdownMenu.Item>
+            {/if}
             <DropdownMenu.Separator class="my-1 border-b border-edge" />
             <DropdownMenu.Item
                 class={item}

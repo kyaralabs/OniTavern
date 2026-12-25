@@ -14,6 +14,8 @@ import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
+import type { QuickEvent } from './quick-events.ts';
+import type { Settings } from '../../shared/contracts/settings.ts';
 import { scanLore, type Lore } from './lore.ts';
 import { createThumbnail, loadImage, prepareMedia } from './prompt-media.ts';
 import { fields, string, type completionSettings, type Solo } from './solo.ts';
@@ -52,6 +54,13 @@ function stoppingStrings(power: Solo['power'], additional?: string[]) {
 export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate' | 'quiet';
 
 export type CommandGeneration = {
+    quick?: {
+        run: (event: QuickEvent, speaker?: Solo['card']) => Promise<void>;
+        settings: () => Settings;
+        beforeUserPrompt: boolean;
+        takeInput: () => string | undefined;
+    };
+    sent?: boolean;
     quietPrompt?: string;
     quietToLoud?: boolean;
     length?: number;
@@ -155,7 +164,8 @@ export async function prepareTurn(
     const promptBias = substituteParams(source);
     let user: ChatRows[number] | undefined;
     const attached = uploads.extra.media || uploads.extra.files;
-    const message = !dryRun && !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
+    const message =
+        !dryRun && !options?.sent && !text && !attached && type === 'normal' ? settings.send_if_empty.trim() : text;
     if (message || attached) {
         user = userMessage(solo, message, uploads, counter);
         chat.push(user);
@@ -234,7 +244,13 @@ export async function prepareTurn(
             generationInterceptors: () => [],
             onAbort: noop,
             includeNames: lore.includeNames,
-            getWorldInfoPrompt: scanLore(lore, solo, prompts, counter.getTokenCount),
+            getWorldInfoPrompt: scanLore(lore, solo, prompts, counter.getTokenCount, async (ids) => {
+                if (!options?.quick || dryRun) return;
+                binding.checkMacros();
+                await options.quick.run(ids, solo.card);
+                signal.throwIfAborted();
+                binding.resume();
+            }),
             flushWIInjections: noop,
             stripExamples: Boolean(power.strip_examples),
             continuePostfix: settings.continue_postfix,

@@ -111,7 +111,6 @@ export async function soloChat(
         (power.auto_swipe &&
             (Number(power.auto_swipe_minimum_length) > 0 ||
                 (list(power.auto_swipe_blacklist).length && (power.auto_swipe_blacklist_threshold ?? 2)))) ||
-        fields(extensions.quickReplyV2).isEnabled ||
         vectors.enabled_chats ||
         vectors.enabled_files ||
         vectors.enabled_world_info ||

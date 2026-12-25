@@ -6,6 +6,7 @@
     import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import Menu from '@lucide/svelte/icons/menu';
     import MessagesSquare from '@lucide/svelte/icons/messages-square';
+    import Zap from '@lucide/svelte/icons/zap';
     import Regex from '@lucide/svelte/icons/regex';
     import Settings from '@lucide/svelte/icons/settings';
     import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -16,6 +17,8 @@
     import { MediaQuery } from 'svelte/reactivity';
     import { Toaster, toast } from 'svelte-sonner';
     import { api } from './api.ts';
+    import type { CommandShell } from './command-host.ts';
+    import { openEvents, triggered } from './quick-events.ts';
     import { Connection } from './connection.svelte.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
@@ -62,7 +65,7 @@
     let actions = $state<ChatActions>();
     let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
-    let regexOpen = $state(false);
+    let automation = $state<'Regex' | 'Quick Replies'>();
     let regexCard = $state.raw<Character>();
     let revision = $state(0);
     let editor = $state.raw<Character | null>();
@@ -81,6 +84,41 @@
             choice = { ids, data, select };
             signal.addEventListener('abort', cancel, { once: true });
         });
+    let started = false;
+    let startup: Promise<void> | undefined;
+    const shell: CommandShell = {
+        async opened(session) {
+            await startup;
+            if (!session.view || !session.metadata || session.unsupportedMessages) return;
+            const events = openEvents(session);
+            if (!started) events.unshift('executeOnStartup');
+            started = true;
+            if (events.some((event) => triggered(connection, event, session).length))
+                session.runCommand(connection, shell, { events });
+        },
+        choosePersona,
+        editCharacter: (card) => (editor = card),
+        refresh: () => revision++,
+        showChats: () => setPanel('#search'),
+        async closeDrawer() {
+            if (!panel) return;
+            // Wait for Back before a second command can undo the chat navigation as well.
+            const closed = history.state?.fromHome
+                ? new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }))
+                : undefined;
+            setPanel('');
+            await closed;
+        },
+        show(next) {
+            // A script can navigate behind a docked lorebook with unsaved edits.
+            if (panel === '#lorebooks' && books?.dirty()) {
+                history.replaceState(null, '', panel + (next ? chatLink(next).slice('#chat'.length) : ''));
+                readLocation();
+                revision++;
+            } else changed(next, target);
+            attempt++;
+        },
+    };
     let attempt = $state(0);
     const chat = $derived.by(() => {
         void attempt;
@@ -183,7 +221,30 @@
             event.preventDefault();
     }
 
-    onMount(readLocation);
+    onMount(() => {
+        readLocation();
+        // On the welcome screen there is no chat writer yet. Run global startup
+        // scripts against a temporary session, before opening a saved chat.
+        startup = connection.loading?.then(async () => {
+            if (target) return;
+            started = true;
+            if (!triggered(connection, 'executeOnStartup').length) return;
+            const home = { avatar: '', file: 'Temporary chat' };
+            const session = await loadChat(home, new AbortController().signal, connection, choosePersona);
+            session.view = {
+                target: home,
+                output: async (_, text) => {
+                    toast.info(text);
+                },
+                displayed: () => undefined,
+                reasoningVisibility: async () => {},
+                reveal: async () => {},
+            };
+            session.runCommand(connection, shell, { events: ['executeOnStartup'] });
+            await session.pending;
+            if (session.error) toast.error(session.error);
+        });
+    });
 </script>
 
 <svelte:window
@@ -260,12 +321,24 @@
     {:else if panel === '#settings'}
         <h3 class="mt-1 mb-2 px-2 font-semibold">Automation</h3>
         <button
-            class="chat-option mb-4"
+            class="chat-option"
             disabled={!connection.ready || !!connection.loading}
-            onclick={() => (regexOpen = true)}
+            onclick={() => (automation = 'Regex')}
         >
             <Regex size={18} class="shrink-0 text-accent" />
             <span>Regex<span class="block text-[13px] text-soft">Find and replace text with scripts</span></span>
+        </button>
+        <button
+            class="chat-option mb-4"
+            disabled={!connection.ready || !!connection.loading || !connection.extensionsEnabled}
+            onclick={() => (automation = 'Quick Replies')}
+        >
+            <Zap size={18} class="shrink-0 text-accent" />
+            <span>
+                Quick Replies<span class="block text-[13px] text-soft">
+                    Reuse messages and run scripts automatically
+                </span>
+            </span>
         </button>
         <details class="group mb-4 rounded-xl border border-edge">
             <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
@@ -400,38 +473,10 @@
             {#key loaded}
                 <view.default
                     chat={loaded}
+                    openQuickReplies={() => (automation = 'Quick Replies')}
                     onRegexCard={(card) => (regexCard = card)}
                     openAI={() => setPanel('#connections')}
-                    shell={{
-                        choosePersona,
-                        editCharacter: (card) => (editor = card),
-                        refresh: () => revision++,
-                        showChats: () => setPanel('#search'),
-                        async closeDrawer() {
-                            if (!panel) return;
-                            // Wait for Back before a second command can undo the chat navigation as well.
-                            const closed = history.state?.fromHome
-                                ? new Promise<void>((resolve) =>
-                                      window.addEventListener('popstate', () => resolve(), { once: true }),
-                                  )
-                                : undefined;
-                            setPanel('');
-                            await closed;
-                        },
-                        show(next) {
-                            // A script can navigate behind a docked lorebook with unsaved edits.
-                            if (panel === '#lorebooks' && books?.dirty()) {
-                                history.replaceState(
-                                    null,
-                                    '',
-                                    panel + (next ? chatLink(next).slice('#chat'.length) : ''),
-                                );
-                                readLocation();
-                                revision++;
-                            } else changed(next, target);
-                            attempt++;
-                        },
-                    }}
+                    {shell}
                     {target}
                     {connection}
                     {handoff}
@@ -525,20 +570,20 @@
             </Dialog.Content>
         </Dialog.Portal>
     </Dialog.Root>
-{:else if regexOpen && connection.settings}
-    {#await import('./RegexEditor.svelte')}
-        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading scripts…</p>
+{:else if automation && connection.settings}
+    {#await automation === 'Regex' ? import('./RegexEditor.svelte') : import('./QuickReplies.svelte')}
+        <p role="status" class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3">Loading {automation}…</p>
     {:then dialog}
         <dialog.default
             {connection}
             {target}
             session={chat}
             settings={connection.settings}
-            close={() => (regexOpen = false)}
+            close={() => (automation = undefined)}
         />
     {:catch}
-        <button class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3" onclick={() => (regexOpen = false)}>
-            Could not load scripts. Dismiss
+        <button class="fixed bottom-4 left-4 z-30 rounded-lg bg-glass p-3" onclick={() => (automation = undefined)}>
+            Could not load {automation}. Dismiss
         </button>
     {/await}
 {:else if groups !== undefined && actions}

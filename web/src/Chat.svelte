@@ -27,6 +27,8 @@
     import { swipeIndex, syncSwipe } from './swipes.ts';
     import AttachmentPicker from './AttachmentPicker.svelte';
     import AttachmentChips from './AttachmentChips.svelte';
+    import QuickReplyBar from './QuickReplyBar.svelte';
+    import { turnTriggers } from './quick-events.ts';
     import ReplyActions from './ReplyActions.svelte';
     import MessageList from './MessageList.svelte';
 
@@ -39,6 +41,7 @@
         openAI,
         shell,
         onRegexCard,
+        openQuickReplies,
     }: {
         chat: ChatSession;
         target: Target;
@@ -47,6 +50,7 @@
         retry: () => void;
         openAI: () => void;
         shell: import('./command-host.ts').CommandShell;
+        openQuickReplies: () => void;
         onRegexCard?: (card: Character) => void;
     } = $props();
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
@@ -141,7 +145,10 @@
         if (command && (type === 'normal' || type === 'continue' || type === 'impersonate')) {
             paused = false;
             chat.runCommand(connection, shell);
-        } else if (typeof prepared !== 'string') chat.generate(prepared, type, forced);
+        } else if (typeof prepared !== 'string') {
+            if (turnTriggers(connection, chat)) chat.runCommand(connection, shell, { type, forced });
+            else chat.generate(prepared, type, forced);
+        }
     }
 
     const connectionIssue = $derived.by(() => {
@@ -249,7 +256,8 @@
             reasoningVisibility: list.reasoningVisibility,
             reveal: list.reveal,
         };
-        chat.mounted?.();
+        if (chat.mounted) chat.mounted();
+        else void shell.opened(chat);
         return () => {
             chat.view = undefined;
             chat.controller?.abort();
@@ -405,6 +413,15 @@
             </div>
         {/if}
         {#if typeof prepared !== 'string' || chat.controller || commandsOnly}
+            {#if connection.extensionsEnabled}
+                <QuickReplyBar
+                    {connection}
+                    {chat}
+                    {target}
+                    disabled={blocked || connection.stale || !!connection.pending}
+                    execute={(action) => chat.runCommand(connection, shell, action)}
+                />
+            {/if}
             <AttachmentChips bind:files={chat.files} disabled={blocked} />
             {#if imagesOff && chat.files.some((file) => file.type.startsWith('image/'))}
                 <p class="pb-2 text-soft">Image inlining is off. Images will only appear in the chat.</p>
@@ -428,6 +445,7 @@
                         {#snippet trigger(attach)}
                             <ReplyActions
                                 {attach}
+                                openQuickReplies={connection.extensionsEnabled ? openQuickReplies : undefined}
                                 disabled={blocked || typeof prepared === 'string'}
                                 hasDraft={!!chat.draft || !!chat.files.length}
                                 canContinue={

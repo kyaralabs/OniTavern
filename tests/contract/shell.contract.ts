@@ -151,6 +151,8 @@ describe('the default config, on the golden data', () => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
+        if (route === 'POST /api/quick-replies/save') request.json = { name: 'Greetings', version: 2, qrList: [] };
+        if (route === 'POST /api/quick-replies/delete') request.json = { name: 'Greetings' };
         if (route === 'POST /api/presets/save' || route === 'POST /api/presets/delete') {
             const identity = { apiId: 'openai', name: 'Preview' };
             const preset = { ...identity, preset: { temperature: 0.8 } };

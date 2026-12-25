@@ -65,6 +65,7 @@ export function scanLore(
     solo: Solo,
     prompts: ReturnType<typeof injections>,
     getTokenCount: (text: string) => number,
+    activate?: (ids: string[]) => Promise<void>,
 ) {
     return (chat: string[], maxContext: number, isDryRun: boolean, globalScanData: WIGlobalScanData) =>
         activateWorldInfo({
@@ -93,6 +94,11 @@ export function scanLore(
                 }),
             onOverflow: (count) => toast.warning('World Info budget reached after ' + count + ' entries.'),
             onScanDone: () => {},
-            onActivated: () => {},
+            onActivated(entries) {
+                const ids = entries
+                    .map((entry) => fields(entry).automationId)
+                    .filter((id): id is string => typeof id === 'string' && !!id);
+                if (ids.length) return activate?.(ids);
+            },
         });
 }

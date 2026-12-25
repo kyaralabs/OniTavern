@@ -5,6 +5,7 @@ import { api, postChat } from './api.ts';
 import { chatNote, noteSettings } from './authors-note.ts';
 import { readBackup } from './chat-copies.ts';
 import { validTitle } from './chat-files.ts';
+import { createdChat } from './quick-events.ts';
 import { newIntegrity, type ChatRows } from './chat.ts';
 import { getGroup, listGroups, saveGroup, type Group } from './groups.ts';
 
@@ -114,6 +115,7 @@ export async function newGroupChat(id: string, settings: Settings) {
     }
     const header = { chat_metadata: metadata, user_name: 'unused', character_name: 'unused' };
     await saveNew(group, file, [header, ...messages], true);
+    createdChat(metadata.integrity);
     return file;
 }
 

@@ -229,6 +229,8 @@ export const responses = {
     'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,
+    'POST /api/quick-replies/save': ok,
+    'POST /api/quick-replies/delete': ok,
     'POST /api/presets/save': savedName,
     'POST /api/presets/delete': ok,
     'POST /api/presets/restore': z.object({

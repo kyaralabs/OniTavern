@@ -1,0 +1,211 @@
+{
+    "variables": {
+        "turn": "[Bram]:Bram[Cora]:Cora[Vela]:Vela",
+        "sent": "[First watch, report.][Next question][*waits*]",
+        "heard": "[Bram: All clear.][Cora: Lights out.][Vela: Watch complete.]"
+    },
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Bram's next reply in a fictional chat between Bram and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Bram is the harbour master. Loud, fair."
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new group chat. Members: Bram, Cora, Vela]"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Bram: Papers, please."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Here they are. Cora, is the ferry fixed?"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Cora: *nods* Tomorrow, if the wind drops."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: First watch, report."
+                },
+                {
+                    "role": "system",
+                    "content": "[Write the next reply only as Bram.]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Bram only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Cora's next reply in a fictional chat between Cora and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Cora mends nets and listens more than she talks."
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new group chat. Members: Bram, Cora, Vela]"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Bram: Papers, please."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Here they are. Cora, is the ferry fixed?"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Cora: *nods* Tomorrow, if the wind drops."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: First watch, report."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Bram: All clear."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Next question"
+                },
+                {
+                    "role": "system",
+                    "content": "[Write the next reply only as Cora.]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Cora only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new group chat. Members: Bram, Cora, Vela]"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Bram: Papers, please."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Here they are. Cora, is the ferry fixed?"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Cora: *nods* Tomorrow, if the wind drops."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: First watch, report."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Bram: All clear."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Next question"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Cora: Lights out."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: *waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Write the next reply only as Vela.]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}

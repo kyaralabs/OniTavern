@@ -236,61 +236,98 @@ export async function prepareChat(
             draft: string,
             files: readonly File[],
             signal: AbortSignal,
-            save: (kind: 'user' | 'reply') => Promise<void>,
-            update: (draft?: string) => void,
+            save: (kind: 'user' | 'reply', sent?: string) => Promise<void>,
+            update: (draft?: string, index?: number) => void,
             forced?: string,
             options?: CommandGeneration,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
             if (/\{\{bias\s/i.test(input)) throw new Error('Use the current interface for inline bias.');
+            const quick = options?.quick;
             const start =
                 type === 'regenerate' && messages.length && !messages.at(-1)?.is_user
                     ? context
                         ? groupStart(messages)
                         : messages.length - 1
                     : messages.length;
+            // Keep the original reply until replacement output arrives. A script
+            // may append rows in the meantime, so truncating the tail would lose them.
+            const replaced = new Set(messages.slice(start));
+            function commitReplacement() {
+                if (!replaced.size) return;
+                for (let i = messages.length - 1; i >= 0; i--) {
+                    if (replaced.has(messages[i])) messages.splice(i, 1);
+                }
+                replaced.clear();
+            }
             const queue = context ? speakers(context, messages.slice(0, start), type, input, forced) : [first.card];
-            if (!queue.length) {
-                if (!input && !files.length) throw new Error('Choose a group member to reply.');
-                const manual = await load('', signal);
-                const uploads = await uploadAttachments(files, manual.name2, signal);
+            async function sendUser(manual: Solo, text: string, attachments: readonly File[], sent: string) {
+                const uploads = await uploadAttachments(attachments, manual.name2, signal);
                 signal.throwIfAborted();
                 const sender = { ...manual, metadata: structuredClone(metadata) };
-                const { counter, checkMacros } = beginMacros(sender, messages, file, type, {}, draft);
-                const row = userMessage(sender, input, uploads, counter);
+                const { counter, checkMacros } = beginMacros(sender, messages, file, type, {}, sent);
+                const row = userMessage(sender, text, uploads, counter);
                 checkMacros();
                 Object.assign(metadata, sender.metadata);
+                commitReplacement();
                 messages.push(row);
-                await save('user');
-                return;
+                if (context && manual.hasSpeaker) session.displaySpeakers.set(row, manual.card.avatar);
+                await save('user', sent);
+                await quick?.run('executeOnUser', manual.hasSpeaker ? manual.card : undefined);
+                signal.throwIfAborted();
+            }
+            if (!queue.length) {
+                if (!input && !files.length) throw new Error('Choose a group member to reply.');
+                return sendUser(await load('', signal), input, files, input);
             }
 
             const batch = Date.now();
             if (context && type === 'regenerate') type = 'normal';
             for (const [i, card] of queue.entries()) {
                 signal.throwIfAborted();
-                if (context) session.speaker = card.name;
+                let text = i ? '' : input;
+                if (context) {
+                    session.speaker = card.name;
+                    await quick?.run('executeOnGroupMemberDraft', card);
+                    await quick?.run('executeBeforeGeneration', card);
+                    // A previous speaker's triggers can prepare the next message.
+                    // Leave anything the user typed during generation in the composer.
+                    if (type === 'normal' || type === 'continue') text = quick?.takeInput() ?? text;
+                }
                 const solo = card === first.card ? first : await load(card.avatar, signal);
-                await respond(solo, i);
+                await respond(solo, i, text);
+                if (type !== 'impersonate' && messages.at(-1)?.mes !== '...') await quick?.run('executeOnAi', card);
                 // Don't let a provider error or Stop lose an earlier speaker's answer.
                 if (i + 1 < queue.length) await save('reply');
             }
 
-            async function respond(solo: Solo, i: number) {
-                const text = i ? '' : input;
+            async function respond(solo: Solo, i: number, text: string) {
+                const pendingFiles = i ? [] : files;
+                // A user-message script can change variables, injections and even
+                // the history itself. Run it before taking the prompt snapshot.
+                const fallback = type === 'normal' && !pendingFiles.length ? solo.settings.send_if_empty.trim() : '';
+                const sent = quick?.beforeUserPrompt && !!(text || fallback || pendingFiles.length);
+                if (sent) {
+                    await sendUser(solo, text || fallback, pendingFiles, text);
+                    text = '';
+                }
+                const current = quick?.settings() ?? saved;
+                if (quick) solo = await soloChat(solo.card, current, metadata, signal, context, models);
                 // Only the prompt sees a removed reply or a provisional swipe. Keep the saved
                 // message intact until the provider actually returns replacement text.
-                const next = structuredClone(metadata);
-                const history = messages.slice(0, i ? messages.length : start).map((row) => ({ ...row }));
+                const next = quick ? metadata : structuredClone(metadata);
+                const history = (replaced.size ? messages.filter((row) => !replaced.has(row)) : messages).map(
+                    (row) => ({ ...row }),
+                );
                 const last = messages.at(-1);
                 const swipe = type === 'swipe' && last ? syncSwipe(last) : undefined;
                 if (swipe) history[history.length - 1] = { ...swipe, swipe_id: swipe.swipes.length };
 
                 // Fetch lore before binding the shared macro registry. A late response must never
                 // expand macros in a different chat after a switch.
-                const lore = await loadLore(solo, saved, worldNames, signal);
+                const lore = await loadLore(solo, current, worldNames, signal);
                 signal.throwIfAborted();
-                const attachments = await uploadAttachments(i ? [] : files, solo.name2, signal);
+                const attachments = await uploadAttachments(sent ? [] : pendingFiles, solo.name2, signal);
                 const turn = await buildTurn({
                     solo: { ...solo, metadata: next },
                     source: metadata,
@@ -299,23 +336,22 @@ export async function prepareChat(
                     text,
                     lore,
                     type,
-                    draft: text || i ? '' : draft,
+                    draft: text || i || sent ? '' : draft,
                     uploads: attachments,
                     signal,
-                    options,
+                    options: sent ? { ...options, sent: true } : options,
                 });
                 signal.throwIfAborted();
                 if (turn.user) {
                     Object.assign(metadata, next);
-                    if (!i && start < messages.length) messages.length = start;
+                    commitReplacement();
                     messages.push(turn.user);
                     if (context) session.displaySpeakers.set(turn.user, solo.card.avatar);
-                    await save('user');
+                    await save('user', text);
                     signal.throwIfAborted();
                 }
 
-                // The private history now includes any user message that was just saved.
-                const index = type === 'swipe' || type === 'continue' ? history.length - 1 : history.length;
+                let index = history.length - 1;
                 const original = type === 'continue' ? messages[index] : undefined;
                 const previous = string(fields(original?.extra).reasoning);
                 const continuing = !turn.continueText && !!previous && previous !== '\u200B';
@@ -341,8 +377,12 @@ export async function prepareChat(
                     let reasoning = solo.regex.getRegexedString(parsed?.reasoning ?? native, regex_placement.REASONING);
                     if (!parsed && solo.power.trim_spaces !== false) reasoning = reasoning.trim();
                     if (!chunk && (!reasoning || type === 'impersonate')) return;
-                    if (!published && !turn.user) Object.assign(metadata, next);
-                    published = true;
+                    if (!published) {
+                        if (!turn.user) Object.assign(metadata, next);
+                        commitReplacement();
+                        if (type !== 'swipe' && type !== 'continue') index = messages.length;
+                        published = true;
+                    }
                     if (type === 'impersonate') {
                         update(chunk);
                         return;
@@ -380,7 +420,6 @@ export async function prepareChat(
                     const base =
                         original ??
                         (swipe ? { ...swipe, swipe_id: swipe.swipes.length } : { name: solo.name2, is_user: false });
-                    if (index + 1 < messages.length) messages.length = index + 1;
                     const row = syncSwipe({
                         ...base,
                         ...(context && !original ? speakerFields(solo.card) : {}),
@@ -393,7 +432,7 @@ export async function prepareChat(
                     if (finished && alternatives.length) appendAlternatives(row, alternatives, solo, turn);
                     messages[index] = row;
                     if (context) session.displaySpeakers.set(row, solo.card.avatar);
-                    update();
+                    update(undefined, index);
                 }
                 if (streaming) {
                     for await (const frame of result()) {
