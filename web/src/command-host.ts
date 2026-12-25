@@ -40,6 +40,8 @@ export type CommandShell = {
 
 export type CommandView = {
     target: Target;
+    shell: CommandShell;
+    connection: Connection;
     output: CommandOutput;
     displayed: () => string | undefined;
     reasoningVisibility: (start: number, end: number, open?: boolean) => Promise<void>;
@@ -271,5 +273,5 @@ export function attachCommands(
         }
         registerCommand(run.parser.commands, command);
     }
-    return { finish: generation.finish, start: quick.start };
+    return { finish: generation.finish, start: quick.start, summarize: generation.summarize };
 }

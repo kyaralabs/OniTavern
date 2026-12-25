@@ -3,6 +3,7 @@ import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { migrateRegexScripts } from '#shared/regex-commands.js';
 import { newIntegrity } from './chat.ts';
 import { regexEnabled } from './regex-script.ts';
+import { extensionHost } from './extension-host.svelte.ts';
 import { readQuickReplies, type QuickReplySet } from './quick-replies.ts';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
@@ -64,7 +65,9 @@ export class Connection {
     presetName = $derived(this.#original?.preset_settings_openai ?? 'Default');
     bindPreset = $derived(this.#original?.bind_preset_to_connection ?? true);
     worldNames = $state.raw<string[]>([]);
-    extensionsEnabled = $state(false);
+    get extensionsEnabled() {
+        return extensionHost.enabled;
+    }
     quickReplies = $state.raw<QuickReplySet[]>([]);
 
     get settings() {
@@ -214,7 +217,7 @@ export class Connection {
                 const response = await api('POST /api/settings/get', {});
                 const loaded = readSettings(response);
                 this.worldNames = response.world_names;
-                this.extensionsEnabled = response.enable_extensions;
+                extensionHost.enabled = response.enable_extensions;
                 this.quickReplies = readQuickReplies(response.quickReplyPresets);
                 this.library.openai.clear();
                 this.library.reasoning.clear();

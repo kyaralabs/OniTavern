@@ -14,6 +14,7 @@ import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { injections } from './injections.ts';
+import { latestSummary } from './summary.ts';
 import type { QuickEvent } from './quick-events.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { scanLore, type Lore } from './lore.ts';
@@ -62,6 +63,7 @@ export type CommandGeneration = {
     };
     sent?: boolean;
     quietPrompt?: string;
+    skipWIAN?: boolean;
     quietToLoud?: boolean;
     length?: number;
     trim?: boolean;
@@ -138,10 +140,24 @@ type TurnInput = {
     signal: AbortSignal;
     options?: CommandGeneration;
     source?: Solo['metadata'];
+    summary?: string;
 };
 
 export async function prepareTurn(
-    { solo, chat, file, text, lore, type, draft, uploads, signal, options, source: sourceMetadata }: TurnInput,
+    {
+        solo,
+        chat,
+        file,
+        text,
+        lore,
+        type,
+        draft,
+        uploads,
+        signal,
+        options,
+        source: sourceMetadata,
+        summary = latestSummary(chat).value,
+    }: TurnInput,
     inspect?: (identifier: string, role: string, content: string) => void,
 ) {
     const dryRun = !!inspect;
@@ -152,9 +168,17 @@ export async function prepareTurn(
     const prompts = injections(solo, promptChat);
     const scripts = solo.metadata.script_injects ? await import('./script-injections.ts') : undefined;
     signal.throwIfAborted();
-    const binding = beginMacros(solo, promptChat, file, dryRun ? 'edit' : type, prompts.extensionPrompts, draft);
+    const binding = beginMacros(
+        { ...solo, summary },
+        promptChat,
+        file,
+        dryRun ? 'edit' : type,
+        prompts.extensionPrompts,
+        draft,
+    );
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
         binding;
+    prompts.setSummary(summary);
     scripts?.restoreInjections(solo, file, binding, prompts.extensionPrompts, sourceMetadata);
     const { getRegexedString } = regex;
     metadata.tainted = true;
@@ -219,6 +243,7 @@ export async function prepareTurn(
             promptBias,
             isUserPromptBias: source === power.user_prompt_bias,
             quietPrompt,
+            skipWIAN: options?.skipWIAN,
             forceName: type === 'quiet',
         },
         {

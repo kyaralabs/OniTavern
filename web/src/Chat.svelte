@@ -189,8 +189,7 @@
         const { avatar, file } = target;
         const { metadata, messages } = chat;
         if (!metadata) return 'This chat is read-only here.';
-        if (chat.unsupportedMessages)
-            return 'Use the current interface for chats with audio, video, summaries or tool calls.';
+        if (chat.unsupportedMessages) return 'Use the current interface for chats with audio, video or tool calls.';
         if (connection.loading) return 'Loading settings…';
         if (connection.pending) return 'Saving settings…';
         const settings = connection.settings;
@@ -251,6 +250,8 @@
     onMount(() => {
         chat.view = {
             target,
+            shell,
+            connection,
             output: showOutput,
             displayed: list.firstDisplayed,
             reasoningVisibility: list.reasoningVisibility,
@@ -261,6 +262,7 @@
         return () => {
             chat.view = undefined;
             chat.controller?.abort();
+            chat.backgroundSummary?.abort();
         };
     });
 </script>
@@ -362,7 +364,9 @@
                 !!chat.metadata &&
                 !chat.unsupportedMessages,
         )}
-        {#if chat.script}
+        {#if chat.summarizing}
+            <span class="sr-only" role="status">Updating summary…</span>
+        {:else if chat.script}
             <span class="sr-only" role="status">{paused ? 'Script paused' : 'Running script…'}</span>
         {:else if chat.controller || chat.checkingFiles || chat.pending}
             <p class="px-1 pb-1 text-soft" role="status">
@@ -503,7 +507,7 @@
                         }
                     }}
                 ></textarea>
-                {#if chat.script}
+                {#if chat.script && !chat.summarizing}
                     <button
                         type="button"
                         class="drawer-action"

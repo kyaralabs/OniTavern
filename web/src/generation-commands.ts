@@ -15,6 +15,7 @@ import { speakers } from './group-turn.ts';
 import { sendCommandMessage } from './message-commands.ts';
 import { fields, soloChat, string } from './solo.ts';
 import type { GenerationType, CommandGeneration } from './solo-prompt.ts';
+import { summaryCommand } from './summary-command.ts';
 import { swipeIndex } from './swipes.ts';
 
 function stopStrings(value: string) {
@@ -75,6 +76,27 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
             : groupContext?.group.members?.[id];
     }
 
+    async function quietPrompt(options: CommandGeneration, name = '') {
+        const quick = automation();
+        const named = groupContext && name ? await host.findCharacter(name) : undefined;
+        const speaker = named ?? (groupContext ? speakers(groupContext, messages, 'quiet', '')[0] : solo.card);
+        try {
+            if (groupContext) await quick?.run('executeOnGroupMemberDraft', speaker);
+            await quick?.run('executeBeforeGeneration', speaker);
+            const settings = host.promptSettings();
+            const context = await soloChat(speaker, settings, metadata, signal, groupContext, connection.models);
+            const reply = await quietGeneration(context, settings, messages, file, connection.worldNames, signal, {
+                ...options,
+                quick,
+            });
+            host.changed();
+            return reply;
+        } finally {
+            host.generationEnded();
+            if (!signal.aborted) host.resume();
+        }
+    }
+
     async function quiet(kind: 'gen' | 'genraw' | 'sysgen', args: NamedArguments, prompt: string) {
         if (kind !== 'gen' && !prompt) return '';
         const resolve = (key: string) => (args[key] ? String(host.resolveVariable(String(args[key])) || '') : '');
@@ -82,15 +104,16 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         const stop = stopStrings(resolve('stop'));
         let reply: string;
         try {
-            const quick = kind !== 'genraw' ? automation() : undefined;
-            const name = kind === 'gen' ? string(args.name) : '';
-            const named = groupContext && name ? await host.findCharacter(name) : undefined;
-            const speaker = named ?? (groupContext ? speakers(groupContext, messages, 'quiet', '')[0] : solo.card);
-            if (groupContext) await quick?.run('executeOnGroupMemberDraft', speaker);
-            await quick?.run('executeBeforeGeneration', speaker);
-            const settings = host.promptSettings();
-            const context = await soloChat(speaker, settings, metadata, signal, groupContext, connection.models);
             if (kind === 'genraw') {
+                const speaker = groupContext ? speakers(groupContext, messages, 'quiet', '')[0] : solo.card;
+                const context = await soloChat(
+                    speaker,
+                    host.promptSettings(),
+                    metadata,
+                    signal,
+                    groupContext,
+                    connection.models,
+                );
                 return await rawGeneration(context, signal, {
                     prompt,
                     system: resolve('system'),
@@ -100,21 +123,21 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                     stop,
                 });
             }
-            reply = await quietGeneration(context, settings, messages, file, connection.worldNames, signal, {
-                quick,
-                quietPrompt: prompt,
-                quietToLoud: args.as === 'char',
-                length,
-                trim: isTrueBoolean(String(args.trim)),
-                stop,
-            });
-            host.changed();
+            reply = await quietPrompt(
+                {
+                    quietPrompt: prompt,
+                    quietToLoud: args.as === 'char',
+                    length,
+                    trim: isTrueBoolean(String(args.trim)),
+                    stop,
+                },
+                kind === 'gen' ? string(args.name) : '',
+            );
         } catch (error) {
             if (!signal.aborted) toast.error(error instanceof Error ? error.message : 'Could not generate text.');
             return '';
         } finally {
-            if (kind !== 'genraw') host.generationEnded();
-            if (!signal.aborted) host.resume();
+            if (kind === 'genraw' && !signal.aborted) host.resume();
         }
         if (kind === 'gen') return reply;
         const text = host.regex().getRegexedString(reply, regex_placement.SLASH_COMMAND);
@@ -314,7 +337,9 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         };
     }
 
+    const { command, summarize } = summaryCommand(host, chat, connection, quietPrompt);
     const commands: SlashCommand[] = [
+        command,
         ...(['gen', 'genraw', 'sysgen'] as const).map((name): SlashCommand => ({
             name,
             namedArgumentList: [],
@@ -328,5 +353,5 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         request('swipe'),
         { name: 'stop', aliases: ['generate-stop'], namedArgumentList: [], callback: stop },
     ];
-    return { commands, finish, beforeCommand, stop, composer };
+    return { commands, finish, beforeCommand, stop, composer, summarize };
 }

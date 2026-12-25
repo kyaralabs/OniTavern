@@ -12,6 +12,7 @@ import { getCharacter, type Character } from './characters.ts';
 import { fields, string, type Fields } from './fields.ts';
 import type { Group } from './groups.ts';
 import { connectionProblem, resolveProvider } from './providers.ts';
+import { summaryEnabled, summarySettings } from './summary.ts';
 
 export { fields, string, type Fields };
 export type GroupContext = { group: Group; members: Character[] };
@@ -80,6 +81,7 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
         name1: string(saved.username) || 'User',
         disabledExtensions: list(extensions.disabledExtensions),
         note: fields(extensions.note),
+        memory: summaryEnabled(saved) ? summarySettings(saved) : undefined,
         globals: fields(fields(extensions.variables).global),
     };
 }

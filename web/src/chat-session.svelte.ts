@@ -13,6 +13,7 @@ import { chatLink, newIntegrity, ownerName, type ChatRows, type Target } from '.
 import type { PreparedChat } from './generation.ts';
 import type { GenerationType } from './solo-prompt.ts';
 import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
+import { latestSummary, setSummary, summaryDue, summaryEnabled, summarySettings } from './summary.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
 import { fields, string, type Fields } from './fields.ts';
@@ -240,7 +241,6 @@ function unsupported(row: ChatRows[number]) {
         !!extra?.video ||
         !!extra?.audio ||
         (Array.isArray(extra?.media) && messageAttachments(extra).media.some((item) => item.type !== 'image')) ||
-        !!extra?.memory ||
         [extra?.tool_invocations, extra?.swipe_tool_calls].some((value) => Array.isArray(value) && value.length > 0)
     );
 }
@@ -249,6 +249,9 @@ export class ChatSession {
     unsupportedMessages: boolean;
     needsPersona = false;
     controller = $state.raw<AbortController>();
+    backgroundSummary = $state.raw<AbortController>();
+    summarizing = $state(false);
+    private summaryPending = false;
     script = $state.raw<ReturnType<typeof prepareCommands>['controller']>();
     private retryCommandSave?: () => Promise<void>;
     globalConflict = $state(false);
@@ -289,6 +292,8 @@ export class ChatSession {
 
     private track(task: (write: () => Promise<void>) => Promise<void>, owner: () => ChatSession = () => this) {
         if (this.pending || !this.write) return;
+        const length = this.messages.length;
+        const last = this.messages.at(-1)?.mes;
         unsaved.set(this.key, this);
         this.saveError = '';
         this.pending = task(this.write)
@@ -303,7 +308,69 @@ export class ChatSession {
             })
             .finally(() => {
                 owner().pending = undefined;
+                // Check once per complete turn. A retry already sees the new tail,
+                // so remember the change until the writer has acknowledged it.
+                const tail = this.messages.at(-1);
+                if (owner() !== this || this.summarizing || this.error || !tail) return;
+                this.summaryPending ||=
+                    this.messages.length === length
+                        ? tail.mes !== last
+                        : this.messages.length < length || (!tail.is_user && !tail.is_system);
+                if (!this.summaryPending || this.saveError) return;
+                this.summaryPending = false;
+                if (!this.view || this.backgroundSummary || this.unsupportedMessages) return;
+                const { connection } = this.view;
+                const saved = connection.settings;
+                if (
+                    saved &&
+                    summaryEnabled(saved) &&
+                    connection.active &&
+                    !connection.dirty &&
+                    !connection.modelProblem &&
+                    summaryDue(this.messages, summarySettings(saved))
+                )
+                    void this.summarize(true).catch((error: unknown) => {
+                        if (error instanceof Error && error.name !== 'AbortError' && !this.saveError)
+                            toast.error(error.message);
+                    });
             });
+    }
+
+    currentSummary() {
+        const active = latestSummary(this.messages);
+        // On reload the original prompt reader skips the last message, even
+        // in a chat with just a greeting. Keep its saved text editable.
+        if (active.index < 0 && this.messages.length === 1) {
+            const value = string(fields(this.messages[0].extra).memory);
+            if (value) return { index: 0, value, inactive: true };
+        }
+        return { ...active, inactive: false };
+    }
+
+    async saveSummary(
+        value: string | null,
+        index = value === null ? this.currentSummary().index : Math.max(0, this.messages.length - 2),
+    ) {
+        if (!this.write || this.pending || !this.messages[index]) return false;
+        this.track((write) => {
+            setSummary(this.messages, index, value);
+            return write();
+        });
+        await this.pending;
+        return !this.saveError;
+    }
+
+    async summarize(automatic = false) {
+        if (!this.view || this.pending || this.backgroundSummary || this.summarizing)
+            throw new Error('Wait for the current request to finish.');
+        this.summarizing = true;
+        try {
+            this.runCommand(this.view.connection, this.view.shell, { automatic });
+            await this.pending;
+            if (this.saveError || this.error) throw new Error(this.saveError || this.error);
+        } finally {
+            this.summarizing = false;
+        }
     }
 
     retrySave() {
@@ -544,7 +611,11 @@ export class ChatSession {
     view?: CommandView;
     mounted?: () => void;
 
-    runCommand(connection: Connection, shell: CommandShell, callback?: SlashCommandClosure | QuickTask) {
+    runCommand(
+        connection: Connection,
+        shell: CommandShell,
+        callback?: SlashCommandClosure | QuickTask | { automatic: boolean },
+    ) {
         const initial = this.view?.target;
         const settings = connection.settings;
         if (!initial || !this.metadata || !settings || connection.stale || connection.pending || this.saveError) return;
@@ -667,7 +738,8 @@ export class ChatSession {
                     const script = run!.controller;
                     signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
                     try {
-                        if (callback && !('rawText' in callback)) await commands!.start(callback);
+                        if (callback && 'automatic' in callback) await commands!.summarize(callback.automatic);
+                        else if (callback && !('rawText' in callback)) await commands!.start(callback);
                         else {
                             const closure = run!.parse(text);
                             if (callback) closure.scope.parent = callback.scope.parent;
