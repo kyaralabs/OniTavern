@@ -126,6 +126,13 @@ const savedName = z.object({ status: z.literal(200), body: z.object({ name: z.st
 const resultOk = z.object({ status: z.literal(200), body: z.object({ result: z.literal('ok') }) });
 const nanoProviders = z.object({ supportsProviderSelection: z.boolean(), providers: z.array(z.string()) });
 const uploaded = z.object({ status: z.literal(200), body: z.object({ path: z.string().check(z.minLength(1)) }) });
+// Existing indexes can contain numeric strings. Single-collection searches apply
+// the threshold to metadata only, so the two arrays can have different lengths.
+const vectorNumber = z.pipe(z.union([z.number(), z.string()]), z.coerce.number());
+const vectorMatches = z.object({
+    hashes: z.array(z.number()),
+    metadata: z.array(z.object({ hash: vectorNumber, text: z.string(), index: vectorNumber })),
+});
 const backgroundChanged = z.object({ status: z.literal(200), body: z.literal('ok') });
 const backgroundFolder = z.object({ id: z.string(), name: z.string(), thumbnailFile: z.nullable(z.string()) });
 const savedFolder = z.object({ status: z.literal(200), body: backgroundFolder });
@@ -376,6 +383,21 @@ export const responses = {
     'POST /api/chats/save': saved,
     'POST /api/chats/patch': saved,
     'POST /api/files/upload': uploaded,
+    'POST /api/files/delete': ok,
+    'POST /api/vector/list': z.object({ status: z.literal(200), body: z.array(z.number()) }),
+    'POST /api/vector/insert': ok,
+    'POST /api/vector/delete': ok,
+    'POST /api/vector/purge': ok,
+    'POST /api/vector/query': z.object({ status: z.literal(200), body: vectorMatches }),
+    'POST /api/vector/query-multi': z.object({ status: z.literal(200), body: z.record(z.string(), vectorMatches) }),
+    'POST /api/backends/kobold/embed': z.object({
+        status: z.literal(200),
+        body: z.object({
+            model: z.string().check(z.minLength(1)),
+            // The server forwards invalid rows too. Keep their place so callers can reject the batch.
+            embeddings: z.array(z.catch(z.array(z.number()), [])),
+        }),
+    }),
     'POST /api/images/upload': uploaded,
     'POST /api/images/delete': ok,
     'POST /api/backgrounds/all': z.object({

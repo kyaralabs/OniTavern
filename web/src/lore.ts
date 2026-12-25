@@ -38,6 +38,7 @@ export async function loadLore(
     });
     return {
         entries,
+        forced: new Map<string, (typeof entries)[number]>(),
         character,
         // Opening a character gives it an empty tag list even if it has no saved map entry.
         tags: names(fields(saved.tag_map)[card.avatar]),
@@ -74,6 +75,7 @@ export function scanLore(
             isDryRun,
             globalScanData,
             settings: lore.settings,
+            forced: lore.forced,
             getSortedEntries: async () => lore.entries,
             getMetadata: () => solo.metadata,
             getScanContext: () => ({

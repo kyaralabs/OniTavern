@@ -28,6 +28,7 @@ export async function prepareMedia(
                     if (!text) {
                         const response = await uploads.read(file.url);
                         text = await response.text();
+                        file.text = text;
                     }
                     if (text) texts.push(text);
                 } catch {
@@ -46,7 +47,11 @@ export async function prepareMedia(
             const data = prepared[i];
             // The engine expands the first greeting in place.
             if (!data) return i === 0 ? { ...row } : row;
-            const extra = { ...fields(row.extra), media: data.media };
+            const extra = {
+                ...fields(row.extra),
+                media: data.media,
+                ...(data.files.length ? { files: data.files, fileLength: data.prefix.length } : {}),
+            };
             lookup.set(extra, data);
             return { ...row, extra };
         },

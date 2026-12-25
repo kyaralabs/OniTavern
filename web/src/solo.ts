@@ -104,7 +104,6 @@ export async function soloChat(
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
-    const vectors = fields(extensions.vectors);
 
     // Refuse the whole turn before editing the log if the active configuration
     // needs a prompt source or an automatic action we cannot yet run.
@@ -113,9 +112,6 @@ export async function soloChat(
         (power.auto_swipe &&
             (Number(power.auto_swipe_minimum_length) > 0 ||
                 (list(power.auto_swipe_blacklist).length && (power.auto_swipe_blacklist_threshold ?? 2)))) ||
-        vectors.enabled_chats ||
-        vectors.enabled_files ||
-        vectors.enabled_world_info ||
         (settings.function_calling && !disabled.includes('stable-diffusion') && fields(extensions.sd).function_tool) ||
         settings.request_images
     ) {

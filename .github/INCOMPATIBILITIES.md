@@ -105,6 +105,10 @@ When a provider cuts its streamed reply in the middle, the server cuts its answe
 
 The Data Bank skips failed downloads and file conversions and counts only saved files. `POST /api/search/visit` expects a single URL string and stops after 30 seconds, after 16 MiB of decoded content, or when the caller disconnects. For larger or slower pages, save it locally and import the file.
 
+The preview at `/next` uses your saved Vector Storage settings. Changing an option such as `/vector-threshold` leaves an omitted model name unset so older indexes stay in use. To change the provider, rebuild an index or manage files in the Data Bank window, use `/`.
+
+In the preview, `/db`, `/databank` and `/data-bank` list files and show which are disabled. Use `/db-add`, `/db-update` and `/db-delete` to edit the list. The first two treat script input as plain text regardless of the file name. `/db-enable` and `/db-disable` save the change immediately. The same applies to the `/databank-` and `/data-bank-` aliases.
+
 Data Bank edits, moves and `/db-update` keep the original file if the replacement fails and preserve its disabled state on success. If you switch chats or characters during an update, retry it in the original Data Bank. New Data Bank files use unique IDs in their paths to avoid collisions when saving files with the same name. Use the returned URL. Existing paths stay valid.
 
 The Asset Marketplace endpoints `POST /api/assets/get`, `POST /api/assets/character`, `POST /api/assets/download` and `POST /api/assets/delete` are gone. `GET /api/extensions/discover` no longer lists `assets`. Existing files still load at `/assets/*`. Hosts can manage them directly in `data/<user>/assets/`. Loading the app no longer creates the catalogue's category folders.

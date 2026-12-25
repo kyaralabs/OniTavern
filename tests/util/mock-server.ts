@@ -3,6 +3,7 @@ import { text } from 'node:stream/consumers';
 import { tryParse } from '../../src/util.ts';
 
 export interface ChatBody {
+    input?: string[];
     messages?: import('../../src/prompt-converters.ts').Message[];
     model?: string;
     max_tokens?: number;
@@ -132,6 +133,13 @@ export class MockServer {
                             object: 'list',
                             data: [{ id: 'mock-model', object: 'model' }],
                         });
+                    } else if (req.method === 'POST' && req.url === '/v1/embeddings') {
+                        // Two orthogonal directions make retrieval deterministic without a model.
+                        const data = jsonBody?.input?.map((value, index) => ({
+                            index,
+                            embedding: /reef/i.test(value) ? [1, 0] : [0, 1],
+                        }));
+                        MockServer.sendJson(res, 200, { data });
                     } else if (req.method === 'POST' && req.url === '/v1/chat/completions') {
                         if (this.chatHandler) {
                             await this.chatHandler(jsonBody, res, req);

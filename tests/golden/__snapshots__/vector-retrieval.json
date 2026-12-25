@@ -1,0 +1,81 @@
+{
+    "variables": {
+        "names": "[\"Chart.txt\",\"Obsolete.txt\",\"Map.txt\",\"Log.txt\"]",
+        "log": "Reef tides turn at dusk.",
+        "enabled": "true",
+        "found": "The reef marks the passage.\n\n",
+        "prompt": ""
+    },
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Recall: Ivy: I saw the reef once."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela’s charts:\nReef bearing: south by east.\n\nThe reef marks the passage.\n\nReef tides turn at dusk.\n\n"
+                },
+                {
+                    "role": "system",
+                    "content": "[Lore: The compass is broken.\nThe reef shelters a wreck.]"
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: A reef sketch.\n\nRead these."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Where is the reef?"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}

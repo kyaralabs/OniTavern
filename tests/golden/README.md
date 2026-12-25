@@ -34,6 +34,8 @@ A separate test sends a text file and an image together, checks the provider req
 | `preset-legacy-1.9`                    | A SillyTavern 1.9 preset, migrated when it loads                                                                    |
 | `history-trimmed-to-context`           | A context too small for the chat: examples and old messages are dropped                                             |
 
+In `vectors.e2e.ts`, a local mock supplies embeddings to the real index. `vector-retrieval.json` checks the saved script results, all three Data Bank scopes, a disabled file, an attachment excerpt, chat recall and two paths into World Info. `vector-summary.json` checks the summary and chat requests and the messages indexed after the reply.
+
 ## Generation actions and hooks
 
 `generation-actions.json` records a send, swipe and regeneration, then Continue after an edit in both interfaces. A prompt-only regex changes what the provider sees. The saved reply keeps the edited source. Continuing a hidden reply sends no request. At `/next`, hiding the last reply also disables Regenerate. `generation-stop.json` checks the provider disconnect and the partial reply saved on Stop.
