@@ -6,6 +6,13 @@
     import Plus from '@lucide/svelte/icons/plus';
     import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
     import Square from '@lucide/svelte/icons/square';
+    import Pause from '@lucide/svelte/icons/pause';
+    import Play from '@lucide/svelte/icons/play';
+    import { Dialog } from 'bits-ui';
+    import { toast } from 'svelte-sonner';
+    import type { CommandOutput } from './commands.ts';
+    import CommandText from './CommandText.svelte';
+    import { commandMessage } from './markdown.ts';
     import { getAbortSignal, onDestroy } from 'svelte';
     import type { ChatSession } from './chat-session.svelte.ts';
     import { editedGroups, ownerName, type Target } from './chat.ts';
@@ -14,7 +21,7 @@
     import { chatRow } from '../../shared/contracts/responses.ts';
     import type { PreparedChat } from './generation.ts';
     import type { GenerationType } from './solo-prompt.ts';
-    import { swipeIndex } from './swipes.ts';
+    import { swipeIndex, syncSwipe } from './swipes.ts';
     import AttachmentPicker from './AttachmentPicker.svelte';
     import AttachmentChips from './AttachmentChips.svelte';
     import ReplyActions from './ReplyActions.svelte';
@@ -38,6 +45,9 @@
     const parent = $derived(typeof chat.metadata?.main_chat === 'string' ? chat.metadata.main_chat : '');
     let list: MessageList;
     let picker = $state<AttachmentPicker>();
+    let popup = $state.raw<{ text: string; html: boolean; close: () => void }>();
+    let paused = $state(false);
+    const command = $derived(chat.draft.trimStart().startsWith('/'));
     const hasDraft = $derived(!!chat.draft.trim() || !!chat.files.length);
     const imagesOff = $derived((connection.settings?.oai_settings ?? connection.settings)?.media_inlining === false);
     const last = $derived(chatRow.safeParse(chat.visible.at(-1)).data);
@@ -88,11 +98,43 @@
         return count > 1 ? 'Replace the reply and all swipes' : 'Replace the last reply';
     });
 
+    const showOutput: CommandOutput = async (target, text, html) => {
+        if (target === 'toast') {
+            toast.info(CommandText, { componentProps: { text, html } });
+        } else if (target === 'chat') {
+            const row = syncSwipe({
+                name: 'SillyTavern System',
+                force_avatar: 'img/five.png',
+                is_user: false,
+                is_system: true,
+                extra: { swipeable: false, type: 'generic' },
+                mes: commandMessage(text, html),
+                send_date: new Date().toISOString(),
+            });
+            chat.messages.push(row);
+            chat.visible.push(row);
+        } else {
+            const signal = chat.controller!.signal;
+            await new Promise<void>((resolve) => {
+                const close = () => {
+                    signal.removeEventListener('abort', close);
+                    popup = undefined;
+                    resolve();
+                };
+                popup = { text, html, close };
+                signal.addEventListener('abort', close, { once: true });
+            });
+        }
+    };
+
     function generate(prepared: PreparedChat | string, type: GenerationType, forced?: string) {
-        if (blocked || typeof prepared === 'string') return;
+        if (blocked) return;
         connection.checkError = '';
         list.latest();
-        chat.generate(prepared, type, forced);
+        if (command && (type === 'normal' || type === 'continue' || type === 'impersonate')) {
+            paused = false;
+            chat.runCommand(target, connection, showOutput, list.firstDisplayed);
+        } else if (typeof prepared !== 'string') chat.generate(prepared, type, forced);
     }
 
     const connectionIssue = $derived.by(() => {
@@ -247,13 +289,30 @@
     {#if chat.saveError}
         <div class="flex items-center gap-2 pt-2">
             <p role="alert" class="grow wrap-anywhere">{chat.saveError}</p>
-            <button type="button" class="primary shrink-0" onclick={() => chat.retrySave()}>Retry save</button>
+            {#if chat.globalConflict}
+                <button type="button" class="primary shrink-0" onclick={() => chat.keepNewerGlobals()}>
+                    Keep newer values
+                </button>
+            {:else}
+                <button type="button" class="primary shrink-0" onclick={() => chat.retrySave()}>Retry save</button>
+            {/if}
         </div>
     {/if}
     {#await available}
         <p class="flex min-h-11 items-center px-1 text-soft" role="status">Preparing chat…</p>
     {:then prepared}
-        {#if chat.controller || chat.checkingFiles || chat.pending}
+        {const commandsOnly = $derived(
+            typeof prepared === 'string' &&
+                connection.ready &&
+                !connection.loading &&
+                !connection.pending &&
+                !connection.stale &&
+                !!chat.metadata &&
+                !chat.unsupportedMessages,
+        )}
+        {#if chat.script}
+            <span class="sr-only" role="status">{paused ? 'Script paused' : 'Running script…'}</span>
+        {:else if chat.controller || chat.checkingFiles || chat.pending}
             <p class="px-1 pb-1 text-soft" role="status">
                 {chat.speaker
                     ? 'Generating as ' + chat.speaker + '…'
@@ -301,7 +360,7 @@
                 </a>
             </div>
         {/if}
-        {#if typeof prepared !== 'string' || chat.controller}
+        {#if typeof prepared !== 'string' || chat.controller || commandsOnly}
             <AttachmentChips bind:files={chat.files} disabled={blocked} />
             {#if imagesOff && chat.files.some((file) => file.type.startsWith('image/'))}
                 <p class="pb-2 text-soft">Image inlining is off. Images will only appear in the chat.</p>
@@ -314,30 +373,38 @@
                         generate(prepared, continueOnSend ? 'continue' : 'normal');
                 }}
             >
-                <AttachmentPicker
-                    bind:this={picker}
-                    bind:error={chat.error}
-                    bind:files={chat.files}
-                    bind:checking={chat.checkingFiles}
-                    disabled={blocked}
-                >
-                    {#snippet trigger(attach)}
-                        <ReplyActions
-                            {attach}
-                            disabled={blocked || typeof prepared === 'string'}
-                            hasDraft={!!chat.draft || !!chat.files.length}
-                            canContinue={!last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))}
-                            {replace}
-                            members={typeof prepared === 'string' ? undefined : prepared.members}
-                            generate={(type, avatar) => generate(prepared, type, avatar)}
-                        />
-                    {/snippet}
-                </AttachmentPicker>
+                {#if !commandsOnly}
+                    <AttachmentPicker
+                        bind:this={picker}
+                        bind:error={chat.error}
+                        bind:files={chat.files}
+                        bind:checking={chat.checkingFiles}
+                        disabled={blocked}
+                    >
+                        {#snippet trigger(attach)}
+                            <ReplyActions
+                                {attach}
+                                disabled={blocked || typeof prepared === 'string'}
+                                hasDraft={!!chat.draft || !!chat.files.length}
+                                canContinue={
+                                    !last?.is_system && (!!chat.draft.trim() || (!!last && !chat.files.length))
+                                }
+                                {replace}
+                                members={typeof prepared === 'string' ? undefined : prepared.members}
+                                generate={(type, avatar) => generate(prepared, type, avatar)}
+                            />
+                        {/snippet}
+                    </AttachmentPicker>
+                {/if}
                 <textarea
                     readonly={chat.writingDraft}
                     class="max-h-[25dvh] min-h-11 min-w-0 flex-1 resize-none px-2 py-2.5 leading-6 [field-sizing:content] placeholder:text-soft/70 focus-visible:outline-none! sm:min-h-[38px] sm:py-1.75"
-                    aria-label="Message"
-                    placeholder={'Message ' + ownerName(target.avatar, target.group, chat.name) + '…'}
+                    aria-label={commandsOnly ? 'Command' : 'Message'}
+                    placeholder={
+                        commandsOnly
+                            ? 'Type a /command…'
+                            : 'Message ' + ownerName(target.avatar, target.group, chat.name) + '…'
+                    }
                     rows="1"
                     enterkeyhint="send"
                     bind:value={chat.draft}
@@ -374,6 +441,21 @@
                         }
                     }}
                 ></textarea>
+                {#if chat.script}
+                    <button
+                        type="button"
+                        class="drawer-action"
+                        aria-label={paused ? 'Resume script' : 'Pause script'}
+                        title={paused ? 'Resume script' : 'Pause script'}
+                        onclick={() => {
+                            if (paused) chat.script?.continue();
+                            else chat.script?.pause();
+                            paused = !paused;
+                        }}
+                    >
+                        {#if paused}<Play size={16} />{:else}<Pause size={16} />{/if}
+                    </button>
+                {/if}
                 {#if chat.controller}
                     <button
                         class="primary size-11 shrink-0 px-0 sm:size-[38px] sm:min-h-0"
@@ -388,9 +470,9 @@
                     <button
                         class="primary size-11 shrink-0 px-0 disabled:bg-ink/5 disabled:text-soft disabled:opacity-100 sm:size-[38px] sm:min-h-0"
                         type="submit"
-                        aria-label={continueOnSend ? 'Continue' : 'Send'}
-                        title={continueOnSend ? 'Continue' : 'Send'}
-                        disabled={blocked || (!hasDraft && !continueOnSend && !target.group)}
+                        aria-label={command || commandsOnly ? 'Run command' : continueOnSend ? 'Continue' : 'Send'}
+                        title={command || commandsOnly ? 'Run command' : continueOnSend ? 'Continue' : 'Send'}
+                        disabled={blocked || (commandsOnly ? !command : !hasDraft && !continueOnSend && !target.group)}
                     >
                         <SendHorizontal size={21} />
                     </button>
@@ -399,3 +481,27 @@
         {/if}
     {/await}
 </footer>
+
+{#if popup}
+    <Dialog.Root
+        open
+        onOpenChange={(open) => {
+            if (!open) popup?.close();
+        }}
+    >
+        <Dialog.Portal>
+            <Dialog.Overlay class="fixed inset-0 z-10 bg-black/55" />
+            <Dialog.Content
+                class="fixed top-1/2 left-1/2 z-10 max-h-[85dvh] w-[min(30rem,92vw)] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md"
+            >
+                <Dialog.Title class="font-semibold">Variables</Dialog.Title>
+                <div class="my-4 text-sm wrap-anywhere">
+                    <CommandText text={popup.text} html={popup.html} />
+                </div>
+                <div class="flex justify-end">
+                    <Dialog.Close class="primary">Done</Dialog.Close>
+                </div>
+            </Dialog.Content>
+        </Dialog.Portal>
+    </Dialog.Root>
+{/if}

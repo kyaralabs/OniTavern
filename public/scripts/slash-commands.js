@@ -116,11 +116,8 @@ import {
     getCharIndex,
     isFalseBoolean,
     isTrueBoolean,
-    regexFromString,
     showFontAwesomePicker,
     stringToRange,
-    trimToEndSentence,
-    trimToStartSentence,
     waitUntilCondition,
 } from './utils.js';
 import { registerVariableCommands, resolveVariable } from './variables.js';
@@ -136,7 +133,7 @@ import {
 import { AutoComplete, AUTOCOMPLETE_STATE } from './autocomplete/AutoComplete.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
 import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
-import { SlashCommandNamedArgumentAssignment } from '#shared/slash-commands/SlashCommandNamedArgumentAssignment.js';
+import { createPipeCommands } from '#shared/slash-commands/pipes.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
 import {
@@ -144,7 +141,6 @@ import {
     enumIcons,
     commonEnumMatchProviders,
 } from './slash-commands/SlashCommandCommonEnumsProvider.js';
-import { SlashCommandBreakController } from '#shared/slash-commands/SlashCommandBreakController.js';
 import { SlashCommandExecutionError } from '#shared/slash-commands/SlashCommandExecutionError.js';
 import { slashCommandReturnHelper } from './slash-commands/SlashCommandReturnHelper.js';
 import { accountStorage } from './util/AccountStorage.js';
@@ -232,6 +228,17 @@ function setupConnectAPIMap() {
 export function initDefaultSlashCommands() {
     eventSource.on(event_types.CHAT_CHANGED, processChatSlashCommands);
     setupConnectAPIMap();
+    // This page supplies the argument descriptions and autocomplete providers.
+    const pipes = Object.fromEntries(
+        createPipeCommands({
+            t,
+            runQuickReply,
+            Fuse,
+            resolveVariable,
+            metadata: () => chat_metadata,
+            saveMetadata: saveMetadataDebounced,
+        }).map(({ namedArgumentList, ...command }) => [command.name, command]),
+    );
 
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
@@ -2404,8 +2411,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'abort',
-            callback: abortCallback,
+            ...pipes.abort,
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
                     name: 'quiet',
@@ -2425,8 +2431,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'fuzzy',
-            callback: fuzzyCallback,
+            ...pipes.fuzzy,
             returns: t`matching item`,
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -2501,14 +2506,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'pass',
-            callback: (_, arg) => {
-                // We do not support arrays of closures. Arrays of strings will be send as JSON
-                if (Array.isArray(arg) && arg.some((x) => x instanceof SlashCommandClosure))
-                    throw new Error(t`Command /pass does not support multiple closures`);
-                if (Array.isArray(arg)) return JSON.stringify(arg);
-                return arg;
-            },
+            ...pipes.pass,
             returns: t`the provided value`,
             unnamedArgumentList: [
                 new SlashCommandArgument(
@@ -2524,7 +2522,6 @@ export function initDefaultSlashCommands() {
                     true,
                 ),
             ],
-            aliases: ['return'],
             helpString: `
         <div>
             <pre><span class="monospace">/pass (text)</span> – ${t`passes the text to the next command through the pipe.`}</pre>
@@ -2540,9 +2537,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'delay',
-            callback: delayCallback,
-            aliases: ['wait', 'sleep'],
+            ...pipes.delay,
             unnamedArgumentList: [new SlashCommandArgument(t`milliseconds`, [ARGUMENT_TYPE.NUMBER], true)],
             helpString: `
         <div>
@@ -2641,9 +2636,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'run',
-            aliases: ['call', 'exec'],
-            callback: runCallback,
+            ...pipes.run,
             returns: t`result of the executed closure of QR`,
             namedArgumentList: [
                 new SlashCommandNamedArgument(
@@ -2947,8 +2940,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'trimstart',
-            callback: trimStartCallback,
+            ...pipes.trimstart,
             returns: t`trimmed text`,
             unnamedArgumentList: [new SlashCommandArgument(t`text`, [ARGUMENT_TYPE.STRING], true)],
             helpString: `
@@ -2968,8 +2960,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'trimend',
-            callback: trimEndCallback,
+            ...pipes.trimend,
             returns: t`trimmed text`,
             unnamedArgumentList: [new SlashCommandArgument(t`text`, [ARGUMENT_TYPE.STRING], true)],
             helpString: t`Trims the text to the end of the last full sentence.`,
@@ -3331,9 +3322,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'upper',
-            aliases: ['uppercase', 'to-upper'],
-            callback: (_, text) => (typeof text === 'string' ? text.toUpperCase() : ''),
+            ...pipes.upper,
             returns: t`uppercase string`,
             unnamedArgumentList: [new SlashCommandArgument(t`text to affect`, [ARGUMENT_TYPE.STRING], true, false)],
             helpString: t`Converts the provided string to uppercase.`,
@@ -3341,9 +3330,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'lower',
-            aliases: ['lowercase', 'to-lower'],
-            callback: (_, text) => (typeof text === 'string' ? text.toLowerCase() : ''),
+            ...pipes.lower,
             returns: t`lowercase string`,
             unnamedArgumentList: [new SlashCommandArgument(t`text to affect`, [ARGUMENT_TYPE.STRING], true, false)],
             helpString: t`Converts the provided string to lowercase.`,
@@ -3351,10 +3338,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'substr',
-            aliases: ['substring'],
-            callback: (arg, text) =>
-                typeof text === 'string' ? text.slice(...[Number(arg.start), arg.end && Number(arg.end)]) : '',
+            ...pipes.substr,
             returns: t`substring`,
             namedArgumentList: [
                 new SlashCommandNamedArgument('start', t`start index`, [ARGUMENT_TYPE.NUMBER], false, false),
@@ -3427,24 +3411,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'replace',
-            aliases: ['re'],
-            callback: async ({ mode = 'literal', pattern, replacer = '' }, text) => {
-                if (!pattern) {
-                    throw new Error(t`Argument of 'pattern=' cannot be empty`);
-                }
-                text = text.toString();
-                pattern = pattern.toString();
-                replacer = replacer.toString();
-                switch (mode) {
-                    case 'literal':
-                        return text.replaceAll(pattern, replacer);
-                    case 'regex':
-                        return text.replace(regexFromString(pattern), replacer);
-                    default:
-                        throw new Error(t`Invalid '/replace mode=' argument specified!`);
-                }
-            },
+            ...pipes.replace,
             returns: t`replaced text`,
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -3494,17 +3461,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'test',
-            callback: ({ pattern }, text) => {
-                if (!pattern) {
-                    throw new Error(t`Argument of 'pattern=' cannot be empty`);
-                }
-                const re = regexFromString(pattern.toString());
-                if (!re) {
-                    throw new Error(t`The value of 'pattern' argument is not a valid regular expression.`);
-                }
-                return JSON.stringify(re.test(text.toString()));
-            },
+            ...pipes.test,
             returns: 'true | false',
             namedArgumentList: [
                 new SlashCommandNamedArgument('pattern', t`pattern to find`, [ARGUMENT_TYPE.STRING], true, false),
@@ -3529,22 +3486,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'match',
-            callback: ({ pattern }, text) => {
-                if (!pattern) {
-                    throw new Error(t`Argument of 'pattern=' cannot be empty`);
-                }
-                const re = regexFromString(pattern.toString());
-                if (!re) {
-                    throw new Error(t`The value of 'pattern' argument is not a valid regular expression.`);
-                }
-                if (re.flags.includes('g')) {
-                    return JSON.stringify([...text.toString().matchAll(re)]);
-                } else {
-                    const match = text.toString().match(re);
-                    return match ? JSON.stringify(match) : '';
-                }
-            },
+            ...pipes.match,
             returns: t`group array for each match`,
             namedArgumentList: [
                 new SlashCommandNamedArgument('pattern', t`pattern to find`, [ARGUMENT_TYPE.STRING], true, false),
@@ -3857,20 +3799,7 @@ export function initDefaultSlashCommands() {
 
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'reroll-pick',
-            callback: (_, value) => {
-                const currentSeed = chat_metadata.pick_reroll_seed ?? 0;
-                const parsedValue = value ? parseInt(String(value), 10) : NaN;
-
-                if (!isNaN(parsedValue)) {
-                    chat_metadata.pick_reroll_seed = parsedValue;
-                } else {
-                    chat_metadata.pick_reroll_seed = currentSeed + 1;
-                }
-
-                saveMetadataDebounced();
-                return String(chat_metadata.pick_reroll_seed);
-            },
+            ...pipes['reroll-pick'],
             returns: t`The new reroll seed value.`,
             unnamedArgumentList: [
                 SlashCommandArgument.fromProps({
@@ -3914,8 +3843,7 @@ export function initDefaultSlashCommands() {
 
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'array-wrap',
-            aliases: ['list-wrap'],
+            ...pipes['array-wrap'],
             returns: t`unnamed argument value wrapped into an array`,
             helpString: t`Wraps a single unnamed argument into an array if it's not already an array. If the value is an empty string, returns an empty array.`,
             namedArgumentList: [
@@ -3941,58 +3869,11 @@ export function initDefaultSlashCommands() {
                     ],
                 }),
             ],
-            callback: (args, value) => {
-                // Closures are not supported
-                if (value instanceof SlashCommandClosure) {
-                    throw new SlashCommandExecutionError(
-                        t`Closures are not supported as unnamed arguments for /array-wrap. Did you forget to call the closure with parentheses?`,
-                    );
-                }
-
-                // Multiple unnamed arguments are not supported since acceptsMultiple is false, but check just in case
-                if (Array.isArray(value)) {
-                    throw new SlashCommandExecutionError(t`/array-wrap does not support multiple unnamed arguments.`);
-                }
-
-                // Empty string - empty arrays
-                if (value === '') {
-                    return JSON.stringify([]);
-                }
-
-                try {
-                    // If the value is a valid JSON string, parse it
-                    const parsedValue = JSON.parse(value);
-
-                    // Already an array - return as-is
-                    if (Array.isArray(parsedValue)) {
-                        return value;
-                    }
-
-                    // If it's an object, wrap it into an array and stringify
-                    if (typeof parsedValue === 'object' && parsedValue !== null) {
-                        return JSON.stringify([parsedValue]);
-                    }
-
-                    // For primitive values, check if we should take the parsed or original value based on the stringify argument
-                    const isJsonPrimitive =
-                        parsedValue === null || ['string', 'number', 'boolean'].includes(typeof parsedValue);
-                    if (isJsonPrimitive && isFalseBoolean(String(args?.stringify?.toString()))) {
-                        return JSON.stringify([parsedValue]);
-                    }
-
-                    // Wrap the original value (string, number, boolean) into an array, preserving quotes for strings
-                    return JSON.stringify([value]);
-                } catch {
-                    // Not a valid JSON string - wrap the original value
-                    return JSON.stringify([value]);
-                }
-            },
         }),
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'array-unwrap',
-            aliases: ['list-unwrap'],
+            ...pipes['array-unwrap'],
             returns: t`unnamed argument value unwrapped from an array`,
             helpString: t`Unwraps the first element of an array provided as an unnamed argument. If the value is not an array, returns the value as-is. If the array is empty, returns an empty string.`,
             unnamedArgumentList: [
@@ -4009,45 +3890,6 @@ export function initDefaultSlashCommands() {
                     ],
                 }),
             ],
-            callback: (_args, value) => {
-                // Closures are not supported
-                if (value instanceof SlashCommandClosure) {
-                    throw new SlashCommandExecutionError(
-                        t`Closures are not supported as unnamed arguments for /array-unwrap. Did you forget to call the closure with parentheses?`,
-                    );
-                }
-
-                // Multiple unnamed arguments are not supported since acceptsMultiple is false, but check just in case
-                if (Array.isArray(value)) {
-                    throw new SlashCommandExecutionError(t`/array-unwrap does not support multiple unnamed arguments.`);
-                }
-
-                try {
-                    // If the value is a JSON array, get the first element
-                    const parsed = JSON.parse(value);
-
-                    if (Array.isArray(parsed)) {
-                        const unwrappedValue = parsed?.[0] ?? '';
-
-                        // If the first element is null or undefined, return an empty string
-                        if (unwrappedValue === null || unwrappedValue === undefined) {
-                            return '';
-                        }
-
-                        // If the first element is an object, stringify it.
-                        if (typeof unwrappedValue === 'object') {
-                            return JSON.stringify(unwrappedValue);
-                        }
-
-                        // Otherwise, return it as a string.
-                        return String(unwrappedValue);
-                    }
-                    return value;
-                } catch {
-                    // Not a valid JSON - return as-is
-                    return value;
-                }
-            },
         }),
     );
 
@@ -4230,22 +4072,6 @@ function setInputCallback(_, value) {
         .val(value || '')[0]
         .dispatchEvent(new Event('input', { bubbles: true }));
     return value;
-}
-
-function trimStartCallback(_, value) {
-    if (!value) {
-        return '';
-    }
-
-    return trimToStartSentence(value);
-}
-
-function trimEndCallback(_, value) {
-    if (!value) {
-        return '';
-    }
-
-    return trimToEndSentence(value);
 }
 
 function trimTokensCallback(arg, value) {
@@ -4491,41 +4317,7 @@ async function getMessagesCallback(args, value) {
     return messages.filter((m) => m !== null).join('\n\n');
 }
 
-async function runCallback(args, name) {
-    if (!name) {
-        throw new Error(t`No name provided for /run command`);
-    }
-
-    if (name instanceof SlashCommandClosure) {
-        name.breakController = new SlashCommandBreakController();
-        return (await name.execute())?.pipe;
-    }
-
-    /**@type {SlashCommandScope} */
-    const scope = args._scope;
-    if (scope.existsVariable(name)) {
-        const closure = scope.getVariable(name);
-        if (!(closure instanceof SlashCommandClosure)) {
-            throw new Error(t`"${name}" is not callable.`);
-        }
-        closure.scope.parent = scope;
-        closure.breakController = new SlashCommandBreakController();
-        if (args._debugController && !closure.debugController) {
-            closure.debugController = args._debugController;
-        }
-        while (closure.providedArgumentList.pop());
-        closure.argumentList.forEach((arg) => {
-            if (Object.keys(args).includes(arg.name)) {
-                const providedArg = new SlashCommandNamedArgumentAssignment();
-                providedArg.name = arg.name;
-                providedArg.value = args[arg.name];
-                closure.providedArgumentList.push(providedArg);
-            }
-        });
-        const result = await closure.execute();
-        return result.pipe;
-    }
-
+async function runQuickReply(name, args) {
     if (typeof globalThis.executeQuickReplyByName !== 'function') {
         throw new Error(t`Quick Reply extension is not loaded`);
     }
@@ -4541,36 +4333,6 @@ async function runCallback(args, name) {
     } catch (error) {
         throw new Error(t`Error running Quick Reply "${name}": ${error.message}`, { cause: error });
     }
-}
-
-/**
- *
- * @param {import('./slash-commands/SlashCommand.js').NamedArguments} param0
- * @param {string} [reason]
- */
-function abortCallback({ _abortController, quiet }, reason) {
-    if (quiet instanceof SlashCommandClosure)
-        throw new Error(t`argument 'quiet' cannot be a closure for command /abort`);
-    _abortController.abort(
-        (reason ?? '').toString().length == 0 ? t`/abort command executed` : reason,
-        !isFalseBoolean(quiet?.toString() ?? 'true'),
-    );
-    return '';
-}
-
-async function delayCallback(_, amount) {
-    if (!amount) {
-        console.warn('WARN: No amount provided for /delay command');
-        return '';
-    }
-
-    amount = Number(amount);
-    if (isNaN(amount)) {
-        amount = 0;
-    }
-
-    await delay(amount);
-    return '';
 }
 
 async function inputCallback(args, prompt) {
@@ -4614,96 +4376,6 @@ async function inputCallback(args, prompt) {
     }
 
     return String(result || '');
-}
-
-/**
- * Each item in "args.list" is searched within "search_item" using fuzzy search. If any matches it returns the matched "item".
- * @param {FuzzyCommandArgs} args - arguments containing "list" (JSON array) and optionaly "threshold" (float between 0.0 and 1.0)
- * @param {string} searchInValue - the string where items of list are searched
- * @returns {string} - the matched item from the list
- * @typedef {{list: string, threshold: string, mode:string}} FuzzyCommandArgs - arguments for /fuzzy command
- * @example /fuzzy list=["down","left","up","right"] "he looks up" | /echo // should return "up"
- * @link https://www.fusejs.io/
- */
-function fuzzyCallback(args, searchInValue) {
-    if (!searchInValue) {
-        console.warn('WARN: No argument provided for /fuzzy command');
-        return '';
-    }
-
-    if (!args.list) {
-        console.warn('WARN: No list argument provided for /fuzzy command');
-        return '';
-    }
-
-    try {
-        const list = JSON.parse(resolveVariable(args.list));
-        if (!Array.isArray(list)) {
-            console.warn('WARN: Invalid list argument provided for /fuzzy command');
-            return '';
-        }
-
-        const params = {
-            includeScore: true,
-            findAllMatches: true,
-            ignoreLocation: true,
-            threshold: 0.4,
-        };
-        // threshold determines how strict is the match, low threshold value is very strict, at 1 (nearly?) everything matches
-        if ('threshold' in args) {
-            params.threshold = parseFloat(args.threshold);
-            if (isNaN(params.threshold)) {
-                console.warn("WARN: 'threshold' argument must be a float between 0.0 and 1.0 for /fuzzy command");
-                return '';
-            }
-            if (params.threshold < 0) {
-                params.threshold = 0;
-            }
-            if (params.threshold > 1) {
-                params.threshold = 1;
-            }
-        }
-
-        function getFirstMatch() {
-            const fuse = new Fuse([searchInValue], params);
-            // each item in the "list" is searched within "search_item", if any matches it returns the matched "item"
-            for (const searchItem of list) {
-                const result = fuse.search(searchItem);
-                console.debug('/fuzzy: result', result);
-                if (result.length > 0) {
-                    console.info('/fuzzy: first matched', searchItem);
-                    return searchItem;
-                }
-            }
-
-            console.info('/fuzzy: no match');
-            return '';
-        }
-
-        function getBestMatch() {
-            const fuse = new Fuse(list, params);
-            const result = fuse.search(searchInValue);
-            console.debug('/fuzzy: result', result);
-            if (result.length > 0) {
-                console.info('/fuzzy: best matched', result[0].item);
-                return result[0].item;
-            }
-
-            console.info('/fuzzy: no match');
-            return '';
-        }
-
-        switch (String(args.mode).trim().toLowerCase()) {
-            case 'best':
-                return getBestMatch();
-            case 'first':
-            default:
-                return getFirstMatch();
-        }
-    } catch {
-        console.warn('WARN: Invalid list argument provided for /fuzzy command');
-        return '';
-    }
 }
 
 function setEphemeralStopStrings(value) {

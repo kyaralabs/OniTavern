@@ -15,7 +15,8 @@ import type { GenerationType } from './solo-prompt.ts';
 import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
-import { string, type Fields } from './fields.ts';
+import { fields, string, type Fields } from './fields.ts';
+import type { CommandOutput, prepareCommands } from './commands.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.
 const unsaved = new SvelteMap<string, ChatSession>();
@@ -220,6 +221,9 @@ export class ChatSession {
     unsupportedMessages: boolean;
     needsPersona = false;
     controller = $state.raw<AbortController>();
+    script = $state.raw<ReturnType<typeof prepareCommands>['controller']>();
+    private retryCommandSave?: () => Promise<void>;
+    globalConflict = $state(false);
     pending = $state.raw<Promise<void>>();
     saveError = $state('');
     error = $state('');
@@ -258,7 +262,7 @@ export class ChatSession {
             })
             .catch((error: unknown) => {
                 this.saveError = 'Could not save ' + this.file + '. ' + (error instanceof Error ? error.message : '');
-                toast.error(this.saveError);
+                toast.error(this.saveError, { position: 'top-center' });
             })
             .finally(() => {
                 this.pending = undefined;
@@ -266,7 +270,15 @@ export class ChatSession {
     }
 
     retrySave() {
-        this.track((write) => write());
+        this.track((write) => (this.retryCommandSave ? this.retryCommandSave() : write()));
+    }
+
+    keepNewerGlobals() {
+        if (!this.globalConflict || this.pending) return;
+        this.retryCommandSave = undefined;
+        this.globalConflict = false;
+        this.saveError = '';
+        unsaved.delete(this.key);
     }
 
     get world() {
@@ -459,6 +471,71 @@ export class ChatSession {
                 return;
             }
             await write();
+        });
+    }
+
+    runCommand(target: Target, connection: Connection, output: CommandOutput, displayed: () => string | undefined) {
+        const settings = connection.settings;
+        const metadata = this.metadata;
+        if (!metadata || !settings || connection.stale || connection.pending || this.saveError) return;
+        const text = this.draft;
+        this.track(async (write) => {
+            this.error = '';
+            const controller = new AbortController();
+            this.controller = controller;
+            const { signal } = controller;
+            const length = this.messages.length;
+            let run: ReturnType<typeof prepareCommands> | undefined;
+            try {
+                const { prepareCommands, loadCommandChat } = await import('./commands.ts');
+                const solo = await loadCommandChat(target, settings, metadata, connection.models, signal);
+                signal.throwIfAborted();
+                run = prepareCommands(solo, this.messages, this.file, output, displayed);
+                const script = run.controller;
+                this.script = script;
+                signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
+                const result = await run.execute(text);
+                if (result.isAborted && !result.isQuietlyAborted)
+                    toast.warning(result.abortReason || 'Command stopped.');
+                if (this.draft === text) this.draft = '';
+            } catch (error) {
+                if (!signal.aborted) this.error = error instanceof Error ? error.message : 'Could not run command.';
+            } finally {
+                this.script = undefined;
+                this.controller = undefined;
+            }
+            // Keep completed commands, including those before /abort or an execution error.
+            // Retrying a failed save must never execute the script a second time.
+            let changed = run?.writes?.local || this.messages.length !== length;
+            if (run?.writes?.global) {
+                const global = run.globals;
+                const original = fields(fields(settings.extension_settings).variables).global;
+                this.retryCommandSave = async () => {
+                    if (changed) {
+                        await write();
+                        changed = false;
+                    }
+                    // Preserve unrelated preferences saved while the script or retry was waiting.
+                    const current = connection.settings;
+                    const extensions = fields(current?.extension_settings);
+                    const variables = fields(extensions.variables);
+                    if (!current || connection.stale) throw new Error('Reload settings in AI before retrying.');
+                    if (JSON.stringify(variables.global) !== JSON.stringify(original)) {
+                        this.globalConflict = true;
+                        throw new Error(
+                            'Global variables changed elsewhere. Keep the newer values to discard this script’s global changes.',
+                        );
+                    }
+                    const next = {
+                        ...current,
+                        extension_settings: { ...extensions, variables: { ...variables, global } },
+                    };
+                    if (!(await connection.savePreferences(current, next)))
+                        throw new Error('Global variables could not be saved. Check your settings before retrying.');
+                    this.retryCommandSave = undefined;
+                };
+                await this.retryCommandSave();
+            } else if (changed) await write();
         });
     }
 

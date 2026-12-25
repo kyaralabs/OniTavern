@@ -52,6 +52,10 @@
     let followTop = 0;
     let loading = false;
 
+    export function firstDisplayed() {
+        return messages.length ? String(start) : undefined;
+    }
+
     export function latest() {
         atBottom = true;
         log.scrollTop = log.scrollHeight;

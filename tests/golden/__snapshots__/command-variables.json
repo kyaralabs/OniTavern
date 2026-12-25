@@ -1,0 +1,26 @@
+{
+    "pipes": [
+        "6",
+        "done",
+        "9",
+        "7",
+        "13",
+        "Vela: 5",
+        "15",
+        "meen",
+        "[[\"a1\",\"a\",\"1\"],[\"b2\",\"b\",\"2\"]]",
+        "true",
+        "17",
+        "up",
+        "left",
+        "4",
+        "[{\"key\":\"count\",\"value\":5,\"scope\":\"local\"},{\"key\":\"bag\",\"value\":\"[7,true]\",\"scope\":\"local\"},{\"key\":\"total\",\"value\":10,\"scope\":\"global\"}]"
+    ],
+    "local": {
+        "count": 5,
+        "bag": "[7,true]"
+    },
+    "global": {
+        "total": 10
+    }
+}

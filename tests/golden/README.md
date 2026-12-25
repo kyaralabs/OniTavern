@@ -64,7 +64,9 @@ A separate test sends a text file and an image together, checks the provider req
 
 ## Scripting and imported settings
 
-`command-parser.json` records quoted and escaped arguments, repeated names, aliases, pipe injection, nested closures, a parent variable change, a break and the location of a parser error. Until the composer runs scripts, the preview test loads the shared parser with the preview's macro runtime in the same Vite build. The test commands only record arguments and update the enclosing scope.
+`command-parser.json` records quoted and escaped arguments, repeated names, aliases, pipe injection, nested closures, a parent variable change, a break and the location of a parser error. Its test commands only record arguments and update the enclosing scope.
+
+`command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the preview's command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.
 
 `scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 

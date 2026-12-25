@@ -1,3 +1,4 @@
+import { returnCommandValue } from '#shared/slash-commands/returns.js';
 import { DOMPurify, showdown } from '../../lib.js';
 import { sendSystemMessage, system_message_types } from '../../script.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
@@ -106,38 +107,12 @@ export const slashCommandReturnHelper = {
         const actualConverterFunc = shouldHtml && objectToHtmlFunc ? objectToHtmlFunc : objectToStringFunc;
         const stringValue = typeof value !== 'string' ? actualConverterFunc(value) : value;
 
-        switch (type) {
-            case 'popup-html':
-            case 'popup-text':
-            case 'chat-text':
-            case 'chat-html':
-            case 'toast-text':
-            case 'toast-html': {
-                const htmlOrNotHtml = shouldHtml
-                    ? DOMPurify.sanitize(new showdown.Converter().makeHtml(stringValue))
-                    : escapeHtml(stringValue);
-
-                if (type.startsWith('popup'))
-                    await callGenericPopup(htmlOrNotHtml, POPUP_TYPE.TEXT, '', {
-                        allowVerticalScrolling: true,
-                        wide: true,
-                    });
-                if (type.startsWith('chat')) sendSystemMessage(system_message_types.GENERIC, htmlOrNotHtml);
-                if (type.startsWith('toast')) toastr.info(htmlOrNotHtml, null, { escapeHtml: !shouldHtml });
-
-                return '';
-            }
-            case 'pipe':
-                return stringValue ?? '';
-            case 'object':
-                return JSON.stringify(value);
-            case 'console':
-                console.info(value);
-                return '';
-            case 'none':
-                return '';
-            default:
-                throw new Error(`Unknown return type: ${type}`);
-        }
+        return returnCommandValue(type, value, stringValue, async (target, text, html) => {
+            const message = html ? DOMPurify.sanitize(new showdown.Converter().makeHtml(text)) : escapeHtml(text);
+            if (target === 'popup')
+                await callGenericPopup(message, POPUP_TYPE.TEXT, '', { allowVerticalScrolling: true, wide: true });
+            else if (target === 'chat') sendSystemMessage(system_message_types.GENERIC, message);
+            else toastr.info(message, null, { escapeHtml: !html });
+        });
     },
 };

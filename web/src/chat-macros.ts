@@ -9,18 +9,20 @@ import { initRegisterMacros } from '#shared/macros/macro-system.js';
 import { initializeMacroRuntime, inputs, type MacroInputs } from '#shared/macros/runtime.js';
 import { MacroRegistry, MacroCategory } from '#shared/macros/MacroRegistry.js';
 import { createVariables } from '#shared/macros/variables.js';
+import { convertValueType } from '#shared/slash-commands/convertValueType.js';
 import { modelMaximum } from '#shared/model-limits.js';
 import { inject_ids } from '#shared/prompt-constants.js';
 import { tokenCounter } from './token-counter.ts';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote } from './authors-note.ts';
 import { replaceCardText } from './injections.ts';
-import { fields, string, type completionSettings, type Solo } from './solo.ts';
+import { fields, string, type completionSettings, type MacroContext } from './solo.ts';
 import type { GenerationType } from './solo-prompt.ts';
 
 // The registry and parser are shared by the page. Bind only the active chat
 // immediately before running its macros.
-let globals: Solo['globals'];
+let globals: MacroContext['globals'];
+let writes: { local: boolean; global: boolean } | undefined;
 let unavailable: string;
 let promptValues: Record<string, string>;
 let generationStarted: Parameters<MacroInputs['onGenerationStarted']>[0];
@@ -29,27 +31,32 @@ let chatChanged: Parameters<MacroInputs['onChatChanged']>[0];
 const variables = createVariables({
     getChatMetadata: () => inputs.chatMetadata,
     getGlobalVariables: () => globals,
-    saveMetadataDebounced: () => {}, // The writer commits the metadata with the turn.
-    saveSettingsDebounced: () => {
-        unavailable = 'macros that write global variables';
+    saveMetadataDebounced: () => {
+        // A regular turn always commits the metadata. A read-only script needs no write.
+        if (writes) writes.local = true;
     },
-    convertValueType: (value) => value,
+    saveSettingsDebounced: () => {
+        if (writes) writes.global = true;
+        else unavailable = 'macros that write global variables';
+    },
+    convertValueType,
 });
 
 type TestChat = ReturnType<typeof completionSettings> & {
     hasSpeaker: false;
     name2: string;
-    metadata: Solo['metadata'];
+    metadata: MacroContext['metadata'];
     groupContext?: never;
 };
 
 export function beginMacros(
-    solo: Solo | TestChat,
+    solo: MacroContext | TestChat,
     chat: ChatRows,
     file: string,
-    action: 'greeting' | 'edit' | GenerationType,
+    action: 'greeting' | 'edit' | 'script' | GenerationType,
     prompts: ExtensionPrompts = {},
     draft = '',
+    displayed?: () => string | undefined,
 ) {
     const { name1, name2, settings, power, metadata, groupContext } = solo;
     const card = solo.hasSpeaker ? solo.card : undefined;
@@ -154,6 +161,12 @@ export function beginMacros(
               ]
             : [],
         getInput: () => draft,
+        getFirstDisplayedMessageId:
+            displayed ??
+            (() => {
+                unavailable = 'macros that depend on the displayed history';
+                return undefined;
+            }),
         getCurrentChatId: () => file,
         getOutlet: (name: string) => prompts[inject_ids.CUSTOM_WI_OUTLET(name)]?.value,
         getCharacterCardFieldsLazy,
@@ -163,6 +176,7 @@ export function beginMacros(
         getMaxResponseTokens: () => settings.openai_max_tokens,
     };
     globals = structuredClone(solo.globals);
+    writes = action === 'script' ? { local: false, global: false } : undefined;
     unavailable = '';
     const reasoning = fields(power.reasoning);
     promptValues = {
@@ -186,10 +200,6 @@ export function beginMacros(
             parseMesExamples,
             timestampToMoment: (date) => moment(date instanceof Date ? date : chatDate(date)),
             isMobile: () => matchMedia('(max-width: 639px)').matches,
-            getFirstDisplayedMessageId: () => {
-                unavailable = 'macros that depend on the displayed history';
-                return undefined;
-            },
             hasExtension: () => {
                 unavailable = 'extension-dependent macros';
                 return false;
@@ -208,8 +218,11 @@ export function beginMacros(
         }
     }
     if (action === 'greeting') chatChanged();
-    else if (action !== 'edit') generationStarted(action, {}, false);
+    else if (action !== 'edit' && action !== 'script') generationStarted(action, {}, false);
     return {
+        variables,
+        globals,
+        writes,
         counter,
         getInputBudget,
         getChatCompletionModel: model,

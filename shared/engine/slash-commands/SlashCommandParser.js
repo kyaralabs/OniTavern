@@ -441,14 +441,14 @@ export class SlashCommandParser {
         cmd.startUnnamedArgs = this.index - (/\s(\s*)$/s.exec(this.behind)?.[1]?.length ?? 0);
         cmd.endUnnamedArgs = this.index;
         if (this.testUnnamedArgument()) {
-            const rawQuotesArg = cmd?.namedArgumentList?.find((a) => a.name === 'raw');
+            const rawQuotesArg = cmd.namedArgumentList.find((a) => a.name === 'raw');
             const rawQuotes =
-                cmd?.command?.rawQuotes && rawQuotesArg
-                    ? !isFalseBoolean(rawQuotesArg?.value?.toString())
-                    : cmd?.command?.rawQuotes;
+                cmd.command?.rawQuotes && rawQuotesArg
+                    ? !isFalseBoolean(rawQuotesArg.value.toString())
+                    : cmd.command?.rawQuotes;
             cmd.unnamedArgumentList = this.parseUnnamedArgument(
-                cmd.command?.unnamedArgumentList?.length && cmd?.command?.splitUnnamedArgument,
-                cmd?.command?.splitUnnamedArgumentCount,
+                cmd.command?.splitUnnamedArgument,
+                cmd.command?.splitUnnamedArgumentCount,
                 rawQuotes,
             );
             cmd.endUnnamedArgs = this.index;

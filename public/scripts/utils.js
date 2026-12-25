@@ -1,4 +1,4 @@
-import { getStringHash } from '#shared/strings.js';
+import { escapeHtml, getStringHash } from '#shared/strings.js';
 import { moment, DOMPurify, Readability, isProbablyReaderable, lodash } from '../lib.js';
 
 import { getContext } from './extensions.js';
@@ -20,7 +20,17 @@ import { getCurrentLocale, t } from './i18n.js';
 import { importWorldInfo } from './world-info.js';
 
 export { convertValueType } from '#shared/slash-commands/convertValueType.js';
-export { uuidv4, getStringHash, escapeRegex, isTrueBoolean, isFalseBoolean, regexFromString } from '#shared/strings.js';
+export {
+    escapeHtml,
+    uuidv4,
+    getStringHash,
+    escapeRegex,
+    isTrueBoolean,
+    isFalseBoolean,
+    regexFromString,
+    trimToEndSentence,
+    trimToStartSentence,
+} from '#shared/strings.js';
 
 export const shiftUpByOne = (e, i, a) => (a[i] = e + 1);
 export const shiftDownByOne = (e, i, a) => (a[i] = e - 1);
@@ -146,20 +156,6 @@ export function ensurePlainObject(obj) {
     }
 
     return obj;
-}
-
-/**
- * Escapes text for safe HTML rendering.
- * @param {string?} str
- * @returns {string}
- */
-export function escapeHtml(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 }
 
 /**
@@ -775,78 +771,6 @@ export function trimSpaces(input) {
         return input;
     }
     return power_user.trim_spaces ? input.trim() : input;
-}
-
-/**
- * Trims a string to the end of a nearest sentence.
- * @param {string} input The string to trim.
- * @returns {string} The trimmed string.
- * @example
- * trimToEndSentence('Hello, world! I am from'); // 'Hello, world!'
- */
-export function trimToEndSentence(input) {
-    if (!input) {
-        return '';
-    }
-
-    const isEmoji = (x) => /(\p{Emoji_Presentation}|\p{Extended_Pictographic})/gu.test(x);
-    const punctuation = new Set([
-        '.',
-        '!',
-        '?',
-        '*',
-        '"',
-        ')',
-        '}',
-        '`',
-        ']',
-        '$',
-        '。',
-        '！',
-        '？',
-        '”',
-        '）',
-        '】',
-        '’',
-        '」',
-        '_',
-    ]); // extend this as you see fit
-    let last = -1;
-
-    const characters = Array.from(input);
-    for (let i = characters.length - 1; i >= 0; i--) {
-        const char = characters[i];
-        const emoji = isEmoji(char);
-
-        if (punctuation.has(char) || emoji) {
-            if (!emoji && i > 0 && /[\s\n]/.test(characters[i - 1])) {
-                last = i - 1;
-            } else {
-                last = i;
-            }
-            break;
-        }
-    }
-
-    if (last === -1) {
-        return input.trimEnd();
-    }
-
-    return characters
-        .slice(0, last + 1)
-        .join('')
-        .trimEnd();
-}
-
-export function trimToStartSentence(input) {
-    if (!input) {
-        return '';
-    }
-
-    // Skip the first character, so that leading punctuation or a leading line break doesn't count as a sentence
-    const sentenceEnd = /(?:[.!?。！？]+["'*”’」)）\]】]*|\n)\s*/g;
-    sentenceEnd.lastIndex = 1;
-    return sentenceEnd.test(input) ? input.slice(sentenceEnd.lastIndex) : input;
 }
 
 /**

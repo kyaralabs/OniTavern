@@ -16,7 +16,6 @@
  * @property {string} name
  * @property {string[]} [aliases]
  * @property {{name: string, acceptsMultiple?: boolean}[]} namedArgumentList
- * @property {unknown[]} [unnamedArgumentList]
  * @property {boolean} [splitUnnamedArgument]
  * @property {number} [splitUnnamedArgumentCount]
  * @property {boolean} [rawQuotes]
