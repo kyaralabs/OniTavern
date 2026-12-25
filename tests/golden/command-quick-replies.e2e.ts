@@ -1,10 +1,10 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const script = [
     '/qr 0 | /setvar key=index',
@@ -35,34 +35,28 @@ const script = [
     '/run First | /setvar key=finished',
 ].join(' || ');
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`Quick Reply arguments, imports, aliases, context and assignments (${mode})`, async ({
-        page,
-        server,
-        mock,
-    }) => {
-        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-            omitPreviewVariable(settings);
-            Object.assign(settings.extension_settings, {
-                quickReplyV2: { isEnabled: true, config: { setList: [{ set: 'Keep', isVisible: false }] } },
-            });
+test('Quick Reply arguments, imports, aliases, context and assignments', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (settings) => {
+        omitSceneRules(settings);
+        Object.assign(settings.extension_settings, {
+            quickReplyV2: { isEnabled: true, config: { setList: [{ set: 'Keep', isVisible: false }] } },
         });
-        writeFileSync(
-            join(server.userDir, 'QuickReplies', 'Keep.json'),
-            JSON.stringify({
-                version: 2,
-                name: 'Keep',
-                qrList: [
-                    { id: 1, label: 'Signal', message: '/qr-arg sky quiet night | /pass {{arg::sky}} near {{char}}' },
-                    { id: 2, label: 'Library', message: '/let flag {: /pass high :} | /var key=mark {: /pass low :}' },
-                ],
-            }),
-        );
-        await openScriptChat(page, open);
-        await executeScript(page, !open, script);
-        const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata;
-        await expect.poll(() => saved()?.variables).toHaveProperty('finished');
-        const { variables, quickReply } = saved() ?? {};
-        expect(JSON.stringify({ variables, quickReply }, null, 4) + '\n').toMatchSnapshot('command-quick-replies.json');
     });
-}
+    writeFileSync(
+        join(server.userDir, 'QuickReplies', 'Keep.json'),
+        JSON.stringify({
+            version: 2,
+            name: 'Keep',
+            qrList: [
+                { id: 1, label: 'Signal', message: '/qr-arg sky quiet night | /pass {{arg::sky}} near {{char}}' },
+                { id: 2, label: 'Library', message: '/let flag {: /pass high :} | /var key=mark {: /pass low :}' },
+            ],
+        }),
+    );
+    await openChat(page, scriptChat);
+    await executeScript(page, script);
+    const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata;
+    await expect.poll(() => saved()?.variables).toHaveProperty('finished');
+    const { variables, quickReply } = saved() ?? {};
+    expect(JSON.stringify({ variables, quickReply }, null, 4) + '\n').toMatchSnapshot('command-quick-replies.json');
+});

@@ -8,7 +8,6 @@ const inputs = [
     'web/**/*',
     'web/.env*',
     'shared/**/*',
-    'public/scripts/util/ThemeGenerator.js',
     'src/web-build.ts',
     'package.json',
     'package-lock.json',

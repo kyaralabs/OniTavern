@@ -22,5 +22,5 @@ test.for(['missing', 'retained /next'])('show build instructions for a %s build'
     expect(response.status).toBe(503);
     const html = await response.text();
     expect(html).toContain('npm run build:web');
-    expect(html).toContain('href="/old"');
+    expect(html).toContain('restart the server');
 });

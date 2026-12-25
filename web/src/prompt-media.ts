@@ -45,6 +45,8 @@ export async function prepareMedia(
     return {
         normalize(row: ChatRows[number], i: number) {
             const data = prepared[i];
+            // Some media-only rows have no text. Keep the saved row intact.
+            if (typeof row.mes !== 'string') row = { ...row, mes: '' };
             // The engine expands the first greeting in place.
             if (!data) return i === 0 ? { ...row } : row;
             const extra = {

@@ -9,7 +9,7 @@ A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/Si
 > [!NOTE]
 > OniTavern is a work in progress for now. It works today, but expect changes: more legacy features will be removed over time. It is based on SillyTavern 1.19.1 with selected fixes, data formats and provider updates through 1.20.1. Check the incompatibilities below before you switch from SillyTavern.
 >
-> The new interface is now the default at `/` (usually <http://localhost:8000/>). Until the old interface is removed, you can still open it at `/old` for features such as account administration, image generation and voice. Both interfaces use the same chats, characters and settings. Bookmarks to `/next` redirect to the new address.
+> The Svelte interface at `/` (usually <http://localhost:8000/>) replaces the old interface. Existing bookmarks to `/old` and `/next` redirect here. Your files stay in place. Check the [features without a screen](.github/INCOMPATIBILITIES.md#browser-interface) before updating.
 
 ## Requirements
 
@@ -27,7 +27,8 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
 - AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
 - The disabled CometAPI chat source is gone. Old connections stay offline until you choose another source. Saved keys and models are kept.
-- Image Generation at `/old` supports Automatic1111 / Forge, SD.Next, standard ComfyUI, OpenAI, Google, OpenRouter and NanoGPT. Video generation is gone. Saved images and videos still display.
+- The old interface is gone. Account administration, settings snapshots, image generation, voice, expressions, captions, gallery, automatic replies, Data Bank and vector management, the full Quick Reply editor, per-message prompt inspection, command help and autocomplete have no screen for now. The interface is English only. Saved chats, files and settings remain available to the features that use them.
+- Import standalone lorebooks from files. Renaming a character leaves its file and chat folder alone. Crop portraits before importing them. Use the standard sliders and open images directly instead of Mad Lab and hover zoom.
 - Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
 - The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.
 - Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
@@ -36,8 +37,8 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
 - Data Maid (Clean-Up) and lifetime statistics are gone for now. Existing files stay in place. Message timers and token estimates still work.
 - The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.
-- MovingUI and saved panel layouts are gone. Panels and the character sprite use the default layout.
-- The new interface loads saved themes and custom CSS. Some selectors have changed. Open `/?no-css#settings` to edit styles without applying them.
+- MovingUI and saved panel layouts are gone. Use the sidebar or phone menu.
+- The interface loads saved themes and custom CSS. Some selectors have changed. Open `/?no-css#settings` to edit styles without applying them.
 - The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
 - The deprecated `/qrset` slash command is gone.
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.
@@ -49,14 +50,14 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Hosting on Android, including through Termux, is not supported.
 - Standalone web search, speech recognition and several unused utility endpoints are gone. Save your SerpApi, Serper and Tavily keys before upgrading. Chat providers still offer their own web search.
 - The CORS proxy, the Edge and Google Translate TTS providers and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
-- OniTavern no longer runs machine learning models itself: the local models of Character Expressions, Image Captioning and Vector Storage are gone, and so are the System, Kokoro and SpeechT5 voices of text to speech. These features now use an API or a model server you run, such as Ollama or llama.cpp, and start unset on a fresh install.
+- OniTavern no longer runs machine learning models itself: the local models of Character Expressions, Image Captioning and Vector Storage are gone, and so are the System, Kokoro and SpeechT5 voices of text to speech. Saved Vector Storage connections can still use an API or a model server you run.
 - `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.
 
 See [the full list](.github/INCOMPATIBILITIES.md) for every removed slash command, macro, endpoint and setting, and what to use instead.
 
 ## Extensions and server plugins
 
-OniTavern does not support SillyTavern extensions or server plugins, and does not load them. It has no extension installer, and ignores the `plugins` folder and the extension folders of SillyTavern. For built-in features such as Image Generation, TTS and the Vector Storage settings, open `/old`. The new interface uses your saved Vector Storage settings.
+OniTavern does not support SillyTavern extensions or server plugins, and does not load them. It has no extension installer, and ignores the `plugins` folder and the extension folders of SillyTavern. Chat still uses saved Vector Storage settings.
 
 ## SillyTavern resources
 
@@ -75,7 +76,6 @@ AGPL-3.0, the same as SillyTavern. See [LICENSE](LICENSE).
 - [TavernAI](https://github.com/TavernAI/TavernAI-v1) 1.2.8 by Humi: MIT License
 - Portions of CncAnon's TavernAITurbo mod used with permission
 - Visual Novel Mode inspired by the work of PepperTaco (<https://github.com/peppertaco/Tavern/>)
-- Noto Sans font by Google (OFL license)
 - Lexer/Parser by Chevrotain (Apache-2.0 license) <https://github.com/chevrotain/chevrotain>
 - Icon theme by Font Awesome <https://fontawesome.com> (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
 - Default content by @OtisAlejandro (Seraphina character and lorebook) and @kallmeflocc (10K Discord Users Celebratory Background)

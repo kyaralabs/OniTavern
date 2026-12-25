@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SERAPHINA, connectToMock, replyInTurn } from '../journeys/journey-utils.ts';
+import { SERAPHINA, connectToMock, replyInTurn } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('a chat lock survives reload, AI selection and unlocking without changing the global image', async ({

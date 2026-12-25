@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { test, expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
+import { test, expect } from '../util/e2e-fixtures.ts';
 import { MockServer } from '../util/mock-server.ts';
 import { restoreGoldenData } from './golden-utils.ts';
-import { openChat, openGoldenApp, readReplyStreams, sendMessage, waitForGeneration } from './legacy-actions.js';
-import { openGoldenAppWithVite } from './vite-prompts.ts';
-
+import { openChat, scriptChat, sendMessage, waitForReply } from './actions.ts';
+import { probe } from './probe.ts';
 const delta = (value: object, index = 0) => ({ choices: [{ index, delta: value }] });
 const tool = (args: string) => ({
     index: 0,
@@ -77,42 +76,33 @@ const cases = {
     },
 };
 
-// A late save on page close can turn streaming on in the next scenario.
-test.beforeEach(async ({ page }) => ignoreSettingsSaves(page));
+test(`streamed replies piece by piece`, async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url);
+    await openChat(page, scriptChat);
+    const pieces = await probe(page, 'streams', cases);
+    expect(pieces).toMatchSnapshot('stream-pieces.json');
+});
 
-for (const [mode, load] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite })) {
-    test(`streamed replies piece by piece (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url);
-        await load(page);
-        const pieces = await readReplyStreams(page, cases);
-        expect(pieces).toMatchSnapshot('stream-pieces.json');
+test(`a context error before the first piece retries only the request`, async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, (s) => {
+        s.oai_settings.stream_openai = true;
     });
+    await openChat(page, scriptChat);
 
-    test(`a context error before the first piece retries only the request (${mode})`, async ({
-        page,
-        server,
-        mock,
-    }) => {
-        restoreGoldenData(server.dataRoot, mock.url, (s) => {
-            s.oai_settings.stream_openai = true;
-        });
-        await load(page);
-        await openChat(page, { avatar: 'Vela.png', chat: 'Vela - 2025-07-01@09h00m00s' });
-        mock.chatHandler = (_body, res) => {
-            mock.chatHandler = (_body, retry) => {
-                const stream = MockServer.startStream(retry);
-                stream.send('The tide is turning.');
-                stream.end();
-            };
-            res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-            res.end('data: ' + JSON.stringify(error) + '\n\n');
+    mock.chatHandler = (_body, res) => {
+        mock.chatHandler = (_body, retry) => {
+            const stream = MockServer.startStream(retry);
+            stream.send('The tide is turning.');
+            stream.end();
         };
-        await sendMessage(page, 'Which way? {{incvar::visits}}');
-        await expect.poll(() => mock.generations.length).toBe(2);
-        await waitForGeneration(page);
-        const bodies = mock.generations.map((request) => request.body);
-        assert(bodies[0]?.messages && bodies[1]?.messages, 'Expected messages in both requests');
-        expect(bodies[1].messages.length).toBeLessThan(bodies[0].messages.length);
-        expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('stream-retry.json');
-    });
-}
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.end('data: ' + JSON.stringify(error) + '\n\n');
+    };
+    await sendMessage(page, 'Which way? {{incvar::visits}}');
+    await expect.poll(() => mock.generations.length).toBe(2);
+    await waitForReply(page);
+    const bodies = mock.generations.map((request) => request.body);
+    assert(bodies[0]?.messages && bodies[1]?.messages, 'Expected messages in both requests');
+    expect(bodies[1].messages.length).toBeLessThan(bodies[0].messages.length);
+    expect(JSON.stringify(bodies, null, 4) + '\n').toMatchSnapshot('stream-retry.json');
+});

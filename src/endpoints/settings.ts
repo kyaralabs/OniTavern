@@ -5,6 +5,7 @@ import _ from 'lodash';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import bytes from 'bytes';
 
+import { keepVoiceMigration } from './secrets.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 import { getConfigValue, tryParse } from '../util.ts';
 import { backupUserSettings, getSettingsBackupFilePrefix, listSnapshots } from '../settings-snapshots.ts';
@@ -67,7 +68,10 @@ export function saveSettings(user: Visitor, settings: unknown) {
 
 router.post('/save', (c) => {
     try {
-        saveSettings(getUser(c), getBody<'POST /api/settings/save'>(c));
+        const user = getUser(c);
+        const settings = getBody<'POST /api/settings/save'>(c);
+        keepVoiceMigration(user.directories, settings);
+        saveSettings(user, settings);
         return send(c, { result: 'ok' });
     } catch (err) {
         console.error(err);

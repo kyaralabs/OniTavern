@@ -11,7 +11,6 @@ const noInput = [
     'GET /api/extensions/discover',
     'GET /api/users/me',
     'GET /csrf-token',
-    'GET /lib.js',
     'GET /version',
     'POST /api/avatars/get',
     'POST /api/backends/chat-completions/multimodal-models/aimlapi',

@@ -2,11 +2,7 @@ import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
 import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
 import { isTrueBoolean } from '#shared/strings.js';
-import {
-    deriveBackgroundName,
-    extractDominantColor,
-    generateThemePalette,
-} from '../../public/scripts/util/ThemeGenerator.js';
+import { deriveBackgroundName, extractDominantColor, generateThemePalette } from './theme-generator.ts';
 import { applyTheme, themeSnapshot } from './appearance.ts';
 import {
     backgroundImage,

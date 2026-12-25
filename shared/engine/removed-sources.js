@@ -160,8 +160,20 @@ export function migrateCaptionSource(caption, { keepApi }) {
         delete caption.local;
     }
 
+    let changed = false;
+    if (caption.multimodal_api === 'google' || caption.multimodal_api === 'vertexai') {
+        const model = caption.multimodal_model;
+        if (
+            model === 'gemini-3.1-flash-lite-preview' ||
+            model === 'gemini-3.1-flash-image-preview' ||
+            model === 'gemini-3-pro-image-preview'
+        ) {
+            caption.multimodal_model = model.slice(0, -'-preview'.length);
+            changed = true;
+        }
+    }
     if (!Object.hasOwn(caption, 'source')) {
-        return { changed: false, notice: false };
+        return { changed, notice: false };
     }
 
     let notice = false;
@@ -309,4 +321,35 @@ export function removeLogitBias(settings) {
     delete settings.bias_presets;
     delete settings.bias_preset_selected;
     return { changed, notice: Boolean(selected && selected !== 'Default (none)') };
+}
+
+// These upgrades belong to their feature loaders. Don't rewrite idle settings on a chat save.
+/** @param {Record<string, unknown>} expressions */
+export function migrateExpressionSettings(expressions) {
+    const result = migrateExpressionsApi(expressions);
+    const defaults = {
+        llmPrompt:
+            'Ignore previous instructions. Classify the emotion of the last message. Output just one word, e.g. "joy" or "anger". Choose only one of the following labels: {{labels}}',
+        allowMultiple: true,
+        promptType: 'raw',
+    };
+    for (const [key, value] of Object.entries(defaults)) {
+        if (expressions[key] === undefined) {
+            expressions[key] = value;
+            result.changed = true;
+        }
+    }
+    if (expressions.showDefault && expressions.fallback_expression) {
+        expressions.showDefault = false;
+        result.changed = true;
+    }
+    return result;
+}
+
+/** @param {Record<string, unknown>} settings */
+export function restoreImageSeed(settings) {
+    if (Number(settings.original_seed) >= 0) {
+        settings.seed = settings.original_seed;
+        delete settings.original_seed;
+    }
 }

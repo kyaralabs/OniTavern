@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });

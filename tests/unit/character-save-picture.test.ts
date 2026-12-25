@@ -298,7 +298,7 @@ describe('the stored picture of a saved card', () => {
         expect((await api.postJson<{ name: string }>('/api/characters/get', { avatar_url: 'Ghost.png' })).name).toBe(
             'Ghost',
         );
-        const defaultPicture = await decode(fs.readFileSync(path.join(REPO_ROOT, 'public', 'img', 'ai4.png')));
+        const defaultPicture = await decode(fs.readFileSync(path.join(REPO_ROOT, 'static', 'img', 'ai4.png')));
         expect(await decode(fs.readFileSync(path.join(charactersDir, 'Ghost.png')))).toEqual(defaultPicture);
     });
 
@@ -501,7 +501,7 @@ describe('the stored picture of a saved card', () => {
             async (_format, _what, fileType, name, entries) => {
                 const stored = await importArchive(fileType, `Ember-${fileType}-${name}`, entries);
 
-                const defaultPicture = fs.readFileSync(path.join(REPO_ROOT, 'public', 'img', 'ai4.png'));
+                const defaultPicture = fs.readFileSync(path.join(REPO_ROOT, 'static', 'img', 'ai4.png'));
                 expect(readAllButCard(stored)).toEqual(readAllButCard(defaultPicture));
                 expect(JSON.parse(read(stored))).toMatchObject({ name: 'Ember' });
             },

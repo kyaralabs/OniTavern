@@ -1,20 +1,5 @@
 node_modules/
-public/chats/
-public/characters/
-public/User Avatars/
-public/backgrounds/
-public/groups/
-public/group chats/
-public/worlds/
-public/user/
-public/css/bg_load.css
-public/themes/
-public/OpenAI Settings/
-public/TextGen Settings/
-public/instruct/
-public/context/
-public/scripts/extensions/third-party/
-public/stats.json
+/public/
 /uploads/
 *.jsonl
 /config.conf
@@ -26,7 +11,6 @@ public/stats.json
 /docker/data
 /docker/dist
 .DS_Store
-public/settings.json
 /thumbnails
 whitelist.txt
 .vscode/
@@ -35,20 +19,14 @@ whitelist.txt
 secrets.json
 /dist
 /backups/
-public/movingUI/
-public/QuickReplies/
 content.log
 cloudflared.exe
-public/assets/
 access.log
 /vectors/
 /cache/
-public/css/user.css
-public/error/
 /plugins/
 /data
 /default/scaffold
-public/scripts/extensions/third-party
 /certs
 .aider*
 .env

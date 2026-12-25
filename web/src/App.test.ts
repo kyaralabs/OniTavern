@@ -11,7 +11,6 @@ test('Back closes the About sheet and restores focus on a phone', async ({ onTes
 
     const about = page.getByRole('button', { name: 'About' });
     const panel = page.getByRole('dialog', { name: 'About OniTavern' });
-    await expect.element(page.getByRole('link', { name: 'Open old interface' })).toHaveAttribute('href', '/old');
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     await about.click();
     await expect.element(panel).toBeVisible();

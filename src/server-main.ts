@@ -22,7 +22,7 @@ import {
     initUserStorage,
     getCookieSecret,
     getCookieSessionName,
-    ensurePublicDirectoriesExist,
+    ensureUserDirectoriesExist,
     getUserDirectoriesList,
     migrateUserData,
     requireLoginMiddleware,
@@ -36,8 +36,8 @@ import {
     migratePublicOverrides,
 } from './users.ts';
 
-import { appAssets, webAssets } from './app-assets.ts';
-import { buildLibBundle, removeWebpackCache } from './lib-bundle.ts';
+import { removeWebpackCache } from './config-init.ts';
+import { webAssets } from './app-assets.ts';
 import basicAuthMiddleware from './middleware/basicAuth.ts';
 import getWhitelistMiddleware from './middleware/whitelist.ts';
 import accessLoggerMiddleware, { getAccessLogPath, migrateAccessLog } from './middleware/accessLogWriter.ts';
@@ -51,7 +51,6 @@ import { UPLOADS_DIRECTORY } from './constants.ts';
 
 // Routers
 import {
-    type Context,
     type NodeHandler,
     createRouter,
     decodeParam,
@@ -186,21 +185,18 @@ app.use(urlencodedParser);
 // Page and ping queries are ready here. Check bodies after their respective multipart guards.
 app.use(checkRequests(pages));
 
-const publicRoot = path.join(serverDirectory, 'public');
-let assets: ReturnType<typeof appAssets>;
 const web = webAssets(path.join(serverDirectory, 'dist', 'web'));
 
 // Keep bookmarked queries intact. Browsers carry the fragment across the redirect.
-app.on('GET', ['/next', '/next/login', '/next/callback/openrouter'], (c) =>
-    redirect(c, (c.req.path.slice('/next'.length) || '/') + new URL(c.req.url).search),
+app.on('GET', ['/old', '/next', '/index.html'], (c) => redirect(c, '/' + new URL(c.req.url).search));
+app.on('GET', ['/old/login', '/next/login', '/login.html'], (c) => redirect(c, '/login' + new URL(c.req.url).search));
+app.on('GET', ['/old/callback/openrouter', '/next/callback/openrouter'], (c) =>
+    redirect(c, '/callback/openrouter' + new URL(c.req.url).search),
 );
 
-app.on('GET', ['/', '/old'], cacheBuster.middleware, (c) => {
-    const old = c.req.path === '/old';
-    if (shouldRedirectToLogin(c.env.incoming)) {
-        return redirect(c, (old ? '/old/login' : '/login') + new URL(c.req.url).search);
-    }
-    return old ? assets.index(c) : web.index(c);
+app.get('/', cacheBuster.middleware, (c) => {
+    if (shouldRedirectToLogin(c.env.incoming)) return redirect(c, '/login' + new URL(c.req.url).search);
+    return web.index(c);
 });
 
 // Decode before method selection, as a malformed callback used to fail even on POST.
@@ -209,29 +205,19 @@ app.use('/callback/:source?', async function decodeCallback(c, next) {
     c.set('source', decodeParam(encoded));
     await next();
 });
-function callback(c: Context, home: string, source?: string) {
+app.get('/callback/:source?', (c) => {
+    const source = c.get('source');
     const query = new URL(c.req.url).search.slice(1);
     const search = new URLSearchParams();
     if (source) search.set('source', source);
     if (query) search.set('query', query);
-    return redirect(c, home + '?' + search, 307);
-}
-app.get('/callback/:source?', (c) => callback(c, '/', c.get('source')));
-app.get('/old/callback/openrouter', (c) => callback(c, '/old', 'openrouter'));
+    return redirect(c, '/?' + search, 307);
+});
 
-// Host login page
-app.on('GET', ['/login', '/old/login'], loginPageMiddleware, (c) =>
-    c.req.path === '/old/login' ? assets.login(c) : web.index(c),
-);
-
-// Keep unversioned static URLs available, including the bundled libraries.
-app.get('/index.html', (c) => assets.index(c));
-app.get('/login.html', (c) => assets.login(c));
-app.get('/lib.js', (c) => assets.lib(c));
-app.get('/_app/ui/*', (c) => web.asset(c));
-app.get('/_app/*', (c) => assets.asset(c));
+app.get('/login', loginPageMiddleware, web.index);
+app.get('/_app/ui/*', web.asset);
 app.use(userCssMiddleware);
-app.use(nodeMiddleware(serveStatic(publicRoot)));
+app.use(nodeMiddleware(serveStatic(path.join(serverDirectory, 'static'))));
 
 app.on(
     'POST',
@@ -334,7 +320,6 @@ async function preSetupTasks() {
 
     removeWebpackCache(globalThis.DATA_ROOT);
     reportModelCache(globalThis.DATA_ROOT);
-    assets = appAssets(serverDirectory, await buildLibBundle());
 }
 
 /**
@@ -483,7 +468,7 @@ function setDnsResolutionOrder() {
 // User storage module needs to be initialized before starting the server
 initUserStorage(globalThis.DATA_ROOT)
     .then(setDnsResolutionOrder)
-    .then(ensurePublicDirectoriesExist)
+    .then(ensureUserDirectoriesExist)
     .then(migrateUserData)
     .then(migratePublicOverrides)
     .then(verifySecuritySettings)

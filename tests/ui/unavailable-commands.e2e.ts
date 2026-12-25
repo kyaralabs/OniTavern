@@ -1,4 +1,4 @@
-import { connectToMock } from '../journeys/journey-utils.ts';
+import { connectToMock } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('deferred media commands give scripts a visible result through the pipe', async ({ page, server, mock }) => {

@@ -7,7 +7,6 @@ import {
     getMessages,
     manualMessage,
     manualSwipe,
-    messageBias,
     messageIndex,
     messageRole,
     narratorName,
@@ -20,7 +19,7 @@ import { isTrueBoolean } from '#shared/strings.js';
 import type { ChatRows } from './chat.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields, string } from './fields.ts';
-import { userMessage } from './solo-prompt.ts';
+import { biasFor, userMessage } from './solo-prompt.ts';
 import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import { tokenCounter } from './token-counter.ts';
 import { uploadAttachments } from './upload.ts';
@@ -28,11 +27,6 @@ import { uploadAttachments } from './upload.ts';
 type Row = ChatRows[number];
 type Sender = 'send' | 'sendas' | 'sys' | 'comment';
 type SendOptions = NamedArgumentsCapture;
-
-async function biasFor(text: string) {
-    if (!text.includes('{{')) return '';
-    return messageBias((await import('handlebars')).default, text);
-}
 
 export function findPersona({ solo }: CommandHost, name: string) {
     const personas = Object.entries(fields(solo.power.personas)).map(([avatar, value]) => ({

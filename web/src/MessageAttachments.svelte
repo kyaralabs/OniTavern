@@ -54,6 +54,8 @@
                     <span class="hidden text-sm text-soft peer-[[hidden]]:inline">Image unavailable</span>
                 </a>
             {/key}
+        {:else if src && (item.type === 'audio' || item.type === 'video')}
+            <a href={src} download class="text-sm text-accent underline">Download {item.type}</a>
         {:else}
             <span class="text-sm text-soft">Media unavailable</span>
         {/if}

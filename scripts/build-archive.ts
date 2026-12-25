@@ -9,7 +9,7 @@ buildWeb();
 // Only tracked runtime files. A working checkout can also contain local configuration and user data.
 const paths = [
     'default',
-    'public',
+    'static',
     'shared/engine',
     'shared/contracts/character.ts',
     'src',

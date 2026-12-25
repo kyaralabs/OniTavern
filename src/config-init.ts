@@ -168,3 +168,18 @@ export function initConfig(configPath: string) {
     setConfigFilePath(configPath);
     addMissingConfigValues(configPath);
 }
+
+/** Removes the cache that the webpack build of `/lib.js` kept in `<dataRoot>/_webpack`. Nothing uses it any more. */
+export function removeWebpackCache(dataRoot: string) {
+    const cachePath = path.join(dataRoot, '_webpack');
+    try {
+        // lstat, so that a link is removed too, even one whose target is gone.
+        if (!fs.lstatSync(cachePath, { throwIfNoEntry: false })) {
+            return;
+        }
+        fs.rmSync(cachePath, { recursive: true, force: true });
+        console.log(`Removed the old frontend library cache: ${color.green(cachePath)}`);
+    } catch (error) {
+        console.warn(color.yellow(`Could not remove the old frontend library cache at ${cachePath}.`), error);
+    }
+}

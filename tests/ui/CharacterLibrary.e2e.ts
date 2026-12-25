@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { TagData } from '../../shared/contracts/settings.ts';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { test, expect } from '../util/e2e-fixtures.ts';
 
 function addOldTom(userDir: string) {

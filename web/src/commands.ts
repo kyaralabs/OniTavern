@@ -51,12 +51,7 @@ export function commandParser(
     solo: MacroContext,
     file: string,
     output: CommandOutput,
-    {
-        variables,
-        globals,
-        writes,
-        checkMacros,
-    }: Pick<ReturnType<typeof beginMacros>, 'variables' | 'globals' | 'writes' | 'checkMacros'>,
+    { variables, globals, writes }: Pick<ReturnType<typeof beginMacros>, 'variables' | 'globals' | 'writes'>,
     controller = new SlashCommandAbortController(),
 ) {
     const parser = new SlashCommandParser();
@@ -70,9 +65,7 @@ export function commandParser(
     async function execute(text: string, args?: NamedArguments) {
         const closure = parse(text, args);
         closure.scope.parent = args?._scope ?? null;
-        const result = await closure.execute();
-        checkMacros();
-        return result;
+        return closure.execute();
     }
 
     function list(args: NamedArguments) {

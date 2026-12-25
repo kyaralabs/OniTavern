@@ -104,7 +104,7 @@
 <fieldset class="min-w-0 space-y-3 pb-3 disabled:opacity-70" disabled={connection.savingKey}>
     <button class="chat-option text-soft" onclick={close}><ArrowLeft size={16} /> Connection</button>
     <h3 class="font-semibold">{name} {account ? 'service accounts' : 'API keys'}</h3>
-    <p class="text-sm text-soft">Changes take effect immediately on both pages. Adding a {noun} makes it active.</p>
+    <p class="text-sm text-soft">Changes take effect immediately. Adding a {noun} makes it active.</p>
     {#if !connection.keys || !(key in connection.keys)}
         <p role="alert">{error || 'Could not load saved keys. Reload to try again.'}</p>
     {:else}

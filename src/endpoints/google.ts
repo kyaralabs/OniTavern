@@ -2,10 +2,7 @@ import { Buffer } from 'node:buffer';
 import fetch from 'node-fetch';
 import crypto from 'node:crypto';
 
-import {
-    isGeminiDeveloperTts,
-    resolveGoogleTtsModel,
-} from '../../public/scripts/extensions/tts/google-native-models.js';
+import { isGeminiDeveloperTts, resolveGoogleTtsModel } from '../google-native-models.ts';
 import { type Visitor, createRouter, getUser, send, sendJson, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import type { GoogleConnection } from '../schemas/google.ts';

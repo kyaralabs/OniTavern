@@ -20,7 +20,6 @@ FROM packages AS web
 RUN npm ci --include=dev --no-audit --no-fund --loglevel=error
 COPY src/web-build.ts ./src/
 COPY shared ./shared
-COPY public/scripts/util/ThemeGenerator.js ./public/scripts/util/
 COPY web ./web
 RUN npm run build:web
 
@@ -32,7 +31,7 @@ COPY --chown=node:node src ./src
 COPY --chown=node:node shared/engine ./shared/engine
 COPY --chown=node:node shared/contracts/character.ts ./shared/contracts/
 COPY --chown=node:node default ./default
-COPY --chown=node:node public ./public
+COPY --chown=node:node static ./static
 COPY --chown=node:node docker/docker-entrypoint.sh ./
 
 # Create writable directories for non-root runs without mounted volumes.

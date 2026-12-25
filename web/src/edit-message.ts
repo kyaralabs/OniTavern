@@ -1,5 +1,6 @@
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { regex_placement } from '#shared/regex.js';
+import { removeMacros } from '#shared/slash-commands/messages.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { messageAttachments } from './attachments.ts';
 import { uploadAttachments } from './upload.ts';
@@ -8,6 +9,7 @@ import { beginMacros } from './chat-macros.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import { splitReasoning } from './reasoning.ts';
 import { fields, loadSolo, string } from './solo.ts';
+import { biasFor } from './solo-prompt.ts';
 
 export async function editMessage(
     chat: ChatSession,
@@ -33,7 +35,7 @@ export async function editMessage(
         );
     const solo = await loadSolo(member ? member.avatar : avatar, settings, metadata, signal, context);
     signal.throwIfAborted();
-    const { counter, checkMacros } = beginMacros(solo, chat.messages, chat.file, 'edit', {}, chat.draft);
+    const binding = beginMacros(solo, chat.messages, chat.file, 'edit', {}, chat.draft);
     const { getRegexedString } = solo.regex;
     if (text !== mes) {
         const narrator = extra.type === 'narrator';
@@ -46,8 +48,11 @@ export async function editMessage(
             characterOverride: narrator ? undefined : string(row.name),
             isEdit: true,
         });
-        if (/\{\{bias\s/i.test(text)) throw new Error('Use the old interface for inline bias.');
+        const bias = await biasFor(text);
+        signal.throwIfAborted();
+        binding.resume();
         mes = substituteParams(solo.power.trim_spaces === false ? text : text.trim());
+        if (bias) mes = removeMacros(mes);
         const parsed = !previous && !reasoning && splitReasoning(solo.power, mes);
         if (parsed) {
             mes = parsed.content;
@@ -62,6 +67,7 @@ export async function editMessage(
             delete extra.bias;
             metadata.tainted = true;
         }
+        if (bias && (row.is_user || row.is_system || narrator)) extra.bias = substituteParams(bias);
     }
     if (reasoning !== previous) {
         const value = getRegexedString(substituteParams(reasoning), regex_placement.REASONING, { isEdit: true });
@@ -75,9 +81,8 @@ export async function editMessage(
             }
         }
     }
-    checkMacros();
     if (solo.power.message_token_count_enabled)
-        extra.token_count = counter.getTokenCount(string(extra.reasoning) + mes);
+        extra.token_count = binding.counter.getTokenCount(string(extra.reasoning) + mes);
     if (files.length || removed.length) {
         const saved = messageAttachments(extra, solo.power.media_display);
         const { extra: uploaded } = await uploadAttachments(files, solo.name2, signal);

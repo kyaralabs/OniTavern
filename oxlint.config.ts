@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import playwright from 'eslint-plugin-playwright';
 import { defineConfig, type OxlintConfig } from 'oxlint';
 
-// ESLint owns the legacy browser, Svelte components and rune modules.
+// ESLint owns Svelte components and rune modules.
 export const ignoredFiles = [
     'plugins/**',
     'backups/**',
@@ -15,7 +15,7 @@ export const ignoredFiles = [
     '**/*.d.ts',
 ];
 
-export const jsRules = {
+const jsRules = {
     'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
     'no-control-regex': 'off',
     'no-constant-condition': ['error', { checkLoops: false }],
@@ -41,11 +41,11 @@ delete recommended['no-dupe-args'];
 delete recommended['no-octal'];
 
 export default defineConfig({
-    // Start from the same recommended rules as the legacy browser, including no-undef and no-useless-assignment.
+    // Start from ESLint's recommended rules, including no-undef and no-useless-assignment.
     plugins: [],
     categories: { correctness: 'off' },
     options: { reportUnusedDisableDirectives: 'warn', respectEslintDisableDirectives: false },
-    ignorePatterns: [...ignoredFiles, 'public/**', '**/*.svelte', '**/*.svelte.ts'],
+    ignorePatterns: [...ignoredFiles, 'public/**', 'static/**', '**/*.svelte', '**/*.svelte.ts'],
     env: { builtin: true },
     jsPlugins: ['./scripts/dot-notation.js'],
     rules: { ...recommended, ...jsRules, 'legacy/dot-notation': dotNotation },
@@ -136,12 +136,11 @@ export default defineConfig({
             rules: { 'no-restricted-globals': 'off' },
         },
         {
-            files: ['tests/**/*.{js,ts}'],
-            env: { node: true, browser: true, jquery: true },
-            globals: { SillyTavern: 'readonly' },
+            files: ['tests/**/*.ts'],
+            env: { node: true, browser: true },
         },
         {
-            files: ['tests/unit/**/*.{js,ts}', 'tests/contract/**/*.contract.ts', 'web/**/*.test.ts'],
+            files: ['tests/unit/**/*.ts', 'tests/contract/**/*.contract.ts', 'web/**/*.test.ts'],
             plugins: ['vitest'],
             rules: {
                 'vitest/expect-expect': 'error',
@@ -174,7 +173,7 @@ export default defineConfig({
             },
         },
         {
-            files: ['tests/**/*.e2e.{js,ts}'],
+            files: ['tests/**/*.e2e.ts'],
             jsPlugins: ['eslint-plugin-playwright'],
             rules: playwright.configs['flat/recommended'].rules,
         },

@@ -177,7 +177,9 @@
 </button>
 <fieldset class="min-w-0 space-y-3 pb-3 disabled:opacity-70" disabled={busy}>
     {#if !profiles}
-        <p role="alert">Could not read the saved profiles. Check them in the old interface.</p>
+        <p role="alert">
+            Could not read the saved profiles. Set up a connection in AI or restore settings from a backup.
+        </p>
     {:else if editor}
         {const creating = $derived(editor === 'new')}
         <h3 class="font-semibold">{creating ? 'New profile' : 'Edit profile'}</h3>

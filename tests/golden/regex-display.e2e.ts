@@ -1,12 +1,12 @@
+import { probe } from './probe.ts';
+import { openChat, editMessage, sendMessage, waitForReply } from './actions.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import golden from '../fixtures/golden-data/default-user/settings.json' with { type: 'json' };
 import { expect, test } from '../util/e2e-fixtures.ts';
-import expected from './__snapshots__/regex-behavior.json' with { type: 'json' };
 import { restoreGoldenData } from './golden-utils.ts';
-import { editPreviewMessage, openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
 
-test('regex display depth and edits (Svelte)', async ({ page, server, mock }) => {
+test('regex consent, hidden message depth, edits and prompt order', async ({ page, server, mock }) => {
     const global = {
         ...golden.extension_settings.regex[0],
         id: 'global',
@@ -35,7 +35,7 @@ test('regex display depth and edits (Svelte)', async ({ page, server, mock }) =>
             preset_allowed_regex: { openai: ['Golden Preset'] },
         });
     });
-    // Supply the same approved scripts as prepareRegexScripts without changing
+    // Supply the same approved scripts as the manual command without changing
     // the character file shared by the following golden scenarios.
     const file = path.join(server.userDir, 'OpenAI Settings', 'Golden Preset.json');
     const preset = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -55,12 +55,21 @@ test('regex display depth and edits (Svelte)', async ({ page, server, mock }) =>
         await route.fulfill({ response, json: card });
     });
 
-    await openPreviewChat(page, 'Mira - 2025-06-01@18h30m00s', 'Golden Preset');
+    await openChat(page, 'Mira - 2025-06-01@18h30m00s', 'Golden Preset');
     const rows = page.getByRole('article');
-    for (const [i, text] of expected.displayed.entries())
-        await expect(rows.nth(5 + i).locator('.message-text')).toHaveText(text);
-    await editPreviewMessage(rows.nth(7), 'Keep the lantern lit.');
-    await expect(rows.nth(7).locator('.message-text')).toHaveText(expected.edited);
-    await sendPreviewMessage(page, 'Where is the lantern?');
-    await expect.poll(() => mock.generations.map((r) => r.body)).toEqual(expected.requests);
+    const message = (index: number) => rows.nth(index).locator('.message-text');
+    // Message 6 is hidden. It and message 5 both have one visible message after them.
+    // The page displays the saved text while loading the regex scripts.
+    for (const index of [5, 6]) await expect(message(index)).toContainText('(depth one)');
+    const displayed = await Promise.all([5, 6, 7].map((index) => message(index).innerText()));
+    const { scripts, manual } = await probe(page, 'regexScripts');
+    await editMessage(rows.nth(7), 'Keep the lantern lit.');
+    await expect(message(7)).toContainText('Keep the lantern');
+    const edited = await message(7).innerText();
+    await sendMessage(page, 'Where is the lantern?');
+    await expect.poll(() => mock.generations.length).toBe(1);
+    await waitForReply(page);
+    const requests = mock.generations.map((request) => request.body);
+    const result = { displayed, scripts, manual, edited, requests };
+    expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('regex-behavior.json');
 });

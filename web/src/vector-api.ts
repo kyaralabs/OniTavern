@@ -21,7 +21,7 @@ export function vectorApi(saved: Settings, signal?: AbortSignal) {
     let keys: Reply<'POST /api/secrets/read'> | undefined;
 
     async function options(items: string[] = []): Promise<VectorOptions> {
-        if (!source) throw new Error('Choose a vector source in the old interface.');
+        if (!source) throw new Error('No vector source is configured.');
         if (['llamacpp', 'vllm', 'ollama', 'koboldcpp'].includes(source)) {
             if (!server) throw new Error('Vector Storage needs a server URL.');
             if (source === 'koboldcpp') {

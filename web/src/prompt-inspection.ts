@@ -37,7 +37,7 @@ export async function inspectPrompt(
     const solo = await loadSolo(speaker, saved, structuredClone(metadata), signal, context, models);
     const lore = await loadLore(solo, saved, worldNames, signal);
     const rows: PromptInspection['messages'] = Object.create(null);
-    const { promptManager, checkMacros } = await prepareTurn(
+    const { promptManager } = await prepareTurn(
         {
             solo,
             chat: structuredClone(messages),
@@ -54,7 +54,6 @@ export async function inspectPrompt(
             rows[id] = [{ role, content }];
         },
     );
-    checkMacros();
     promptManager.messages?.getCollection().forEach((section) => {
         if (!section.identifier) return;
         const parts = 'flatten' in section ? section.flatten() : [section];

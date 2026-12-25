@@ -38,8 +38,8 @@ export type GoldenSettings = Pick<
     };
 };
 
-// The original prompt preview can run in the background and write a variable of its own.
-export function omitPreviewVariable(settings: GoldenSettings) {
+// The scene rules prompt writes a variable of its own. Exclude it when checking script results.
+export function omitSceneRules(settings: GoldenSettings) {
     settings.oai_settings.prompts = settings.oai_settings.prompts.filter((p) => p.identifier !== 'golden-scene-rules');
 }
 

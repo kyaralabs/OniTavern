@@ -25,7 +25,8 @@ async function fromLink(url: string, signal: AbortSignal) {
         signal.throwIfAborted();
         throw new Error('Could not download the card. Check the link or ID and the hosts allowed by your server.');
     });
-    if (result.type !== 'character') throw new Error('This is a lorebook. Import it in the old interface.');
+    if (result.type !== 'character')
+        throw new Error('This is a lorebook. Download the file and choose Import in Lorebooks.');
     return result.file;
 }
 

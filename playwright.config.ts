@@ -10,7 +10,7 @@ import type { TestOptions } from './tests/util/e2e-fixtures.ts';
 export default defineConfig<TestOptions>({
     globalSetup: './src/web-build.ts',
     testDir: 'tests',
-    testMatch: '*.e2e.{js,ts}',
+    testMatch: '*.e2e.ts',
     outputDir: 'tests/.cache/test-results',
     use: {
         video: process.env.CI ? 'off' : 'retain-on-failure',
@@ -31,16 +31,9 @@ export default defineConfig<TestOptions>({
     snapshotPathTemplate: '{testDir}/{testFileDir}/__snapshots__/{arg}{ext}',
     projects: [
         {
-            // Unit tests of browser modules, run in a loaded app: one page per worker, see tests/in-page/README.md.
-            name: 'in-page',
-            testDir: 'tests/in-page',
-            // A trace snapshots the whole app at each page.evaluate: it would make these tests 30 times slower.
-            use: { restoreBetweenTests: false, trace: 'off' },
-        },
-        {
             // What the user does and sees in the app, on the data of a new install.
             name: 'app',
-            testMatch: ['ui/*.e2e.{js,ts}', 'journeys/*.e2e.{js,ts}'],
+            testDir: 'tests/ui',
         },
         {
             // Prompt snapshots, on the golden user data. See tests/golden/README.md.

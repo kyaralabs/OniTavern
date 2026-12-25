@@ -37,11 +37,9 @@
     const unavailable = $derived(
         !chat.messages.length
             ? 'Add a message before writing or generating a summary.'
-            : chat.unsupportedMessages
-              ? 'Use the old interface to summarize this chat.'
-              : !connection.active || connection.dirty || connection.modelProblem
-                ? 'Check your connection in AI before generating a summary.'
-                : '',
+            : !connection.active || connection.dirty || connection.modelProblem
+              ? 'Check your connection in AI before generating a summary.'
+              : '',
     );
     const field = 'field text-base sm:text-sm';
     const id = $props.id();

@@ -8,6 +8,7 @@ import type { UserDirectoryList } from '../users.ts';
 import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
 import { getBody } from '../request-body.ts';
 import { color, getConfigValue } from '../util.ts';
+import { readJsonFile, replaceJsonFile } from '../json-files.ts';
 import { SETTINGS_FILE } from '../constants.ts';
 
 export const SECRETS_FILE = 'secrets.json';
@@ -123,7 +124,10 @@ type LegacySettings = {
     main_api?: string;
     api_use_mancer_webui?: boolean;
     textgenerationwebui_settings?: { type?: string };
-    extension_settings?: { connectionManager?: { profiles?: ConnectionProfile[] } };
+    extension_settings?: {
+        connectionManager?: { profiles?: ConnectionProfile[] };
+        tts?: { ElevenLabs?: { multilingual?: boolean; model?: string; apiKey?: string } };
+    };
 };
 
 export const allowKeysExposure = getConfigValue('allowKeysExposure', false, 'boolean');
@@ -414,12 +418,8 @@ class SecretManager {
      */
     private copyTextCompletionKeysToCustom(secrets: SecretKeys): { copiedKeys: string[]; usesTextCompletion: boolean } {
         const settingsPath = path.join(this.directories.root, SETTINGS_FILE);
-        let settings: LegacySettings;
-        try {
-            settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        } catch {
-            return { copiedKeys: [], usesTextCompletion: false };
-        }
+        const settings = readLegacySettings(settingsPath);
+        if (!settings) return { copiedKeys: [], usesTextCompletion: false };
 
         const customKeys = Array.isArray(secrets[SECRET_KEYS.CUSTOM]) ? secrets[SECRET_KEYS.CUSTOM] : [];
         const copiedKeys = new Set<string>();
@@ -496,6 +496,69 @@ class SecretManager {
 
         return { copiedKeys: [...copiedKeys], usesTextCompletion };
     }
+}
+
+function readLegacySettings(file: string) {
+    try {
+        return readJsonFile(file) as LegacySettings | undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function voiceModel(multilingual: boolean) {
+    return multilingual ? 'eleven_multilingual_v1' : 'eleven_monolingual_v1';
+}
+
+// A tab open before the first speech request can still hold the old fields.
+// Reconcile only an upgrade already on disk. A different key must survive.
+export function keepVoiceMigration(directories: SecretDirectories, settings: LegacySettings) {
+    const draft = settings?.extension_settings?.tts?.ElevenLabs;
+    if (!draft || (draft.apiKey === undefined && draft.multilingual === undefined)) return;
+    const saved = readLegacySettings(path.join(directories.root, SETTINGS_FILE))?.extension_settings?.tts?.ElevenLabs;
+    if (!saved) return;
+    if (draft.apiKey && saved.apiKey === undefined) {
+        if (draft.apiKey === readSecret(directories, SECRET_KEYS.ELEVENLABS)) delete draft.apiKey;
+    }
+    if (
+        draft.multilingual !== undefined &&
+        saved.multilingual === undefined &&
+        saved.model === voiceModel(draft.multilingual)
+    ) {
+        draft.model = saved.model;
+        delete draft.multilingual;
+    }
+}
+
+// Older versions kept the ElevenLabs key in the provider options. Migrate
+// only when speech is used, never at startup or while opening a chat.
+export function elevenLabsKey(directories: SecretDirectories) {
+    const manager = new SecretManager(directories);
+    const key = SECRET_KEYS.ELEVENLABS;
+    let active = manager.readSecret(key);
+    const file = path.join(directories.root, SETTINGS_FILE);
+    const settings = readLegacySettings(file);
+    const voice = settings?.extension_settings?.tts?.ElevenLabs;
+    if (!voice) return active;
+
+    let changed = false;
+    if (typeof voice.apiKey === 'string' && voice.apiKey) {
+        if (!active) {
+            manager.writeSecret(key, voice.apiKey);
+            active = manager.readSecret(key);
+        }
+        if (voice.apiKey === active) {
+            delete voice.apiKey;
+            changed = true;
+        }
+    }
+    if (voice.multilingual !== undefined) {
+        voice.model = voiceModel(voice.multilingual);
+        delete voice.multilingual;
+        changed = true;
+    }
+    if (changed) replaceJsonFile(file, settings);
+    return active;
 }
 
 /** Reads a secret from the secrets file */

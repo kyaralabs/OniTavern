@@ -3,15 +3,15 @@
     "compilerOptions": {
         "module": "ESNext",
         "moduleResolution": "Bundler",
-        "baseUrl": ".",
-        // Code run in the page imports the app's modules by their URL.
-        "paths": {
-            "/*": ["../public/*"]
-        },
-        "types": ["node"],
-        // The current page's JavaScript tests have their own project.
-        "checkJs": false
+        "types": ["node"]
     },
-    "include": ["**/*.ts", "../playwright.config.ts", "../vitest.config.ts", "../vitest.contract.config.ts"],
+    "include": [
+        "**/*.ts",
+        "../index.d.ts",
+        "../web/src/**/*.d.ts",
+        "../playwright.config.ts",
+        "../vitest.config.ts",
+        "../vitest.contract.config.ts"
+    ],
     "exclude": [".cache/**"]
 }

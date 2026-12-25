@@ -18,13 +18,7 @@ import { sync as writeFileAtomicSync } from 'write-file-atomic';
 import sanitize from 'sanitize-filename';
 import ipMatching from 'ip-matching';
 
-import {
-    USER_DIRECTORY_TEMPLATE,
-    DEFAULT_USER,
-    PUBLIC_DIRECTORIES,
-    SETTINGS_FILE,
-    UPLOADS_DIRECTORY,
-} from './constants.ts';
+import { USER_DIRECTORY_TEMPLATE, DEFAULT_USER, SETTINGS_FILE, UPLOADS_DIRECTORY } from './constants.ts';
 import {
     getConfigValue,
     color,
@@ -94,12 +88,8 @@ export type UserViewModel = Pick<User, 'handle' | 'name' | 'created'> &
 export type UserDirectoryList = Record<keyof typeof USER_DIRECTORY_TEMPLATE, string>;
 
 /** Ensures that the content directories exist. */
-export async function ensurePublicDirectoriesExist(): Promise<UserDirectoryList[]> {
-    for (const dir of Object.values(PUBLIC_DIRECTORIES)) {
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-        }
-    }
+export async function ensureUserDirectoriesExist(): Promise<UserDirectoryList[]> {
+    fs.mkdirSync('backups', { recursive: true });
 
     const directoriesList = await getUserDirectoriesList();
     for (const userDirectories of directoriesList) {
@@ -224,7 +214,7 @@ export async function migrateUserData() {
     console.log(color.magenta('Preparing to migrate user data...'));
     console.log(`Migrating public data to the ${globalThis.DATA_ROOT} directory.`);
     console.log('This process may take a while depending on the amount of data to move.');
-    console.log(`Backups will be placed in the ${PUBLIC_DIRECTORIES.backups} directory.`);
+    console.log(`Backups will be placed in the backups directory.`);
     console.log(`The process will start in ${TIMEOUT} seconds. Press Ctrl+C to cancel.`);
 
     for (let i = TIMEOUT; i > 0; i--) {
@@ -327,7 +317,7 @@ export async function migrateUserData() {
     ];
 
     const currentDate = new Date().toISOString().split('T')[0];
-    const backupDirectory = path.join(process.cwd(), PUBLIC_DIRECTORIES.backups, '_migration', currentDate);
+    const backupDirectory = path.join(process.cwd(), 'backups', '_migration', currentDate);
 
     if (!fs.existsSync(backupDirectory)) {
         fs.mkdirSync(backupDirectory, { recursive: true });
@@ -819,8 +809,8 @@ export async function setUserDataMiddleware(c: Context, next: Next) {
         directories,
     };
 
-    // Both interfaces extend the session on a page load, never on HEAD or an asset request.
-    if (request.method === 'GET' && (c.req.path === '/' || c.req.path === '/old')) {
+    // Extend the session on a page load, never on HEAD or an asset request.
+    if (request.method === 'GET' && c.req.path === '/') {
         request.session.touch = Date.now();
     }
 
@@ -837,7 +827,7 @@ export async function loginPageMiddleware(c: Context, next: Next) {
     function home() {
         const url = new URL(c.req.url);
         if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
-        return redirect(c, (c.req.path === '/old/login' ? '/old' : '/') + url.search);
+        return redirect(c, '/' + url.search);
     }
 
     if (!ENABLE_ACCOUNTS) {

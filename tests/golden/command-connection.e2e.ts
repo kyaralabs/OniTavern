@@ -1,9 +1,9 @@
+import { openChat, executeScript, scriptChat } from './actions.ts';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats } from '../journeys/journey-utils.ts';
+import { readChats } from '../util/chat-steps.ts';
 import { test, expect } from '../util/e2e-fixtures.ts';
 import { MockServer } from '../util/mock-server.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
-import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';
 
 const script = [
     '/api | /setvar key=source',
@@ -25,19 +25,17 @@ const script = [
     '/model | /setvar key=restored',
 ].join(' || ');
 
-for (const [mode, open] of Object.entries(scriptHosts)) {
-    test(`connection commands and an independent profile stream (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
-        await openScriptChat(page, open);
-        mock.chatHandler = (_, res) => {
-            const stream = MockServer.startStream(res);
-            stream.send('East.');
-            stream.end();
-        };
-        await executeScript(page, !open, script);
-        const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata?.variables;
-        await expect.poll(saved).toHaveProperty('restored');
-        const result = { variables: saved(), requests: mock.generations.map((request) => request.body) };
-        expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-connection.json');
-    });
-}
+test('connection commands and an independent profile stream', async ({ page, server, mock }) => {
+    restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
+    await openChat(page, scriptChat);
+    mock.chatHandler = (_, res) => {
+        const stream = MockServer.startStream(res);
+        stream.send('East.');
+        stream.end();
+    };
+    await executeScript(page, script);
+    const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata?.variables;
+    await expect.poll(saved).toHaveProperty('restored');
+    const result = { variables: saved(), requests: mock.generations.map((request) => request.body) };
+    expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-connection.json');
+});

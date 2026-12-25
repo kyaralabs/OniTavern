@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { connectToMock } from '../journeys/journey-utils.ts';
+import { connectToMock } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 function read(file: string): unknown {
@@ -81,6 +81,10 @@ test('a writing preset can keep the connection and survive file edits without lo
 
 test('a reasoning template keeps validated custom stop strings across reload', async ({ page, server, mock }) => {
     connectToMock(server, mock);
+    const markers = { prefix: '[[', suffix: ']]', separator: ' ' };
+    server.changeSettings((settings) => {
+        settings.power_user.reasoning = markers;
+    });
     await page.goto('/#connections');
     const ai = page.getByRole('dialog', { name: 'AI' });
     const advanced = ai.getByText('Advanced', { exact: true });
@@ -110,6 +114,7 @@ test('a reasoning template keeps validated custom stop strings across reload', a
             power_user: { custom_stopping_strings: valid, reasoning: { name: 'OpenAI Harmony' } },
         });
 
+    expect(read(path.join(server.userDir, 'reasoning', '[Migrated] Custom.json'))).toMatchObject(markers);
     await page.reload();
     await advanced.click();
     await openStops.click();

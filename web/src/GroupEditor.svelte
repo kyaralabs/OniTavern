@@ -55,7 +55,6 @@
     let confirming = $state(false);
     let error = $state('');
     const dirty = $derived(!!photo || JSON.stringify(initial) !== JSON.stringify(form));
-    const changedDelay = $derived(form.auto_mode_delay !== initial.auto_mode_delay);
     const suggested = $derived('Group: ' + form.members.map((avatar) => names.get(avatar) ?? avatar).join(', '));
     const candidates = $derived.by(() => {
         const term = query.trim().toLowerCase();
@@ -370,24 +369,6 @@
                                 ></textarea>
                             </label>
                         {/if}
-                        <div class="border-t border-edge pt-3">
-                            <p class="mb-3 text-xs text-soft">Used by the old interface</p>
-                            <label>
-                                Auto mode delay (seconds)<input
-                                    type="number"
-                                    class="field text-base"
-                                    min={changedDelay ? 1 : undefined}
-                                    max={changedDelay ? 999 : undefined}
-                                    step={changedDelay ? 1 : 'any'}
-                                    required
-                                    bind:value={form.auto_mode_delay}
-                                />
-                            </label>
-                            <label class="chat-option px-0">
-                                <input type="checkbox" class="accent-accent" bind:checked={form.hideMutedSprites} />Hide
-                                muted characters’ expressions
-                            </label>
-                        </div>
                         {#if group}
                             <button type="button" class="chat-option text-red-300" onclick={() => (confirming = true)}>
                                 Delete group

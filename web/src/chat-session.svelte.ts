@@ -3,6 +3,7 @@ import { createChatWriter } from '#shared/chat-save.js';
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
+import { noticeOnce } from './notice.ts';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { restoreBackground } from './backgrounds.ts';
 import { messageAttachments } from './attachments.ts';
@@ -33,12 +34,6 @@ function chatKey({ file, group, avatar = '' }: Target) {
 
 export function hasUnsavedChats(target?: Target) {
     return target ? unsaved.has(chatKey(target)) : unsaved.size > 0;
-}
-
-export async function finishChats() {
-    for (const chat of unsaved.values()) chat.controller?.abort();
-    await Promise.all([...unsaved.values()].map((chat) => chat.pending));
-    return !hasUnsavedChats();
 }
 
 export async function loadChat(
@@ -85,7 +80,7 @@ export async function loadChat(
     signal.throwIfAborted();
     if (fresh) throw new Error('Chat unavailable');
     const parsed = chatRow.safeParse(
-        group && !header ? { user_name: 'unused', character_name: 'unused', chat_metadata: {} } : header,
+        header ?? { user_name: 'unused', character_name: 'unused', chat_metadata: {} },
     ).data;
     const character = parsed?.character_name;
     const name = character && character !== 'unused' ? character : ownerName(avatar, group);
@@ -128,7 +123,7 @@ export async function loadChat(
     }
     signal.throwIfAborted();
 
-    // The old interface selects a preset with the exact card or group name
+    // Select a preset with the exact card or group name
     // on chat change. Do not rely on an old chat header after a card rename.
     const files = connection.library.openai;
     if (files.size && !(files.size === 1 && files.has(connection.presetName))) {
@@ -193,9 +188,7 @@ export async function loadChat(
         if (!group && messages.length && !refresh) visibleGreeting = await greeting(messages[0], signal);
     } catch {
         signal.throwIfAborted();
-        const chat = new ChatSession(key, file, name, messages);
-        chat.error = 'Could not expand the greeting. Open the old interface to continue.';
-        return chat;
+        noticeOnce('Could not expand the greeting. Showing the saved text. Check the character card and its macros.');
     }
     writer.markChatReady();
     // Copies of old chats without metadata must inherit the same bindings as the writer.
@@ -208,7 +201,7 @@ export async function loadChat(
         metadata,
         async () => {
             // Message edits mark the greeting as changed. That alone doesn't justify
-            // inserting a header into an old group file. An empty chat needs a row to reopen.
+            // inserting a header into a headerless file. An empty chat needs a row to reopen.
             const keepHeaderless =
                 !header && messages.length > 0 && Object.keys(metadata).every((key) => key === 'tainted');
             if (!keepHeaderless && !metadata.integrity) metadata.integrity = newIntegrity();
@@ -232,23 +225,27 @@ export async function loadChat(
 function canRefreshGreeting(messages: ChatRows, metadata: Record<string, unknown>) {
     if (messages.length !== 1 || metadata.tainted) return false;
     const [row] = messages;
-    if (row.is_user || row.is_system || row.gen_started || unsupported(row)) return false;
+    const extra = fields(row.extra);
+    if (row.is_user || row.is_system || row.gen_started || typeof row.mes !== 'string' || extra.audio || extra.video)
+        return false;
     const { rawFiles, rawMedia } = messageAttachments(row.extra);
     return !rawFiles.length && !rawMedia.length;
 }
 
-function unsupported(row: ChatRows[number]) {
-    const extra = row.extra as Record<string, unknown> | undefined;
+function hasAudioOrVideo(row: ChatRows[number]) {
+    const extra = fields(row.extra);
     return (
-        typeof row.mes !== 'string' ||
-        !!extra?.video ||
-        !!extra?.audio ||
-        (Array.isArray(extra?.media) && messageAttachments(extra).media.some((item) => item.type !== 'image'))
+        extra.audio ||
+        extra.video ||
+        (Array.isArray(extra.media) &&
+            extra.media.some((item) => {
+                const { type } = fields(item);
+                return type === 'audio' || type === 'video';
+            }))
     );
 }
 
 export class ChatSession {
-    unsupportedMessages: boolean;
     needsPersona = false;
     controller = $state.raw<AbortController>();
     backgroundSummary = $state.raw<AbortController>();
@@ -273,23 +270,43 @@ export class ChatSession {
     readonly displaySpeakers = new WeakMap<ChatRows[number], string>();
     visible: ChatRows;
 
+    readonly key: string;
+    readonly file: string;
+    readonly name: string;
+    readonly messages: ChatRows;
+    readonly metadata?: Record<string, unknown>;
+    private readonly write?: () => Promise<void>;
+    private readonly greeting?: (
+        row: ChatRows[number],
+        signal?: AbortSignal,
+        previousName?: string,
+    ) => Promise<ChatRows[number]>;
+    private readonly header?: ChatRows[number];
+    readonly group?: string;
+
     constructor(
-        readonly key: string,
-        readonly file: string,
-        readonly name: string,
-        readonly messages: ChatRows,
-        readonly metadata?: Record<string, unknown>,
-        private readonly write?: () => Promise<void>,
-        private readonly greeting?: (
-            row: ChatRows[number],
-            signal?: AbortSignal,
-            previousName?: string,
-        ) => Promise<ChatRows[number]>,
-        private readonly header?: ChatRows[number],
-        readonly group?: string,
+        key: string,
+        file: string,
+        name: string,
+        messages: ChatRows,
+        metadata?: Record<string, unknown>,
+        write?: () => Promise<void>,
+        greeting?: ChatSession['greeting'],
+        header?: ChatRows[number],
+        group?: string,
     ) {
+        this.key = key;
+        this.file = file;
+        this.name = name;
+        this.messages = messages;
+        this.metadata = metadata;
+        this.write = write;
+        this.greeting = greeting;
+        this.header = header;
+        this.group = group;
         this.visible = $state([...messages]);
-        this.unsupportedMessages = $state(messages.some(unsupported));
+        if (messages.some(hasAudioOrVideo))
+            noticeOnce('Audio and video stay in the chat but are not sent to the model.');
     }
 
     private track(task: (write: () => Promise<void>) => Promise<void>, owner: () => ChatSession = () => this) {
@@ -320,7 +337,7 @@ export class ChatSession {
                         : this.messages.length < length || (!tail.is_user && !tail.is_system);
                 if (!this.summaryPending || this.saveError) return;
                 this.summaryPending = false;
-                if (!this.view || this.backgroundSummary || this.unsupportedMessages) return;
+                if (!this.view || this.backgroundSummary) return;
                 const { connection } = this.view;
                 const saved = connection.settings;
                 if (
@@ -473,7 +490,6 @@ export class ChatSession {
             this.messages.splice(start, index - start + 1);
             this.visible.splice(start, index - start + 1);
             this.metadata!.tainted = true;
-            this.unsupportedMessages = this.messages.some(unsupported);
             await write();
         });
     }
@@ -498,7 +514,6 @@ export class ChatSession {
                 this.visible[index] = row;
             }
             this.messages[index] = row;
-            this.unsupportedMessages = this.messages.some(unsupported);
             await write();
         });
     }
@@ -589,7 +604,6 @@ export class ChatSession {
         const row = selectSwipe(this.messages[index], id, pristine);
         this.visible[index] = pristine && this.greeting ? await this.greeting(row, this.controller?.signal) : row;
         this.messages[index] = row;
-        this.unsupportedMessages = this.messages.some(unsupported);
     }
 
     switchSwipe(id: number) {
@@ -724,7 +738,7 @@ export class ChatSession {
                                 signal.throwIfAborted();
                                 if (session.pending || session.saveError)
                                     throw new Error('Finish saving that chat before switching to it.');
-                                if (!session.write || !session.metadata || session.unsupportedMessages) {
+                                if (!session.write || !session.metadata) {
                                     // Navigation works for read-only chats, but the rest of the script cannot run there.
                                     controller.abort();
                                     shell.show(to);
@@ -762,7 +776,6 @@ export class ChatSession {
                     } finally {
                         await commands!.finish();
                     }
-                    run!.checkMacros();
                 } catch (error) {
                     if (!signal.aborted && !saveFailure) {
                         active.error = error instanceof Error ? error.message : 'Could not run command.';
@@ -774,7 +787,6 @@ export class ChatSession {
                 }
                 // Keep completed commands, including those before /abort or an execution error.
                 // Retrying a failed save must never execute the script a second time.
-                active.unsupportedMessages = active.messages.some(unsupported);
                 let changed = !!saveFailure || dirty();
                 const write = active.write!;
                 const global = run?.writes?.global ? run.globals : undefined;

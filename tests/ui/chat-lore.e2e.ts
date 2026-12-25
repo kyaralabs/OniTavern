@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { connectToMock, readChats, SERAPHINA } from '../journeys/journey-utils.ts';
+import { connectToMock, readChats, SERAPHINA } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('a chat lorebook survives a save retry and applies to the next turn only in that chat', async ({

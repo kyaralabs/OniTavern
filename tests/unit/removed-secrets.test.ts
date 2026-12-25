@@ -35,6 +35,27 @@ function runCleanUp(settings: object, saved: SecretStateMap): SecretStateMap {
 
 const key = (value: string) => [{ id: `id-${value}`, value, label: value, active: true }];
 
+test('using ElevenLabs transfers a legacy key once and preserves the other provider options', () => {
+    const root = fs.mkdtempSync(path.join(workDir, 'voice-'));
+    const directories = { root, backups: root };
+    const file = path.join(root, 'settings.json');
+    const voice = { apiKey: 'fixture', multilingual: true, voiceMap: { Mira: 'fixture-voice' } };
+    const draft = { extension_settings: { tts: { ElevenLabs: voice } } };
+    fs.writeFileSync(file, JSON.stringify(draft));
+    secrets.keepVoiceMigration(directories, draft);
+    expect(voice.apiKey).toBe('fixture');
+    expect(secrets.elevenLabsKey(directories)).toBe('fixture');
+    expect(secrets.readSecret(directories, secrets.SECRET_KEYS.ELEVENLABS)).toBe('fixture');
+    secrets.keepVoiceMigration(directories, draft);
+    expect(draft).toEqual(JSON.parse(fs.readFileSync(file, 'utf8')));
+    expect(voice).toEqual({
+        model: 'eleven_multilingual_v1',
+        voiceMap: { Mira: 'fixture-voice' },
+    });
+    expect(secrets.elevenLabsKey(directories)).toBe('fixture');
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'secrets.json'), 'utf8')).api_key_elevenlabs).toHaveLength(1);
+});
+
 test('startup removes standalone search keys and keeps shared provider keys', () => {
     const shared = { api_key_zai: key('Z.AI'), api_key_koboldcpp: key('KoboldCpp') };
     expect(

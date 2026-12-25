@@ -10,6 +10,7 @@ import type { ChatSession } from './chat-session.svelte.ts';
 import { beginMacros } from './chat-macros.ts';
 import { groupContext, groupStart, speakers, speakerFields } from './group-turn.ts';
 import {
+    biasFor,
     userMessage,
     buildTurn,
     buildRawTurn,
@@ -247,7 +248,6 @@ export async function prepareChat(
             options?: CommandGeneration,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
-            if (/\{\{bias\s/i.test(input)) throw new Error('Use the old interface for inline bias.');
             const quick = options?.quick;
             const start =
                 type === 'regenerate' && messages.length && !messages.at(-1)?.is_user
@@ -268,11 +268,11 @@ export async function prepareChat(
             const queue = context ? speakers(context, messages.slice(0, start), type, input, forced) : [first.card];
             async function sendUser(manual: Solo, text: string, attachments: readonly File[], sent: string) {
                 const uploads = await uploadAttachments(attachments, manual.name2, signal);
+                const bias = await biasFor(text);
                 signal.throwIfAborted();
                 const sender = { ...manual, metadata: structuredClone(metadata) };
-                const { counter, checkMacros } = beginMacros(sender, messages, file, type, {}, sent);
-                const row = userMessage(sender, text, uploads, counter);
-                checkMacros();
+                const { counter } = beginMacros(sender, messages, file, type, {}, sent);
+                const row = userMessage(sender, text, uploads, counter, bias);
                 Object.assign(metadata, sender.metadata);
                 commitReplacement();
                 messages.push(row);

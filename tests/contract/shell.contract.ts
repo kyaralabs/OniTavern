@@ -13,7 +13,7 @@ import { settingsSchema } from '../../shared/contracts/settings.ts';
 import { createBackgroundFolder, formWithFile, GOLDEN, keepStartupSnapshot, recoveryCodes } from './util/fixtures.ts';
 import { sendRequest, type Exchange } from './util/http.ts';
 import { provider } from './util/outbound.ts';
-import { oldPage, usePair, type RequestSpec, type Visitor } from './util/pair.ts';
+import { usePair, type RequestSpec, type Visitor } from './util/pair.ts';
 
 function responseHeader(exchange: Exchange, header: string) {
     const field = exchange.headers?.find(([key]) => key.toLowerCase() === header.toLowerCase());
@@ -39,7 +39,7 @@ describe('the default config, on the golden data', () => {
 
     describe('pages and static files', () => {
         test('the app page, with every header it carries', async () => {
-            const answer = await servers.visitor().same(oldPage(), 200);
+            const answer = await servers.visitor().same({ path: '/' }, 200);
             expect(answer.headers['content-type']).toEqual(['text/html; charset=UTF-8']);
             // A session starts when something is kept in it, not at the first request.
             expect(answer.headers['set-cookie']).toBeUndefined();
@@ -48,55 +48,51 @@ describe('the default config, on the golden data', () => {
         test.for(['br', 'gzip', 'deflate', 'gzip, br', 'identity', 'br;q=0.1, gzip'])(
             'the app page, for a browser that accepts %s',
             async (encoding) => {
-                await servers.visitor().same(oldPage('/', { 'accept-encoding': encoding }), 200);
+                await servers.visitor().same({ path: '/', headers: { 'accept-encoding': encoding } }, 200);
             },
         );
 
         test('the app page again, when the browser has it', async () => {
             const visitor = servers.visitor();
-            const first = await visitor.send(oldPage());
+            const first = await visitor.send({ path: '/' });
             const header = (name: 'reference' | 'candidate', header: string) =>
                 responseHeader(first[name].exchange, header);
 
             await visitor.same(
                 (side) => ({
-                    path: side.name === 'reference' ? '/' : '/old',
+                    path: '/',
                     headers: { 'if-none-match': header(side.name, 'ETag') },
                 }),
                 304,
             );
-            const byDate = await visitor.send(
-                oldPage('/', { 'if-modified-since': header('reference', 'Last-Modified') }),
-            );
+            const byDate = await visitor.send({
+                path: '/',
+                headers: { 'if-modified-since': header('reference', 'Last-Modified') },
+            });
             expect(byDate.reference.description.status).toBe(304);
             expect(byDate.candidate.description).toEqual(first.candidate.description);
-            await visitor.same(oldPage('/', { 'if-none-match': '"other"' }), 200);
+            await visitor.same({ path: '/', headers: { 'if-none-match': '"other"' } }, 200);
         });
 
         test.for([
-            ['GET', '/index.html', 200],
             ['GET', '/favicon.ico', 200],
             ['HEAD', '/favicon.ico', 200],
-            ['GET', '/css/st-tailwind.css', 200],
-            ['GET', '/script.js', 200],
             ['GET', '/img/ai4.png', 200],
-            ['GET', '/locales/fr-fr.json', 200],
             ['GET', '/robots.txt', 200],
-            ['GET', '/manifest.json', 200],
             // A folder: sent to the same path with a slash, where there is no index.
-            ['GET', '/scripts', 301],
-            ['GET', '/scripts/', 404],
-            ['GET', '/scripts?x=1', 301],
+            ['GET', '/img', 301],
+            ['GET', '/img/', 404],
+            ['GET', '/img?x=1', 301],
             ['GET', '/no-such-file.js', 404],
             ['GET', '/no-such-folder/', 404],
             ['HEAD', '/no-such-file.js', 404],
-            // Out of the public folder.
+            // Out of the static folder.
             ['GET', '/../package.json', 404],
             ['GET', '/%2e%2e/package.json', 400],
             ['GET', '/..%2fpackage.json', 404],
-            ['GET', '/css/../../package.json', 404],
-            ['GET', '/css/%2e%2e/%2e%2e/package.json', 400],
-            ['GET', '/scripts/%00', 404],
+            ['GET', '/img/../../package.json', 404],
+            ['GET', '/img/%2e%2e/%2e%2e/package.json', 400],
+            ['GET', '/img/%00', 404],
             ['GET', '/%', 404],
             ['GET', '/login', 302],
             ['GET', '/login?noauto=true', 302],
@@ -114,49 +110,40 @@ describe('the default config, on the golden data', () => {
                 );
         });
 
-        test('the old page on HEAD and on return from OpenRouter', async () => {
+        test('the app page on HEAD and on return from OpenRouter', async () => {
             const visitor = servers.visitor();
-            await visitor.same(oldPage('/', undefined, 'HEAD'), 200);
-            await visitor.same(oldPage('/?source=openrouter&query=code%3D1'), 200);
+            await visitor.same({ method: 'HEAD', path: '/' }, 200);
+            await visitor.same({ path: '/?source=openrouter&query=code%3D1' }, 200);
         });
 
-        test.for<[string, string, number]>([
-            ['/next?no-css&x=a%2Bb&x=c', '/?no-css&x=a%2Bb&x=c', 302],
-            ['/next/login?noauto=true', '/login?noauto=true', 302],
-            ['/old/login?lang=en&noauto=true', '/old?lang=en', 302],
-            ['/next/callback/openrouter?code=a%2Bb', '/callback/openrouter?code=a%2Bb', 302],
-            ['/old/callback/openrouter?code=a%2Bb', '/old?source=openrouter&query=code%3Da%252Bb', 307],
-        ])('redirects %s to %s', async ([from, to, status]) => {
+        test.for([
+            ['/next?no-css&x=a%2Bb&x=c', '/?no-css&x=a%2Bb&x=c'],
+            ['/next/login?noauto=true', '/login?noauto=true'],
+            ['/next/callback/openrouter?code=a%2Bb', '/callback/openrouter?code=a%2Bb'],
+            ['/old?no-css', '/?no-css'],
+            ['/old/login?lang=en&noauto=true', '/login?lang=en&noauto=true'],
+            ['/old/callback/openrouter?code=a%2Bb', '/callback/openrouter?code=a%2Bb'],
+            ['/index.html?no-css', '/?no-css'],
+            ['/login.html?noauto=true', '/login?noauto=true'],
+        ])('redirects %s to %s', async ([from, to]) => {
             const response = await sendRequest(servers.pair.candidate.url, { method: 'GET', path: from, headers: {} });
-            expect(response.status).toBe(status);
+            expect(response.status).toBe(302);
             expect(responseHeader(response, 'Location')).toBe(to);
         });
 
         test('a part of a static file', async () => {
             const visitor = servers.visitor();
-            await visitor.same({ path: '/script.js', headers: { range: 'bytes=0-99' } }, 206);
-            await visitor.same({ path: '/script.js', headers: { range: 'bytes=-50' } }, 206);
-            await visitor.same({ path: '/script.js', headers: { range: 'bytes=999999999-' } }, 416);
-            await visitor.same({ path: '/script.js', headers: { range: 'lines=1-2' } }, 200);
+            await visitor.same({ path: '/img/ai4.png', headers: { range: 'bytes=0-99' } }, 206);
+            await visitor.same({ path: '/img/ai4.png', headers: { range: 'bytes=-50' } }, 206);
+            await visitor.same({ path: '/img/ai4.png', headers: { range: 'bytes=999999999-' } }, 416);
+            await visitor.same({ path: '/img/ai4.png', headers: { range: 'lines=1-2' } }, 200);
         });
 
-        test.for(['identity', 'gzip', 'br', 'br;q=0.5, gzip', '*', 'zstd'])(
-            'the libraries of the browser code, for a browser that accepts %s',
-            async (encoding) => {
-                const visitor = servers.visitor();
-                const first = await visitor.send({ path: '/lib.js', headers: { 'accept-encoding': encoding } });
-                visitor.compare(first, 200);
-
-                const etag = (name: 'reference' | 'candidate') => responseHeader(first[name].exchange, 'ETag');
-                await visitor.same(
-                    (side) => ({
-                        path: '/lib.js',
-                        headers: { 'accept-encoding': encoding, 'if-none-match': etag(side.name) },
-                    }),
-                    304,
-                );
-            },
-        );
+        test('the retired browser bundle is no longer served', async () => {
+            const { reference, candidate } = await servers.visitor().send({ path: '/lib.js' });
+            expect(reference.description.status).toBe(200);
+            expect(candidate.description.status).toBe(404);
+        });
 
         test('the version', async () => {
             // The checkout of the reference is inside this repository, so both servers read the commit and the
@@ -554,7 +541,7 @@ describe('the default config, on the golden data', () => {
         test('a cookie that was changed', async () => {
             const visitor = await servers.open();
             await visitor.same({ path: '/api/settings/get', json: {}, headers: { cookie: 'session-x=abc' } }, 403);
-            await visitor.same(oldPage('/', { cookie: 'a=1; =; session' }), 200);
+            await visitor.same({ path: '/', headers: { cookie: 'a=1; =; session' } }, 200);
         });
 
         test('the ping that keeps a session alive', async () => {
@@ -851,7 +838,7 @@ describe('the default config, on the golden data', () => {
         test('a request from another site', async () => {
             const visitor = await servers.open();
             for (const origin of ['null', 'http://other.example', 'http://127.0.0.1:8000']) {
-                await visitor.same(oldPage('/', { origin }), 200);
+                await visitor.same({ path: '/', headers: { origin } }, 200);
                 await visitor.same({ path: '/api/settings/get', json: {}, headers: { origin } }, 200);
                 const preflight = {
                     origin,
@@ -957,11 +944,11 @@ describe('the default config, on the golden data', () => {
 describe('CORS with two origins allowed', () => {
     const servers = usePair({ config: { cors: { origin: ['https://a.example', 'https://b.example'] } } });
 
-    test('the libraries of the browser code are answered for each origin, and say that they depend on it', async () => {
+    test('the app page varies by origin and encoding', async () => {
         for (const origin of ['https://a.example', 'https://b.example']) {
             const answer = await servers
                 .visitor()
-                .same({ path: '/lib.js', headers: { origin, 'accept-encoding': 'gzip' } }, 200);
+                .same({ path: '/', headers: { origin, 'accept-encoding': 'gzip' } }, 200);
             expect(answer.headers['access-control-allow-origin']).toEqual([origin]);
             expect(answer.headers.vary).toEqual(['Origin, Accept-Encoding']);
         }

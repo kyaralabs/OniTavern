@@ -97,7 +97,11 @@
 </svelte:head>
 
 {#snippet identity(account: Account)}
-    <img class="size-11 shrink-0 rounded-full bg-ink/5 object-cover" src={account.avatar} alt="" />
+    <img
+        class="size-11 shrink-0 rounded-full bg-ink/5 object-cover"
+        src={account.avatar === '/img/default-user.png' ? '/img/user-default.png' : account.avatar}
+        alt=""
+    />
     <span class="min-w-0 grow text-left wrap-anywhere">
         <span class="block font-medium">{account.name}</span>
         <span class="block text-sm text-soft">{account.handle}</span>

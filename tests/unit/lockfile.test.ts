@@ -10,7 +10,7 @@ import { REPO_ROOT } from '../util/test-server.ts';
 
 const lock = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package-lock.json'), 'utf8'));
 
-test.each(['sharp', 'esbuild', 'rolldown', '@tailwindcss/oxide', 'lightningcss'])(
+test.each(['sharp', 'rolldown', '@tailwindcss/oxide', 'lightningcss'])(
     'the lockfile includes every platform build declared by %s',
     (name) => {
         const builds = Object.keys(lock.packages[`node_modules/${name}`].optionalDependencies);

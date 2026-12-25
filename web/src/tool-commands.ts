@@ -107,7 +107,6 @@ export function toolRunner(run: Run): ToolRunner {
             closure.scope.parent = helpers;
         }
         const { pipe } = await closure.execute();
-        run.checkMacros();
         return typeof pipe === 'string' ? pipe : (JSON.stringify(pipe) ?? '');
     };
 }

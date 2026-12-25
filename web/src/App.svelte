@@ -26,7 +26,7 @@
     import type { OpenBook } from './lore-files.ts';
     import type Lorebooks from './Lorebooks.svelte';
     import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
-    import { finishChats, hasUnsavedChats, loadChat, type ChatSession } from './chat-session.svelte.ts';
+    import { hasUnsavedChats, loadChat, type ChatSession } from './chat-session.svelte.ts';
     import CommandDialog from './CommandDialog.svelte';
     import ChatActions from './ChatActions.svelte';
     import RegexConsent from './RegexConsent.svelte';
@@ -109,7 +109,7 @@
     const shell: CommandShell = {
         async opened(session) {
             await startup;
-            if (!session.view || !session.metadata || session.unsupportedMessages) return;
+            if (!session.view || !session.metadata) return;
             const events = openEvents(session);
             if (!started) events.unshift('executeOnStartup');
             started = true;
@@ -244,18 +244,6 @@
         }
     }
 
-    async function handoff(event: MouseEvent) {
-        const settings = connection.pending;
-        if (!settings && !hasUnsavedChats()) return;
-        event.preventDefault();
-        if (!(await finishChats())) {
-            toast.error('A chat has unsaved messages. Retry the save before switching.');
-            return;
-        }
-        if (!settings || (await settings)) location.assign('/old');
-        else if (!panel) setPanel('#connections');
-    }
-
     function finishSetup() {
         // The user can leave AI before the save finishes.
         if (guiding) setPanel('#characters');
@@ -388,7 +376,7 @@
         {#await import('./ConnectionForm.svelte')}
             <p role="status" class="text-soft">Loading connection…</p>
         {:then form}
-            <form.default {connection} {handoff} avatar={target?.avatar} next={guiding ? finishSetup : undefined} />
+            <form.default {connection} avatar={target?.avatar} next={guiding ? finishSetup : undefined} />
         {:catch}
             <p role="alert">Could not open AI. Reload the page and try again.</p>
         {/await}
@@ -439,17 +427,11 @@
         {#if connection.accountsEnabled}
             <button class="chat-option mb-3" onclick={signOut}>Sign out</button>
         {/if}
-        <p class="text-soft">For account management, image generation and other settings, use the old interface.</p>
-        {@render oldInterface()}
         <button class="chat-option text-sm text-soft" onclick={() => setPanel('#about')}>
             <Info size={17} /> About OniTavern
         </button>
     {:else if panel === '#about'}
-        <p>
-            Both interfaces share your chats, characters and settings. Changes you save here also appear in the old
-            interface.
-        </p>
-        <p class="mt-4 text-soft">
+        <p class="text-soft">
             To come back, bookmark this page or add it to your home screen from your browser’s menu.
         </p>
         <div class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-edge pt-4 text-sm">
@@ -471,16 +453,6 @@
         {/each}
     {/if}
 </Drawer>
-
-{#snippet oldInterface()}
-    <a
-        href="/old"
-        onclick={handoff}
-        class="mt-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm text-accent hover:underline"
-    >
-        Open old interface <ArrowRight size={17} />
-    </a>
-{/snippet}
 
 <div
     inert={busy || (!!panel && !docked)}
@@ -573,14 +545,23 @@
                     {shell}
                     {target}
                     {connection}
-                    {handoff}
                     retry={() => attempt++}
+                    openOptions={() => storedChat && actions?.showOptions(storedChat)}
                 />
             {/key}
         {:catch}
             <div class="flex flex-1 flex-col items-center justify-center gap-4 p-5 text-center">
                 <p role="alert">Could not open this chat. It may be empty or unavailable.</p>
                 <button class="primary" onclick={() => attempt++}>Try again</button>
+                {#if storedChat}
+                    <button
+                        class="text-accent"
+                        disabled={busy}
+                        onclick={() => storedChat && actions?.showOptions(storedChat, 'restore')}
+                    >
+                        Restore backup
+                    </button>
+                {/if}
                 <a href="#home" class="text-accent">Back to recent chats</a>
             </div>
         {/await}
@@ -614,7 +595,6 @@
                           ? 'Edit connection'
                           : 'Set up connection'}
                 </button>
-                {@render oldInterface()}
                 {#if sidebar.current}
                     <button
                         class="inline-flex min-h-11 items-center gap-2 px-2 text-sm text-soft hover:text-ink"
@@ -754,7 +734,7 @@
             session={target?.avatar === editor?.avatar ? chat : undefined}
             close={() => (editor = undefined)}
             changed={cardChanged}
-            restore={actions.showBackups}
+            restore={(avatar) => actions?.showOptions({ avatar, file: '' }, 'restore')}
             replace={(card) => (importing = card)}
             convert={(card) => (personas = card)}
         />

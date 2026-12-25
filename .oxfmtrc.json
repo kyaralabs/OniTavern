@@ -16,8 +16,7 @@
         "**/*.html",
         "**/*.min.js",
         "**/*.min.css",
-        "public/lib/**",
-        "public/scripts/extensions/quick-reply/lib/**",
+        "static/readers/**",
         "tests/.cache/**",
         "tests/fixtures/**/*.json",
         "tests/golden/__snapshots__/**"
