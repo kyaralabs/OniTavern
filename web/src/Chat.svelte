@@ -133,7 +133,7 @@
         list.latest();
         if (command && (type === 'normal' || type === 'continue' || type === 'impersonate')) {
             paused = false;
-            chat.runCommand(target, connection, showOutput, list.firstDisplayed);
+            chat.runCommand(target, connection, showOutput, list.firstDisplayed, list.reasoningVisibility);
         } else if (typeof prepared !== 'string') chat.generate(prepared, type, forced);
     }
 
@@ -494,7 +494,9 @@
             <Dialog.Content
                 class="fixed top-1/2 left-1/2 z-10 max-h-[85dvh] w-[min(30rem,92vw)] -translate-1/2 overflow-auto rounded-[15px] border border-edge bg-glass p-5 shadow-xl backdrop-blur-md"
             >
-                <Dialog.Title class="font-semibold">Variables</Dialog.Title>
+                <Dialog.Title class="font-semibold">
+                    {popup.text.startsWith('### Script injections:') ? 'Script injections' : 'Variables'}
+                </Dialog.Title>
                 <div class="my-4 text-sm wrap-anywhere">
                     <CommandText text={popup.text} html={popup.html} />
                 </div>

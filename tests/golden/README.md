@@ -68,6 +68,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `command-variables.json` records the pipe after each script and both variable maps at the end. Native, Vite and the preview's command host run the same scripts. The fixture leaves out the scene rules prompt because the old page can preview it in the background and write an unrelated variable. A separate composer test fails a settings save, retries it and checks both scopes after reloading the chat.
 
+`command-chat.e2e.ts` runs the same scripts through both old engine builds and the preview composer. `command-chat.json` covers message edits, visibility and swipes. `command-details.json` covers Author’s Note, reasoning and token commands. `command-generation.json` and `command-ask.json` also compare complete provider requests for quiet, raw, triggered and guest replies. The guest’s own chat must stay unchanged.
+
 `scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
 `macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.

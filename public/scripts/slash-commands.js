@@ -10,7 +10,6 @@ import {
     chat,
     chatElement,
     chat_metadata,
-    comment_avatar,
     deactivateSendButtons,
     default_avatar,
     deleteCharacter,
@@ -19,8 +18,6 @@ import {
     duplicateCharacter,
     eventSource,
     event_types,
-    extension_prompt_roles,
-    extension_prompt_types,
     extractMessageBias,
     generateQuietPrompt,
     generateRaw,
@@ -39,7 +36,6 @@ import {
     online_status,
     reloadCurrentChat,
     refreshSwipeButtons,
-    removeMacros,
     renameCharacter,
     renameChat,
     saveChatConditional,
@@ -59,7 +55,6 @@ import {
     swipe,
     stopGeneration,
     substituteParams,
-    system_avatar,
     system_message_types,
     this_chid,
     updateMessageElement,
@@ -133,6 +128,23 @@ import {
 import { AutoComplete, AUTOCOMPLETE_STATE } from './autocomplete/AutoComplete.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
 import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
+import {
+    characterAvatar,
+    commentName,
+    getMessages,
+    manualMessage,
+    manualSwipe,
+    messageIndex,
+    messageRole,
+    narratorName,
+} from '#shared/slash-commands/messages.js';
+import { createPromptEntryCommands } from '#shared/slash-commands/prompt-entries.js';
+import {
+    closureToFilter,
+    scriptInjection,
+    injectionText,
+    SCRIPT_PROMPT_KEY,
+} from '#shared/slash-commands/injections.js';
 import { createPipeCommands } from '#shared/slash-commands/pipes.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup, callGenericPopup } from './popup.js';
@@ -156,25 +168,6 @@ export const parser = new SlashCommandParser();
  */
 const registerSlashCommand = SlashCommandParser.addCommand.bind(SlashCommandParser);
 const getSlashCommandsHelp = parser.getHelpString.bind(parser);
-
-/**
- * Converts a SlashCommandClosure to a filter function that returns a boolean.
- * @param {SlashCommandClosure} closure
- * @returns {() => Promise<boolean>}
- */
-function closureToFilter(closure) {
-    return async () => {
-        try {
-            const localClosure = closure.getCopy();
-            localClosure.onProgress = () => {};
-            const result = await localClosure.execute();
-            return typeof result.pipe === 'string' && isTrueBoolean(result.pipe);
-        } catch (e) {
-            console.error('Error executing filter closure', e);
-            return false;
-        }
-    };
-}
 
 /**
  * @typedef {object} ConnectAPIMap
@@ -229,6 +222,17 @@ export function initDefaultSlashCommands() {
     eventSource.on(event_types.CHAT_CHANGED, processChatSlashCommands);
     setupConnectAPIMap();
     // This page supplies the argument descriptions and autocomplete providers.
+    const [getEntry, setEntry] = createPromptEntryCommands(
+        () => ({
+            prompts: promptManager.serviceSettings.prompts,
+            order: promptManager.getPromptOrderForCharacter(promptManager.activeCharacter),
+        }),
+        (_, ids) => {
+            for (const id of ids) promptManager.tokenCounts[id] = null;
+            promptManager.render();
+            promptManager.saveServiceSettings();
+        },
+    );
     const pipes = Object.fromEntries(
         createPipeCommands({
             t,
@@ -3110,9 +3114,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'getpromptentry',
-            aliases: ['getpromptentries'],
-            callback: getPromptEntryCallback,
+            ...getEntry,
             returns: t`true/false state of prompt(s)`,
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
@@ -3155,9 +3157,7 @@ export function initDefaultSlashCommands() {
     );
     SlashCommandParser.addCommandObject(
         SlashCommand.fromProps({
-            name: 'setpromptentry',
-            aliases: ['setpromptentries'],
-            callback: setPromptEntryCallback,
+            ...setEntry,
             namedArgumentList: [
                 SlashCommandNamedArgument.fromProps({
                     name: 'identifier',
@@ -3898,9 +3898,6 @@ export function initDefaultSlashCommands() {
 }
 
 const NARRATOR_NAME_KEY = 'narrator_name';
-const NARRATOR_NAME_DEFAULT = 'System';
-export const COMMENT_NAME_DEFAULT = 'Note';
-const SCRIPT_PROMPT_KEY = 'script_inject_';
 
 /**
  * Adds a new script injection to the chat.
@@ -3908,40 +3905,10 @@ const SCRIPT_PROMPT_KEY = 'script_inject_';
  * @param {import('./slash-commands/SlashCommand.js').UnnamedArguments} value Unnamed argument
  */
 function injectCallback(args, value) {
-    const positions = {
-        before: extension_prompt_types.BEFORE_PROMPT,
-        after: extension_prompt_types.IN_PROMPT,
-        chat: extension_prompt_types.IN_CHAT,
-        none: extension_prompt_types.NONE,
-    };
-    const roles = {
-        system: extension_prompt_roles.SYSTEM,
-        user: extension_prompt_roles.USER,
-        assistant: extension_prompt_roles.ASSISTANT,
-    };
-
-    const id = String(args?.id ?? '') || Math.random().toString(36).substring(2);
-    const ephemeral = isTrueBoolean(String(args?.ephemeral ?? ''));
-
-    const defaultPosition = 'after';
-    const defaultDepth = 4;
-    const positionValue = args?.position ?? defaultPosition;
-    const position = positions[positionValue] ?? positions[defaultPosition];
-    const depthValue = Number(args?.depth ?? defaultDepth);
-    const depth = isNaN(depthValue) ? defaultDepth : depthValue;
-    const roleValue =
-        typeof args?.role === 'string'
-            ? args.role.toLowerCase().trim()
-            : Number(args?.role ?? extension_prompt_roles.SYSTEM);
-    const role = roles[roleValue] ?? extension_prompt_roles.SYSTEM;
-    const scan = isTrueBoolean(String(args?.scan));
-    const filter = args?.filter instanceof SlashCommandClosure ? args.filter.rawText : null;
+    const { id, ephemeral, inject } = scriptInjection(args, value, t);
+    const { position, depth, scan, role } = inject;
     const filterFunction = args?.filter instanceof SlashCommandClosure ? closureToFilter(args.filter) : null;
-    value = value || '';
-    if (args?.filter && !String(filter ?? '').trim()) {
-        throw new Error(t`Failed to parse the filter argument. Make sure it is a valid non-empty closure.`);
-    }
-
+    value = inject.value;
     const prefixedId = `${SCRIPT_PROMPT_KEY}${id}`;
 
     if (!chat_metadata.script_injects) {
@@ -3949,7 +3916,6 @@ function injectCallback(args, value) {
     }
 
     if (value) {
-        const inject = { value, position, depth, scan, role, filter };
         chat_metadata.script_injects[id] = inject;
     } else {
         delete chat_metadata.script_injects[id];
@@ -3981,20 +3947,8 @@ async function listInjectsCallback(args) {
     /** @type {import('./slash-commands/SlashCommandReturnHelper.js').SlashCommandReturnType} */
     let returnType = args.return;
 
-    // Now the actual new return type handling
-    const buildTextValue = (injects) => {
-        const injectsStr = Object.entries(injects)
-            .map(([id, inject]) => {
-                const position = Object.entries(extension_prompt_types);
-                const positionName = position.find(([_, value]) => value === inject.position)?.[0] ?? t`unknown`;
-                return `* **${id}**: <code>${inject.value}</code> (${positionName}, ${t`depth`}: ${inject.depth}, ${t`scan`}: ${inject.scan ?? false}, ${t`role`}: ${inject.role ?? extension_prompt_roles.SYSTEM})`;
-            })
-            .join('\n');
-        return `### ${t`Script injections:`}\n${injectsStr || t`No script injections for the current chat`}`;
-    };
-
     return await slashCommandReturnHelper.doReturn(returnType ?? 'popup-html', chat_metadata.script_injects ?? {}, {
-        objectToStringFunc: buildTextValue,
+        objectToStringFunc: (injects) => injectionText(injects, t),
     });
 }
 
@@ -4256,65 +4210,7 @@ async function popupCallback(args, value) {
 }
 
 async function getMessagesCallback(args, value) {
-    const includeNames = !isFalseBoolean(args?.names);
-    const includeHidden = isTrueBoolean(args?.hidden);
-    const role = args?.role;
-    const range = stringToRange(value, 0, chat.length - 1);
-
-    if (!range) {
-        console.warn(`WARN: Invalid range provided for /messages command: ${value}`);
-        return '';
-    }
-
-    const filterByRole = (mes) => {
-        if (!role) {
-            return true;
-        }
-
-        const isNarrator = mes.extra?.type === system_message_types.NARRATOR;
-
-        if (role === 'system') {
-            return isNarrator && !mes.is_user;
-        }
-
-        if (role === 'assistant') {
-            return !isNarrator && !mes.is_user;
-        }
-
-        if (role === 'user') {
-            return !isNarrator && mes.is_user;
-        }
-
-        throw new Error(t`Invalid role provided. Expected one of: system, assistant, user. Got: ${role}`);
-    };
-
-    const processMessage = async (mesId) => {
-        const msg = chat[mesId];
-        if (!msg) {
-            console.warn(`WARN: No message found with ID ${mesId}`);
-            return null;
-        }
-
-        if (role && !filterByRole(msg)) {
-            console.debug(`/messages: Skipping message with ID ${mesId} due to role filter`);
-            return null;
-        }
-
-        if (!includeHidden && msg.is_system) {
-            console.debug(`/messages: Skipping hidden message with ID ${mesId}`);
-            return null;
-        }
-
-        return includeNames ? `${msg.name}: ${msg.mes}` : msg.mes;
-    };
-
-    const messagePromises = [];
-
-    for (let rInd = range.start; rInd <= range.end; ++rInd) messagePromises.push(processMessage(rInd));
-
-    const messages = await Promise.all(messagePromises);
-
-    return messages.filter((m) => m !== null).join('\n\n');
+    return getMessages(chat, args, value, t);
 }
 
 async function runQuickReply(name, args) {
@@ -4609,17 +4505,7 @@ async function addSwipeCallback(args, value) {
     }
 
     lastMessage.swipes.push(value);
-    lastMessage.swipe_info.push({
-        send_date: getMessageTimeStamp(),
-        gen_started: null,
-        gen_finished: null,
-        extra: {
-            bias: extractMessageBias(value),
-            gen_id: Date.now(),
-            api: 'manual',
-            model: 'slash command',
-        },
-    });
+    lastMessage.swipe_info.push(manualSwipe(extractMessageBias(value)));
 
     const newSwipeId = lastMessage.swipes.length - 1;
 
@@ -5024,13 +4910,7 @@ async function sendUserMessageCallback(args, text) {
     const compact = isTrueBoolean(args?.compact);
     const bias = extractMessageBias(text);
 
-    let insertAt = Number(args?.at);
-
-    // Convert possible depth parameter to index
-    if (!isNaN(insertAt) && (insertAt < 0 || Object.is(insertAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        insertAt = chat.length + insertAt;
-    }
+    const insertAt = messageIndex(args?.at, chat.length);
 
     let message;
     if ('name' in args) {
@@ -5763,7 +5643,7 @@ function setFlatModeCallback() {
 }
 
 async function setNarratorName(_, text) {
-    const name = text || NARRATOR_NAME_DEFAULT;
+    const name = text || narratorName;
     chat_metadata[NARRATOR_NAME_KEY] = name;
     toastr.info(t`System narrator name set to ${name}`);
     await saveChatConditional();
@@ -5815,30 +5695,13 @@ export function validateArrayArg(arg, name, { allowUndefined = true } = {}) {
  * The name of the character will always have precendence over the one given as argument. If you want to specify a different name for the message,
  * explicitly implement this in the code using this.
  *
- * @param {object?} character - The character object to get the avatar data for
+ * @param {Character?} character - The character object to get the avatar data for
  * @param {string?} name - The name to get the avatar data for
- * @returns {{name: string, force_avatar: string, original_avatar: string}} An object containing the name for the message, forced avatar URL, and original avatar
  */
 export function getNameAndAvatarForMessage(character, name = null) {
     const isNeutralCharacter = !character && name2 === neutralCharacterName && name === neutralCharacterName;
-    const currentChar = characters[this_chid];
-
-    let force_avatar, original_avatar;
-    if (character?.avatar === currentChar?.avatar || isNeutralCharacter) {
-        // If the targeted character is the currently selected one in a solo chat, we don't need to force any avatars
-    } else if (character && character.avatar !== 'none') {
-        force_avatar = getThumbnailUrl('avatar', character.avatar);
-        original_avatar = character.avatar;
-    } else {
-        force_avatar = default_avatar;
-        original_avatar = default_avatar;
-    }
-
-    return {
-        name: character?.name || name,
-        force_avatar: force_avatar,
-        original_avatar: original_avatar,
-    };
+    const current = isNeutralCharacter ? undefined : characters[this_chid]?.avatar;
+    return { name: character?.name || name, ...characterAvatar(character?.avatar, current) };
 }
 
 /**
@@ -5849,37 +5712,15 @@ export function getNameAndAvatarForMessage(character, name = null) {
  * @returns {Promise<string>} The updated message role.
  */
 async function messageRoleCallback(args, role) {
-    let modifyAt = Number(args?.at ?? chat.length - 1);
-    // Convert possible depth parameter to index
-    if (!isNaN(modifyAt) && (modifyAt < 0 || Object.is(modifyAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        modifyAt = chat.length + modifyAt;
-    }
-
+    const modifyAt = messageIndex(args?.at ?? chat.length - 1, chat.length);
     const message = chat[modifyAt];
     if (!message) {
         toastr.warning(t`No message found at the specified index.`);
         return '';
     }
 
-    role = String(role ?? '')
-        .trim()
-        .toLowerCase();
-    if (!role || !['user', 'assistant', 'system'].includes(role)) {
-        return message?.extra?.type === system_message_types.NARRATOR
-            ? 'system'
-            : message.is_user
-              ? 'user'
-              : 'assistant';
-    }
-
-    message.extra = message.extra || {};
-    if (role === 'system') {
-        message.extra.type = system_message_types.NARRATOR;
-    } else {
-        delete message.extra.type;
-    }
-    message.is_user = role === 'user';
+    const result = messageRole(message, role);
+    if (!result.changed) return result.role;
 
     await eventSource.emit(event_types.MESSAGE_EDITED, modifyAt);
     const existingMessage = chatElement.find(`.mes[mesid="${modifyAt}"]`);
@@ -5891,7 +5732,7 @@ async function messageRoleCallback(args, role) {
     await eventSource.emit(event_types.MESSAGE_UPDATED, modifyAt);
     await saveChatConditional();
 
-    return role;
+    return result.role;
 }
 
 /**
@@ -5902,13 +5743,7 @@ async function messageRoleCallback(args, role) {
  * @returns {Promise<string>} The updated message name.
  */
 async function messageNameCallback(args, name) {
-    let modifyAt = Number(args?.at ?? chat.length - 1);
-    // Convert possible depth parameter to index
-    if (!isNaN(modifyAt) && (modifyAt < 0 || Object.is(modifyAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        modifyAt = chat.length + modifyAt;
-    }
-
+    const modifyAt = messageIndex(args?.at ?? chat.length - 1, chat.length);
     const message = chat[modifyAt];
     if (!message) {
         toastr.warning(t`No message found at the specified index.`);
@@ -5981,11 +5816,6 @@ export async function sendMessageAs(args, text) {
     // Requires a regex check after the slash command is pushed to output
     mesText = getRegexedString(mesText, regex_placement.SLASH_COMMAND, { characterOverride: name });
 
-    // Messages that do nothing but set bias will be hidden from the context
-    const bias = extractMessageBias(mesText);
-    const isSystem = bias && !removeMacros(mesText).length;
-    const compact = isTrueBoolean(args?.compact);
-
     const character = findChar({ name: name });
 
     const avatarCharacter = args.avatar ? findChar({ name: args.avatar }) : character;
@@ -5994,121 +5824,52 @@ export async function sendMessageAs(args, text) {
         return '';
     }
 
-    const { name: avatarCharName, force_avatar, original_avatar } = getNameAndAvatarForMessage(avatarCharacter, name);
-
-    const message = {
-        name: character?.name || name || avatarCharName,
-        is_user: false,
-        is_system: isSystem,
-        send_date: getMessageTimeStamp(),
-        mes: substituteParams(mesText),
-        force_avatar: force_avatar,
-        original_avatar: original_avatar,
-        extra: {
-            bias: bias.trim().length ? bias : null,
-            gen_id: Date.now(),
-            isSmallSys: compact,
-            api: 'manual',
-            model: 'slash command',
-        },
-    };
-
-    message.swipe_id = 0;
-    message.swipes = [message.mes];
-    message.swipe_info = [
-        {
-            send_date: message.send_date,
-            gen_started: null,
-            gen_finished: null,
-            extra: {
-                bias: message.extra.bias,
-                gen_id: message.extra.gen_id,
-                isSmallSys: compact,
-                api: 'manual',
-                model: 'slash command',
-            },
-        },
-    ];
-
-    let insertAt = Number(args.at);
-
-    // Convert possible depth parameter to index
-    if (!isNaN(insertAt) && (insertAt < 0 || Object.is(insertAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        insertAt = chat.length + insertAt;
-    }
-
-    chat_metadata.tainted = true;
-
-    if (!isNaN(insertAt) && insertAt >= 0 && insertAt <= chat.length) {
-        chat.splice(insertAt, 0, message);
-        await saveChatConditional();
-        await eventSource.emit(event_types.MESSAGE_RECEIVED, insertAt, 'command');
-        await reloadCurrentChat();
-        await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, insertAt, 'command');
-    } else {
-        chat.push(message);
-        await eventSource.emit(event_types.MESSAGE_RECEIVED, chat.length - 1, 'command');
-        addOneMessage(message);
-        await eventSource.emit(event_types.CHARACTER_MESSAGE_RENDERED, chat.length - 1, 'command');
-        await saveChatConditional();
-    }
-
-    return await slashCommandReturnHelper.doReturn(args.return ?? 'none', message, {
-        objectToStringFunc: (x) => x.mes,
-    });
+    const { name: avatarCharName, ...avatar } = getNameAndAvatarForMessage(avatarCharacter, name);
+    const message = manualMessage(
+        'sendas',
+        character?.name || name || avatarCharName,
+        mesText,
+        isTrueBoolean(args.compact),
+        extractMessageBias(mesText),
+        avatar,
+    );
+    return insertCommandMessage(args, message, true);
 }
 
 export async function sendNarratorMessage(args, text) {
     text = String(text ?? '');
-    const name = args.name ?? (chat_metadata[NARRATOR_NAME_KEY] || NARRATOR_NAME_DEFAULT);
-    // Messages that do nothing but set bias will be hidden from the context
-    const bias = extractMessageBias(text);
-    const isSystem = bias && !removeMacros(text).length;
-    const compact = isTrueBoolean(args?.compact);
+    const name = args.name ?? (chat_metadata[NARRATOR_NAME_KEY] || narratorName);
+    const message = manualMessage('sys', name, text, isTrueBoolean(args.compact), extractMessageBias(text));
+    return insertCommandMessage(args, message);
+}
 
-    const message = {
-        name: name,
-        is_user: false,
-        is_system: isSystem,
-        send_date: getMessageTimeStamp(),
-        mes: substituteParams(text.trim()),
-        force_avatar: system_avatar,
-        extra: {
-            type: system_message_types.NARRATOR,
-            bias: bias.trim().length ? bias : null,
-            gen_id: Date.now(),
-            isSmallSys: compact,
-            api: 'manual',
-            model: 'slash command',
-        },
-    };
+async function sendCommentMessage(args, text) {
+    const message = manualMessage('comment', commentName, String(text ?? ''), isTrueBoolean(args.compact));
+    return insertCommandMessage(args, message);
+}
 
-    let insertAt = Number(args.at);
-
-    // Convert possible depth parameter to index
-    if (!isNaN(insertAt) && (insertAt < 0 || Object.is(insertAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        insertAt = chat.length + insertAt;
-    }
-
+async function insertCommandMessage(args, message, character = false) {
+    const insertAt = messageIndex(args.at, chat.length);
+    const sent = character ? event_types.MESSAGE_RECEIVED : event_types.MESSAGE_SENT;
+    const rendered = character ? event_types.CHARACTER_MESSAGE_RENDERED : event_types.USER_MESSAGE_RENDERED;
+    const source = character ? ['command'] : [];
     chat_metadata.tainted = true;
 
-    if (!isNaN(insertAt) && insertAt >= 0 && insertAt <= chat.length) {
+    if (insertAt >= 0 && insertAt <= chat.length) {
         chat.splice(insertAt, 0, message);
         await saveChatConditional();
-        await eventSource.emit(event_types.MESSAGE_SENT, insertAt);
+        await eventSource.emit(sent, insertAt, ...source);
         await reloadCurrentChat();
-        await eventSource.emit(event_types.USER_MESSAGE_RENDERED, insertAt);
+        await eventSource.emit(rendered, insertAt, ...source);
     } else {
         chat.push(message);
-        await eventSource.emit(event_types.MESSAGE_SENT, chat.length - 1);
+        await eventSource.emit(sent, chat.length - 1, ...source);
         addOneMessage(message);
-        await eventSource.emit(event_types.USER_MESSAGE_RENDERED, chat.length - 1);
+        await eventSource.emit(rendered, chat.length - 1, ...source);
         await saveChatConditional();
     }
 
-    return await slashCommandReturnHelper.doReturn(args.return ?? 'none', message, {
+    return slashCommandReturnHelper.doReturn(args.return ?? 'none', message, {
         objectToStringFunc: (x) => x.mes,
     });
 }
@@ -6150,53 +5911,6 @@ export async function promptQuietForLoudResponse(who, text) {
     addOneMessage(message);
     await eventSource.emit(event_types.USER_MESSAGE_RENDERED, chat.length - 1);
     await saveChatConditional();
-}
-
-async function sendCommentMessage(args, text) {
-    const compact = isTrueBoolean(args?.compact);
-    const message = {
-        name: COMMENT_NAME_DEFAULT,
-        is_user: false,
-        is_system: true,
-        send_date: getMessageTimeStamp(),
-        mes: substituteParams(String(text ?? '').trim()),
-        force_avatar: comment_avatar,
-        extra: {
-            type: system_message_types.COMMENT,
-            gen_id: Date.now(),
-            isSmallSys: compact,
-            api: 'manual',
-            model: 'slash command',
-        },
-    };
-
-    let insertAt = Number(args.at);
-
-    // Convert possible depth parameter to index
-    if (!isNaN(insertAt) && (insertAt < 0 || Object.is(insertAt, -0))) {
-        // Negative value means going back from current chat length. (E.g.: 8 messages, Depth 1 means insert at index 7)
-        insertAt = chat.length + insertAt;
-    }
-
-    chat_metadata.tainted = true;
-
-    if (!isNaN(insertAt) && insertAt >= 0 && insertAt <= chat.length) {
-        chat.splice(insertAt, 0, message);
-        await saveChatConditional();
-        await eventSource.emit(event_types.MESSAGE_SENT, insertAt);
-        await reloadCurrentChat();
-        await eventSource.emit(event_types.USER_MESSAGE_RENDERED, insertAt);
-    } else {
-        chat.push(message);
-        await eventSource.emit(event_types.MESSAGE_SENT, chat.length - 1);
-        addOneMessage(message);
-        await eventSource.emit(event_types.USER_MESSAGE_RENDERED, chat.length - 1);
-        await saveChatConditional();
-    }
-
-    return await slashCommandReturnHelper.doReturn(args.return ?? 'none', message, {
-        objectToStringFunc: (x) => x.mes,
-    });
 }
 
 /**
@@ -6299,162 +6013,6 @@ function modelCallback(args, model) {
     applyModel(match.id);
     if (!quiet) toastr.success(t`Model set to "${match.text}"`);
     return match.id;
-}
-
-/**
- * Gets the state of prompt entries (toggles) either via identifier/uuid or name.
- * @param {object} args Object containing arguments
- * @param {string} args.identifier Select prompt entry using an identifier (uuid)
- * @param {string} args.name Select prompt entry using name
- * @param {string} args.return The type of return value to use (simple, list, dict)
- * @returns {Object} An object containing the states of the requested prompt entries
- */
-function getPromptEntryCallback(args) {
-    const prompts = promptManager.serviceSettings.prompts;
-    let returnType = args.return ?? 'simple';
-
-    function parseArgs(arg) {
-        // Arg is already an array
-        if (Array.isArray(arg)) {
-            return arg;
-        }
-        const list = [];
-        try {
-            // Arg is a JSON-stringified array
-            const parsedArg = JSON.parse(arg);
-            list.push(...(Array.isArray(parsedArg) ? parsedArg : [arg]));
-        } catch {
-            // Arg is a string
-            list.push(arg);
-        }
-        return list;
-    }
-
-    let identifiersList = parseArgs(args.identifier);
-    let nameList = parseArgs(args.name);
-
-    // Check if identifiers exists in prompt, else remove from list
-    if (identifiersList.length !== 0) {
-        identifiersList = identifiersList.filter((identifier) =>
-            prompts.some((prompt) => prompt.identifier === identifier),
-        );
-    }
-
-    if (nameList.length !== 0) {
-        nameList.forEach((name) => {
-            let identifiers = prompts.filter((entry) => entry.name === name).map((entry) => entry.identifier);
-            identifiersList = identifiersList.concat(identifiers);
-        });
-    }
-
-    // Get the state for each prompt entry
-    let promptStates = new Map();
-    identifiersList.forEach((identifier) => {
-        const promptOrderEntry = promptManager.getPromptOrderEntry(promptManager.activeCharacter, identifier);
-        if (promptOrderEntry) {
-            promptStates.set(identifier, promptOrderEntry.enabled);
-        }
-    });
-
-    // If return is simple (default) but more than one prompt state was retrieved, then change return type
-    if (returnType === 'simple' && promptStates.size > 1) {
-        returnType = args.identifier ? 'dict' : 'list';
-    }
-
-    const result = (() => {
-        if (returnType === 'list') return [...promptStates.values()];
-        if (returnType === 'dict') return Object.fromEntries(promptStates);
-        return [...promptStates.values()][0];
-    })();
-
-    return result;
-}
-
-/**
- * Sets state of prompt entries (toggles) either via identifier/uuid or name.
- * @param {object} args Object containing arguments
- * @param {string} args.identifier Select prompt entry using an identifier (uuid)
- * @param {string} args.name Select prompt entry using name
- * @param {string} targetState The targeted state of the entry/entries
- * @returns {String} empty string
- */
-function setPromptEntryCallback(args, targetState) {
-    // needs promptManager to manipulate prompt entries
-    const prompts = promptManager.serviceSettings.prompts;
-
-    function parseArgs(arg) {
-        // Arg is already an array
-        if (Array.isArray(arg)) {
-            return arg;
-        }
-        const list = [];
-        try {
-            // Arg is a JSON-stringified array
-            const parsedArg = JSON.parse(arg);
-            list.push(...(Array.isArray(parsedArg) ? parsedArg : [arg]));
-        } catch {
-            // Arg is a string
-            list.push(arg);
-        }
-        return list;
-    }
-
-    let identifiersList = parseArgs(args.identifier);
-    let nameList = parseArgs(args.name);
-
-    // Check if identifiers exists in prompt, else remove from list
-    if (identifiersList.length !== 0) {
-        identifiersList = identifiersList.filter((identifier) =>
-            prompts.some((prompt) => prompt.identifier === identifier),
-        );
-    }
-
-    if (nameList.length !== 0) {
-        nameList.forEach((name) => {
-            // one name could potentially have multiple entries, find all identifiers that match given name
-            let identifiers = [];
-            prompts.forEach((entry) => {
-                if (entry.name === name) {
-                    identifiers.push(entry.identifier);
-                }
-            });
-            identifiersList = identifiersList.concat(identifiers);
-        });
-    }
-
-    // Remove duplicates to allow consistent 'toggle'
-    identifiersList = [...new Set(identifiersList)];
-    if (identifiersList.length === 0) return '';
-
-    // logic adapted from PromptManager.js, handleToggle
-    const getPromptOrderEntryState = (promptOrderEntry) => {
-        if (['toggle', 't', ''].includes(targetState.trim().toLowerCase())) {
-            return !promptOrderEntry.enabled;
-        }
-
-        if (isTrueBoolean(targetState)) {
-            return true;
-        }
-
-        if (isFalseBoolean(targetState)) {
-            return false;
-        }
-
-        return promptOrderEntry.enabled;
-    };
-
-    identifiersList.forEach((promptID) => {
-        const promptOrderEntry = promptManager.getPromptOrderEntry(promptManager.activeCharacter, promptID);
-        const counts = promptManager.tokenCounts;
-
-        counts[promptID] = null;
-        promptOrderEntry.enabled = getPromptOrderEntryState(promptOrderEntry);
-    });
-
-    // no need to render for each identifier
-    promptManager.render();
-    promptManager.saveServiceSettings();
-    return '';
 }
 
 /**

@@ -102,7 +102,7 @@ export function completionSettings(saved: Settings, data: ProviderModel[] | null
 }
 
 export async function soloChat(
-    avatar: string,
+    speaker: string | Character,
     saved: Settings,
     metadata: Fields,
     signal: AbortSignal,
@@ -111,7 +111,7 @@ export async function soloChat(
 ) {
     const problem = connectionProblem(saved);
     if (problem) throw new Error(problem);
-    const solo = await loadSolo(avatar, saved, metadata, signal, groupContext, models);
+    const solo = await loadSolo(speaker, saved, metadata, signal, groupContext, models);
     const { settings, power } = solo;
     const auto = fields(power.auto_continue);
     const extensions = fields(saved.extension_settings);
@@ -121,7 +121,6 @@ export async function soloChat(
     // Refuse the whole turn before editing the log if the active configuration
     // needs a prompt source or an automatic action we cannot yet run.
     if (
-        Object.keys(fields(metadata.script_injects)).length ||
         (auto.enabled && auto.allow_chat_completions && Number(auto.target_length ?? 400) > 0) ||
         (power.auto_swipe &&
             (Number(power.auto_swipe_minimum_length) > 0 ||
@@ -141,7 +140,7 @@ export async function soloChat(
 
 // Scripts need the speaker and macro inputs even when generation cannot run.
 export async function loadMacroContext(
-    avatar: string,
+    speaker: string | Character,
     saved: Settings,
     metadata: Fields,
     signal?: AbortSignal,
@@ -150,10 +149,14 @@ export async function loadMacroContext(
 ) {
     // A user-only group turn has no speaker. Keep a card for the shared turn shape,
     // but do not expose its name, macros, or scoped scripts to the user's message.
-    const hasSpeaker = !groupContext || !!avatar;
-    const card = groupContext
-        ? groupContext.members.find((member) => !hasSpeaker || member.avatar === avatar)
-        : await getCharacter(avatar, signal);
+    const hasSpeaker = !groupContext || !!speaker;
+    // /gen can explicitly ask a character outside the group without changing the roster.
+    const card =
+        typeof speaker !== 'string'
+            ? speaker
+            : groupContext
+              ? groupContext.members.find((member) => !hasSpeaker || member.avatar === speaker)
+              : await getCharacter(speaker, signal);
     if (!card) throw new Error('Could not find this group member.');
     return {
         ...completionSettings(saved, models),
@@ -168,22 +171,24 @@ export async function loadMacroContext(
 export type MacroContext = Awaited<ReturnType<typeof loadMacroContext>>;
 
 export async function loadSolo(...args: Parameters<typeof loadMacroContext>) {
-    const [avatar, saved] = args;
     const context = await loadMacroContext(...args);
+    return { ...context, regex: chatRegex(context, args[1]) };
+}
+
+export function chatRegex(context: MacroContext, saved: Settings) {
     const { settings, card, hasSpeaker } = context;
     const extensions = fields(saved.extension_settings);
     const disabled = list(extensions.disabledExtensions);
     const globalScripts = scripts.safeParse(disabled.includes('regex') ? [] : (extensions.regex ?? []));
     if (!globalScripts.success) notSupported('these regex settings');
-    const regex = createRegexEngine({
+    return createRegexEngine({
         isDisabled: () => disabled.includes('regex'),
         getGlobalScripts: () => globalScripts.data,
         getScopedScripts: () => card.data.extensions?.regex_scripts,
         getPresetScripts: () => fields(settings.extensions).regex_scripts,
-        isScopedAllowed: () => hasSpeaker && list(extensions.character_allowed_regex).includes(avatar),
+        isScopedAllowed: () => hasSpeaker && list(extensions.character_allowed_regex).includes(card.avatar),
         isPresetAllowed: () =>
             list(fields(extensions.preset_allowed_regex).openai).includes(settings.preset_settings_openai),
     });
-    return { ...context, regex };
 }
 export type Solo = Awaited<ReturnType<typeof loadSolo>>;

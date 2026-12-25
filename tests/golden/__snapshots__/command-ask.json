@@ -1,0 +1,148 @@
+{
+    "tainted": true,
+    "variables": {
+        "injections": "{\"tide\":{\"value\":\"The tide is turning.\",\"position\":1,\"depth\":0,\"scan\":false,\"role\":0,\"filter\":\" /return {{var::rising}} \"}}",
+        "guest": "Follow the buoy."
+    },
+    "rows": [
+        {
+            "name": "Ivy",
+            "mes": "Which way?",
+            "is_user": true,
+            "is_system": false,
+            "compact": false
+        },
+        {
+            "name": "Ivy",
+            "mes": "*waits*",
+            "is_user": true,
+            "is_system": false,
+            "compact": false
+        },
+        {
+            "name": "Mira",
+            "mes": "Follow the buoy.",
+            "is_user": false,
+            "swipes": [
+                "Follow the buoy."
+            ],
+            "swipe_id": 0
+        }
+    ],
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are Mira, keeper of the Saltmere light. Write Mira's next reply in a fictional chat between Mira and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "[Lore: Saltmere is a fishing town built on black cliffs. Its light has not failed in ninety years.]"
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Mira keeps the lighthouse of Saltmere. She is patient, dry-humoured and wary of strangers, but warms to Ivy."
+                },
+                {
+                    "role": "system",
+                    "content": "[Mira's personality: patient, dry, observant]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Scene: Ivy arrives at the lighthouse on the evening the ferry is cancelled.]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Lore: The lamp burns whale-free oil and must be trimmed at dusk.]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Example of how Mira talks]"
+                },
+                {
+                    "role": "system",
+                    "content": "Do you ever sleep?",
+                    "name": "example_user"
+                },
+                {
+                    "role": "system",
+                    "content": "Between the second and third bell. Never longer.",
+                    "name": "example_assistant"
+                },
+                {
+                    "role": "system",
+                    "content": "[Example of how Mira talks]"
+                },
+                {
+                    "role": "system",
+                    "content": "What is that noise?",
+                    "name": "example_user"
+                },
+                {
+                    "role": "system",
+                    "content": "Gulls. They argue about the fish all night.",
+                    "name": "example_assistant"
+                },
+                {
+                    "role": "system",
+                    "content": "[Example of how Mira talks]"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Mira]"
+                },
+                {
+                    "role": "system",
+                    "content": "Remember the fog.\nSpring tides flood the causeway twice a month."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "system",
+                    "content": "Mira hums when she is nervous."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: Which way?"
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: *waits*"
+                },
+                {
+                    "role": "user",
+                    "content": "[Whisper: the lamp room smells of salt.]"
+                },
+                {
+                    "role": "system",
+                    "content": "The tide is turning."
+                },
+                {
+                    "role": "system",
+                    "content": "Keep replies under eighty words. [Reply as Mira only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}

@@ -51,6 +51,10 @@ const entries = [
     'slash-commands/convertValueType.js',
     'slash-commands/variables.js',
     'slash-commands/pipes.js',
+    'slash-commands/details.js',
+    'slash-commands/messages.js',
+    'slash-commands/injections.js',
+    'slash-commands/prompt-entries.js',
     'slash-commands/returns.js',
 ];
 

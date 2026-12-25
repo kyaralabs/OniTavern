@@ -1,7 +1,7 @@
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
 import { getChatCompletionModel } from '#shared/chat-completion-models.js';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
-import { prepareGeneration } from '#shared/generation.js';
+import { createRawPrompt, prepareGeneration } from '#shared/generation.js';
 import {
     createGenerationParameters,
     default_settings,
@@ -17,6 +17,7 @@ import { injections } from './injections.ts';
 import { scanLore, type Lore } from './lore.ts';
 import { createThumbnail, loadImage, prepareMedia } from './prompt-media.ts';
 import { fields, string, type completionSettings, type Solo } from './solo.ts';
+import { tokenCounter } from './token-counter.ts';
 import type { Uploads } from './upload.ts';
 
 const noop = () => {};
@@ -34,20 +35,46 @@ function unsupportedMedia(): never {
     throw new Error('Use the current interface for audio, video or tools.');
 }
 
-function stoppingStrings(power: Solo['power']) {
+function stoppingStrings(power: Solo['power'], additional?: string[]) {
+    let stops: string[] = [];
     try {
         const strings: unknown = JSON.parse(string(power.custom_stopping_strings) || '[]');
         if (Array.isArray(strings))
-            return strings
+            stops = strings
                 .filter((s) => typeof s === 'string' && s.length)
                 .map((s: string) => (power.custom_stopping_strings_macro === false ? s : substituteParams(s)));
     } catch {
         /* The current interface ignores invalid stop lists. */
     }
-    return [];
+    return additional ? [...stops, ...new Set(additional)] : stops;
 }
 
-export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate';
+export type GenerationType = 'normal' | 'swipe' | 'regenerate' | 'continue' | 'impersonate' | 'quiet';
+
+export type CommandGeneration = {
+    quietPrompt?: string;
+    quietToLoud?: boolean;
+    length?: number;
+    trim?: boolean;
+    stop?: string[];
+};
+
+export type RawGeneration = {
+    prompt: string;
+    system: string;
+    prefill: string;
+    length: number;
+    trim: boolean;
+    stop: string[];
+};
+
+function chatNames({ name1, name2, groupContext }: Solo) {
+    return {
+        name1,
+        name2,
+        getGroupNames: () => groupContext?.members.map((card) => card.name).filter(Boolean) ?? [],
+    };
+}
 
 function previousBias(chat: ChatRows, type: GenerationType) {
     if (type === 'continue' || type === 'impersonate') return '';
@@ -100,22 +127,29 @@ type TurnInput = {
     draft: string;
     uploads: Uploads;
     signal: AbortSignal;
+    options?: CommandGeneration;
+    source?: Solo['metadata'];
 };
 
 export async function prepareTurn(
-    { solo, chat, file, text, lore, type, draft, uploads, signal }: TurnInput,
+    { solo, chat, file, text, lore, type, draft, uploads, signal, options, source: sourceMetadata }: TurnInput,
     inspect?: (identifier: string, role: string, content: string) => void,
 ) {
     const dryRun = !!inspect;
-    const { name1, name2, settings, active, power, regex, metadata, groupContext } = solo;
+    const { settings, active, power, regex, metadata, groupContext } = solo;
     const media = await prepareMedia(chat, uploads, type, power.media_display, signal);
     signal.throwIfAborted();
     const promptChat = chat.map(media.normalize);
     const prompts = injections(solo, promptChat);
+    const scripts = solo.metadata.script_injects ? await import('./script-injections.ts') : undefined;
+    signal.throwIfAborted();
+    const binding = beginMacros(solo, promptChat, file, dryRun ? 'edit' : type, prompts.extensionPrompts, draft);
     const { getChatCompletionModel, counter, getInputBudget, getCharacterCardFields, baseChatReplace, checkMacros } =
-        beginMacros(solo, promptChat, file, dryRun ? 'edit' : type, prompts.extensionPrompts, draft);
+        binding;
+    scripts?.restoreInjections(solo, file, binding, prompts.extensionPrompts, sourceMetadata);
     const { getRegexedString } = regex;
     metadata.tainted = true;
+    const quietPrompt = options?.quietPrompt && substituteParams(options.quietPrompt);
     const userBias = type === 'continue' || type === 'impersonate' ? '' : string(power.user_prompt_bias);
     const source = (!text && previousBias(chat, type)) || userBias;
     const promptBias = substituteParams(source);
@@ -166,13 +200,17 @@ export async function prepareTurn(
     }
 
     const selectedGroup = groupContext ? String(groupContext.group.id) : null;
-    const names = {
-        name1,
-        name2,
-        getGroupNames: () => groupContext?.members.map((card) => card.name).filter(Boolean) ?? [],
-    };
+    const names = chatNames(solo);
     const generated = await prepareGeneration(
-        { type, dryRun, depth: 0, promptBias, isUserPromptBias: source === power.user_prompt_bias },
+        {
+            type,
+            dryRun,
+            depth: 0,
+            promptBias,
+            isUserPromptBias: source === power.user_prompt_bias,
+            quietPrompt,
+            forceName: type === 'quiet',
+        },
         {
             ...prompts,
             chat: promptChat,
@@ -256,13 +294,22 @@ export async function buildTurn(input: TurnInput) {
         )
     )
         unsupportedMedia();
-    const stops = stoppingStrings(solo.power);
+    const stops = stoppingStrings(solo.power, input.options?.stop);
     const parameters = await requestParameters(solo, names, file, type, parts, stops);
     signal.throwIfAborted();
     // An inline bias changes only the prompt. Only the configured bias prefixes the reply.
     const bias = source === userBias ? promptBias : substituteParams(userBias);
     checkMacros();
     return { type, user, parameters, counter, promptParts, stops, bias, continueText: generated.continueText };
+}
+
+// Raw commands expand macros in the calling script's context, without building a history or applying prompt bias.
+export async function buildRawTurn(solo: Solo, options: RawGeneration) {
+    const type = 'quiet' as const;
+    const parts = createRawPrompt(options.prompt, options.system, options.prefill);
+    const stops = stoppingStrings(solo.power, options.stop);
+    const parameters = await requestParameters(solo, chatNames(solo), '', type, parts, stops);
+    return { type, parameters, counter: tokenCounter(solo.settings), promptParts: new WeakMap(), stops, bias: '' };
 }
 
 // Test a provider with the same model, proxy and per-provider overrides as a real turn,
@@ -284,7 +331,7 @@ function requestParameters(
     { settings, power, models }: Pick<Solo, 'settings' | 'power' | 'models'>,
     names: { name1: string; name2: string; getGroupNames(): string[] },
     file: string,
-    type: GenerationType | 'quiet',
+    type: GenerationType,
     parts: ChatCompletionMessage[],
     stops = stoppingStrings(power),
 ) {

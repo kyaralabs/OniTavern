@@ -290,6 +290,8 @@ export class SlashCommandClosure {
                 this.debugController.namedArguments = undefined;
                 this.debugController.unnamedArguments = undefined;
             }
+            // Finish any work sharing the macro registry before expanding the next command's arguments.
+            if (this.abortController?.beforeCommand) await this.abortController.beforeCommand(executor.command?.name);
             // yield before doing anything with this executor, the debugger might want to do
             // something with it (e.g., breakpoint, immediate closures that need resolving
             // or stepping into)

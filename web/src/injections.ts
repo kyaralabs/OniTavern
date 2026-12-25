@@ -1,4 +1,4 @@
-import type { ExtensionPrompts } from '#shared/chat-completion.js';
+import { joinExtensionPrompts, type ExtensionPrompts } from '#shared/chat-completion.js';
 import { substituteParams } from '#shared/macros/macro-system.js';
 import { extension_prompt_roles, extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
 import { addWorldInfoToAuthorsNote } from '#shared/world-info-prompt.js';
@@ -96,22 +96,12 @@ export function injections(solo: Solo, chat: ChatRows) {
             }
         },
         async getExtensionPromptByName(name: string) {
-            return substituteParams(extensionPrompts[name]?.value ?? '');
+            const prompt = extensionPrompts[name];
+            if (!prompt || (prompt.filter && !(await prompt.filter()))) return '';
+            return substituteParams(prompt.value);
         },
-        async getExtensionPrompt(position: number, depth?: number, separator = '\n', role?: number, wrap = true) {
-            const text = Object.keys(extensionPrompts)
-                .sort()
-                .map((key) => extensionPrompts[key])
-                .filter(
-                    (p) =>
-                        p.value &&
-                        p.position === position &&
-                        (depth === undefined || p.depth === depth) &&
-                        (role === undefined || p.role === role),
-                )
-                .map((p) => p.value.trim())
-                .join(separator);
-            return substituteParams(text && wrap ? separator + text + separator : text);
+        getExtensionPrompt(position: number, depth?: number, separator = '\n', role?: number, wrap = true) {
+            return joinExtensionPrompts(extensionPrompts, substituteParams, position, depth, separator, role, wrap);
         },
     };
 }

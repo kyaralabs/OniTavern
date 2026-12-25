@@ -62,6 +62,32 @@ export function continuationPrefix(prefix, postfix) {
 }
 
 /**
+ * Builds a raw completion without chat history. Macros can set variables, so expansion order matters.
+ * @param {string | {role: string, content: string}[]} prompt
+ * @param {string} [systemPrompt]
+ * @param {string} [prefill]
+ */
+export function createRawPrompt(prompt, systemPrompt, prefill) {
+    if (typeof prompt === 'string') {
+        prompt = [{ role: 'user', content: prompt.trim() }];
+    } else if (prompt.length === 0 && !systemPrompt) {
+        throw Error('No messages provided');
+    }
+
+    prefill = substituteParams(prefill ?? '');
+    for (const message of prompt) {
+        message.content = substituteParams(message.content ?? '');
+    }
+    if (systemPrompt) {
+        prompt.unshift({ role: 'system', content: substituteParams(systemPrompt).trim() });
+    }
+    if (prefill) {
+        prompt.push({ role: 'assistant', content: prefill });
+    }
+    return prompt;
+}
+
+/**
  * Runs the generate interceptors for all extensions.
  * @param {Iterable<GenerationInterceptor>} interceptors
  * @param {ChatMessage[]} chat Chat array

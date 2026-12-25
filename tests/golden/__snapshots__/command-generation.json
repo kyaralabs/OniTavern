@@ -1,0 +1,179 @@
+{
+    "tainted": true,
+    "variables": {
+        "quiet": "North.",
+        "raw": "West.",
+        "answer": "Two miles."
+    },
+    "rows": [
+        {
+            "name": "Ivy",
+            "mes": "How far?",
+            "is_user": true,
+            "is_system": false,
+            "compact": false
+        },
+        {
+            "name": "Ivy",
+            "mes": "*waits*",
+            "is_user": true,
+            "is_system": false,
+            "compact": false
+        },
+        {
+            "name": "Vela",
+            "mes": "Two miles.",
+            "is_user": false,
+            "swipes": [
+                "Two miles."
+            ],
+            "swipe_id": 0
+        }
+    ],
+    "requests": [
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "*waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                },
+                {
+                    "role": "system",
+                    "content": "Which direction?"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 32,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:",
+                "END"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Read the map"
+                },
+                {
+                    "role": "user",
+                    "content": "Which way?"
+                },
+                {
+                    "role": "assistant",
+                    "content": "Course:"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 17,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:",
+                "STOP"
+            ]
+        },
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Write Vela's next reply in a fictional chat between Vela and Ivy. Stay in the lighthouse setting."
+                },
+                {
+                    "role": "system",
+                    "content": "Ivy is a cartographer's apprentice from the mainland, curious and polite."
+                },
+                {
+                    "role": "system",
+                    "content": "Vela is a cartographer who maps the coast from a small boat."
+                },
+                {
+                    "role": "system",
+                    "content": "[Vela's personality: curious, precise]"
+                },
+                {
+                    "role": "user",
+                    "content": "Style: short sentences,  no lists. alpha"
+                },
+                {
+                    "role": "system",
+                    "content": "[Start a new chat with Vela]"
+                },
+                {
+                    "role": "system",
+                    "content": "Default note: keep the tone quiet."
+                },
+                {
+                    "role": "assistant",
+                    "content": "Vela: Hold the lantern still, Ivy. I am measuring."
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: How far?"
+                },
+                {
+                    "role": "user",
+                    "content": "Ivy: *waits*"
+                },
+                {
+                    "role": "system",
+                    "content": "[Reply as Vela only. ]"
+                }
+            ],
+            "model": "golden-model",
+            "temperature": 0.85,
+            "max_tokens": 400,
+            "stream": false,
+            "presence_penalty": 0.1,
+            "frequency_penalty": 0.2,
+            "top_p": 0.95,
+            "stop": [
+                "\nWren:"
+            ]
+        }
+    ]
+}
