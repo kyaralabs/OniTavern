@@ -16,7 +16,8 @@ import { selectSwipe, swipeIndex, syncSwipe } from './swipes.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { ChoosePersona } from './personas.ts';
 import { fields, string, type Fields } from './fields.ts';
-import type { CommandShell, CommandView } from './command-host.ts';
+import { openEvents, type QuickTask } from './quick-events.ts';
+import type { attachCommands, CommandShell, CommandView } from './command-host.ts';
 import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import type { prepareCommands } from './commands.ts';
 
@@ -543,11 +544,12 @@ export class ChatSession {
     view?: CommandView;
     mounted?: () => void;
 
-    runCommand(connection: Connection, shell: CommandShell, callback?: SlashCommandClosure) {
+    runCommand(connection: Connection, shell: CommandShell, callback?: SlashCommandClosure | QuickTask) {
         const initial = this.view?.target;
         const settings = connection.settings;
         if (!initial || !this.metadata || !settings || connection.stale || connection.pending || this.saveError) return;
-        const text = callback?.rawText ?? this.draft;
+        const text = callback && 'rawText' in callback ? callback.rawText : this.draft;
+        const autoStack: boolean[] = [];
         let active: ChatSession = this;
         this.track(
             async () => {
@@ -558,7 +560,7 @@ export class ChatSession {
                 let length = this.messages.length;
                 let saveFailure: unknown;
                 let run: ReturnType<typeof prepareCommands> | undefined;
-                let finish: () => Promise<void>;
+                let commands: ReturnType<typeof attachCommands>;
                 let close = false;
                 const dirty = () => !!run?.writes?.local || active.messages.length !== length;
                 const saveChat = async () => {
@@ -578,7 +580,7 @@ export class ChatSession {
                         import('./command-host.ts'),
                     ]);
                     const flush = async () => {
-                        await finish();
+                        await commands.finish();
                         if (dirty()) await saveChat();
                         signal.throwIfAborted();
                     };
@@ -625,7 +627,8 @@ export class ChatSession {
                             run?.controller,
                             run,
                         );
-                        finish = attachCommands(next, solo, chat, connection, shell, {
+                        commands = attachCommands(next, solo, chat, connection, shell, {
+                            autoStack,
                             current: () => active,
                             settings: saved,
                             signal,
@@ -647,6 +650,7 @@ export class ChatSession {
                                     return;
                                 }
                                 await bind(to, session);
+                                await commands.start({ events: openEvents(session) });
                             },
                         });
                         if (run) {
@@ -662,12 +666,19 @@ export class ChatSession {
                     await bind(initial, this);
                     const script = run!.controller;
                     signal.addEventListener('abort', () => script.abort('Stopped', true), { once: true });
-                    const closure = run!.parse(text);
-                    if (callback) closure.scope.parent = callback.scope.parent;
-                    const result = await closure.execute().finally(() => finish());
+                    try {
+                        if (callback && !('rawText' in callback)) await commands!.start(callback);
+                        else {
+                            const closure = run!.parse(text);
+                            if (callback) closure.scope.parent = callback.scope.parent;
+                            const result = await closure.execute();
+                            if (result.isAborted && !result.isQuietlyAborted)
+                                toast.warning(result.abortReason || 'Command stopped.');
+                        }
+                    } finally {
+                        await commands!.finish();
+                    }
                     run!.checkMacros();
-                    if (result.isAborted && !result.isQuietlyAborted)
-                        toast.warning(result.abortReason || 'Command stopped.');
                 } catch (error) {
                     if (!signal.aborted && !saveFailure) {
                         active.error = error instanceof Error ? error.message : 'Could not run command.';

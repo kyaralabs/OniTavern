@@ -5,6 +5,7 @@ import { regex_placement } from '#shared/regex.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { chatNote, noteSettings } from './authors-note.ts';
 import { rememberChat, saveNewChat } from './chat-files.ts';
+import { createdChat } from './quick-events.ts';
 import { newIntegrity, type ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
 import { loadSolo, string, type Fields, type Solo } from './solo.ts';
@@ -45,6 +46,7 @@ export async function createChat(avatar: string, saved: Settings): Promise<strin
 
     await saveNewChat(avatar, file, chat);
     await rememberChat(card, file);
+    createdChat(metadata.integrity);
     return file;
 }
 

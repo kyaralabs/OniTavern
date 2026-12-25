@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import { registerCommand, type NamedArguments } from '#shared/slash-commands/SlashCommand.js';
+import { registerCommand, type NamedArguments, type UnnamedArguments } from '#shared/slash-commands/SlashCommand.js';
 import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
 import { SlashCommandParser, PARSER_FLAG } from '#shared/slash-commands/SlashCommandParser.js';
 import { returnCommandValue, type CommandOutput } from '#shared/slash-commands/returns.js';
@@ -93,7 +93,12 @@ export function commandParser(
     }
 
     const { commands, resolveVariable } = createVariableCommands({ variables, parse, execute, list, wait });
+    const replies: { run?: (name: string, args: NamedArguments) => Promise<UnnamedArguments> } = {};
     const pipes = createPipeCommands({
+        runQuickReply(name, args) {
+            if (!replies.run) throw new Error('Quick Reply extension is not loaded');
+            return replies.run(name, args);
+        },
         Fuse,
         wait,
         resolveVariable,
@@ -103,5 +108,5 @@ export function commandParser(
         },
     });
     for (const command of [...commands, ...pipes]) registerCommand(parser.commands, command);
-    return { execute, parse, controller, parser, resolveVariable };
+    return { execute, parse, controller, parser, resolveVariable, replies };
 }

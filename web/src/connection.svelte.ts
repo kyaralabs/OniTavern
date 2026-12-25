@@ -3,6 +3,7 @@ import { isRetiredChatSource } from '#shared/removed-apis.js';
 import { migrateRegexScripts } from '#shared/regex-commands.js';
 import { newIntegrity } from './chat.ts';
 import { regexEnabled } from './regex-script.ts';
+import { readQuickReplies, type QuickReplySet } from './quick-replies.ts';
 import { readSettings, serializeSettings } from '#shared/settings.js';
 import { createSettingsWriter } from '#shared/settings-writer.js';
 import { settingsSchema, type Settings, type TagData } from '../../shared/contracts/settings.ts';
@@ -63,6 +64,8 @@ export class Connection {
     presetName = $derived(this.#original?.preset_settings_openai ?? 'Default');
     bindPreset = $derived(this.#original?.bind_preset_to_connection ?? true);
     worldNames = $state.raw<string[]>([]);
+    extensionsEnabled = $state(false);
+    quickReplies = $state.raw<QuickReplySet[]>([]);
 
     get settings() {
         return this.#settings;
@@ -211,6 +214,8 @@ export class Connection {
                 const response = await api('POST /api/settings/get', {});
                 const loaded = readSettings(response);
                 this.worldNames = response.world_names;
+                this.extensionsEnabled = response.enable_extensions;
+                this.quickReplies = readQuickReplies(response.quickReplyPresets);
                 this.library.openai.clear();
                 this.library.reasoning.clear();
                 response.openai_setting_names.forEach((name, i) => this.library.openai.set(name, loaded.presets[i]));

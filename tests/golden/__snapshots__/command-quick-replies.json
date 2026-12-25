@@ -1,0 +1,23 @@
+{
+    "variables": {
+        "index": "quiet near Vela",
+        "named": "stars near Vela",
+        "fallback": "quiet near Vela",
+        "imported": "high",
+        "second": "low",
+        "created": "{\"id\":2,\"icon\":\"fa-star\",\"showLabel\":true,\"label\":\"One\",\"title\":\"A flare\",\"message\":\"/pass light\",\"contextList\":[{\"set\":\"Keep\",\"isChained\":true}],\"preventAutoExecute\":true,\"isHidden\":true,\"executeOnStartup\":false,\"executeOnUser\":false,\"executeOnAi\":true,\"executeOnChatChange\":false,\"executeOnGroupMemberDraft\":false,\"executeOnNewChat\":false,\"executeBeforeGeneration\":false,\"automationId\":\"\"}",
+        "updated": "{\"id\":2,\"icon\":\"fa-star\",\"showLabel\":true,\"label\":\"First\",\"title\":\"A flare\",\"message\":\"/pass bright\",\"contextList\":[],\"preventAutoExecute\":true,\"isHidden\":false,\"executeOnStartup\":false,\"executeOnUser\":true,\"executeOnAi\":true,\"executeOnChatChange\":false,\"executeOnGroupMemberDraft\":false,\"executeOnNewChat\":false,\"executeBeforeGeneration\":false,\"automationId\":\"\"}",
+        "remaining": "[\"First\"]",
+        "global": "[\"Keep\",\"Flare\"]",
+        "local": "[\"Flare\"]",
+        "finished": "bright"
+    },
+    "quickReply": {
+        "setList": [
+            {
+                "set": "Flare",
+                "isVisible": false
+            }
+        ]
+    }
+}
