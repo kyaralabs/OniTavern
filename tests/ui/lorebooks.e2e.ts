@@ -19,7 +19,7 @@ test('a lorebook edit keeps sparse entries, custom fields and the file in anothe
     };
     const source = { custom: true, entries: { 4: entry, 7: { uid: 7, constant: true } } };
     await page.setViewportSize({ width: 320, height: 680 });
-    await page.goto('/next#lorebooks');
+    await page.goto('/#lorebooks');
     const drawer = page.getByRole('dialog', { name: 'Lorebooks' });
     const button = (name: string) => drawer.getByRole('button', { name, exact: true });
     await drawer.locator('input[type=file]').setInputFiles({
@@ -55,7 +55,7 @@ test('a lorebook edit keeps sparse entries, custom fields and the file in anothe
 test('moving an entry writes the destination before removing the source', async ({ page, server }) => {
     const file = (name: string) => path.join(server.userDir, 'worlds', name + '.json');
     fs.writeFileSync(file('South'), JSON.stringify({ entries: { 0: { uid: 0, comment: 'Island', displayIndex: 3 } } }));
-    await page.goto('/next#lorebooks');
+    await page.goto('/#lorebooks');
     const drawer = page.getByRole('dialog', { name: 'Lorebooks' });
     const button = (name: string) => drawer.getByRole('button', { name, exact: true });
     page.once('dialog', (dialog) => dialog.accept('North'));
@@ -94,7 +94,7 @@ test('activation changes preserve book links and only one scan limit stays activ
     server.changeSettings(({ world_info_settings }) =>
         Object.assign(world_info_settings, { world_info, world_info_max_recursion_steps: 2 }),
     );
-    await page.goto('/next#lorebooks');
+    await page.goto('/#lorebooks');
     await page.getByRole('button', { name: 'Advanced activation' }).click();
     await page.getByText('Match keys', { exact: true }).click();
     await page.getByLabel('Edit keys one per line').check();
@@ -147,7 +147,7 @@ test('global selection and a rename follow every saved link, including the open 
             'second.png': { lorebook: 'Lumen Atlas', title: 'Sailor' },
         };
     });
-    await page.goto('/next#lorebooks?file=Lighthouse&avatar=Mira.png');
+    await page.goto('/#lorebooks?file=Lighthouse&avatar=Mira.png');
     const drawer = page.getByRole('dialog', { name: 'Lorebooks' });
     const button = (name: string) => drawer.getByRole('button', { name, exact: true });
     await drawer.getByRole('button', { name: /Global books/ }).click();

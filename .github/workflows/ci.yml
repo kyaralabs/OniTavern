@@ -125,7 +125,7 @@ jobs:
       - if: steps.browser-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npm run test:web
-      # Run the golden recordings alongside the typed app tests and the older connection test that visits /next.
+      # Run the golden recordings alongside the typed app tests and the older connection test that visits both interfaces.
       - if: needs.lint.outputs.scope == 'web'
         run: npx playwright test --project=app --project=golden '\.e2e\.ts$|ConnectionProfiles\.e2e\.js$'
       - if: needs.lint.outputs.scope != 'web'

@@ -23,7 +23,7 @@ test('saved translations remain visible until the corresponding text is edited',
     await expect(draft).toContainText('(shown text)');
 });
 
-test('reasoning edits at /next keep the translated reply and the other swipe', async ({ page, server, mock }) => {
+test('reasoning edits in Svelte keep the translated reply and the other swipe', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
     const messages = () => readChats(server, 'Mira')[0].messages;
     const original = messages();

@@ -46,7 +46,7 @@ export async function editMessage(
             characterOverride: narrator ? undefined : string(row.name),
             isEdit: true,
         });
-        if (/\{\{bias\s/i.test(text)) throw new Error('Use the current interface for inline bias.');
+        if (/\{\{bias\s/i.test(text)) throw new Error('Use the old interface for inline bias.');
         mes = substituteParams(solo.power.trim_spaces === false ? text : text.trim());
         const parsed = !previous && !reasoning && splitReasoning(solo.power, mes);
         if (parsed) {

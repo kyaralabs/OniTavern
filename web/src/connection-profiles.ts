@@ -17,7 +17,7 @@ import { isSource, keyName, presets, providerDraft, providers, savedSource, type
 import { requestOptions, saveRequestOptions } from './request-options.ts';
 import { applyPreset, type PresetChange, type PresetKind } from './writing-presets.ts';
 
-// The stored keys are also the command names used by the current page.
+// The stored keys are also the command names used by the old page.
 export const labels = {
     api: 'Provider',
     model: 'Model',

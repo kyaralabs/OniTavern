@@ -15,7 +15,7 @@ test('a phone can import a card with tags and export its embedded lore without p
         settings.power_user.tag_import_setting = 1;
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#characters');
+    await page.goto('/#characters');
     await page.getByRole('button', { name: 'Import characters' }).click();
     const dialog = page.getByRole('dialog', { name: 'Import characters' });
     await dialog.getByLabel('Card files').setInputFiles(file);
@@ -67,7 +67,7 @@ test('a mixed batch of links and IDs imports the character and explains why it s
             path: path.join(REPO_ROOT, 'tests/fixtures/golden-data/default-user/characters/Mira.png'),
         }),
     );
-    await page.goto('/next#characters');
+    await page.goto('/#characters');
     await page.getByRole('button', { name: 'Import characters' }).click();
     const dialog = page.getByRole('dialog', { name: 'Import characters' });
     await dialog.getByLabel('Links or IDs').fill('https://cards.example/ocean\nartist/mira');

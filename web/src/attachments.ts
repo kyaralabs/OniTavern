@@ -15,7 +15,7 @@ const fileItem = z.looseObject({
 // Project the older aliases onto the current format without migrating the JSONL on read.
 export function messageAttachments(extra: unknown, fallbackDisplay?: unknown) {
     const raw = (extra ?? {}) as Record<string, unknown>;
-    // Keep the original slots for writes. Other clients can store entries this preview cannot display.
+    // Keep the original slots for writes. Other clients can store entries we cannot display.
     const rawMedia: unknown[] = Array.isArray(raw.media) ? [...raw.media] : [];
     const rawFiles: unknown[] = Array.isArray(raw.files) ? [...raw.files] : [];
     if (raw.file) rawFiles.push(raw.file);

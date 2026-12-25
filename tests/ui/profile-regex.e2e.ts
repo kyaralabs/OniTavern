@@ -48,7 +48,7 @@ test('a connection profile applies regex to the new writing preset and the open 
         '{"chat_metadata":{"integrity":"original"}}\n{"name":"Seraphina","mes":"Welcome!"}',
     );
 
-    await page.goto('/next#connections?file=Pier&avatar=' + avatar);
+    await page.goto('/#connections?file=Pier&avatar=' + avatar);
     await expect(page.getByText('Welcome!', { exact: true })).toBeVisible();
     const ai = page.getByRole('dialog', { name: 'AI' });
     await ai.getByRole('button', { name: /^Connection / }).click();

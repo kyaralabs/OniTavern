@@ -55,7 +55,9 @@ function prepare() {
         }
     } catch (error) {
         console.error(error);
-        console.warn('Could not build /next. Keeping the last preview if available. Retrying on next launch.');
+        console.warn(
+            'Could not build the web interface. Keeping the last build if available. Retrying on next launch.',
+        );
     }
     install(false);
 }

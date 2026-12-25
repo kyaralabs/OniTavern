@@ -38,7 +38,7 @@
         !chat.messages.length
             ? 'Add a message before writing or generating a summary.'
             : chat.unsupportedMessages
-              ? 'Use the current interface to summarize this chat.'
+              ? 'Use the old interface to summarize this chat.'
               : !connection.active || connection.dirty || connection.modelProblem
                 ? 'Check your connection in AI before generating a summary.'
                 : '',

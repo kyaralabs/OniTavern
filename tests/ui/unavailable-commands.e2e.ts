@@ -3,7 +3,7 @@ import { expect, test } from '../util/e2e-fixtures.ts';
 
 test('deferred media commands give scripts a visible result through the pipe', async ({ page, server, mock }) => {
     connectToMock(server, mock);
-    await page.goto('/next#chat?file=Temporary+chat&avatar=');
+    await page.goto('/#chat?file=Temporary+chat&avatar=');
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     const message = 'not available in this version';
     for (const command of [

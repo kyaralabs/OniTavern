@@ -201,7 +201,7 @@ function appendAlternatives(row: ReturnType<typeof syncSwipe>, alternatives: str
         const cleaned = cleanReply(solo, turn, raw);
         const parsed = splitReasoning(solo.power, cleaned);
         let text = parsed?.content ?? cleaned;
-        // The current page keeps incomplete sentences in streamed alternatives.
+        // The old page keeps incomplete sentences in streamed alternatives.
         if (!turn.parameters.stream && solo.power.trim_sentences) text = trimToEndSentence(text, true);
         if (solo.power.trim_spaces !== false) text = text.trim();
         if (!text && !parsed?.reasoning) continue;
@@ -247,7 +247,7 @@ export async function prepareChat(
             options?: CommandGeneration,
         ) {
             const input = type === 'normal' || type === 'continue' ? draft : '';
-            if (/\{\{bias\s/i.test(input)) throw new Error('Use the current interface for inline bias.');
+            if (/\{\{bias\s/i.test(input)) throw new Error('Use the old interface for inline bias.');
             const quick = options?.quick;
             const start =
                 type === 'regenerate' && messages.length && !messages.at(-1)?.is_user
@@ -473,7 +473,7 @@ export async function prepareChat(
                 const calls = turn.canPerformToolCalls ? toolCalls(callData) : [];
                 show(true, !!calls.length);
                 if (!calls.length) {
-                    // As on the current page, the final request still includes the definitions.
+                    // As on the old page, the final request still includes the definitions.
                     // Enforce the saved limit on execution without changing the provider request.
                     if (!published && depth >= solo.settings.tool_call_recurse_limit && toolCalls(callData).length)
                         throw new Error('The model requested another tool call after reaching the round limit.');

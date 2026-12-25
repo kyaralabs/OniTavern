@@ -69,7 +69,7 @@
     let panel = $state<Panel>('');
     const active = $derived(panel === '#search' ? '#history' : panel);
     const title = $derived(
-        panel === '#about' ? 'About this preview' : (sections.find(([id]) => id === active)?.[1] ?? 'Menu'),
+        panel === '#about' ? 'About OniTavern' : (sections.find(([id]) => id === active)?.[1] ?? 'Menu'),
     );
     const sidebar = new MediaQuery('(min-width: 840px) and (min-height: 282px) and (hover: hover) and (pointer: fine)');
     let viewport = $state(0);
@@ -192,7 +192,7 @@
         if (hash && hash !== '#home' && !panel && !(hash === '#chat' && query)) {
             query = '';
             history.replaceState(null, '', location.pathname + location.search);
-            toast.info('That page isn’t available in the preview yet.');
+            toast.info('That page isn’t available.');
         }
     }
 
@@ -252,7 +252,7 @@
             toast.error('A chat has unsaved messages. Retry the save before switching.');
             return;
         }
-        if (!settings || (await settings)) location.assign('/');
+        if (!settings || (await settings)) location.assign('/old');
         else if (!panel) setPanel('#connections');
     }
 
@@ -275,7 +275,7 @@
         try {
             await api('POST /api/users/logout', {});
             const url = new SvelteURL(location.href);
-            url.pathname = '/next/login';
+            url.pathname = '/login';
             url.searchParams.set('noauto', 'true');
             url.hash = '';
             busy = false;
@@ -439,16 +439,15 @@
         {#if connection.accountsEnabled}
             <button class="chat-option mb-3" onclick={signOut}>Sign out</button>
         {/if}
-        <p class="text-soft">Other settings are available in the current interface.</p>
-        {@render currentInterface()}
+        <p class="text-soft">For account management, image generation and other settings, use the old interface.</p>
+        {@render oldInterface()}
         <button class="chat-option text-sm text-soft" onclick={() => setPanel('#about')}>
-            <Info size={17} /> About this preview
+            <Info size={17} /> About OniTavern
         </button>
     {:else if panel === '#about'}
         <p>
-            This preview shares your settings with the current interface. Saving a Custom connection changes it in both
-            places. You can create, import and edit characters, manage personas and groups, and send messages in solo
-            and group chats.
+            Both interfaces share your chats, characters and settings. Changes you save here also appear in the old
+            interface.
         </p>
         <p class="mt-4 text-soft">
             To come back, bookmark this page or add it to your home screen from your browser’s menu.
@@ -473,13 +472,13 @@
     {/if}
 </Drawer>
 
-{#snippet currentInterface()}
+{#snippet oldInterface()}
     <a
-        href="/"
+        href="/old"
         onclick={handoff}
         class="mt-2 inline-flex min-h-11 items-center gap-2 px-2 text-sm text-accent hover:underline"
     >
-        Open current interface <ArrowRight size={17} />
+        Open old interface <ArrowRight size={17} />
     </a>
 {/snippet}
 
@@ -590,7 +589,6 @@
             {#if sidebar.current}
                 <div class="flex items-center justify-center gap-2 pt-5 text-sm text-soft">
                     <img src={mark} alt="" width="28" height="28" /> OniTavern
-                    <span class="rounded-lg bg-accent/12 px-2 py-1 text-[13px] text-accent">Preview</span>
                 </div>
             {/if}
             <h1 class="mt-7 text-xl font-semibold tracking-tight">Welcome to the tavern</h1>
@@ -616,7 +614,7 @@
                           ? 'Edit connection'
                           : 'Set up connection'}
                 </button>
-                {@render currentInterface()}
+                {@render oldInterface()}
                 {#if sidebar.current}
                     <button
                         class="inline-flex min-h-11 items-center gap-2 px-2 text-sm text-soft hover:text-ink"

@@ -9,7 +9,7 @@ If you installed with git
 1. Open a terminal in the OniTavern folder.
 2. Run: git pull
 3. Start OniTavern again with Start.bat (Windows) or ./start.sh (Linux and macOS).
-   Both install any new npm packages and rebuild the preview at /next if needed.
+   Both install any new npm packages and rebuild the web interface if needed.
 
 If you use Docker Compose
 
@@ -20,7 +20,7 @@ If you use Docker Compose
 If you installed from a zip
 
 1. Download OniTavern.zip from the release and unzip it into a new folder, outside your
-   current install. It includes the prebuilt preview. The source code zip builds it on first start.
+   current install. It includes the prebuilt web interface. The source code zip builds it on first start.
 2. Copy the data folder and config.yaml from the old folder into the new one.
 3. Start OniTavern from the new folder with Start.bat or ./start.sh.
 4. Once everything shows up, you can delete the old folder.

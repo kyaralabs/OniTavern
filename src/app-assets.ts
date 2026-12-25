@@ -5,6 +5,7 @@ import mime from 'mime-types';
 import vary from 'vary';
 import { type LibBundle, libBundleEncoding } from './lib-bundle.ts';
 import { type Context, decodeParam, page, requestPath } from './routing.ts';
+import { tryParse } from './util.ts';
 
 const immutable = 'public, max-age=31536000, immutable';
 
@@ -27,7 +28,9 @@ function serveAsset(c: Context, name: string, body: Buffer | undefined, cacheCon
 // Vite fingerprints the files in assets/ but copies the manifest and icons as-is.
 export function webAssets(root: string) {
     const files = snapshot(root, ['index.html', 'manifest.webmanifest', 'icon-*.png', 'assets/*']);
-    const index = files.get('index.html');
+    // A failed rebuild can leave the /next bundle, which cannot sign in at /login.
+    const manifest = tryParse<{ start_url: string }>(files.get('manifest.webmanifest'));
+    const index = manifest?.start_url === '/' ? files.get('index.html') : undefined;
     files.delete('index.html');
 
     return {
@@ -36,7 +39,10 @@ export function webAssets(root: string) {
             if (!index) {
                 return page(
                     c,
-                    'The preview is unavailable. <a href="/">Open the current interface</a>.',
+                    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' +
+                        '<title>Build OniTavern</title><h1>Build the web interface</h1>' +
+                        '<p>Run <code>npm run build:web</code> in the OniTavern folder, then restart the server.</p>' +
+                        '<a href="/old">Open the old interface</a>',
                     'text/html; charset=UTF-8',
                     503,
                 );

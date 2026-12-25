@@ -25,7 +25,7 @@ export async function inspectPrompt(
     models: ProviderModel[] | null,
     signal: AbortSignal,
 ): Promise<PromptInspection> {
-    // Like the current page, preview the first enabled speaker without rolling a group turn.
+    // Like the old page, preview the first enabled speaker without rolling a group turn.
     const context = group ? await groupContext(group, signal) : undefined;
     const speaker = context
         ? context.members.find((card) => !context.group.disabled_members?.includes(card.avatar))?.avatar

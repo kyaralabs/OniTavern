@@ -59,7 +59,7 @@ export function restoreBackground(metadata: Fields) {
     }
 }
 
-// CSS in user files is relative to the original page at /, even at /next/.
+// CSS in user files is relative to the site root.
 export function backgroundImage(value: string) {
     const path = /^url\((["']?)(.*?)\1\)$/.exec(value)?.[2] ?? value;
     return attachmentUrl(path);

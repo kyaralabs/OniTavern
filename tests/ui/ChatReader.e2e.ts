@@ -26,7 +26,7 @@ test('a long chat opens at the latest message and prepending older turns keeps t
     fs.writeFileSync(file, saved);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('link', { name: title }).click();
     const log = page.getByRole('region', { name: 'Messages' });
     const last = log.getByText('“I remember.”');
@@ -83,7 +83,7 @@ test('a group opens by chat ID, keeps a headerless first message and recovers wh
     const file = path.join(server.userDir, 'group chats', id + '.jsonl');
     const saved = JSON.stringify({ name: 'Bram', mes: 'All aboard!' });
     fs.writeFileSync(file, saved);
-    await page.goto('/next');
+    await page.goto('/');
     const link = page.getByRole('link', { name: /Group chat/ });
     await expect(link).toBeVisible();
     fs.unlinkSync(file);

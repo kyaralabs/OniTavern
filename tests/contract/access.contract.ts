@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { recoveryCodes } from './util/fixtures.ts';
-import { usePair } from './util/pair.ts';
+import { oldPage, usePair } from './util/pair.ts';
 
 /** Arguments that make the server one that other machines may reach, but listening on this one only. */
 const LISTEN = { listen: 'true', listenAddressIPv4: '127.0.0.1' };
@@ -30,12 +30,12 @@ describe('accounts', () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/' }, 302);
         await visitor.same({ path: '/api/users/me' }, 403);
-        await visitor.same({ path: '/login?noauto=true' }, 200);
+        await visitor.same(oldPage('/login?noauto=true'), 200);
         const login = await visitor.same({ path: '/login' }, 302);
         expect(login.headers['set-cookie']).toHaveLength(2);
-        await visitor.same({ path: '/' }, 200);
+        await visitor.same(oldPage(), 200);
         // Someone who is signed in still gets the login page.
-        await visitor.same({ path: '/login' }, 200);
+        await visitor.same(oldPage('/login'), 200);
         await visitor.same({ path: '/api/users/me' }, 200);
 
         // With a second account, nobody is signed in without asking.
@@ -43,14 +43,14 @@ describe('accounts', () => {
         await visitor.same({ path: '/api/users/create', json: ANN }, 409);
         await visitor.same({ path: '/api/users/logout', json: {} }, 204);
         await visitor.same({ path: '/api/users/me' }, 403);
-        await visitor.same({ path: '/login' }, 200);
+        await visitor.same(oldPage('/login'), 200);
     });
 
     test('a visitor who is not signed in', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/' }, 302);
         await visitor.same({ path: '/?x=1&y=2' }, 302);
-        await visitor.same({ path: '/login' }, 200);
+        await visitor.same(oldPage('/login'), 200);
         await visitor.same({ path: '/script.js' }, 200);
         await visitor.same({ path: '/version' }, 403);
         await visitor.same({ path: '/api/settings/get', json: {} }, 403);
@@ -80,7 +80,7 @@ describe('accounts', () => {
         const login = await visitor.same({ path: '/api/users/login', json: ANN }, 200);
         expect(login.headers['set-cookie']).toHaveLength(2);
 
-        await visitor.same({ path: '/' }, 200);
+        await visitor.same(oldPage(), 200);
         await visitor.same({ path: '/version' }, 200);
         await visitor.same({ path: '/api/users/me' }, 200);
         await visitor.same({ path: '/api/settings/get', json: {} }, 200);
@@ -148,7 +148,7 @@ describe('accounts whose names are not shown', () => {
     test('the list of accounts', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/api/users/list', json: {} }, 204);
-        await visitor.same({ path: '/login?noauto=true' }, 200);
+        await visitor.same(oldPage('/login?noauto=true'), 200);
     });
 });
 
@@ -172,16 +172,16 @@ describe('accounts behind a proxy that signs users in', () => {
         [{ 'remote-user': 'ann', 'x-authentik-username': 'default-user' }, 200],
     ])('the app page, after the login page was asked for with %o', async ([headers, status]) => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/login', headers: headers });
-        await visitor.same({ path: '/' }, Number(status));
+        await visitor.same(oldPage('/login', headers));
+        await visitor.same(oldPage(), Number(status));
         await visitor.same({ path: '/api/users/me' });
     });
 
     test('the headers of a request that the proxy says it passes on', async () => {
         const visitor = await servers.open();
-        await visitor.same({ path: '/login', headers: { 'remote-user': 'ann', 'x-forwarded-for': '203.0.113.7' } });
+        await visitor.same(oldPage('/login', { 'remote-user': 'ann', 'x-forwarded-for': '203.0.113.7' }));
         await visitor.same({ path: '/api/users/me' });
-        await visitor.same({ path: '/login', headers: { 'remote-user': 'ann', 'x-real-ip': '203.0.113.7' } });
+        await visitor.same(oldPage('/login', { 'remote-user': 'ann', 'x-real-ip': '203.0.113.7' }));
         await visitor.same({ path: '/api/users/me' });
     });
 });
@@ -203,7 +203,7 @@ describe('the password of basic authentication', () => {
         await visitor.same({ path: '/', headers: { authorization: 'Basic' } }, 401);
         await visitor.same({ path: '/', headers: { authorization: 'basic aG9zdDpzZTpjcmV0' } }, 401);
 
-        await visitor.same({ path: '/', headers: basic('host', 'se:cret') }, 200);
+        await visitor.same(oldPage('/', basic('host', 'se:cret')), 200);
         await visitor.same({ path: '/csrf-token', headers: basic('host', 'se:cret') }, 200);
         await visitor.same({ path: '/api/settings/get', json: {}, headers: basic('host', 'se:cret') }, 200);
         // A session does not stand in for the password.
@@ -213,9 +213,7 @@ describe('the password of basic authentication', () => {
     });
 
     test('the access log of a server that other machines may reach', async () => {
-        await servers
-            .visitor()
-            .same({ path: '/', headers: { ...basic('host', 'se:cret'), 'user-agent': 'A browser' } }, 200);
+        await servers.visitor().same(oldPage('/', { ...basic('host', 'se:cret'), 'user-agent': 'A browser' }), 200);
         /** The log, without the time of each line */
         const readLog = (side: { dataRoot: string }) => {
             try {
@@ -274,7 +272,7 @@ describe('a whitelist of addresses that holds this machine', () => {
     ])('a request with %o', async ([headers, status]) => {
         const visitor = servers.visitor();
         const forwarded = headers;
-        await visitor.same({ path: '/', headers: forwarded }, Number(status));
+        await visitor.same(oldPage('/', forwarded), Number(status));
         await visitor.same({ path: '/favicon.ico', headers: forwarded }, Number(status));
     });
 });
@@ -302,7 +300,7 @@ describe('no whitelist of addresses', () => {
     const servers = usePair({ config: { whitelistMode: false } });
 
     test('a request passed on for any address', async () => {
-        await servers.visitor().same({ path: '/', headers: { 'x-forwarded-for': '203.0.113.7' } }, 200);
+        await servers.visitor().same(oldPage('/', { 'x-forwarded-for': '203.0.113.7' }), 200);
     });
 });
 
@@ -327,7 +325,7 @@ describe('a whitelist of host names', () => {
         ['', 200],
     ])('a request for the host %s', async ([host, status]) => {
         const visitor = servers.visitor();
-        await visitor.same({ path: '/', headers: { host: String(host) } }, Number(status));
+        await visitor.same(oldPage('/', { host: String(host) }), Number(status));
         await visitor.same({ path: '/csrf-token', headers: { host: String(host) } }, Number(status));
     });
 

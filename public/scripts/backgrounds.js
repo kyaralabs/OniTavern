@@ -1897,6 +1897,8 @@ export function initBackgrounds() {
         });
     });
 
+    // With <base href="/"> jQuery UI otherwise treats the fragments on /old as remote tabs.
+    $('#bg_tabs .bg_tab_button a').attr('href', (_, hash) => location.pathname + location.search + hash);
     $('#bg_tabs').tabs();
     $('#bg_tabs').on('tabsactivate', () => updateGroupFolderControlsVisibility());
     updateGroupFolderControlsVisibility();

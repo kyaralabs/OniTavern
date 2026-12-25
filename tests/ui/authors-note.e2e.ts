@@ -35,7 +35,7 @@ test('changing note defaults keeps the current chat and retries only the failed 
     const metadata = { integrity: 'original', note_interval: 0, custom: { keep: true } };
     const header = JSON.stringify({ chat_metadata: metadata });
     fs.writeFileSync(path.join(dir, 'Voyage.jsonl'), header + '\n{"name":"Seraphina","mes":"Welcome."}');
-    await page.goto('/next#chat?file=Voyage&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Voyage&avatar=default_Seraphina.png');
     const composer = page.getByRole('textbox', { name: 'Message' });
     await composer.fill('Draft for later');
     const editor = await openNote(page);
@@ -92,7 +92,7 @@ test('retrying a chat note keeps the edited text and counts down to the next int
     const header = JSON.stringify({ chat_metadata: { integrity: 'original', note_interval: 3 } });
     const rows = Array.from({ length: 4 }, () => JSON.stringify({ name: 'User', is_user: true, mes: 'Go on.' }));
     fs.writeFileSync(path.join(dir, 'Journey.jsonl'), [header, ...rows].join('\n'));
-    await page.goto('/next#chat?file=Journey&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Journey&avatar=default_Seraphina.png');
     const editor = await openNote(page);
     await expect(editor.getByText('After 2 more messages from you')).toBeVisible();
     const text = editor.getByLabel('Chat note', { exact: true });
@@ -123,7 +123,7 @@ test('changing just the group note role patches the header and keeps an explicit
     const metadata = { integrity: 'crew', note_prompt: '', note_role: 0, world_info: 'Eldoria' };
     const rows = Array.from({ length: 32 }, (_, i) => JSON.stringify({ name: 'Bram', mes: 'Day ' + i }));
     fs.writeFileSync(file, [JSON.stringify({ chat_metadata: metadata }), ...rows].join('\n'));
-    await page.goto('/next#chat?file=' + id + '&group=' + group.id);
+    await page.goto('/#chat?file=' + id + '&group=' + group.id);
     const editor = await openNote(page);
     await expect(editor.getByLabel('Chat note', { exact: true })).toHaveValue('');
     await expect(editor.getByText('Character note', { exact: true })).toHaveCount(0);

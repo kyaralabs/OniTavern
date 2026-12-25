@@ -128,7 +128,7 @@ export async function loadChat(
     }
     signal.throwIfAborted();
 
-    // The current interface selects a preset with the exact card or group name
+    // The old interface selects a preset with the exact card or group name
     // on chat change. Do not rely on an old chat header after a card rename.
     const files = connection.library.openai;
     if (files.size && !(files.size === 1 && files.has(connection.presetName))) {
@@ -194,7 +194,7 @@ export async function loadChat(
     } catch {
         signal.throwIfAborted();
         const chat = new ChatSession(key, file, name, messages);
-        chat.error = 'Could not expand the greeting. Open the current interface to continue.';
+        chat.error = 'Could not expand the greeting. Open the old interface to continue.';
         return chat;
     }
     writer.markChatReady();

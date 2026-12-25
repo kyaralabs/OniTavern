@@ -13,7 +13,7 @@ test('a theme updates both pages without losing custom CSS preferences or unrela
     server.changeSettings(({ power_user }) => {
         Object.assign(power_user, { custom_css_enabled: false, chat_width: 63, future: ['unchanged'] });
     });
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
     await theme.selectOption('Evening');
     const root = page.locator('html');
@@ -49,7 +49,7 @@ test('a name collision and a failed switch leave the original theme files intact
     const file = join(server.userDir, 'themes', 'Evening.json');
     const original = JSON.stringify({ name: 'Sunset' });
     writeFileSync(file, original);
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
     const current = await theme.inputValue();
     const selected = join(server.userDir, 'themes', current + '.json');
@@ -70,7 +70,7 @@ test('a name collision and a failed switch leave the original theme files intact
 
 test('custom CSS survives a failed save and can be skipped for one visit', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next#settings');
+    await page.goto('/#settings');
     await page.getByText('Custom CSS', { exact: true }).click();
     const box = page.getByRole('textbox', { name: 'Custom CSS' });
     const css = '#chat { --sky: sunset }';
@@ -82,7 +82,7 @@ test('custom CSS survives a failed save and can be skipped for one visit', async
     await expect(box).toHaveValue(css);
     await save.click();
     await expect(page.locator('#chat')).toHaveCSS('--sky', 'sunset');
-    await page.goto('/next?no-css#settings');
+    await page.goto('/?no-css#settings');
     await page.getByText('Custom CSS', { exact: true }).click();
     await expect(box).toHaveValue(css);
     await expect(page.locator('#custom-style')).toHaveCount(0);

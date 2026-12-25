@@ -108,7 +108,7 @@ export function sanitizeMessage(html: string): string {
         link.target = '_blank';
         link.rel = 'noopener';
     }
-    // Keep the current interface's default of blocking external media.
+    // Keep the old interface's default of blocking external media.
     for (const image of body.querySelectorAll('img')) {
         const url = URL.parse(image.getAttribute('src') ?? '', location.href);
         if (url?.origin !== location.origin && url?.protocol !== 'data:') image.replaceWith(image.alt);

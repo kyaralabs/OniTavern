@@ -64,6 +64,15 @@ export interface RequestSpec {
 type Probe = RequestSpec | ((side: Side) => RequestSpec);
 type Replies = Awaited<ReturnType<Visitor['send']>>;
 
+/** Ask for the same HTML at its new address on the candidate and the original one on the reference. */
+export function oldPage(path = '/', headers?: RequestSpec['headers'], method = 'GET'): Probe {
+    return ({ name }) => ({
+        method,
+        path: name === 'reference' ? path : '/old' + path.replace(/^\/(?=\?|$)/, ''),
+        headers,
+    });
+}
+
 /** Tests specify the JSON shape they read. The raw exchange keeps the original bytes. */
 export type Answer<Json = unknown> = Description & { json: Json; text: string; raw: Exchange };
 

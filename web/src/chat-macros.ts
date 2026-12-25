@@ -286,7 +286,7 @@ export function beginMacros(
             return [...new Set([...expressionLabels, ...labels.sort((a, b) => a.localeCompare(b))])].join(', ');
         },
         get lastExpression() {
-            // The last sprite is page-local. The preview has not displayed one.
+            // The last sprite is page-local. This interface does not display sprites.
             return turn.hasExtension('expressions') ? '' : undefined;
         },
     };
@@ -339,7 +339,7 @@ export function beginMacros(
         baseChatReplace,
         getCharacterCardFields: () => ({ ...getCharacterCardFieldsLazy() }),
         checkMacros() {
-            if (unavailable) throw new Error('Use the current interface for ' + unavailable + '.');
+            if (unavailable) throw new Error('Use the old interface for ' + unavailable + '.');
         },
     };
 }

@@ -371,7 +371,7 @@
                             </label>
                         {/if}
                         <div class="border-t border-edge pt-3">
-                            <p class="mb-3 text-xs text-soft">Used by the current interface</p>
+                            <p class="mb-3 text-xs text-soft">Used by the old interface</p>
                             <label>
                                 Auto mode delay (seconds)<input
                                     type="number"

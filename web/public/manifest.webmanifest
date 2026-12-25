@@ -1,9 +1,9 @@
 {
-    "name": "OniTavern Preview",
+    "name": "OniTavern",
     "short_name": "OniTavern",
     "id": "/next",
-    "start_url": "/next",
-    "scope": "/next",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "theme_color": "#17171a",
     "background_color": "#0e1013",

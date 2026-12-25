@@ -13,7 +13,7 @@ function installMira(userDir: string) {
 
 test('a phone can create a card and swipe through its greetings in a new chat', async ({ page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'New character' }).click();
     const editor = page.getByRole('dialog', { name: 'New character' });
@@ -45,7 +45,7 @@ test('retrying a failed definition edit preserves the draft, embedded lore and u
 }) => {
     const file = installMira(server.userDir);
     const original: TavernCardV2 = JSON.parse(readCard(fs.readFileSync(file)));
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'Edit Mira', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Edit character' });
@@ -74,7 +74,7 @@ test('importing embedded lore keeps the card intact and edits only its additiona
     const mira = { name: 'Mira', extraBooks: ['South', 'Gone', 'East'], custom: 1 };
     const links = { globalSelect: ['West'], charLore: [other, mira], custom: true };
     server.changeSettings(({ world_info_settings }) => (world_info_settings.world_info = links));
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'Edit Mira', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Edit character' });
@@ -99,7 +99,7 @@ test('importing embedded lore keeps the card intact and edits only its additiona
 
 test('retrying additional links on a new card never creates a second character', async ({ page, server }) => {
     fs.writeFileSync(path.join(server.userDir, 'worlds', 'Harbour.json'), JSON.stringify({ entries: {} }));
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Choose a character' }).click();
     await page.getByRole('button', { name: 'New character' }).click();
     const editor = page.getByRole('dialog', { name: 'New character' });

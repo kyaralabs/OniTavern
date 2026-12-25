@@ -104,12 +104,12 @@
                 </form>
             </section>
             <a
-                href="https://docs.sillytavern.app/"
+                href="https://github.com/kyaralabs/OniTavern#readme"
                 target="_blank"
                 rel="noreferrer"
                 class="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-soft hover:text-ink"
             >
-                SillyTavern documentation <ExternalLink size={14} />
+                About OniTavern <ExternalLink size={14} />
             </a>
         </main>
     {:else}

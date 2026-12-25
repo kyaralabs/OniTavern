@@ -183,10 +183,10 @@ function displayError(message) {
     $('#errorMessage').text(message);
 }
 
-/** Return to the interface that requested sign-in, keeping its query and fragment. */
+/** Return to the old interface, keeping the query and fragment. */
 function redirectToHome() {
     const url = new URL(window.location.href);
-    url.pathname = url.pathname.toLowerCase().startsWith('/next/') ? '/next' : '/';
+    url.pathname = '/old';
     if (url.searchParams.has('noauto')) url.searchParams.delete('noauto');
     window.location.href = url.toString();
 }

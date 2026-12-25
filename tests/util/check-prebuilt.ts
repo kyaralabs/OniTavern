@@ -16,12 +16,12 @@ async function get(path: string) {
 }
 
 assert.equal(fs.existsSync('node_modules/vite'), false);
-const index = await get('/');
+const index = await get('/old');
 const shared = index.match(/"#shared\/"\s*:\s*"(\/_app\/[^"]+\/)"/);
 assert.ok(shared, 'missing shared module prefix');
 assert.ok(await get(shared[1] + 'settings.js'));
 await get('/lib.js');
-const html = await get('/next');
+const html = await get('/');
 const script = html.match(/src="(\/_app\/ui\/assets\/[^"]+\.js)"/);
-assert.ok(script, 'missing preview entry script');
+assert.ok(script, 'missing web entry script');
 assert.ok(await get(script[1]));

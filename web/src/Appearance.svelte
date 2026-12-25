@@ -314,6 +314,6 @@
         {#if css}<button class="min-h-11 text-soft" onclick={() => (css = undefined)}>Discard</button>{/if}
     </div>
     <p class="text-[13px] text-soft">
-        Older selectors may need updates. Open <code>/next?no-css</code> to skip these styles without deleting them.
+        Older selectors may need updates. Open <code>/?no-css</code> to skip these styles without deleting them.
     </p>
 {/snippet}

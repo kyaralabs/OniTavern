@@ -3,13 +3,13 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../util/e2e-fixtures.ts';
 import { restoreGoldenData } from './golden-utils.ts';
-import { openChat, openGoldenApp, sendMessage, waitForGroupIdle } from './legacy-actions.js';
+import { openChat, sendMessage, waitForGroupIdle } from './legacy-actions.js';
 import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
-import { openGoldenAppWithVite } from './vite-prompts.ts';
+import { scriptHosts } from './vite-prompts.ts';
 
 type Group = typeof import('../fixtures/golden-data/default-user/groups/1735689600000.json');
 
-for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGoldenAppWithVite, '/next': null })) {
+for (const [mode, open] of Object.entries(scriptHosts)) {
     const openWatch = open
         ? async (page: Page, group: Group) => {
               await open(page);

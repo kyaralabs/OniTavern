@@ -51,7 +51,7 @@ test('profiles distinguish saved empty values from exclusions and keep the curre
     const ai = page.getByRole('dialog', { name: 'AI' });
     const button = (name: string) => ai.getByRole('button', { name, exact: true });
     const select = ai.getByLabel('Connection profile', { exact: true });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await ai.getByRole('button', { name: /^Connection / }).click();
     await ai.getByRole('button', { name: /^Profiles / }).click();
     await select.selectOption('old');
@@ -141,7 +141,7 @@ for (const rotate of [true, false]) {
             power_user.auto_connect = false;
             extension_settings.connectionManager = { profiles: [profile] };
         });
-        await page.goto('/next#connections');
+        await page.goto('/#connections');
         const ai = page.getByRole('dialog', { name: 'AI' });
         await ai.getByRole('button', { name: /^Connection / }).click();
         await ai.getByRole('button', { name: /^Profiles / }).click();

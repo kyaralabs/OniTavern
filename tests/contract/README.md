@@ -22,8 +22,8 @@ the clone does not hold it.
 Until the reference includes the removal of Chat Translation, MovingUI, speech recognition, tokenizers and the old macro engine, `util/reference.ts` removes only the exact retired
 blocks from the pinned `default/config.yaml`, `default/content/index.json`, `default/content/settings.json` and the default OpenAI preset before installation is marked
 complete. It also sets the pinned new-install avatar shape to portrait (1) instead of circle (0). Other defaults and existing user data still compare in full. The reference uses the same esbuild logical assignment transform for tokenx, resolved from the working tree. On every run it gives both static file
-handlers the same `public/lib.js`, `public/index.html`, `public/login.html`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
-servers deliver the files, including their bytes and cache headers, independently of edits to the UI. The app and login pages now revalidate by ETag alone. The comparison checks the full HTML with the asset prefix expanded, and the shell tests cover date-only requests separately.
+handlers the same `public/lib.js`, `public/index.html`, `public/login.html`, `public/manifest.json`, `public/script.js` and `public/locales/fr-fr.json` from the working tree. This tests how the
+servers deliver the files, including their bytes and cache headers, independently of edits to the UI. The reference serves the old interface at `/` and `/login`. The candidate serves it at `/old` and `/old/login`. These pages revalidate by ETag alone. The comparison checks the full HTML with the asset prefix expanded, and the shell tests cover date-only requests separately.
 
 The accepted differences account for the two new performance defaults in generated configuration files and the
 request compression flag in settings. The unqualified character list still compares as before. The browser tests
@@ -46,7 +46,7 @@ conditional request from its cache, which would hide what the server sent.
 
 ## Checking a router
 
-For a route used by the Svelte preview, add its success status and body to `shared/contracts/responses.ts`.
+For a route used by the Svelte interface, add its success status and body to `shared/contracts/responses.ts`.
 The typed client accepts only these routes. The contract visitor checks complete candidate replies against the
 same schemas after decompression, before masking or settling any differences. Keep a successful request for
 each route in `shell.contract.ts`, supplying a fixture when the route needs one.

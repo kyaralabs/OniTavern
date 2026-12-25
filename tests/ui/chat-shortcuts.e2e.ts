@@ -13,7 +13,7 @@ async function open(page: Page, server: WorkerServer, replies = 1) {
         ...Array.from({ length: replies }, (_, i) => ({ name: 'Seraphina', mes: 'Day ' + (i + 1) })),
     ];
     writeFileSync(join(dir, 'Keys.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n'));
-    await page.goto('/next#chat?file=Keys&avatar=default_Seraphina.png');
+    await page.goto('/#chat?file=Keys&avatar=default_Seraphina.png');
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     await expect(composer).toBeVisible();
     return composer;

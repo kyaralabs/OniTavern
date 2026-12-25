@@ -19,7 +19,7 @@ export function removeBook(name: string) {
 }
 
 // A missing file reads as an empty book. Check the names as well as the contents before
-// replacing a file, and serialize changes from other preview tabs where Web Locks are available.
+// replacing a file, and serialize changes from other tabs where Web Locks are available.
 export async function updateBooks(current: OpenBook | undefined, change: (names: string[]) => Promise<void>) {
     async function update() {
         const { world_names: names } = await api('POST /api/settings/get', {});

@@ -128,7 +128,7 @@ for (const [mode, open] of Object.entries({ native: openGoldenApp, Vite: openGol
     });
 }
 
-test('swipe, regenerate and continue an edited reply at /next', async ({ page, server, mock }) => {
+test('swipe, regenerate and continue an edited reply in Svelte', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
     });
@@ -186,7 +186,7 @@ function offerTwoReplies(mock: MockServer) {
 }
 
 for (const stream of [false, true]) {
-    test(`multiple replies at /next become saved swipes (stream=${stream})`, async ({ page, server, mock }) => {
+    test(`multiple replies in Svelte become saved swipes (stream=${stream})`, async ({ page, server, mock }) => {
         restoreGoldenData(server.dataRoot, mock.url, (settings) => {
             settings.power_user.user_prompt_bias = '';
             settings.power_user.trim_sentences = true;
@@ -214,7 +214,7 @@ for (const stream of [false, true]) {
     });
 }
 
-test('a streamed reasoning block at /next stays separate from the reply after reload', async ({
+test('a streamed reasoning block in Svelte stays separate from the reply after reload', async ({
     page,
     server,
     mock,
@@ -236,7 +236,7 @@ test('a streamed reasoning block at /next stays separate from the reply after re
     await expect(reply).toContainText('North');
 });
 
-test('Stop on a phone at /next keeps the streamed reply after reload and handoff to /', async ({
+test('Stop on a phone in Svelte keeps the streamed reply after reload and handoff to /old', async ({
     page,
     server,
     mock,
@@ -260,15 +260,15 @@ test('Stop on a phone at /next keeps the streamed reply after reload and handoff
     await expect(reply).toContainText(partial);
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Open current interface', exact: true }).click();
-    await expect(page).toHaveURL('/');
+    await page.getByRole('link', { name: 'Open old interface', exact: true }).click();
+    await expect(page).toHaveURL('/old');
     await waitForApp(page);
     await openChat(page, vela);
     await expect(message(page, 1).text).toHaveText('Which way?');
     await expect(message(page, 2).text).toHaveText(partial);
 });
 
-test('a file and an image at /next reach the provider and reopen with the message', async ({ page, server, mock }) => {
+test('a file and an image in Svelte reach the provider and reopen with the message', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
         settings.oai_settings.media_inlining = true;
@@ -297,7 +297,7 @@ test('a file and an image at /next reach the provider and reopen with the messag
     await expect(turn.getByRole('img', { name: 'sketch.png' })).toHaveJSProperty('naturalWidth', 8);
 });
 
-test('an unreadable upload at /next keeps the draft even with image inlining off', async ({ page, server, mock }) => {
+test('an unreadable upload in Svelte keeps the draft even with image inlining off', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.oai_settings.media_inlining = false;
     });
@@ -314,7 +314,7 @@ test('an unreadable upload at /next keeps the draft even with image inlining off
     expect(mock.generations).toHaveLength(0);
 });
 
-test('a chat loaded without its revision at /next cannot be sent or saved', async ({ page, server, mock }) => {
+test('a chat loaded without its revision in Svelte cannot be sent or saved', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url);
     const writes: string[] = [];
     page.on('request', (request) => {
@@ -331,7 +331,7 @@ test('a chat loaded without its revision at /next cannot be sent or saved', asyn
     expect(mock.generations).toHaveLength(0);
 });
 
-test('a provider error at /next keeps the user turn and allows the next send', async ({ page, server, mock }) => {
+test('a provider error in Svelte keeps the user turn and allows the next send', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, (settings) => {
         settings.power_user.user_prompt_bias = '';
     });
@@ -370,7 +370,7 @@ test('a provider error at /next keeps the user turn and allows the next send', a
     expect(fs.readFileSync(file, 'utf8')).toBe(before);
 });
 
-test('retrying a failed save at /next finishes in its original chat after switching', async ({
+test('retrying a failed save in Svelte finishes in its original chat after switching', async ({
     page,
     server,
     mock,

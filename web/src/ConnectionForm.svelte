@@ -435,7 +435,7 @@
             {/if}
         </fieldset>
         {#if connection.migrated}
-            <p class="mb-3 text-[13px] text-soft">Saving will update older settings, as in the current interface.</p>
+            <p class="mb-3 text-[13px] text-soft">Saving will update older settings, as in the old interface.</p>
         {/if}
         <div class={writing && advanced && connection.dirty ? 'sticky bottom-0 z-10 rounded-xl bg-glass' : ''}>
             {#if connection.error}<p role="alert" class="mb-3 text-accent">{connection.error}</p>{/if}
@@ -514,11 +514,11 @@
             </p>
         {/if}
         <a
-            href="/"
+            href="/old"
             onclick={handoff}
             class="mt-2 flex min-h-11 items-center justify-center gap-2 text-sm text-soft hover:text-ink"
         >
-            Open current interface <ArrowRight size={17} />
+            Open old interface <ArrowRight size={17} />
         </a>
     </form>
 {/if}

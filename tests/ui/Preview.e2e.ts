@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import { test, expect, openApp } from '../util/e2e-fixtures.ts';
+import { test, expect, openApp, waitForApp } from '../util/e2e-fixtures.ts';
 import { createDataRoot, startServer } from '../util/test-server.ts';
 
 async function chooseCustom(page: Page) {
@@ -19,7 +19,7 @@ test('changing a saved circle to a portrait leaves unsaved AI edits out of share
         settings.power_user.avatar_style = 0;
         settings.oai_settings.custom_model = 'saved';
     });
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await chooseCustom(page);
     const model = page.getByLabel('Model ID');
     await expect(model).toHaveValue('saved');
@@ -39,7 +39,7 @@ test('changing a saved circle to a portrait leaves unsaved AI edits out of share
     });
 });
 
-test('a Custom edit survives handoff to the current interface without replacing other settings', async ({
+test('a Custom edit survives handoff to the old interface without replacing other settings', async ({
     page,
     server,
 }) => {
@@ -67,7 +67,7 @@ test('a Custom edit survives handoff to the current interface without replacing 
     await expect
         .poll(() => page.evaluate(async () => (await import('/scripts/browser-settings.js')).hasPendingSettings()))
         .toBe(false);
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await chooseCustom(page);
     const form = page.getByRole('dialog');
     const model = form.getByLabel('Model ID');
@@ -88,10 +88,10 @@ test('a Custom edit survives handoff to the current interface without replacing 
     const pending = page.waitForRequest('**/api/settings/save');
     await form.getByRole('button', { name: 'Save and use Custom' }).click();
     await pending;
-    await form.getByRole('link', { name: 'Open current interface' }).click();
+    await form.getByRole('link', { name: 'Open old interface' }).click();
     await expect(model).toBeDisabled();
     gate.resolve(undefined);
-    await expect(page).toHaveURL(server.url + '/');
+    await expect(page).toHaveURL(server.url + '/old');
     await expect(page.locator('#custom_api_url_text')).toHaveValue('http://localhost:1234/v1');
     await expect(page.locator('#custom_model_id')).toHaveValue('local-model');
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toMatchObject({
@@ -101,14 +101,14 @@ test('a Custom edit survives handoff to the current interface without replacing 
     });
 });
 
-test('old and preview tabs both refuse stale settings saves and keep the draft', async ({ page, context, server }) => {
+test('old and new tabs both refuse stale settings saves and keep the draft', async ({ page, context, server }) => {
     await openApp(page);
     await page.evaluate(async () => {
         const { saveSettingsDebounced } = await import('/script.js');
         await saveSettingsDebounced.flush();
     });
     const preview = await context.newPage();
-    await preview.goto('/next#connections');
+    await preview.goto('/#connections');
     await chooseCustom(preview);
     const model = preview.getByLabel('Model ID');
     await model.fill('draft');
@@ -156,7 +156,7 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     });
     const file = path.join(server.userDir, 'settings.json');
     const previous = fs.readFileSync(file, 'utf8');
-    await page.goto('/next');
+    await page.goto('/');
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'AI', exact: true }).click();
     await page.getByRole('button', { name: /Connection Custom/ }).click();
@@ -183,12 +183,15 @@ test('a failed save keeps the phone draft and retry preserves flat prompts and W
     expect(saved).not.toHaveProperty('world_info_settings');
 });
 
-test('OpenRouter sign-in returns to the preview and saves one active key across reload', async ({ page, server }) => {
+test('OpenRouter sign-in returns to the default interface and saves one active key across reload', async ({
+    page,
+    server,
+}) => {
     server.changeSettings((settings) => {
         settings.power_user.auto_connect = false;
         settings.oai_settings.chat_completion_source = 'openrouter';
     });
-    const callback = server.url + '/next/callback/openrouter';
+    const callback = server.url + '/callback/openrouter';
     let authorization = new URLSearchParams();
     let exchanges = 0;
     await page.route('https://openrouter.ai/**', (route) => route.abort());
@@ -201,7 +204,7 @@ test('OpenRouter sign-in returns to the preview and saves one active key across 
         return route.fulfill({ json: { key: 'example' } });
     });
 
-    await page.goto('/next#connections');
+    await page.goto('/#connections');
     await page.getByText('Advanced', { exact: true }).click();
     await page.getByLabel('Check on startup').check();
     await expect(page.getByText('Save or discard changes before signing in with OpenRouter.')).toBeVisible();
@@ -219,7 +222,7 @@ test('OpenRouter sign-in returns to the preview and saves one active key across 
         createHash('sha256').update(body.code_verifier).digest('base64url'),
     );
     expect((await saved).ok()).toBe(true);
-    await expect(page).toHaveURL((url) => url.pathname === '/next' && !url.search);
+    await expect(page).toHaveURL((url) => url.pathname === '/' && !url.search);
     const restored = page.waitForResponse('**/api/settings/get');
     await page.reload();
     expect((await restored).ok()).toBe(true);
@@ -229,11 +232,18 @@ test('OpenRouter sign-in returns to the preview and saves one active key across 
     });
 });
 
+test('a saved /next address keeps its query and opens the requested drawer', async ({ page }) => {
+    await page.goto('/next?no-css#lorebooks');
+    await expect(page).toHaveURL('/?no-css#lorebooks');
+    await expect(page.getByRole('dialog', { name: 'Lorebooks' })).toBeVisible();
+});
+
 test('manual and automatic login return to the requested interface and extend the session on GET', async ({ page }) => {
     const dataRoot = createDataRoot();
     const server = await startServer({ dataRoot, env: { SILLYTAVERN_ENABLEUSERACCOUNTS: 'true' } });
     try {
-        await page.goto(server.url + '/next?noauto=true&x=a%2Bb&x=c#about');
+        await page.goto(server.url + '/?noauto=true&x=a%2Bb&x=c#about');
+        await expect(page).toHaveURL(server.url + '/login?noauto=true&x=a%2Bb&x=c#about');
         await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
         await page.getByRole('button', { name: /default-user/ }).click();
         await expect(page.getByLabel('Persona name')).toHaveValue('User');
@@ -241,35 +251,42 @@ test('manual and automatic login return to the requested interface and extend th
         await expect(page.getByRole('dialog')).toBeVisible();
         const version = await (await page.request.get(server.url + '/version')).json();
         await expect(page.getByRole('dialog')).toContainText(version.pkgVersion);
-        await expect(page).toHaveURL(server.url + '/next?x=a%2Bb&x=c#about');
+        await expect(page).toHaveURL(server.url + '/?x=a%2Bb&x=c#about');
 
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
         page.once('dialog', (dialog) => dialog.accept());
         await page.getByRole('button', { name: 'Sign out', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
-        await expect(page).toHaveURL(server.url + '/next/login?x=a%2Bb&x=c&noauto=true');
+        await expect(page).toHaveURL(server.url + '/login?x=a%2Bb&x=c&noauto=true');
         await page.route('https://openrouter.ai/**', (route) => route.abort());
         const query = 'code=a%2Bb&state=one?two';
-        const callback = server.url + '/next/callback/openrouter?' + query;
+        const callback = server.url + '/callback/openrouter?' + query;
         const redirect = page.waitForResponse(callback);
         const response = await page.goto(callback);
         const params = new URLSearchParams({ source: 'openrouter', query });
         expect((await redirect).status()).toBe(307);
-        expect((await redirect).headers().location).toBe('/next?' + params);
-        expect(response?.url()).toBe(server.url + '/next?' + params);
-        await expect(page).toHaveURL(server.url + '/next');
+        expect((await redirect).headers().location).toBe('/?' + params);
+        expect(response?.url()).toBe(server.url + '/?' + params);
+        await expect(page).toHaveURL(server.url + '/');
         await expect(page.getByRole('heading', { name: 'Welcome to the tavern' })).toBeVisible();
         expect(await response?.headerValue('set-cookie')).toBeTruthy();
-        const head = await page.request.head(server.url + '/next');
+        const head = await page.request.head(server.url + '/');
         expect(head.headers()['set-cookie']).toBeUndefined();
+
+        await page.context().clearCookies();
+        await page.goto(server.url + '/old?noauto=true&x=a%2Bb');
+        await expect(page).toHaveURL(server.url + '/old/login?noauto=true&x=a%2Bb');
+        await page.locator('#userList .userHandle').filter({ hasText: 'default-user' }).click();
+        await page.waitForURL(server.url + '/old?x=a%2Bb');
+        await waitForApp(page);
     } finally {
         await server.stop();
         fs.rmSync(dataRoot, { recursive: true, force: true });
     }
 });
 
-test('a session lost while the preview was cached offers a reload and keeps unsaved text', async ({ page }) => {
-    await page.goto('/next');
+test('a session lost while the page was cached offers a reload and keeps unsaved text', async ({ page }) => {
+    await page.goto('/');
     await expect(page.getByRole('button', { name: 'About' })).toBeVisible();
     const restore = () =>
         page.evaluate(() => {
@@ -289,11 +306,21 @@ test('a session lost while the preview was cached offers a reload and keeps unsa
     await expect(page.getByRole('textbox')).toHaveValue('unsent');
 });
 
-test('only hashed preview assets are immutable and missing chunks return 404', async ({ page, request }) => {
-    await page.goto('/next');
+test('only hashed Svelte assets are immutable and missing chunks return 404', async ({ page, request }) => {
+    await page.goto('/');
     const script = (await page.locator('script[type="module"]').getAttribute('src')) ?? '';
     expect(script).toMatch(/^\/_app\/ui\/assets\/.+\.js$/);
-    for (const path of ['/next', script, '/_app/ui/manifest.webmanifest', '/_app/ui/icon-192.png']) {
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /^\/_app\/ui\/assets\/oni-.+\.svg$/);
+    const manifest = '/_app/ui/manifest.webmanifest';
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', manifest);
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/_app/ui/icon-192.png');
+    expect(await (await request.get(manifest)).json()).toMatchObject({
+        name: 'OniTavern',
+        start_url: '/',
+        scope: '/',
+        icons: [{ src: 'icon-192.png' }, { src: 'icon-512.png' }],
+    });
+    for (const path of ['/', script, manifest, '/_app/ui/icon-192.png', '/_app/ui/icon-512.png']) {
         const response = await request.get(path, { headers: { 'accept-encoding': 'identity' } });
         expect(response.status()).toBe(200);
         const headers = response.headers();
@@ -308,9 +335,9 @@ test('only hashed preview assets are immutable and missing chunks return 404', a
     expect((await request.get('/_app/ui/index.html')).status()).toBe(404);
 });
 
-test('a stale preview offers a reload without discarding in-progress work', async ({ page }) => {
+test('a stale build offers a reload without discarding in-progress work', async ({ page }) => {
     await page.route('**/_app/ui/assets/*.js', (route) => route.fulfill({ status: 404 }), { times: 1 });
-    await page.goto('/next#about');
+    await page.goto('/#about');
     await page.getByRole('button', { name: 'Reload this page' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();

@@ -289,7 +289,7 @@
         const { avatar, file } = target;
         const { metadata, messages } = chat;
         if (!metadata) return 'This chat is read-only here.';
-        if (chat.unsupportedMessages) return 'Use the current interface for chats with audio or video.';
+        if (chat.unsupportedMessages) return 'Use the old interface for chats with audio or video.';
         if (connection.loading) return 'Loading settings…';
         if (connection.pending) return 'Saving settings…';
         const settings = connection.settings;
@@ -514,8 +514,8 @@
         {:else if typeof prepared === 'string'}
             <div class="flex flex-wrap items-center justify-between gap-x-2 px-1 text-soft">
                 <span class="min-w-0 wrap-anywhere" role="status">{prepared}</span>
-                <a class="flex min-h-11 shrink-0 items-center gap-1 text-accent" href="/" onclick={handoff}>
-                    Open current interface <ArrowRight size={15} />
+                <a class="flex min-h-11 shrink-0 items-center gap-1 text-accent" href="/old" onclick={handoff}>
+                    Open old interface <ArrowRight size={15} />
                 </a>
             </div>
         {/if}

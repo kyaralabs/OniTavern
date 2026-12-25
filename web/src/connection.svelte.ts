@@ -254,7 +254,7 @@ export class Connection {
             )
                 void this.check();
         } catch {
-            this.error = 'Could not load settings. Check the connection or open the current interface.';
+            this.error = 'Could not load settings. Check the connection or open the old interface.';
         } finally {
             this.loading = undefined;
         }
@@ -386,7 +386,7 @@ export class Connection {
         if (accountStorage) next.accountStorage = accountStorage;
         if (preferences) {
             next.power_user = { ...baseline.power_user, ...preferences };
-            // The older setting takes precedence on the current page until a new choice replaces it.
+            // The older setting takes precedence on the old page until a new choice replaces it.
             if (preferences.tag_import_setting !== undefined) delete next.power_user.import_card_tags;
         }
         return this.savePreferences(baseline, next);

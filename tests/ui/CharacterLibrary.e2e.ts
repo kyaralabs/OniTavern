@@ -18,7 +18,7 @@ test('a phone can start and resume a legacy character’s chat and keep its favo
     const seraphina = library.getByRole('button', { name: 'Seraphina', exact: true });
     const favourite = library.getByRole('button', { name: 'Favourite Old Tom' });
 
-    await page.goto('/next');
+    await page.goto('/');
     await choose.click();
     await expect(seraphina).toBeVisible();
     await library.getByRole('searchbox', { name: 'Search characters' }).fill('tom');
@@ -34,7 +34,7 @@ test('a phone can start and resume a legacy character’s chat and keep its favo
     await favourite.click();
     await expect(favourite).toHaveAttribute('aria-pressed', 'true');
 
-    await page.goto('/next');
+    await page.goto('/');
     await choose.click();
     await expect(seraphina).toBeVisible();
     await library.getByRole('button', { name: 'Favourites' }).click();
@@ -58,7 +58,7 @@ test('a renamed tag keeps its character and filters the library after reload', a
     const seraphina = button('Seraphina');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/next');
+    await page.goto('/');
     await button('Choose a character').click();
     await button('Edit tags for Old Tom').click();
     await page.getByRole('textbox', { name: 'New tag' }).fill('Sailors');
