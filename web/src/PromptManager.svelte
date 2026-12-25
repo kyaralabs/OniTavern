@@ -52,7 +52,18 @@
         inspection = undefined;
         status = error = '';
     });
-    onMount(() => back?.focus());
+    onMount(() => {
+        back?.focus();
+        connection.renderPrompts = async (refresh) => {
+            if (connection.promptDraft) return;
+            draft = promptDraft(connection.settings ?? {});
+            await tick();
+            if (refresh) await inspect();
+        };
+        return () => {
+            connection.renderPrompts = undefined;
+        };
+    });
     onDestroy(() => controller.abort());
 
     function leave() {

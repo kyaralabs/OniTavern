@@ -81,3 +81,28 @@ export async function exportChat({ file, avatar, group }: Target, format: 'jsonl
     });
     downloadFile(exportfilename, new Blob([result], { type: 'text/plain;charset=utf-8' }));
 }
+
+export async function removeChat({ avatar, group, file }: Target) {
+    if (group) {
+        const { deleteGroupChat } = await import('./group-files.ts');
+        await deleteGroupChat(group, file);
+    } else if (avatar) {
+        await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
+        await rememberChat(avatar, undefined, file);
+    }
+}
+
+export async function renameChat({ avatar, group, file }: Target, title: string) {
+    if (!validTitle(title)) throw new Error('Use a shorter title without filename symbols such as / or ?.');
+    if (group) {
+        const { renameGroupChat } = await import('./group-files.ts');
+        await renameGroupChat(group, file, title);
+        return { group, file: title };
+    }
+    if (!avatar) throw new Error('Choose a saved chat.');
+    const { sanitizedFileName } = await api('POST /api/chats/rename', {
+        body: { avatar_url: avatar, original_file: file + '.jsonl', renamed_file: title + '.jsonl' },
+    });
+    await rememberChat(avatar, sanitizedFileName, file);
+    return { avatar, file: sanitizedFileName };
+}

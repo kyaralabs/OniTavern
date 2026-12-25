@@ -22,6 +22,7 @@
     import type Lorebooks from './Lorebooks.svelte';
     import { editedGroups, chatLink, chatTarget, ownerName, portrait, type Target } from './chat.ts';
     import { finishChats, hasUnsavedChats, loadChat } from './chat-session.svelte.ts';
+    import CommandDialog from './CommandDialog.svelte';
     import ChatActions from './ChatActions.svelte';
     import AvatarSettings from './AvatarSettings.svelte';
     import { setAvatarStyle } from './Portrait.svelte';
@@ -55,6 +56,7 @@
     let returnTo: HTMLElement | undefined;
     let query = $state('');
     const target = $derived(chatTarget(query));
+    const storedChat = $derived(target?.avatar || target?.group ? target : undefined);
     let actions = $state<ChatActions>();
     let books = $state<ReturnType<typeof Lorebooks>>();
     let busy = $state(false);
@@ -225,7 +227,7 @@
             <p role="alert" class="p-3 text-accent">Could not open characters. Reload the page and try again.</p>
         {/await}
     {:else if active === '#history' && actions}
-        <RecentChats {actions} {revision} current={target} drawer search={panel === '#search'} />
+        <RecentChats {actions} {revision} current={storedChat} drawer search={panel === '#search'} />
         {#if target}
             <a href="#home" class="mt-3 flex min-h-11 items-center gap-2 px-2 text-sm text-soft hover:text-ink">
                 Back to welcome <ArrowRight size={16} />
@@ -361,13 +363,15 @@
                     </span>
                     <ChevronDown size={16} class="shrink-0 text-soft" />
                 </button>
-                <button
-                    aria-label="Chat options"
-                    class="drawer-action sm:size-11"
-                    onclick={() => target && actions?.showOptions(target)}
-                >
-                    <Ellipsis size={20} />
-                </button>
+                {#if storedChat}
+                    <button
+                        aria-label="Chat options"
+                        class="drawer-action sm:size-11"
+                        onclick={() => storedChat && actions?.showOptions(storedChat)}
+                    >
+                        <Ellipsis size={20} />
+                    </button>
+                {/if}
             {:else}
                 <strong class="justify-self-center font-semibold">OniTavern</strong>
                 <button aria-label="About" class="drawer-action sm:size-11" onclick={() => setPanel('#about')}>
@@ -384,6 +388,25 @@
                 <view.default
                     chat={loaded}
                     openAI={() => setPanel('#connections')}
+                    shell={{
+                        choosePersona,
+                        editCharacter: (card) => (editor = card),
+                        refresh: () => revision++,
+                        showChats: () => setPanel('#search'),
+                        show(next) {
+                            // A script can navigate behind a docked lorebook with unsaved edits.
+                            if (panel === '#lorebooks' && books?.dirty()) {
+                                history.replaceState(
+                                    null,
+                                    '',
+                                    panel + (next ? chatLink(next).slice('#chat'.length) : ''),
+                                );
+                                readLocation();
+                                revision++;
+                            } else changed(next, target);
+                            attempt++;
+                        },
+                    }}
                     {target}
                     {connection}
                     {handoff}
@@ -446,7 +469,7 @@
     bind:this={actions}
     editGroup={(id) => (groups = id)}
     {connection}
-    current={target}
+    current={storedChat}
     session={chat}
     bind:busy
     {changed}
@@ -556,4 +579,5 @@
         </button>
     {/await}
 {/if}
+<CommandDialog />
 <Toaster theme="dark" toastOptions={{ classes: { actionButton: 'min-h-11 min-w-11' } }} />

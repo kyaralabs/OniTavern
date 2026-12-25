@@ -13,8 +13,7 @@
     import { tick } from 'svelte';
     import { toast } from 'svelte-sonner';
     import { saveCopy, type readBackup } from './chat-copies.ts';
-    import { api } from './api.ts';
-    import { exportChat, rememberChat, validTitle } from './chat-files.ts';
+    import { exportChat, rememberChat, removeChat, renameChat, validTitle } from './chat-files.ts';
     import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
     import { chatLink, ownerName, type Target } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
@@ -144,17 +143,10 @@
     }
 
     function submit(chat: Target) {
-        const { avatar, file, group } = chat;
         if (hasUnsavedChats(chat)) return;
         if (action === 'delete') {
             void run(async () => {
-                if (group) {
-                    const { deleteGroupChat } = await import('./group-files.ts');
-                    await deleteGroupChat(group, file);
-                } else if (avatar) {
-                    await api('POST /api/chats/delete', { body: { avatar_url: avatar, chatfile: file + '.jsonl' } });
-                    await rememberChat(avatar, undefined, file);
-                }
+                await removeChat(chat);
                 changed(undefined, chat);
             }, 'Could not confirm deletion. Check the chat list.');
         } else if (action === 'rename') {
@@ -164,17 +156,7 @@
                 return;
             }
             void run(async () => {
-                if (group) {
-                    const { renameGroupChat } = await import('./group-files.ts');
-                    await renameGroupChat(group, file, name);
-                    return changed({ group, file: name }, chat);
-                }
-                if (!avatar) return;
-                const { sanitizedFileName } = await api('POST /api/chats/rename', {
-                    body: { avatar_url: avatar, original_file: file + '.jsonl', renamed_file: name + '.jsonl' },
-                });
-                await rememberChat(avatar, sanitizedFileName, file);
-                changed({ avatar, file: sanitizedFileName }, chat);
+                changed(await renameChat(chat, name), chat);
             }, 'Could not rename this chat. The title may already be in use.');
         }
     }

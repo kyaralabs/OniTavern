@@ -226,7 +226,7 @@ export async function prepareChat(
 ) {
     const context = groupId ? await groupContext(groupId, signal) : undefined;
     const load = (id: string, signal: AbortSignal) => soloChat(id, saved, metadata, signal, context, models);
-    const first = await load(context?.members[0].avatar ?? avatar, signal);
+    const first = await load(context?.members[0]?.avatar ?? avatar, signal);
     return {
         members: context?.members,
         async generate(

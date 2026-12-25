@@ -3,7 +3,7 @@ import { build } from 'vite';
 import type { Page } from '@playwright/test';
 import { expect, ignoreSettingsSaves } from '../util/e2e-fixtures.ts';
 import { REPO_ROOT } from '../util/test-server.ts';
-import { openChat, openGoldenApp } from './legacy-actions.js';
+import { openChat, openGoldenApp, runScript } from './legacy-actions.js';
 import { openPreviewChat } from './preview-actions.ts';
 
 // Keep the same module graph and class identities across all of the page's imports.
@@ -16,6 +16,7 @@ const entries = [
     'chat-completion-request.js',
     'model-limits.js',
     'generation.js',
+    'profile-request.js',
     'generation-parameters.js',
     'prompt-constants.js',
     'prompt-defaults.js',
@@ -25,6 +26,7 @@ const entries = [
     'world-info-activation.js',
     'world-info-character-filter.js',
     'world-info-entries.js',
+    'world-info-fields.js',
     'world-info-prompt.js',
     'world-info-timed-effects.js',
     'macros/macro-system.js',
@@ -116,4 +118,11 @@ export async function openScriptChat(page: Page, open: typeof openGoldenApp | nu
         await routeEngine(page);
         await openPreviewChat(page, scriptChat);
     }
+}
+
+export async function executeScript(page: Page, preview: boolean, script: string) {
+    if (!preview) return runScript(page, script);
+    const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+    await composer.fill(script);
+    await composer.press('Enter');
 }

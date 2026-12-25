@@ -1,0 +1,12 @@
+{
+    "chosen": "yes",
+    "heading": "West",
+    "spices": "[\"Pepper\",\"Salt\"]",
+    "keep": "0",
+    "cancelled": "yes",
+    "ready": "\"Prepared\"",
+    "hidden": "yes",
+    "removed": "true",
+    "stopped": "yes",
+    "finished": "true"
+}

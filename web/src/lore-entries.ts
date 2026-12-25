@@ -1,53 +1,9 @@
-import { DEFAULT_WEIGHT, parseRegexFromString, world_info_logic } from '#shared/world-info-activation.js';
-import { DEFAULT_DEPTH } from '#shared/world-info-prompt.js';
+import { parseRegexFromString } from '#shared/world-info-activation.js';
+import { newWorldInfoEntryTemplate as template } from '#shared/world-info-fields.js';
 import { worldBook } from '../../shared/contracts/responses.ts';
 import { fields, string, type Fields } from './fields.ts';
 
 export type LoreBook = Fields & { entries: Record<string, Fields> | Fields[] };
-
-// Field order is significant for the prompt engine's timed effect hashes. Use
-// the original template only on creation, never to rewrite older books.
-const template = {
-    key: [],
-    keysecondary: [],
-    comment: '',
-    content: '',
-    constant: false,
-    vectorized: false,
-    selective: true,
-    selectiveLogic: world_info_logic.AND_ANY,
-    addMemo: false,
-    order: 100,
-    position: 0,
-    disable: false,
-    ignoreBudget: false,
-    excludeRecursion: false,
-    preventRecursion: false,
-    matchPersonaDescription: false,
-    matchCharacterDescription: false,
-    matchCharacterPersonality: false,
-    matchCharacterDepthPrompt: false,
-    matchScenario: false,
-    matchCreatorNotes: false,
-    delayUntilRecursion: 0,
-    probability: 100,
-    useProbability: true,
-    depth: DEFAULT_DEPTH,
-    outletName: '',
-    group: '',
-    groupOverride: false,
-    groupWeight: DEFAULT_WEIGHT,
-    scanDepth: null,
-    caseSensitive: null,
-    matchWholeWords: null,
-    useGroupScoring: null,
-    automationId: '',
-    role: 0,
-    sticky: null,
-    cooldown: null,
-    delay: null,
-    triggers: [],
-};
 
 export function entryDefaults(): Fields {
     return structuredClone(template);
@@ -93,7 +49,7 @@ export function entryById({ entries }: LoreBook, uid: unknown): Fields | undefin
     return Array.isArray(entries) ? entries.find((entry) => entry.uid === uid) : entries[String(uid)];
 }
 
-function freeId({ entries }: LoreBook) {
+export function freeId({ entries }: LoreBook) {
     const ids = new Set(Object.values(entries).map((entry) => entry.uid));
     let uid = 0;
     while (ids.has(uid)) uid++;

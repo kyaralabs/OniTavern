@@ -1,0 +1,19 @@
+{
+    "variables": {
+        "created": "Finch.png",
+        "tags": "Sea, Ships",
+        "added": "true",
+        "found": "Finch.png",
+        "remaining": "Crew",
+        "locked": "true",
+        "profile": "{\"avatar\":\"persona-wren.png\",\"name\":\"Wren\",\"description\":\"{{user}} is a lighthouse inspector. Strict, fair, always early.\",\"title\":\"Officer\",\"position\":4,\"depth\":3,\"role\":1,\"lorebook\":\"Old Atlas\",\"default\":false,\"connections\":[]}",
+        "greeting": "Hello, Wren!"
+    },
+    "persona": "persona-wren.png",
+    "group": {
+        "group": "Harbour Watch",
+        "added": "Finch",
+        "second": "Finch.png",
+        "total": "3"
+    }
+}

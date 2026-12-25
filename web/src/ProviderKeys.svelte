@@ -6,6 +6,7 @@
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
     import { api } from './api.ts';
+    import { copyText } from './clipboard.ts';
     import type { Connection } from './connection.svelte.ts';
     import { fields, string } from './fields.ts';
 
@@ -36,22 +37,7 @@
 
     async function copy(button: HTMLButtonElement, text: string) {
         try {
-            if (navigator.clipboard) await navigator.clipboard.writeText(text);
-            else {
-                // Plain HTTP on a LAN needs a selection inside the drawer's focus trap.
-                const field = document.createElement('textarea');
-                field.className = 'sr-only';
-                field.readOnly = true;
-                field.value = text;
-                button.after(field);
-                try {
-                    field.select();
-                    if (!document.execCommand('copy')) throw new Error('Copy failed.');
-                } finally {
-                    field.remove();
-                    button.focus({ preventScroll: true });
-                }
-            }
+            if (!(await copyText(text, button))) throw new Error('Copy failed.');
             toast.success('Copied.');
         } catch {
             toast.error('Clipboard unavailable. Select the text to copy it.');

@@ -31,12 +31,12 @@ function stopStrings(value: string) {
 export function generationCommands(host: CommandHost, connection: Connection, chat: ChatSession) {
     const { solo, messages, file, signal } = host;
     const { groupContext, metadata } = solo;
-    const members = groupContext?.members;
     const queue: ((signal: AbortSignal) => Promise<void>)[] = [];
     type Pending = { controller: AbortController; settled: Promise<void>; done: boolean; error?: unknown };
     let active: Pending | undefined;
 
     function member(value: string) {
+        const members = groupContext?.members;
         if (!members || !value) return;
         const id = parseInt(value);
         return Number.isNaN(id)
@@ -195,7 +195,7 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
                     }),
             };
             active = pending;
-        } else if (active && name !== 'stop' && name !== 'delay') return finish();
+        } else if (active && name !== 'stop' && name !== 'loader-stop' && name !== 'delay') return finish();
     }
 
     async function stop() {
@@ -264,5 +264,5 @@ export function generationCommands(host: CommandHost, connection: Connection, ch
         request('swipe'),
         { name: 'stop', aliases: ['generate-stop'], namedArgumentList: [], callback: stop },
     ];
-    return { commands, finish, beforeCommand };
+    return { commands, finish, beforeCommand, stop };
 }

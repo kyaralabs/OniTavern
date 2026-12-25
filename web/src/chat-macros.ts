@@ -12,6 +12,7 @@ import { createVariables } from '#shared/macros/variables.js';
 import { convertValueType } from '#shared/slash-commands/convertValueType.js';
 import { modelMaximum } from '#shared/model-limits.js';
 import { inject_ids } from '#shared/prompt-constants.js';
+import { builtIn, isMobile } from './built-ins.ts';
 import { tokenCounter } from './token-counter.ts';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote } from './authors-note.ts';
@@ -57,6 +58,7 @@ export function beginMacros(
     prompts: ExtensionPrompts = {},
     draft: string | (() => string) = '',
     displayed?: () => string | undefined,
+    script?: { globals: MacroContext['globals']; writes: typeof writes },
 ) {
     const { name1, name2, settings, power, metadata, groupContext } = solo;
     const card = solo.hasSpeaker ? solo.card : undefined;
@@ -147,6 +149,10 @@ export function beginMacros(
     const turn = {
         name1,
         name2,
+        hasExtension(name: string) {
+            const id = builtIn(name);
+            return !!id && !solo.disabledExtensions.includes(id);
+        },
         chat,
         chatMetadata: metadata,
         characters,
@@ -175,8 +181,8 @@ export function beginMacros(
         getMaxContextTokens: () => settings.openai_max_context,
         getMaxResponseTokens: () => settings.openai_max_tokens,
     };
-    globals = structuredClone(solo.globals);
-    writes = action === 'script' ? { local: false, global: false } : undefined;
+    globals = script?.globals ?? structuredClone(solo.globals);
+    writes = script?.writes ?? (action === 'script' ? { local: false, global: false } : undefined);
     unavailable = '';
     promptValues = {
         get authorsNote() {
@@ -206,11 +212,7 @@ export function beginMacros(
             variables,
             parseMesExamples,
             timestampToMoment: (date) => moment(date instanceof Date ? date : chatDate(date)),
-            isMobile: () => matchMedia('(max-width: 639px)').matches,
-            hasExtension: () => {
-                unavailable = 'extension-dependent macros';
-                return false;
-            },
+            isMobile,
             onGenerationStarted: (handler) => {
                 generationStarted = handler;
             },

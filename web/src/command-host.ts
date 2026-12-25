@@ -1,10 +1,17 @@
-import { registerCommand } from '#shared/slash-commands/SlashCommand.js';
-import { getCharacter, listCharacters } from './characters.ts';
+import { tick } from 'svelte';
+import { isFalseBoolean } from '#shared/strings.js';
+import { registerCommand, type SlashCommand } from '#shared/slash-commands/SlashCommand.js';
 import { chatRegex, completionSettings, fields } from './solo.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import type { Connection } from './connection.svelte.ts';
 import type { prepareCommands } from './commands.ts';
 import { replyFormatting } from './reply-formatting.ts';
+import { navigationCommands, characterChat } from './navigation-commands.ts';
+import { dialogCommands } from './dialog-commands.ts';
+import { findCommandCharacter, peopleCommands } from './people-commands.ts';
+import { connectionCommands } from './connection-commands.ts';
+import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import { loreCommands } from './lore-commands.ts';
 import { messageCommands } from './message-commands.ts';
 import { detailCommands } from './detail-commands.ts';
 import { promptCommands } from './prompt-commands.ts';
@@ -12,11 +19,38 @@ import { generationCommands } from './generation-commands.ts';
 import { injectionCommands } from './script-injections.ts';
 import type { CommandOutput } from '#shared/slash-commands/returns.js';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import type { ChatRows } from './chat.ts';
+import type { ChoosePersona } from './personas.ts';
+import type { ChatRows, Target } from './chat.ts';
 import type { Character } from './characters.ts';
 import type { MacroContext, Solo } from './solo.ts';
 
+export type CommandShell = {
+    choosePersona: ChoosePersona;
+    show: (target?: Target) => void;
+    editCharacter: (card: Character) => void;
+    refresh: () => void;
+    showChats: () => void;
+};
+
+export type CommandView = {
+    target: Target;
+    output: CommandOutput;
+    displayed: () => string | undefined;
+    reasoningVisibility: (start: number, end: number, open?: boolean) => Promise<void>;
+    reveal: (count: number, scroll: boolean, index?: number) => Promise<void>;
+};
+
 export type CommandHost = {
+    choosePersona: ChoosePersona;
+    stop: () => void;
+    invoke: (closure: SlashCommandClosure) => Promise<void>;
+    settingsChanged: () => void;
+    flush: () => Promise<void>;
+    switchChat: (target?: Target) => Promise<void>;
+    openCharacter: (avatar: string) => Promise<void>;
+    refreshGreeting: (previousName: string) => Promise<void>;
+    editCharacter: CommandShell['editCharacter'];
+    refresh: CommandShell['refresh'];
     solo: MacroContext;
     settings: Settings;
     messages: ChatRows;
@@ -46,13 +80,14 @@ export function attachCommands(
     solo: MacroContext,
     chat: ChatSession,
     connection: Connection,
-    settings: Settings,
-    signal: AbortSignal,
-    output: CommandOutput,
-    reasoningVisibility: CommandHost['reasoningVisibility'],
-    saveChat: () => Promise<void>,
+    shell: CommandShell,
+    actions: Pick<CommandHost, 'saveChat' | 'flush' | 'switchChat' | 'signal' | 'settings'> & {
+        view: CommandView;
+        current: () => ChatSession;
+    },
 ) {
     const { messages, file } = chat;
+    const { saveChat, flush, switchChat, signal, settings, view } = actions;
     let regex: Solo['regex'] | undefined;
     let greeting = messages[0];
     const host: CommandHost = {
@@ -61,8 +96,44 @@ export function attachCommands(
         messages,
         file,
         signal,
-        output,
-        reasoningVisibility,
+        output: view.output,
+        reasoningVisibility: view.reasoningVisibility,
+        flush,
+        switchChat,
+        choosePersona: shell.choosePersona,
+        stop() {
+            const controller = actions.current().controller;
+            if (controller?.signal === signal) controller.abort();
+        },
+        async invoke(closure) {
+            // A loader or toast can outlive /go and the view that created it.
+            const current = actions.current();
+            if (!current.view || signal.aborted) return;
+            if (current.controller?.signal === signal) {
+                if (closure.abortController === run.controller) await closure.execute();
+                else {
+                    const copy = run.parse(closure.rawText);
+                    copy.scope.parent = closure.scope.parent;
+                    await copy.execute();
+                }
+            } else if (!current.pending) {
+                current.runCommand(connection, shell, closure);
+                await current.pending;
+            }
+        },
+        refresh: shell.refresh,
+        editCharacter: shell.editCharacter,
+        async openCharacter(avatar) {
+            await flush();
+            await switchChat(await characterChat(avatar, host));
+        },
+        async refreshGreeting(previousName) {
+            try {
+                if ((await chat.refreshGreeting(previousName)) && run.writes) run.writes.local = true;
+            } finally {
+                host.resume();
+            }
+        },
         get files() {
             return chat.files;
         },
@@ -72,19 +143,7 @@ export function attachCommands(
         resolveVariable: run.resolveVariable,
         resume: run.resume,
         regex: () => (regex ??= chatRegex(solo, host.settings)),
-        async findCharacter(name) {
-            const matches = (card: Pick<Character, 'name' | 'avatar'>) =>
-                !name ||
-                card.avatar === name ||
-                card.avatar === name + '.png' ||
-                card.name.localeCompare(name, undefined, { sensitivity: 'base' }) === 0;
-            const member = (solo.groupContext?.members ?? [solo.card]).find(matches);
-            if (member) return member;
-            const cards = await listCharacters(signal);
-            const match =
-                cards.find((card) => card.avatar === name || card.avatar === name + '.png') ?? cards.find(matches);
-            return match && getCharacter(match.avatar, signal);
-        },
+        findCharacter: (name) => findCommandCharacter(host, name),
         changed(lastOnly = false) {
             if (run.writes) run.writes.local = true;
             if (lastOnly) return chat.refreshReply();
@@ -126,8 +185,14 @@ export function attachCommands(
             host.settings = connection.settings ?? next;
             if (changed && previous === JSON.stringify(connection.draft.formatting))
                 connection.draft.formatting = formatting;
-            Object.assign(solo, completionSettings(host.settings, connection.models));
+            host.settingsChanged();
+        },
+        settingsChanged() {
+            Object.assign(solo, completionSettings(host.settings, connection.models), {
+                userAvatar: String(host.settings.user_avatar ?? ''),
+            });
             regex = undefined;
+            run.refresh();
         },
         promptSettings() {
             // A prompt in this script sees globals written by earlier commands, before the final save.
@@ -139,13 +204,42 @@ export function attachCommands(
     };
     const generation = generationCommands(host, connection, chat);
     run.controller.beforeCommand = generation.beforeCommand;
-    for (const command of [
+    const commands: SlashCommand[] = [
+        {
+            name: 'pm-render',
+            namedArgumentList: [{ name: 'refresh' }],
+            callback(args) {
+                // Prompt inspection becomes available again once the script releases the writer.
+                void chat.pending?.then(async () => {
+                    await tick();
+                    if (chat.view) await connection.renderPrompts?.(!isFalseBoolean(String(args.refresh)));
+                });
+                return '';
+            },
+        },
+        ...navigationCommands(host, chat, shell, view),
+        ...dialogCommands(host, generation.stop),
+        ...peopleCommands(host),
+        ...connectionCommands(host, connection),
+        ...loreCommands(host, connection),
         ...messageCommands(host),
         ...detailCommands(host),
         ...promptCommands(host, connection.library.reasoning),
         ...injectionCommands(host),
         ...generation.commands,
-    ])
+    ];
+    for (const command of commands) {
+        const extension = command.name.startsWith('profile')
+            ? 'connection-manager'
+            : command.name === 'count'
+              ? 'token-counter'
+              : undefined;
+        if (extension && solo.disabledExtensions.includes(extension)) {
+            command.callback = () => {
+                throw new Error('Enable ' + extension + ' to use /' + command.name + '.');
+            };
+        }
         registerCommand(run.parser.commands, command);
+    }
     return generation.finish;
 }

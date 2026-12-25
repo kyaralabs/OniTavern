@@ -2,9 +2,8 @@ import type { Page } from '@playwright/test';
 import { chatRow } from '../../shared/contracts/responses.ts';
 import { readChats, replyInTurn } from '../journeys/journey-utils.ts';
 import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
-import { restoreGoldenData } from './golden-utils.ts';
-import { runScript } from './legacy-actions.js';
-import { openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
+import { executeScript, openScriptChat, scriptHosts } from './vite-prompts.ts';
 
 const scenarios = [
     {
@@ -95,27 +94,17 @@ function saved(server: WorkerServer) {
     return { tainted, variables, rows };
 }
 
-async function execute(page: Page, preview: boolean, script: string) {
-    if (!preview) return runScript(page, script);
-    const composer = page.getByRole('textbox', { name: 'Message', exact: true });
-    await composer.fill(script);
-    await composer.press('Enter');
-}
-
 for (const [mode, open] of Object.entries(scriptHosts)) {
     for (const { name, script, last, replies, check } of scenarios) {
         test(`saved ${name} command results and requests (${mode})`, async ({ page, server, mock }) => {
             restoreGoldenData(server.dataRoot, mock.url, (settings) => {
                 settings.power_user.user_prompt_bias = '';
-                // Avoid the background prompt preview writing a variable of its own.
-                settings.oai_settings.prompts = settings.oai_settings.prompts.filter(
-                    (p) => p.identifier !== 'golden-scene-rules',
-                );
+                omitPreviewVariable(settings);
             });
             await openScriptChat(page, open);
             const other = readChats(server, 'Mira');
             replyInTurn(mock, replies);
-            await execute(page, !open, script.join(' || '));
+            await executeScript(page, !open, script.join(' || '));
             await expect.poll(() => saved(server).variables).toHaveProperty(last);
             await check?.(page, server);
             expect(readChats(server, 'Mira')).toEqual(other);
@@ -134,7 +123,7 @@ test('command reply settings leave the composer ready for the next turn', async 
         (response) =>
             response.url().endsWith('/api/settings/save') && response.request().postData()?.includes('Calm') === true,
     );
-    await execute(page, true, '/stop-strings ["END"] || /start-reply-with Calm');
+    await executeScript(page, true, '/stop-strings ["END"] || /start-reply-with Calm');
     expect((await saved).ok()).toBe(true);
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
     await composer.fill('Are we close?');

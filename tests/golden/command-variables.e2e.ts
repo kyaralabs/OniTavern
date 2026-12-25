@@ -1,5 +1,5 @@
 import { test, expect } from '../util/e2e-fixtures.ts';
-import { restoreGoldenData } from './golden-utils.ts';
+import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
 import { openPreviewChat } from './preview-actions.ts';
 import { openScriptChat, scriptChat as title, scriptHosts } from './vite-prompts.ts';
 const scripts = [
@@ -22,12 +22,7 @@ const scripts = [
 
 for (const [mode, open] of Object.entries(scriptHosts)) {
     test(`variable commands, control flow and pipes (${mode})`, async ({ page, server, mock }) => {
-        restoreGoldenData(server.dataRoot, mock.url, (settings) => {
-            // The old prompt preview can run in the background and write a variable of its own.
-            settings.oai_settings.prompts = settings.oai_settings.prompts.filter(
-                (p) => p.identifier !== 'golden-scene-rules',
-            );
-        });
+        restoreGoldenData(server.dataRoot, mock.url, omitPreviewVariable);
         await openScriptChat(page, open);
 
         // Read the pipe directly. Appending a capture command changes the scope and /listvar output.

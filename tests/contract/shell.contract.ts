@@ -147,7 +147,7 @@ describe('the default config, on the golden data', () => {
 
     // Every registered route must have a successful exchange, even when the ordinary
     // probes for it only cover failures. The visitor checks the actual response schema.
-    test.for(Object.keys(responses))('preview request %s succeeds', async (route) => {
+    test.for(Object.keys(responses))('preview request %s matches its contract', async (route) => {
         const [method, path] = route.split(' ');
         const visitor = await servers.open();
         const request: RequestSpec = { method, path, headers: { 'accept-encoding': 'gzip' } };
@@ -160,6 +160,12 @@ describe('the default config, on the golden data', () => {
             } else request.json = preset;
         }
         if (route === 'POST /api/presets/restore') request.json = { apiId: 'reasoning', name: 'DeepSeek' };
+        // The successful /find responses are checked in routers/secrets.contract.ts
+        // with allowKeysExposure enabled. The default configuration must refuse the same call.
+        if (route === 'POST /api/secrets/find') {
+            await visitor.same({ ...request, json: { key: 'vertexai_service_account_json' } }, 403);
+            return;
+        }
         if (route === 'POST /api/secrets/write')
             request.json = { key: 'vertexai_service_account_json', value: 'sample', label: 'Preview' };
         if (
@@ -269,6 +275,11 @@ describe('the default config, on the golden data', () => {
         if (route === 'POST /api/characters/create') request.json = { ch_name: 'Lark' };
         if (route === 'POST /api/characters/edit')
             request.json = { avatar_url: 'Vela.png', ch_name: 'Vela', description: 'Pilot' };
+        if (route === 'POST /api/characters/edit-avatar') {
+            const image = fs.readFileSync(`${GOLDEN}/User Avatars/persona-ivy.png`);
+            request.form = formWithFile('avatar.png', image, { avatar_url: 'Flick.png' });
+        }
+        if (route === 'POST /api/characters/rename') request.json = { avatar_url: 'Cora.png', new_name: 'Scout' };
         if (route === 'POST /api/characters/duplicate') request.json = { avatar_url: 'Bram.png' };
         if (route === 'POST /api/characters/delete') request.json = { avatar_url: 'Nell.png' };
         if (route === 'POST /api/characters/import')

@@ -20,7 +20,6 @@ export async function groupContext(id: string, signal?: AbortSignal): Promise<Gr
         }),
     );
     const members = cards.filter((card) => card !== undefined);
-    if (!members.length) throw new Error('Add a character to this group to start chatting.');
     return { group, members };
 }
 

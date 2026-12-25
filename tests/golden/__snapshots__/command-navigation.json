@@ -1,0 +1,21 @@
+[
+    {
+        "file": "North sea.jsonl",
+        "variables": {
+            "source": "Vela - 2025-07-01@09h00m00s",
+            "parent": "Vela - 2025-07-01@09h00m00s",
+            "destination": "North"
+        },
+        "main_chat": "Vela - 2025-07-01@09h00m00s"
+    },
+    {
+        "file": "Vela - 2025-07-01@09h00m00s.jsonl",
+        "variables": {
+            "source": "Vela - 2025-07-01@09h00m00s",
+            "created": "North sea",
+            "links": "[0]",
+            "name": "North sea",
+            "finished": "Vela - 2025-07-01@09h00m00s"
+        }
+    }
+]
