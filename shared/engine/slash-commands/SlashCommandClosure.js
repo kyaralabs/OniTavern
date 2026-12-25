@@ -1,31 +1,36 @@
-import { substituteParams } from '../../script.js';
-import { delay, escapeRegex, uuidv4 } from '../utils.js';
-import { SlashCommand } from './SlashCommand.js';
-import { SlashCommandAbortController } from './SlashCommandAbortController.js';
+import { substituteParams } from '../macros/macro-system.js';
+import { escapeRegex, uuidv4 } from '../strings.js';
 import { SlashCommandBreak } from './SlashCommandBreak.js';
-import { SlashCommandBreakController } from './SlashCommandBreakController.js';
 import { SlashCommandBreakPoint } from './SlashCommandBreakPoint.js';
 import { SlashCommandClosureResult } from './SlashCommandClosureResult.js';
-import { SlashCommandDebugController } from './SlashCommandDebugController.js';
 import { SlashCommandExecutionError } from './SlashCommandExecutionError.js';
-import { SlashCommandExecutor } from './SlashCommandExecutor.js';
-import { SlashCommandNamedArgumentAssignment } from './SlashCommandNamedArgumentAssignment.js';
 import { SlashCommandScope } from './SlashCommandScope.js';
 
+/** @import { SlashCommand, NamedArguments, UnnamedArguments } from './SlashCommand.js' */
+/** @import { SlashCommandAbortController } from './SlashCommandAbortController.js' */
+/** @import { SlashCommandBreakController } from './SlashCommandBreakController.js' */
+/** @import { SlashCommandDebugController } from './SlashCommandDebugController.js' */
+/** @import { SlashCommandExecutor } from './SlashCommandExecutor.js' */
+/** @import { SlashCommandNamedArgumentAssignment } from './SlashCommandNamedArgumentAssignment.js' */
+
+/** @param {string} value */
+function unescapeBraces(value) {
+    return value.replace(/\\\{/g, '{').replace(/\\\}/g, '}');
+}
+
 export class SlashCommandClosure {
-    /** @type {SlashCommandScope} */ scope;
     /** @type {boolean} */ executeNow = false;
     /** @type {SlashCommandNamedArgumentAssignment[]} */ argumentList = [];
     /** @type {SlashCommandNamedArgumentAssignment[]} */ providedArgumentList = [];
     /** @type {SlashCommandExecutor[]} */ executorList = [];
-    /** @type {SlashCommandAbortController} */ abortController;
-    /** @type {SlashCommandBreakController} */ breakController;
-    /** @type {SlashCommandDebugController} */ debugController;
-    /** @type {(done:number, total:number)=>void} */ onProgress;
-    /** @type {string} */ rawText;
-    /** @type {string} */ fullText;
-    /** @type {string} */ parserContext;
-    /** @type {string} */ #source = uuidv4();
+    /** @type {SlashCommandAbortController | null | undefined} */ abortController;
+    /** @type {SlashCommandBreakController | undefined} */ breakController;
+    /** @type {SlashCommandDebugController | null | undefined} */ debugController;
+    /** @type {((done: number, total: number) => void) | null | undefined} */ onProgress;
+    rawText = '';
+    fullText = '';
+    parserContext = '';
+    /** @type {string | null} */ #source = uuidv4();
     get source() {
         return this.#source;
     }
@@ -41,6 +46,7 @@ export class SlashCommandClosure {
         return this.executorList.map((executor) => executor.commandCount).reduce((sum, cur) => sum + cur, 0);
     }
 
+    /** @param {SlashCommandScope | null} [parent] */
     constructor(parent) {
         this.scope = new SlashCommandScope(parent);
     }
@@ -52,20 +58,21 @@ export class SlashCommandClosure {
     /**
      * Performs parameter substitution using the macro engine.
      * @param {string} text Text to substitute
-     * @param {SlashCommandScope} scope Script scope
-     * @returns {string|SlashCommandClosure|(string|SlashCommandClosure)[]} Substituted text or list of strings/closures
+     * @param {SlashCommandScope | null} [scope] Script scope
+     * @returns {UnnamedArguments} Substituted text or list of strings/closures
      */
     substituteParams(text, scope = null) {
         scope ??= this.scope;
-        /** @type {Record<string, import('#shared/macros/MacroEnv.types.js').DynamicMacroValue>} */
+        /** @type {Record<string, import('../macros/MacroEnv.types.js').DynamicMacroValue>} */
         const dynamicMacros = {
-            pipe: () => scope.pipe,
+            pipe: ({ normalize }) => normalize(scope.pipe),
             var: {
                 strictArgs: false,
                 list: { min: 1, max: 2 },
                 handler: (context) => {
                     try {
-                        return scope.getVariable(context.list[0], context.list[1]);
+                        const [key, index] = context.list ?? [];
+                        return scope.getVariable(key, index);
                     } catch (error) {
                         console.warn('{{var}} dynamic macro execution error:', error);
                         return '';
@@ -78,7 +85,7 @@ export class SlashCommandClosure {
         const CLOSURE_BOUNDARY = '\uFFF0~CLOSURE~\uFFF0';
         /** @type {Map<string, SlashCommandClosure>} */
         const closures = new Map();
-        /** @type {Record<string, { args: (string|RegExp)[], value: string|SlashCommandClosure }[]>} */
+        /** @type {Record<string, { args: (string|RegExp)[], value: string|number|SlashCommandClosure }[]>} */
         const customMacros = {};
 
         // Match exact arguments first, then the most specific wildcard.
@@ -105,11 +112,12 @@ export class SlashCommandClosure {
                 strictArgs: false,
                 list: true,
                 handler: (context) => {
+                    const list = context.list ?? [];
                     const replacer = macroArguments.find(
                         ({ args }) =>
-                            args.length === context.list.length &&
+                            args.length === list.length &&
                             args.every((arg, index) =>
-                                typeof arg === 'string' ? arg === context.list[index] : arg.test(context.list[index]),
+                                typeof arg === 'string' ? arg === list[index] : arg.test(list[index]),
                             ),
                     )?.value;
                     if (replacer instanceof SlashCommandClosure) {
@@ -136,7 +144,7 @@ export class SlashCommandClosure {
         if (closures.size > 0) {
             const parts = substitutedText
                 .split(CLOSURE_BOUNDARY)
-                .map((part) => (closures.has(part) ? closures.get(part) : part))
+                .map((part) => closures.get(part) ?? part)
                 .filter(Boolean);
             return parts.length === 1 ? parts[0] : parts;
         }
@@ -168,8 +176,7 @@ export class SlashCommandClosure {
      * @returns {Promise<SlashCommandClosureResult>}
      */
     async execute() {
-        // execute a copy of the closure to no taint it and its scope with the effects of its execution
-        // as this would affect the closure being called a second time (e.g., loop, multiple /run calls)
+        // Execute a copy so later calls (loops, /run) start with a fresh scope.
         const closure = this.getCopy();
         const gen = closure.executeDirect();
         let step;
@@ -187,48 +194,23 @@ export class SlashCommandClosure {
 
     async *executeDirect() {
         this.debugController?.down(this);
-        // closure arguments
-        for (const arg of this.argumentList) {
-            let v = arg.value;
-            if (v instanceof SlashCommandClosure) {
-                /**@type {SlashCommandClosure}*/
-                const closure = v;
-                closure.scope.parent = this.scope;
-                closure.breakController = this.breakController;
-                if (closure.executeNow) {
-                    v = (await closure.execute())?.pipe;
+        // Bind defaults locally, then resolve supplied arguments in the caller's scope.
+        for (const list of [this.argumentList, this.providedArgumentList]) {
+            const provided = list === this.providedArgumentList;
+            for (const arg of list) {
+                /** @type {UnnamedArguments | undefined} */
+                let value = arg.value;
+                if (value instanceof SlashCommandClosure) {
+                    value.scope.parent = this.scope;
+                    value.breakController = this.breakController;
+                    if (value.executeNow) value = (await value.execute()).pipe;
                 } else {
-                    v = closure;
+                    value = this.substituteParams(value, provided ? this.scope.parent : this.scope);
                 }
-            } else {
-                v = this.substituteParams(v);
+                if (typeof value === 'string') value = unescapeBraces(value);
+                if (provided) this.scope.setVariable(arg.name, value);
+                else this.scope.letVariable(arg.name, value);
             }
-            // unescape value
-            if (typeof v == 'string') {
-                v = v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
-            }
-            this.scope.letVariable(arg.name, v);
-        }
-        for (const arg of this.providedArgumentList) {
-            let v = arg.value;
-            if (v instanceof SlashCommandClosure) {
-                /**@type {SlashCommandClosure}*/
-                const closure = v;
-                closure.scope.parent = this.scope;
-                closure.breakController = this.breakController;
-                if (closure.executeNow) {
-                    v = (await closure.execute())?.pipe;
-                } else {
-                    v = closure;
-                }
-            } else {
-                v = this.substituteParams(v, this.scope.parent);
-            }
-            // unescape value
-            if (typeof v == 'string') {
-                v = v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
-            }
-            this.scope.setVariable(arg.name, v);
         }
 
         if (this.executorList.length == 0) {
@@ -248,18 +230,8 @@ export class SlashCommandClosure {
                     await stepper.next();
                     // get next executor
                     step = await stepper.next();
-                    // breakpoint has to yield before arguments are resolved if one of the
-                    // arguments is an immediate closure, otherwise you cannot step into the
-                    // immediate closure
-                    const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/ (
-                        step.value
-                    )?.namedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
-                    const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/ (
-                        step.value
-                    )?.unnamedArgumentList?.find(
-                        (it) => it.value instanceof SlashCommandClosure && it.value.executeNow,
-                    );
-                    if (hasImmediateClosureInNamedArgs || hasImmediateClosureInUnnamedArgs) {
+                    // Pause before resolving immediate closures so the debugger can step into them.
+                    if (!step.done && step.value.hasImmediateClosure) {
                         this.debugController.isStepping = yield { closure: this, executor: step.value };
                     } else {
                         this.debugController.isStepping = true;
@@ -268,15 +240,7 @@ export class SlashCommandClosure {
                 }
             } else if (!step.done && this.debugController?.testStepping(this)) {
                 this.debugController.isSteppingInto = false;
-                // if stepping, have to yield before arguments are resolved if one of the arguments
-                // is an immediate closure, otherwise you cannot step into the immediate closure
-                const hasImmediateClosureInNamedArgs = /**@type {SlashCommandExecutor}*/ (
-                    step.value
-                )?.namedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
-                const hasImmediateClosureInUnnamedArgs = /**@type {SlashCommandExecutor}*/ (
-                    step.value
-                )?.unnamedArgumentList?.find((it) => it.value instanceof SlashCommandClosure && it.value.executeNow);
-                if (hasImmediateClosureInNamedArgs || hasImmediateClosureInUnnamedArgs) {
+                if (step.value.hasImmediateClosure) {
                     this.debugController.isStepping = yield { closure: this, executor: step.value };
                 }
             }
@@ -297,7 +261,7 @@ export class SlashCommandClosure {
         }
 
         // if execution has returned a closure result, return that (should only happen on abort)
-        if (step.value instanceof SlashCommandClosureResult) {
+        if (step?.value instanceof SlashCommandClosureResult) {
             this.debugController?.up();
             return step.value;
         }
@@ -330,15 +294,13 @@ export class SlashCommandClosure {
             // something with it (e.g., breakpoint, immediate closures that need resolving
             // or stepping into)
             yield executor;
-            /**@type {import('./SlashCommand.js').NamedArguments} */
-            // @ts-ignore
-            let args = {
+            const args = /** @type {NamedArguments} */ ({
                 _scope: this.scope,
                 _parserFlags: executor.parserFlags,
                 _abortController: this.abortController,
                 _debugController: this.debugController,
                 _hasUnnamedArgument: executor.unnamedArgumentList.length > 0,
-            };
+            });
             if (executor instanceof SlashCommandBreakPoint) {
                 // nothing to do for breakpoints, just raise counter and yield for "before exec"
                 done++;
@@ -353,7 +315,7 @@ export class SlashCommandClosure {
             } else {
                 // regular commands do all the argument resolving logic...
                 await this.substituteNamedArguments(executor, args);
-                let value = await this.substituteUnnamedArgument(executor, isFirst, args);
+                const value = await this.substituteUnnamedArgument(executor, isFirst, args);
 
                 let abortResult = await this.testAbortController();
                 if (abortResult) {
@@ -366,17 +328,18 @@ export class SlashCommandClosure {
                 // then yield for "before exec"
                 yield executor;
                 // followed by command execution
-                executor.onProgress = (subDone, subTotal) => this.onProgress?.(done + subDone, this.commandCount);
-                const isStepping = this.debugController?.testStepping(this);
+                executor.onProgress = (subDone) => this.onProgress?.(done + subDone, this.commandCount);
+                const isStepping = this.debugController?.testStepping(this) ?? false;
                 if (this.debugController) {
                     this.debugController.isStepping = this.debugController.isSteppingInto;
                 }
                 try {
+                    if (!executor.command) throw new Error(`Unknown command: "/${executor.name}"`);
                     this.scope.pipe = await executor.command.callback(args, value ?? '');
                 } catch (ex) {
                     throw new SlashCommandExecutionError(
                         ex,
-                        ex.message,
+                        ex instanceof Error ? ex.message : String(ex),
                         executor.name,
                         executor.start,
                         executor.end,
@@ -405,7 +368,7 @@ export class SlashCommandClosure {
 
     async testPaused() {
         while (!this.abortController?.signal?.aborted && this.abortController?.signal?.paused) {
-            await delay(200);
+            await new Promise((resolve) => globalThis.setTimeout(resolve, 200));
         }
     }
     async testAbortController() {
@@ -414,20 +377,20 @@ export class SlashCommandClosure {
             const result = new SlashCommandClosureResult();
             result.isAborted = true;
             result.isQuietlyAborted = this.abortController.signal.isQuiet;
-            result.abortReason = this.abortController.signal.reason.toString();
+            result.abortReason = this.abortController.signal.reason?.toString();
             return result;
         }
     }
 
     /**
      * @param {SlashCommandExecutor} executor
-     * @param {import('./SlashCommand.js').NamedArguments} args
+     * @param {NamedArguments} args
      */
     async substituteNamedArguments(executor, args) {
         /**
          * Handles the assignment of named arguments, considering if they accept multiple values
          * @param {string} name The name of the argument, as defined for the command execution
-         * @param {string|SlashCommandClosure|(string|SlashCommandClosure)[]} value The value to be assigned
+         * @param {UnnamedArguments} value The value to be assigned
          */
         const assign = (name, value) => {
             // If an array is supposed to be assigned, assign it one by one
@@ -438,30 +401,14 @@ export class SlashCommandClosure {
                 return;
             }
 
-            const definition = executor.command.namedArgumentList.find((x) => x.name == name);
+            const definition = executor.command?.namedArgumentList.find((x) => x.name == name);
 
-            // Prefer definition name if a valid named args defintion is found
-            name = definition?.name ?? name;
+            if (typeof value === 'string') value = unescapeBraces(value);
 
-            // Unescape named argument
-            if (value && typeof value == 'string') {
-                value = value.replace(/\\\{/g, '{').replace(/\\\}/g, '}');
-            }
-
-            // If the named argument accepts multiple values, we have to make sure to build an array correctly
             if (definition?.acceptsMultiple) {
-                if (args[name] !== undefined) {
-                    // If there already is something for that named arg, make the value is an array and add to it
-                    let currentValue = args[name];
-                    if (!Array.isArray(currentValue)) {
-                        currentValue = [currentValue];
-                    }
-                    currentValue.push(value);
-                    args[name] = currentValue;
-                } else {
-                    // If there is nothing in there, we create an array with that singular value
-                    args[name] = [value];
-                }
+                const previous = args[name];
+                if (Array.isArray(previous)) previous.push(value);
+                else args[name] = previous === undefined ? [value] : [previous, value];
             } else {
                 args[name] !== undefined && console.debug(`Named argument assigned multiple times: ${name}`);
                 args[name] = value;
@@ -479,7 +426,7 @@ export class SlashCommandClosure {
                     closure.debugController = this.debugController;
                 }
                 if (closure.executeNow) {
-                    assign(arg.name, (await closure.execute())?.pipe);
+                    assign(arg.name, (await closure.execute()).pipe ?? '');
                 } else {
                     assign(arg.name, closure);
                 }
@@ -492,8 +439,8 @@ export class SlashCommandClosure {
     /**
      * @param {SlashCommandExecutor} executor
      * @param {boolean} isFirst
-     * @param {import('./SlashCommand.js').NamedArguments} args
-     * @returns {Promise<string|SlashCommandClosure|(string|SlashCommandClosure)[]>}
+     * @param {NamedArguments} args
+     * @returns {Promise<UnnamedArguments>}
      */
     async substituteUnnamedArgument(executor, isFirst, args) {
         let value;
@@ -506,7 +453,7 @@ export class SlashCommandClosure {
         } else {
             value = [];
             for (let i = 0; i < executor.unnamedArgumentList.length; i++) {
-                /** @type {string|SlashCommandClosure|(string|SlashCommandClosure)[]} */
+                /** @type {UnnamedArguments | undefined} */
                 let v = executor.unnamedArgumentList[i].value;
                 if (v instanceof SlashCommandClosure) {
                     /**@type {SlashCommandClosure}*/
@@ -517,7 +464,7 @@ export class SlashCommandClosure {
                         closure.debugController = this.debugController;
                     }
                     if (closure.executeNow) {
-                        v = (await closure.execute())?.pipe;
+                        v = (await closure.execute()).pipe;
                     } else {
                         v = closure;
                     }
@@ -526,7 +473,7 @@ export class SlashCommandClosure {
                 }
                 value[i] = v;
             }
-            if (!executor.command.splitUnnamedArgument) {
+            if (!executor.command?.splitUnnamedArgument) {
                 if (value.length == 1) {
                     value = value[0];
                 } else if (!value.find((it) => it instanceof SlashCommandClosure)) {
@@ -534,26 +481,18 @@ export class SlashCommandClosure {
                 }
             }
         }
-        // unescape unnamed argument
-        if (typeof value == 'string') {
-            value = value?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
-        } else if (Array.isArray(value)) {
-            value = value.map((v) => {
-                if (typeof v == 'string') {
-                    return v?.replace(/\\\{/g, '{')?.replace(/\\\}/g, '}');
-                }
-                return v;
-            });
-        }
-
+        // Unescape only literal parts; a closure is evaluated by the receiving command.
+        if (typeof value === 'string') value = unescapeBraces(value);
+        else if (Array.isArray(value)) value = value.map((v) => (typeof v === 'string' ? unescapeBraces(v) : v));
         value ??= '';
 
         // Make sure that if unnamed args are split, it should always return an array
-        if (executor.command.splitUnnamedArgument && !Array.isArray(value)) {
+        if (executor.command?.splitUnnamedArgument && !Array.isArray(value)) {
             value = [value];
         }
 
-        return value;
+        // Preserve the original argument boundaries, including mixed text and macro closures.
+        return /** @type {UnnamedArguments} */ (value);
     }
 
     /**

@@ -1,0 +1,33 @@
+{
+    "calls": [
+        {
+            "tag": [
+                "one two",
+                "three"
+            ],
+            "value": [
+                "a b",
+                "c|d"
+            ]
+        },
+        {
+            "value": "a b/c|d"
+        },
+        {
+            "value": "a b/c|d!"
+        },
+        {
+            "value": ""
+        },
+        {
+            "value": "Vela saw the moon"
+        },
+        {
+            "value": "Vela saw the moon"
+        }
+    ],
+    "pipe": "Vela saw the moon",
+    "isBreak": true,
+    "saved": "Vela saw the moon",
+    "error": "Unknown command at position 18: \"/missing\""
+}

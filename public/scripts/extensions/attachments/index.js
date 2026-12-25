@@ -13,10 +13,10 @@ import {
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from '../../slash-commands/SlashCommandArgument.js';
-import { SlashCommandClosure } from '../../slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { enumIcons } from '../../slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue, enumTypes } from '../../slash-commands/SlashCommandEnumValue.js';
-import { SlashCommandExecutor } from '../../slash-commands/SlashCommandExecutor.js';
+import { SlashCommandExecutor } from '#shared/slash-commands/SlashCommandExecutor.js';
 import { SlashCommandParser } from '../../slash-commands/SlashCommandParser.js';
 
 /**

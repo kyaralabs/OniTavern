@@ -64,6 +64,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 ## Scripting and imported settings
 
+`command-parser.json` records quoted and escaped arguments, repeated names, aliases, pipe injection, nested closures, a parent variable change, a break and the location of a parser error. Until the composer runs scripts, the preview test loads the shared parser with the preview's macro runtime in the same Vite build. The test commands only record arguments and update the enclosing scope.
+
 `scripting.e2e.ts` starts the app first with all built-ins enabled and then with them disabled. The text snapshots list the names registered in both runs under `[core]` and the additional names under `[built-ins]`. An arrow points from an alias to the name it resolves to. The tests also exercise character and group macros, command results and changes to chat variables.
 
 `macro-behavior.json` captures the core macros in registration order with the source names shown in the macro browser. It records seeded picks before and after a reroll, one-shot `{{original}}` expansion, dynamic macros, local and global variable changes, and warnings with their positions.

@@ -14,11 +14,11 @@ import { power_user } from '../power-user.js';
 import { searchCharByName, getTagsList, tags, tag_map } from '../tags.js';
 import { onlyUniqueJson, sortIgnoreCaseAndAccents } from '../utils.js';
 import { world_names } from '../world-info.js';
-import { SlashCommandClosure } from './SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { SlashCommandEnumValue, enumTypes } from './SlashCommandEnumValue.js';
 
-/** @typedef {import('./SlashCommandExecutor.js').SlashCommandExecutor} SlashCommandExecutor */
-/** @typedef {import('./SlashCommandScope.js').SlashCommandScope} SlashCommandScope */
+/** @typedef {import('#shared/slash-commands/SlashCommandExecutor.js').SlashCommandExecutor} SlashCommandExecutor */
+/** @typedef {import('#shared/slash-commands/SlashCommandScope.js').SlashCommandScope} SlashCommandScope */
 
 /**
  * A collection of regularly used enum icons

@@ -89,7 +89,7 @@ import {
 } from './slash-commands/SlashCommandArgument.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
-import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { callGenericPopup, Popup, POPUP_RESULT, POPUP_TYPE } from './popup.js';
 import { StructuredCloneMap } from './util/StructuredCloneMap.js';
 import { renderTemplateAsync } from './templates.js';
@@ -926,7 +926,9 @@ function registerWorldInfoSlashCommands() {
                 ),
 
         /** All existing UIDs based on the file argument as world name */
-        wiUids: (/** @type {import('./slash-commands/SlashCommandExecutor.js').SlashCommandExecutor} */ executor) => {
+        wiUids: (
+            /** @type {import('#shared/slash-commands/SlashCommandExecutor.js').SlashCommandExecutor} */ executor,
+        ) => {
             const file = executor.namedArgumentList.find((it) => it.name == 'file')?.value;
             if (file instanceof SlashCommandClosure) throw new Error("Argument 'file' does not support closures");
             // Try find world from cache

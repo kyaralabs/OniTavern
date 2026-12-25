@@ -3,20 +3,20 @@ import { chat_metadata, getCurrentChatId, saveSettingsDebounced } from '../scrip
 import { extension_settings, saveMetadataDebounced } from './extensions.js';
 import { executeSlashCommandsWithOptions } from './slash-commands.js';
 import { SlashCommand } from './slash-commands/SlashCommand.js';
-import { SlashCommandAbortController } from './slash-commands/SlashCommandAbortController.js';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
 import {
     ARGUMENT_TYPE,
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from './slash-commands/SlashCommandArgument.js';
-import { SlashCommandBreakController } from './slash-commands/SlashCommandBreakController.js';
-import { SlashCommandClosure } from './slash-commands/SlashCommandClosure.js';
-import { SlashCommandClosureResult } from './slash-commands/SlashCommandClosureResult.js';
+import { SlashCommandBreakController } from '#shared/slash-commands/SlashCommandBreakController.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosureResult } from '#shared/slash-commands/SlashCommandClosureResult.js';
 import { commonEnumProviders, enumIcons } from './slash-commands/SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue, enumTypes } from './slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from './slash-commands/SlashCommandParser.js';
 import { slashCommandReturnHelper } from './slash-commands/SlashCommandReturnHelper.js';
-import { SlashCommandScope } from './slash-commands/SlashCommandScope.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import { isFalseBoolean, convertValueType, isTrueBoolean } from './utils.js';
 
 /** @typedef {import('./slash-commands/SlashCommandParser.js').NamedArguments} NamedArguments */
@@ -643,7 +643,7 @@ function letCallback(args, value) {
 
 /**
  * Set or retrieve a variable in the current scope or nearest ancestor scope.
- * @param {NamedArguments} args Named arguments.
+ * @param {NamedArguments & {index?: string, as?: string}} args Named arguments.
  * @param {string|SlashCommandClosure|(string|SlashCommandClosure)[]} value Name and optional value for the variable.
  * @returns The variable's value
  */
@@ -1409,7 +1409,7 @@ export function registerVariableCommands() {
             name: 'flushvar',
             callback: async (_, value) =>
                 variables.local.del(
-                    value instanceof SlashCommandClosure ? (await value.execute())?.pipe : String(value),
+                    String(value instanceof SlashCommandClosure ? (await value.execute())?.pipe : value),
                 ),
             aliases: ['flushchatvar'],
             unnamedArgumentList: [
@@ -1440,7 +1440,7 @@ export function registerVariableCommands() {
             name: 'flushglobalvar',
             callback: async (_, value) =>
                 variables.global.del(
-                    value instanceof SlashCommandClosure ? (await value.execute())?.pipe : String(value),
+                    String(value instanceof SlashCommandClosure ? (await value.execute())?.pipe : value),
                 ),
             namedArgumentList: [],
             unnamedArgumentList: [

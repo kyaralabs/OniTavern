@@ -1,8 +1,8 @@
-import { SlashCommandClosure } from './SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { commonEnumProviders } from './SlashCommandCommonEnumsProvider.js';
 import { SlashCommandEnumValue } from './SlashCommandEnumValue.js';
-import { SlashCommandExecutor } from './SlashCommandExecutor.js';
-import { SlashCommandScope } from './SlashCommandScope.js';
+import { SlashCommandExecutor } from '#shared/slash-commands/SlashCommandExecutor.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 
 /**@readonly*/
 /**@enum {string}*/

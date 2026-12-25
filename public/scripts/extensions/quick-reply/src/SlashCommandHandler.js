@@ -1,16 +1,16 @@
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
-import { SlashCommandAbortController } from '../../../slash-commands/SlashCommandAbortController.js';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
 import {
     ARGUMENT_TYPE,
     SlashCommandArgument,
     SlashCommandNamedArgument,
 } from '../../../slash-commands/SlashCommandArgument.js';
-import { SlashCommandClosure } from '../../../slash-commands/SlashCommandClosure.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
 import { enumIcons } from '../../../slash-commands/SlashCommandCommonEnumsProvider.js';
-import { SlashCommandDebugController } from '../../../slash-commands/SlashCommandDebugController.js';
+import { SlashCommandDebugController } from '#shared/slash-commands/SlashCommandDebugController.js';
 import { SlashCommandEnumValue, enumTypes } from '../../../slash-commands/SlashCommandEnumValue.js';
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
-import { SlashCommandScope } from '../../../slash-commands/SlashCommandScope.js';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
 import { isTrueBoolean } from '../../../utils.js';
 import { QuickReplyApi } from '../api/QuickReplyApi.js';
 import { QuickReply } from './QuickReply.js';
