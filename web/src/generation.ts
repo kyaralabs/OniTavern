@@ -24,6 +24,7 @@ import { connectionProblem } from './providers.ts';
 import { readCompletion, splitReasoning } from './reasoning.ts';
 import { uploadAttachments } from './upload.ts';
 import { syncSwipe } from './swipes.ts';
+import { latestSummary } from './summary.ts';
 
 type Turn = Awaited<ReturnType<typeof buildTurn>>;
 export type PreparedChat = Awaited<ReturnType<typeof prepareChat>>;
@@ -331,6 +332,9 @@ export async function prepareChat(
                 const turn = await buildTurn({
                     solo: { ...solo, metadata: next },
                     source: metadata,
+                    // Regenerate omits the last reply from history, but keeps
+                    // the summary attached to the preceding message.
+                    summary: latestSummary(messages).value,
                     chat: history,
                     file,
                     text,

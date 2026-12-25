@@ -6,6 +6,7 @@
     import History from '@lucide/svelte/icons/history';
     import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
     import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+    import ScrollText from '@lucide/svelte/icons/scroll-text';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import X from '@lucide/svelte/icons/x';
@@ -17,6 +18,7 @@
     import { hasUnsavedChats, type ChatSession } from './chat-session.svelte.ts';
     import { chatLink, ownerName, type Target } from './chat.ts';
     import type { Connection } from './connection.svelte.ts';
+    import { summaryEnabled } from './summary.ts';
     import BookSelect from './BookSelect.svelte';
 
     let {
@@ -93,13 +95,18 @@
         }
     }
 
-    function editNote(chat: ChatSession, name: string, avatar?: string) {
+    function editPrompt(label: 'Author’s Note' | 'Summary', chat: ChatSession, name: string, avatar?: string) {
         const source = session;
         if (!source) return;
-        void run(async () => {
-            const { default: Editor } = await import('./AuthorsNote.svelte');
-            if (source === session && connection.ready) editing = { Editor, chat, name, avatar, source };
-        }, 'Could not open Author’s Note. Reload the page and try again.');
+        void run(
+            async () => {
+                const { default: Editor } =
+                    label === 'Summary' ? await import('./Summary.svelte') : await import('./AuthorsNote.svelte');
+                if (source === session && connection.ready && !(label === 'Summary' && chat.backgroundSummary))
+                    editing = { Editor, chat, name, avatar, source };
+            },
+            'Could not open ' + label + '. Reload the page and try again.',
+        );
     }
 
     export function openGroup(group: string, existing?: string) {
@@ -228,10 +235,32 @@
                                     <button
                                         class="chat-option"
                                         disabled={blocked}
-                                        onclick={() => editNote(active, name, chat.avatar)}
+                                        onclick={() => editPrompt('Author’s Note', active, name, chat.avatar)}
                                     >
                                         <NotebookPen size={18} />Author’s Note
                                     </button>
+                                    {#if connection.settings && summaryEnabled(connection.settings)}
+                                        {#if active.backgroundSummary}
+                                            <div class="flex min-h-11 items-center gap-3 px-2">
+                                                <ScrollText size={18} />
+                                                <span role="status" class="grow">Updating summary…</span>
+                                                <button
+                                                    class="min-h-11 px-2 text-accent"
+                                                    onclick={() => active.backgroundSummary?.abort()}
+                                                >
+                                                    Stop
+                                                </button>
+                                            </div>
+                                        {:else}
+                                            <button
+                                                class="chat-option"
+                                                disabled={blocked}
+                                                onclick={() => editPrompt('Summary', active, name)}
+                                            >
+                                                <ScrollText size={18} />Summary
+                                            </button>
+                                        {/if}
+                                    {/if}
                                     <div class="my-2">
                                         <BookSelect
                                             label="Chat lorebook"
@@ -246,7 +275,7 @@
                                     </div>
                                 {/if}
                             {:catch}
-                                <p class="my-2 text-soft">Open this chat before changing its note or lorebook.</p>
+                                <p class="my-2 text-soft">Open this chat to change its settings.</p>
                             {/await}
                         {/if}
                         {#if chat.group}

@@ -42,6 +42,14 @@ export function injections(solo: Solo, chat: ChatRows) {
     return {
         extensionPrompts,
         setExtensionPrompt,
+        setSummary(value: string) {
+            const settings = solo.memory;
+            if (!settings || !value) return;
+            const { template, position, depth, scan, role } = settings;
+            const summary = value.trim();
+            const text = template ? substituteParams(template, { dynamicMacros: { summary } }) : 'Summary: ' + summary;
+            setExtensionPrompt('1_memory', text, position, depth, scan, role);
+        },
         setDepthPrompts(text: string) {
             let index = 0;
             // Legacy groups with no mode join depth prompts even though they use one card.

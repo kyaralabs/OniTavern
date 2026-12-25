@@ -40,6 +40,8 @@ A separate test sends a text file and an image together, checks the provider req
 
 `generation-hooks.json` follows a quiet request through the ordered interceptors, Author's Note, World Info, persona, asynchronous filters and both mutable prompt events. It records when the context marker changes. `generation-preview.json` covers immediate and deferred cancellation, then a dry run with attachment titles that leaves the marker alone.
 
+`summaries.e2e.ts` compares saved summaries and provider requests across all three runs. `summary-command.json` records `/summarize` while automatic updates are paused. Summarizing an excerpt returns text without replacing the chat’s `{{summary}}`. Regenerating the reply keeps the new summary in the prompt. In `summary-automatic.json`, the saved summary activates lore. A raw update limited to one message saves the new summary on that message and keeps the previous one.
+
 ## World Info
 
 `world-info.e2e.ts` runs the 1.20 character, tag and persona filter alongside a legacy include list in both interfaces. The provider request in `world-info-filters-and-outlets.json` shows where an entry with no position lands and the order in which two entries expand in the same outlet.

@@ -16,6 +16,7 @@ import { builtIn, isMobile } from './built-ins.ts';
 import { tokenCounter } from './token-counter.ts';
 import { chatDate, type ChatRows } from './chat.ts';
 import { characterNote } from './authors-note.ts';
+import { latestSummary } from './summary.ts';
 import { replaceCardText } from './injections.ts';
 import { fields, string, type completionSettings, type MacroContext } from './solo.ts';
 import type { GenerationType } from './solo-prompt.ts';
@@ -75,7 +76,7 @@ export function withDisplayMacros<T>(
 }
 
 export function beginMacros(
-    solo: MacroContext | TestChat,
+    solo: (MacroContext | TestChat) & { summary?: string },
     chat: ChatRows,
     file: string,
     action: 'greeting' | 'edit' | 'script' | GenerationType,
@@ -223,7 +224,9 @@ export function beginMacros(
         get reasoningSeparator() {
             return string(fields(solo.power.reasoning).separator ?? '\n');
         },
-        summary: '', // The availability check excludes chats with saved summaries.
+        get summary() {
+            return solo.memory ? (solo.summary ?? latestSummary(chat).value) : '{{summary}}';
+        },
     };
     if (inputs) Object.assign(inputs, turn);
     else {

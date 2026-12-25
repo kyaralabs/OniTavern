@@ -233,6 +233,8 @@
             const session = await loadChat(home, new AbortController().signal, connection, choosePersona);
             session.view = {
                 target: home,
+                shell,
+                connection,
                 output: async (_, text) => {
                     toast.info(text);
                 },
