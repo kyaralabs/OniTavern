@@ -1,5 +1,5 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import type { NamedArgumentsCapture } from '#shared/slash-commands/SlashCommand.js';
+import type { NamedArgumentsCapture } from '#shared/slash-commands/SlashCommand.ts';
 import type { CommandHost } from './command-host.ts';
 
 export type Choice = { text: string; icon: string; tooltip: string };

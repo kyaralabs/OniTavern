@@ -1,15 +1,15 @@
 import { fields, string } from '../../../web/src/fields.ts';
-import { getChatCompletionModel, selectedModel } from '#shared/chat-completion-models.js';
-import { requestChatCompletion, readProfileStream } from '#shared/chat-completion-request.js';
-import { chat_completion_sources } from '#shared/prompt-constants.js';
-import { createGenerationParameters, type ChatCompletionMessage } from '#shared/generation-parameters.js';
+import { getChatCompletionModel, selectedModel } from '#shared/chat-completion-models.ts';
+import { requestChatCompletion, readProfileStream } from '#shared/chat-completion-request.ts';
+import { chat_completion_sources } from '#shared/prompt-constants.ts';
+import { createGenerationParameters, type ChatCompletionMessage } from '#shared/generation-parameters.ts';
 import {
     isImageInliningSupported,
     isVideoInliningSupported,
     isAudioInliningSupported,
     contextSliderMaximum,
     temperatureMaximum,
-} from '#shared/model-limits.js';
+} from '#shared/model-limits.ts';
 import { chatNames, generationInputs } from '../../../web/src/solo-prompt.ts';
 import { sendCompletion } from '../../../web/src/api.ts';
 import { beginMacros } from '../../../web/src/chat-macros.ts';

@@ -1,13 +1,13 @@
-import type { ExtensionPrompts } from '#shared/chat-completion.js';
+import type { ExtensionPrompts } from '#shared/chat-completion.ts';
 import {
     closureToFilter,
     injectionText,
     scriptInjection,
     SCRIPT_PROMPT_KEY,
-} from '#shared/slash-commands/injections.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import type { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
+} from '#shared/slash-commands/injections.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import type { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.ts';
 import type { beginMacros } from './chat-macros.ts';
 import { commandParser } from './commands.ts';
 import type { CommandHost } from './command-host.ts';

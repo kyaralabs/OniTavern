@@ -1,5 +1,5 @@
-import { getMessageDeletionStartId } from '#shared/slash-commands/messages.js';
-import { createChatWriter } from '#shared/chat-save.js';
+import { getMessageDeletionStartId } from '#shared/slash-commands/messages.ts';
+import { createChatWriter } from '#shared/chat-save.ts';
 import { untrack } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
@@ -22,7 +22,7 @@ import type { ChoosePersona } from './personas.ts';
 import { fields, string, type Fields } from './fields.ts';
 import { openEvents, type QuickTask } from './quick-events.ts';
 import type { attachCommands, CommandShell, CommandView } from './command-host.ts';
-import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
+import type { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
 import type { prepareCommands } from './commands.ts';
 
 // Keep only in-flight or failed saves. Reopening one must never start another writer from an older revision.

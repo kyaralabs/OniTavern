@@ -1,6 +1,6 @@
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import { getCharacter, listCharacters } from './characters.ts';
 import { builtIn } from './built-ins.ts';
 import { removeChat, renameChat, rememberChat, searchChats } from './chat-files.ts';

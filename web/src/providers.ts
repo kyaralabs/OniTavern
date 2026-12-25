@@ -1,9 +1,9 @@
-import { modelSelection, modelSetting, type ModelIds, type ProviderModel } from '#shared/chat-completion-models.js';
-import { default_settings as defaults, proxySupportedSources } from '#shared/generation-parameters.js';
-import { getStringHash } from '#shared/strings.js';
+import { modelSelection, modelSetting, type ModelIds, type ProviderModel } from '#shared/chat-completion-models.ts';
+import { default_settings as defaults, proxySupportedSources } from '#shared/generation-parameters.ts';
+import { getStringHash } from '#shared/strings.ts';
 import { proxyPreset, type Settings, type ProxyPreset } from '../../shared/contracts/settings.ts';
 import { fields, string } from './fields.ts';
-import { editChatCompletionSettings } from '#shared/chat-completion-presets.js';
+import { editChatCompletionSettings } from '#shared/chat-completion-presets.ts';
 import { replyFormatting, saveReplyFormatting } from './reply-formatting.ts';
 import { writingOptions } from './writing-options.ts';
 import { requestOptions, saveRequestOptions } from './request-options.ts';

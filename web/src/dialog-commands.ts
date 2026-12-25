@@ -1,8 +1,8 @@
 import DOMPurify from 'dompurify';
 import { toast } from 'svelte-sonner';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { escapeHtml, isTrueBoolean, isFalseBoolean } from '#shared/strings.js';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { escapeHtml, isTrueBoolean, isFalseBoolean } from '#shared/strings.ts';
 import type { CommandHost } from './command-host.ts';
 import { ask, loaders, waitingForToast, type Choice } from './command-dialogs.ts';
 import { isMobile, shouldSendOnEnter } from './built-ins.ts';
@@ -38,9 +38,9 @@ function sanitize(value: string) {
     return DOMPurify.sanitize(value, { FORBID_TAGS: ['style'] });
 }
 
-function choices(json: string): Choice[] {
+function choices(json: unknown): Choice[] {
     try {
-        const labels: unknown = JSON.parse(json);
+        const labels: unknown = JSON.parse(String(json));
         if (!Array.isArray(labels)) return [];
         const buttons = labels.map((label) => {
             const { text, tooltip, icon } = fields(label);

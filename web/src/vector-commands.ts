@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields } from './fields.ts';
 import { dataBankChunks, dataBankFiles, dataBankPrompt, fileCollectionId, ingestDataBank } from './vector-files.ts';

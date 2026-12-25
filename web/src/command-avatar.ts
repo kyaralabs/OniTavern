@@ -1,7 +1,7 @@
 import { mount, unmount } from 'svelte';
 import { toast } from 'svelte-sonner';
-import type { NamedArguments } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean } from '#shared/strings.js';
+import type { NamedArguments } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean } from '#shared/strings.ts';
 import { fetchAttachment } from './api.ts';
 import type { CommandHost } from './command-host.ts';
 import { string } from './fields.ts';

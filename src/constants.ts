@@ -6,7 +6,7 @@ export {
     OPENAI_FIXED_REASONING_EFFORT,
     OPENAI_REASONING_EFFORT_MODELS,
     OPENAI_VERBOSITY_MODELS,
-} from '../shared/engine/model-capabilities.js';
+} from '../shared/engine/model-capabilities.ts';
 
 export const SETTINGS_FILE = 'settings.json';
 

@@ -1,24 +1,24 @@
-import { modelSetting, needsModelStatus, type ProviderModel } from '#shared/chat-completion-models.js';
-import { migrateChatCompletionSettings } from '#shared/chat-completion-presets.js';
+import { modelSetting, needsModelStatus, type ProviderModel } from '#shared/chat-completion-models.ts';
+import { migrateChatCompletionSettings } from '#shared/chat-completion-presets.ts';
 import {
     default_settings as defaults,
     getReasoningEffort,
     modelControls,
     POLLINATIONS_ENDPOINT,
-} from '#shared/generation-parameters.js';
+} from '#shared/generation-parameters.ts';
 import {
     contextSliderMaximum,
     isAudioInliningSupported,
     isImageInliningSupported,
     isVideoInliningSupported,
-} from '#shared/model-limits.js';
+} from '#shared/model-limits.ts';
 import {
     GEMINI_4_MODELS,
     GEMINI_FLASH_NO_SAMPLING,
     OPENAI_FIXED_REASONING_EFFORT,
     OPENAI_REASONING_EFFORT_MODELS,
     OPENAI_VERBOSITY_MODELS,
-} from '#shared/model-capabilities.js';
+} from '#shared/model-capabilities.ts';
 import type { ProviderDraft } from './providers.ts';
 
 export const writingRanges = {

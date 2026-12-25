@@ -1,7 +1,7 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import { untrack } from 'svelte';
-    import type { RegexScript } from '#shared/regex.js';
+    import type { RegexScript } from '#shared/regex.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { MacroContext } from './solo.ts';
     import RegexTest from './RegexTest.svelte';

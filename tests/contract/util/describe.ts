@@ -14,7 +14,7 @@ import {
     readResponse,
     responses,
 } from '../../../shared/contracts/responses.ts';
-import EventSourceStream from '../../../shared/engine/sse-stream.js';
+import EventSourceStream from '../../../shared/engine/sse-stream.ts';
 import { normalizeVolatile } from '../../util/data-state.ts';
 import type { Exchange, Failure } from './http.ts';
 

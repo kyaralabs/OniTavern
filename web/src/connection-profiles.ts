@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { modelSetting } from '#shared/chat-completion-models.js';
+import { modelSetting } from '#shared/chat-completion-models.ts';
 import {
     ADDITIONAL_PARAMETER_FIELDS,
     MINIMAX_ENDPOINT,
@@ -7,7 +7,7 @@ import {
     SILICONFLOW_ENDPOINT,
     ZAI_ENDPOINT,
     custom_prompt_post_processing_types as processing,
-} from '#shared/generation-parameters.js';
+} from '#shared/generation-parameters.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
 import { applyRegex, regexPreset, regexPresets } from './regex-settings.ts';

@@ -1,9 +1,9 @@
 import { toast } from 'svelte-sonner';
-import { regex_placement } from '#shared/regex.js';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { formatReasoningBlock, notePositions, noteRoles, parseReasoningBlock } from '#shared/slash-commands/details.js';
-import { stringToRange } from '#shared/slash-commands/messages.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import { regex_placement } from '#shared/regex.ts';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { formatReasoningBlock, notePositions, noteRoles, parseReasoningBlock } from '#shared/slash-commands/details.ts';
+import { stringToRange } from '#shared/slash-commands/messages.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import { chatNote, type ChatNote } from './authors-note.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields, string } from './fields.ts';

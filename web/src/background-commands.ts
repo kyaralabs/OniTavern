@@ -1,7 +1,7 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import { deriveBackgroundName, extractDominantColor, generateThemePalette } from './theme-generator.ts';
 import { applyTheme, themeSnapshot } from './appearance.ts';
 import {

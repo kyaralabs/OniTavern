@@ -1,7 +1,7 @@
 import { openChat, sendMessage, executeScript, scriptChat } from './actions.ts';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getStringHash } from '../../shared/engine/strings.js';
+import { getStringHash } from '../../shared/engine/strings.ts';
 import { readChats, replyInTurn } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 import { omitSceneRules, restoreGoldenData, savedVariables } from './golden-utils.ts';

@@ -1,4 +1,4 @@
-import { default_settings as defaults } from '#shared/generation-parameters.js';
+import { default_settings as defaults } from '#shared/generation-parameters.ts';
 import type { Reply } from '../../shared/contracts/responses.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { VectorOptions } from '../../src/schemas/vectors.ts';

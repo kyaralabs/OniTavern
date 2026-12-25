@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import samples from '../fixtures/token-counts.json' with { type: 'json' };
 import { estimateTokenCount, sliceByTokens } from 'tokenx';
-import { createTokenCounter, retryBudget, type UsageFrame, type UsageRequest } from '#shared/tokenizers.js';
+import { createTokenCounter, retryBudget, type UsageFrame, type UsageRequest } from '#shared/tokenizers.ts';
 const settings = { chat_completion_source: 'openai', token_estimates: {} };
 const { tokenFactor, getTokenCount, messageTokens, requestTokens, inputBudget, trackPromptUsage, trimTokens } =
     createTokenCounter({

@@ -1,7 +1,7 @@
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { stringToRange } from '#shared/slash-commands/messages.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { stringToRange } from '#shared/slash-commands/messages.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import type { PersonaData } from '../../shared/contracts/settings.ts';
 import { editedAvatars } from './chat.ts';
 import { commandAvatar } from './command-avatar.ts';

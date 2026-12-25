@@ -1,7 +1,7 @@
 import moment from 'moment';
 import sanitize from 'sanitize-filename';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { regex_placement } from '#shared/regex.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { regex_placement } from '#shared/regex.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { chatNote, noteSettings } from './authors-note.ts';
 import { rememberChat, saveNewChat } from './chat-files.ts';

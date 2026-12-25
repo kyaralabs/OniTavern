@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { default_settings } from '../../shared/engine/generation-parameters.js';
+import { default_settings } from '../../shared/engine/generation-parameters.ts';
 import path from 'node:path';
 import { test, expect } from '../util/e2e-fixtures.ts';
 

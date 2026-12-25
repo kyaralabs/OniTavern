@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import { getChatCompletionModel } from '#shared/chat-completion-models.js';
-import { custom_prompt_post_processing_types as processing } from '#shared/generation-parameters.js';
-import { systemAvatar } from '#shared/slash-commands/messages.js';
+import { getChatCompletionModel } from '#shared/chat-completion-models.ts';
+import { custom_prompt_post_processing_types as processing } from '#shared/generation-parameters.ts';
+import { systemAvatar } from '#shared/slash-commands/messages.ts';
 import { fields, string, type Fields } from './fields.ts';
 import { parts } from './reasoning.ts';
 import type { Solo } from './solo.ts';

@@ -1,4 +1,4 @@
-import type { ProviderModel } from '#shared/chat-completion-models.js';
+import type { ProviderModel } from '#shared/chat-completion-models.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fetchAttachment } from './api.ts';
 import type { ChatRows, Target } from './chat.ts';

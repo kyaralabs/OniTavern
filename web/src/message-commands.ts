@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { regex_placement } from '#shared/regex.js';
+import { regex_placement } from '#shared/regex.ts';
 import {
     characterAvatar,
     commentName,
@@ -12,10 +12,10 @@ import {
     narratorName,
     removeMacros,
     stringToRange,
-} from '#shared/slash-commands/messages.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import type { NamedArguments, NamedArgumentsCapture, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isTrueBoolean } from '#shared/strings.js';
+} from '#shared/slash-commands/messages.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import type { NamedArguments, NamedArgumentsCapture, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import type { ChatRows } from './chat.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields, string } from './fields.ts';

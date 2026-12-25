@@ -5,8 +5,8 @@
     import Plus from '@lucide/svelte/icons/plus';
     import ScanText from '@lucide/svelte/icons/scan-text';
     import { onDestroy, onMount, tick, untrack } from 'svelte';
-    import type { PromptDefinition } from '#shared/chat-completion-prompts.js';
-    import { promptManagerDefaultPromptOrder } from '#shared/prompt-defaults.js';
+    import type { PromptDefinition } from '#shared/chat-completion-prompts.ts';
+    import { promptManagerDefaultPromptOrder } from '#shared/prompt-defaults.ts';
     import type { Connection } from './connection.svelte.ts';
     import { newIntegrity as newId } from './chat.ts';
     import { downloadFile } from './download.ts';

@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { character_names_behavior as names } from '#shared/chat-completion-history.js';
-    import { continue_postfix_types as postfix } from '#shared/generation-parameters.js';
+    import { character_names_behavior as names } from '#shared/chat-completion-history.ts';
+    import { continue_postfix_types as postfix } from '#shared/generation-parameters.ts';
     import type { Connection } from './connection.svelte.ts';
     import { type writingControls, writingRanges } from './writing-options.ts';
     import WritingGroup from './WritingGroup.svelte';

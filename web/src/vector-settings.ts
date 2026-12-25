@@ -1,5 +1,5 @@
-import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.js';
-import { migrateVectorsSource } from '#shared/removed-sources.js';
+import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.ts';
+import { migrateVectorsSource } from '#shared/removed-sources.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { ChatRows } from './chat.ts';
 import { extensionHost } from './extension-host.svelte.ts';

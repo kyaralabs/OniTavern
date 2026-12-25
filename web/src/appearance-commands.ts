@@ -1,7 +1,7 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import { applyTheme, defaultTheme } from './appearance.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';

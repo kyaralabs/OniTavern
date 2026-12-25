@@ -1,6 +1,6 @@
-import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.js';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { activateWorldInfo } from '#shared/world-info-activation.js';
+import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.ts';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { activateWorldInfo } from '#shared/world-info-activation.ts';
 import { quietGeneration } from '../../../web/src/generation.ts';
 import { prepareTurn } from '../../../web/src/solo-prompt.ts';
 import { uploadAttachments } from '../../../web/src/upload.ts';

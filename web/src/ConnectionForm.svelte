@@ -8,9 +8,9 @@
     import RefreshCw from '@lucide/svelte/icons/refresh-cw';
     import Save from '@lucide/svelte/icons/save';
     import { tick, untrack } from 'svelte';
-    import { default_settings, proxySupportedSources, textCompletionModels } from '#shared/generation-parameters.js';
-    import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.js';
-    import { temperatureMaximum } from '#shared/model-limits.js';
+    import { default_settings, proxySupportedSources, textCompletionModels } from '#shared/generation-parameters.ts';
+    import { OPENROUTER_WEBSITE } from '#shared/chat-completion-models.ts';
+    import { temperatureMaximum } from '#shared/model-limits.ts';
     import type { Connection } from './connection.svelte.ts';
     import { writingControls } from './writing-options.ts';
     import type { PresetKind } from './writing-presets.ts';

@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import type { GenerationInterceptor } from '#shared/generation.js';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { getStringHash } from '#shared/strings.js';
+import type { GenerationInterceptor } from '#shared/generation.ts';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { getStringHash } from '#shared/strings.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { ChatRows, Target } from './chat.ts';
 import { withDisplayMacros } from './chat-macros.ts';

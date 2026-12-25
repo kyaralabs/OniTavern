@@ -1,7 +1,7 @@
-import { joinExtensionPrompts, type ExtensionPrompts } from '#shared/chat-completion.js';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { extension_prompt_roles, extension_prompt_types, inject_ids } from '#shared/prompt-constants.js';
-import { addWorldInfoToAuthorsNote } from '#shared/world-info-prompt.js';
+import { joinExtensionPrompts, type ExtensionPrompts } from '#shared/chat-completion.ts';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { extension_prompt_roles, extension_prompt_types, inject_ids } from '#shared/prompt-constants.ts';
+import { addWorldInfoToAuthorsNote } from '#shared/world-info-prompt.ts';
 import { characterNote, chatNote, noteSchedule } from './authors-note.ts';
 import type { Character } from './characters.ts';
 import type { ChatRows } from './chat.ts';

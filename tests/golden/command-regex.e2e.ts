@@ -1,6 +1,6 @@
 import { openChat, executeScript, scriptChat } from './actions.ts';
 import { chatRow } from '../../shared/contracts/responses.ts';
-import type { RegexScript } from '../../shared/engine/regex.js';
+import type { RegexScript } from '../../shared/engine/regex.ts';
 import { readChats } from '../util/chat-steps.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
 import { omitSceneRules, restoreGoldenData } from './golden-utils.ts';

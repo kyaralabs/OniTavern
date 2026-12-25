@@ -1,7 +1,7 @@
 import moment from 'moment';
 import { toast } from 'svelte-sonner';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import { api } from './api.ts';
 import type { Connection } from './connection.svelte.ts';
 import { profileKey } from './connection-profiles.ts';

@@ -1,5 +1,5 @@
-import { migrateRegexScripts, orderedScripts } from '#shared/regex-commands.js';
-import { SCRIPT_TYPES, type RegexScript } from '#shared/regex.js';
+import { migrateRegexScripts, orderedScripts } from '#shared/regex-commands.ts';
+import { SCRIPT_TYPES, type RegexScript } from '#shared/regex.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { getCharacter, updateCharacter, editedCards, type Character } from './characters.ts';
 import { newIntegrity } from './chat.ts';

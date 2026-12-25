@@ -1,10 +1,10 @@
 import { toast } from 'svelte-sonner';
-import { readProfileStream } from '#shared/chat-completion-request.js';
-import { getProfileValues, profileRequest } from '#shared/profile-request.js';
-import type { NamedArguments } from '#shared/slash-commands/SlashCommand.js';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import { formatReasoningBlock } from '#shared/slash-commands/details.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import { readProfileStream } from '#shared/chat-completion-request.ts';
+import { getProfileValues, profileRequest } from '#shared/profile-request.ts';
+import type { NamedArguments } from '#shared/slash-commands/SlashCommand.ts';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
+import { formatReasoningBlock } from '#shared/slash-commands/details.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import { sendCompletion } from './api.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';

@@ -1,8 +1,8 @@
 import { toast } from 'svelte-sonner';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import type { NamedArguments } from '#shared/slash-commands/SlashCommand.js';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import type { NamedArguments } from '#shared/slash-commands/SlashCommand.ts';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.ts';
 import type { CommandHost } from './command-host.ts';
 import type { prepareCommands } from './commands.ts';
 import type { ChatSession } from './chat-session.svelte.ts';

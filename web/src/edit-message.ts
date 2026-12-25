@@ -1,6 +1,6 @@
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { regex_placement } from '#shared/regex.js';
-import { removeMacros } from '#shared/slash-commands/messages.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { regex_placement } from '#shared/regex.ts';
+import { removeMacros } from '#shared/slash-commands/messages.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { messageAttachments } from './attachments.ts';
 import { uploadAttachments } from './upload.ts';

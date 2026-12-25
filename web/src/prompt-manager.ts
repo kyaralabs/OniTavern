@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
-import type { PromptDefinition, PromptOrderEntry, PromptSettings } from '#shared/chat-completion-prompts.js';
-import { chatCompletionDefaultPrompts } from '#shared/prompt-defaults.js';
+import type { PromptDefinition, PromptOrderEntry, PromptSettings } from '#shared/chat-completion-prompts.ts';
+import { chatCompletionDefaultPrompts } from '#shared/prompt-defaults.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { completionSettings, promptOrderId } from './solo.ts';
 

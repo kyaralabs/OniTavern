@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import { api, postChat, readChat } from './api.ts';
 import { cardNames, editedCards, getCharacter, type Character } from './characters.ts';
 import { searchChats } from './chat-files.ts';

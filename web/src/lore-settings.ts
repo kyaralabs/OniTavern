@@ -1,4 +1,4 @@
-import { world_info_insertion_strategy } from '#shared/world-info-entries.js';
+import { world_info_insertion_strategy } from '#shared/world-info-entries.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fields, type Fields } from './fields.ts';
 

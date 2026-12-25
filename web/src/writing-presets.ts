@@ -4,10 +4,10 @@ import {
     readChatCompletionPreset,
     sensitiveFields,
     editChatCompletionSettings,
-} from '#shared/chat-completion-presets.js';
-import { isRetiredChatSource } from '#shared/removed-apis.js';
-import { removeLogitBias } from '#shared/removed-sources.js';
-import { default_settings } from '#shared/generation-parameters.js';
+} from '#shared/chat-completion-presets.ts';
+import { isRetiredChatSource } from '#shared/removed-apis.ts';
+import { removeLogitBias } from '#shared/removed-sources.ts';
+import { default_settings } from '#shared/generation-parameters.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fields, string, type Fields } from './fields.ts';
 import { presets, resolveProvider } from './providers.ts';

@@ -1,4 +1,4 @@
-import { modelMaximum } from '#shared/model-limits.js';
+import { modelMaximum } from '#shared/model-limits.ts';
 import type { ChatRows } from './chat.ts';
 import { string } from './fields.ts';
 import type { completionSettings } from './solo.ts';

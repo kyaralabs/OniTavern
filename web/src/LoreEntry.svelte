@@ -1,8 +1,8 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import { tokenCounter } from './token-counter.ts';
-    import { MAX_SCAN_DEPTH } from '#shared/world-info-activation.js';
-    import { world_info_position as positions } from '#shared/world-info-prompt.js';
+    import { MAX_SCAN_DEPTH } from '#shared/world-info-activation.ts';
+    import { world_info_position as positions } from '#shared/world-info-prompt.ts';
     import type { Connection } from './connection.svelte.ts';
     import { string, type Fields } from './fields.ts';
     import { entryDefaults, splitKeywords } from './lore-entries.ts';

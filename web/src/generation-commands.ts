@@ -1,10 +1,10 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import { regex_placement } from '#shared/regex.js';
-import { characterAvatar } from '#shared/slash-commands/messages.js';
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+import { regex_placement } from '#shared/regex.ts';
+import { characterAvatar } from '#shared/slash-commands/messages.ts';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import type { Character } from './characters.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import type { ToolRunner } from './tool-commands.ts';

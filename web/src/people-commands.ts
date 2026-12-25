@@ -1,7 +1,7 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, NamedArgumentsCapture, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean, parseStringArray } from '#shared/strings.js';
+import type { NamedArguments, NamedArgumentsCapture, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean, parseStringArray } from '#shared/strings.ts';
 import { getCharacter, listCharacters } from './characters.ts';
 import { editedGroups } from './chat.ts';
 import { ask } from './command-dialogs.ts';

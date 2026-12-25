@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
 
 const message = 'not available in this version';
 

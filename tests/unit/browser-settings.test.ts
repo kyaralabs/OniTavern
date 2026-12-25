@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readSettings, serializeSettings } from '#shared/settings.js';
+import { readSettings, serializeSettings } from '#shared/settings.ts';
 
 test('saving keeps unknown fields but does not restore deleted or migrated data', () => {
     const extra = { custom: [null, { name: '灯' }] };
@@ -94,6 +94,6 @@ test('retiring the parser workaround preserves other parser flags and account pr
     };
     const { settings, changed } = readSettings({ settings: JSON.stringify(saved), openai_settings: [] }, []);
     expect(changed).toBe(true);
-    expect(settings.power_user.stscript.parser.flags).toEqual({ 1: false, 3: true });
+    expect(settings.power_user?.stscript?.parser?.flags).toEqual({ 1: false, 3: true });
     expect(settings.accountStorage).toEqual({ keep: 'yes' });
 });
