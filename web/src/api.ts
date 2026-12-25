@@ -11,7 +11,7 @@ import {
 } from '../../shared/contracts/responses.ts';
 
 type Body<T> = T extends { body: infer B extends z.ZodType } ? z.input<B> : never;
-type Options<T> = { signal?: AbortSignal } & (T extends { query: infer Q extends z.ZodType }
+type Options<T> = { signal?: AbortSignal; headers?: HeadersInit } & (T extends { query: infer Q extends z.ZodType }
     ? { query?: z.input<Q> }
     : { query?: never }) &
     (T extends { file: infer F extends z.ZodType }

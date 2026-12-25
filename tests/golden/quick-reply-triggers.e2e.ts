@@ -1,13 +1,12 @@
 import type { Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chatRow } from '../../shared/contracts/responses.ts';
-import { readChats, replyInTurn, sendMessage } from '../journeys/journey-utils.ts';
+import { replyInTurn, sendMessage } from '../journeys/journey-utils.ts';
 import { expect, test } from '../util/e2e-fixtures.ts';
-import { omitPreviewVariable, restoreGoldenData } from './golden-utils.ts';
+import { omitPreviewVariable, restoreGoldenData, savedVariables } from './golden-utils.ts';
 import { openChat, waitForGroupIdle } from './legacy-actions.js';
 import { openPreviewChat, sendPreviewMessage } from './preview-actions.ts';
-import { openScriptChat, scriptHosts } from './vite-prompts.ts';
+import { openScriptChat, scriptChat, scriptHosts } from './vite-prompts.ts';
 
 for (const [mode, open] of Object.entries(scriptHosts)) {
     test(`Quick Reply triggers around a provider request (${mode})`, async ({ page, server, mock }) => {
@@ -60,7 +59,8 @@ for (const [mode, open] of Object.entries(scriptHosts)) {
             { executeOnAi: true, message: '/setvar key=seen {{lastMessage}}' },
         ]);
         await openScriptChat(page, open);
-        const saved = () => chatRow.parse(readChats(server, 'Vela')[0].header).chat_metadata?.variables;
+        const file = join(server.userDir, 'chats', 'Vela', scriptChat + '.jsonl');
+        const saved = () => savedVariables(file);
         await expect.poll(saved).toHaveProperty('seen');
         replyInTurn(mock, ['At the third bell.']);
         await (open ? sendMessage : sendPreviewMessage)(page, 'When do we sail?');
@@ -112,8 +112,7 @@ for (const [mode, open] of Object.entries(scriptHosts)) {
         await expect.poll(() => mock.generations.length).toBe(3);
         await wait(page);
         const file = join(server.userDir, 'group chats', '1735689600001.jsonl');
-        const saved = () =>
-            chatRow.parse(JSON.parse(readFileSync(file, 'utf8').split('\n')[0])).chat_metadata?.variables;
+        const saved = () => savedVariables(file);
         await expect.poll(saved).toHaveProperty('heard', expect.stringContaining('Watch complete.'));
         const result = { variables: saved(), requests: mock.generations.map((request) => request.body) };
         expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('quick-reply-group.json');

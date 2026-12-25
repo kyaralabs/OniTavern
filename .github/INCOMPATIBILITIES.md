@@ -6,6 +6,8 @@ The list covers what users and hosts notice: HTTP endpoints, slash commands and 
 
 ## HTTP endpoints
 
+The `/save` and `/delete` routes under `/api/themes` and `/api/quick-replies` now check the destination file when asked. Use `If-None-Match: *` to create a file or `If-Match: *` to change a file with the same saved name. A mismatch returns HTTP 412. Requests without these headers work as before.
+
 Automatic login now keeps the query string when returning to the app, including OpenRouter callback parameters. As with manual login, the `noauto` flag is removed. Use `/login` without a query for a plain redirect to `/`.
 
 For a password-protected account, omitting the current password or sending `null` now gives the same response as a wrong password. Previously these requests returned HTTP 500. Supply `password` for `POST /api/users/login` and `POST /api/users/reset-settings` (403 on refusal), or for `POST /api/users/reset-step2` (400). For `POST /api/users/change-password`, non-admins supply `oldPassword` (403). Passwordless accounts and administrators changing passwords still work as before.
@@ -263,6 +265,7 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 
 ## Slash commands
 
+- In the preview, `/css-var` still sets temporary variables on `chat` and `background`. The `zoomedAvatar` and `gallery` targets are unavailable. Use **Settings → Appearance → Custom CSS** to save styles for elements on the new page.
 - In the preview at `/next`, `/panels` and its alias `/togglepanels` close the open drawer. They do nothing if it’s already closed. Use the sidebar or the phone menu to open a drawer.
 - In the preview at `/next`, open **Settings → Automation → Quick Replies** or **+ → Quick Replies** in a chat. Enabled sets share one scrolling row above the message box. Hide a set to keep its automatic triggers without showing buttons. Saved Font Awesome names still work. Use the current interface at `/` for the large script editor and detached bar. Renaming a set in the preview updates global and character assignments and the open chat. Update scripts, linked menus and other chats that use the old name separately.
 - In the preview, if a World Info Quick Reply adds a message during **Continue** or **New swipe**, the generated text stays with the reply you selected. The new message stays separate. In a group, a script can prepare the next speaker’s input with `/setinput`. Text you type while someone is replying stays in the message box.
@@ -319,6 +322,9 @@ The remaining engine also fixes group `{{notChar}}` (everyone except the speaker
 
 ## Data and settings
 
+- At `/next`, **Settings → Appearance** changes the shared settings immediately. Custom CSS text waits for **Save CSS**. Use **Manage themes** beside the picker to update a file, save a copy or reapply the file. **Export JSON** downloads the current appearance without overwriting the selected theme. Import keeps your current selection.
+- The preview loads saved CSS and theme variables, but page-specific selectors may need changes. Use `#chat`, `.mes`, `.mes_text`, `#send_form`, `#send_textarea` and `#bg1` for the chat, messages, composer and background. Open `/next?no-css#settings` to skip custom CSS for one visit. **Enable custom CSS** keeps the saved text when switched off.
+- In **Layout**, chat width is at least 320 pixels where space permits. Phones use the full width. Text size applies to messages, with smaller limits on control sizes. Favourite shortcuts appear in the character and group lists. The preview keeps old Mad Lab and hover zoom settings for the original page. Use the standard sliders and open images directly.
 - In the preview at `/next`, use **Chat options → Summary** to edit the open chat’s summary. **Save changes** saves the text and any settings you changed. Pause, timing, prompt and placement apply to all chats. **Summarize now** and **Restore previous** save to the chat immediately. To keep chatting during automatic updates, choose **Summary prompt → Raw, non-blocking**. The preview discards late results if you leave the chat or change the messages being summarized. If you reopen a chat with just a greeting, you can still edit its saved summary. As on the old page, the next reply omits it unless you edit and save it again.
 - Open **Chat options → Author’s Note** at `/next` and choose **Save changes**. The note, timing, position and role belong to the open chat. Edit a private character note in a one-on-one chat. It also applies when that character speaks in a group. **Scan notes for lore** applies across chats. Changing **New chat defaults** keeps the open chat as it is. Older chats still inherit defaults for fields they have never saved.
 - In **Characters → Groups** at `/next`, choose who can reply and in what order. In a group chat, use **+** to ask one member, including a muted one. Group photos resize automatically. Use `/` for cropping, automatic group replies and expressions. The preview keeps those settings when you edit a group.

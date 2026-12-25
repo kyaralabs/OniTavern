@@ -45,7 +45,8 @@
     let naming = $state(false);
     let title = $state('');
     let deleting = $state(false);
-    let editing = $state(false);
+    let editing = $state<'message' | 'reasoning'>();
+    let reasoningInput = $state<HTMLTextAreaElement>();
     let text = $state('');
     let reasoning = $state('');
     let translated = $state(false);
@@ -56,7 +57,8 @@
     let existing = $state.raw<ReturnType<typeof messageAttachments>>();
     let loading = $state.raw<AbortController>();
 
-    function edit() {
+    export function edit(reasoningFirst = false) {
+        if (disabled) return;
         const { mes, extra } = chatRow.parse(chat.messages[index]);
         files = [];
         removed = [];
@@ -65,7 +67,7 @@
         reasoning = typeof extra?.reasoning === 'string' ? extra.reasoning : '';
         translated = !!(extra?.display_text || extra?.reasoning_display_text);
         error = '';
-        editing = true;
+        editing = reasoningFirst ? 'reasoning' : 'message';
     }
 
     async function submit(event: SubmitEvent) {
@@ -87,7 +89,7 @@
                 loading.signal,
             );
             files = [];
-            editing = false;
+            editing = undefined;
         } catch (cause) {
             error = cause instanceof Error ? cause.message : 'Could not edit this message.';
         } finally {
@@ -95,10 +97,37 @@
         }
     }
 
+    const expanded = $derived(connection.settings?.power_user?.expand_message_actions);
+    const actions = $derived([
+        {
+            label: 'Branch from here',
+            Icon: GitBranch,
+            run: async () => {
+                const failure = await chat.fork(avatar, index);
+                if (failure) chat.error = failure;
+            },
+        },
+        {
+            label: checkpoint ? 'Replace checkpoint' : 'Create checkpoint',
+            Icon: Flag,
+            run: () => {
+                error = '';
+                title = '';
+                naming = true;
+            },
+        },
+        {
+            label: hidden ? 'Show in prompt' : 'Hide from prompt',
+            Icon: hidden ? Eye : EyeOff,
+            run: () => chat.toggleHidden(index),
+        },
+        { label: 'Delete message', Icon: Trash2, run: () => (deleting = true) },
+    ]);
+
     onDestroy(() => loading?.abort());
 </script>
 
-<div class="-my-1 -mr-2 ml-auto flex">
+<div class="mes_buttons -my-1 -mr-2 ml-auto flex flex-wrap justify-end">
     {#if checkpoint}
         <button
             class="drawer-action text-accent"
@@ -110,58 +139,51 @@
             <Flag size={16} fill="currentColor" />
         </button>
     {/if}
-    <DropdownMenu.Root>
-        <DropdownMenu.Trigger class="drawer-action" aria-label="Message actions" title="Message actions" {disabled}>
-            <Ellipsis size={18} />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-            <DropdownMenu.Content
-                align="end"
-                sideOffset={4}
-                collisionPadding={8}
-                class="z-20 max-h-[var(--bits-dropdown-menu-content-available-height)] w-56 overflow-y-auto rounded-xl border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-xl"
-            >
-                <DropdownMenu.Item
-                    class={item}
-                    onSelect={async () => {
-                        const failure = await chat.fork(avatar, index);
-                        if (failure) chat.error = failure;
-                    }}
+    {#if expanded}
+        {#each actions as { label, Icon, run } (label)}
+            <button class="drawer-action" aria-label={label} title={label} {disabled} onclick={run}>
+                <Icon size={16} />
+            </button>
+        {/each}
+    {/if}
+    {#if !expanded || branches.length}
+        <DropdownMenu.Root>
+            <DropdownMenu.Trigger class="drawer-action" aria-label="Message actions" title="Message actions" {disabled}>
+                <Ellipsis size={18} />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                    align="end"
+                    sideOffset={4}
+                    collisionPadding={8}
+                    class="z-20 max-h-[var(--bits-dropdown-menu-content-available-height)] w-56 overflow-y-auto rounded-xl border border-edge bg-glass p-1.5 shadow-xl backdrop-blur-xl"
                 >
-                    <GitBranch size={17} /> Branch from here
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                    class={item}
-                    onSelect={() => {
-                        error = '';
-                        title = '';
-                        naming = true;
-                    }}
-                >
-                    <Flag size={17} /> {checkpoint ? 'Replace checkpoint' : 'Create checkpoint'}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item class={item} onSelect={() => chat.toggleHidden(index)}>
-                    {#if hidden}<Eye size={17} /> Show in prompt{:else}<EyeOff size={17} /> Hide from prompt{/if}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item class={item} onSelect={() => (deleting = true)}>
-                    <Trash2 size={17} /> Delete message
-                </DropdownMenu.Item>
-                {#if branches.length}
-                    <DropdownMenu.Group>
-                        <DropdownMenu.GroupHeading class="mt-1 border-t border-edge px-2 pt-3 pb-1 text-xs text-soft">
-                            Open branch
-                        </DropdownMenu.GroupHeading>
-                        {#each branches as file (file)}
-                            <DropdownMenu.Item class={item} onSelect={() => chat.openLinked(avatar, file)}>
-                                <GitBranch size={16} /><span class="truncate" title={file}>{file}</span>
+                    {#if !expanded}
+                        {#each actions as { label, Icon, run } (label)}
+                            <DropdownMenu.Item class={item} onSelect={run}>
+                                <Icon size={17} /> {label}
                             </DropdownMenu.Item>
                         {/each}
-                    </DropdownMenu.Group>
-                {/if}
-            </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-    <button class="drawer-action" aria-label="Edit message" title="Edit message" {disabled} onclick={edit}>
+                    {/if}
+                    {#if branches.length}
+                        <DropdownMenu.Group>
+                            <DropdownMenu.GroupHeading
+                                class="mt-1 border-t border-edge px-2 pt-3 pb-1 text-xs text-soft"
+                            >
+                                Open branch
+                            </DropdownMenu.GroupHeading>
+                            {#each branches as file (file)}
+                                <DropdownMenu.Item class={item} onSelect={() => chat.openLinked(avatar, file)}>
+                                    <GitBranch size={16} /><span class="truncate" title={file}>{file}</span>
+                                </DropdownMenu.Item>
+                            {/each}
+                        </DropdownMenu.Group>
+                    {/if}
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+    {/if}
+    <button class="drawer-action" aria-label="Edit message" title="Edit message" {disabled} onclick={() => edit()}>
         <Pencil size={16} />
     </button>
 </div>
@@ -209,15 +231,23 @@
     <Dialog.Root
         open
         onOpenChange={(open) => {
-            if (!loading && !checking) {
-                editing = open;
-                if (!open) files = [];
+            if (!open && !loading && !checking) {
+                editing = undefined;
+                files = [];
             }
         }}
     >
         <Dialog.Portal>
             <Dialog.Overlay class={overlay} />
-            <Dialog.Content class={[panel, 'w-[min(36rem,94vw)]']}>
+            <Dialog.Content
+                class={[panel, 'w-[min(36rem,94vw)]']}
+                onOpenAutoFocus={(event) => {
+                    if (editing === 'reasoning') {
+                        event.preventDefault();
+                        reasoningInput?.focus();
+                    }
+                }}
+            >
                 <Dialog.Title class="font-semibold">Edit message</Dialog.Title>
                 <Dialog.Description class="mt-1 text-sm text-soft">
                     {translated
@@ -235,6 +265,7 @@
                     </label>
                     <label>
                         Reasoning<textarea
+                            bind:this={reasoningInput}
                             class="field h-auto resize-y py-2 text-base sm:h-auto"
                             rows="3"
                             readonly={!!loading}

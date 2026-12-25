@@ -1,7 +1,6 @@
-import sanitize from 'sanitize-filename';
+import { changeInterfaceFile, updatedList } from './interface-files.ts';
 import * as z from 'zod/mini';
 import type { Settings } from '../../shared/contracts/settings.ts';
-import { api } from './api.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import type { Connection } from './connection.svelte.ts';
 import { fields, string } from './fields.ts';
@@ -194,40 +193,6 @@ export function deleteSet(connection: Connection, set: QuickReplySet) {
 }
 
 async function changeSet(connection: Connection, name: string, previous?: QuickReplySet, next?: QuickReplySet) {
-    // The server strips punctuation from the filename, but keeps it in the set's name and links.
-    const file = sanitize(name + '.json');
-    if (!name.trim() || !file.endsWith('.json') || file === '.json')
-        throw new Error('Choose a shorter file name without special characters.');
-    async function update() {
-        // The routes replace the whole file by name. Check the latest copy before writing.
-        const { quickReplyPresets } = await api('POST /api/settings/get', {});
-        const matches = quickReplyPresets.filter((value) => {
-            const existing = sanitize(String(fields(value).name ?? '') + '.json');
-            return previous ? existing === file : existing.toLowerCase() === file.toLowerCase();
-        });
-        if (previous) {
-            if (
-                previous.name !== name ||
-                matches.length !== 1 ||
-                JSON.stringify(parseSet(matches[0])) !== JSON.stringify(previous)
-            )
-                throw new Error('This Quick Reply set changed elsewhere. Reload before editing it.');
-        } else if (matches.length) {
-            throw new Error('A Quick Reply set already has that name.');
-        }
-        if (next) await api('POST /api/quick-replies/save', { body: next });
-        else await api('POST /api/quick-replies/delete', { body: { name } });
-
-        const list = [...connection.quickReplies];
-        const index = list.findIndex((item) => item.name === name);
-        if (next) {
-            if (index >= 0) list[index] = next;
-            else {
-                const before = list.findIndex((item) => item.name.localeCompare(name) > 0);
-                list.splice(before < 0 ? list.length : before, 0, next);
-            }
-        } else if (index >= 0) list.splice(index, 1);
-        connection.quickReplies = list;
-    }
-    return navigator.locks ? navigator.locks.request('quick-replies', update) : update();
+    await changeInterfaceFile('quick-replies', name, previous, next, parseSet);
+    connection.quickReplies = updatedList(connection.quickReplies, name, next);
 }

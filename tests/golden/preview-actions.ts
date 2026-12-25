@@ -44,8 +44,8 @@ export async function chooseReplyAction(page: Page, name: 'Regenerate' | 'Contin
 }
 
 export async function chooseMessageAction(row: Locator, name: 'Hide from prompt' | 'Delete message') {
-    await row.getByRole('button', { name: 'Message actions' }).click();
-    await row.page().getByRole('menuitem', { name, exact: true }).click();
+    // The golden user keeps message actions expanded.
+    await row.getByRole('button', { name, exact: true }).click();
 }
 
 export async function editPreviewMessage(row: Locator, text: string) {

@@ -1,0 +1,18 @@
+{
+    "variables": {
+        "before": "Dark Lite",
+        "off": "false",
+        "selected": "Lighthouse at dusk",
+        "after": "false",
+        "enabled": "true",
+        "novel": "",
+        "background": ""
+    },
+    "css": {
+        "novel": 1,
+        "bubbles": 1,
+        "tide": "rising",
+        "chat": "north",
+        "background": "south"
+    }
+}

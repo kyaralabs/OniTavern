@@ -37,6 +37,7 @@ Hosting on Android, including through Termux, is not supported. Run OniTavern on
 - Data Maid (Clean-Up) and lifetime statistics are gone for now. Existing files stay in place. Message timers and token estimates still work.
 - The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.
 - MovingUI and saved panel layouts are gone. Panels and the character sprite use the default layout.
+- The preview at `/next` loads saved themes and custom CSS. Some selectors have changed. Open `/next?no-css#settings` to edit styles without applying them.
 - The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
 - The deprecated `/qrset` slash command is gone.
 - Settings saved by SillyTavern before 1.9 are no longer upgraded.

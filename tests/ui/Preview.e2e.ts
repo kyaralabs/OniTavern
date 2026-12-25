@@ -25,7 +25,7 @@ test('changing a saved circle to a portrait leaves unsaved AI edits out of share
     await expect(model).toHaveValue('saved');
     await model.fill('draft');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByText('Advanced', { exact: true }).click();
+    await page.getByText('Layout', { exact: true }).click();
     const shape = page.getByLabel('Avatar shape');
     await expect(shape).toHaveValue('0');
     const saved = page.waitForResponse('**/api/settings/save');
