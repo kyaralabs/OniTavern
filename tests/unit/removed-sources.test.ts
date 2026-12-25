@@ -8,7 +8,7 @@ import {
     migrateTranslationSettings,
     migrateTtsProvider,
     migrateVectorsSource,
-} from '#shared/removed-sources.js';
+} from '#shared/removed-sources.ts';
 
 test.each([
     ['None', false],

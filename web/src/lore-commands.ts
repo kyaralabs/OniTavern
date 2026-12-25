@@ -1,10 +1,10 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
-import { newWorldInfoEntryDefinition, readEntryField, writeEntryField } from '#shared/world-info-fields.js';
-import { WorldInfoTimedEffects } from '#shared/world-info-timed-effects.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
+import { newWorldInfoEntryDefinition, readEntryField, writeEntryField } from '#shared/world-info-fields.ts';
+import { WorldInfoTimedEffects } from '#shared/world-info-timed-effects.ts';
 import { editedCards, listCharacters, updateCharacter } from './characters.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';

@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 
 // The HTTP endpoint accepts an arbitrary object. Validate the fields we edit
-// without dropping fields owned by the other interface or by older versions.
+// without dropping fields saved by older versions or features without an editor.
 const connection = {
     chat_completion_source: z.nullish(z.string()),
     preset_settings_openai: z.nullish(z.string()),

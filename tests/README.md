@@ -19,7 +19,7 @@ Manual CI runs and `npm test` run all suites. On pull requests, CI always checks
 
 - **Documentation** (the exact files listed in `ci.yml`) needs no tests. The release ZIP still builds and starts if its README or incompatibility list changes.
 - **Svelte interface** (`web/src/`, `web/public/`, `web/index.html`) adds typechecking, the ZIP and Docker smoke tests, component tests and both Playwright projects. The golden tests compare mock provider requests with the original recordings.
-- **Shared engine JavaScript** adds the Node unit tests and server startup. The HTTP contract suite doesn't execute browser code.
+- **Shared engine TypeScript** adds the Node unit tests and server startup. The HTTP contract suite doesn't execute browser code.
 
 The broadest group wins. Any other path, including a test outside `web/src/`, a build setting, a dependency or server code, runs everything.
 

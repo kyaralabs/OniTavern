@@ -1,9 +1,9 @@
 import { toast } from 'svelte-sonner';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { extension_prompt_roles } from '#shared/prompt-constants.js';
-import { regex_placement } from '#shared/regex.js';
-import { activateWorldInfo, type WIGlobalScanData } from '#shared/world-info-activation.js';
-import { loadWorldInfoEntries } from '#shared/world-info-entries.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { extension_prompt_roles } from '#shared/prompt-constants.ts';
+import { regex_placement } from '#shared/regex.ts';
+import { activateWorldInfo, type WIGlobalScanData } from '#shared/world-info-activation.ts';
+import { loadWorldInfoEntries } from '#shared/world-info-entries.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { api } from './api.ts';
 import type { injections } from './injections.ts';

@@ -11,7 +11,7 @@ async function bundle() {
     const result = await build({
         root: path.join(REPO_ROOT, 'web'),
         logLevel: 'silent',
-        resolve: { alias: { '#shared/generation.js': path.join(import.meta.dirname, 'browser/hooks.ts') } },
+        resolve: { alias: { '#shared/generation.ts': path.join(import.meta.dirname, 'browser/hooks.ts') } },
         build: {
             write: false,
             rolldownOptions: {

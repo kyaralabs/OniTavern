@@ -5,14 +5,14 @@ import {
     type ScanPass,
     type ScanSettings,
     type WIGlobalScanData,
-} from '../../shared/engine/world-info-activation.js';
+} from '../../shared/engine/world-info-activation.ts';
 import {
     loadWorldInfoEntries,
     type BookLinks,
     type ScanEntry,
     type WorldInfoEntry,
-} from '../../shared/engine/world-info-entries.js';
-import type { WorldInfoMetadata } from '../../shared/engine/world-info-timed-effects.js';
+} from '../../shared/engine/world-info-entries.ts';
+import type { WorldInfoMetadata } from '../../shared/engine/world-info-timed-effects.ts';
 
 type Books = Record<string, Record<number, WorldInfoEntry>>;
 type ScanOptions = {

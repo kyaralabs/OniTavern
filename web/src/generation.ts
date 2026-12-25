@@ -1,8 +1,8 @@
-import { getChatCompletionModel, type ProviderModel } from '#shared/chat-completion-models.js';
-import { requestChatCompletion } from '#shared/chat-completion-request.js';
-import { continuationPrefix } from '#shared/generation.js';
-import { regex_placement } from '#shared/regex.js';
-import { escapeRegex, trimToEndSentence } from '#shared/strings.js';
+import { getChatCompletionModel, type ProviderModel } from '#shared/chat-completion-models.ts';
+import { requestChatCompletion } from '#shared/chat-completion-request.ts';
+import { continuationPrefix } from '#shared/generation.ts';
+import { regex_placement } from '#shared/regex.ts';
+import { escapeRegex, trimToEndSentence } from '#shared/strings.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { sendCompletion } from './api.ts';
 import type { ChatRows } from './chat.ts';

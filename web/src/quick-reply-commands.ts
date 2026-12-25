@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, SlashCommand, UnnamedArguments } from '#shared/slash-commands/SlashCommand.js';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import type { NamedArguments, SlashCommand, UnnamedArguments } from '#shared/slash-commands/SlashCommand.ts';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import type { CommandHost } from './command-host.ts';
 import type { prepareCommands } from './commands.ts';

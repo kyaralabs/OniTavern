@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import type { ChatSession } from './chat-session.svelte.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';

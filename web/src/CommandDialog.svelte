@@ -2,7 +2,7 @@
     import Check from '@lucide/svelte/icons/check';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
     import { Dialog } from 'bits-ui';
-    import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+    import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
     import { dialogs, loaders, waitingForToast } from './command-dialogs.ts';
     import { string } from './fields.ts';
 

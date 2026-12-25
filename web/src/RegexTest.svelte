@@ -1,6 +1,6 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
-    import type { RegexScript } from '#shared/regex.js';
+    import type { RegexScript } from '#shared/regex.ts';
     import type { ChatRows } from './chat.ts';
     import { withDisplayMacros } from './chat-macros.ts';
     import type { MacroContext } from './solo.ts';

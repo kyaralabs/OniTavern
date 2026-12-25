@@ -2,7 +2,7 @@
     import {
         ADDITIONAL_PARAMETER_FIELDS,
         custom_prompt_post_processing_types as processing,
-    } from '#shared/generation-parameters.js';
+    } from '#shared/generation-parameters.ts';
     import type { Connection } from './connection.svelte.ts';
     import { providers } from './providers.ts';
     import { parameterSummary } from './request-options.ts';

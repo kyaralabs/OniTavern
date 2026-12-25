@@ -1,5 +1,5 @@
-import { regex_placement } from '#shared/regex.js';
-import type { ProviderModel } from '#shared/chat-completion-models.js';
+import { regex_placement } from '#shared/regex.ts';
+import type { ProviderModel } from '#shared/chat-completion-models.ts';
 import type { chatRow } from '../../shared/contracts/responses.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { Character } from './characters.ts';

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { chat_completion_sources } from '#shared/prompt-constants.js';
+import { chat_completion_sources } from '#shared/prompt-constants.ts';
 import { setConfigFilePath } from '../../src/util.ts';
 import requests from '../golden/__snapshots__/generation-parameters.json' with { type: 'json' };
 import type { Visitor } from '../../src/routing.ts';

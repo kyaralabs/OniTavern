@@ -1,11 +1,11 @@
 import Fuse from 'fuse.js';
-import { registerCommand, type NamedArguments, type UnnamedArguments } from '#shared/slash-commands/SlashCommand.js';
-import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.js';
-import { SlashCommandParser, PARSER_FLAG } from '#shared/slash-commands/SlashCommandParser.js';
-import { returnCommandValue, type CommandOutput } from '#shared/slash-commands/returns.js';
-import { createPipeCommands } from '#shared/slash-commands/pipes.js';
-import { createVariableCommands, variableList } from '#shared/slash-commands/variables.js';
-import type { ProviderModel } from '#shared/chat-completion-models.js';
+import { registerCommand, type NamedArguments, type UnnamedArguments } from '#shared/slash-commands/SlashCommand.ts';
+import { SlashCommandAbortController } from '#shared/slash-commands/SlashCommandAbortController.ts';
+import { SlashCommandParser, PARSER_FLAG } from '#shared/slash-commands/SlashCommandParser.ts';
+import { returnCommandValue, type CommandOutput } from '#shared/slash-commands/returns.ts';
+import { createPipeCommands } from '#shared/slash-commands/pipes.ts';
+import { createVariableCommands, variableList } from '#shared/slash-commands/variables.ts';
+import type { ProviderModel } from '#shared/chat-completion-models.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { ChatRows, Target } from './chat.ts';
 import { groupContext } from './group-turn.ts';

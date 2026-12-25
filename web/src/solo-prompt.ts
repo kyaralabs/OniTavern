@@ -1,16 +1,16 @@
-import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
-import { getChatCompletionModel } from '#shared/chat-completion-models.js';
-import { CompletionPrompts } from '#shared/chat-completion-prompts.js';
-import { createRawPrompt, prepareGeneration } from '#shared/generation.js';
+import { createChatCompletionTypes } from '#shared/chat-completion-messages.ts';
+import { getChatCompletionModel } from '#shared/chat-completion-models.ts';
+import { CompletionPrompts } from '#shared/chat-completion-prompts.ts';
+import { createRawPrompt, prepareGeneration } from '#shared/generation.ts';
 import {
     createGenerationParameters,
     default_settings,
     type ChatCompletionMessage,
-} from '#shared/generation-parameters.js';
-import { substituteParams } from '#shared/macros/macro-system.js';
-import { isImageInliningSupported } from '#shared/model-limits.js';
-import { regex_placement } from '#shared/regex.js';
-import { messageBias, removeMacros } from '#shared/slash-commands/messages.js';
+} from '#shared/generation-parameters.ts';
+import { substituteParams } from '#shared/macros/macro-system.ts';
+import { isImageInliningSupported } from '#shared/model-limits.ts';
+import { regex_placement } from '#shared/regex.ts';
+import { messageBias, removeMacros } from '#shared/slash-commands/messages.ts';
 import { dataUrl } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { beginMacros } from './chat-macros.ts';
@@ -442,7 +442,7 @@ export function generationInputs(
     file: string,
     stops = stoppingStrings(solo.power),
     toolManager = completionTools(solo),
-): import('#shared/generation-parameters.js').GenerationInputs {
+): import('#shared/generation-parameters.ts').GenerationInputs {
     const { power, models } = solo;
     return {
         ...names,

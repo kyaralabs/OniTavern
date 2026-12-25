@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
-import { createChatWriter } from '#shared/chat-save.js';
+import { createChatWriter } from '#shared/chat-save.ts';
 import { ApiClient, createDataRoot, startServer } from '../util/test-server.ts';
 
 const root = createDataRoot();

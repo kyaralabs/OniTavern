@@ -1,5 +1,5 @@
-import type { ProviderModel } from '#shared/chat-completion-models.js';
-import { default_settings, proxySupportedSources } from '#shared/generation-parameters.js';
+import type { ProviderModel } from '#shared/chat-completion-models.ts';
+import { default_settings, proxySupportedSources } from '#shared/generation-parameters.ts';
 import type { z } from 'zod';
 import type { Requests } from '../../shared/contracts/responses.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';

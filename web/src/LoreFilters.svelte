@@ -3,8 +3,8 @@
     import X from '@lucide/svelte/icons/x';
     import { getAbortSignal } from 'svelte';
     import { SvelteMap } from 'svelte/reactivity';
-    import { GENERATION_TYPE_TRIGGERS } from '#shared/prompt-constants.js';
-    import { filterItems, type CharacterFilter, type FilterItem } from '#shared/world-info-character-filter.js';
+    import { GENERATION_TYPE_TRIGGERS } from '#shared/prompt-constants.ts';
+    import { filterItems, type CharacterFilter, type FilterItem } from '#shared/world-info-character-filter.ts';
     import { listCharacters } from './characters.ts';
     import type { Connection } from './connection.svelte.ts';
     import { fields, string, type Fields } from './fields.ts';

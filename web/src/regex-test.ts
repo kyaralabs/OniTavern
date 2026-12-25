@@ -1,4 +1,4 @@
-import { runRegexScript, type RegexScript, type RegexTrace } from '#shared/regex.js';
+import { runRegexScript, type RegexScript, type RegexTrace } from '#shared/regex.ts';
 
 type Part = { kind: 'text' | 'match' | 'added' | 'kept'; text: string };
 

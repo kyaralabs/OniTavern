@@ -1,5 +1,5 @@
-import { parseRegexFromString } from '#shared/world-info-activation.js';
-import { newWorldInfoEntryTemplate as template } from '#shared/world-info-fields.js';
+import { parseRegexFromString } from '#shared/world-info-activation.ts';
+import { newWorldInfoEntryTemplate as template } from '#shared/world-info-fields.ts';
 import { worldBook } from '../../shared/contracts/responses.ts';
 import { fields, string, type Fields } from './fields.ts';
 

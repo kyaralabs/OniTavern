@@ -1,0 +1,69 @@
+export type RequestCompressionConfig = {
+    /** Whether request compression is enabled. */
+    enabled: boolean;
+    /** Minimum payload size in bytes to trigger compression. */
+    minPayloadSize: number;
+    /** Hard upper payload size limit for compression. */
+    maxPayloadSize: number;
+    /** Timeout for request compression in milliseconds. */
+    timeout: number;
+};
+const requestCompressionConfig: RequestCompressionConfig = {
+    enabled: false,
+    minPayloadSize: 0,
+    maxPayloadSize: 0,
+    timeout: 0,
+};
+
+/**
+ * Sets the configuration for request compression from the server.
+ * @param config Configuration object for request compression
+ */
+export function setRequestCompressionConfig(config: RequestCompressionConfig) {
+    Object.assign(requestCompressionConfig, config ?? {});
+}
+
+export async function compressRequest(request: RequestInit) {
+    const { enabled, minPayloadSize, maxPayloadSize, timeout } = requestCompressionConfig;
+    const { body } = request;
+    if (!enabled || typeof CompressionStream === 'undefined' || typeof body !== 'string' || !body) return request;
+    if (body.length * 3 < minPayloadSize || (maxPayloadSize && body.length > maxPayloadSize)) return request;
+
+    const blob = new Blob([body]);
+    if (blob.size < minPayloadSize || (maxPayloadSize && blob.size > maxPayloadSize)) return request;
+    const headers = new Headers(request.headers);
+    if (headers.has('Content-Encoding')) return request;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+        const stream = blob.stream().pipeThrough(new CompressionStream('gzip'), { signal: controller.signal });
+        const compressed = await new Response(stream).arrayBuffer();
+        if (controller.signal.aborted || compressed.byteLength >= blob.size) return request;
+        headers.set('Content-Encoding', 'gzip');
+        return { ...request, headers, body: compressed };
+    } catch (error) {
+        console.warn('Failed to compress request body, using plain request.', error);
+        return request;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// A small edit, rename or delete must not overtake an earlier save that is still compressing.
+// Settings can be written independently of chat files.
+export function createWriteQueue(timeout = 0) {
+    let pending = Promise.resolve();
+
+    function run<T>(task: (signal?: AbortSignal) => Promise<T>) {
+        // Start the timeout when the write reaches the front. Abort its fetch so later edits can run.
+        const response = pending.then(() => task(timeout ? AbortSignal.timeout(timeout) : undefined));
+        pending = response.then(
+            () => {},
+            () => {},
+        );
+        return response;
+    }
+
+    return { run, idle: () => pending };
+}

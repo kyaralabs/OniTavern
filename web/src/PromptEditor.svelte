@@ -1,7 +1,7 @@
 <script lang="ts">
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import { onMount } from 'svelte';
-    import { DEFAULT_ORDER, type PromptDefinition } from '#shared/chat-completion-prompts.js';
+    import { DEFAULT_ORDER, type PromptDefinition } from '#shared/chat-completion-prompts.ts';
     import { defaults } from './prompt-manager.ts';
     import type { PromptInspection } from './prompt-inspection.ts';
 

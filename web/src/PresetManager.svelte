@@ -6,7 +6,7 @@
     import sanitize from 'sanitize-filename';
     import { untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import { isRetiredChatSource } from '#shared/removed-apis.js';
+    import { isRetiredChatSource } from '#shared/removed-apis.ts';
     import { api } from './api.ts';
     import type { Connection } from './connection.svelte.ts';
     import { downloadFile } from './download.ts';

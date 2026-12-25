@@ -81,7 +81,7 @@ export async function newGroupChat(id: string, settings: Settings) {
         import('./group-turn.ts'),
         import('./solo.ts'),
         import('./chat-macros.ts'),
-        import('#shared/macros/macro-system.js'),
+        import('#shared/macros/macro-system.ts'),
     ]);
     const context = await groupContext(id);
     const { group, members } = context;

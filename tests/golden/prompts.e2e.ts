@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MockServer } from '../util/mock-server.ts';
 import path from 'node:path';
-import { getStringHash } from '../../shared/engine/strings.js';
+import { getStringHash } from '../../shared/engine/strings.ts';
 import { test, expect, type WorkerServer } from '../util/e2e-fixtures.ts';
 import { readChats } from '../util/chat-steps.ts';
 import { REPO_ROOT } from '../util/test-server.ts';

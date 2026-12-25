@@ -1,8 +1,8 @@
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import { isTrueBoolean } from '#shared/strings.js';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { createPromptEntryCommands, createReplySettingCommands } from '#shared/slash-commands/prompt-entries.js';
+import { isTrueBoolean } from '#shared/strings.ts';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { createPromptEntryCommands, createReplySettingCommands } from '#shared/slash-commands/prompt-entries.ts';
 import type { CommandHost } from './command-host.ts';
 import { fields, string, type Fields } from './fields.ts';
 import { applyPreset } from './writing-presets.ts';

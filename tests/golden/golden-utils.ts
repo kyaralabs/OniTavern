@@ -31,7 +31,7 @@ export type GoldenSettings = Pick<
     oai_settings: Fixture['oai_settings'] & { unedited?: unknown };
     extension_settings: Pick<Fixture['extension_settings'], 'memory' | 'note'> & {
         disabledExtensions: string[];
-        regex: import('../../shared/engine/regex.js').RegexScript[];
+        regex: import('../../shared/engine/regex.ts').RegexScript[];
     };
     world_info_settings: Omit<Fixture['world_info_settings'], 'world_info'> & {
         world_info: { globalSelect: string[] };

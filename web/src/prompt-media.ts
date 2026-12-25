@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import type { ChatMessage } from '#shared/chat-completion-history.js';
+import type { ChatMessage } from '#shared/chat-completion-history.ts';
 import { messageAttachments } from './attachments.ts';
 import type { ChatRows } from './chat.ts';
 import { fields } from './solo.ts';

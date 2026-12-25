@@ -3,7 +3,7 @@
     import Brain from '@lucide/svelte/icons/brain';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import { on } from 'svelte/events';
-    import { systemAvatar } from '#shared/slash-commands/messages.js';
+    import { systemAvatar } from '#shared/slash-commands/messages.ts';
     import { chatRow } from '../../shared/contracts/responses.ts';
     import { chatDate, messagePortrait, type ChatRows, type Target } from './chat.ts';
     import type { ChatSession } from './chat-session.svelte.ts';

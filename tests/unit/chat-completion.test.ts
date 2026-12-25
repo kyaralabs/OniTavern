@@ -4,12 +4,12 @@ import {
     type ChatCompletionSettings,
     type CompletionInputs,
     type HistoryMessage,
-} from '#shared/chat-completion.js';
-import { formatChatExamples, formatChatHistory } from '#shared/chat-completion-history.js';
-import { IGNORE_SYMBOL } from '#shared/prompt-constants.js';
-import { createChatCompletionTypes } from '#shared/chat-completion-messages.js';
-import { CompletionPrompts, type Prompt, type PromptSettings } from '#shared/chat-completion-prompts.js';
-import type { TokenMessage } from '#shared/tokenizers.js';
+} from '#shared/chat-completion.ts';
+import { formatChatExamples, formatChatHistory } from '#shared/chat-completion-history.ts';
+import { IGNORE_SYMBOL } from '#shared/prompt-constants.ts';
+import { createChatCompletionTypes } from '#shared/chat-completion-messages.ts';
+import { CompletionPrompts, type Prompt, type PromptSettings } from '#shared/chat-completion-prompts.ts';
+import type { TokenMessage } from '#shared/tokenizers.ts';
 
 type Extras = Omit<HistoryMessage, 'role' | 'content'> & Pick<TokenMessage, 'tool_calls'>;
 const system = <C extends string | object[]>(content: C, extra: Extras = {}) => ({ role: 'system', content, ...extra });

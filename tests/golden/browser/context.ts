@@ -1,5 +1,5 @@
 import { settingsSchema } from '../../../shared/contracts/settings.ts';
-import { readSettings } from '#shared/settings.js';
+import { readSettings } from '#shared/settings.ts';
 import { api } from '../../../web/src/api.ts';
 import { fields, loadSolo } from '../../../web/src/solo.ts';
 import { chatTarget } from '../../../web/src/chat.ts';

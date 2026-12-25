@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import globals from 'globals';
 import playwright from 'eslint-plugin-playwright';
 import { defineConfig, type OxlintConfig } from 'oxlint';
 
@@ -35,6 +36,15 @@ export const typedFetch = [
     },
 ] satisfies ['error', object];
 
+// no-undef skips TypeScript. Keep runtime page and server globals out of the shared engine.
+function engineGlobals(...allowed: string[]) {
+    const names = Object.keys({ ...globals.browser, ...globals.node });
+    const restricted = names.filter(
+        (name) => !Object.hasOwn(globals.builtin, name) && !['console', 'structuredClone', ...allowed].includes(name),
+    );
+    return { 'no-restricted-globals': ['error', { globals: restricted }] } satisfies OxlintConfig['rules'];
+}
+
 // Oxlint's parser already rejects duplicate parameters and legacy octal literals.
 const recommended = { ...js.configs.recommended.rules };
 delete recommended['no-dupe-args'];
@@ -45,7 +55,7 @@ export default defineConfig({
     plugins: [],
     categories: { correctness: 'off' },
     options: { reportUnusedDisableDirectives: 'warn', respectEslintDisableDirectives: false },
-    ignorePatterns: [...ignoredFiles, 'public/**', 'static/**', '**/*.svelte', '**/*.svelte.ts'],
+    ignorePatterns: [...ignoredFiles, 'static/**', '**/*.svelte', '**/*.svelte.ts'],
     env: { builtin: true },
     jsPlugins: ['./scripts/dot-notation.js'],
     rules: { ...recommended, ...jsRules, 'legacy/dot-notation': dotNotation },
@@ -55,30 +65,25 @@ export default defineConfig({
             env: { node: true },
         },
         {
-            files: ['shared/engine/**/*.js'],
-            globals: { console: 'readonly', structuredClone: 'readonly' },
+            files: ['shared/engine/**/*.ts'],
+            rules: engineGlobals(),
         },
         {
-            // Web APIs available in Node too. Keep page globals out of the engine.
-            files: ['shared/engine/request-compression.js'],
-            globals: {
-                AbortController: 'readonly',
-                AbortSignal: 'readonly',
-                Blob: 'readonly',
-                CompressionStream: 'readonly',
-                Headers: 'readonly',
-                Response: 'readonly',
-                clearTimeout: 'readonly',
-                setTimeout: 'readonly',
-            },
+            files: ['shared/engine/request-compression.ts'],
+            rules: engineGlobals(
+                'AbortController',
+                'AbortSignal',
+                'Blob',
+                'CompressionStream',
+                'Headers',
+                'Response',
+                'clearTimeout',
+                'setTimeout',
+            ),
         },
         {
-            files: ['shared/engine/sse-stream.js'],
-            globals: {
-                MessageEvent: 'readonly',
-                TextDecoderStream: 'readonly',
-                TransformStream: 'readonly',
-            },
+            files: ['shared/engine/sse-stream.ts'],
+            rules: engineGlobals('MessageEvent', 'TextDecoderStream', 'TransformStream'),
         },
         {
             files: ['./*.ts', 'src/**/*.ts', 'scripts/**/*.ts', 'shared/**/*.ts', 'tests/**/*.ts', 'web/**/*.ts'],

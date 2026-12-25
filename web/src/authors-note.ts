@@ -1,4 +1,4 @@
-import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.js';
+import { extension_prompt_roles, extension_prompt_types } from '#shared/prompt-constants.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fields, string, type Fields } from './fields.ts';
 

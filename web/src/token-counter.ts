@@ -1,6 +1,6 @@
 import { estimateTokenCount, sliceByTokens } from 'tokenx';
-import { getChatCompletionModel } from '#shared/chat-completion-models.js';
-import { createTokenCounter } from '#shared/tokenizers.js';
+import { getChatCompletionModel } from '#shared/chat-completion-models.ts';
+import { createTokenCounter } from '#shared/tokenizers.ts';
 import type { writingSettings } from './solo.ts';
 
 export function tokenCounter(settings: ReturnType<typeof writingSettings>) {

@@ -1,14 +1,14 @@
 import DOMPurify from 'dompurify';
 import Fuse from 'fuse.js';
 import { toast } from 'svelte-sonner';
-import { matchModel, modelSetting } from '#shared/chat-completion-models.js';
-import { editChatCompletionSettings } from '#shared/chat-completion-presets.js';
+import { matchModel, modelSetting } from '#shared/chat-completion-models.ts';
+import { editChatCompletionSettings } from '#shared/chat-completion-presets.ts';
 import {
     ADDITIONAL_PARAMETER_FIELDS,
     custom_prompt_post_processing_types as processing,
-} from '#shared/generation-parameters.js';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { isFalseBoolean, isTrueBoolean } from '#shared/strings.js';
+} from '#shared/generation-parameters.ts';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { isFalseBoolean, isTrueBoolean } from '#shared/strings.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { newIntegrity as newId } from './chat.ts';
 import type { CommandHost } from './command-host.ts';

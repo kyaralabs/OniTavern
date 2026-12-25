@@ -1,8 +1,8 @@
-import { returnCommandValue } from '#shared/slash-commands/returns.js';
-import type { SlashCommand } from '#shared/slash-commands/SlashCommand.js';
-import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.js';
-import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.js';
-import { isTrueBoolean } from '#shared/strings.js';
+import { returnCommandValue } from '#shared/slash-commands/returns.ts';
+import type { SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
+import { SlashCommandClosure } from '#shared/slash-commands/SlashCommandClosure.ts';
+import { SlashCommandScope } from '#shared/slash-commands/SlashCommandScope.ts';
+import { isTrueBoolean } from '#shared/strings.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import type { CommandHost } from './command-host.ts';
 import type { prepareCommands } from './commands.ts';

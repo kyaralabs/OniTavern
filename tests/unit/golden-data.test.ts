@@ -12,7 +12,7 @@ import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import extract from 'png-chunks-extract';
 
-import { migrateMacroSettings, migrateMovingUISettings, removeLogitBias } from '#shared/removed-sources.js';
+import { migrateMacroSettings, migrateMovingUISettings, removeLogitBias } from '#shared/removed-sources.ts';
 import type { Reply } from '../../shared/contracts/responses.ts';
 import { ApiClient, createDataRoot, REPO_ROOT, startServer } from '../util/test-server.ts';
 import {

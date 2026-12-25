@@ -2,7 +2,7 @@
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import { onMount, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import { world_info_insertion_strategy as strategy } from '#shared/world-info-entries.js';
+    import { world_info_insertion_strategy as strategy } from '#shared/world-info-entries.ts';
     import BookChoices from './BookChoices.svelte';
     import type { Connection } from './connection.svelte.ts';
     import { fields } from './fields.ts';

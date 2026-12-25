@@ -3,7 +3,7 @@ import {
     custom_prompt_post_processing_types as processing,
     default_settings,
     getAdditionalParameters,
-} from '#shared/generation-parameters.js';
+} from '#shared/generation-parameters.ts';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fields } from './fields.ts';
 import type { Source } from './providers.ts';

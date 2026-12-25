@@ -38,7 +38,7 @@ jobs:
               README.md|.github/INCOMPATIBILITIES.md) echo "packaged=true" >> "$GITHUB_OUTPUT" ;;
               AGENTS.md|CLAUDE.md|tests/README.md|tests/contract/README.md|tests/golden/README.md|tests/fixtures/golden-data/README.md) ;;
               web/src/*|web/public/*|web/index.html) if [[ $scope != engine ]]; then scope=web; fi ;;
-              shared/engine/*.js) scope=engine ;;
+              shared/engine/*.ts) scope=engine ;;
               *) exit 0 ;;
             esac
           done < "$RUNNER_TEMP/paths"

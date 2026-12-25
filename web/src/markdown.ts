@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import showdown from 'showdown';
-import { escapeHtml } from '#shared/strings.js';
+import { escapeHtml } from '#shared/strings.ts';
 
 // These results are stored as system messages. Preserve the command's original
 // formatting before the chat renderer applies its own display options.

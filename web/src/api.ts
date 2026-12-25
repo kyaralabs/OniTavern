@@ -1,4 +1,4 @@
-import type { GenerationRequest } from '#shared/generation-parameters.js';
+import type { GenerationRequest } from '#shared/generation-parameters.ts';
 import type { z } from 'zod';
 import { attachmentUrl } from './attachments.ts';
 import { fields, string } from './fields.ts';

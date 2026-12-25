@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.js';
+import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashCommand.ts';
 import { api } from './api.ts';
 import type { CommandHost } from './command-host.ts';
 import type { Connection } from './connection.svelte.ts';

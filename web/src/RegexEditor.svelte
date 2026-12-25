@@ -9,7 +9,7 @@
     import { onMount, tick, untrack } from 'svelte';
     import { VList } from 'virtua/svelte';
     import type { Settings } from '../../shared/contracts/settings.ts';
-    import type { RegexScript } from '#shared/regex.js';
+    import type { RegexScript } from '#shared/regex.ts';
     import { newIntegrity, type Target } from './chat.ts';
     import type { ChatSession } from './chat-session.svelte.ts';
     import type { Connection } from './connection.svelte.ts';

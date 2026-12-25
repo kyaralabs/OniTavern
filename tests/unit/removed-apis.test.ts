@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { migrateRemovedApis } from '#shared/removed-apis.js';
+import { migrateRemovedApis } from '#shared/removed-apis.ts';
 
 type LegacySettings = {
     main_api?: string;
@@ -175,7 +175,7 @@ describe('migrateRemovedApis', () => {
 });
 
 describe('Text Completion', () => {
-    function migrate(textgenerationwebui_settings: object) {
+    function migrate(textgenerationwebui_settings: Record<string, unknown>) {
         const settings = {
             main_api: 'textgenerationwebui',
             max_context: 16384,

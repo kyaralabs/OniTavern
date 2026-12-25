@@ -3,7 +3,7 @@
     import ArrowUp from '@lucide/svelte/icons/arrow-up';
     import X from '@lucide/svelte/icons/x';
     import { onDestroy } from 'svelte';
-    import { NANOGPT_PROVIDERS, OPENROUTER_PROVIDERS } from '#shared/model-providers.js';
+    import { NANOGPT_PROVIDERS, OPENROUTER_PROVIDERS } from '#shared/model-providers.ts';
     import { api } from './api.ts';
     import type { Connection } from './connection.svelte.ts';
 

@@ -1,5 +1,5 @@
-import { joinTextParts } from '#shared/streaming-reply.js';
-import { escapeRegex } from '#shared/strings.js';
+import { joinTextParts } from '#shared/streaming-reply.ts';
+import { escapeRegex } from '#shared/strings.ts';
 import { fields, string, type Fields } from './fields.ts';
 import type { Solo } from './solo.ts';
 

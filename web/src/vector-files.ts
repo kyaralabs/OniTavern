@@ -1,5 +1,5 @@
-import { extension_prompt_types } from '#shared/prompt-constants.js';
-import { getStringHash, trimToEndSentence, trimToStartSentence } from '#shared/strings.js';
+import { extension_prompt_types } from '#shared/prompt-constants.ts';
+import { getStringHash, trimToEndSentence, trimToStartSentence } from '#shared/strings.ts';
 import { toast } from 'svelte-sonner';
 import type { Settings } from '../../shared/contracts/settings.ts';
 import { fetchAttachment } from './api.ts';

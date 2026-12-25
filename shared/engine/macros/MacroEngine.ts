@@ -1,0 +1,448 @@
+import { MacroParser } from './runtime.ts';
+import { MacroCstWalker, type MacroCall } from './MacroCstWalker.ts';
+import { MacroRegistry, MacroValueType, type MacroDefinition, type MacroDefinitionOptions } from './MacroRegistry.ts';
+import {
+    logMacroGeneralError,
+    logMacroInternalError,
+    logMacroRuntimeWarning,
+    logMacroSyntaxWarning,
+} from './MacroDiagnostics.ts';
+import { ELSE_MARKER } from './core-macros.ts';
+
+import type { MacroEnv } from './MacroEnv.types.ts';
+
+/**
+ * A processor function that transforms text before or after macro evaluation.
+ */
+type MacroProcessor = (text: string, env: MacroEnv) => string;
+
+export type RegisteredProcessor = {
+    /** The processor function. */
+    handler: MacroProcessor;
+    /** Execution priority (lower = earlier). */
+    priority: number;
+    /** Identifier for debugging/tracking. */
+    source: string;
+};
+
+class MacroEngine {
+    #preProcessors: RegisteredProcessor[] = [];
+
+    #postProcessors: RegisteredProcessor[] = [];
+
+    constructor() {
+        this.#registerCorePreProcessors();
+        this.#registerCorePostProcessors();
+    }
+
+    /**
+     * Registers a pre-processor to run before macro evaluation.
+     * @param handler The processor function.
+     * @param options Configuration options.
+     */
+    addPreProcessor(
+        handler: MacroProcessor,
+        {
+            priority = 100,
+            source = 'unknown',
+        }: {
+            /** Execution priority (lower = earlier). */
+            priority?: number;
+            /** Identifier for debugging. */
+            source?: string;
+        } = {},
+    ) {
+        this.#preProcessors.push({ handler, priority, source });
+        this.#preProcessors.sort((a, b) => a.priority - b.priority);
+    }
+
+    /**
+     * Removes a previously registered pre-processor.
+     * @param handler The processor function to remove.
+     * @returns True if the processor was found and removed.
+     */
+    removePreProcessor(handler: MacroProcessor): boolean {
+        const index = this.#preProcessors.findIndex((p) => p.handler === handler);
+        if (index !== -1) {
+            this.#preProcessors.splice(index, 1);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Registers a post-processor to run after macro evaluation.
+     * @param handler The processor function.
+     * @param options Configuration options.
+     */
+    addPostProcessor(
+        handler: MacroProcessor,
+        {
+            priority = 100,
+            source = 'unknown',
+        }: {
+            /** Execution priority (lower = earlier). */
+            priority?: number;
+            /** Identifier for debugging. */
+            source?: string;
+        } = {},
+    ) {
+        this.#postProcessors.push({ handler, priority, source });
+        this.#postProcessors.sort((a, b) => a.priority - b.priority);
+    }
+
+    /**
+     * Removes a previously registered post-processor.
+     * @param handler The processor function to remove.
+     * @returns True if the processor was found and removed.
+     */
+    removePostProcessor(handler: MacroProcessor): boolean {
+        const index = this.#postProcessors.findIndex((p) => p.handler === handler);
+        if (index !== -1) {
+            this.#postProcessors.splice(index, 1);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Evaluates a string containing macros and resolves them.
+     * @param input The input string to evaluate.
+     * @param env The environment to pass to the macro handler.
+     * @param options Optional evaluation settings.
+     * @returns The resolved string.
+     */
+    evaluate(
+        input: string,
+        env: MacroEnv,
+        {
+            contextOffset = 0,
+        }: {
+            /**
+             * Base offset from the original top-level document.
+             * Used when evaluating nested content (via resolve() in handlers) to preserve global
+             * positioning for macros like {{pick}} that seed on position.
+             */
+            contextOffset?: number;
+        } = {},
+    ): string {
+        if (!input) {
+            return '';
+        }
+        const safeEnv = Object.freeze({ ...env });
+
+        const preProcessed = this.#runPreProcessors(input, safeEnv);
+
+        const { cst, lexingErrors, parserErrors } = MacroParser.parseDocument(preProcessed);
+
+        // For now, we log and still try to process what we can.
+        if (lexingErrors && lexingErrors.length > 0) {
+            logMacroSyntaxWarning({ phase: 'lexing', input, errors: lexingErrors });
+        }
+        if (parserErrors && parserErrors.length > 0) {
+            logMacroSyntaxWarning({ phase: 'parsing', input, errors: parserErrors });
+        }
+
+        // If the parser did not produce a valid CST, fall back to the original input.
+        if (!cst || typeof cst !== 'object' || !cst.children) {
+            logMacroGeneralError({
+                message: 'Macro parser produced an invalid CST. Returning original input.',
+                error: { input, lexingErrors, parserErrors },
+            });
+            return input;
+        }
+
+        let evaluated;
+        try {
+            evaluated = MacroCstWalker.evaluateDocument({
+                text: preProcessed,
+                contextOffset,
+                cst,
+                env: safeEnv,
+                resolveMacro: this.#resolveMacro.bind(this),
+                trimContent: this.trimScopedContent.bind(this),
+            });
+        } catch (error) {
+            logMacroGeneralError({
+                message: 'Macro evaluation failed. Returning original input.',
+                error: { input, error },
+            });
+            return input;
+        }
+
+        const result = this.#runPostProcessors(evaluated, safeEnv);
+
+        return result;
+    }
+
+    /**
+     * Resolves a macro call.
+     * @param call The macro call to resolve.
+     * @returns The resolved macro.
+     */
+    #resolveMacro(call: MacroCall): string {
+        const { name, env } = call;
+
+        const raw = `{{${call.rawInner}}}`;
+        if (!name) return raw;
+
+        // First check if this is a dynamic macro to use. If so, we will create a temporary macro definition for it and use that over any registered macro.
+        // Dynamic macro keys are normalized to lowercase for case-insensitive matching.
+
+        let defOverride: MacroDefinition | null = null;
+        const nameLower = name.toLowerCase();
+        if (Object.hasOwn(env.dynamicMacros, nameLower)) {
+            const impl = env.dynamicMacros[nameLower];
+
+            // Dynamic macros support three formats:
+            // 1. string - direct value, no args allowed
+            // 2. function - handler function, no args allowed (legacy behavior)
+            // 3. MacroDefinitionOptions object - full definition with handler, args, type validation, etc.
+
+            // Check if this looks like a MacroDefinitionOptions object (has handler property)
+            const looksLikeOptions =
+                impl && typeof impl === 'object' && 'handler' in impl && typeof impl.handler === 'function';
+
+            if (looksLikeOptions) {
+                // Case 3: MacroDefinitionOptions - use the full definition builder
+                try {
+                    const options = impl as MacroDefinitionOptions;
+                    defOverride = MacroRegistry.buildMacroDefFromOptions(name, options);
+                } catch (error) {
+                    // If building fails, log warning and fall through to check registered macros
+                    logMacroRuntimeWarning({
+                        message: `Dynamic macro "${name}" has invalid options: ${(error as Error).message}`,
+                        call,
+                    });
+                }
+            } else if (['string', 'number', 'boolean', 'function'].includes(typeof impl)) {
+                // Case 1 & 2: string or handler function
+                if (['number', 'boolean'].includes(typeof impl)) {
+                    logMacroRuntimeWarning({
+                        message: `Dynamic macro "${name}" uses unsupported number/boolean format.`,
+                        call,
+                    });
+                }
+                defOverride = MacroRegistry.buildMacroDefFromOptions(name, {
+                    handler: typeof impl === 'function' ? impl : () => String(impl ?? ''),
+                    category: 'dynamic',
+                    description: 'Dynamic macro',
+                    returnType: MacroValueType.STRING,
+                });
+            } else {
+                logMacroRuntimeWarning({
+                    message: `Dynamic macro "${name}" is not defined correctly (must be string, a handler function, or a macro def options object with handler property).`,
+                    call,
+                });
+            }
+        }
+
+        // If not, check if the macro exists and is registered
+        if (!defOverride && !MacroRegistry.hasMacro(name)) {
+            return raw; // Unknown macro: keep macro syntax, but nested macros inside rawInner are already resolved.
+        }
+
+        try {
+            const result = MacroRegistry.executeMacro(call, { defOverride });
+
+            try {
+                return call.env.functions.postProcess(result);
+            } catch (error) {
+                logMacroInternalError({ message: `Macro "${name}" postProcess function failed.`, call, error });
+                return result;
+            }
+        } catch (error) {
+            const failure = error as Error & { isMacroRuntimeError?: boolean };
+            if (failure && (failure.name === 'MacroRuntimeError' || failure.isMacroRuntimeError)) {
+                logMacroRuntimeWarning({
+                    message: failure.message || `Macro "${name}" execution failed.`,
+                    call,
+                    error,
+                });
+            } else {
+                logMacroInternalError({ message: `Macro "${name}" internal execution error.`, call, error });
+            }
+            return raw;
+        }
+    }
+
+    /**
+     * Runs pre-processors on the input text, before the engine processes the input.
+     * @param text The input text to process.
+     * @param env The environment to pass to the macro handler.
+     * @returns The processed text.
+     */
+    #runPreProcessors(text: string, env: MacroEnv): string {
+        let result = text;
+        for (const { handler } of this.#preProcessors) {
+            result = handler(result, env);
+        }
+        return result;
+    }
+
+    /**
+     * Runs post-processors on the input text, after the engine finished processing the input.
+     * @param text The input text to process.
+     * @param env The environment to pass to the macro handler.
+     * @returns The processed text.
+     */
+    #runPostProcessors(text: string, env: MacroEnv): string {
+        let result = text;
+        for (const { handler } of this.#postProcessors) {
+            result = handler(result, env);
+        }
+        return result;
+    }
+
+    /**
+     * Registers the core pre/post processors that handle legacy syntax and cleanup.
+     */
+    #registerCorePreProcessors() {
+        // Pre-processors (priority 0-50 reserved for core)
+
+        // This legacy macro will not be supported by the new macro parser, but rather regex-replaced beforehand
+        // {{time_UTC-10}}   =>   {{time::UTC-10}}
+        this.addPreProcessor(
+            (text) => text.replace(/{{time_(UTC[+-]\d+)}}/gi, (_match, utcOffset) => `{{time::${utcOffset}}}`),
+            { priority: 10, source: 'core:legacy-time-syntax' },
+        );
+
+        // Legacy non-curly markers like <USER>, <BOT>, <GROUP>, etc.
+        // These are rewritten into their equivalent macro forms so they go through the normal engine pipeline.
+        this.addPreProcessor(
+            (text) =>
+                text
+                    .replace(/<USER>/gi, '{{user}}')
+                    .replace(/<BOT>/gi, '{{char}}')
+                    .replace(/<CHAR>/gi, '{{char}}')
+                    .replace(/<GROUP>/gi, '{{group}}')
+                    .replace(/<CHARIFNOTGROUP>/gi, '{{charIfNotGroup}}'),
+            { priority: 20, source: 'core:legacy-markers' },
+        );
+    }
+
+    /**
+     * Registers the core post-processors that handle legacy syntax and cleanup.
+     */
+    #registerCorePostProcessors() {
+        // Post-processors (priority 0-50 reserved for core)
+
+        // Unescape braces: \{ → { and \} → }
+        // Since \{\{ doesn't match {{ (MacroStart), it passes through as plain text.
+        // We only need to remove the backslashes in post-processing.
+        this.addPostProcessor((text) => text.replace(/\\([{}])/g, '$1'), {
+            priority: 10,
+            source: 'core:unescape-braces',
+        });
+
+        // The original trim macro is reaching over the boundaries of the defined macro. This is not something the engine supports.
+        // To treat {{trim}} as it was before, we won't process it by the engine itself,
+        // but doing a regex replace on {{trim}} and the surrounding area, after all other macros have been processed.
+        this.addPostProcessor((text) => text.replace(/(?:\r?\n)*{{trim}}(?:\r?\n)*/gi, ''), {
+            priority: 20,
+            source: 'core:legacy-trim',
+        });
+
+        // Remove any wrongly placed leftover ELSE_MARKER that might have been inserted during processing
+        this.addPostProcessor((text) => text.replaceAll(ELSE_MARKER, ''), {
+            priority: 30,
+            source: 'core:cleanup-else-marker',
+        });
+    }
+
+    /**
+     * Normalizes macro results into a string.
+     * This mirrors the behavior of the legacy macro system in a simplified way.
+     */
+    normalizeMacroResult(value: unknown): string {
+        if (value === null || value === undefined) {
+            return '';
+        }
+        if (value instanceof Date) {
+            return value.toISOString();
+        }
+        if (typeof value === 'object') {
+            try {
+                return JSON.stringify(value);
+            } catch (_error) {
+                return String(value);
+            }
+        }
+
+        return String(value);
+    }
+
+    /**
+     * Trims scoped content with optional indentation dedent.
+     *
+     * When trimIndent is true (default), this function:
+     * 1. Trims leading and trailing whitespace (like String.trim())
+     * 2. Finds the indentation of the first non-empty line
+     * 3. Removes that amount of leading whitespace from all subsequent lines
+     *
+     * This allows neatly formatted scoped macros like:
+     * ```
+     * {{if condition}}
+     *   # Heading
+     *   Content here
+     * {{/if}}
+     * ```
+     * To produce "# Heading\nContent here" instead of "# Heading\n  Content here"
+     * @param content The content to trim
+     * @param options Configuration options
+     * @returns The trimmed content
+     */
+    trimScopedContent(
+        content: string,
+        {
+            trimIndent = true,
+        }: {
+            /** Whether to also dedent consistent indentation */
+            trimIndent?: boolean;
+        } = {},
+    ): string {
+        if (!content) return '';
+
+        // If not dedenting, just do a basic trim
+        if (!trimIndent) {
+            return content.trim();
+        }
+
+        // Split into lines BEFORE trimming to preserve indentation info
+        const lines = content.split('\n');
+
+        // Find the first non-empty line (has non-whitespace characters)
+        let baseIndent = 0;
+        for (const line of lines) {
+            if (line.trim() !== '') {
+                // Found first non-empty line - get its indentation
+                const match = line.match(/^[ \t]*/);
+                baseIndent = match ? match[0].length : 0;
+                break;
+            }
+        }
+
+        // If no indentation to remove, just trim and return
+        if (baseIndent === 0) {
+            return content.trim();
+        }
+
+        // Remove the base indentation from ALL lines
+        const dedentedLines = lines.map((line) => {
+            // Only remove indentation if the line has enough leading whitespace
+            const match = line.match(/^[ \t]*/);
+            const lineIndent = match ? match[0].length : 0;
+            if (lineIndent >= baseIndent) {
+                return line.slice(baseIndent);
+            }
+            // Line has less indentation than base - just trim its leading whitespace
+            return line.trimStart();
+        });
+
+        // Join and trim the final result
+        return dedentedLines.join('\n').trim();
+    }
+}
+
+const instance = new MacroEngine();
+export { instance as MacroEngine };
