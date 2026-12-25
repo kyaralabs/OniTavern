@@ -8,6 +8,7 @@
     import type { Connection } from './connection.svelte.ts';
     import { string } from './fields.ts';
     import ThemeFiles from './ThemeFiles.svelte';
+    import ChatControls from './ChatControls.svelte';
     import { pickerColor, storedColor } from './color.ts';
 
     let {
@@ -214,6 +215,7 @@
             {@render section('Effects and motion', effects)}
             {@render section('Custom CSS', styles)}
         </fieldset>
+        <ChatControls {connection} {settings} {blocked} />
     {/if}
 </div>
 

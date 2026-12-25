@@ -1,12 +1,12 @@
 import { mount, unmount } from 'svelte';
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import App from './App.svelte';
+import Start from './Start.svelte';
 import './app.css';
 
 test('Back closes the preview sheet and restores focus on a phone', async ({ onTestFinished }) => {
     await page.viewport(320, 568);
-    const app = mount(App, { target: document.body });
+    const app = mount(Start, { target: document.body });
     onTestFinished(() => unmount(app));
 
     const about = page.getByRole('button', { name: 'About' });
@@ -31,7 +31,7 @@ test('closing a direct link to About stays in the app and preserves the query', 
     vi.stubGlobal('fetch', async () => Response.json({ pkgVersion: 'incomplete' }));
     const start = location.href;
     history.replaceState(null, '', '?theme=night#about');
-    const app = mount(App, { target: document.body });
+    const app = mount(Start, { target: document.body });
     onTestFinished(async () => {
         await unmount(app);
         history.replaceState(null, '', start);

@@ -5,7 +5,7 @@ import type { NamedArguments, SlashCommand } from '#shared/slash-commands/SlashC
 import { escapeHtml, isTrueBoolean, isFalseBoolean } from '#shared/strings.js';
 import type { CommandHost } from './command-host.ts';
 import { ask, loaders, waitingForToast, type Choice } from './command-dialogs.ts';
-import { isMobile } from './built-ins.ts';
+import { isMobile, shouldSendOnEnter } from './built-ins.ts';
 import { copyText } from './clipboard.ts';
 import CommandEcho from './CommandEcho.svelte';
 import { fields, string } from './fields.ts';
@@ -187,7 +187,10 @@ function help(topic: string): [string, string] {
         case '3':
         case 'hotkey':
         case 'hotkeys':
-            return ['hotkeys', 'Press Enter to send, Shift+Enter for a new line or Escape to close a dialog.'];
+            return [
+                'hotkeys',
+                'Use Shift+Enter for a new line or Escape to stop a reply. See Settings → Chat → Keyboard shortcuts.',
+            ];
         case '4':
         case 'macros':
         case 'macro':
@@ -208,8 +211,7 @@ export function dialogCommands(host: CommandHost, stopGeneration: () => Promise<
             aliases: ['prompt'],
             namedArgumentList: [],
             async callback(args, value) {
-                const enter = host.solo.power.send_on_enter ?? 0;
-                const submitOnEnter = enter === 1 || (enter === 0 && !isMobile());
+                const submitOnEnter = shouldSendOnEnter(host.solo.power.send_on_enter);
                 const answer = await ask(signal, { kind: 'input', args, text: sanitize(String(value)), submitOnEnter });
                 signal.throwIfAborted();
                 const name = answer === undefined ? 'onCancel' : 'onSuccess';

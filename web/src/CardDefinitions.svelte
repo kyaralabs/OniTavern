@@ -16,6 +16,7 @@
         <label>
             Example dialogue
             <textarea
+                data-markdown
                 class={area}
                 rows="5"
                 placeholder="Start each example with &lt;START&gt; on its own line."

@@ -174,6 +174,8 @@ const usage = z.nullable(
     z.object({ used: z.number(), remaining: z.number(), percentUsed: z.number(), resetAt: z.number() }),
 );
 const noContent = z.object({ status: z.literal(204), body: z.undefined() });
+const account = z.object({ handle: z.string(), name: z.string() });
+const loginChoice = z.extend(account, { avatar: z.string(), password: z.boolean() });
 
 // Each provider supplies different metadata. A missing or malformed hint must
 // not hide the rest of the model list or change a saved model selection.
@@ -240,7 +242,12 @@ export const responses = {
         body: z.object({ token: z.union([z.literal('disabled'), z.string().check(z.regex(/^[a-f0-9]{64}$/))]) }),
     }),
     'GET /version': z.object({ status: z.literal(200), body: version }),
-    'GET /api/users/me': z.object({ status: z.literal(200), body: z.object({ handle: z.string() }) }),
+    'GET /api/users/me': z.object({ status: z.literal(200), body: account }),
+    'POST /api/users/list': z.union([z.object({ status: z.literal(200), body: z.array(loginChoice) }), noContent]),
+    'POST /api/users/login': z.object({ status: z.literal(200), body: z.object({ handle: z.string() }) }),
+    'POST /api/users/logout': noContent,
+    'POST /api/users/recover-step1': noContent,
+    'POST /api/users/recover-step2': noContent,
     'POST /api/ping': noContent,
     'POST /api/settings/get': z.object({ status: z.literal(200), body: settingsResponse }),
     'POST /api/settings/save': resultOk,

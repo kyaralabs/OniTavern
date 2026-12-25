@@ -343,6 +343,7 @@
                         {/if}
                         <label>
                             Description<textarea
+                                data-markdown
                                 class={area}
                                 rows="4"
                                 bind:value={draft.description}
@@ -351,6 +352,7 @@
                         </label>
                         <label>
                             First message<textarea
+                                data-markdown
                                 class={area}
                                 rows="4"
                                 bind:value={draft.first_mes}
@@ -380,6 +382,7 @@
                                     </button>
                                 </div>
                                 <textarea
+                                    data-markdown
                                     class={area}
                                     id={'greeting-' + index}
                                     rows="3"

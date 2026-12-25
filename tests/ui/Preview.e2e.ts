@@ -234,13 +234,20 @@ test('manual and automatic login return to the requested interface and extend th
     const server = await startServer({ dataRoot, env: { SILLYTAVERN_ENABLEUSERACCOUNTS: 'true' } });
     try {
         await page.goto(server.url + '/next?noauto=true&x=a%2Bb&x=c#about');
-        await page.locator('#userList .userSelect').click();
+        await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
+        await page.getByRole('button', { name: /default-user/ }).click();
+        await expect(page.getByLabel('Persona name')).toHaveValue('User');
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(page.getByRole('dialog')).toBeVisible();
         const version = await (await page.request.get(server.url + '/version')).json();
         await expect(page.getByRole('dialog')).toContainText(version.pkgVersion);
         await expect(page).toHaveURL(server.url + '/next?x=a%2Bb&x=c#about');
 
-        await page.context().clearCookies();
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        page.once('dialog', (dialog) => dialog.accept());
+        await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
+        await expect(page).toHaveURL(server.url + '/next/login?x=a%2Bb&x=c&noauto=true');
         await page.route('https://openrouter.ai/**', (route) => route.abort());
         const query = 'code=a%2Bb&state=one?two';
         const callback = server.url + '/next/callback/openrouter?' + query;

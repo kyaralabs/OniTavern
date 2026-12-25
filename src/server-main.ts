@@ -214,7 +214,9 @@ app.get('/callback/:source?', (c) => callback(c, '/', c.get('source')));
 app.get('/next/callback/openrouter', (c) => callback(c, '/next', 'openrouter'));
 
 // Host login page
-app.on('GET', ['/login', '/next/login'], loginPageMiddleware, (c) => assets.login(c));
+app.on('GET', ['/login', '/next/login'], loginPageMiddleware, (c) =>
+    c.req.path === '/next/login' ? preview.index(c) : assets.login(c),
+);
 
 // Keep unversioned static URLs available, including the bundled libraries.
 app.get('/index.html', (c) => assets.index(c));

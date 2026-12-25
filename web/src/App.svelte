@@ -14,12 +14,13 @@
     import Plug from '@lucide/svelte/icons/plug';
     import { Dialog, DropdownMenu } from 'bits-ui';
     import { getAbortSignal, onMount, tick } from 'svelte';
-    import { MediaQuery } from 'svelte/reactivity';
+    import { MediaQuery, SvelteURL } from 'svelte/reactivity';
     import { Toaster, toast } from 'svelte-sonner';
     import { api } from './api.ts';
     import type { CommandShell } from './command-host.ts';
     import { openEvents, triggered } from './quick-events.ts';
-    import { Connection } from './connection.svelte.ts';
+    import type { Connection } from './connection.svelte.ts';
+    import { markdownShortcut } from './chat-shortcuts.ts';
     import { cardNames, editedCards, type Character } from './characters.ts';
     import Drawer from './Drawer.svelte';
     import type { OpenBook } from './lore-files.ts';
@@ -39,7 +40,9 @@
     import { string } from './fields.ts';
     import { backgroundImage, backgroundSettings } from './backgrounds.ts';
 
-    const connection = new Connection();
+    let { connection, startPanel }: { connection: Connection; startPanel: '#connections' | '#characters' | '' } =
+        $props();
+    let guiding = $state(false);
     const power = $derived(connection.settings?.power_user);
     const skipCSS = new URLSearchParams(location.search).has('no-css');
     const customCSS = $derived(skipCSS || power?.custom_css_enabled === false ? '' : string(power?.custom_css));
@@ -175,6 +178,7 @@
         panel =
             sections.find(([id]) => id === hash)?.[0] ??
             (hash === '#about' || hash === '#drawers' || (hash === '#search' && query) ? hash : '');
+        if (previous === '#connections' && panel !== previous) guiding = false;
         // Escape can dismiss the popover before Back removes inert from its opener.
         if (previous && !panel) {
             void tick().then(() => {
@@ -252,16 +256,49 @@
         else if (!panel) setPanel('#connections');
     }
 
+    function finishSetup() {
+        // The user can leave AI before the save finishes.
+        if (guiding) setPanel('#characters');
+    }
+
+    function unsaved() {
+        return busy || cssDraft || books?.dirty() || connection.dirty || connection.pending || hasUnsavedChats();
+    }
+
+    async function signOut() {
+        if (unsaved() || connection.generating || currentChat?.hasDraft) {
+            toast.error('Finish saving and send or clear your draft before signing out.');
+            return;
+        }
+        if (!confirm('Sign out of this account?')) return;
+        busy = true;
+        try {
+            await api('POST /api/users/logout', {});
+            const url = new SvelteURL(location.href);
+            url.pathname = '/next/login';
+            url.searchParams.set('noauto', 'true');
+            url.hash = '';
+            busy = false;
+            location.replace(url);
+        } catch {
+            busy = false;
+            toast.error('Could not sign out. Reload to check your session.');
+        }
+    }
+
     function beforeUnload(event: BeforeUnloadEvent) {
-        if (busy || cssDraft || books?.dirty() || connection.dirty || connection.pending || hasUnsavedChats())
-            event.preventDefault();
+        if (unsaved()) event.preventDefault();
     }
 
     onMount(() => {
         readLocation();
+        if (startPanel && !panel && !target) {
+            guiding = startPanel === '#connections';
+            setPanel(startPanel);
+        }
         // On the welcome screen there is no chat writer yet. Run global startup
         // scripts against a temporary session, before opening a saved chat.
-        startup = connection.loading?.then(async () => {
+        startup = Promise.resolve(connection.loading).then(async () => {
             if (target) return;
             started = true;
             if (!triggered(connection, 'executeOnStartup').length) return;
@@ -284,6 +321,12 @@
         });
     });
 </script>
+
+<svelte:document
+    onkeydown={(event) => {
+        if (power?.enable_md_hotkeys) markdownShortcut(event);
+    }}
+/>
 
 <svelte:window
     bind:innerWidth={viewport}
@@ -345,7 +388,7 @@
         {#await import('./ConnectionForm.svelte')}
             <p role="status" class="text-soft">Loading connection…</p>
         {:then form}
-            <form.default {connection} {handoff} avatar={target?.avatar} />
+            <form.default {connection} {handoff} avatar={target?.avatar} next={guiding ? finishSetup : undefined} />
         {:catch}
             <p role="alert">Could not open AI. Reload the page and try again.</p>
         {/await}
@@ -393,6 +436,9 @@
                 </span>
             </span>
         </button>
+        {#if connection.accountsEnabled}
+            <button class="chat-option mb-3" onclick={signOut}>Sign out</button>
+        {/if}
         <p class="text-soft">Other settings are available in the current interface.</p>
         {@render currentInterface()}
         <button class="chat-option text-sm text-soft" onclick={() => setPanel('#about')}>

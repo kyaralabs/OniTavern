@@ -67,6 +67,10 @@
     const name = $derived(row?.name || (row?.is_user ? 'You' : 'System'));
     let actions = $state<MessageActions>();
 
+    export function edit() {
+        actions?.edit();
+    }
+
     // Click-to-edit is an optional shortcut for the Edit button. Leave embedded
     // links, disclosure controls and text selection to the browser.
     function clickToEdit(body: HTMLDivElement) {

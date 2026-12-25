@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
+import { recoveryCodes } from './util/fixtures.ts';
 import { usePair } from './util/pair.ts';
 
 /** Arguments that make the server one that other machines may reach, but listening on this one only. */
@@ -112,7 +113,7 @@ describe('accounts', () => {
     test('a forgotten password', async () => {
         const visitor = await servers.open();
         await visitor.same({ path: '/api/users/recover-step1', json: { handle: 'nobody' } }, 404);
-        await visitor.same({ path: '/api/users/recover-step1', json: { handle: 'ann' } }, 204);
+        const codes = await recoveryCodes(servers.pair, visitor, 'ann');
         await visitor.same(
             {
                 path: '/api/users/recover-step2',
@@ -120,11 +121,13 @@ describe('accounts', () => {
             },
             403,
         );
-        // Each server printed a code of its own.
-        await visitor.same((side) => {
-            const code = /recovery code is: (\d+)/.exec(side.server.readOutput())?.[1];
-            return { path: '/api/users/recover-step2', json: { handle: 'ann', code, newPassword: 'new' } };
-        }, 204);
+        await visitor.same(
+            ({ name }) => ({
+                path: '/api/users/recover-step2',
+                json: { handle: 'ann', code: codes[name], newPassword: 'new' },
+            }),
+            204,
+        );
         await visitor.same({ path: '/api/users/login', json: { handle: 'ann', password: 'new' } }, 200);
     });
 
