@@ -4,73 +4,121 @@
 
 # OniTavern
 
-A streamlined, modernised, API-first fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a cleaner UI and less legacy, built to be easy to host.
+OniTavern is a self-hosted web app for chatting with AI characters. It’s a fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a rebuilt interface for desktop and phone.
 
-> [!NOTE]
-> OniTavern is a work in progress for now. It works today, but expect changes: more legacy features will be removed over time. It is based on SillyTavern 1.19.1 with selected fixes, data formats and provider updates through 1.20.1. Check the incompatibilities below before you switch from SillyTavern.
->
-> The Svelte interface at `/` (usually <http://localhost:8000/>) replaces the old interface. Existing bookmarks to `/old` and `/next` redirect here. Your files stay in place. Check the [features without a screen](.github/INCOMPATIBILITIES.md#browser-interface) before updating.
+## Why choose OniTavern?
 
-## Requirements
+**Choose OniTavern** if you use Chat Completion and want the everyday controls together. Open **AI** beside your chat to switch models, pick a writing preset or change the reply length. On a phone, open **AI** from the chat menu. The launcher installs packages and builds the interface on first start, then skips both steps on unchanged restarts.
 
-- [Node.js](https://nodejs.org/) 26.13.0 or newer, which includes npm. Bun and Deno are not supported.
-- [Git](https://git-scm.com/), optional, to update with `git pull` (see `Update-Instructions.txt`).
+**Choose SillyTavern** if you rely on third-party extensions, server plugins, Text Completion, image generation, voice, expressions, translations or Android hosting.
 
-Run `./start.sh` on Linux or macOS, or `Start.bat` on Windows. From a source checkout, the launcher installs the build tools and builds the interface on first start and when it changes. If you use `npm start` directly, run `npm ci` and `npm run build:web` first. The release ZIP and Docker image include the built interface.
+[Quick start](#quick-start) · [Coming from SillyTavern](#coming-from-sillytavern)
 
-With Docker you can skip installing Node.js and Git. Run `docker compose up` in the `docker` folder.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/chat.webp" width="78%" alt="OniTavern on desktop with the character list beside a chat with Seraphina.">
+  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/ai-phone.webp" width="20%" alt="AI settings on a phone showing the connection, writing preset, reply limit, creativity and streaming.">
+</p>
 
-Hosting on Android, including through Termux, is not supported. Run OniTavern on a computer or server, and reach it from your phone's browser.
+<details>
+<summary>Compare the same chat and character list in SillyTavern 1.19.1</summary>
 
-## Incompatibilities with SillyTavern
+![SillyTavern with the same Seraphina greeting, draft and background. The character list is on the right.](https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/sillytavern-1.19.1.webp)
 
-- SillyTavern extensions and server plugins no longer load, and the extension installer is gone (see below). So are the options that needed them: the WebLLM sources, Fandom, MediaWiki and Office document import, and the video conversion of backgrounds.
-- AI Horde, NovelAI, KoboldAI Classic and the SillyTavern Extras API are no longer supported. Saved settings that use them switch to a supported API when they load.
-- The disabled CometAPI chat source is gone. Old connections stay offline until you choose another source. Saved keys and models are kept.
-- The old interface is gone. Account administration, settings snapshots, image generation, voice, expressions, captions, gallery, automatic replies, Data Bank and vector management, the full Quick Reply editor, per-message prompt inspection, command help and autocomplete have no screen for now. The interface is English only. Saved chats, files and settings remain available to the features that use them.
-- Import standalone lorebooks from files. Renaming a character leaves its file and chat folder alone. Crop portraits before importing them. Use the standard sliders and open images directly instead of Mad Lab and hover zoom.
-- Text Completion is gone; OniTavern only uses Chat Completion. Saved Text Completion settings, keys and connection profiles switch to the Chat Completion source that reaches the same server, usually the Custom (OpenAI-compatible) source. Text Completion presets, samplers, CFG and banned tokens are no longer used.
-- The browser estimates token counts. Server tokenizers, Token Padding and Chat Completion logit bias are gone.
-- Most requests are limited to 8 MiB. Larger saves, imports and attachments have their own limits. Only upload endpoints accept multipart files.
-- The context template, instruct template and system prompt of the Advanced Formatting panel are gone, with their slash commands. Their macros, such as `{{systemPrompt}}` and `{{chatStart}}`, now return an empty string, also in Chat Completion prompts.
-- All cards, presets and scripts use the same macro engine. Check nested macros, escaped braces and the order of variable updates in older scripts.
-- The built-in Chat Translation extension and `/translate` are gone. Old chats keep showing their saved translations.
-- Data Maid (Clean-Up) and lifetime statistics are gone for now. Existing files stay in place. Message timers and token estimates still work.
-- The Asset Marketplace is gone. Import characters from a file or a link. Installed cards and media remain available.
-- MovingUI and saved panel layouts are gone. Use the sidebar or phone menu.
-- The interface loads saved themes and custom CSS. Some selectors have changed. Open `/?no-css#settings` to edit styles without applying them.
-- The Data Bank's YouTube source and `/yt-script` are gone. Paste a transcript into Notepad or attach a file. Existing attachments stay available.
-- The deprecated `/qrset` slash command is gone.
-- Settings saved by SillyTavern before 1.9 are no longer upgraded.
-- Reverse proxies must forward the HTML pages and `/_app/*` to the server for browser caching across updates.
-- The Docker Compose service and container are named `onitavern`, and the image is built from this repository.
-- The global `sillytavern` command is gone. Use the launcher from a clone or run with Docker.
-- Node.js 26.13.0 or newer is required, and the Bun and Deno start scripts are gone.
-- The Electron desktop wrapper is gone.
-- Hosting on Android, including through Termux, is not supported.
-- Standalone web search, speech recognition and several unused utility endpoints are gone. Save your SerpApi, Serper and Tavily keys before upgrading. Chat providers still offer their own web search.
-- The CORS proxy, the Edge and Google Translate TTS providers and the redirects from SillyTavern's pre-`/api` endpoint addresses are gone.
-- OniTavern no longer runs machine learning models itself: the local models of Character Expressions, Image Captioning and Vector Storage are gone, and so are the System, Kokoro and SpeechT5 voices of text to speech. Saved Vector Storage connections can still use an API or a model server you run.
-- `UpdateAndStart.bat`, `UpdateForkAndStart.bat` and `Remote-Link.cmd` are gone; update with `git pull`, and set up your own tunnel or reverse proxy for remote access.
+</details>
 
-See [the full list](.github/INCOMPATIBILITIES.md) for every removed slash command, macro, endpoint and setting, and what to use instead.
+|                    | SillyTavern 1.19.1                                                | OniTavern                                                                         |
+| ------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Navigation         | Separate panels for connections, response settings and formatting | Chats, Characters, AI, Lorebooks and Settings                                     |
+| Local models       | Can run models for captions, expressions and embeddings           | Runs no models itself. Connect **Custom** to an OpenAI-compatible server you run. |
+| Customization      | Extensions, server plugins and movable panels                     | Built-in Quick Replies, regex scripts, themes and custom CSS                      |
+| Installed packages | 667                                                               | 514, including build tools                                                        |
+| Median restart     | 1.50 s                                                            | 0.39 s                                                                            |
 
-## Extensions and server plugins
+We compared both launchers on one Linux machine with Node.js 26.15.1 and npm 11.21.3, using [OniTavern at 79b8e03](https://github.com/kyaralabs/OniTavern/commit/79b8e035af7829eca67ec58f4006a928434e9020). We counted installed packages and timed nine warm starts per app with the same sample data and offline npm cache, from launch until the server began listening.
 
-OniTavern does not support SillyTavern extensions or server plugins, and does not load them. It has no extension installer, and ignores the `plugins` folder and the extension folders of SillyTavern. Chat still uses saved Vector Storage settings.
+OniTavern is a work in progress. The interface is English only.
 
-## SillyTavern resources
+- **Available today** — Import and edit character cards, chat with groups, switch personas, link lorebooks, branch chats and restore backups.
+- **No screen yet** — Account administration, settings snapshots, image generation, voice, expressions, captions, gallery, translations, Data Bank and vector management, the full Quick Reply editor, per-message prompt inspection and command help or autocomplete.
+- **Automation** — Auto-continue, auto-swipe and automatic group replies are inactive. Quick Reply triggers still run. Saved vector retrieval settings work with supported embedding providers.
 
-Most of SillyTavern's documentation still applies to OniTavern. Its support channels are for SillyTavern itself.
+## Coming from SillyTavern
 
-- GitHub: <https://github.com/SillyTavern/SillyTavern>
-- Docs: <https://docs.sillytavern.app/>
-- Discord: <https://discord.gg/sillytavern>
-- Reddit: <https://reddit.com/r/SillyTavernAI>
+**Stop SillyTavern and use a copy of its `data` folder.** Your characters, chats, lorebooks, Chat Completion presets, Quick Replies and regex scripts carry over. Back up keys for retired services such as SerpApi, Serper and Tavily. Startup removes them.
 
-## License and credits
+- **AI** — Some connections migrate automatically. AI Horde, NovelAI, KoboldAI Classic, Extras and CometAPI are gone. Token counts are estimates. Old formatting templates, Text Completion presets, token padding and logit bias no longer apply.
+- **Scripts and settings** — Most slash commands and macros keep their names. Check older scripts and custom CSS for changed commands, macro expansion and selectors. Settings from before 1.9 no longer migrate.
+- **Interface** — Saved panel layouts, hover zoom, Mad Lab sliders and the portrait cropper are gone. Crop pictures before uploading. Import standalone lorebooks from files. Renaming a character leaves its filename and chat folder alone.
+- **Tools** — The marketplace, clean-up tool, lifetime statistics, standalone web search, speech recognition, YouTube transcripts, wiki and Office imports and background video conversion are gone.
+- **Hosting** — The desktop wrapper, global command, update and tunnel scripts, CORS proxy and old API redirects are gone. Most requests have an 8 MiB limit. Forward pages, callbacks and `/_app/ui/*` through reverse proxies.
 
-AGPL-3.0, the same as SillyTavern. See [LICENSE](LICENSE).
+See [all incompatibilities and alternatives](.github/INCOMPATIBILITIES.md).
+
+## Quick start
+
+Get the source with [Git](https://git-scm.com/) and choose one way to start.
+
+```sh
+git clone --depth 1 https://github.com/kyaralabs/OniTavern.git
+cd OniTavern
+```
+
+### Launcher
+
+Install [Node.js](https://nodejs.org/) 26.13.0 or newer with npm. Bun and Deno are unsupported.
+
+- **Linux or macOS** — Run `./start.sh`.
+- **Windows** — Double-click `Start.bat`.
+
+### Docker Compose
+
+Compose builds the image locally and starts the `onitavern` service. You can skip installing Node.js.
+
+```sh
+cd docker
+docker compose up --build -d
+```
+
+If you get a **403**, stay in the `docker` folder. Check `docker compose logs` for your blocked IP. Add it to the `whitelist` in `config/config.yaml`, then run `docker compose restart`.
+
+### From source without the launcher
+
+With the same Node.js version, run these commands from the project root.
+
+```sh
+npm ci
+npm run build:web
+npm start
+```
+
+### Start a chat
+
+Open <http://127.0.0.1:8000/>. Enter a persona name and choose **Set up AI**. Pick a provider, add any required key and choose a model if listed. Select **Save and continue**. If prompted to fetch models, use **Check connection**, choose a model and save again. Pick a character to start chatting.
+
+## Data and updates
+
+Your files live in `data/default-user/` and server settings in `config.yaml`. With Compose, use `docker/data/` and `docker/config/config.yaml`.
+
+Stop the server, back up the data folder and configuration, run `git pull` and repeat your startup steps.
+
+## Use a phone
+
+Hosting on Android, including through Termux, is not supported.
+
+On the same Wi-Fi, add the phone’s local IP under `whitelist` in the server configuration. Set `listen: true` unless you use Compose. Restart and open the computer’s address on your phone, for example `http://192.168.1.20:8000/`.
+
+## Help and contributing
+
+Use [this repository’s issues](https://github.com/kyaralabs/OniTavern/issues) for help, bugs and suggestions. Most [SillyTavern documentation](https://docs.sillytavern.app/) still applies. Its support channels are for SillyTavern.
+
+For contributions, see the [project guidelines](https://github.com/kyaralabs/OniTavern/blob/release/AGENTS.md) and [test guide](https://github.com/kyaralabs/OniTavern/blob/release/tests/README.md).
+
+## Credits and license
+
+OniTavern is built on [SillyTavern](https://github.com/SillyTavern/SillyTavern) and licensed under [AGPL-3.0](LICENSE).
+
+<details>
+<summary>Contributors and acknowledgments</summary>
 
 - [SillyTavern](https://github.com/SillyTavern/SillyTavern) by [its contributors](https://github.com/SillyTavern/SillyTavern/graphs/contributors): AGPL-3.0 License
 - [TavernAI](https://github.com/TavernAI/TavernAI-v1) 1.2.8 by Humi: MIT License
@@ -80,5 +128,7 @@ AGPL-3.0, the same as SillyTavern. See [LICENSE](LICENSE).
 - Icon theme by Font Awesome <https://fontawesome.com> (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
 - Default content by @OtisAlejandro (Seraphina character and lorebook) and @kallmeflocc (10K Discord Users Celebratory Background)
 - Docker guide by [@mrguymiah](https://github.com/mrguymiah) and [@Bronya-Rand](https://github.com/Bronya-Rand)
+
+</details>
 
 Kohaku, the mascot, and the rest of the project's art and 3D models live in [onitavern-assets](https://github.com/kyaralabs/onitavern-assets).
