@@ -595,6 +595,13 @@ export function excludeKeysByYaml(obj: Record<string, unknown>, text: string) {
     }
 }
 
+/** Append an API route to a provider's base path without treating path characters as query parameters. */
+export function appendUrlPath(base: string, route: `/${string}`): URL {
+    const url = new URL(base);
+    url.pathname = url.pathname.replace(/\/+$/, '') + route;
+    return url;
+}
+
 /** Removes trailing slash and /v1 from a string. */
 export function trimV1(str: string): string {
     return String(str ?? '')

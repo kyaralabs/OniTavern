@@ -6,11 +6,10 @@ import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import fetch from 'node-fetch';
 import sanitize from 'sanitize-filename';
 import { sync as writeFileAtomicSync } from 'write-file-atomic';
-import urlJoin from 'url-join';
 import _ from 'lodash';
 import mime from 'mime-types';
 
-import { getBasicAuthHeader, tryParse } from '../util.ts';
+import { appendUrlPath, getBasicAuthHeader, tryParse } from '../util.ts';
 import { nanoGptUrl } from './backends/chat-urls.ts';
 import { readSecret, SECRET_KEYS } from './secrets.ts';
 import { type Context, createRouter, getUser, send, sendStatus } from '../routing.ts';
@@ -203,7 +202,7 @@ type ComfyInfo = {
 };
 
 async function comfyInfo(body: { url: string }) {
-    const result = await fetch(new URL(urlJoin(body.url, '/object_info')));
+    const result = await fetch(appendUrlPath(body.url, '/object_info'));
     if (!result.ok) {
         throw new Error('ComfyUI returned an error.');
     }
@@ -211,7 +210,7 @@ async function comfyInfo(body: { url: string }) {
 }
 
 images.post('/comfy/ping', async (c) => {
-    const result = await fetch(new URL(urlJoin(getBody<'POST /api/sd/comfy/ping'>(c).url, '/system_stats')));
+    const result = await fetch(appendUrlPath(getBody<'POST /api/sd/comfy/ping'>(c).url, '/system_stats'));
     if (!result.ok) {
         throw new Error('ComfyUI returned an error.');
     }
@@ -300,12 +299,12 @@ images.post('/comfy/generate', async (c) => {
     try {
         const body = getBody<'POST /api/sd/comfy/generate'>(c);
         let item: ComfyJob | undefined;
-        const url = new URL(urlJoin(body.url, '/prompt'));
+        const url = appendUrlPath(body.url, '/prompt');
 
         const { signal } = c.env.incoming;
         signal.addEventListener('abort', () => {
             if (!item) {
-                const interruptUrl = new URL(urlJoin(body.url, '/interrupt'));
+                const interruptUrl = appendUrlPath(body.url, '/interrupt');
                 fetch(interruptUrl, {
                     method: 'POST',
                     headers: { Authorization: getBasicAuthHeader(body.auth) },
@@ -324,7 +323,7 @@ images.post('/comfy/generate', async (c) => {
 
         const data = (await promptResult.json()) as { prompt_id: string };
         const id = data.prompt_id;
-        const historyUrl = new URL(urlJoin(body.url, `/history/${id}`));
+        const historyUrl = appendUrlPath(body.url, `/history/${id}`);
         while (true) {
             const result = await fetch(historyUrl, { signal });
             if (!result.ok) {
@@ -359,12 +358,10 @@ images.post('/comfy/generate', async (c) => {
         if (!imgInfo) {
             throw new Error('ComfyUI did not return any recognizable outputs.');
         }
-        const imgUrl = new URL(urlJoin(body.url, '/view'));
-        imgUrl.search = new URLSearchParams({
-            filename: imgInfo.filename,
-            subfolder: imgInfo.subfolder,
-            type: imgInfo.type,
-        }).toString();
+        const imgUrl = appendUrlPath(body.url, '/view');
+        imgUrl.searchParams.set('filename', imgInfo.filename);
+        imgUrl.searchParams.set('subfolder', imgInfo.subfolder);
+        imgUrl.searchParams.set('type', imgInfo.type);
         const imgResponse = await fetch(imgUrl);
         if (!imgResponse.ok) {
             throw new Error('ComfyUI returned an error.');

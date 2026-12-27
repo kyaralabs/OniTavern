@@ -151,7 +151,11 @@ Data Maid is removed for now. **User Settings → Miscellaneous → Clean-Up** a
 
 The body of a request is read after the checks of basic authentication, of the two whitelists and of the CSRF token, where SillyTavern read it first. A request that these checks refuse is answered with their 401 or 403 also when its body cannot be read or is too large, where SillyTavern answered 400, 413 or 415.
 
+The server can now recognize a form even when its `Content-Type` ends with a malformed parameter. A Latin-1 form in that case gets 415 where the old parser skipped the body. Send URL-encoded forms as UTF-8 with `Content-Type: application/x-www-form-urlencoded`.
+
 Regular API responses under `/api/` omit the `ETag` header. A request with `If-None-Match` can therefore get the whole response where SillyTavern answered 304. Pages, the browser bundle, static files, user files, downloads and thumbnails keep their validators.
+
+For pages and the browser bundle, a matching `If-None-Match` now returns 304 even if the request also sends `Cache-Control: no-cache` or an older `If-Modified-Since`. Omit the conditional headers to request the full response.
 
 An address with a doubled slash after the name of a provider, such as `/api/speech/elevenlabs//voices`, answers 404. SillyTavern answered it as the address with one slash.
 

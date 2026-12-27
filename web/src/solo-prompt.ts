@@ -1,6 +1,7 @@
 import { createChatCompletionTypes } from '#shared/chat-completion-messages.ts';
 import { getChatCompletionModel } from '#shared/chat-completion-models.ts';
 import { CompletionPrompts } from '#shared/chat-completion-prompts.ts';
+import type { RequestInputs } from '#shared/chat-completion-request.ts';
 import { createRawPrompt, prepareGeneration } from '#shared/generation.ts';
 import {
     createGenerationParameters,
@@ -28,6 +29,7 @@ import { tokenCounter } from './token-counter.ts';
 import type { Uploads } from './upload.ts';
 
 const noop = () => {};
+const createPromptParts = (): RequestInputs['promptParts'] => new WeakMap();
 const off = () => false;
 function onError(error: unknown): never {
     throw error;
@@ -214,7 +216,7 @@ export async function prepareTurn(
         promptChat.push(media.normalize(user, promptChat.length));
     }
 
-    const promptParts = new WeakMap<object, { tokens: number; optional: boolean }>();
+    const promptParts = createPromptParts();
     const messageTypes = createChatCompletionTypes({
         settings,
         defaultImageQuality: default_settings.inline_image_quality,
@@ -400,7 +402,14 @@ export async function buildRawTurn(solo: Solo, options: RawGeneration) {
     const parts = createRawPrompt(options.prompt, options.system, options.prefill);
     const stops = stoppingStrings(solo.power, options.stop);
     const parameters = await requestParameters(solo, chatNames(solo), '', type, parts, stops);
-    return { type, parameters, counter: tokenCounter(solo.settings), promptParts: new WeakMap(), stops, bias: '' };
+    return {
+        type,
+        parameters,
+        counter: tokenCounter(solo.settings),
+        promptParts: createPromptParts(),
+        stops,
+        bias: '',
+    };
 }
 
 // Test a provider with the same model, proxy and per-provider overrides as a real turn,
@@ -414,7 +423,7 @@ export async function buildTestTurn(completion: ReturnType<typeof completionSett
         'edit',
     );
     const parameters = await requestParameters(completion, names, '', 'quiet', [{ role: 'user', content: 'Hi' }]);
-    return { type: 'quiet', parameters, counter, promptParts: new WeakMap() };
+    return { type: 'quiet', parameters, counter, promptParts: createPromptParts() };
 }
 
 function requestParameters(

@@ -677,6 +677,14 @@ describe('the default config, on the golden data', () => {
             await expectStored(visitor, post('a=1&a=2&b[0]=x&b[2]=y'), { a: ['1', '2'], b: ['x', 'y'] });
             await expectStored(visitor, post('%'), { '%': '' });
             await expectStored(visitor, post('a=%E0%A4%A'), { a: '%E0%A4%A' });
+            await visitor.same(
+                {
+                    path: refuse,
+                    body: 'a=%E9',
+                    headers: { 'content-type': 'application/x-www-form-urlencoded; charset=iso-8859-1' },
+                },
+                415,
+            );
 
             const form = new FormData();
             form.set('a', '1');
