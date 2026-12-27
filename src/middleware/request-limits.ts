@@ -1,5 +1,7 @@
+import { MIMEType } from 'node:util';
 import bodyParser from 'body-parser';
 import type { Next } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 
 import { type Context, type Middleware, nodeMiddleware } from '../routing.ts';
 
@@ -77,14 +79,23 @@ async function parse(c: Context, next: Next, format: 'json' | 'urlencoded') {
 
 export const jsonParser: Middleware = async (c, next) => {
     const { incoming } = c.env;
+    // Keep an empty object for requests the parsers skip.
+    incoming.body ??= {};
     const { headers } = incoming;
-    const type = headers['content-type']?.split(';', 1)[0].trim().toLowerCase();
-    // Unknown media types still produce an empty body. Count their bytes without storing them.
-    if (
-        type !== 'application/json' &&
-        type !== 'application/x-www-form-urlencoded' &&
-        !type?.startsWith('multipart/')
-    ) {
+    const contentType = headers['content-type'] ?? '';
+    const type = contentType.split(';', 1)[0].trim().toLowerCase();
+    if (type === 'application/json' || type === 'application/x-www-form-urlencoded') {
+        // body-parser 2 also accepts Brotli, Zstandard and Latin-1 forms. Keep the existing request formats.
+        if (headers['content-length'] || headers['transfer-encoding']) {
+            const encoding = headers['content-encoding']?.toLowerCase();
+            if (encoding && !['identity', 'gzip', 'deflate'].includes(encoding)) throw new HTTPException(415);
+            if (type === 'application/x-www-form-urlencoded') {
+                const charset = new MIMEType(contentType).params.get('charset');
+                if (charset && charset.toLowerCase() !== 'utf-8') throw new HTTPException(415);
+            }
+        }
+    } else if (!type.startsWith('multipart/')) {
+        // Unknown media types still produce an empty body. Count their bytes without storing them.
         const { body } = requestLimits(c);
         const limit = body * MiB;
         let size = Number(headers['content-length'] ?? 0);

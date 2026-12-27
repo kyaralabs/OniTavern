@@ -1,5 +1,4 @@
 import fetch from 'node-fetch';
-import urlJoin from 'url-join';
 import { orderedEmbeddings } from './embeddings.ts';
 import type { UserDirectoryList } from '../users.ts';
 import { setAdditionalHeadersByType } from '../additional-headers.ts';
@@ -13,7 +12,8 @@ export async function getLocalBatchVector(
     directories: UserDirectoryList,
     provider: LocalProvider,
 ): Promise<number[][]> {
-    const url = new URL(urlJoin(trimV1(apiUrl), '/v1/embeddings'));
+    const url = new URL(apiUrl);
+    url.pathname = trimV1(url.pathname) + '/v1/embeddings';
 
     const headers = {};
     const isVllm = provider.type === 'vllm';

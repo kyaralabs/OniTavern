@@ -4,11 +4,11 @@ import path from 'node:path';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
 import contentDisposition from 'content-disposition';
-import encodeUrl from 'encodeurl';
+import { encodeUrl } from 'encodeurl';
 import escapeHtml from 'escape-html';
 import etag from 'etag';
 import finalhandler from 'finalhandler';
-import fresh from 'fresh';
+import { fresh } from 'fresh';
 import { Hono, type Context as HonoContext, type MiddlewareHandler } from 'hono';
 import type { StatusCode } from 'hono/utils/http-status';
 import { HTTPException } from 'hono/http-exception';
@@ -16,7 +16,7 @@ import Negotiator from 'negotiator';
 import parseUrl from 'parseurl';
 import qs from 'qs';
 import sendStream from 'send';
-import vary from 'vary';
+import { vary } from 'vary';
 
 import type { Session } from './session.ts';
 import type { User, UserDirectoryList } from './users.ts';
@@ -87,10 +87,9 @@ export function mount(app: Router, prefix: string, router: Router) {
     const methods = new Map<string, Set<string>>();
     for (const { method, path } of router.routes) {
         if (method === 'ALL') continue;
-        const allowed = methods.get(path) ?? new Set<string>();
+        const allowed = methods.getOrInsertComputed(path, () => new Set<string>());
         allowed.add(method);
         if (method === 'GET') allowed.add('HEAD');
-        methods.set(path, allowed);
     }
     for (const [path, allowed] of methods) {
         const allow = [...allowed].join(',');
@@ -239,7 +238,7 @@ export function page(c: Context, body: string | Buffer, type: string, status = 2
     const { incoming, outgoing } = c.env;
     outgoing.setHeader('ETag', tag);
     const read = incoming.method === 'GET' || incoming.method === 'HEAD';
-    if (read && status === 200 && fresh(incoming.headers, { etag: tag })) {
+    if (read && status === 200 && fresh(incoming.headers, outgoing)) {
         status = 304;
     }
     outgoing.statusCode = status;

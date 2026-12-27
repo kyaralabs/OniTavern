@@ -13,6 +13,7 @@ import {
     urlHostnameToIPv6,
     toBoolean,
     stringToBool,
+    appendUrlPath,
     trimV1,
     trimTrailingSlash,
     mutateJsonString,
@@ -260,6 +261,11 @@ describe('stringToBool', () => {
     test('should pass through null', () => {
         expect(stringToBool(null)).toBe(null);
     });
+});
+
+test('provider routes preserve the base path and query even with an ampersand in the path', () => {
+    const url = appendUrlPath('https://api.example/a&b//v1/?tenant=one', '/models');
+    expect(url.href).toBe('https://api.example/a&b//v1/models?tenant=one');
 });
 
 describe('trimV1', () => {

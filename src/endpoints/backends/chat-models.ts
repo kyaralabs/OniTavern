@@ -1,5 +1,4 @@
 import fetch from 'node-fetch';
-import urlJoin from 'url-join';
 
 import {
     AIMLAPI_HEADERS,
@@ -10,7 +9,7 @@ import {
 } from '../../constants.ts';
 import { getBody } from '../../request-body.ts';
 import { type Context, createRouter, getUser, send, sendJson, sendStatus } from '../../routing.ts';
-import { color, getConfigValue, trimTrailingSlash } from '../../util.ts';
+import { appendUrlPath, color, getConfigValue, trimTrailingSlash } from '../../util.ts';
 import { readSecret, SECRET_KEYS } from '../secrets.ts';
 import { fetchGoogleModels, GoogleModelsHttpError } from './google-models.ts';
 import * as API from './chat-urls.ts';
@@ -335,7 +334,7 @@ export async function checkStatus(c: Context) {
             return send(c, { error: true }, 400);
         }
 
-        const modelsUrl = new URL(urlJoin(apiUrl, '/models'));
+        const modelsUrl = appendUrlPath(apiUrl, '/models');
         for (const [key, value] of Object.entries(queryParams)) modelsUrl.searchParams.append(key, value);
         const response = await fetch(modelsUrl, {
             method: 'GET',

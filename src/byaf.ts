@@ -1,6 +1,5 @@
 import { promises as fsPromises } from 'node:fs';
-import path from 'node:path';
-import urlJoin from 'url-join';
+import path from 'node:path/posix';
 import { z } from 'zod';
 import { DEFAULT_AVATAR_PATH } from './constants.ts';
 import { extractFileFromZipBuffer } from './util.ts';
@@ -256,7 +255,7 @@ export class ByafParser {
                 continue;
             }
 
-            const fullImagePath = urlJoin(path.dirname(characterPath), imagePath);
+            const fullImagePath = path.join(path.dirname(characterPath), imagePath);
             const imageBuffer = await extractFileFromZipBuffer(this.#data, fullImagePath);
             if (!imageBuffer) {
                 console.warn('Warning: failed to extract BYAF character image');
