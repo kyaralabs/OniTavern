@@ -8,39 +8,54 @@ OniTavern is a self-hosted web app for chatting with AI characters. It’s a for
 
 ## Why choose OniTavern?
 
-**Choose OniTavern** if you use Chat Completion and want the everyday controls together. Open **AI** beside your chat to switch models, pick a writing preset or change the reply length. On a phone, open **AI** from the chat menu. The launcher installs packages and builds the interface on first start, then skips both steps on unchanged restarts.
+**Five drawers, one at a time.** Change models, presets and reply length in **AI**.
 
-**Choose SillyTavern** if you rely on third-party extensions, server plugins, Text Completion, image generation, voice, expressions, translations or Android hosting.
+**One row on mobile.** Tap the title for chats or **Menu → AI** for writing controls.
+
+**Smaller local Docker image.** We measured 400 MiB against SillyTavern’s 856 MiB. The launcher installs and builds automatically.
+
+**Bring your library.** Try a copy of SillyTavern’s `data` folder. [Tests](https://github.com/kyaralabs/OniTavern/blob/release/tests/fixtures/golden-data/README.md) load and save seven sample chats, flagging unexpected changes.
+
+**Choose SillyTavern** if you need third-party extensions, server plugins, Text Completion, image generation, voice, expressions, translations or Android hosting.
 
 [Quick start](#quick-start) · [Coming from SillyTavern](#coming-from-sillytavern)
 
+### Same chat on desktop
+
+**OniTavern 1.19.1** · [5d1a3ab](https://github.com/kyaralabs/OniTavern/commit/5d1a3abce258337855d75f3fbddd56f4e9c321a3)
+
+![Chats, Characters, AI, Lorebooks and Settings beside the conversation.](https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/chat.webp)
+
+**SillyTavern 1.20.1**
+
+![Nine panel icons above the same conversation.](https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/sillytavern-1.20.1.webp)
+
+### OniTavern on mobile
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/chat.webp" width="78%" alt="OniTavern on desktop with the character list beside a chat with Seraphina.">
-  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/ai-phone.webp" width="20%" alt="AI settings on a phone showing the connection, writing preset, reply limit, creativity and streaming.">
+  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/chat-phone.webp" width="330" alt="Menu and chat title above the conversation.">
+  <img src="https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/ai-phone.webp" width="330" alt="AI drawer with connection, preset, reply limit, creativity and streaming.">
 </p>
 
-<details>
-<summary>Compare the same chat and character list in SillyTavern 1.19.1</summary>
+|                            | OniTavern                     | SillyTavern 1.20.1                                     |
+| -------------------------- | ----------------------------- | ------------------------------------------------------ |
+| Desktop                    | Five side drawers             | Nine top panels                                        |
+| Phone                      | Title and menu                | Top icon bar                                           |
+| Compose hosting            | One image, no built-in models | One image, optional local caption and embedding models |
+| Extensions and plugins     | Built-in features only        | Third-party support                                    |
+| Image generation and voice | No screen yet                 | Available                                              |
+| Installed packages         | 521 including build tools     | 679                                                    |
+| Fresh install              | 310 MiB                       | 380 MiB                                                |
+| Local Docker image size    | 400 MiB                       | 856 MiB                                                |
+| Median restart             | 0.39 s                        | 1.58 s                                                 |
 
-![SillyTavern with the same Seraphina greeting, draft and background. The character list is on the right.](https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/sillytavern-1.19.1.webp)
-
-</details>
-
-|                    | SillyTavern 1.19.1                                                | OniTavern                                                                         |
-| ------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Navigation         | Separate panels for connections, response settings and formatting | Chats, Characters, AI, Lorebooks and Settings                                     |
-| Local models       | Can run models for captions, expressions and embeddings           | Runs no models itself. Connect **Custom** to an OpenAI-compatible server you run. |
-| Customization      | Extensions, server plugins and movable panels                     | Built-in Quick Replies, regex scripts, themes and custom CSS                      |
-| Installed packages | 667                                                               | 514, including build tools                                                        |
-| Median restart     | 1.50 s                                                            | 0.39 s                                                                            |
-
-We compared both launchers on one Linux machine with Node.js 26.15.1 and npm 11.21.3, using [OniTavern at 79b8e03](https://github.com/kyaralabs/OniTavern/commit/79b8e035af7829eca67ec58f4006a928434e9020). We counted installed packages and timed nine warm starts per app with the same sample data and offline npm cache, from launch until the server began listening.
+One Linux x64 host, Node.js 26.15.1, npm 11.21.3. Extension updates and model downloads disabled. After first launch we counted `node_modules/.package-lock.json` entries and measured apparent size excluding `.git`. We timed nine warm restarts each from launch until listening with identical sample data and offline npm.
 
 OniTavern is a work in progress. The interface is English only.
 
-- **Available today** — Import and edit character cards, chat with groups, switch personas, link lorebooks, branch chats and restore backups.
-- **No screen yet** — Account administration, settings snapshots, image generation, voice, expressions, captions, gallery, translations, Data Bank and vector management, the full Quick Reply editor, per-message prompt inspection and command help or autocomplete.
-- **Automation** — Auto-continue, auto-swipe and automatic group replies are inactive. Quick Reply triggers still run. Saved vector retrieval settings work with supported embedding providers.
+- **Available today** — Character editing, groups, personas, lorebooks, branches and backup restore.
+- **No screen yet** — Account administration, settings snapshots, captions, gallery, translations, Data Bank, vector management, full Quick Reply editing, per-message prompt inspection and command help or autocomplete.
+- **Automation** — Quick Reply triggers run. Saved vector retrieval needs a supported provider. Auto-continue, auto-swipe and automatic group replies are inactive.
 
 ## Coming from SillyTavern
 
