@@ -23,6 +23,12 @@ const scripts = [
 test('variable commands, control flow and pipes', async ({ page, server, mock }) => {
     restoreGoldenData(server.dataRoot, mock.url, omitSceneRules);
     await openChat(page, scriptChat);
+    const reads = await probe(page, 'variables', [
+        '/getvar missing',
+        '/pass {{getvar::missing}}',
+        '/listvar return=object',
+    ]);
+    expect(reads.local).toBeUndefined();
     // Appending a capture command changes the scope and /listvar output.
     const result = await probe(page, 'variables', scripts);
     expect(JSON.stringify(result, null, 4) + '\n').toMatchSnapshot('command-variables.json');

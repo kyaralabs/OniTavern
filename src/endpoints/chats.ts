@@ -338,12 +338,11 @@ export async function trySaveChat(
         if (before?.size) {
             const header = await readFirstLine(filePath);
             const after = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
-            if (
-                before.ino !== after?.ino ||
-                before.ctimeNs !== after.ctimeNs ||
-                before.size !== after.size ||
-                !checkHeaderIntegrity(filePath, header, chatIntegritySlug)
-            ) {
+            // Metadata-only changes update ctime without changing the chat.
+            if (before.ino !== after?.ino || before.mtimeNs !== after.mtimeNs || before.size !== after.size) {
+                throw new IntegrityMismatchError(`File changed during the integrity check for "${filePath}".`);
+            }
+            if (!checkHeaderIntegrity(filePath, header, chatIntegritySlug)) {
                 throw new IntegrityMismatchError(`Chat integrity check failed for "${filePath}".`);
             }
         }

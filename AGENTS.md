@@ -1,6 +1,8 @@
 # OniTavern
 
-OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/SillyTavern>) with selected compatibility updates and fixes through 1.20.1. The goal is a streamlined, modernised SillyTavern with a cleaner UI and less legacy, built to be easy to host.
+OniTavern is a fork of SillyTavern 1.19.1 (<https://github.com/SillyTavern/SillyTavern>) with selected compatibility updates and fixes through 1.20.2. The goal is a streamlined, modernised SillyTavern with a cleaner UI and less legacy, built to be easy to host.
+
+When bringing in a newer SillyTavern release, update the “Based on” line and release link in `README.md`, the version above in `AGENTS.md` (`CLAUDE.md` links here) and the opening sentence of `.github/INCOMPATIBILITIES.md` in the same change. Keep comparison labels tied to the version measured.
 
 - Server: Node and Hono. `server.js` checks the Node version, then Node runs the TypeScript in `src/` directly.
 - The browser interface at `/` and `/login` lives in `web/` and uses Svelte 5, strict TypeScript and Tailwind. The launchers build it into `dist/web/` when needed. For a direct Node start or `npm start`, run `npm run build:web` first. The server serves icons, fallback images, the message sound and document readers from `static/`. The prompt engine in `shared/engine/` uses strict TypeScript. Use explicit `.ts` imports so Node can run it directly in tests.
