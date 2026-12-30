@@ -23,6 +23,9 @@ Until the reference includes the removal of Chat Translation, MovingUI, speech r
 blocks from the pinned `default/config.yaml`, `default/content/index.json`, `default/content/settings.json` and the default OpenAI preset before installation is marked
 complete. It also sets the pinned new-install avatar shape to portrait (1) instead of circle (0). Other defaults and existing user data still compare in full.
 
+On every run, the reference uses the candidate's package version so the tests can compare the full `/version`
+response, including the agent string and headers.
+
 The setup builds the Svelte interface when needed and gives the reference the same `dist/web/index.html` for
 `/` and `/login`. This lets the suite compare the full HTML, compression, cookies and response headers. The
 candidate revalidates the page using an ETag computed from its bytes. The shell tests check date-only requests,
