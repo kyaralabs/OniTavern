@@ -1,6 +1,8 @@
 # Incompatibilities with SillyTavern
 
-OniTavern started from SillyTavern 1.19.1 and includes selected changes through 1.20.1. This list covers differences that affect your data, scripts and setup.
+OniTavern started from SillyTavern 1.19.1 and includes selected changes through 1.20.2. This list covers differences that affect your data, scripts and setup.
+
+The 1.20.2 update skips voice narration, translations and third-party extension changes. The security fixes are reserved for a separate review. The change to stored `/inject` filters remains deferred.
 
 The list covers what users and hosts notice: HTTP endpoints, slash commands and macros, saved data and settings, configuration, and hosting. OniTavern does not support SillyTavern extensions or server plugins, and no longer loads them (see below), so changes to the code they used (module exports, `SillyTavern.getContext()`, `window` globals, events, bundled libraries and npm packages) are not listed.
 
@@ -104,6 +106,8 @@ A request that makes a route fail outside its own handling of errors, such as `P
 The browser now saves edits and appends to long character and group chats with `POST /api/chats/patch`. Proxies should forward this route and the `X-Chat-Revision` request and response header. The existing `get` and `save` routes under `/api/chats/` and `/api/chats/group/` still work for scripts. Send `X-Chat-Revision: 1` to receive the file revision (`new` if missing). All loads now fail on an unreadable or malformed chat so a later save cannot silently drop messages. Repair the file or restore a backup before reopening it.
 
 For a new chat, send `base_revision: "new"` in place of SillyTavern 1.20's `new_chat: true`. Keep the loaded `chat_metadata.integrity` when saving an existing chat. Omitting it no longer bypasses an existing integrity value. With backups enabled, a confirmed overwrite saves the previous file under `backups/chat_pre_overwrite_` followed by the chat key and timestamp. Chat and settings backup cleanup now orders files by the timestamps in their names. Leave those names intact.
+
+When a script saves a character or group chat without `base_revision`, a permissions change during the integrity check no longer blocks the save. A file replacement or a change to the file size or modification time still blocks it. Reload the chat before retrying.
 
 Partial saves and full saves with `base_revision` return 409 if another writer changed the file. Copy unsaved edits before reloading. The browser retries an interrupted partial save with the full chat and the same revision. A retry already on disk succeeds without writing again. Chats and backups remain complete JSONL files. Starting a new chat with deletion now saves the old messages for backup before clearing them.
 
@@ -312,6 +316,7 @@ Save a copy of any keys you still need before upgrading. Startup deletes `api_ke
 - `/tag-remove` returns `false` and leaves other tags alone when the named tag is absent. The old page could remove the last assigned tag instead. Name the tag you want to remove.
 - The app lets you type while `/profile-genstream` runs. Even with `lock=off`, wait for the script to finish or stop it before sending another message.
 - The SillyTavern 1.20 change to stored `/inject` filters is deferred. Use `/inject` with the 1.19 behaviour.
+- Reading or listing local variables in a fresh chat leaves `chat_metadata.variables` absent until the first write. Use `/setvar` to create a variable.
 - `/genraw` has no Horde worker limits because Horde is unavailable. Use a Chat Completion source.
 
 | Removed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Use instead                                                                                                                                      |
@@ -507,6 +512,9 @@ The remaining engine also fixes group `{{notChar}}` (everyone except the speaker
 - The Office server plugin no longer converts `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` or `.odp` files. For chat attachments, convert them to PDF, HTML, Markdown or plain text first. For the Data Bank, pass plain text to `/db-add`.
 
 ## Hosting
+
+- The startup banner, terminal title, listening message and browser link now say OniTavern. Update scripts that match the old name to look for `OniTavern is listening on`. If the server module fails to load, the process now exits with status 1.
+- Docker builds use Node.js 26 on Alpine 3.23 for compatibility with file writes on older Linux kernels. Rebuild the image to pick up the change.
 
 - Vector Storage now uses Orama in place of Vectra. Existing `index.json` files work as they are, with no conversion or new embeddings. Each server process can keep up to 32 recently used indexes in memory, with an estimated 80 MiB budget in total. Larger indexes are read from disk on demand. Purging a collection also clears its cached indexes.
 

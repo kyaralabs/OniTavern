@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, afterEach, describe, test, expect } from 'vitest';
+import { beforeAll, beforeEach, afterEach, describe, test, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +49,7 @@ describe('trySaveChat integrity check', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
@@ -62,12 +63,26 @@ describe('trySaveChat integrity check', () => {
         expect(fs.readFileSync(chatFile, 'utf8')).toBe(toJsonl(chatData));
     });
 
-    test('overwrites when the integrity slug matches', async () => {
+    test('overwrites when the integrity slug matches and only ctime changed during the header read', async () => {
         fs.writeFileSync(chatFile, toJsonl(makeChat(SLUG)));
+        const before = fs.statSync(chatFile, { bigint: true });
+        before.ctimeNs -= 1n;
+        vi.spyOn(fs, 'statSync').mockReturnValueOnce(before);
         const newChat = makeChat(SLUG);
         newChat[1].mes = 'Updated';
         await save(newChat);
         expect(fs.readFileSync(chatFile, 'utf8')).toBe(toJsonl(newChat));
+    });
+
+    test('keeps a same-size edit made during the header read', async () => {
+        const original = toJsonl(makeChat(SLUG));
+        fs.writeFileSync(chatFile, original);
+        fs.utimesSync(chatFile, 1, 1);
+        const pending = save(makeChat(SLUG));
+        const edited = original.replace('Hello', 'World');
+        fs.writeFileSync(chatFile, edited);
+        await expect(pending).rejects.toThrow(/file changed during the integrity check/i);
+        expect(fs.readFileSync(chatFile, 'utf8')).toBe(edited);
     });
 
     test('refuses to overwrite when the integrity slug mismatches and keeps the original bytes', async () => {

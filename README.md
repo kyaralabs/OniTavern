@@ -6,6 +6,8 @@
 
 OniTavern is a self-hosted web app for chatting with AI characters. It’s a fork of [SillyTavern](https://github.com/SillyTavern/SillyTavern) with a rebuilt interface for desktop and phone.
 
+[Based on SillyTavern 1.20.2](https://github.com/SillyTavern/SillyTavern/releases/tag/1.20.2) · [Compatibility notes](.github/INCOMPATIBILITIES.md)
+
 ## Why choose OniTavern?
 
 **Five drawers, one at a time.** Change models, presets and reply length in **AI**.
@@ -22,7 +24,7 @@ OniTavern is a self-hosted web app for chatting with AI characters. It’s a for
 
 ### Same chat on desktop
 
-**OniTavern 1.19.1** · [5d1a3ab](https://github.com/kyaralabs/OniTavern/commit/5d1a3abce258337855d75f3fbddd56f4e9c321a3)
+**OniTavern** · [5d1a3ab](https://github.com/kyaralabs/OniTavern/commit/5d1a3abce258337855d75f3fbddd56f4e9c321a3)
 
 ![Chats, Characters, AI, Lorebooks and Settings beside the conversation.](https://raw.githubusercontent.com/kyaralabs/OniTavern/release/.github/chat.webp)
 

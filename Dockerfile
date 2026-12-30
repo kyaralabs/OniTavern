@@ -1,5 +1,5 @@
-# Pin the Node major so an LTS change upstream does not silently change it.
-FROM node:26-alpine AS base
+# Keep Alpine 3.23 for compatibility with file writes on older Linux kernels.
+FROM node:26-alpine3.23 AS base
 
 ARG APP_HOME=/home/node/app
 RUN apk add --no-cache busybox gcompat tini su-exec shadow

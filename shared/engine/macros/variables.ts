@@ -17,15 +17,11 @@ export function createVariables({
     saveSettingsDebounced: () => void;
     convertValueType: (value: unknown, type?: string) => unknown;
 }) {
-    function getLocalVariables() {
-        const metadata = getChatMetadata();
-        if (!metadata.variables) metadata.variables = {};
-        return metadata.variables;
-    }
+    function createScope(scope: 'local' | 'global', save: () => void) {
+        const read = scope === 'local' ? () => getChatMetadata().variables : getGlobalVariables;
 
-    function createScope(scope: 'local' | 'global', read: () => VariableMap, save: () => void) {
         function get(name: string, args: VariableArgs = {}) {
-            let value = read()[args.key ?? name];
+            let value = read()?.[args.key ?? name];
             if (args.index !== undefined) {
                 try {
                     // JSON.parse coerces non-string script values. Keep that conversion inside the try.
@@ -46,7 +42,7 @@ export function createVariables({
         function set(name: string, value: unknown, args: VariableArgs = {}) {
             if (!name) throw new Error('Variable name cannot be empty or undefined.');
 
-            const variables = read();
+            const variables = scope === 'local' ? (getChatMetadata().variables ||= {}) : getGlobalVariables();
             if (args.index !== undefined) {
                 try {
                     let container: unknown = JSON.parse((variables[name] ?? 'null') as string);
@@ -96,9 +92,7 @@ export function createVariables({
         }
 
         function has(name: string) {
-            // Existence checks must not create the variables map in a fresh chat.
-            const variables = scope === 'local' ? getChatMetadata().variables : getGlobalVariables();
-            return variables && variables[name] !== undefined;
+            return read()?.[name] !== undefined;
         }
 
         function del(name: string) {
@@ -107,7 +101,7 @@ export function createVariables({
                 return '';
             }
 
-            delete read()[name];
+            delete read()?.[name];
             save();
             return '';
         }
@@ -126,7 +120,7 @@ export function createVariables({
     }
 
     return {
-        local: createScope('local', getLocalVariables, saveMetadataDebounced),
-        global: createScope('global', getGlobalVariables, saveSettingsDebounced),
+        local: createScope('local', saveMetadataDebounced),
+        global: createScope('global', saveSettingsDebounced),
     };
 }
