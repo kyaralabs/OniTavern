@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import manifest from '../../../package.json' with { type: 'json' };
 import buildWeb, { needsWebBuild } from '../../../src/web-build.ts';
 import { CACHE_ROOT, REPO_ROOT } from '../../util/test-server.ts';
 
@@ -28,6 +29,12 @@ export const REFERENCE_DIRECTORY = path.join(
  */
 export default function prepareReference() {
     installReference();
+    // Keep /version comparable across releases, including on a warm checkout.
+    const packageFile = path.join(REFERENCE_DIRECTORY, 'package.json');
+    const reference: { version: string } = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
+    reference.version = manifest.version;
+    fs.writeFileSync(packageFile, JSON.stringify(reference));
+
     if (needsWebBuild()) buildWeb();
     // Compare the same entry document on both servers, including on a warm checkout.
     for (const file of ['index.html', 'login.html']) {

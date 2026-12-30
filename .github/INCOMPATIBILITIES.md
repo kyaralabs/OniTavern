@@ -26,6 +26,8 @@ When a chat uses an unavailable option, the app explains what it skips. You can 
 
 ## HTTP endpoints
 
+`GET /version` now reports the SillyTavern release OniTavern is based on in both `pkgVersion` and `agent`. Different OniTavern builds can share that number. For a Git checkout, use `gitRevision` to identify the build.
+
 | Previous addresses                                      | Redirect to            |
 | ------------------------------------------------------- | ---------------------- |
 | `/old`, `/next`, `/index.html`                          | `/`                    |
